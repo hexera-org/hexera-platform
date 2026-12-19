@@ -1628,45 +1628,46 @@ jobs:
       # THE SHELL AI FIX (AILOOP-11): 'on' on every environment, a slug, shared dev and prod (owner decision D10,
       # NODE-5). A personal environment may still override it with repository variable SHELL_AI_FIX_<SLUG>
       # (on | off), and move its model with SHELL_FIXER_PROVIDER_<SLUG> / SHELL_FIXER_MODEL_<SLUG> /
-      # SHELL_FIXER_EFFORT_<SLUG>. Shared dev and prod (no slug) never read one.
+      # SHELL_FIXER_EFFORT_<SLUG>. Shared dev reads the same names with the suffix _DEV; prod never reads one.
       SHELL_AI_FIX: ${{ github.event.inputs.slug != '' && vars[format('SHELL_AI_FIX_{0}', github.event.inputs.slug)] || 'on' }}
-      SHELL_FIXER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      SHELL_FIXER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      SHELL_FIXER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_EFFORT_{0}', github.event.inputs.slug)] || '' }}
+      SHELL_FIXER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_PROVIDER_DEV || '' }}
+      SHELL_FIXER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_MODEL_DEV || '' }}
+      SHELL_FIXER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('SHELL_FIXER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SHELL_FIXER_EFFORT_DEV || '' }}
       # EVERY AI ROLE'S MODEL, per PERSONAL environment only, the same way: repository variables
       # <ROLE>_PROVIDER_<SLUG> / <ROLE>_MODEL_<SLUG> / <ROLE>_EFFORT_<SLUG> for INTAKE, CHAT, BUILDER,
       # VISUAL_REVIEWER, SEARCH_SUMMARIZER and PLANNER (SHELL_FIXER above), or AI_MODEL_ALL_<SLUG> =
       # provider/model (e.g. anthropic/claude-opus-5-5) for every role that states neither its own
       # provider nor model. Both the worker fleet and the API are given them. Empty = not stated, the
-      # shipped route stands. Shared dev and prod (no slug) never read one.
-      AI_MODEL_ALL: ${{ github.event.inputs.slug != '' && vars[format('AI_MODEL_ALL_{0}', github.event.inputs.slug)] || '' }}
-      INTAKE_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('INTAKE_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      INTAKE_MODEL: ${{ github.event.inputs.slug != '' && vars[format('INTAKE_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      INTAKE_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('INTAKE_EFFORT_{0}', github.event.inputs.slug)] || '' }}
-      CHAT_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('CHAT_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      CHAT_MODEL: ${{ github.event.inputs.slug != '' && vars[format('CHAT_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      CHAT_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('CHAT_EFFORT_{0}', github.event.inputs.slug)] || '' }}
-      BUILDER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('BUILDER_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      BUILDER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('BUILDER_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      BUILDER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('BUILDER_EFFORT_{0}', github.event.inputs.slug)] || '' }}
-      VISUAL_REVIEWER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('VISUAL_REVIEWER_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      VISUAL_REVIEWER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('VISUAL_REVIEWER_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      VISUAL_REVIEWER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('VISUAL_REVIEWER_EFFORT_{0}', github.event.inputs.slug)] || '' }}
-      SEARCH_SUMMARIZER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('SEARCH_SUMMARIZER_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      SEARCH_SUMMARIZER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('SEARCH_SUMMARIZER_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      SEARCH_SUMMARIZER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('SEARCH_SUMMARIZER_EFFORT_{0}', github.event.inputs.slug)] || '' }}
-      PLANNER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('PLANNER_PROVIDER_{0}', github.event.inputs.slug)] || '' }}
-      PLANNER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('PLANNER_MODEL_{0}', github.event.inputs.slug)] || '' }}
-      PLANNER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('PLANNER_EFFORT_{0}', github.event.inputs.slug)] || '' }}
+      # shipped route stands. Shared dev reads the same names with the suffix _DEV (owner, 19 Dec: Opus on
+      # shared dev too, as on his own environment); prod never reads one.
+      AI_MODEL_ALL: ${{ github.event.inputs.slug != '' && vars[format('AI_MODEL_ALL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.AI_MODEL_ALL_DEV || '' }}
+      INTAKE_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('INTAKE_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.INTAKE_PROVIDER_DEV || '' }}
+      INTAKE_MODEL: ${{ github.event.inputs.slug != '' && vars[format('INTAKE_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.INTAKE_MODEL_DEV || '' }}
+      INTAKE_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('INTAKE_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.INTAKE_EFFORT_DEV || '' }}
+      CHAT_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('CHAT_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.CHAT_PROVIDER_DEV || '' }}
+      CHAT_MODEL: ${{ github.event.inputs.slug != '' && vars[format('CHAT_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.CHAT_MODEL_DEV || '' }}
+      CHAT_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('CHAT_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.CHAT_EFFORT_DEV || '' }}
+      BUILDER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('BUILDER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.BUILDER_PROVIDER_DEV || '' }}
+      BUILDER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('BUILDER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.BUILDER_MODEL_DEV || '' }}
+      BUILDER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('BUILDER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.BUILDER_EFFORT_DEV || '' }}
+      VISUAL_REVIEWER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('VISUAL_REVIEWER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.VISUAL_REVIEWER_PROVIDER_DEV || '' }}
+      VISUAL_REVIEWER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('VISUAL_REVIEWER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.VISUAL_REVIEWER_MODEL_DEV || '' }}
+      VISUAL_REVIEWER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('VISUAL_REVIEWER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.VISUAL_REVIEWER_EFFORT_DEV || '' }}
+      SEARCH_SUMMARIZER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('SEARCH_SUMMARIZER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SEARCH_SUMMARIZER_PROVIDER_DEV || '' }}
+      SEARCH_SUMMARIZER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('SEARCH_SUMMARIZER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SEARCH_SUMMARIZER_MODEL_DEV || '' }}
+      SEARCH_SUMMARIZER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('SEARCH_SUMMARIZER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.SEARCH_SUMMARIZER_EFFORT_DEV || '' }}
+      PLANNER_PROVIDER: ${{ github.event.inputs.slug != '' && vars[format('PLANNER_PROVIDER_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.PLANNER_PROVIDER_DEV || '' }}
+      PLANNER_MODEL: ${{ github.event.inputs.slug != '' && vars[format('PLANNER_MODEL_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.PLANNER_MODEL_DEV || '' }}
+      PLANNER_EFFORT: ${{ github.event.inputs.slug != '' && vars[format('PLANNER_EFFORT_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.PLANNER_EFFORT_DEV || '' }}
       # WHAT THE LIVE PAGE MAY SHOW (owner decision D21): 'safe' and 'false' on every environment. Safe shows the
       # activity without reasoning text, tool names, arguments or images. The API and the workers both get them.
       PUBLIC_TRACE_MODE: "safe"
       ALLOW_PUBLIC_RAW_TRACE: "false"
       # The Anthropic key's Secret Manager CONTAINER NAME (never a value), from the repository variable
       # ANTHROPIC_API_KEY_SECRET_<SLUG> - set only once the container holds a version, since a worker
-      # named a secret it cannot read refuses to start. Personal environments only for now (prod's
-      # project has no such container); empty: no worker or API is given the key.
-      ANTHROPIC_API_KEY_SECRET: ${{ github.event.inputs.slug != '' && vars[format('ANTHROPIC_API_KEY_SECRET_{0}', github.event.inputs.slug)] || '' }}
+      # named a secret it cannot read refuses to start. Personal environments, and shared dev through
+      # ANTHROPIC_API_KEY_SECRET_DEV; never prod (its project has no such container); empty: no worker or API is given the key.
+      ANTHROPIC_API_KEY_SECRET: ${{ github.event.inputs.slug != '' && vars[format('ANTHROPIC_API_KEY_SECRET_{0}', github.event.inputs.slug)] || needs.target.outputs.deployment_id == 'dev' && vars.ANTHROPIC_API_KEY_SECRET_DEV || '' }}
       # THE CRS v3 POSTURES, every one derived from the target's single `crs_v3` output, which is
       # `live` on shared dev and prod and the input on a personal environment; an empty
       # value states nothing (create-api-service.sh names it droppable, the worker keeps its
