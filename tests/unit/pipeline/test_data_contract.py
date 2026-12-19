@@ -39,7 +39,9 @@ def test_every_session_column_is_registered():
     # infra columns are not inter-agent data. organization_id (0004) is the tenant, not a datum
     # any agent produces or reads.
     infra = {"id", "owner_id", "organization_id", "messages", "created_at", "updated_at",
-             "intake_submitted", "job_id"}
+             "intake_submitted", "job_id",
+             # name (0031): the project title the user types on the Projects page - a label, no agent reads it
+             "name"}
     unregistered = cols - infra - dc.session_columns()
     assert not unregistered, f"unregistered session columns: {unregistered}"
 

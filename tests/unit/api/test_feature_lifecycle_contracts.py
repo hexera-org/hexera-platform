@@ -203,6 +203,10 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/simulation/{job_id}/repair/report.html"),
         ("GET", "/api/v1/simulation/{job_id}/repair/report.json"),
         ("GET", "/api/v1/simulation"),           # the tenant's run list, keyset paged
+        # the console's Projects page: one row per chat (its runs grouped under it), and its rename
+        ("GET", "/api/v1/projects"),
+        ("GET", "/api/v1/projects/{session_id}"),
+        ("PATCH", "/api/v1/projects/{session_id}"),
         ("GET", "/api/v1/simulation/{job_id}"),
         # a NEW download link for one deliverable, minted at click time; its life scales with size
         ("GET", "/api/v1/simulation/{job_id}/artifacts/{artifact_id}/download"),
