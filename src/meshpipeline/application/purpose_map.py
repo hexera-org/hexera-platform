@@ -634,10 +634,79 @@ def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool
     return mesh_as_of(words).value not in (MESH_SHELL, MESH_MIXED)
 
 
+
+# ----------------------------------------------------------------------------------- Opus's route, before the plan step
+#: OPUS SETS THE ROUTE (older-routes clean-out, 19 Dec): the word patterns above are a first guess only. Opus reads every
+#: message before the plan step anyway; when it reads what the mesh is for in words the patterns misread or miss
+#: ("stress in the pipe wall from the water flowing through it", "CFD around the heat sink", another language), its
+#: set_route (engineer/ws_tools/route_set) keeps that reading on the user's own message, as its reopen_part_check does
+#: (ANALYSIS_SET): every reader of the route then agrees - the part check's stage, the intake, and who answers. OPUS_OFF
+#: beside it: Opus read a route it does not mesh (a shell or shell + solid, 2D plane stress, a drawing, an ECXML model's
+#: electronics cooling); the older route answers, with the analysis Opus read.
+OPUS_OFF = "opus_off"
+#: what the pre-filter says of a conversation before its plan step: Opus's FEA solid, Opus's CFD (through or around
+#: known), Opus with the purpose still open (it asks), or not Opus's (an older route answers)
+OPUS_FEA, OPUS_CFD, OPUS_UNSAID, OPUS_NOT = "fea", "cfd", "unsaid", "off"
+
+
+def _latest_user(messages) -> int | None:
+    return next((i for i in range(len(messages) - 1, -1, -1)
+                 if isinstance(messages[i], Mapping) and messages[i].get("role") == "user"), None)
+
+
+def with_route_set(messages, analysis: str, *, opus: bool = True) -> list:
+    """The conversation with Opus's set_route kept on the user's latest message: `analysis` (a SET_ANALYSES key) under
+    ANALYSIS_SET, and OPUS_OFF when Opus said the part is not its to mesh (cleared when it says it is). As it was for an
+    analysis that is not a SET_ANALYSES key."""
+    out = with_analysis(messages, analysis)
+    at = _latest_user(out) if analysis in SET_ANALYSES else None
+    if at is None:
+        return out
+    row = {k: v for k, v in out[at].items() if k != OPUS_OFF}
+    out[at] = row if opus else {**row, OPUS_OFF: True}
+    return out
+
+
+def _set_in_force(messages) -> Mapping | None:
+    """The user message whose kept analysis (ANALYSIS_SET) is the latest word on the route, as _latest_word reads it:
+    None when none is kept, or a later message names an analysis outright."""
+    users = [m for m in messages or [] if isinstance(m, Mapping) and m.get("role") == "user"
+             and str(m.get("content") or "").strip()]
+    for i in range(len(users) - 1, -1, -1):
+        if _set_reading(users[i]) is not None:
+            return users[i]
+        if i == 0 or named_analysis(str(users[i].get("content") or "")).settled:
+            return None
+    return None
+
+
+def opus_route(messages) -> tuple[str, PurposeReading]:
+    """THE PRE-FILTER BEFORE THE PLAN STEP: which of Opus's routes the conversation is on (OPUS_*), with the reading
+    it stands on. What Opus set (set_route, reopen_part_check) wins: OPUS_OFF on its message is not Opus's, an FEA it
+    kept is its FEA solid whatever shell words the patterns find. With nothing set, the word patterns decide as before -
+    an FEA solid, a shell (not Opus's), a flow with its kind said or not - except cooling words on an uploaded part: the
+    stage checks those as a flow and the run is CFD (application/geometry_hold.hold_reply), so they are a flow here too,
+    their kind read as any flow's; a whole thermal model is told apart by its file, before this is read. Anything else
+    is Opus's with the purpose open: it reads the words itself and asks only if they do not say."""
+    msgs = [m for m in messages or [] if isinstance(m, Mapping)]
+    reading = reading_for(msgs)
+    kept = _set_in_force(msgs)
+    if kept is not None and kept.get(OPUS_OFF):
+        return OPUS_NOT, reading
+    if reading.route == ROUTE_FEA:
+        return (OPUS_FEA if kept is not None or solid_fea(reading, msgs) else OPUS_NOT), reading
+    if reading.route == ROUTE_ELECTRONICS:
+        words = "\n".join(t for t in _user_texts(msgs) if not general_question(t))
+        reading = PurposeReading(route=ROUTE_FLOW, topology=_topology(words), why="cooling, read as a flow: " + reading.why)
+    if reading.route == ROUTE_FLOW:
+        return (OPUS_CFD if reading.topology in ("external", "internal") else OPUS_UNSAID), reading
+    return OPUS_UNSAID, reading
+
 __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", "ASK_DOMAIN",
            "ASK_THERMAL", "COMING_SOON", "DOMAIN_QUESTION", "ELECTRONICS_NOTE", "FEA_HOLD",
            "HEAT_IN_SOLID_NOTE", "MESH_AS_SAID", "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading",
            "FEA_SOLID_HOLD", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
            "ROUTE_FLOW", "THERMAL_QUESTION", "V1_ANALYSES", "analysis_of", "choices_for",
            "coming_soon_note", "fea_hold_text", "mesh_as_answer", "mesh_as_of", "question_asked", "question_for", "read_purpose",
-           "reading_for", "set_analysis_line", "solid_fea", "with_analysis"]
+           "reading_for", "set_analysis_line", "solid_fea", "with_analysis",
+           "OPUS_CFD", "OPUS_FEA", "OPUS_NOT", "OPUS_OFF", "OPUS_UNSAID", "opus_route", "with_route_set"]
