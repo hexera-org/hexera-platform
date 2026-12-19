@@ -35,11 +35,14 @@ def test_the_roles_cover_the_route_matrix_and_the_chat_writer():
         inventory.get(name)  # KeyError: not a declared setting, so nothing would read it
 
 
-def test_the_workflow_names_each_roles_per_slug_variable_for_personal_environments_only():
-    for name in _settings() + ["AI_MODEL_ALL"]:
+def test_the_workflow_names_each_roles_variable_for_personal_environments_and_shared_dev_never_prod():
+    # owner, 19 Dec: shared dev runs Opus too, from <NAME>_DEV; prod never reads a model override
+    for name in _settings() + ["AI_MODEL_ALL", "ANTHROPIC_API_KEY_SECRET"]:
         line = (f"      {name}: ${{{{ github.event.inputs.slug != '' && "
-                f"vars[format('{name}_{{0}}', github.event.inputs.slug)] || '' }}}}")
-        assert line in WORKFLOW, f"deploy.yml never reads the repository variable {name}_<SLUG>"
+                f"vars[format('{name}_{{0}}', github.event.inputs.slug)] || "
+                f"needs.target.outputs.deployment_id == 'dev' && vars.{name}_DEV || '' }}}}")
+        assert line in WORKFLOW, f"deploy.yml never reads the repository variable {name}_<SLUG> / {name}_DEV"
+        assert f"vars.{name}_PROD" not in WORKFLOW
 
 
 def test_the_worker_fleet_and_startup_carry_every_role_setting():
