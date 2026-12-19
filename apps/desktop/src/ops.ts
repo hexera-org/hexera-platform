@@ -96,6 +96,11 @@ body::before {
 .shell__show {
   -webkit-app-region: no-drag;
 }
+
+/* Keep the collapsed Show Sidebar button clear of the upload filename bar */
+.shell--hidden #upload-bar {
+  padding-left: 3.25rem !important;
+}
 `;
 
   if (platform === "darwin") {
@@ -111,7 +116,8 @@ body::before {
   top: 0.5rem !important;
 }
 
-.shell--hidden #app > header {
+.shell--hidden #app > header,
+.shell--hidden #upload-bar {
   padding-left: 7.75rem !important;
 }
 
