@@ -46,8 +46,27 @@ FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply
 
 
 # --------------------------------------------------------------------------------------------------- which session
+def owns(session) -> bool:
+    """OPUS OWNS THIS PART (19 Dec): THE ONE CHECK every call site that chooses between Opus and an older route reads.
+    True from the upload on: at the plan step or after it (applies), before it (early_route), and on an Opus kind - an
+    FEA solid, or a flow round or through a part from CAD or a triangle file - whose part check was opened again after
+    a run. False only on the routes with no Opus path: a shell or shell + solid, an ECXML thermal model, a drawing,
+    electronics cooling, or no upload yet. (Two checks, each call site reading one, let the older routes' card sync
+    take Opus's card back before the plan step, 19 Dec.) Never raises: unknown is the older route."""
+    try:
+        if applies(session) or early_route(session) is not None:
+            return True
+        ref = getattr(session, "geometry_source", None)
+        return ref is not None and _generic_upload(ref) and (solid_path(session) or cfd_path(session))
+    except Exception:  # noqa: BLE001
+        logger.warning("engineer chat: whether Opus owns the part was not read - session=%s",
+                       getattr(session, "id", ""), exc_info=True)
+        return False
+
+
 def applies(session) -> bool:
-    """An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
+    """THE PLAN-STEP HALF OF owns: whether Opus answers a message as the plan step's (or a run's) - read only where
+    the step matters (who answers a turn), never to choose between Opus and an older route. An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
     shell or shell + solid), faces named with a role or not - the sessions engines/fea_engineer meshes. And every CFD
     session at the same steps - round a body or through a part, CAD or a triangle file (engines/cfd_engineer)."""
     if not (solid_path(session) or cfd_path(session)):

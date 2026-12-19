@@ -405,13 +405,12 @@ async def accept(inbound: InboundMessage, *, session_repo, db_factory, logger,
 
 
 def _engineer_session(locked) -> bool:
-    """An FEA solid's plan step or after a run: the AI mesh engineer answers every message there (addendum 1:
-    one voice) - this authority still decides only whether the run starts."""
-    try:
-        from meshpipeline.application import engineer_chat as EC
-        return bool(EC.applies(locked))
-    except Exception:  # noqa: BLE001 - unknown is the old path
-        return False
+    """Opus's part at the plan step or after a run (engineer_chat.applies: the plan-step half of engineer_chat.owns):
+    Opus answers every message there (addendum 1: one voice) - this authority still decides only whether the run
+    starts. Before the plan step the authority keeps its bookkeeping (the naming queued, a unit recorded, the stage's
+    flow) and api/v1/chat._early_reply hands Opus the message after it."""
+    from meshpipeline.application import engineer_chat as EC
+    return EC.applies(locked)
 
 
 #: how long a failed Opus turn counts as "Opus not reachable" for this chat: the word rules answer meanwhile

@@ -53,14 +53,16 @@ def _waits(card: dict | None) -> bool:
 
 
 async def _no_card_yet(session) -> bool:
-    """OPUS HAS NOT PUT ITS FIRST PLAN UP (dev, 18 Dec, session 518ad6c4): the plan was made from the part check and
-    Opus is still on its first answer. Only on the engineer's session, before any run. Never raises."""
+    """OPUS HAS NOT PUT ITS FIRST PLAN UP (dev, 18 Dec, session 518ad6c4): Opus is still on its first answer, or that
+    answer failed. On a part Opus owns (engineer_chat.owns), from the upload on, while no plan of the older authority
+    has moved past waiting. Never raises."""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
     try:
         approval = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
-        if session is None or approval.get("status") != ap.AWAITING or not await asyncio.to_thread(EC.applies, session):
+        if session is None or approval.get("status") not in (None, "", ap.AWAITING) \
+                or not await asyncio.to_thread(EC.owns, session):
             return False
         return await asyncio.to_thread(EC.no_card_yet, str(session.id))
     except Exception:  # noqa: BLE001
@@ -98,7 +100,7 @@ async def _send_waiting(session_id, repo, owner_id: str, organization_id: str = 
             return
         async with get_db() as db:
             held = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-        if done.get("restage") or held is None or not await asyncio.to_thread(EC.applies, held):
+        if done.get("restage") or held is None or not await asyncio.to_thread(EC.owns, held):
             await asyncio.to_thread(EC.drop_waiting, sid)      # (the part check is open again: that comes first)
             return
         rows = list(row.get("rows") or [])
@@ -183,7 +185,7 @@ async def _brief(session, owner_id: str, card: dict | None = None):
     if session is None:
         return None
     card = card or await _live_card(session)
-    engineer = await asyncio.to_thread(EC.applies, session)
+    engineer = await asyncio.to_thread(EC.owns, session)
     if not getattr(session, "request_txt", None) and not engineer:
         return build_brief(session)
     pm = await asyncio.to_thread(lambda: PM.view(session, owner_id=owner_id))
@@ -541,7 +543,7 @@ async def _history_brief(session, owner_id: str, card: dict | None = None) -> di
 
     from meshpipeline.application import engineer_chat as EC
     brief = await _brief(session, owner_id, card) if session.job_id is None else None
-    if brief is not None or await asyncio.to_thread(EC.applies, session):
+    if brief is not None or await asyncio.to_thread(EC.owns, session):
         return brief
     return ap.dispatched_card(getattr(session, "intake_gate", None))
 
@@ -619,6 +621,8 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
         async with get_db() as db:
             session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
     if session is None or not (early is not None or await asyncio.to_thread(EC.applies, session)):
+        # (before the plan step only _early_reply sends a message here, with its route: a turn it left to the older
+        # path - Opus unreachable, the stage opened again - stays there)
         return None
     # (the route this turn is asked on, for the turn: before the plan step, or at it and after - 18 Dec)
     await asyncio.to_thread(EC.mark_early, str(session_id), early)

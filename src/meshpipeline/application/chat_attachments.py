@@ -89,7 +89,7 @@ async def run_takes_files(session: Any, db_factory) -> bool:
         return True
     try:
         from meshpipeline.application import engineer_chat as EC
-        if await asyncio.to_thread(EC.applies, session):
+        if await asyncio.to_thread(EC.owns, session):
             return True
     except Exception:  # noqa: BLE001 - unknown is the other routes' answer: the run's state decides
         logger.warning("attachments: the engineer's path could not be read - session=%s", getattr(session, "id", ""))

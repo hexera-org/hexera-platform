@@ -52,7 +52,7 @@ def press(monkeypatch):
     async def _db():
         yield AsyncMock()
     monkeypatch.setattr(chat_card, "get_db", _db)
-    monkeypatch.setattr(CP, "_engineer", lambda s: False)
+    monkeypatch.setattr(CP, "_opus", lambda s: False)
     monkeypatch.setattr(msg, "arm_for_press", AsyncMock(return_value=("", session)))
     monkeypatch.setattr(msg, "keep_change_request", AsyncMock())
     monkeypatch.setattr(msg, "offer_again_after_failed_start",

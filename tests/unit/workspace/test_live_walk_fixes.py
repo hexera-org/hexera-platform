@@ -269,7 +269,7 @@ async def test_the_press_on_a_change_card_carries_the_run_it_changes(monkeypatch
     assert CR.OF_DELIVERED == "of_delivered"
     session = SimpleNamespace(id=SID, owner_id="alice", job_id="old-job")
     monkeypatch.setattr(msg, "arm_for_press", AsyncMock(return_value=("", session)))
-    monkeypatch.setattr(CP, "_engineer", lambda s: True)
+    monkeypatch.setattr(CP, "_opus", lambda s: True)
     monkeypatch.setattr(ap, "confirm_pending_approval",
                         AsyncMock(return_value=SimpleNamespace(ok=True, job_id="new-job", message="Started.")))
     ask = CP._Ask(session_id=SID, owner_id="alice", organization_id="", plan="", session_repo=None,

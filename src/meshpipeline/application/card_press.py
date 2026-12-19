@@ -78,12 +78,10 @@ class _Ask:
 
 
 # ------------------------------------------------------------------------------------------------ the card as it is
-def _engineer(session: Any) -> bool:
+def _opus(session: Any) -> bool:
+    """Opus owns this part (engineer_chat.owns): its card is Opus's, and the older routes' sync never touches it."""
     from meshpipeline.application import engineer_chat as EC
-    try:
-        return bool(EC.applies(session))
-    except Exception:  # noqa: BLE001 - unknown is the older route
-        return False
+    return EC.owns(session)
 
 
 def _plan_rows(session: Any) -> list[list[str]]:
@@ -156,7 +154,7 @@ async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Calla
         return ""
     sid, kind = str(session.id), row.get("kind")
     try:
-        if await asyncio.to_thread(_engineer, session) and await asyncio.to_thread(_opus_answering, sid):
+        if await asyncio.to_thread(_opus, session) and await asyncio.to_thread(_opus_answering, sid):
             return OPUS_ANSWERING       # (what he typed last may change what is on the card, whatever its kind)
         if kind in ("plan", "study", "family"):
             # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
@@ -284,20 +282,8 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
             "reply_key": key}
 
 
-def _opus_keeps_card(session: Any) -> bool:
-    """Whether Opus keeps this part's plan card: at the plan step or after (engineer_chat.applies), and before it on the
-    Opus route too (engineer_chat.early_route, from the upload on). Then the older routes' sync never touches the card:
-    with no intake plan waiting yet it would take Opus's card back on every read (19 Dec, dev and dev-areen: the card
-    Opus put up was withdrawn by the page's next GET /chat/card, so no card ever showed)."""
-    from meshpipeline.application import engineer_chat as EC
-    try:
-        return bool(EC.applies(session)) or EC.early_route(session) is not None
-    except Exception:  # noqa: BLE001 - unknown is the older route
-        return False
-
-
 async def _row(session: Any) -> dict[str, Any] | None:
-    if not await asyncio.to_thread(_opus_keeps_card, session):
+    if not await asyncio.to_thread(_opus, session):
         await asyncio.to_thread(sync_plan, session)
     return await asyncio.to_thread(CR.front, str(session.id))
 
@@ -479,7 +465,7 @@ async def _start_plan(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str,
                                         session_repo=ask.session_repo, db_factory=ask.db_factory)
     if why or held is None:
         raise Refused(why or NO_CARD)
-    if not await asyncio.to_thread(_engineer, held):
+    if not await asyncio.to_thread(_opus, held):
         # (an engineer session's words are Opus's: it read every one of them in the conversation)
         await _read_notes_first(held, ask.owner_id)
     # PROCEED SENDS WHAT THE CARD SHOWS (18 Dec): its repair choice is the run's; the form's older choice never wins
