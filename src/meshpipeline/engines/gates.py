@@ -89,13 +89,34 @@ class GateSpec:
     # sentence for every gate. A check whose branches mean different things returns a
     # GateFeedback naming its own cause; this is the cause for everything else it rejects.
     cause: str = ""
+    # A FLOW-ONLY CHECK (the openings, the flow cross-section) on an engine that meshes solids for stress too: it is
+    # never listed on a structural run, where it checks nothing and its words are a fluid's (live run 3, 15 Dec: an
+    # FEA propeller's list said "...enough cells to carry the flow" and "Every inlet and outlet is the opening...")
+    flow_only: bool = False
+
+
+def rss_words() -> str:
+    """This process's resident memory now and at its peak, for the log ("" where /proc cannot be read): the worker
+    was killed at 15.6 GB after a drone's third snappy pass with nothing logged in the 50 s before it, so every gate
+    and pass now says what it holds."""
+    try:
+        s = Path("/proc/self/status").read_text()
+        now = int(s.split("VmRSS:")[1].split()[0]) / 1e6
+        peak = int(s.split("VmHWM:")[1].split()[0]) / 1e6
+        return f"RSS {now:.2f} GB (peak {peak:.2f} GB)"
+    except (OSError, IndexError, ValueError):
+        return ""
 
 
 def run_gates(gates: tuple, ctx: GateCtx, on_result=None) -> tuple[bool, str, str]:
     from meshpipeline.errors import FailureClass, SystemFailure
     for g in gates:
         try:
+            import time as _time
+            _t0 = _time.monotonic()
             ok, feedback = g.check(ctx)
+            logger.info("gate %s: %s in %.1f s, %s", g.key, "pass" if ok else "refused", _time.monotonic() - _t0,
+                        rss_words())
             if on_result is not None:
                 try:
                     on_result(g.key, ok, feedback)
@@ -112,4 +133,4 @@ def run_gates(gates: tuple, ctx: GateCtx, on_result=None) -> tuple[bool, str, st
     return True, "", ""
 
 
-__all__ = ["GateCtx", "GateFeedback", "GateSpec", "cause_of", "facts_of", "refuse", "run_gates"]
+__all__ = ["GateCtx", "GateFeedback", "GateSpec", "cause_of", "facts_of", "refuse", "rss_words", "run_gates"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
 
 from meshpipeline.adapters.pipeline_execution.celery_app import celery_app
 from meshpipeline.application.geometry_check import (
@@ -14,6 +15,7 @@ from meshpipeline.application.geometry_check import (
 )
 from meshpipeline.application.pipeline_run import run_pipeline
 from meshpipeline.application.shell_check import SHELL_CHECK_LIMIT_S
+from meshpipeline.settings import study as study_cfg
 
 logger = logging.getLogger(__name__)
 
@@ -97,10 +99,11 @@ def held_for_update(request, kwargs: dict) -> dict | None:
     if not platform_contract.mismatch(seen):
         return None
     job_id = str(kwargs.get("job_id") or getattr(request, "id", "") or "")
+    # back on the queue WITH A COUNTDOWN: the wait is the broker's, never a sleeping worker slot
     return platform_contract.hold_for_update(
-        job_id, seen=seen,
-        requeue=lambda: run_simulation.apply_async(kwargs=kwargs, task_id=job_id,
-                                                   headers={platform_contract.HEADER: seen}))
+        job_id, seen=seen, first_held=platform_contract.held_since(request),
+        requeue=lambda countdown, headers: run_simulation.apply_async(
+            kwargs=kwargs, task_id=job_id, headers=headers, countdown=countdown))
 
 
 # THE GEOMETRY TASKS ACK LATE TOO, for the pipeline task's reason (above). dev-areen, 2 Nov, six uploads at
@@ -182,6 +185,114 @@ def read_part_words(**kwargs) -> dict:
     from meshpipeline.application.part_matches import run_reading
     with running(_task_id(read_part_words, f"part-words-{kwargs.get('session_id', '')}")):
         return run_reading(**kwargs)
+
+
+@celery_app.task(
+    name="worker.tasks.engineer_talk",
+    bind=False,
+    max_retries=0,
+    acks_late=True,
+    # (no time limit here: the chat's worker runs its turns as threads, which celery cannot stop - the turn keeps its own
+    # clock, application/engineer_chat.TURN_STOP_S)
+)
+def engineer_talk(**kwargs) -> dict:
+    # THE AI MESH ENGINEER ANSWERS ONE MESSAGE (addendum 1): an FEA solid's chat at the plan step and after a run,
+    # from the job record. A queue of its own (celery_app.task_routes), counted while it runs as a chat turn.
+    # One conversation's turns go one after the other (talk_order); no other conversation is waited on.
+    from meshpipeline.adapters.pipeline_execution.geometry_running import RUNNING_TALK_KEY_TEMPLATE, running
+    from meshpipeline.adapters.pipeline_execution.talk_order import in_order, talk_task_id
+    from meshpipeline.application.engineer_chat import run_talk
+    session_id, key = str(kwargs.get("session_id") or ""), str(kwargs.get("key") or "")
+    with running(talk_task_id(session_id, key), template=RUNNING_TALK_KEY_TEMPLATE), \
+            in_order(session_id, key) as behind_own_s:
+        return run_talk(**kwargs, behind_own_s=behind_own_s)
+
+
+@celery_app.task(
+    name=study_cfg.STUDY_TASK,
+    bind=False,
+    max_retries=0,
+    # acknowledged on receipt (celery_app.task_acks_late=False): a lost worker is never re-run by the broker; the study
+    # records it as stalled (application/study_service.reap). NO TIME LIMIT (Areen, 16 Dec): a build stops only on the
+    # engineer's own stall rule (engineer/routes/base.STALL_S).
+)
+def study_worker_turn(**kwargs) -> dict:
+    # A STUDY WORKER OPUS BUILDS ONE POINT (workspace package 04, spec 6.2): the lead's brief, built by a full engineer
+    # with its own record, on the study queue so studies never slow another user's chat (application/study_workers).
+    # (not marked as a running geometry check: the study queue's fleet is sized apart, deploy/gcp/worker/study_workers)
+    from meshpipeline.application.study_workers import run_worker
+    return run_worker(str(kwargs.get("study_id") or ""), int(kwargs.get("build") or 0))
+
+
+def start_study_worker(*, study_id: str, build: int) -> None:
+    """The study engine's starter (application/study_service): one worker on the study queue, its task id fixed by
+    the study and build so a second start of the same worker is the same task."""
+    study_worker_turn.apply_async(kwargs={"study_id": str(study_id), "build": int(build)},
+                                  task_id=f"study-{study_id}-b{int(build)}", queue=study_cfg.STUDY_QUEUE)
+
+
+STUDY_VIEW_TASK = "worker.tasks.study_build_view"
+
+
+@celery_app.task(name=STUDY_VIEW_TASK, bind=False, max_retries=0)
+def study_build_view(**kwargs) -> dict:
+    # THE BACKFILL OF A FAMILY OR STUDY BUILD'S 3D VIEW (19 Dec): a build delivered before its worker kept its view gets
+    # it made from its kept mesh, on a worker that has the meshers (application/study_workers.remake_view). Seconds to
+    # a minute; asked for once by a read (application/build_mesh.ask_remake).
+    from meshpipeline.application.study_workers import remake_view
+    return remake_view(str(kwargs.get("study_id") or ""), int(kwargs.get("build") or 0))
+
+
+def ask_study_build_view(*, study_id: str, build: int) -> None:
+    """The build-mesh remaker (runtime/composition installs it): one remake on the geometry queue."""
+    study_build_view.apply_async(kwargs={"study_id": str(study_id), "build": int(build)},
+                                 task_id=f"study-view-{study_id}-b{int(build)}-{uuid.uuid4().hex[:6]}")
+
+
+def _install_study_starter() -> None:
+    # (the queue's own adapter fills the study engine's port, as the composition root does for the launcher: the
+    # application never imports this module)
+    from meshpipeline.application import family_probe, study_service, version_service
+    study_service.configure(starter=start_study_worker)
+    # (a family's count test meshes the part where the lead's turn runs: the chat's worker has the meshers)
+    version_service.use_count_probe(family_probe.probe)
+
+
+_install_study_starter()
+
+
+@celery_app.task(
+    name="worker.tasks.engineer_preread",
+    bind=False,
+    max_retries=0,
+    acks_late=True,
+    # the part's first reading (a 255-face IGES: about 100 s on a busy worker) and the store besides
+    soft_time_limit=600,
+    time_limit=660,
+)
+def engineer_preread(**kwargs) -> dict:
+    # THE ENGINEER READS THE PART WHEN THE CHECK FINISHES (17 Dec): the scene a talk turn needs, kept beside the record,
+    # so the first question is not answered after the part's first reading. The geometry queue, as the talk turn.
+    from meshpipeline.adapters.pipeline_execution.geometry_running import running
+    from meshpipeline.application.engineer_part import preread
+    with running(_task_id(engineer_preread, f"engineer-preread-{kwargs.get('session_id', '')}")):
+        return preread(**kwargs)
+
+
+@celery_app.task(
+    name="worker.tasks.measure_walls",
+    bind=False,
+    max_retries=0,
+    soft_time_limit=600,
+    time_limit=660,
+)
+def measure_walls(**kwargs) -> dict:
+    # THE WALLS OF A PART CHECKED BEFORE IT WAS FEA (geometry_check.measure_if_missing): asked for at a chat turn's end,
+    # measured here because it is CAD work and the chat's worker holds a hundred conversations
+    from meshpipeline.adapters.pipeline_execution.geometry_running import running
+    from meshpipeline.application.geometry_check import measure_if_missing
+    with running(_task_id(measure_walls, f"measure-walls-{kwargs.get('session_id', '')}")):
+        return {"measured": measure_if_missing(str(kwargs.get("session_id") or ""), str(kwargs.get("owner_id") or ""))}
 
 
 def _sizing_limits() -> tuple[int, int]:

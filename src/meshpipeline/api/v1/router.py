@@ -10,15 +10,18 @@ from meshpipeline.api.v1 import (
     api_keys,
     billing,
     chat,
+    chat_card,
     client_config,
     credits,
     geometry,
     organization,
+    projects,
     repair_review,
     simulation,
     stripe_webhook,
     upload,
     upload_direct,
+    workspace,
     ws,
 )
 
@@ -29,10 +32,16 @@ router.include_router(upload.router,     prefix="/upload",     tags=["upload"])
 router.include_router(upload_direct.router, prefix="/upload", tags=["upload"])
 router.include_router(client_config.router, prefix="/client-config", tags=["client-config"])
 router.include_router(simulation.router, prefix="/simulation", tags=["simulation"])
+# THE PROJECTS LIST: one row per part's conversation, its runs inside (application/projects.py)
+router.include_router(projects.router,   prefix="/projects",   tags=["projects"])
 # The repair review's three routes live beside the job they belong to, under the same prefix.
 router.include_router(repair_review.router, prefix="/simulation", tags=["simulation"])
 router.include_router(ws.router,         prefix="/ws",         tags=["stream"])
 router.include_router(chat.router,       prefix="/chat",       tags=["chat"])
+# THE PART'S ONE LIVE CARD: read at any moment; its Proceed is the one request that starts a build.
+router.include_router(chat_card.router,  prefix="/chat",       tags=["chat"])
+# THE WORKSPACE (contract workspace-v1): every route module in api/v1/workspace/, with full paths, so no prefix here.
+router.include_router(workspace.router, tags=["workspace"])
 router.include_router(credits.router,    prefix="/credits",    tags=["credits"])
 router.include_router(organization.router, prefix="/organization", tags=["organization"])
 # THE DATA-SUBJECT ROUTES: export and erasure of the caller's own account (privacy_service).

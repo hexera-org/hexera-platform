@@ -32,6 +32,15 @@ CONTAINS = (
     ("fea_plan.json", "the mesh plan: every size and the rule it came from"),
     ("geometry.step", "the CAD the mesh was built from, in metres"),
 )
+#: FEAW-new1: the solver files' lines for a mesh of 4-node (linear) tetrahedra, the user's ask
+CONTAINS_LINEAR = (
+    ("mesh.inp", "CalculiX / Abaqus input deck: 4-node tetrahedra (C3D4), every CAD face a *SURFACE "
+                 "and a *NSET named Face_k"),
+    ("mesh.bdf", "Nastran bulk data to INCLUDE in your run deck: 4-node CTETRA, every CAD face a SET3 of "
+                 "its grids and a BSURFS of its element faces, numbered k"),
+    ("mesh.cdb", "Ansys MAPDL archive: SOLID285 (4-node), every CAD face a node component FACE_k"),
+    *CONTAINS[3:],
+)
 SAME_NUMBERS = ("Every file has the same node and element numbers and the same Face_k, and its lengths in "
                 "metres. Each solver file is also its own download above: pick the one for your solver.")
 
@@ -112,6 +121,10 @@ def assembly_block(asm: Mapping) -> dict | None:
              "tie": "Bonded, tied: each part meshed on its own and tied where they touch (the parts could not be "
                     "fused into one mesh, or a pair is set not to be bonded)."}.get(mode, "")
     from meshpipeline.cad import fea_pairs as FP
+    from meshpipeline.engines.fea_plan import apart_words
+
+    # PLAN-fea-17: parts that touch nowhere are said as they are - separate pieces, not joined - never "bonded"
+    words = apart_words(asm) or words
 
     # PLAN-fea-19/20: every pair's type and every overlap's owner, as the run joined them
     pairs = [{"key": c.get("key"), "parts": c.get("parts"), "kind": c.get("kind"), "type": c.get("type"),
@@ -172,15 +185,51 @@ def _asked_words(q) -> list[str]:
     return report_words(q.get("requirements"))
 
 
+def roots_block(rules: Mapping) -> dict | None:
+    """PLAN-fea-38 / PLAN-fea-40 as built, in plain words: the elements through the thin wall where each root meets the
+    thicker part, and through the section it runs into (the neck) - each the fewest measured against the number
+    planned. None when the part has no root."""
+    j, s = rules.get("junctions") or {}, rules.get("sections") or {}
+    if not j.get("places") and not s.get("places"):
+        return None
+
+    def part(row: Mapping, what: str) -> str:
+        n, need = row.get("min"), row.get("needed")
+        if n is None:
+            return ""
+        short = len(row.get("short") or [])
+        return (f"at least {float(n):.2g} elements through {what} ({need} planned"
+                + (f"; {short} place(s) a little under it)" if short else ")"))
+
+    said = [w for w in (part(j, "the thin wall where it meets the thicker part"), part(s, "the section it runs into"))
+            if w]
+    if not said:
+        return None
+    places = max(int(j.get("places") or 0), int(s.get("places") or 0))
+    return {"places": places, "junction_min": j.get("min"), "section_min": s.get("min"),
+            "words": f"Roots and necks ({places} place(s)): " + "; ".join(said) + "."}
+
+
 def results(workspace) -> dict | None:
     """The block, or None for a workspace that holds no FEA plan."""
     from meshpipeline.contracts.decision_record import limit_met
+    from meshpipeline.engines.fea_plan import held_walls_built_words
     from meshpipeline.engines.fea_solvers import judge
-    from meshpipeline.engines.verdict_limits import fea_limits, through_wall_planned, words
+    from meshpipeline.engines.verdict_limits import (
+        fea_limits,
+        through_wall_built,
+        through_wall_held,
+        through_wall_planned,
+        words,
+    )
 
     ws = Path(workspace)
     plan = _read(ws / "fea_plan.json")
     q = _read(ws / "quality.json")
+    if (q.get("fea") or {}).get("made_by") == "engineer":
+        # THE ENGINEER'S MESH: its block from the record's numbers (the same numbers the chat quotes)
+        from meshpipeline.engines.fea_engineer import engineer_results
+        return engineer_results(ws)
     if not plan or not (q.get("fea") or {}).get("plan"):
         return None
     if (q.get("fea") or {}).get("shell"):
@@ -214,7 +263,10 @@ def results(workspace) -> dict | None:
     if any(r["ok"] is False and r["gating"] for r in rows) or q.get("fatal"):
         outcome, said = "fail", "The mesh fails a check no solver can work around."
     elif any(r["ok"] is False for r in rows):
-        outcome, said = "concerns", "Passed, with notes: the mesh is valid; some figures are past a limit (listed)."
+        # VER-new3: the headline names what was missed - never "Passed" over it
+        from meshpipeline.engines.verdict_limits import missed_headline
+        outcome = "concerns"
+        said = f"{missed_headline([r for r in rows if r['ok'] is False])}. The mesh is valid; each is listed below."
     elif any(r["ok"] is None and not r.get("told") for r in rows):
         # NOT MEASURED IS NOT MET: a figure missing (an older runner, a measurement that failed) is
         # never said to pass
@@ -228,10 +280,18 @@ def results(workspace) -> dict | None:
     need, floor, why = through_wall_planned(fea)
     tw_n = float(tw) if tw is not None else None
     reached = tw_n is not None and tw_n >= floor
+    held = through_wall_held(fea)
     through = {"ok": reached, "min": tw, "needed": need,
                "short": [{"face": s.get("face"), "thickness_mm": s.get("thickness_mm"), "elements": s.get("elements")}
                          for s in short],
-               "words": (f"Yes - at least {tw_n:.3g} elements through every wall "
+               # PLAN-fea-45: walls held under 2 through by the size typed - said as held, with the way back
+               **({"held": held} if held else {}),
+               # CHAT-N6: the held walls said once, from the mesh measured ("your 2 mm was held, so the thinnest gets
+               # about 0.86 elements through (1.68 mm wall at Face_7) ...")
+               "words": (f"{'As planned' if reached else 'Fewer than planned'} - "
+                         f"{held_walls_built_words(held, through_wall_built(fea))}"
+                         if held and tw_n is not None else
+                         f"Yes - at least {tw_n:.3g} elements through every wall "
                          f"({need} {'asked in your notes' if why else 'needed'})."
                          if reached and tw_n is not None else
                          f"No - {tw_n:.3g} elements through the thinnest wall, {need} asked in your notes."
@@ -240,6 +300,7 @@ def results(workspace) -> dict | None:
                                               f"{s.get('thickness_mm')} mm wall" for s in short[:5])
                           if short else "Not measured on this mesh."))}
 
+    roots = roots_block(rules)
     spot_rows = {s.get("spot"): s for s in (rules.get("hot_spots") or {}).get("short") or []}
     spots = []
     for h in plan.get("hot_spots") or []:
@@ -310,9 +371,22 @@ def results(workspace) -> dict | None:
     spent = TIMES.load(ws)
     if spent:
         extra["times"] = {**spent, "rows": TIMES.table_rows(spent)}
+    # NOTE-new5: what the mesh is made of and its size, in one plain line on the result panel - the size the same
+    # number the global-size row is judged on (fea_requirements.typical_size, measured on the delivered mesh)
+    order = int(q.get("element_order") or 2)
+    extra["element_words"] = "4-node tets" if order == 1 else "10-node tets"
+    if float(fea.get("typical_size_mm") or 0) > 0:
+        extra["typical_size_mm"] = float(fea["typical_size_mm"])
+    # FEAW-new1: 4-node tetrahedra when the user asked for linear elements - said as built, in every line
+    tets = "4-node tetrahedra (linear)" if order == 1 else "quadratic tetrahedra (10-node)"
+    # SHSTAGE-7b: a shell asked for and this solid delivered instead - why, the report's first line
+    from meshpipeline.engines.shell_run import asked_not_made
+    lead = asked_not_made(ws)
+    if lead:
+        extra["lead"] = lead
     return {**extra,
         "title": "FEA mesh",
-        "summary": (f"{cells:,} quadratic tetrahedra (10-node), a solid mesh"
+        "summary": (f"{cells:,} {tets}, a solid mesh"
                     + (f" of {len(asm['parts'])} parts" if asm else "")
                     + (f", {level} level" if level else "") + f"; {len(faces)} named faces."),
         "level": level,
@@ -323,11 +397,14 @@ def results(workspace) -> dict | None:
         "elements": cells,
         "through_wall": through,
         "plan_words": (list(plan.get("words") or []) + ([net["words"]] if net and net.get("words") else [])
-                       + [w for w in [tiny_words(tiny), faces_said] if w] + _asked_words(q)),
+                       + [w for w in [tiny_words(tiny), faces_said, (roots or {}).get("words")] if w]
+                       + _asked_words(q)),
+        **({"roots": roots} if roots else {}),
         "hot_spots": spots,
         "faces": faces,
         "download": {"words": "The full download holds:",
-                     "contains": [{"file": f, "words": w} for f, w in CONTAINS if _present(ws, f)],
+                     "contains": [{"file": f, "words": w} for f, w in (CONTAINS_LINEAR if order == 1 else CONTAINS)
+                                  if _present(ws, f)],
                      "later": SAME_NUMBERS},
         # PASS / WARNINGS / FAIL PER SOLVER, by each solver's own published checks
         # (engines/fea_solvers.py), with its file and whether that solver has really run it
@@ -335,5 +412,6 @@ def results(workspace) -> dict | None:
     }
 
 
-__all__ = ["CONTAINS", "JOINT_WORDS", "SAME_NUMBERS", "assembly_block", "results", "safety_net_block",
+__all__ = ["CONTAINS", "CONTAINS_LINEAR", "JOINT_WORDS", "SAME_NUMBERS", "assembly_block", "results", "roots_block",
+           "safety_net_block",
            "viewer_face_names"]

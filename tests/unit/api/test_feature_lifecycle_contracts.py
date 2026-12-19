@@ -128,7 +128,15 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/chat"),                 # the caller's own conversations, keyset paged
         ("GET", "/api/v1/chat/history/{session_id}"),
         ("POST", "/api/v1/chat/message"),
+        ("GET", "/api/v1/chat/engineer/{session_id}/{key}"),  # the console polls the AI mesh engineer's reply
+        ("POST", "/api/v1/chat/engineer/{session_id}/stop"),  # the workspace chat's Stop
+        # THE PART'S ONE LIVE CARD (api/v1/chat_card.py, CHAT-card1): read at any moment, and its Proceed - the only
+        # request of the chat that starts a mesh, a family, a study or a version
+        ("GET", "/api/v1/chat/card/{session_id}"),
+        ("POST", "/api/v1/chat/card/{session_id}/approve"),
+        ("POST", "/api/v1/chat/card/{session_id}/repair"),      # its repair choice: direct, or repair first
         ("POST", "/api/v1/chat/notes"),          # the console's notes box, kept word for word
+        ("DELETE", "/api/v1/chat/notes/{session_id}/{note_id}"),  # PLAN-fea-46: Undo of an offer pressed
         ("POST", "/api/v1/chat/attachments"),    # a picture or text file attached in either box (NOTE-16)
         ("GET", "/api/v1/chat/attachments/{session_id}/{attachment_id}"),  # owner only, never sniffed
         ("GET", "/api/v1/client-config"),
@@ -191,9 +199,14 @@ def test_the_served_routes_are_exactly_the_supported_set():
         # CRS v5 beta, Decision 2: the repair view (original + repaired CAD, pins, deviation) and
         # the repair report as HTML and JSON - the console's repair result (PR 3)
         ("GET", "/api/v1/simulation/{job_id}/repair/surfaces"),
+        ("POST", "/api/v1/simulation/{job_id}/faces/at"),  # the CAD face under a click on a delivered mesh (chat chip)
         ("GET", "/api/v1/simulation/{job_id}/repair/report.html"),
         ("GET", "/api/v1/simulation/{job_id}/repair/report.json"),
         ("GET", "/api/v1/simulation"),           # the tenant's run list, keyset paged
+        # the console's Projects page: one row per chat (its runs grouped under it), and its rename
+        ("GET", "/api/v1/projects"),
+        ("GET", "/api/v1/projects/{session_id}"),
+        ("PATCH", "/api/v1/projects/{session_id}"),
         ("GET", "/api/v1/simulation/{job_id}"),
         # a NEW download link for one deliverable, minted at click time; its life scales with size
         ("GET", "/api/v1/simulation/{job_id}/artifacts/{artifact_id}/download"),
@@ -205,10 +218,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/simulation/{job_id}/surface"),
         ("GET", "/api/v1/simulation/{job_id}/surface.vtk"),     # the viewer's ParaView export
         ("GET", "/api/v1/simulation/{job_id}/report.html"),     # the Mesh report, a download of its own
-        # THE MESH ARRIVING: a boundary surface of the mesh-so-far, while the run is still meshing.
-        # Served only where MESH_PROGRESSIVE_SNAPSHOT_ENABLED is on, from the pointer the run
-        # itself published; the viewer asks for it when a `mesh_partial` event says there is one.
-        ("GET", "/api/v1/simulation/{job_id}/mesh/partial"),
+        ("GET", "/api/v1/simulation/{job_id}/signoff.html"),    # RESULT-7: the sign-off report with a solver's table
         ("POST", "/api/v1/upload/step-file"),
         # THE DIRECT UPLOAD for a file too large for a request body: begin (a signed PUT URL for
         # one object), then finish (the multipart route's checks on the bytes that arrived). The
@@ -223,10 +233,43 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/geometry/{session_id}/check/parts/{name}.png"),  # the checklist card's pictures
         ("GET", "/api/v1/geometry/{session_id}/check/parts/model"),  # the checklist's model, turned in 3D
         ("POST", "/api/v1/geometry/{session_id}/check/parts/finalize"),  # Finalize notes: read the parts they name
+        ("GET", "/api/v1/geometry/{session_id}/check/model"),     # the "Your model" panel (NOTE-spec1)
+        ("POST", "/api/v1/geometry/{session_id}/check/model"),    # the user's edits on it (NOTE-spec3)
+        ("POST", "/api/v1/geometry/{session_id}/check/model/read"),  # the user's words read into it
         ("POST", "/api/v1/geometry/{session_id}/check/faces/at"),  # NOTE-17: the face under a click on the stage
         ("GET", "/api/v1/geometry/{session_id}/check/shell-surface"),  # SHSTAGE-4: the mid-surface over the part
+        ("GET", "/api/v1/geometry/{session_id}/check/edge-health"),  # VIEW-1: the part's edges by class
+        ("GET", "/api/v1/geometry/{session_id}/check/plan-sizes"),   # VIEW-2: each face's planned size
+        ("GET", "/api/v1/geometry/{session_id}/check/thickness"),    # VIEW-3: each face's measured wall
         ("POST", "/api/v1/geometry/{session_id}/check/retry"),    # run the scout or the naming again
         ("POST", "/api/v1/ws/ticket"),
+        ("POST", "/api/v1/ws/chat-ticket"),
+        ("GET", "/api/v1/simulation/{job_id}/section.bin"),   # an FEA solid's inside, for the viewer's Section   # the chat push: the engineer's status lines and reply ready
+        # THE WORKSPACE BUILD LEDGER (workspace A1, api/v1/workspace/builds.py): the workspace's builds list, one
+        # build, its outputs, the plot's fields and series, and one measure's spread - read by the workspace UI
+        ("GET", "/api/v1/parts/{sid}/builds"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/outputs"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/histogram"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/spreads"),
+        ("GET", "/api/v1/parts/{sid}/fields"),
+        ("POST", "/api/v1/parts/{sid}/series"),
+        # workspace measures (package 03): a build's surface and grid surface for the viewer, and one compare picture
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/surface"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/grid-surface"),
+        ("GET", "/api/v1/parts/{sid}/builds/{n}/compare/{name}.png"),
+        # workspace studies (package 04): a part's studies, one study, its Stop, and a picture a worker chose
+        ("GET", "/api/v1/parts/{sid}/studies"),
+        ("GET", "/api/v1/parts/{sid}/studies/{study_id}"),
+        ("POST", "/api/v1/parts/{sid}/studies/{study_id}/stop"),
+        ("GET", "/api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}"),
+        # workspace versions (package 06): a part's versions, one version, the diff with an earlier one, a fresh
+        # bundle link, and the soft delete
+        ("GET", "/api/v1/parts/{sid}/versions"),
+        ("GET", "/api/v1/versions/{version_id}"),
+        ("GET", "/api/v1/versions/{version_id}/diff"),
+        ("GET", "/api/v1/versions/{version_id}/bundle"),
+        ("DELETE", "/api/v1/versions/{version_id}"),
         # THE DATA-SUBJECT ROUTES (docs/compliance/dsar-runbook.md). Console session only - an API
         # key is refused both - because a leaked key must not export a tenant wholesale or erase it.
         ("GET", "/api/v1/account/export"),       # everything held about the caller, one JSON file

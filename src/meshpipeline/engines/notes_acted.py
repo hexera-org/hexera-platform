@@ -26,6 +26,8 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
+from meshpipeline.contracts import element_words as EW
+
 logger = logging.getLogger(__name__)
 
 RULE = "NOTE-15"
@@ -89,6 +91,7 @@ def facts_of(state: Mapping | None, engine: str = "") -> dict:
         out["topology"] = "fea" if purpose and is_fea(purpose) else topology_of(purpose)
         from meshpipeline.contracts import flow_conditions as FC
         out["conditions"] = FC.read(str(s.get("request_txt") or ""), s.get("intake_patches") or [])
+        out["model"] = model_facts(s.get("model_spec"))
     except Exception:  # noqa: BLE001 - a fact not read is an act not claimed
         logger.debug("notes acted: facts not read", exc_info=True)
     return out
@@ -117,9 +120,9 @@ def engine_asked(notes: str) -> tuple[str, str]:
     return got
 
 
-def _label(engine: str) -> str:
+def _label(engine: str, article: str = "") -> str:
     from meshpipeline.engines.registry import engine_label
-    return engine_label(engine)
+    return engine_label(engine, article=article)
 
 
 def same_engine(asked: str, used: str) -> bool:
@@ -135,7 +138,7 @@ def same_engine(asked: str, used: str) -> bool:
 
 def why_not(asked: str, used: str, facts: Mapping) -> str:
     """Why the engine asked did not make this mesh, in plain words."""
-    label = _label(asked)
+    label = _label(asked, "the")
     topo = str(facts.get("topology") or "")
     if topo in ("internal", "external"):
         from meshpipeline.engines.registry import engines_producing_topology
@@ -149,18 +152,18 @@ def why_not(asked: str, used: str, facts: Mapping) -> str:
 
 def _engine_entry(asked: str, quote: str, facts: Mapping) -> dict:
     used = str(facts.get("engine") or "")
-    label = _label(asked)
+    label = _label(asked, "a")
     entry: dict[str, Any] = {"act": "engine", "engine": asked, "used": used, "quotes": [quote],
                              "asked": f"meshed with {label}"}
     if not used or same_engine(asked, used):
-        shown = _label(used) if used else label
+        shown = _label(used, "a") if used else label
         entry.update(met=True if used else None, line=f"From your notes: meshed with {shown}, as you asked.",
                      delivered="")
     else:
         why = why_not(asked, used, facts)
         entry.update(met=False, why=why,
-                     line=f"From your notes: you asked for {label}; {why}, so this mesh was made with {_label(used)}.",
-                     delivered=f"{why}, so it was made with {_label(used)}")
+                     line=f"From your notes: you asked for {label}; {why}, so this mesh was made with {_label(used, 'a')}.",
+                     delivered=f"{why}, so it was made with {_label(used, 'a')}")
     return entry
 
 
@@ -181,7 +184,9 @@ def _rest(quote: str, spellings: list[str], covered: list[str]) -> list[str]:
 
 
 def _engine_spellings(engine: str) -> list[str]:
-    return [engine, _label(engine), _label(engine).replace(" ", "")]
+    # WORD-tmp9: the tool's own names too (aliases) - a note says "use snappyHexMesh", the label says "cube mesh"
+    from meshpipeline.agents.intake.vocabulary import engine_spellings
+    return list(dict.fromkeys([engine, _label(engine), _label(engine).replace(" ", ""), *engine_spellings(engine)]))
 
 
 def _only_engine(quote: str, asked: str, covered: list[str]) -> bool:
@@ -217,6 +222,54 @@ def _only_kind(quote: str, topology: str, covered: list[str]) -> bool:
         return False
     rest = _rest(quote, [], covered)
     return bool(rest) and any(w in _KIND_CORE for w in rest) and all(w in vocab for w in rest)
+
+
+#: NOTE-spec25 (dev, 11 Dec, job f7e474b9: "FEA, static stress, hex mesh, 2 mm on the whole part" ended "1 other thing
+#: your notes say about the mesh could not be applied: "hex mesh" - no mesh setting of ours matches it yet"): WHAT TO
+#: MESH A PART AS (bricks, a shell, left out) IS THE MODEL'S. The model reader set it as the part's treatment and it has
+#: a row of its own among the asks (met, or met differently with why - engines/promises); the notes' reader holds no
+#: setting for it, and must not tell or count it as not applied.
+RULE_TREATMENT = "NOTE-spec25"
+_TREAT_SAID = {"solid_hex": EW.HEX_RX,                    # CHAT-N2: the one shared set of hex words
+               "shell": re.compile(r"\b(?:shells?|mid-?surface)\b", re.I),
+               "leave_out": re.compile(r"\b(?:leave|left|omit\w*|skip\w*|exclude\w*)\b", re.I)}
+#: the words a clause that only asks for bricks is made of ("hex mesh", "all hexahedral elements", "8-node bricks")
+_HEX_WORDS = frozenset("hex hexa hexes hexahedral hexahedra hexahedron hexahedrons hexahedrals brick bricks element "
+                       "elements solid swept sweep structured mapped 8 node nodes noded all fully pure only".split())
+
+
+def model_facts(spec: Any) -> dict:
+    """NOTE-spec25: what the user's model sets a part to be meshed as: {"kinds": the treatments it sets, "quotes": the
+    user's words its reader set a treatment from}. {} with none. Never raises."""
+    try:
+        from meshpipeline.contracts import model_spec as MS
+        kinds = sorted(set(MS.treatments(spec).values())) if isinstance(spec, Mapping) else []
+        if not kinds:
+            return {}
+        quotes = [str(r.get("quote") or "") for r in spec.get("brief") or [] if isinstance(r, Mapping)
+                  and any(str((s or {}).get("path") or "").endswith(".treatment") for s in r.get("set") or []
+                          if isinstance(s, Mapping))]
+        return {"kinds": kinds, "quotes": [q for q in quotes if q.strip()]}
+    except Exception:  # noqa: BLE001 - a fact not read is an act not claimed
+        logger.debug("notes acted: the model's treatments not read", exc_info=True)
+        return {}
+
+
+def _only_treatment(quote: str, model: Mapping | None, covered: list[str]) -> bool:
+    """NOTE-spec25: whether a quote only says what to mesh a part as, and the model sets that: its own words name a
+    treatment the model holds, and either the model's reader set the treatment from these very words, or (bricks)
+    nothing else is asked in them."""
+    kinds = set((model or {}).get("kinds") or ())
+    said = [k for k, rx in _TREAT_SAID.items() if k in kinds and rx.search(str(quote or ""))]
+    if not said:
+        return False
+    q = " ".join(str(quote or "").lower().split())
+    for mine in (model or {}).get("quotes") or []:
+        m = " ".join(str(mine).lower().split())
+        if m and (q in m or m in q):
+            return True
+    rest = _rest(quote, [], covered)
+    return "solid_hex" in said and bool(rest) and all(w in _HEX_WORDS for w in rest)
 
 
 def _only_unit(quote: str, covered: list[str]) -> bool:
@@ -286,7 +339,7 @@ def _wall_act(quote: str, sec: dict, facts: Mapping) -> bool:
         if ph.get("fluid") is None and c.get("fluid") in FC.NU:
             ph["fluid"] = c["fluid"]
     req.setdefault("rows", []).append({"id": "w1", "field": "layers:y_plus", "quote": " ".join(str(quote).split()),
-                                       "asked": "y+ of about 1 at the walls (a resolved wall)"})
+                                       "asked": "y+ estimate of about 1 at the walls (a resolved wall)"})
     sec["requirements"] = req
     return True
 
@@ -394,6 +447,10 @@ def _apply(sec: dict, notes: str, facts: Mapping) -> dict:
             # the wall treatment the rows build, or words an applied row already holds the meaning of: one ask,
             # told by its row - never a second one "not applied"
             entries.append({"act": "covered", "quotes": [q], "line": ""})
+            return True
+        if not engine_only and _only_treatment(q, facts.get("model"), covered):
+            # NOTE-spec25: what to mesh the part as - the model's, told by its own row of the asks
+            entries.append({"act": "treatment", "quotes": [q], "line": ""})
             return True
         act, line = (("engine", "") if asked and _only_engine(q, asked, covered) else ("", "")) if engine_only \
             else _act_of(q, facts, covered, asked)

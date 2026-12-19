@@ -227,6 +227,9 @@ class TerminalAssembly:
     #: the fidelity numbers of the mesh the run ends with (final_result.cad_fidelity_record) - carried
     #: into the final result verbatim; {} when no mesh was measured
     cad_fidelity: dict = field(default_factory=dict)
+    #: RUN-19: the delivered mesh's cells, machine and the part's cell need (final_result.mesh_size_record) - carried
+    #: into the final result verbatim; {} when no mesh was measured
+    mesh_size: dict = field(default_factory=dict)
 
     #: node_failure_handler's blameless SYSTEM-failure note, honoured only when api_failure is set
     pre_composed_message: str = ""
@@ -237,9 +240,6 @@ class TerminalAssembly:
     failure_facts: dict = field(default_factory=dict)
     #: reviews started again on the same validated mesh (pipeline/graph.node_review_retry)
     review_reruns: int = 0
-    #: the concluded review's wrong-problem findings (final_result.review_blocking) - the only
-    #: review findings that fail a run; they name, in the failure, which way the mesh is wrong
-    review_blocking: list = field(default_factory=list)
     #: the repair review's items and park (application/repair_review_park.ReviewPlan); None when
     #: review is off or the run left nothing for a person. status == pending_review means PARK.
     review_plan: ReviewPlan | None = None
@@ -248,6 +248,13 @@ class TerminalAssembly:
     review_left: dict = field(default_factory=dict)
     #: what the steps that read the user's own notes said they did with them (contracts/user_notes)
     notes_remarks: list = field(default_factory=list)
+    mark_results: list = field(default_factory=list)
+    #: what the check told the user about the part and they went on with (CHECK-1, CHECK-3); [] = nothing
+    check_said: list = field(default_factory=list)
+    #: SHSTAGE-7b: what was asked and not made (a shell asked, a solid delivered), said first; [] = nothing
+    lead: list = field(default_factory=list)
+    #: whose lead it is: "mesh_engineer" for the AI mesh engineer's own report, else ""
+    lead_by: str = ""
 
 
 @dataclass(frozen=True)
@@ -287,7 +294,6 @@ def build_terminal_result(assembly: TerminalAssembly, *, delivered_types: list) 
         failure_cause=assembly.failure_cause,
         failure_facts=dict(assembly.failure_facts or {}),
         review_reruns=assembly.review_reruns,
-        review_blocking=list(assembly.review_blocking or []),
         # a run that exhausted its top-level budget mid-graph is reported truthfully as
         # timed_out rather than as the downstream symptom it produced.
         pipeline_timed_out=assembly.pipeline_timed_out)
@@ -303,7 +309,11 @@ def build_terminal_result(assembly: TerminalAssembly, *, delivered_types: list) 
     result = _fr.with_repair_lineage(result, assembly.repair_lineage)
     result = _fr.with_repair(result, assembly.repair)
     result = _fr.with_notes_remarks(result, assembly.notes_remarks)
+    result = _fr.with_mark_results(result, assembly.mark_results)
+    result = _fr.with_check_said(result, assembly.check_said)
+    result = _fr.with_lead(result, assembly.lead, getattr(assembly, "lead_by", ""))
     result = _fr.with_cad_fidelity(result, assembly.cad_fidelity)
+    result = _fr.with_mesh_size(result, assembly.mesh_size)
     # The ONLY pre-composed message honoured is the blameless SYSTEM-failure note; any other stale
     # draft (e.g. a pre-delivery outcome_message) is discarded so one renderer owns the closing.
     # When the result itself names what failed (a review that did not conclude says which way it

@@ -46,7 +46,7 @@ def test_a_sized_part_holds_every_size_inside_what_was_asked():
     # a part the user did not size is the rules' own
     assert zs["W4.1"]["size_m"] == pytest.approx(OTHER["size_m"]) and not zs["W4.1"].get("user")
     words = " ".join(P.user_words({"user_sizes": SIZES, "zones": list(zs.values())}))
-    assert "You asked for 3-4 mm elements on Part_9" in words
+    assert "You asked for 3-4 mm elements on part 9" in words
     assert "fewer than 2 elements through them" in words and "cannot be built valid" in words
     assert "PLAN-fea" not in words
 
@@ -81,7 +81,9 @@ def test_a_plan_of_the_users_choice_is_never_tightened_by_the_ladder():
     ({"asked": 500_000, "mode": "about"}, 530_000, 500_000, None),          # within 10%: delivered
     ({"asked": 500_000, "mode": "about", "lowest": True}, 900_000, 700_000, None),   # the lowest valid: nothing lower
     ({"asked": 500_000, "mode": "about", "kept_rules": True}, 900_000, 700_000, None),
-    ({"asked": 500_000, "mode": "at_most"}, 520_000, 480_000, None),
+    # NOTE-new6: a cap is met only at or under it - 4% over "at most 500k" is missed, so it is re-aimed
+    ({"asked": 500_000, "mode": "at_most"}, 520_000, 480_000, (520_000 / 480_000) ** FD.REAIM_DAMP),
+    ({"asked": 500_000, "mode": "at_most"}, 495_000, 480_000, None),
     ({"asked": 500_000, "mode": "range", "low": 400_000, "high": 600_000}, 650_000, 500_000, 1.3 ** FD.REAIM_DAMP),
 ])
 def test_a_built_count_off_the_ask_is_re_aimed_once(t, cells, est, want):
@@ -127,7 +129,7 @@ def test_a_real_part_sized_by_the_user(tmp_path):
         assert z["user"] == "Part_1"
         assert z["size_m"] >= 0.006 * (1 - 1e-6) or z.get("valid_held")
     assert plan["estimate"]["elements"] != rules["estimate"]["elements"]
-    assert any("You asked for 6-8 mm elements on Part_1" in w for w in plan["words"])
+    assert any("You asked for 6-8 mm elements on your part" in w for w in plan["words"])
     assert any(d["rule"] == "PLAN-fea-29" for d in plan["decisions"])
     # with a count as well, the sizes come first and the words say so
     both = FD.choose_plan(record, surface, diag, sizes=sizes, target={"elements": 100, "mode": "about",

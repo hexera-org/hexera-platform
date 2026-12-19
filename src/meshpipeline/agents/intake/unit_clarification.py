@@ -194,8 +194,26 @@ def before_run(size_mm, proposal: LengthUnit | None, inference: dict | None = No
     return "One thing before I start the run. " + body
 
 
+def holding(size_mm, proposal: LengthUnit | None = None, inference: dict | None = None) -> str:
+    """The question when the unit is the ONE thing the part check waits for (session f7da0adf: "Proceed" was answered
+    "I'm still drawing your part"): what is holding things up, then the question with the part's sizes."""
+    if not size_mm:
+        return ("Your part is measured. I only need one thing before I go on: what unit is the file in - millimetres, "
+                "centimetres, metres, or inches?")
+    take = proposal or PROPOSED
+    reading = f"{inference['words']} " if inference and str(inference.get("unit")) == take.value \
+        and inference.get("words") else ""
+    return ("Your part is measured. I only need one thing before I go on: what unit the file is in, because it does not "
+            f"say. {reading}{size_hint(size_mm)} Say ok for {_UNIT_WORDS[take]}, or name the unit.")
+
+
+def holds_check(intake_gate) -> bool:
+    """Whether the question was asked because the part check waits for nothing but the unit."""
+    return bool(((intake_gate or {}).get("unit_question") or {}).get("holds"))
+
+
 def noted(unit: LengthUnit) -> str:
-    return f"Noted: the file is in {_UNIT_WORDS[unit]}."
+    return f"The file is in {_UNIT_WORDS[unit]}."  # CHAT-new2: the fact, no filler
 
 
 def needs_confirmation(session) -> bool:
@@ -302,6 +320,39 @@ def stated_unit(message: str) -> LengthUnit | None:
     return None
 
 
+#: UNIT-6: words that say the FILE's own unit is wrong ("the file says inches but it is mm", "the unit in the file
+#: is wrong", "it was exported with the wrong unit") - not merely what unit the user works in.
+_FILE_WRONG = re.compile(r"\b(?:wrong|incorrect|mis-?labell?ed)\b"
+                         r"|\b(?:says?|states?|declares?|claims?|is\s+marked|is\s+labell?ed)\b[^.?!]*\bbut\b")
+
+
+#: UNIT-6: a sentence whose subject is the FILE itself (its geometry, its numbers, "it") and says what unit it is in:
+#: "the file is in metres", "the model was drawn in inches", "the coordinates are in mm". Not "units are mm", "the
+#: sizes are in mm" or "use mm": those name the unit the person works in.
+_FILE_SUBJECT = (r"(?:file|geometry|model|cad|step|stl|obj|vtp|iges|part|drawing|coordinates?|numbers|it|everything|"
+                 r"this|that|they)")
+_FILE_STATES = re.compile(r"\b" + _FILE_SUBJECT + r"(?:'s|'re|\s+(?:is|are|was|were|uses|used))?\s+(?:"
+                          + _FILLER + r"\s+)*(?:in\s+)?(?:the\s+)?(" + _UNIT_WORD + r")\b(?!\s*(?:per\b|/))")
+
+
+def says_file_unit_wrong(message: str, file_unit: LengthUnit) -> bool:
+    """UNIT-6: whether the message plainly says the file's own unit is not the one it states, so a unit it names
+    re-reads the file: it says what unit the FILE is in ("the file is in metres", "the model was drawn in inches"),
+    rejects the file's unit by name ("mm, not inches", "it isn't inches"), or says the file's unit is wrong or that
+    the file states one unit but is another. "Units are mm" never does: on a file that states its unit, that is the
+    unit the person works in, not a correction of the file."""
+    low = _respelled(str(message or "").lower())
+    if not low.strip():
+        return False
+    rejected = {parse_unit(w) for w in re.findall(r"\b(?:not|no|isn'?t|aren'?t|never|rather than|instead of)\s+"
+                                                  r"(?:in\s+|the\s+)?(" + _UNIT_WORD + r")\b", low)}
+    if file_unit in rejected:
+        return True
+    if any(parse_unit(m.group(1)) is not file_unit for m in _FILE_STATES.finditer(low)):
+        return True
+    return bool(_FILE_WRONG.search(low)) and mentions_unit(low)
+
+
 #: The words a sentence that only says what unit the file is in is made of, besides the unit.
 _UNIT_SENTENCE_WORDS = _REPLY_FILLER | frozenset({
     "file", "geometry", "model", "cad", "step", "part", "drawing", "coordinate", "coordinates",
@@ -322,9 +373,10 @@ def only_states_unit(message: str) -> bool:
     return not rest and bool(_UNIT_ANYWHERE.search(low))
 
 
-def asked(intake_gate, proposal: LengthUnit | None = None) -> dict:
+def asked(intake_gate, proposal: LengthUnit | None = None, *, holds: bool = False) -> dict:
     gate = dict(intake_gate or {})
-    gate["unit_question"] = {"asked": True, **({"proposed": proposal.value} if proposal else {})}
+    gate["unit_question"] = {"asked": True, **({"proposed": proposal.value} if proposal else {}),
+                             **({"holds": True} if holds else {})}
     return gate
 
 

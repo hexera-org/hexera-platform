@@ -65,7 +65,7 @@ def test_the_flow_fields_are_read_checked_and_said_in_cells():
     asked = [r["asked"] for r in req["rows"]]
     assert asked[:3] == ["cell size 20 mm", "cells of 2 mm at the walls", "no cell smaller than 0.5 mm"]
     assert "at most 8 million cells" in asked and "5 boundary layers" in asked
-    assert "first boundary layer 0.02 mm thick" in asked and "y+ of about 1 at the walls" in asked
+    assert "first boundary layer 0.02 mm thick" in asked and "y+ estimate of about 1 at the walls" in asked
     assert "cells of 2 mm at the wing" in asked
     assert all(narration_ok(line) for line in MR.live_words(MR.section("used", requirements=req)))
 
@@ -198,6 +198,9 @@ def test_snappy_takes_the_wall_size_layers_growth_and_limits(tmp_path):
     assert "relativeSizes false;" in text and "firstLayerThickness 2e-05;" in text and "expansionRatio 1.2;" in text
     assert "finalLayerThickness" not in text.split("addLayersControls")[1].split("meshQualityControls")[0]
     assert re_num(text, "maxNonOrtho") == 65 and re_num(text, "maxInternalSkewness") == 4
+    # CFDREQ-54: the typed skewness holds the wall faces too (checkMesh reads every face), though the bar inside was
+    # already at it
+    assert re_num(text, "maxBoundarySkewness") == 4
     assert "nCellsBetweenLevels" in text
     plan = json.loads((tmp_path / "c" / CR.PLAN_FILE).read_text())["rows"]
     asked = {r["field"]: r["id"] for r in req["rows"]}
@@ -552,3 +555,24 @@ def test_a_y_plus_with_the_flows_numbers_is_the_first_layer_snappy_builds(tmp_pa
     assert 5e-6 < h < 3e-5 and "relativeSizes false;" in text
     row = ask.rows[ask.rid("layers:y_plus")]
     assert row["status"] == "applied" and row["first_m"] == float(f"{h:.4g}")
+
+
+def test_a_first_layer_for_y_plus_1_is_said_as_the_resolved_wall_it_is(tmp_path):
+    """CFDREQ-tmp20: one true sentence - what was asked, what was built, whether it meets. A first layer sized for
+    "y+ around 1" that fits under the wall cells is a resolved wall, met; never "not possible as asked - wall
+    functions: ... y+ about 0.5" (e2e2 lab)."""
+    req, _d, _ = _read("y+ around 1. Air at 30 m/s, chord 0.244 m.",
+                       layers=[{"what": "y_plus", "value": 1, "unit": "none", "quote": "y+ around 1"}],
+                       physics=[{"what": "air", "value": 0, "unit": "none", "quote": "Air at 30 m/s"},
+                                {"what": "velocity", "value": 30, "unit": "m/s", "quote": "Air at 30 m/s"},
+                                {"what": "length", "value": 0.244, "unit": "m", "quote": "chord 0.244 m"}])
+    ask = CR.Ask(req, "snappy")
+    _snappy(tmp_path / "y", ask)
+    first = ask.rows[ask.rid("layers:y_plus")]["first_m"]
+    fit = CR.wall_fit(ask, first, 0.004)
+    assert fit["treatment"] == "resolved" and not CR.wall_moved(ask, fit)
+    words = CR.wall_words(ask, fit, 10, 1.2)
+    # CFDREQ-tmp22: said in plain words (the y+ at the first cell's centre stays in the row's facts)
+    assert words.startswith("first layer about ") and "sized for a resolved wall" in words and "y+" not in words, words
+    assert fit["y_plus"] == pytest.approx(0.5, rel=0.05)
+    assert "wall functions" not in words

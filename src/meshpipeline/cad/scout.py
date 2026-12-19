@@ -70,6 +70,24 @@ class UnreadableCad(RuntimeError):
     """The file could not be read as a CAD part; the message says why in the user's words."""
 
 
+class EmptyCad(UnreadableCad):
+    """The file reads, but holds no faces at all - nothing to draw, measure or mesh (an assembly's top
+    file whose parts were saved as other files; an export of sketches or axes only). Said plainly, with
+    the user's way on, instead of the reader's null-object crash further down."""
+
+
+EMPTY_CAD_WORDS = ("This file has no 3D shape in it (no solids or surfaces), so there is nothing to mesh. "
+                   "If it is the top file of an assembly, its parts were saved as separate files: export the "
+                   "assembly again as one STEP file with its parts included, or upload the part files.")
+
+
+def _has_faces(shape) -> bool:
+    from OCP.TopAbs import TopAbs_FACE
+    from OCP.TopExp import TopExp_Explorer
+
+    return shape is not None and not shape.IsNull() and TopExp_Explorer(shape, TopAbs_FACE).More()
+
+
 
 #: THE DIGITS A LENGTH KEEPS: millimetres to 2 decimals, metres to 6 - unless the whole part is under
 #: 1 mm as read. Then it is almost surely a file in metres read as millimetres before the user says
@@ -226,7 +244,7 @@ VIEW_REMESHES = 3
 
 
 def write_view_stl(path, dest, *, prepared, angular_deflection: float = 0.3, shape=None,
-                   max_triangles: int = VIEW_MAX_TRIANGLES) -> Path:
+                   max_triangles: int = VIEW_MAX_TRIANGLES, meshed: list | None = None) -> Path:
     """The part's skin as a binary STL in metres, for the pictures the user and the vision model
     look at. Coarser than a meshing surface on purpose: it only has to look right. `shape` is the
     part as read_cad read it, when the caller has it already: a big STEP takes 10-25 s to read.
@@ -234,7 +252,8 @@ def write_view_stl(path, dest, *, prepared, angular_deflection: float = 0.3, sha
     SIZED TO THE MODEL (occ_box.mesh_for_model): a part of up to a few thousand faces is drawn
     exactly as it always was; a bigger model at deflections that grow with its face count, and one
     that still comes out past `max_triangles` is meshed again coarser - a view that has to look
-    right, drawn in seconds, never a skin too heavy for the stage to open."""
+    right, drawn in seconds, never a skin too heavy for the stage to open. `meshed`, when given, receives the
+    scaled and meshed copy the skin was written from (VIEW-1 reads its edges and faces from it, in metres)."""
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
     from OCP.StlAPI import StlAPI_Writer
 
@@ -262,6 +281,8 @@ def write_view_stl(path, dest, *, prepared, angular_deflection: float = 0.3, sha
     writer.ASCIIMode = False
     if not writer.Write(shape, str(dest)):
         raise UnreadableCad("the part's skin could not be written for viewing")
+    if meshed is not None:
+        meshed.append(shape)
     return dest
 
 
@@ -386,12 +407,15 @@ def _read_shape(path: Path):
     from OCP.STEPControl import STEPControl_Reader
 
     # the product's one IGES reader (cad/iges_read): B-splines kept whole
-    from meshpipeline.cad.iges_read import iges_reader, is_iges
+    from meshpipeline.cad.iges_read import iges_reader, is_iges, read_failure
     reader = iges_reader() if is_iges(path) else STEPControl_Reader()
     if reader.ReadFile(str(path)) != IFSelect_RetDone:
-        raise UnreadableCad(f"the file could not be read as CAD ({path.name})")
+        raise UnreadableCad(read_failure(str(path)) or f"the file could not be read as CAD ({path.name})")
     reader.TransferRoots()
-    return reader.OneShape()
+    shape = reader.OneShape()
+    if not _has_faces(shape):
+        raise EmptyCad(EMPTY_CAD_WORDS)
+    return shape
 
 
 Vec3 = tuple[float, float, float]
@@ -881,8 +905,9 @@ def scout_cad(path, *, prepared, angular_deflection: float = 0.3, shape=None,
             pool = mouths or [o for o in discs if o.rim_free and not o.inward and id(o) not in walls
                               and (o.depth <= 0.0 or o.depth_ratio >= MIN_MOUTH_DEPTH)]
             if len(mouths) >= 2 and box_like:
-                notes.append(f"flat faces cover {100 * flat_share:.0f}% of the part's box and the part fills "
-                             f"{100 * fill:.0f}% of it, so it reads as a solid body in a flow, not a fluid passage")
+                # WORD-tmp8 (S07-16): what it means for the flow first, the measure after, in everyday words
+                notes.append(f"it looks like a solid part the flow goes around, not a passage it flows through: it is "
+                             f"mostly flat faces and fills {100 * fill:.0f}% of its box")
             elif len(mouths) >= 2 and machined:
                 notes.append(f"{odd_flats} odd flat faces against {len(mouths)} mouth-like ones, so it reads "
                              "as a machined body in a flow, not a fluid passage")

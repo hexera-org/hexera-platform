@@ -223,10 +223,14 @@ def takes_driver(attempt: BuilderAttempt, state) -> bool:
 async def _read_flow_requirements(attempt: BuilderAttempt, state, *, job_id: str, publish) -> None:
     """The flow route's reading of the notes (engines/cfd_requirements.read_for_attempt), for every CFD engine.
     Never fails an attempt (but a fenced worker's stale publish)."""
+    from meshpipeline.engines import cfd_engineer as CE
     from meshpipeline.engines import cfd_requirements as CR
     try:
         ws = getattr(attempt, "workspace", None)
         if ws is None or attempt.engine not in CR.ENGINES or not CR.flow_run(ws, state):
+            return
+        if CE.engineer_reads_words(str(attempt.engine or ""), state):
+            # THE ENGINEER READS THE WORDS (Areen, 16 Dec: Opus governs): no second reading of them under its run
             return
         await CR.read_for_attempt(ws, state, job_id=job_id, publish=publish, engine=str(attempt.engine or ""))
     except StaleExecutionPublish:
@@ -309,8 +313,18 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
         if why:
             # TIME-27: no later than the kept mesh's hand-back time - the AI builder already spent part of it
             from meshpipeline.contracts.native_time import within_handback
-            return await _run_rules_plan(attempt, state, job_id=job_id, publish=publish,
-                                         timeout_s=within_handback(attempt.workspace, timeout_s), why=why)
+            try:
+                return await _run_rules_plan(attempt, state, job_id=job_id, publish=publish,
+                                             timeout_s=within_handback(attempt.workspace, timeout_s), why=why)
+            except (fence.StaleWorkerFenced, StaleExecutionPublish, asyncio.CancelledError, TimeoutError):
+                raise
+            except Exception:  # noqa: BLE001 - LOOP-tmp1: the rules plan's own crash is no provider outage
+                # A crash INSIDE the rules plan is ours, not the AI provider's: it is never wrapped as a transient
+                # and replayed unchanged (two more identical crashes, 90 s apart) - the attempt ends here and the
+                # ladder decides what comes next
+                logger.exception("Builder: the rules plan raised - the attempt ends without an API-failure replay "
+                                 "(LOOP-tmp1) - job_id=%s", job_id)
+                return TurnOutcome()
         return TurnOutcome(spec_authored=True, final_text=final_text, messages_out=messages_out)
     except (fence.StaleWorkerFenced, StaleExecutionPublish):
         # SUPERSESSION, not a Builder failure. This worker lost execution ownership: a newer

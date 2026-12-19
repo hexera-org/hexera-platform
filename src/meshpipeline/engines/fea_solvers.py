@@ -13,11 +13,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import Any
 
-from meshpipeline.engines.fea_writers import NOT_TESTED, SOLVERS
+from meshpipeline.contracts.solver_limits import NASTRAN_EDGE_POINT, nastran_geomcheck
+from meshpipeline.engines.fea_writers import NOT_TESTED, solvers
 
 _ANSYS = "Ansys MAPDL element shape checks (Theory Reference 12.1)"
 _ABAQUS = "Abaqus/CAE Verify Mesh defaults for tetrahedra"
 _NASTRAN = "MSC Nastran GEOMCHECK defaults for CTETRA"
+#: THE ONE NASTRAN TABLE (contracts/solver_limits): TET_AR is longest edge over shortest EDGE, the guide's own words;
+#: read here until 13 Dec as over the shortest height (PARAM TETRAAR's quantity, not GEOMCHECK's)
+_GC = {name: (lim, src) for _el, _fig, _op, lim, name, src in nastran_geomcheck()}
+_EPLR, _EPIA = NASTRAN_EDGE_POINT["TET_EPLR"], NASTRAN_EDGE_POINT["TET_EPIA"]
 
 #: solver -> rows (figure key, what it checks, op, warning limit, error limit, source / our reading)
 CHECKS: dict[str, tuple[tuple[str, str, str, Any, Any, str], ...]] = {
@@ -33,13 +38,11 @@ CHECKS: dict[str, tuple[tuple[str, str, str, Any, Any, str], ...]] = {
         ("fea_max_face_angle_deg", "Largest angle in a face (degrees)", "<=", 170.0, None, f"{_ABAQUS}: over 170 degrees"),
     ),
     "nastran": (
-        ("fea_inverted", "Elements with a Jacobian not above zero", "<=", None, 0, f"{_NASTRAN}: TET_DETJ 0"),
-        ("fea_max_aspect_raw", "Longest edge over shortest height", "<=", 100.0, None,
-         f"{_NASTRAN}: TET_AR 100 (read here as longest edge over shortest height)"),
-        ("fea_max_midside_offset", "Midside node off its edge's middle (share of the edge)", "<=", 0.25, None,
-         f"{_NASTRAN}: TET_EPLR 0.5 (the node between the edge's quarter points)"),
-        ("fea_max_midside_bend_deg", "Edge bend at a midside node (degrees)", "<=", 30.0, None,
-         f"{_NASTRAN}: TET_EPIA 150 (an included angle of at least 150 degrees)"),
+        ("fea_inverted", "Elements with a Jacobian not above zero", "<=", None, 0, _GC["TET_DETJ"][1]),
+        ("fea_max_edge_ratio", "Longest edge over shortest edge", "<=", _GC["TET_AR"][0], None, _GC["TET_AR"][1]),
+        ("fea_max_midside_offset", "Midside node off its edge's middle (share of the edge)", "<=", _EPLR[0] / 2.0, None,
+         _EPLR[1]),
+        ("fea_max_midside_bend_deg", "Edge bend at a midside node (degrees)", "<=", 180.0 - _EPIA[0], None, _EPIA[1]),
     ),
     "ansys": (
         ("fea_inverted", "Elements with a Jacobian not above zero", "<=", None, 0, f"{_ANSYS}: a sign flip always fails"),
@@ -51,6 +54,8 @@ CHECKS: dict[str, tuple[tuple[str, str, str, Any, Any, str], ...]] = {
 }
 
 PASS, WARNINGS, FAIL, UNMEASURED = "pass", "warnings", "fail", "unmeasured"
+#: the checks that read midside nodes: none on 4-node (linear) tetrahedra
+MIDSIDE = ("fea_max_midside_offset", "fea_max_midside_bend_deg")
 
 
 def _within(v: float, op: str, limit) -> bool:
@@ -61,10 +66,14 @@ def judge(figures: Mapping[str, Any]) -> list[dict]:
     """One line per solver, in the download's order: {solver, label, file, element, tested,
     outcome, words, rows: [{key, label, measured, warn, error, status, source}]}."""
     out = []
-    for key, label, file, element, tested in SOLVERS:
+    order = figures.get("element_order")
+    for key, label, file, element, tested in solvers(order if isinstance(order, int) else 2):
         rows: list[dict] = []
         worst = PASS
         for fk, what, op, warn, error, src in CHECKS[key]:
+            if order == 1 and fk in MIDSIDE:
+                continue                    # FEAW-new1: a 4-node tetrahedron has no midside node to check
+
             v = figures.get(fk)
             if isinstance(v, bool) or not isinstance(v, (int, float)):
                 status = UNMEASURED

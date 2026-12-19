@@ -4,7 +4,8 @@
 # mid-surface is made; when the shell check lands, the panel follows in place - what is not in the shell (S1) and
 # where the plates do not meet (O1), each marked on the part, the legend in mm - and the mid-surface is drawn over
 # the part coloured by its wall. A shell asked for later appears then; one that cannot be made says why, draws
-# nothing. Proceed never sends a pick (the server settles from the words).
+# nothing. Going on (by itself: INFO-ONLY, 17 Dec, nothing to press) never sends a pick (the server settles from the
+# words).
 # Boundaries: the skin is built through the worker's own code from a tube made here; the FEA view and the drawing
 # are the server's shapes, built here. Only the network is stood in for.
 from __future__ import annotations
@@ -67,7 +68,9 @@ def _ready() -> dict:
 
 
 def _check(shell: dict | None) -> dict:
-    return {"status": "ready", "named": True, "skin": True, "pictures": [], "proposal": {
+    # the API names the stage once the user said the purpose (api/v1/geometry: fea_check.stage_route) - an FEA check
+    # always carries route "fea"; with none, the watch waits for the user's words and opens no stage
+    return {"status": "ready", "named": True, "skin": True, "route": "fea", "pictures": [], "proposal": {
         "part": "tube", "input_kind": "body-surface", "size_mm": [300.0, 100.0, 100.0], "unit": "mm",
         "unit_basis": "file", "notes": [], "openings": [], "faces": [], "holes": []},
         "fea": {"question": "Is this your part and are the units right?", "bodies": 1, "clean": True,
@@ -77,7 +80,8 @@ def _check(shell: dict | None) -> dict:
                 **({"shell": shell} if shell else {})}}
 
 
-def _open(live, sid: str, check: dict) -> None:
+def _open(live, sid: str, check: dict, go: bool = False) -> None:
+    check = {**check, "go": go} if go else check
     live.evaluate("""(async () => {
       const SKIN = __SKIN__, CHECK = __CHECK__, OVERLAY = __OVERLAY__;
       const real = window.fetch.bind(window);
@@ -120,16 +124,16 @@ def _state(live, sid: str) -> dict:
 
 
 def _proceed(live, sid: str) -> dict:
-    live.evaluate(f"document.querySelector('#gstage-{sid} .gc-proceed').click()")
-    live.wait_for(f"window.__confirmed['{sid}']", timeout=20, what="the confirmation")
+    """The confirmation the stage sent by itself (opened with `go`): nothing on the panel is pressed."""
+    live.wait_for(f"window.__confirmed['{sid}']", timeout=20, what="the part to go on by itself")
     return live.evaluate(f"window.__confirmed['{sid}']")
 
 
 def test_plain_fea_has_no_shell_anywhere(live):
     """(a) "FEA" alone: no shell view from the server, so no shell row, pick, legend, line or drawing - and
-    Proceed sends no shell choice."""
+    going on sends no shell choice."""
     sid = "feasolid"
-    _open(live, sid, _check(None))
+    _open(live, sid, _check(None), go=True)
     s = _state(live, sid)
     assert s["radios"] == 0 and s["row"] == "" and not s["measuring"] and not s["legend"] and s["rows"] == []
     assert "shell" not in s["panel"].lower() and "auto" not in s["panel"].lower()
@@ -139,7 +143,7 @@ def test_plain_fea_has_no_shell_anywhere(live):
     body = _proceed(live, sid)
     assert "fea_mesh_as" not in body
     a = _after(live, sid)
-    assert a["note"] == "" and not a["waits"] and not a["shell"]["shown"]
+    assert not a["measuring"] and a["legend"] == "" and a["over"] == 0 and not a["waits"] and not a["shell"]["shown"]
     assert_clean(live, "a plain FEA stage")
 
 
@@ -147,7 +151,7 @@ def test_a_said_shell_follows_the_check_and_draws_the_mid_surface(live):
     """(b) "FEA, shell meshing": one row saying Shell, a line while the mid-surface is made; when the check lands the
     panel follows in place and the mid-surface is drawn, coloured by its wall."""
     sid = "feameshas"
-    _open(live, sid, _check(_shell("measuring")))
+    _open(live, sid, _check(_shell("measuring")), go=True)
     s = _state(live, sid)
     assert s["radios"] == 0 and s["row"].startswith("Shell: the mid-surface, meshed with plate elements")
     assert s["said"] == "You asked for a shell mesh." and s["measuring"]
@@ -204,30 +208,34 @@ def test_a_shell_that_cannot_be_made_says_why_and_draws_nothing(live):
 
 
 def _after(live, sid: str) -> dict:
+    """After the part went on: the one panel's shell section says it (no line laid over the part - 17 Dec, one panel)."""
     return live.evaluate(f"""(() => {{
-      const root = document.getElementById('gstage-{sid}'), n = root.querySelector('.iv-shell-note');
-      return {{plain: root.classList.contains('iv-plain'), note: n.hidden ? '' : n.textContent.replace(/\\s+/g, ' ').trim(),
+      const root = document.getElementById('gstage-{sid}'), panel = root.querySelector('.fea-panel');
+      const lg = root.querySelector('.fea-shell-legend-v');
+      return {{plain: root.classList.contains('iv-plain'), measuring: !!panel.querySelector('.fea-meshas-measuring'),
+               legend: lg ? lg.textContent.replace(/\\s+/g, ' ').trim() : '',
+               over: root.querySelectorAll('.gc-canvas > .iv-shell-note, .gc-canvas > .iv-offers, .gc-canvas > .ms-card').length,
                waits: window.__stages['{sid}'].awaitsShell(), shell: window._vdbg['gstage:{sid}'].shell()}}; }})()""")
 
 
 def test_the_mid_surface_lands_in_the_same_viewer_after_proceed(live):
-    # the user asked for a shell and pressed Proceed in seconds; the shell check lands minutes later, while they are
+    # the user asked for a shell and the part went on in seconds; the shell check lands minutes later, while they are
     # on the mesh plan: the part is still in the intake's one viewer, and the surface is drawn there, with its legend
     sid = "feaafter"
     said = _shell("measuring")
-    _open(live, sid, _check(said))
+    _open(live, sid, _check(said), go=True)
     _proceed(live, sid)
     live.wait_for(f"document.getElementById('gstage-{sid}').classList.contains('iv-plain')", timeout=10,
-                  what="the panel to go")
+                  what="the part to settle")
     settled = {"fea_mesh_as": "shell"}
     live.evaluate(f"window.__stages['{sid}'].update({json.dumps(dict(_check(said), confirmed=settled))})")
     a = _after(live, sid)
-    assert a["plain"] and a["note"] == "Making the mid-surface…" and a["waits"] and not a["shell"]["shown"]
+    assert a["plain"] and a["measuring"] and a["over"] == 0 and a["waits"] and not a["shell"]["shown"]
     live.evaluate(f"window.__stages['{sid}'].update({json.dumps(dict(_check(_ready()), confirmed=settled))})")
     live.wait_for(f"window._vdbg['gstage:{sid}'].shell().shown", timeout=30, what="the mid-surface after Proceed")
     a = _after(live, sid)
     assert a["shell"]["actors"] == 2 and not a["waits"]
-    assert a["note"] == "Wall 8 mm – 12 mm"
+    assert "8 mm" in a["legend"] and "12 mm" in a["legend"] and not a["measuring"] and a["over"] == 0, a
     assert_clean(live, "the mid-surface after Proceed")
 
 
@@ -245,7 +253,9 @@ def test_the_watch_follows_the_shell_check_after_the_check_is_ready(live):
         const s = String(u);
         if (s.includes('/geometry/__S__/check/skin')) return json(SKIN);
         if (s.includes('/geometry/__S__/check/shell-surface')) return json(OVERLAY);
-        if (s.endsWith('/geometry/__S__/check')) { window.__polls++; return json(window.__polls >= window.__landAt ? READY : MEASURING); }
+        if (s.endsWith('/geometry/__S__/check')) { window.__polls++;
+          return json(window.__confirmed ? {...READY, confirmed: {fea_mesh_as: 'shell'}}
+            : window.__polls >= window.__landAt ? READY : MEASURING); }
         return real(u, o);
       };
       const { openGeometryStage } = await import('/static/js/viewer/geometry_stage.js');
@@ -253,7 +263,7 @@ def test_the_watch_follows_the_shell_check_after_the_check_is_ready(live):
       const st = await import('/static/js/core/state.js');
       window.__stages = window.__stages || {};
       c.configureComposer({
-        notice: {show() {}, clear() {}}, chat() {}, checkProgress() {}, geometryCard() {},
+        notice: {show() {}, clear() {}}, chat() {}, checkProgress() {},
         geometryCheck: async (sid, d, confirm) => (window.__stages[sid] = await openGeometryStage(sid, d, confirm,
           {anchorEl: document.getElementById('stage'), fallback: () => {}})),
       });
@@ -273,6 +283,11 @@ def test_the_watch_follows_the_shell_check_after_the_check_is_ready(live):
     live.wait_for(f"window._vdbg['gstage:{sid}'].shell().shown", timeout=30, what="the mid-surface without a reload")
     s = _state(live, sid)
     assert not s["measuring"] and s["legend"] and s["legendText"] == "8 mm – 12 mm"
-    # drawn: the watch stops by itself
-    live.wait_for("window.__watchDone === true", timeout=20, what="the watch to stop once the surface is drawn")
+    # drawn, the watch still goes on until Proceed (feat/console-check-panel-clean: before Proceed the user may still
+    # say another analysis in the chat, and only a later poll can re-open the stage as that one) - then stops by itself
+    polls = live.evaluate("window.__polls")
+    live.wait_for(f"window.__polls >= {polls + 2}", timeout=20, what="the watch to keep going until Proceed")
+    assert not live.evaluate("!!window.__watchDone")
+    live.evaluate("window.__confirmed = true")
+    live.wait_for("window.__watchDone === true", timeout=20, what="the watch to stop once the check is confirmed")
     assert_clean(live, "the watch following the shell check")

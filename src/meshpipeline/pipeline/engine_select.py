@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from meshpipeline.engines.purposes import flow_topology
 from meshpipeline.engines.registry import (
     default_engine,
-    engine_label,
     engines_producing_topology,
     get_spec,
 )
@@ -61,7 +60,9 @@ def engine_choice_words(engine: str, source: str) -> str:
     """The engine and why, in one line: "Mesh engine: cfMesh - it did best in our lab on shapes
     like this one"."""
     try:
-        name = engine_label(engine)
+        # WORD-tmp5: what the engine builds, in the words the result's "Engine:" line uses
+        from meshpipeline.contracts.display_names import engine_builds
+        name = engine_builds(engine)
     except Exception:  # noqa: BLE001 - a label we cannot read is the engine's own name
         name = engine
     why = _WHY.get(source, "")
@@ -81,6 +82,43 @@ async def _publish(job_id: str, text: str, op_id: str) -> None:
         raise
     except Exception:  # noqa: BLE001 - the user stream is never load-bearing
         pass
+
+
+def chosen_while_designing(state) -> bool:
+    """Whether Opus picks this run's engine as it designs (an FEA solid, engines/fea_engineer): then nothing is chosen
+    when the run starts, and the run box names no engine until `say_chosen` (dev, 18 Dec: "chosen by Opus / Why: it
+    reads your part, then picks the mesher and its settings" stood there before anything was chosen)."""
+    from meshpipeline.engines import fea_driver as FD
+    from meshpipeline.engines import fea_engineer as FE
+    return FD.driver_for(state) is FE.drive
+
+
+async def open_choosing(state) -> None:
+    """THE CHOICE BEGINS NOW: the engine's step opens as the first attempt starts, after the CAD check is over, on a run
+    whose engine Opus picks as it designs. Nothing on any other run (its engine was settled, and said, before)."""
+    from meshpipeline.contracts.event_stream import StaleExecutionPublish
+    try:
+        if not chosen_while_designing(state):
+            return
+        from meshpipeline.application.execution_publisher import execution_publisher
+        await execution_publisher(str(state.get("job_id") or ""), agent="engine_select").astage(op_id="choosing")
+    except StaleExecutionPublish:
+        raise
+    except Exception:  # noqa: BLE001 - the user stream is never load-bearing
+        logger.info("engine_select: the choice's start was not said", exc_info=True)
+
+
+async def say_chosen(job_id: str, name: str, why: str, *, op_id: str) -> None:
+    """The engine Opus chose and why, said as it starts its first build: the run box's engine row."""
+    from meshpipeline.contracts.event_stream import StaleExecutionPublish
+    try:
+        from meshpipeline.application.execution_publisher import execution_publisher
+        await execution_publisher(job_id, agent="engine_select").anote(
+            f"Mesh engine: {name}" + (f" - {why}" if why else ""), op_id=op_id)
+    except StaleExecutionPublish:
+        raise
+    except Exception:  # noqa: BLE001 - the user stream is never load-bearing
+        logger.info("engine_select: the chosen engine was not said", exc_info=True)
 
 
 async def _measured_ladder(state, engine: str) -> dict:
@@ -116,6 +154,63 @@ def _pinned_by(state) -> str:
 _NOT_FOR_ASKS = frozenset({"weak", "outside"})
 
 
+#: CHAT-N7: why the run starts on its measured first pick, by the rule that put it first (no rule id on screen)
+_FIRST_PICK_WHY = {
+    "ENG-13": "the file is not one closed solid, so it is wrapped into one clean wall and meshed on it",
+    "ENG-12": "the part is one closed CAD solid, so its wall is meshed on the CAD's own faces",
+    "ENG-16": "the fluid is built from the CAD part between its confirmed openings",
+    "ENG-17": "it is first for this file either way, and how it meshes is decided as the run measures the part",
+}
+
+
+def first_pick_words(frm: str, to: str, rule: str) -> str:
+    """The one plain line: "Hex core first, not the snapped cube mesh the plan named: the file is not one closed
+    solid, so it is wrapped into one clean wall and meshed on it." """
+    from meshpipeline.pipeline.engine_fallback import engine_label
+    why = _FIRST_PICK_WHY.get(rule, "the measured ranking puts it first for this file")
+    return f"{engine_label(to, start=True)} first, not {engine_label(frm, article='the')} the plan named: {why}."
+
+
+async def engine_first_pick(state, engine: str) -> dict:
+    """CHAT-N7 (dev, 12 Dec, the yacht as external CFD): THE RUN'S MEASURED FIRST PICK OVER THE SYSTEM'S OWN SUGGESTION.
+    The plan suggested the cube mesher (it ranked before anything was measured), the user pressed Proceed, and the
+    run's own measuring put hex core first by ENG-13 - yet the run stayed on the suggestion. Before the first attempt,
+    an engine the system suggested (never one the user named, ENG-6) moves to the run's measured first pick when a
+    declared first-pick rule put it there (ENG-12/13/16: measured facts, not a score) and it admits this request; the
+    move is said in one plain line on the run's line and in the result. The state update ({} when the engine stays).
+    Never raises (but a fenced worker's stale publish)."""
+    from meshpipeline.contracts.event_stream import StaleExecutionPublish
+    job_id = str(state.get("job_id") or "")
+    try:
+        from meshpipeline.application.loose_surface import wrap_on
+        from meshpipeline.contracts import decision_record as dr
+        from meshpipeline.pipeline import engine_fallback as lad
+        rec = lad.record_of(state)
+        to = str(rec.get("order_recommended") or "")
+        inputs = {"engine_source": lad.engine_source(state), "pinned": engine, "recommended": to,
+                  "recommended_rule": str(rec.get("order_rule") or ""),
+                  "measured": rec.get("order_source") == "measured",
+                  "able": bool(to) and to in lad.able_engines(state), "wrap_on": wrap_on()}
+        moved, rule = dr.first_pick(inputs)
+        if not engine or moved == engine:
+            return {}
+        words = first_pick_words(engine, moved, rule)
+        dr.cite(job_id, stage=dr.STAGE_FIRST_PICK, decided="engine", value=moved, rule=rule, inputs=inputs,
+                alternatives=[engine], words=words)
+        logger.info("node_engine_select: %s %s -> %s, the run's measured first pick - job_id=%s",
+                    rule, engine, moved, job_id)
+        await _publish(job_id, words, "first-pick")
+        from meshpipeline.engines.registry import resolve_engine_params
+        return {"engine": moved, "engine_params": resolve_engine_params(moved, {}),
+                "engine_ladder": {**rec, "first_pick": {"from": engine, "to": moved, "rule": rule, "words": words}}}
+    except StaleExecutionPublish:
+        raise
+    except Exception:  # noqa: BLE001 - the engine as suggested stands
+        logger.warning("node_engine_select: the measured first pick was not decided - the engine as suggested "
+                       "stands - job_id=%s", job_id, exc_info=True)
+        return {}
+
+
 async def engine_for_asks(state, engine: str) -> dict:
     """ENG-10: WHAT THE USER TYPED STEERS THE ENGINE. Before the first attempt of a flow run whose engine the system
     picked (recommended and confirmed, or picked with nobody asked - never one the user named, never a dispute), the
@@ -144,7 +239,14 @@ async def engine_for_asks(state, engine: str) -> dict:
         turf: dict = raw_turf if isinstance(raw_turf, dict) else {}
         able = lad.able_engines(state)
         candidates = [e for e in able if e == engine or str(turf.get(e) or "") not in _NOT_FOR_ASKS]
-        got = CR.steer(sec, engine, candidates)
+        # ENG-tmp1: an ask not located on this part (its part names, the faces picked with the notes) never moves it
+        regions = None
+        if state.get("session_id"):
+            import asyncio
+
+            from meshpipeline.application.geometry_confirmation import confirmed_regions
+            regions = await asyncio.to_thread(confirmed_regions, str(state.get("session_id")))
+        got = CR.steer(sec, engine, candidates, regions=regions, notes=state.get("user_notes"))
         moved = str(got["engine"])
         if moved == engine:
             return {}
@@ -183,15 +285,19 @@ async def node_engine_select(state: PipelineState) -> dict:
                     state.get("engine"), _pinned_by(state), job_id)
         seeded = await _measured_ladder(state, state["engine"])
         st = {**state, "engine_ladder": seeded} if seeded else state
+        # CHAT-N7: the system's own suggestion moves to the run's measured first pick (ENG-12/13/16), said
+        first = await engine_first_pick(st, str(state["engine"]))
+        st = {**st, **first}
+        start = str(first.get("engine") or state["engine"])
         # ENG-10: a pick the system made moves to the engine that sets what the user asked
-        asks = await engine_for_asks(st, str(state["engine"]))
-        chosen = str(asks.get("engine") or state["engine"])
+        asks = await engine_for_asks(st, start)
+        chosen = str(asks.get("engine") or start)
         st = {**st, **asks}
         _log_selection(job_id, {"chosen": chosen, "source": source,
                                 "model": None, "usage": None,
                                 **_ladder_facts(st, chosen)})
-        if asks:
-            return asks
+        if first or asks:
+            return {**first, **asks}
         return {"engine_ladder": seeded} if seeded else {}
 
     # Topology is DERIVED from the declared purpose, not read back out of engine_params

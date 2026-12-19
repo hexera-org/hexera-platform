@@ -395,7 +395,8 @@ def test_a_plan_past_the_element_cap_stops_before_gmsh_and_says_why(tmp_path, mo
 
 
 def test_a_mesh_that_hangs_is_stopped_at_the_deadline_and_says_why(tmp_path, monkeypatch):
-    # SHMESH-21: gmsh stuck in one 2D mesh (no way back to Python) is stopped by the clock, in words
+    # SHMESH-21: gmsh stuck in one 2D mesh (no way back to Python) is stopped, in words - SHMESH-21h/21j: not by the
+    # clock (a moving mesh is never stopped by it) but because nothing moved for STALL_S
     import time
 
     import gmsh
@@ -403,10 +404,14 @@ def test_a_mesh_that_hangs_is_stopped_at_the_deadline_and_says_why(tmp_path, mon
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
     def generate(dim=3):
-        time.sleep(30)
+        time.sleep(60)
 
     monkeypatch.setattr(gmsh.model.mesh, "generate", generate)
-    monkeypatch.setattr(sa, "MESH_DEADLINE_S", 2.0)
+    # (SPAWN_WHEN_POISONED off: the stuck gmsh above makes the quad mesher's fork check read "poisoned", and a mesh
+    # started in a fresh process would not carry it - it would mesh for real)
+    for k, v in (("MESH_DEADLINE_S", 2.0), ("STALL_S", 4.0), ("BEAT_S", 0.5), ("FACE_WATCH_POLL", 0.5),
+                 ("PAST_LIMIT_STEP_S", 1.0), ("SPAWN_WHEN_POISONED", False)):
+        monkeypatch.setattr(sa, k, v)
     started = time.monotonic()
     with pytest.raises(ValueError, match="SHMESH-21"):
         sa.mesh_shell(_cylinder_piece(tmp_path), _ring_record())
@@ -465,12 +470,15 @@ def test_the_record_tells_a_sharp_triangle_its_angles_and_why_its_nodes_stay():
 
 def test_each_edge_length_is_hard_only_where_the_user_said_so():
     """SHMESH-51o35: the user's word on each edge length, read in one place - "min 5 mm but flexible; max 15 mm is
-    hard" sets each on its own; nothing said is flexible; the older whole-mesh switch makes both hard."""
+    hard" sets each on its own; the older whole-mesh switch makes both hard. FEAREQ-new1 / SHELL-new1: a longest
+    edge typed is a cap - hard unless said flexible (the result tells it as an aim when missed); a shortest edge
+    with nothing said stays flexible."""
     from meshpipeline.engines.gmsh import shell_adapter as SA
 
     rows = [{"field": "min_edge", "strictness": "flexible"}, {"field": "max_edge", "strictness": "hard"}]
     assert SA._edge_hard({"rows": rows}) == (False, True)
-    assert SA._edge_hard({"rows": [{"field": "min_edge"}, {"field": "max_edge"}]}) == (False, False)
+    assert SA._edge_hard({"rows": [{"field": "min_edge"}, {"field": "max_edge"}]}) == (False, True)
+    assert SA._edge_hard({"rows": [{"field": "max_edge", "strictness": "flexible"}]}) == (False, False)
     assert SA._edge_hard({"edge_hard": True}) == (True, True)
     assert SA._edge_hard(None) == (False, False)
 
@@ -856,6 +864,7 @@ def test_a_trial_priced_past_the_time_left_is_not_started(monkeypatch):
 
     monkeypatch.setattr(sa, "_structured_on", lambda _r: True)
     monkeypatch.setattr(sa, "_mesh_path", path)
+    monkeypatch.setattr(sa.SQQ, "CLEAN_FREE", False)     # (SHMESH-136: today's route's trial pricing)
     monkeypatch.setitem(sa._RUN, "end", __import__("time").monotonic() + 600.0)
     _mesh, applied, n = sa._guarded_path("x.brep", {}, requirements={"rows": []})
     assert n == 1 and len(calls) == 1

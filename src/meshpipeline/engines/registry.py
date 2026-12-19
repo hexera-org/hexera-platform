@@ -73,9 +73,20 @@ def spec_or_default(name: str) -> EngineSpec:
         return ENGINE_CATALOG[DEFAULT_ENGINE]
 
 
-def engine_label(name: str) -> str:
-    from meshpipeline.contracts.display_names import display_name
-    return display_name("mesh_engine", name)
+def engine_label(name: str, *, start: bool = False, article: str = "") -> str:
+    """`start`: the name opens a sentence. A name in plain lower-case words ("hex core") takes a capital there
+    ("Hex core"); a name with capitals of its own is never changed. `article` ("a" or "the"): the engine used as a
+    noun - "Trying a snapped cube mesh next", "The tube mesh could not mesh this shape"; an engine whose name is a
+    name (display_names.NAMED_ENGINES: "hex core") takes none (WORD-tmp9)."""
+    from meshpipeline.contracts.display_names import MESH_ENGINES, NAMED_ENGINES, display_name
+    label = display_name("mesh_engine", name)
+    if article and name in MESH_ENGINES and name not in NAMED_ENGINES:
+        art = article if article != "a" else ("an" if label[:1].lower() in "aeiou" else "a")
+        label = f"{art} {label}"
+    first = label.split(" ", 1)[0]
+    if start and first[:1].isalpha() and first == first.lower():
+        return label[:1].upper() + label[1:]
+    return label
 
 
 def catalog_menu() -> str:
@@ -121,6 +132,12 @@ def resolve_engine_params(engine: str, given: dict | None) -> dict:
 def engines_producing_topology(topo: str) -> list[str]:
     from meshpipeline.engines.purposes import engines_producing_topology as _impl
     return _impl(ENGINE_CATALOG, topo)
+
+
+def engines_reworking_a_kept_base(purpose: str) -> list[str]:
+    """The engines that rework an area inside the mesh they already built for this purpose
+    (EngineSpec.reworks_kept_base_for)."""
+    return [n for n in engine_names() if purpose in ENGINE_CATALOG[n].reworks_kept_base_for]
 
 
 def engines_allowing(param_key: str, value: str) -> list[str]:

@@ -36,7 +36,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any
 
 #: docs/RULES.md "Rulebook version". Raised whenever a rule changes what it decides.
-RULES_VERSION = "138"
+RULES_VERSION = "162"
 
 SOURCE_RULE = "rule"
 SOURCE_USER = "user"
@@ -47,6 +47,8 @@ SOURCES = (SOURCE_RULE, SOURCE_USER, SOURCE_AI_LEVER, SOURCE_GUARD_CLOCK)
 STAGE_ENGINE_PICK = "engine_pick"
 #: ENG-10: the engine the user's asks moved the run to, before its first attempt
 STAGE_ENGINE_FOR_ASKS = "engine_for_asks"
+#: CHAT-N7: the run's measured first pick (ENG-12/13/16) taken at the start in place of the system's own suggestion
+STAGE_FIRST_PICK = "engine_first_pick"
 STAGE_SWITCH = "switch"
 STAGE_DELIVERED = "delivered"
 STAGE_VERDICT = "verdict"
@@ -106,9 +108,10 @@ def engine_pick(inputs: Mapping[str, Any]) -> tuple[str, str]:
         return approved, "ENG-7"
     if measured and recommended and approved == recommended:
         # the recommendation's own rule: the home engine (ENG-2), a record that clearly beat it
-        # (ENG-3), or the ranked record (ENG-4)
+        # (ENG-3), the declared first pick (ENG-12; ENG-13 for a messy external file, wrapped first; ENG-16 in
+        # internal flow), or the ranked record (ENG-4)
         rule = str(inputs.get("recommended_rule") or "")
-        return approved, rule if rule in ("ENG-2", "ENG-3") else "ENG-4"
+        return approved, rule if rule in ("ENG-2", "ENG-3", "ENG-12", "ENG-13", "ENG-16", "ENG-17") else "ENG-4"
     if source == _CONFIRMED:
         return approved, "ENG-9"
     # nobody named an engine and nothing was ranked: the run's own selection took the declared
@@ -147,6 +150,30 @@ def engine_for_asks(inputs: Mapping[str, Any]) -> tuple[str, str]:
     return next(e for e in order if _score(scores.get(e)) >= best), RULE_ENGINE_FOR_ASKS
 
 
+#: CHAT-N7: the declared first-pick rules a run's measured ranking may start it on, over the system's own suggestion
+FIRST_PICK_RULES = ("ENG-12", "ENG-13", "ENG-16", "ENG-17")
+
+
+def first_pick(inputs: Mapping[str, Any]) -> tuple[str, str]:
+    """(the engine, the rule) a run starts on (CHAT-N7, dev 12 Dec, the yacht: the plan suggested the cube mesher, the
+    user pressed Proceed, the run's own measuring put hex core first by ENG-13 - and the run stayed on the suggestion).
+    inputs: engine_source; pinned (the engine the run arrived with); recommended, recommended_rule (the run's measured
+    ranking); measured (its geometry was measured); able (the recommended engine admits this request); wrap_on (the
+    wrap is switched on - ENG-13 wraps first). An engine the user named stays (ENG-6). The system's own suggestion
+    (suggested_confirmed, or picked with nobody asked) moves to a measured first pick by a declared first-pick rule -
+    measured facts, never a score; else it stays, by the rule it came with ("ENG-9")."""
+    source = str(inputs.get("engine_source") or "")
+    pinned = str(inputs.get("pinned") or "")
+    if source in _USER_NAMED:
+        return pinned, "ENG-6"
+    to, rule = str(inputs.get("recommended") or ""), str(inputs.get("recommended_rule") or "")
+    if (source in (_CONFIRMED, "system") and to and to != pinned and rule in FIRST_PICK_RULES
+            and inputs.get("measured") is True and inputs.get("able") is True
+            and (rule != "ENG-13" or inputs.get("wrap_on") is True)):
+        return to, rule
+    return pinned, "ENG-9"
+
+
 def _score(v: Any) -> float:
     try:
         return float(v or 0)
@@ -180,9 +207,11 @@ SWITCH_RULES: tuple[tuple[str, str], ...] = (
     ("the last attempt did not fail", "SW-15"),
     ("the system's own pick made no usable mesh", "SW-16"),
     ("the mesh was built but a check refused it", "SW-17"),
+    # TIME-tmp1: the flow run's one clock is spent - no other engine starts (a stop, not a switch)
+    ("the run's time is spent", "TIME-tmp1"),
 )
-#: the switch rules a clock decides: none since D3 (SW-13 retired, docs/RULES.md TIME-1)
-_CLOCK_SWITCH_RULES: frozenset[str] = frozenset()
+#: the switch rules a clock decides (SW-13 retired, docs/RULES.md TIME-1): only the run's one clock stopping the ladder
+_CLOCK_SWITCH_RULES: frozenset[str] = frozenset({"TIME-tmp1"})
 
 
 def switch_rule(why: str) -> str:
@@ -387,6 +416,7 @@ def guard(inputs: Mapping[str, Any]) -> tuple[Any, str]:
 REPLAYERS: dict[str, Callable[[Mapping[str, Any]], tuple[Any, str]]] = {
     STAGE_ENGINE_PICK: engine_pick,
     STAGE_ENGINE_FOR_ASKS: engine_for_asks,
+    STAGE_FIRST_PICK: first_pick,
     STAGE_SWITCH: switch,
     STAGE_DELIVERED: delivered,
     STAGE_VERDICT: verdict,
@@ -482,9 +512,9 @@ def record(entries: Sequence[Entry | Mapping[str, Any]]) -> dict:
 
 __all__ = ["DELIVERY_ONLY_ONE", "DELIVERY_RULES", "REPLAYERS", "RULES_VERSION", "SOURCES",
            "SOURCE_AI_LEVER", "SOURCE_GUARD_CLOCK", "SOURCE_RULE", "SOURCE_USER",
-           "STAGE_DELIVERED", "STAGE_ENGINE_FOR_ASKS", "STAGE_ENGINE_PICK", "STAGE_SWITCH", "SWITCH_ALSO", "SWITCH_RULES",
+           "STAGE_DELIVERED", "STAGE_ENGINE_FOR_ASKS", "STAGE_ENGINE_PICK", "STAGE_FIRST_PICK", "STAGE_SWITCH", "SWITCH_ALSO", "SWITCH_RULES",
            "ENGINE_PICK_ALSO", "Entry",
-           "cite", "cited_for", "cited_rules", "delivered", "delivery_rule", "engine_pick",
+           "FIRST_PICK_RULES", "cite", "cited_for", "cited_rules", "delivered", "delivery_rule", "engine_pick", "first_pick",
            "engine_pick_source", "record", "replay", "sentences", "switch", "switch_rule",
            "switch_source",
            "OUTCOME_CONCERNS", "OUTCOME_FAIL", "OUTCOME_CLEAN", "OUTCOME_WRONG_PROBLEM",

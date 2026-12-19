@@ -73,6 +73,30 @@ tool-calling roles reason and call tools in the same request. The API rejects `t
 recorded, and then dropped from the request with a warning. They are not deleted because a route
 pointed back at DeepSeek or DeepInfra still honours every one of them.
 
+### Anthropic (Claude): supported, unused by the shipped routes
+
+Any role can run on Claude by settings alone: set `<ROLE>_PROVIDER=anthropic` and
+`<ROLE>_MODEL=claude-opus-5-5` (for example `BUILDER_PROVIDER=anthropic`,
+`BUILDER_MODEL=claude-opus-5-5`), and set `ANTHROPIC_API_KEY`. Nothing else changes for that role.
+
+| Key | Default | Notes |
+|---|---|---|
+| `ANTHROPIC_API_KEY` | *(blank)* | **Secret.** Required only when a route resolves to `anthropic`. |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | override only to reach a proxy in front of the Claude API |
+| `ANTHROPIC_FALLBACKS` | `default` | `default`: when Claude declines a request on safety grounds, the API answers it on the model Anthropic recommends, in the same call. `off`: the refusal fails the round. |
+| `INTAKE_EFFORT` | `low` | how hard Claude thinks for that role: `low`, `medium`, `high`, `xhigh` or `max` |
+| `BUILDER_EFFORT` | `high` | |
+| `VISUAL_REVIEWER_EFFORT` | `medium` | |
+| `SEARCH_SUMMARIZER_EFFORT` | `low` | |
+| `PLANNER_EFFORT` | `high` | |
+
+Claude is served over the **Messages** API through the official `anthropic` SDK. It takes no
+`temperature`, `top_p` or `top_k`, so the sampling settings below are dropped from its requests
+with a warning, exactly as on OpenAI. Its thinking cannot be turned off; the `*_EFFORT` settings
+are how deep it goes (they are read only for a role served by Claude). A role that forces a tool
+gets the tool offered with a plain instruction to call it, and the call is asked for again if it
+did not happen, because Claude does not accept a forced tool choice.
+
 ### DeepSeek and DeepInfra: supported, unused by the shipped routes
 
 Both remain fully supported: point a role's `<ROLE>_PROVIDER` at either and its key becomes
@@ -293,8 +317,8 @@ is deliberately independent of `DATA_COLLECTION_ENABLED`, which is a **retention
 
 | Key | Default | Notes |
 |---|---|---|
-| `PUBLIC_TRACE_MODE` | `raw` | `safe` publishes reasoning and tool activity without content |
-| `ALLOW_PUBLIC_RAW_TRACE` | `true` | a second acknowledgement, required before `raw` takes effect |
+| `PUBLIC_TRACE_MODE` | `safe` | `safe` publishes reasoning and tool activity without content |
+| `ALLOW_PUBLIC_RAW_TRACE` | `false` | a second acknowledgement, required before `raw` takes effect |
 
 `raw` additionally publishes provider reasoning, real tool names, arguments, results and the
 reviewer's inspection images. Secrets and model or provider identity are redacted in **both**
@@ -642,12 +666,27 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (344 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (395 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
 | `OPENAI_API_KEY` | template | app | yes |
 | `OPENAI_BASE_URL` | template | app |  |
+| `ANTHROPIC_API_KEY` | template | app | yes |
+| `ANTHROPIC_BASE_URL` | template | app |  |
+| `ANTHROPIC_FALLBACKS` | template | app |  |
+| `ANTHROPIC_THINKING_DISPLAY` | internal | app |  |
+| `ANTHROPIC_THINKING_HEADROOM_TOKENS` | internal | app |  |
+| `BUILDER_EFFORT` | template | app |  |
+| `CHAT_EFFORT` | template | app |  |
+| `ENGINEER_TALK_EFFORT` | template | app |  |
+| `ENGINEER_THINKING_DISPLAY` | internal | app |  |
+| `INTAKE_EFFORT` | template | app |  |
+| `PLANNER_CACHE_TTL` | template | app |  |
+| `PLANNER_EFFORT` | template | app |  |
+| `SEARCH_SUMMARIZER_EFFORT` | template | app |  |
+| `SHELL_FIXER_EFFORT` | template | app |  |
+| `VISUAL_REVIEWER_EFFORT` | template | app |  |
 | `DEEPSEEK_API_KEY` | template | app | yes |
 | `DEEPSEEK_BASE_URL` | template | app |  |
 | `DEEPINFRA_API_KEY` | template | app | yes |
@@ -710,7 +749,8 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `LANGFUSE_SECRET_KEY` | template | app | yes |
 | `GEOMETRY_CHECK_ENABLED` | template | app |  |
 | `GEOMETRY_CHECK_VISION_TIMEOUT_S` | internal | app |  |
-| `MESH_PROGRESSIVE_SNAPSHOT_ENABLED` | template | app |  |
+| `PART_UNDERSTANDING_ENABLED` | internal | app |  |
+| `PART_UNDERSTANDING_TIMEOUT_S` | internal | app |  |
 | `CAD_INSPECT_MAX_BYTES` | internal | app |  |
 | `CAD_INSPECT_TIMEOUT_S` | internal | app |  |
 | `CAD_REPAIR_ALLOW_FACE_REMOVAL` | internal | app |  |
@@ -846,8 +886,11 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `WORKER_IDLE_RETIRE_MINUTES` | template | app |  |
 | `WORKER_LEASE_SECONDS` | template | app |  |
 | `WORKER_WAKE_MINUTES` | template | app |  |
+| `BODYFIT_WRAPPED_ATTEMPT_MAX_S` | template | app |  |
 | `CAD_FIDELITY_RETRY_ENABLED` | template | app |  |
+| `CELL_BUILD_WITHOUT_ASKING` | template | app |  |
 | `CELL_HARD_LIMIT` | template | app |  |
+| `CFD_RUN_TIME_CEILING_S` | internal | app |  |
 | `CFD_WRAP_ENABLED` | template | app |  |
 | `CFD_WRAP_TIME_S` | template | app |  |
 | `DOMAIN_EXTENT_GATE_ENABLED` | template | app |  |
@@ -857,7 +900,12 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |
 | `RUN_PYTHON_REQUIRE_SANDBOX` | template | app |  |
 | `SOLVABILITY_GATE_ENABLED` | template | app |  |
-| `VERDICT_BY_LIMITS` | template | app |  |
+| `SHELL_AI_FIX` | template | app |  |
+| `SHELL_AI_FIX_MAX_CALLS` | template | app |  |
+| `SHELL_AI_FIX_MAX_SECONDS` | template | app |  |
+| `FEA_REGION_DEBUG` | internal | app |  |
+| `FEA_REGION_OPT` | internal | app |  |
+| `FEA_REGION_TRACE` | internal | app |  |
 | `WORKSPACE_ARCHIVE_MAX_BYTES` | template | app |  |
 | `WORKSPACE_ARCHIVE_MAX_DEPTH` | template | app |  |
 | `WORKSPACE_ARCHIVE_MAX_ENTRIES` | template | app |  |
@@ -884,8 +932,12 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `WEB_SEARCH_MAX_RESULTS` | template | app |  |
 | `WEB_SEARCH_TIMEOUT` | template | app |  |
 | `BUILDER_AI` | internal | app |  |
+| `CCX_BIN` | internal | app |  |
+| `CCX_THREADS` | internal | app |  |
 | `FEA_AI` | internal | app |  |
 | `FEA_MMG` | internal | app |  |
+| `FEA_SHAPE_MEND` | internal | app |  |
+| `FEA_SHORT_ALONG` | internal | app |  |
 | `VMTK_BIN` | template | app |  |
 | `AI_DECISION_CACHE` | internal | app |  |
 | `MESH_CFMESH_THREADS` | internal | app |  |
@@ -897,6 +949,10 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `BUILDER_MIN_P` | internal | app |  |
 | `BUILDER_TEMPERATURE` | internal | app |  |
 | `BUILDER_TOP_P` | internal | app |  |
+| `CHAT_MAX_TOKENS` | internal | app |  |
+| `CHAT_MODEL` | template | app |  |
+| `CHAT_PROVIDER` | template | app |  |
+| `INTAKE_BRIEF_MAX_TOKENS` | internal | app |  |
 | `INTAKE_MAX_TOKENS` | internal | app |  |
 | `INTAKE_MIN_P` | internal | app |  |
 | `INTAKE_TEMPERATURE` | internal | app |  |
@@ -923,11 +979,18 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `ALEMBIC_CONFIG` | external | app |  |
 | `CLOUD_RUN_EXECUTION` | external | app |  |
 | `GOOGLE_APPLICATION_CREDENTIALS` | external | app |  |
+| `HEXERA_SHELL_REREAD` | external | app |  |
 | `HEXERA_SHELL_RUN_CAP` | external | app |  |
 | `HEXERA_SHELL_RUN_END` | external | app |  |
 | `MESH_SOURCE_TREE` | external | app |  |
 | `PIPELINE_EXECUTION_ID` | external | app |  |
 | `PROMETHEUS_MULTIPROC_DIR` | external | app |  |
+| `HEXERA_SHELL_BRIDGES` | internal | app |  |
+| `HEXERA_SHELL_CACHE` | internal | app |  |
+| `HEXERA_SHELL_MEMORY_MB` | internal | app |  |
+| `HEXERA_SHELL_SLIVERS` | internal | app |  |
+| `HEXERA_SHELL_SNAP` | internal | app |  |
+| `HEXERA_SHELL_WORKERS` | internal | app |  |
 | `MODEL_DOMAIN_BUDGETS` | template | app |  |
 | `MODEL_PRICE_OVERRIDES` | template | app |  |
 | `INTAKE_ACCOUNT` | template | app |  |
@@ -990,5 +1053,17 @@ Every supported setting (344 entries). `template` settings are the ones `.env.ex
 | `PLANNER_STANDBY_MODEL` | template | app |  |
 | `PLANNER_STANDBY_PROVIDER` | template | app |  |
 | `PLANNER_TIMEOUT` | template | app |  |
+| `SHELL_FIXER_ACCOUNT` | template | app |  |
+| `SHELL_FIXER_BACKOFF_BASE` | template | app |  |
+| `SHELL_FIXER_BACKOFF_MAX` | template | app |  |
+| `SHELL_FIXER_CONCURRENCY_BUDGET` | template | app |  |
+| `SHELL_FIXER_MAX_ATTEMPTS` | template | app |  |
+| `SHELL_FIXER_MODEL` | template | app |  |
+| `SHELL_FIXER_PROVIDER` | template | app |  |
+| `SHELL_FIXER_QUEUE_DEADLINE` | template | app |  |
+| `SHELL_FIXER_STANDBY_ACCOUNT` | template | app |  |
+| `SHELL_FIXER_STANDBY_MODEL` | template | app |  |
+| `SHELL_FIXER_STANDBY_PROVIDER` | template | app |  |
+| `SHELL_FIXER_TIMEOUT` | template | app |  |
 
 <!-- END GENERATED SETTINGS ROSTER -->

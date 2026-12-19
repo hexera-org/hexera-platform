@@ -32,17 +32,20 @@ from meshpipeline.engines.registry import (
 #: A pair not listed is a flow the engine is not designed for. Internal flow from a surface comes
 #: from the shared staging (cad/internal_surface, InputContract.internal_from_surface); gmsh meshes
 #: an external body from a surface (engines/gmsh/surface_volume.py); the multi-region assembly is
-#: read from an STL's solids (snappy_multiregion/surface_solids.py). Structural FEA stays CAD-only.
+#: read from an STL's solids (snappy_multiregion/surface_solids.py). Structural FEA takes a closed
+#: triangle file too (18 Dec: cad/triangle_solid closes it and builds its solid).
 EXPECTED: dict[tuple[str, str], set[str]] = {
     ("cfmesh", "external"): {"cad", "surface"},
     ("cfmesh", "internal"): {"cad", "surface"},
     ("snappy", "external"): {"cad", "surface"},
     ("snappy", "internal"): {"cad", "surface"},
-    ("gmsh", "structural"): {"cad"},
+    ("gmsh", "structural"): {"cad", "surface"},
     ("gmsh", "external"): {"cad", "surface"},
     ("gmsh", "internal"): {"cad", "surface"},
     ("vmtk", "internal"): {"cad", "surface"},
     ("netgen", "internal"): {"cad", "surface"},
+    ("bodyfit", "external"): {"cad", "surface"},   # a triangle file is wrapped first (LAD-cfd-30, rulebook 140)
+    ("bodyfit", "internal"): {"cad", "surface"},   # the staged wall of a triangle file (INT-tmp1)
     ("snappy_multiregion", "multi-region"): {"cad", "surface"},
     ("snapgrid", "multi-region"): {"cad"},
 }
@@ -54,6 +57,23 @@ _PATCHES = {
                  {"name": "outlet", "type": "outlet"}),
 }
 _PURPOSE_OF = {p.flow_kind: k for k, p in PURPOSES.items()}
+
+
+def _cad_only_fea(monkeypatch):
+    """The roster as it was before 18 Dec: gmsh, the only FEA mesher, took a CAD solid only for a structural part.
+    No real (engine, flow, form) of the flows below is refused by design any more, so the refusal machinery - what
+    the refusal says, that nothing is built, the way on when no engine takes the file - is pinned on this roster."""
+    import dataclasses
+
+    from meshpipeline.engines.base import FlowSupport
+    from meshpipeline.engines.registry import ENGINE_CATALOG
+    spec = ENGINE_CATALOG["gmsh"]
+    accepts = tuple(FlowSupport("structural", ("cad",)) if fs.flow == "structural" else fs for fs in spec.accepts)
+    monkeypatch.setitem(ENGINE_CATALOG, "gmsh", dataclasses.replace(spec, accepts=accepts))
+
+
+#: the one cell the old roster refused (_cad_only_fea)
+_OLD_REFUSAL = ("gmsh", "structural", "surface")
 
 
 def _cells():
@@ -201,12 +221,13 @@ def test_an_unknown_form_is_never_refused(engine):
             assert "geometry_form_unsupported" not in codes
 
 
-def test_the_refusal_states_the_engines_own_limit_in_plain_words():
+def test_the_refusal_states_the_engines_own_limit_in_plain_words(monkeypatch):
+    _cad_only_fea(monkeypatch)
     r = [x for x in get_spec("gmsh").admit(AdmissionEvidence(
         engine="gmsh", purpose=_PURPOSE_OF["structural"], geometry_form="surface"))
         if x.code == "geometry_form_unsupported"][0]
     assert r.phase == "declared" and r.field == "geometry"
-    assert r.message == ("Gmsh cannot mesh a structural (FEA) part from a surface mesh (STL or a "
+    assert r.message == ("Tetrahedral or shell mesh cannot mesh a structural (FEA) part from a surface mesh (STL or a "
                          "similar triangle file): for a structural (FEA) part it needs a CAD solid "
                          "(STEP or IGES).")
     assert "crash" not in r.message.lower()
@@ -268,7 +289,7 @@ def test_the_start_of_run_choice_reads_the_declarations(monkeypatch, tmp_path, f
 # surface internal flow (the shared staging, cad/internal_surface): only the declarations changed
 
 
-_SURFACE_TAKERS = ("snappy", "cfmesh", "vmtk", "gmsh", "netgen")
+_SURFACE_TAKERS = ("snappy", "cfmesh", "vmtk", "gmsh", "netgen", "bodyfit")
 
 
 @pytest.fixture
@@ -280,7 +301,7 @@ def internal_from_surface():
 
 def test_internal_from_surface_is_read_from_the_engines_declaration(internal_from_surface):
     # no per-engine special case: every engine that declares it is offered for an STL
-    assert cap.engines_for("internal", "surface") == ["cfmesh", "snappy", "vmtk", "netgen", "gmsh"]
+    assert cap.engines_for("internal", "surface") == ["cfmesh", "snappy", "bodyfit", "vmtk", "netgen", "gmsh"]
     for name in _SURFACE_TAKERS:
         assert get_spec(name).forms_for("internal") == ("cad", "surface")
         assert "internal flow" in cap.takes_line(get_spec(name))
@@ -289,7 +310,7 @@ def test_internal_from_surface_is_read_from_the_engines_declaration(internal_fro
     assert ("internal flow from a CAD solid or a surface mesh"
             in cap.takes_line(get_spec("cfmesh")))
     # the other flows keep exactly what they declared
-    assert get_spec("gmsh").forms_for("structural") == ("cad",)
+    assert get_spec("gmsh").forms_for("structural") == ("cad", "surface")
     assert get_spec("gmsh").forms_for("external") == ("cad", "surface")
     assert get_spec("snappy_multiregion").forms_for("multi-region") == ("cad", "surface")
 
@@ -308,7 +329,9 @@ def test_a_surface_for_internal_flow_is_one_input_whichever_kind_was_confirmed(
 
 
 @pytest.mark.parametrize("engine,kind,refused", [("gmsh", "body-surface", True),
-                                                  ("cfmesh", "fluid-domain", False)])
+                                                  ("cfmesh", "fluid-domain", False),
+                                                  # INT-tmp8: a CAD fluid domain is meshed directly
+                                                  ("bodyfit", "fluid-domain", False)])
 def test_a_cad_solid_keeps_its_declared_kinds(internal_from_surface, engine, kind, refused):
     # a CAD solid's kind is real: a solid of the fluid and a solid of the part are meshed
     # differently, and each engine's capability still says which it takes (cfMesh declares a
@@ -324,8 +347,10 @@ def test_the_aorta_stl_is_offered_every_internal_engine_once_they_take_surfaces(
     from meshpipeline.pipeline import engine_fallback as lad
     st = _state("snappy", "internal", "surface", input_kind="fluid-domain")
     assert not get_spec("snappy").admit(lad._declared_evidence(st, "snappy"))
-    # Netgen last: its tetrahedra are not the hex-dominant mesh snappy was approved for
+    # Netgen late: its tetrahedra are not the hex-dominant mesh snappy was approved for; the hex core is no rung on a
+    # triangle file (weak there: no CAD faces and no delivered evidence, INT-tmp1) - never moved to on its own (INT-tmp29)
     assert [r.engine for r in lad.ladder(st)] == ["snappy", "cfmesh", "vmtk", "gmsh", "netgen"]
+    assert lad.turf_holds_back("bodyfit", st)
 
 
 def test_a_future_engine_is_offered_from_its_spec_alone():
@@ -361,7 +386,7 @@ def test_the_intake_preview_refuses_exactly_what_the_engine_cannot_take(engine, 
         return
     assert r["verdict"] == "impossible"
     assert "geometry_form_unsupported" in r["blocking_rule_codes"]
-    assert r["capability_reason"].startswith(f"{engine_label(engine)} cannot mesh")
+    assert r["capability_reason"].startswith(f"{engine_label(engine, start=True)} cannot mesh")
     if not cap.engines_for(flow, form):
         # NO engine can: the way on is the file, said without naming any other engine
         assert "STEP or IGES" in r["safe_user_message"]
@@ -371,24 +396,36 @@ def test_the_intake_preview_refuses_exactly_what_the_engine_cannot_take(engine, 
         assert not any(o in said for o in others), r["safe_user_message"]
 
 
-def test_a_comparison_lists_the_engines_that_cannot_take_the_file_as_needing_another():
+def test_a_comparison_lists_the_engines_that_cannot_take_the_file_as_needing_another(monkeypatch):
     from meshpipeline.agents.intake.recommendation import recommend_compatible_engines
-    recs = recommend_compatible_engines("structural", "solid-body", "3D", patches=[],
-                                        authorized=True, geometry_form="surface")
+    # 18 Dec: a closed triangle file is meshed for FEA (cad/triangle_solid)
+    now = recommend_compatible_engines("structural", "solid-body", "3D", patches=[],
+                                       authorized=True, geometry_form="surface")
+    assert "gmsh" not in set(now.get("needs_other_input") or [])
+    cad = recommend_compatible_engines("structural", "solid-body", "3D", patches=[], authorized=True,
+                                       geometry_form="cad")
+    verdict = {c["engine"]: c["verdict"] for c in now["candidates"]}
+    assert verdict == {c["engine"]: c["verdict"] for c in cad["candidates"]}      # as for a STEP
+    assert verdict[engine_label("gmsh")] != "impossible"
+    # on a roster where the one FEA mesher took a CAD solid only, it needed another file
+    with monkeypatch.context() as m:
+        _cad_only_fea(m)
+        recs = recommend_compatible_engines("structural", "solid-body", "3D", patches=[],
+                                            authorized=True, geometry_form="surface")
     assert recs["compatible_engines"] == []
     assert set(recs["needs_other_input"]) >= {"gmsh"}
     # the aorta STL, internal flow: the engines that take a surface are compatible now
     surf = recommend_compatible_engines("internal_cfd", "fluid-domain", "3D",
                                         patches=list(_PATCHES["internal"]), authorized=True,
                                         geometry_form="surface")
-    assert {"cfMesh", "snappyHexMesh"} <= set(surf["compatible_engines"])
+    assert {"even-layer cube mesh", "snapped cube mesh"} <= set(surf["compatible_engines"])
     assert not set(surf.get("needs_other_input") or []) & set(_SURFACE_TAKERS)
     cad_recs = recommend_compatible_engines("internal_cfd", "fluid-domain", "3D",
                                             patches=list(_PATCHES["internal"]), authorized=True,
                                             geometry_form="cad")
     verdicts = {c["engine"]: c["verdict"] for c in cad_recs["candidates"]}
     # from a CAD solid they can (VMTK's own wall-layer question is still to ask: incomplete)
-    assert verdicts["snappyHexMesh"] == "supported" and verdicts["VMTK"] != "impossible"
+    assert verdicts["snapped cube mesh"] == "supported" and verdicts["tube mesh"] != "impossible"
 
 
 def _intake(form: str, declared=("internal_cfd", "fluid-domain")):
@@ -402,16 +439,28 @@ def _intake(form: str, declared=("internal_cfd", "fluid-domain")):
                               search_tool=None)
 
 
-def test_the_intake_never_proposes_an_engine_that_cannot_take_the_upload():
+def test_the_intake_never_proposes_an_engine_that_cannot_take_the_upload(monkeypatch):
     # the aorta STL was proposed VMTK when VMTK could not take an STL. A file no engine takes for
-    # the request (a surface for a structural part) gets no proposal, and the model is handed the
-    # way on instead.
+    # the request (a surface for a structural part, on the roster before 18 Dec) gets no proposal,
+    # and the model is handed the way on instead.
+    _cad_only_fea(monkeypatch)
     ex = _intake("surface", declared=(_PURPOSE_OF["structural"], "solid-body"))
     out = asyncio.run(ex.run("propose_engine_selection", {"engine": "Gmsh", "reason": "fits"}))
     assert out.accepted is False
     assert "do not propose any engine" in out.content
     assert "STEP or IGES" in out.content
     assert ex.state.selection is None
+
+
+@pytest.mark.parametrize("form", ["cad", "surface"])
+def test_the_intake_proposes_gmsh_for_a_structural_part_from_either_form(form):
+    # 18 Dec, the live grid: the bracket as STL, OBJ, GLB and a mesh 3DM was refused at the intake on every turn
+    # ("export a STEP or IGES"); a closed triangle file is now meshed for FEA (cad/triangle_solid)
+    ex = _intake(form, declared=(_PURPOSE_OF["structural"], "solid-body"))
+    out = asyncio.run(ex.run("propose_engine_selection", {"engine": "Gmsh", "reason": "fits"}))
+    assert out.accepted is True, out.content
+    assert ex.state.selection["engine"] == "gmsh"
+    assert "STEP or IGES" not in out.content
 
 
 @pytest.mark.parametrize("form", ["cad", "surface"])
@@ -484,12 +533,14 @@ def _refused_run(ga, ex, tmp_path, engine: str, flow: str, form: str,
 
 @pytest.mark.parametrize("engine,flow,form", [
     c for c in _cells() if (c[0], c[1]) in EXPECTED
-    and c[1] in ("external", "internal", "structural") and c[2] not in EXPECTED[(c[0], c[1])]])
+    and c[1] in ("external", "internal", "structural") and c[2] not in EXPECTED[(c[0], c[1])]] + [_OLD_REFUSAL])
 def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
-        run_nodes, tmp_path, engine, flow, form):
+        run_nodes, tmp_path, monkeypatch, engine, flow, form):
     ga, ex = run_nodes
+    if (engine, flow, form) == _OLD_REFUSAL:
+        _cad_only_fea(monkeypatch)
     st, text, rec = _refused_run(ga, ex, tmp_path, engine, flow, form)
-    label = engine_label(engine)
+    label = engine_label(engine, start=True)
     assert st["executor_failed_gate"] == "geometry"
     assert st["executor_failure_cause"] == "geometry_rejected"
     assert f"{label} cannot mesh {cap.flow_words(flow)} from a surface mesh" in text
@@ -509,7 +560,7 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
     # ladder's own answer, recorded in the facts the message is told from
     able = lad.able_engines(st, exclude=(engine,))
     assert st["executor_failure_facts"]["able"] == able
-    assert all(form in EXPECTED[(e, flow)] for e in able)
+    assert all(form in get_spec(e).forms_for(flow) for e in able)
     offer = rec["offer"]
     if able:
         # the out is an engine that takes this file - and only such an engine
@@ -519,7 +570,7 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
         assert offer["kind"] == "input"
         assert "STEP or IGES" in offer["text"] and "upload" in offer["text"]
     for other in engine_names():
-        if other != engine and form not in EXPECTED.get((other, flow), set()):
+        if other != engine and form not in (get_spec(other).forms_for(flow) or ()):
             assert f"use {engine_label(other)}" not in text, (
                 f"{engine_label(other)} offered for a file it cannot take:\n{text}")
 

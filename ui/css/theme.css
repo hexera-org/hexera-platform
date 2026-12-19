@@ -18,7 +18,7 @@
 / */
 
 /* ---------------------------------------------------------------- frame ---- */
-#app{background:var(--canvas)}
+#app{background:var(--background)}   /* 14 Dec, Areen: the chat sits on the right panel's colour */
 header{height:48px;padding:0 16px;gap:12px;background:var(--background);color:var(--text);
   border-bottom:1px solid var(--border)}
 .chip{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 11px;
@@ -33,7 +33,7 @@ header{height:48px;padding:0 16px;gap:12px;background:var(--background);color:va
 /* QUIET WHEN CONNECTED: the readiness chip shows only when something is actually wrong
    (shell/settings.js sets data-state); its words stay in the DOM for a screen reader */
 .chip-status[data-state="ok"],.chip-status[data-state="checking"]{display:none}
-.chip-status[data-state="down"]{color:var(--warn);border-color:rgba(241,189,99,.28);background:var(--warn-soft)}
+.chip-status[data-state="down"]{color:var(--warn);border-color:rgba(var(--warn-rgb),.28);background:var(--warn-soft)}
 .dot{width:6px;height:6px;border-radius:50%;background:var(--stone-muted)}
 .dot.online{background:var(--ok)}
 .dot.error{background:var(--warn);animation:dot-wait 1.6s ease-in-out infinite}
@@ -41,31 +41,63 @@ header{height:48px;padding:0 16px;gap:12px;background:var(--background);color:va
 /* the console's header holds only the drawer switch and the status chip: when neither has
    anything to say the bar takes no room (ui/index.html's own header keeps its brand) */
 #app>header:not(:has(.brand)):not(:has(#wb-toggle:not([hidden]))):not(:has(.chip-status[data-state="down"],.chip-status[data-state="unknown"])){display:none}
+/* ...except for the Settings gear, which is always there: then the bar is no row at all, only the gear in the top
+   right corner over the page */
+#app>header:has(.h-settings):not(:has(.brand)):not(:has(#wb-toggle:not([hidden]))):not(:has(.chip-status[data-state="down"],.chip-status[data-state="unknown"])){
+  display:flex;position:absolute;z-index:20;top:0;right:0;height:auto;padding:8px 12px;border-bottom:0;
+  background:transparent;pointer-events:none}
 
-/* the file bar names the file once there is one; before that the drop zone holds the button */
-#upload-bar{min-height:44px;padding:6px 16px;gap:12px;background:var(--background);
+/* THE SETTINGS GEAR (shell/appearance.js) at the header's right end: a quiet icon; its menu a small panel under it:
+   Dark or Light as a segmented switch, then the colour sets as a short list */
+.h-settings{position:relative;display:flex;pointer-events:auto}
+.chip.h-gear{width:30px;padding:0;justify-content:center;border-color:transparent;color:var(--text-faint)}
+.chip.h-gear:hover,.chip.h-gear[aria-expanded="true"]{border-color:var(--border);background:var(--hover);color:var(--text)}
+.chip.h-gear svg{width:16px;height:16px;flex:none}
+.set-pop{position:absolute;top:calc(100% + 6px);right:0;z-index:40;display:flex;flex-direction:column;gap:10px;
+  width:max-content;padding:12px;border:1px solid var(--overlay-line);border-radius:var(--r-md);
+  background:var(--overlay-bg);box-shadow:var(--shadow-2)}
+.set-pop[hidden]{display:none}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.set-l{font:400 var(--fs-sm)/1 var(--sans);color:var(--text-muted)}
+.set-seg{display:flex;padding:2px;border-radius:var(--r-md);background:var(--overlay-well)}
+.set-seg button{min-width:76px;height:26px;padding:0 10px;border:0;border-radius:4px;background:transparent;
+  color:var(--text-muted);font:500 var(--fs-sm)/1 var(--sans);cursor:pointer}
+.set-seg button:hover{color:var(--text)}
+.set-seg button[aria-pressed="true"]{background:var(--overlay-on);color:var(--text-bright);
+  box-shadow:inset 0 0 0 1px var(--border);cursor:default}
+.set-seg button:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+.set-col{display:flex;flex-direction:column;gap:8px}
+.set-list{display:flex;flex-direction:column;gap:1px}
+.set-list button{display:flex;align-items:center;gap:10px;height:28px;padding:0 8px;border:0;border-radius:4px;
+  background:transparent;color:var(--text-muted);font:500 var(--fs-sm)/1 var(--sans);text-align:left;cursor:pointer}
+.set-list button:hover{background:var(--hover);color:var(--text)}
+.set-list button[aria-pressed="true"]{background:var(--overlay-on);color:var(--text-bright);
+  box-shadow:inset 0 0 0 1px var(--border);cursor:default}
+.set-list button:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+/* the swatch wears its own set (data-viewport, css/tokens.css): its panel colour, then its viewport top to foot */
+.set-sw{flex:none;width:26px;height:16px;border-radius:3px;box-shadow:inset 0 0 0 1px var(--border-strong);
+  background:linear-gradient(var(--viewer-canvas-top),var(--viewer-canvas)) right/58% 100% no-repeat,var(--background)}
+
+/* ONE QUIET LINE, the height of the result's tab bar beside it, so the two read as one top edge: the file's name takes
+   the room there is and gives way with an ellipsis */
+#upload-bar{min-height:44px;padding:0 12px 0 16px;gap:12px;background:var(--background);
   border-bottom:1px solid var(--border)}
-#upload-bar:not(:has(#upload-btn)):not(:has(#file-label.ready)){display:none}
+#app:not(.wb)>#upload-bar:not(:has(#file-label.ready)){display:none}
 #file-label{font:var(--fs-md)/1.4 var(--sans);color:var(--text-faint);letter-spacing:0}
 #file-label:not(.ready){display:none}
-#file-label.ready{display:inline-flex;align-items:center;gap:8px;min-width:0;overflow:hidden;
-  text-overflow:ellipsis;white-space:nowrap;font:var(--fs-sm)/1.4 var(--mono);color:var(--text)}
-#file-label.ready::before{content:'';flex:none;width:6px;height:6px;border-radius:50%;background:var(--ok)}
+#file-label.ready{display:block;position:relative;flex:1 1 auto;min-width:0;padding-left:14px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;font:var(--fs-sm)/20px var(--mono);color:var(--text-muted)}
+#file-label.ready::before{content:'';position:absolute;left:0;top:50%;width:6px;height:6px;margin-top:-3px;
+  border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px var(--ok-soft)}
 
 /* THE PRIMARY ACTION, wherever it is: one look, the site's solid stone button, no lift and no glow */
-#upload-btn,#send-btn,.gc-proceed,.v-btn.primary{height:32px;padding:0 14px;
+#send-btn,.gc-proceed,.v-btn.primary{height:32px;padding:0 14px;
   border:1px solid var(--primary);border-radius:var(--r-md);background:var(--primary);
   color:var(--primary-ink);font:600 var(--fs-md)/1 var(--sans);letter-spacing:0;
   cursor:pointer;transform:none;box-shadow:none;transition:background .12s,border-color .12s}
-#upload-btn:hover,#send-btn:hover:not(:disabled),.gc-proceed:hover:not(:disabled),
+#send-btn:hover:not(:disabled),.gc-proceed:hover:not(:disabled),
 .v-btn.primary:hover:not(:disabled){background:var(--primary-hover);border-color:var(--primary-hover);
   transform:none;box-shadow:none;opacity:1}
-#upload-btn.done{background:var(--surface-2);border-color:var(--border);color:var(--text);font-weight:500}
-#upload-btn.done:hover{background:var(--surface-raised);border-color:var(--border-strong)}
-/* in the file bar (a reopened run) the upload is a quiet secondary action, not the page's lead */
-#upload-bar #upload-btn{background:var(--surface-2);border-color:var(--border);color:var(--text);font-weight:500}
-#upload-bar #upload-btn:hover:not(:disabled){background:var(--surface-raised);border-color:var(--border-strong)}
-#upload-btn:disabled{opacity:.7;cursor:progress}
 
 /* THE SECONDARY ACTION: a quiet filled button; .v-quiet drops even that until hovered */
 .v-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;
@@ -84,43 +116,14 @@ header{height:48px;padding:0 16px;gap:12px;background:var(--background);color:va
    thing in it; the prose itself keeps a reading measure */
 .chat-col{max-width:1060px;padding:32px 28px 44px;gap:22px}
 
-/* THE EMPTY CONSOLE IS A DROP ZONE: one invitation, one button, the formats in small type */
-#empty{padding:12vh 0 0;text-align:center;color:var(--text-faint);font-size:var(--fs-md);line-height:1.6}
-#empty p{max-width:560px;margin:0 auto}
-#empty .drop-box{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:600px;margin:0 auto;
-  padding:44px 32px 30px;border:1px dashed var(--border-strong);border-radius:10px;background:var(--surface-1);
-  transition:border-color .18s cubic-bezier(.16,1,.3,1),background .18s cubic-bezier(.16,1,.3,1)}
-#empty .drop-icon{width:36px;height:36px;margin-bottom:10px;padding:8px;border-radius:8px;
-  color:var(--text-muted);background:var(--surface-2);border:1px solid var(--border)}
-#empty-lead{margin:0!important;color:var(--text-bright);font-size:var(--fs-lg);font-weight:500}
-#empty .empty-sub{margin:0!important;color:var(--text-muted)}
-#empty .drop-slot{display:flex;margin:16px 0 4px}
-#empty .drop-slot:empty{display:none}
-#empty #upload-btn{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 14px}
-#empty #upload-btn::before{content:'';width:14px;height:14px;background:currentColor;
-  -webkit-mask:var(--upload-mark) center/contain no-repeat;mask:var(--upload-mark) center/contain no-repeat}
-#empty-formats{max-width:52ch!important;margin-top:14px!important;font-size:var(--fs-xs);line-height:1.55;
-  color:var(--text-faint);text-wrap:pretty}
-#empty-formats:empty{display:none}
-#empty-formats .drop-formats summary{cursor:pointer;list-style:none;color:var(--text-faint)}
-#empty-formats .drop-formats summary::-webkit-details-marker{display:none}
-#empty-formats .drop-formats summary::after{content:" \00B7  all formats";opacity:.7}
-#empty-formats .drop-formats[open] summary::after{content:""}
-#empty-formats .drop-formats[open] summary{margin-bottom:6px}
-#empty-formats .drop-formats summary:hover{color:var(--text)}
-:root{--upload-mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4M8 8l4-4 4 4M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4'/%3E%3C/svg%3E")}
-/* a file held over the page: the zone answers, the rest of the stage stays still */
-.dragover #stage:has(#empty){outline:0}
-.dragover #empty .drop-box{border-color:var(--border-bright);background:color-mix(in srgb,var(--stone) 6%,var(--surface-1))}
-.dragover #empty .drop-icon{color:var(--text-bright)}
 @media (prefers-reduced-motion:reduce){.dot.error{animation:none}}
 
 #notice.show{margin:8px 16px 0;padding:10px 14px;border:1px solid var(--border);
   border-radius:var(--r-md);background:var(--surface-2);color:var(--text);box-shadow:none;
   font-size:var(--fs-md)}
 #notice.info{color:var(--text)}
-#notice.warn{background:var(--warn-soft);border-color:rgba(241,189,99,.32);color:var(--warn)}
-#notice.error{background:var(--danger-soft);border-color:rgba(255,107,94,.32);color:var(--danger)}
+#notice.warn{background:var(--warn-soft);border-color:rgba(var(--warn-rgb),.32);color:var(--warn)}
+#notice.error{background:var(--danger-soft);border-color:rgba(var(--danger-rgb),.32);color:var(--danger)}
 #notice .nt-act{padding:5px 10px;border-radius:var(--r-sm);font-weight:500}
 #notice .nt-act:hover{background:var(--hover)}
 
@@ -159,7 +162,7 @@ th,td{border-color:var(--border)}
 @keyframes typ{0%,60%,100%{opacity:.25}30%{opacity:1}}
 
 /* ------------------------------------------------------------ composer ---- */
-#input-bar{padding:12px 16px 14px;background:var(--background);border-top:1px solid var(--border)}
+#input-bar{padding:12px 16px 14px;background:var(--surface-2);border-top:1px solid var(--border)}   /* a docked strip, a step lighter than the chat */
 #input-inner{max-width:1060px;padding:0;gap:8px}
 #chat-input{min-height:42px;padding:10px 14px;border:1px solid var(--border);border-radius:8px;
   background:var(--surface-1);color:var(--text);font:var(--fs-base)/1.5 var(--sans)}
@@ -231,27 +234,6 @@ th,td{border-color:var(--border)}
   white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 /* a reply on its way: quiet, the way a status line is */
 .im.im-pending .txt{color:var(--text-faint);font-size:var(--fs-sm)}
-/* THE PLAN BAR (NOTE-18): pinned just above the chat box while the plan stands - the count that opens the list of
-   what will be applied, a quiet hint, and the plan's one Proceed at the right end */
-#plan-bar{max-width:1060px;margin:0 auto 10px}
-#plan-bar [hidden]{display:none!important}
-#plan-bar .pb-line{display:flex;align-items:center;gap:10px;min-height:34px}
-#plan-bar .pb-count{display:inline-flex;align-items:center;gap:6px;flex:none;height:30px;padding:0 10px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);color:var(--text);
-  font:500 var(--fs-sm)/1 var(--sans);cursor:pointer;transition:border-color .12s,background .12s}
-#plan-bar .pb-count:hover{border-color:var(--border-strong);background:var(--surface-raised)}
-/* a small chevron: up while the list is closed (it opens upward), down while it is open */
-#plan-bar .pb-chev{width:5px;height:5px;margin:3px 2px 0 4px;border-right:1.5px solid var(--text-faint);
-  border-bottom:1.5px solid var(--text-faint);transform:rotate(-135deg)}
-#plan-bar .pb-count[aria-expanded="true"] .pb-chev{transform:rotate(45deg);margin-top:-3px}
-/* in the bar the list itself scrolls; a row's chips never get a scroll area of their own */
-#plan-bar .rc-pm-chips{max-height:none;overflow:visible}
-#plan-bar .pb-hint{flex:1;min-width:0;color:var(--text-faint);font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;
-  text-overflow:ellipsis}
-#plan-bar .rc-go{margin-left:auto;flex:none}
-#plan-bar .pb-list{max-height:min(42vh,360px);overflow-y:auto;margin:0 0 8px;padding:8px 8px 4px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-1)}
-#plan-bar .rc-pm{padding:0 8px}
 /* an older reading's rows wait, quiet, while the notes changed since */
 .rc-pm-body.stale .rc-pm-rows{opacity:.55}
 /* a row per size request: its colour, its words and its size, its parts as small chips under it. Hovered it lights
@@ -266,7 +248,7 @@ th,td{border-color:var(--border)}
 .rc-pm-row:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px;border-radius:var(--r-sm)}
 .rc-pm-dot{width:8px;height:8px;border-radius:50%;background:var(--pm-c)}
 .rc-pm-dot.none{box-sizing:border-box;background:transparent;border:1.5px dashed var(--warn)}
-.rc-pm-q{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
+.rc-pm-q{min-width:0;overflow-wrap:anywhere;color:var(--text)}
 .rc-pm-s{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
 .rc-pm-est{margin:2px 0 0 18px;color:var(--text-muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
 .rc-pm-item.unk .rc-pm-q{color:var(--warn)}
@@ -284,10 +266,10 @@ th,td{border-color:var(--border)}
 .rc-pm-msg:empty{display:none}
 .req-card .rc-ck code{font-family:var(--mono);font-size:.9em;color:var(--stone-bright)}
 
-
 /* ----------------------------------------------------------------- run ---- */
 .proc{border:1px solid var(--border);border-radius:10px;background:var(--surface-1);box-shadow:none}
 .proc-head{padding:12px 16px;gap:10px;background:transparent;border-bottom:1px solid var(--divider);color:var(--text)}
+.proc.proc-oneline .proc-head{border-bottom:0}
 /* /
    WORKING MARK - one indicator for the whole app.
 
@@ -326,6 +308,14 @@ th,td{border-color:var(--border)}
 .proc.done.r-cancelled .sp-arm{stroke:var(--text-faint)}
 .proc.done.r-cancelled .sp-hd{fill:var(--text-faint)}
 .proc-orb{width:15px;height:15px;border:0;border-radius:0;background:none}
+/* ENDED: the ring gives way to a finished mark (render/stage.js END_GLYPH) - a soft disc in the verdict's colour with
+   its tick, cross, "!" or dash - so a finished run never reads as still turning */
+.proc.done .proc-orb{width:16px;height:16px;color:var(--ok)}
+.proc.done.r-fail .proc-orb{color:var(--danger)}
+.proc.done.r-concerns .proc-orb,.proc.done.r-repair-warn .proc-orb{color:var(--warn)}
+.proc.done.r-cancelled .proc-orb,.proc.done.r-repair-info .proc-orb{color:var(--text-faint)}
+.proc-orb .end-ring{fill:currentColor;fill-opacity:.16;stroke:currentColor;stroke-opacity:.55;stroke-width:1.4}
+.proc-orb .end-glyph{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 .proc-title{font:600 var(--fs-base)/1.3 var(--sans);letter-spacing:-.005em;text-transform:none;color:var(--text)}
 .proc-sub{font:var(--fs-sm)/1 var(--sans);color:var(--text-faint)}
 .proc-clock{font:500 var(--fs-sm)/1 var(--sans);font-variant-numeric:tabular-nums;color:var(--text-muted)}
@@ -424,11 +414,18 @@ th,td{border-color:var(--border)}
 .e-shots-n:empty{display:none}
 .e-shots-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
   max-height:356px;overflow-y:auto;padding-right:2px}
-.e-shot{display:block;aspect-ratio:4/3;padding:0;overflow:hidden;cursor:zoom-in;
+.e-shot{display:flex;flex-direction:column;padding:0;overflow:hidden;cursor:zoom-in;text-align:left;
   border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-2);
   transition:border-color .15s;animation:shot-in .35s cubic-bezier(.22,.61,.36,1)}
 .e-shot:hover{border-color:var(--border-strong)}
-.e-shot img{display:block;width:100%;height:100%;object-fit:cover;object-position:center}
+.e-shot img{display:block;width:100%;aspect-ratio:4/3;height:auto;object-fit:cover;object-position:center}
+/* what the picture shows, in a few words, under it */
+.e-shot-cap{display:block;padding:3px 6px 4px;font:var(--fs-xs)/1.35 var(--sans);color:var(--text-muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the review row's small lead-ins ("Fell short:", "The reviewer noted:") and its one verdict line */
+.rr-line.rr-sub{color:var(--text-faint);margin-top:4px}
+.rr-line.rr-verdict{color:var(--text);margin-top:4px}
+.rr-said .e-shots{margin:6px 0 4px}
 @keyframes shot-in{from{opacity:0;transform:scale(.94)}to{opacity:1;transform:none}}
 
 .tl-att{margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--divider);
@@ -511,19 +508,6 @@ th,td{border-color:var(--border)}
 .v-reason{margin-top:8px;padding:2px 0 2px 12px;border-left:2px solid var(--border-strong);
   background:transparent;color:var(--text-muted);font-size:var(--fs-sm)}
 .v-why-act{gap:12px;margin-top:12px;color:var(--text-muted)}
-
-/* changes: marking a region and asking for a change, beside the marks they send */
-.v-review .v-row+.v-row{margin-top:8px}
-.v-brush{display:inline-flex;align-items:center;gap:8px;margin-left:auto;color:var(--text-faint);
-  font:var(--fs-sm)/1 var(--sans);font-variant-numeric:tabular-nums}
-.v-brush input[type=range]{width:88px;accent-color:var(--stone)}
-.v-act{gap:8px}
-.v-cost{margin-top:10px;color:var(--text-faint);font:var(--fs-sm)/1.5 var(--sans)}
-.v-ask{display:block;box-sizing:border-box;width:100%;margin-top:10px;min-height:52px;resize:vertical;padding:8px 10px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:var(--canvas);color:var(--text);
-  font:var(--fs-sm)/1.5 var(--sans)}
-.v-ask:focus{outline:none;border-color:var(--focus-edge)}
-.v-ask::placeholder{color:var(--text-faint)}
 
 /* A DELIVERED THERMAL MODEL: the file's parts as a table, the quality in words, the slices */
 .v-thermal:empty{display:none}
@@ -660,30 +644,14 @@ th,td{border-color:var(--border)}
 .v-bnd-op input{flex:1;min-width:0;accent-color:var(--stone)}
 .v-bnd-op span{width:36px;color:var(--text);font-size:var(--fs-sm);font-variant-numeric:tabular-nums;text-align:right}
 
-/* marked regions, under the panel */
-.v-flags{padding:14px 18px;border-top:1px solid var(--border);background:var(--background);
-  color:var(--text-muted);font-size:var(--fs-md)}
-.v-flags b{color:var(--text);font-weight:600}
-.v-flags .v-fhint{margin:4px 0 8px;color:var(--text-faint);font-size:var(--fs-sm)}
-.v-flag{gap:10px;margin:8px 0;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);
-  background:var(--surface-1);color:var(--text-muted)}
-.v-flag .f-title{color:var(--text);font:500 var(--fs-md)/1.4 var(--sans)}
-.v-flag .f-meta{color:var(--text-faint);font-size:var(--fs-sm)}
-.v-flag .f-note{color:var(--text-muted);font-size:var(--fs-md)}
-.v-flag .f-note.empty{color:var(--text-faint);font-style:normal}
-.v-flag .f-note.empty:hover{color:var(--text)}
-.v-flag .fx{border-radius:var(--r-sm);color:var(--text-faint)}
-.v-flag .fx:hover{background:var(--hover);color:var(--text)}
-.v-flag .fx-del:hover{color:var(--danger)}
-.f-edit{border-color:var(--border);border-radius:var(--r-md);background:var(--canvas);color:var(--text)}
-.f-edit:focus{border-color:var(--focus-edge)}
+/* a pin on the part (the repair view's marks) */
 .v-pin{border-color:rgba(226,224,212,.9)}
 
 /* ON THE CANVAS: view tools top left, the probe top right, the scale bottom right, the hint and
    the cell count along the bottom - small, translucent, never in the way of the mesh */
 .v-tools{position:absolute;left:12px;top:12px;z-index:6;display:flex;align-items:center;gap:6px}
 .v-up{display:inline-flex;align-items:center;gap:4px;height:30px;padding:0 2px 0 10px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:rgba(5,5,5,.74);
+  border:1px solid var(--border);border-radius:var(--r-md);background:rgba(var(--glass-rgb),.74);
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);color:var(--text-faint);
   font:500 var(--fs-sm)/1 var(--sans)}
 .v-up select{height:28px;padding:0 22px 0 4px;border:0;border-radius:var(--r-sm);
@@ -691,22 +659,26 @@ th,td{border-color:var(--border)}
   background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2386857c' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 7px center/9px 6px}
 .v-up select option{background:var(--surface-2);color:var(--text)}
 .v-up:hover{border-color:var(--border-strong)}
-.v-btn.v-tool{height:30px;background:rgba(5,5,5,.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+.v-btn.v-tool{height:30px;background:rgba(var(--glass-rgb),.74);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
   font-size:var(--fs-sm)}
+/* a near-solid backing: over a light mesh the faint text on a see-through pill could not be read (10 Dec) */
 .v-hint,.v-count{bottom:12px;padding:5px 10px;border:0;border-radius:var(--r-md);
-  background:rgba(5,5,5,.66);color:var(--text-faint);font:var(--fs-sm)/1.3 var(--sans)}
-.v-hint{left:12px;max-width:calc(100% - 180px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  background:rgba(var(--glass-rgb),.86);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  color:var(--text-muted);font:var(--fs-sm)/1.3 var(--sans)}
+/* a long hint wraps upward rather than losing its end ("Esc to go back" is always read) */
+.v-hint{left:12px;max-width:calc(100% - 180px);white-space:normal;overflow-wrap:break-word;color:var(--text)}
+.v-hint .v-hp{white-space:nowrap}
 .v-count{right:12px;color:var(--text-muted);font-variant-numeric:tabular-nums}
 /* "Colour by": under the toolbar with room to spare, the toolbar's touch-size buttons included */
 .v-heatctl{left:12px;top:66px;padding:6px 10px;border:1px solid var(--border);border-radius:var(--r-md);
-  background:rgba(5,5,5,.74);color:var(--text-faint);font:var(--fs-sm)/1.4 var(--sans)}
+  background:rgba(var(--glass-rgb),.74);color:var(--text-faint);font:var(--fs-sm)/1.4 var(--sans)}
 .v-heatctl a{color:var(--text);text-decoration:underline;text-decoration-color:var(--text-faint);text-underline-offset:3px}
 .v-heatctl a.on{color:var(--text-bright);text-decoration-color:var(--accent-text)}
 
 /* the heatmap's scale: an upright bar with the limit as a tick, the reading, and the two tools */
 .v-legend{left:auto;right:12px;top:auto;bottom:52px;transform:none;display:flex;flex-direction:column;
   align-items:stretch;gap:6px;width:200px;padding:12px;border:1px solid var(--border);border-radius:10px;
-  background:rgba(5,5,5,.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  background:rgba(var(--glass-rgb),.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
   color:var(--text-muted);font:var(--fs-sm)/1.3 var(--sans);white-space:nowrap}
 .v-legend .lg-h{display:flex;align-items:center;gap:8px}
 .v-legend b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--text);
@@ -757,10 +729,29 @@ th,td{border-color:var(--border)}
 .v-legend .ar-over{color:var(--danger)}
 .v-legend .ar-v{color:var(--text);font-variant-numeric:tabular-nums}
 .v-legend .ar-none{margin:0;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.4}
+/* RESULT-4: the spread under the scale - quiet bars, best on the left, the limit one line, the part of a bar
+   past the limit in the warning colour, one line of words; a bar chooses its elements */
+.v-legend .v-hist{margin-top:8px}
+.v-hist .hbars{position:relative;display:flex;align-items:flex-end;gap:2px;height:34px;border-bottom:1px solid var(--divider)}
+.v-hist .hb{position:relative;flex:1;min-width:0;display:flex;align-items:flex-end;padding:0;border:0;
+  border-radius:1px 1px 0 0;background:var(--text-faint);opacity:.5;cursor:pointer}
+.v-hist .hb i{display:block;width:100%;border-radius:inherit;background:var(--warn)}
+.v-hist .hb:hover,.v-hist .hb[aria-pressed="true"]{opacity:1}
+.v-hist .hb:disabled{cursor:default}
+.v-hist .hb:focus-visible{outline:1px solid var(--border-strong);outline-offset:1px}
+.v-hist .hl{position:absolute;top:-4px;bottom:-1px;width:1px;margin-left:-1.5px;background:var(--text);pointer-events:none}
+.v-hist .hw{margin:5px 0 0;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.35;font-variant-numeric:tabular-nums;
+  white-space:normal}
+/* the chosen elements no face shows: a small ring each, over the view */
+.v-selpts{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:5}
+.v-selpts circle{fill:none;stroke:var(--part-cut);stroke-width:1.5}
+/* RESULT-9: an opening placed and not meshed, ringed at its own size */
+.v-selpts circle.v-ring{stroke:var(--warn);stroke-width:2.5;stroke-dasharray:6 4}
 
 /* the readout: what the face reads, against the bar, and why it likely does */
-.v-probe{right:12px;top:12px;max-width:340px;padding:12px 14px;border:1px solid var(--border);
-  border-radius:10px;background:rgba(5,5,5,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+/* below the floating toolbar and the colour line, never under them; taller than the canvas it scrolls inside itself */
+.v-probe{right:12px;top:104px;max-width:340px;max-height:calc(100% - 160px);overflow-y:auto;padding:12px 14px;border:1px solid var(--border);
+  border-radius:10px;background:rgba(var(--glass-rgb),.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
   color:var(--text-muted);font:var(--fs-md)/1.5 var(--sans)}
 .v-probe .pk{margin-bottom:8px;color:var(--text-faint);font:var(--fs-sm)/1.4 var(--sans)}
 .v-probe .pr-rows{display:grid;grid-template-columns:auto auto minmax(0,1fr);column-gap:12px;row-gap:3px;
@@ -780,7 +771,7 @@ th,td{border-color:var(--border)}
 .v-probe .acts .v-btn{height:28px;font-size:var(--fs-sm)}
 
 /* dialogs */
-.v-modal{background:rgba(0,0,0,.7)}
+.v-modal{background:var(--scrim)}
 .v-modal .box{border:1px solid var(--border);border-radius:10px;background:var(--surface-1);
   color:var(--text);box-shadow:var(--shadow-2)}
 .v-modal .box h3{color:var(--text);font-size:var(--fs-lg);font-weight:600;letter-spacing:-.01em}
@@ -803,7 +794,7 @@ th,td{border-color:var(--border)}
 
 .gc-banner{gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-md);
   background:var(--surface-2);color:var(--text-muted);font-size:var(--fs-sm);line-height:1.5}
-.gc-banner.warn{border-color:rgba(241,189,99,.3);background:var(--warn-soft);color:var(--warn)}
+.gc-banner.warn{border-color:rgba(var(--warn-rgb),.3);background:var(--warn-soft);color:var(--warn)}
 .gc-spin{border-color:rgba(175,174,162,.22);border-top-color:var(--live)}
 .gc-banner .gc-retry{height:28px;padding:0 10px;border:1px solid var(--border-strong);border-radius:var(--r-md);
   background:transparent;color:inherit;font:500 var(--fs-sm)/1 var(--sans)}
@@ -825,9 +816,16 @@ th,td{border-color:var(--border)}
 .gc-num{width:64px;padding:0 8px;font-variant-numeric:tabular-nums}
 .gc-ref{width:96px}
 .gc-unit-hint{margin-top:5px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.45}
-.gc-unit-pick{margin-left:8px}
-.gc-pick{height:28px;font-size:var(--fs-sm)}
 .gc-guess{margin-left:8px;color:var(--warn);font-size:var(--fs-sm)}
+/* the set-up in two plain lines, each with where it came from, and one question when unsure */
+.gc-setup{margin:2px 0 10px;font-size:var(--fs-md);line-height:1.5}
+.gc-setup-line{color:var(--text)}
+.gc-from{margin-left:6px;color:var(--text-faint);font-size:var(--fs-sm)}
+.gc-from.gc-check{color:var(--warn)}
+.gc-ask{margin-top:6px;color:var(--warn);font-size:var(--fs-sm);line-height:1.5}
+.gc-ask[hidden]{display:none}
+.gc-picks{display:inline-flex;flex-wrap:wrap;gap:6px;margin-left:4px;vertical-align:middle}
+.gc-pick-axis{height:26px;font-size:var(--fs-sm)}
 .gc-extents{gap:6px 12px}
 .gc-extents label{gap:6px;color:var(--text-faint);font-size:var(--fs-sm)}
 .gc-ground{accent-color:var(--stone)}
@@ -848,12 +846,6 @@ th,td{border-color:var(--border)}
 .gc-table .gc-dim,.gc-table .gc-conf{color:var(--text-muted);font-size:var(--fs-sm);
   font-variant-numeric:tabular-nums;white-space:nowrap}
 .gc-table .gc-conf{color:var(--text-faint)}
-.gc-x{border-radius:var(--r-sm);color:var(--text-faint)}
-.gc-x:hover{background:var(--hover);color:var(--danger)}
-.gc-tools{gap:10px;padding:10px 0 2px}
-.gc-tools .gc-add,.gc-tools .gc-measure{height:30px;font-size:var(--fs-sm)}
-.gc-tools .gc-add.armed,.gc-tools .gc-measure.armed{border-color:var(--border-bright);background:var(--selected);color:var(--text-bright)}
-.gc-tools-hint{color:var(--text-faint);font-size:var(--fs-sm)}
 .gc-note{padding:0;margin-top:10px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.55}
 .gc-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;margin-top:14px;padding:16px 0 0;
   border-top:1px solid var(--divider)}
@@ -863,11 +855,6 @@ th,td{border-color:var(--border)}
 .gc-done{color:var(--ok);font-size:var(--fs-md);font-weight:600}
 
 /* the same form as a card, when the stage cannot open */
-.gc-card{padding-bottom:4px}
-.gc-card .gc-table{width:calc(100% - 32px);margin:6px 16px 2px}
-.gc-card .gc-note{padding:0 16px}
-.gc-card .gc-actions{padding:14px 16px 6px}
-.gc-card .gc-int>.gc-note{padding:6px 16px}
 .gc-overview{display:block;width:100%;max-width:640px;margin:8px auto 4px;border:1px solid var(--border);
   border-radius:var(--r-md);background:#fff;cursor:zoom-in}
 .gc-thumbs{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 8px}
@@ -884,19 +871,19 @@ th,td{border-color:var(--border)}
 .vm{position:absolute;z-index:6;width:16px;height:16px;transform:translate(-50%,-50%);cursor:pointer;
   user-select:none;font-size:0;line-height:0}
 .vm::before{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;border-radius:50%;
-  transform:translate(-50%,-50%);background:var(--stone);box-shadow:0 0 0 1px rgba(5,5,5,.6);
+  transform:translate(-50%,-50%);background:var(--stone);box-shadow:0 0 0 1px rgba(var(--glass-rgb),.6);
   transition:transform .12s ease,background-color .12s ease}
 .vm.k-join::before{width:8px;height:8px;background:transparent;
-  box-shadow:inset 0 0 0 1.5px var(--stone),0 0 0 1px rgba(5,5,5,.5)}
+  box-shadow:inset 0 0 0 1.5px var(--stone),0 0 0 1px rgba(var(--glass-rgb),.5)}
 .vm.k-problem::before{background:#d9645a}
 .vm.k-solid::before{background:#cc9e52}
 .vm:hover::before,.vm.hot::before{transform:translate(-50%,-50%) scale(1.4)}
-.vm.sel::before{background:var(--accent);box-shadow:0 0 0 1.5px rgba(5,5,5,.75),0 0 0 4px rgba(210,19,25,.25)}
+.vm.sel::before{background:var(--accent);box-shadow:0 0 0 1.5px rgba(var(--glass-rgb),.75),0 0 0 4px rgba(210,19,25,.25)}
 .vm.hot,.vm.sel,.vm:hover{z-index:8}
 .vm.back{opacity:.35}
 /* the words beside a mark: its tag and what it is, only while pointed at or chosen */
 .vm-l{display:none;position:absolute;left:calc(50% + 9px);top:50%;transform:translateY(-50%);padding:2px 7px;
-  border:1px solid var(--border-strong);border-radius:var(--r-sm);background:rgba(12,12,12,.88);
+  border:1px solid var(--border-strong);border-radius:var(--r-sm);background:rgba(var(--glass-panel-rgb),.88);
   color:var(--text);font:500 11px/1.4 var(--sans);white-space:nowrap;pointer-events:none}
 .vm-l i{font-style:normal;color:var(--text-muted);margin-left:6px}
 .vm:hover .vm-l,.vm.hot .vm-l,.vm.sel .vm-l{display:block}
@@ -905,13 +892,13 @@ th,td{border-color:var(--border)}
    still draw them yellow: they are rendered by the server.) */
 .vm.vm-chip{width:auto;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:rgba(226,224,212,.92);
   color:var(--primary-ink);font:600 10.5px/17px var(--sans);text-align:center;font-variant-numeric:tabular-nums;
-  box-shadow:0 0 0 1px rgba(5,5,5,.55)}
+  box-shadow:0 0 0 1px rgba(var(--glass-rgb),.55)}
 .vm.vm-chip::before{content:none}
 .vm.vm-chip:hover{background:var(--primary-hover)}
 .vm.vm-chip.sel{background:var(--accent);color:var(--accent-ink)}
 /* marks merged at this zoom: their count, quietly */
 .vm-group{position:absolute;z-index:7;min-width:18px;height:18px;padding:0 5px;transform:translate(-50%,-50%);
-  border:1px solid rgba(175,174,162,.5);border-radius:9px;background:rgba(12,12,12,.8);color:var(--text-muted);
+  border:1px solid rgba(175,174,162,.5);border-radius:9px;background:rgba(var(--glass-panel-rgb),.8);color:var(--text-muted);
   font:600 10.5px/16px var(--sans);text-align:center;font-variant-numeric:tabular-nums;cursor:zoom-in;user-select:none}
 .vm-group:hover{border-color:var(--text);color:var(--text-bright)}
 .vm-group.warn{border-color:rgba(217,100,90,.75)}
@@ -1015,7 +1002,7 @@ th,td{border-color:var(--border)}
 
 /* warnings: only when the file gives a real reason, with the parts they are about */
 .tm-warns ul{display:flex;flex-direction:column;gap:8px;list-style:none}
-.tm-warn{display:flex;gap:10px;padding:9px 11px;border:1px solid rgba(241,189,99,.28);border-radius:var(--r-md);
+.tm-warn{display:flex;gap:10px;padding:9px 11px;border:1px solid rgba(var(--warn-rgb),.28);border-radius:var(--r-md);
   background:var(--warn-soft);color:var(--text);font-size:var(--fs-sm);line-height:1.5}
 .tm-warn.info{border-color:var(--border);background:var(--surface-1);color:var(--text-muted)}
 .tm-mark{flex:none;display:inline-grid;place-items:center;width:16px;height:16px;margin-top:1px;border-radius:50%;
@@ -1033,7 +1020,7 @@ th,td{border-color:var(--border)}
 
 /* the foot: the one choice and the one button, held in view while the list scrolls */
 .tm-foot{position:sticky;bottom:0;z-index:3;padding:14px 18px 16px;border-top:1px solid var(--border);
-  background:var(--background);box-shadow:0 -14px 24px -14px rgba(0,0,0,.7)}
+  background:var(--background);box-shadow:var(--shadow-up)}
 .tm-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .tm-level{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:8px 10px;
   border:1px solid var(--border);border-radius:var(--r-md);background:var(--surface-1);color:var(--text);
@@ -1057,7 +1044,7 @@ th,td{border-color:var(--border)}
 .v-btn.v-tool.on{border-color:var(--border-bright);color:var(--text-bright)}
 .v-btn.v-tool[hidden]{display:none}
 .tm-tip{position:absolute;z-index:7;display:flex;flex-direction:column;gap:1px;max-width:240px;padding:6px 10px;
-  border:1px solid var(--border);border-radius:var(--r-md);background:rgba(5,5,5,.88);pointer-events:none;
+  border:1px solid var(--border);border-radius:var(--r-md);background:rgba(var(--glass-rgb),.88);pointer-events:none;
   -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .tm-tip[hidden]{display:none}
 .tm-tip b{color:var(--text-bright);font:500 var(--fs-sm)/1.35 var(--mono)}
@@ -1077,8 +1064,6 @@ th,td{border-color:var(--border)}
 }
 
 /* the panel as a card, when the stage cannot draw */
-.tm-card{padding:0;overflow:hidden}
-.tm-card .tm-foot{position:static;box-shadow:none}
 
 /* ------------------------------------------------------- question buttons ---- */
 /* the buttons under an application question (what the mesh is for, an FEA part's analysis type):
@@ -1097,6 +1082,8 @@ th,td{border-color:var(--border)}
    shell, parts & joins) and Proceed at the foot, held at the bottom of the panel */
 .gc-stage .fea-panel{padding-bottom:0}
 .fea-head{display:flex;align-items:baseline;gap:10px;min-width:0}
+/* (room for the Settings gear, which floats over the page's top right corner - the FEA tag sat under it, live run 4) */
+body:has(#settings-btn) .fea-head{padding-right:34px}
 .fea-head .fea-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fea-tag{flex:none;margin-left:auto;padding:2px 8px;border:1px solid var(--border);border-radius:var(--r-sm);
   color:var(--text-muted);font:500 var(--fs-xs)/1.4 var(--sans);letter-spacing:.02em;white-space:nowrap}
@@ -1125,7 +1112,6 @@ th,td{border-color:var(--border)}
 .fea-clean-more[hidden]{display:none}
 .fea-blocked{margin:2px 0;padding:10px 12px;border:1px solid var(--warn);border-radius:var(--r-md);
   color:var(--text);font-size:var(--fs-sm);line-height:1.5}
-.fea-card{padding:0 16px 12px}
 /* a fold: one line with a chevron, a title, a count and a short summary; its body opens under it */
 .fea-chev{flex:none;display:inline-block;width:6px;height:6px;border-right:1.5px solid var(--text-faint);
   border-bottom:1.5px solid var(--text-faint);transform:rotate(-45deg);transition:transform .15s;margin:0 3px 0 1px}
@@ -1235,6 +1221,13 @@ th,td{border-color:var(--border)}
 .fea-plan-words{color:var(--text-faint)}
 .fea-plan-rec{font-size:var(--fs-xs,11px);color:var(--text-muted);border:1px solid var(--border,currentColor);border-radius:3px;padding:0 4px;margin-left:2px}
 .fea-plan-short{margin:2px 0 0 22px;padding:0;color:var(--text-faint);font-size:var(--fs-xs,11px)}
+/* PLAN-fea-46: an offer to mesh over small features - one quiet line under Mesh size, its one small button */
+.fea-offers{margin:2px 0 8px;font-size:var(--fs-sm);line-height:1.5;color:var(--text-faint)}
+.fea-offer{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
+.fea-offer:hover .fea-offer-line{color:var(--text-muted)}
+.fea-offer .fea-offer-use{font-size:var(--fs-xs,11px);padding:1px 8px}
+.fea-offer-undo,.fea-offer-more{padding:0;border:0;background:none;font:inherit;color:var(--text-muted);text-decoration:underline;cursor:pointer}
+.fea-offer-undo:hover,.fea-offer-more:hover{color:var(--text)}
 /* many hot spots: each a small mark without its number, until it is pointed at or chosen */
 .fea-spot.mark{min-width:0;width:9px;height:9px;padding:0;font-size:0;line-height:0;border-width:1.5px}
 .fea-spot.mark:hover,.fea-spot.mark.sel{width:auto;min-width:26px;height:22px;padding:0 4px;font-size:11px;line-height:22px;z-index:8}
@@ -1298,18 +1291,44 @@ th,td{border-color:var(--border)}
   .oc-facts{grid-template-columns:minmax(0,1fr)}
   .oc-fact dt{margin-top:4px}
 }
+/* a delivered mesh's closing, lean (render/outcome.js leanHtml): a headline, a few plain lines, one Details */
+.oc-lean{gap:6px}
+.oc-lean .oc-h{margin-top:2px!important}
+.oc-lean .oc-look{margin:0;padding:0;border:0;border-radius:0;gap:2px;font-size:var(--fs-md)}
+.oc-look .oc-row{padding:0 0 0 12px;border-top:0;position:relative}
+.oc-look .oc-row::before{content:'';position:absolute;left:2px;top:.72em;width:4px;height:4px;border-radius:50%;
+  background:var(--text-faint)}
+.oc-lean .oc-more{margin-top:2px}
+.oc-lean .oc-more .oc-facts{margin:8px 0 0;font-size:var(--fs-sm)}
 /* ---------------------------------------------------------------- polish ---- */
 /* the run header holds a sub-line only when it has something the live line does not say */
 .proc-sub:empty{display:none}
 .proc-sub:empty+.proc-clock{margin-left:auto}
 .proc-title{white-space:nowrap}
+/* a delivered run's box, folded to its header (render/stage.js _foldBox): the header opens the steps; the reviewer's
+   pictures stay in view as one row of small thumbnails */
+.proc.proc-fold .proc-head{cursor:pointer;border-bottom:0}
+.proc.proc-fold.proc-open .proc-head{border-bottom:1px solid var(--divider)}
+.proc.proc-fold:not(.proc-open) .tl{display:none}
+.proc.proc-fold .proc-head:hover .proc-title{color:var(--text-bright)}
+.proc-chev{display:grid;place-items:center;width:14px;height:14px;color:var(--text-faint)}
+.proc-chev[hidden]{display:none}
+.proc-chev::before{content:'';width:5px;height:5px;margin-top:-3px;border-right:1.5px solid currentColor;
+  border-bottom:1.5px solid currentColor;transform:rotate(45deg)}
+.proc.proc-open .proc-chev::before{margin-top:3px;transform:rotate(-135deg)}
+.proc-pics{padding:0 16px 12px}
+.proc.proc-open .proc-pics{padding-top:4px}
+.proc-pics .e-shots{margin:0;max-width:none}
+.proc-pics .e-shots-h{display:none}
+.proc-pics .e-shots-grid{display:flex;gap:6px;max-height:none;overflow-x:auto;overflow-y:hidden;padding:0 0 2px}
+.proc-pics .e-shot{flex:0 0 76px}
+.proc-pics .e-shot-cap{display:none}
 .v-bar b.v-title{white-space:nowrap}
 /* a narrow screen: the live line keeps its mark, words, time and toggle on one row (the grid in
    css/chat.css already does that), and the words wrap against the top of the row */
 @media(max-width:560px){
   .gp-head{align-items:start}
   .proc-head{flex-wrap:wrap}
-  #empty{padding-top:10vh}
 }
 
 /* ── THE RESULT SCREEN (revamp 5/5): a verdict in one line, the key numbers, the downloads as one
@@ -1334,6 +1353,10 @@ th,td{border-color:var(--border)}
 .rp-keys dd{margin:0;font:500 var(--fs-xl)/1.2 var(--sans);color:var(--text-bright,var(--text));font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .rp-keys dd small{margin-left:4px;font:400 var(--fs-sm)/1 var(--sans);color:var(--text-faint)}
 .rp-keys .bad dd{color:var(--warn)}
+/* what the mesh is made of, one quiet line under the numbers ("10-node tets · about 2.5 mm") */
+.rp-made{margin:10px 0 0;font-size:var(--fs-sm);color:var(--text-muted)}
+/* a lists section with nothing in it takes no room (R-07: an empty band between Download and Notes) */
+.rp-lists:not(:has(details)):not(:has(.rp-checksel)){display:none}
 .rp-head .v-row{margin-top:-4px}
 .rp-head .v-status{margin-top:0;font-size:var(--fs-xs)}
 /* a delivered mesh's own line is the verdict's tooltip; the line shows only for news (an error) */
@@ -1359,6 +1382,17 @@ th,td{border-color:var(--border)}
 .rp-dltrig span+.rp-dlcaret{margin-left:4px}
 .rp-dltrig b+.rp-dlcaret{margin-left:auto}
 .rp-dltrig[aria-expanded="true"] .rp-dlcaret{margin-top:3px;transform:rotate(-135deg)}
+/* RESULT-5: the sign-off report beside Download - quiet, the same height; gone while a change runs on this view */
+.rp-dlrow{display:flex;gap:6px;min-width:0}
+.rp-dlrow .rp-dltrig{flex:1 1 auto}
+.rp-signoff{display:flex;flex:none;align-items:center;gap:7px;height:38px;padding:0 12px;border:1px solid var(--divider);
+  border-radius:var(--r-md);background:transparent;color:var(--text);font:600 var(--fs-md)/1 var(--sans);
+  text-decoration:none;cursor:pointer;transition:background .12s}
+.rp-signoff:hover{background:var(--hover)}
+.rp-signoff:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
+.rp-signoff>svg{flex:none;width:14px;height:14px}
+.v-bar .rp-signoff b{color:inherit;font-weight:600}
+
 .rp-dlmenu{display:flex;flex-direction:column;gap:1px;min-width:0;padding:4px;
   border:1px solid var(--divider);border-radius:var(--r-md);animation:rise .16s ease}
 .rp-dlmenu[hidden]{display:none}
@@ -1381,7 +1415,14 @@ th,td{border-color:var(--border)}
 
 /* Notes and Hot spots: each one folded list, grouped by kind */
 .rp-lists{display:flex;flex-direction:column;gap:8px}
-.rp-lists:not(:has(details)){display:none}
+/* RESULT-7: "Check against" - one quiet line above the Notes */
+.rp-check-host:empty{display:none}
+.rp-check{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs-xs);color:var(--text-faint)}
+.rp-checksel{height:26px;padding:0 6px;border:1px solid var(--divider);border-radius:var(--r-sm);background:transparent;
+  color:var(--text);font:inherit;font-size:var(--fs-sm);cursor:pointer}
+.rp-checksel:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px}
+.rp-checknote{flex-basis:100%;margin:0}
+.rp-lists:not(:has(details)):not(:has(.rp-checksel)){display:none}
 .rp-drop{border:1px solid var(--divider);border-radius:var(--r-md)}
 .rp-drop>summary{display:flex;align-items:center;gap:8px;height:38px;padding:0 12px;cursor:pointer;
   list-style:none;color:var(--text);font-size:var(--fs-md);border-radius:var(--r-md)}
@@ -1401,6 +1442,17 @@ th,td{border-color:var(--border)}
 .rp-kind b{font-weight:500;color:var(--text);font-size:var(--fs-md)}
 .rp-c{font:var(--fs-sm)/1 var(--sans);color:var(--text-faint);font-variant-numeric:tabular-nums}
 .rp-why{grid-column:1/3;font-size:var(--fs-sm);color:var(--text-faint)}
+.rp-cnt{grid-column:1/3;font-size:var(--fs-sm);color:var(--warn);font-variant-numeric:tabular-nums}
+/* the row shown on the mesh: a quiet band and a slim bar, its title as it was (dev 14 Dec: a red title read as a new
+   fault, and the panel as cluttered) - a met row the same, never the colour of a fault */
+button.rp-past{width:calc(100% + 16px);margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:var(--r-sm)}
+button.rp-past[aria-pressed="true"]{background:var(--hover);box-shadow:inset 2px 0 0 var(--text-muted)}
+.rp-met .rp-cnt{color:var(--text-muted)}
+/* RESULT-9: the wall layers' colours, said while the walls show them */
+.rp-lkey{display:none;grid-column:1/3;align-items:center;gap:4px 6px;flex-wrap:wrap;font-size:var(--fs-sm);color:var(--text-muted)}
+.rp-lkey i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-left:6px}
+.rp-lkey i:first-child{margin-left:0}
+button.rp-past[aria-pressed="true"] .rp-lkey{display:flex}
 .rp-at{grid-column:1/3;font-size:var(--fs-xs);color:var(--accent-text)}
 .rp-at:empty{display:none}
 button.rp-kind{cursor:pointer;border-radius:var(--r-sm,6px)}
@@ -1425,6 +1477,25 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-dec{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:2px}
 .rr-dec li{position:relative;padding-left:12px;font:var(--fs-sm)/1.55 var(--sans);color:var(--text-muted)}
 .rr-dec li::before{content:'';position:absolute;left:2px;top:.68em;width:4px;height:4px;border-radius:50%;background:var(--border-strong)}
+/* THE MESHER'S STEPS under "Creating the mesh" (render/stage.js _buildStep): the design's bullet measure, a small
+   green tick and its own time on a step that ended, a softly pulsing stone dot on the one running now */
+.rr-steps{list-style:none;margin:2px 0 4px;padding:0;display:grid;gap:2px}
+.rr-steps li{position:relative;display:flex;align-items:baseline;gap:10px;padding-left:14px;
+  font:var(--fs-sm)/1.55 var(--sans);color:var(--text-muted)}
+.rr-steps li::before{content:'';position:absolute}
+.rr-steps li.done::before{left:2px;top:.42em;width:3px;height:6px;border:solid var(--ok);border-width:0 1.5px 1.5px 0;
+  transform:rotate(45deg)}
+.rr-steps li.now{color:var(--text)}
+.rr-steps li.now::before{left:1px;top:.58em;width:6px;height:6px;border-radius:50%;background:var(--live);
+  animation:dot-wait 1.6s ease-in-out infinite}
+.rr-steps .rs-t{flex:1 1 auto;min-width:0}
+.rr-steps .rs-d{flex:none;color:var(--text-faint);font-size:var(--fs-xs);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.rr-steps li.now::before{animation:none}}
+/* a long build shows its newest steps; the older ones open with the row */
+.rr-steps .rr-more{display:none}
+.tl-node.open .rr-steps .rr-more{display:flex}
+.tl-node.open .rr-steps .rr-count{display:none}
+.rr-steps .rr-count{color:var(--text-faint)}
 .rr-k{margin-right:6px;font-weight:500;color:var(--text)}
 .rr-live{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:2px 0 4px;font:var(--fs-sm)/1.5 var(--sans);color:var(--text)}
 .rr-live[hidden]{display:none}
@@ -1440,11 +1511,14 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .tl-node.open .rr-dec .rr-count{display:none}
 .rr-dec .rr-count{color:var(--text-faint)}
 .rr-dec .rr-count::before{display:none}
+/* "and N more" opens the row: a quiet text button */
+.rr-open{padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.rr-open:hover{color:var(--text)}
+/* the way back to the runs list under "I could not open that run" */
+.back-link{display:inline-block;margin-top:6px;color:var(--text);text-underline-offset:2px}
 
 /* ------------------------------------------------------------ CAD repair ---- */
 /* THE CHOICE in the geometry check (render/repair_choice.js): the form's own rows and hint type, three options */
-.rc-choice{margin:14px 0 0;padding:14px 0 0;border:0;border-top:1px solid var(--divider);min-width:0}
-.rc-choice>legend{float:left;width:100%;padding:0;margin-bottom:8px;color:var(--text);font:600 var(--fs-md)/1.3 var(--sans)}
 .rc-said{clear:both;margin:0 0 8px;color:var(--text-faint);font-size:var(--fs-sm)}
 .rc-opts{clear:both;display:flex;flex-direction:column;gap:6px}
 .rc-opt,.rc-auto,.rc-asis{display:flex;align-items:flex-start;gap:10px;padding:8px 10px;border:1px solid var(--divider);
@@ -1470,19 +1544,28 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-summary{margin:8px 0;color:var(--text);font-size:var(--fs-sm);line-height:1.55}
 .rr-dl .v-dl{display:flex;flex-direction:column;gap:6px}
 .rr-none{margin:0;color:var(--text-faint);font-size:var(--fs-sm)}
-.rr-types{list-style:none;margin:0;padding:0}
-.rr-types li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--divider);font-size:var(--fs-md)}
-.rr-types li:first-child{border-top:0}
-.rr-types b{font-weight:500}
-.rr-types span{color:var(--text-faint);font-size:var(--fs-sm)}
-.rr-trace{list-style:none;margin:0;padding:0 8px 8px}
+/* (2026-12-01, owner: "don't overcomplicate the right side"): one status line, two figures, the repaired STEP as the
+   one filled button, then three quiet folds - Problems (open only when something was left), What we did, Other files */
+.rr-main .v-dlbtn.primary{margin-bottom:0}
+.v-dl .v-dlbtn.primary>svg{color:inherit}
+.rr-trace,.rr-plist{list-style:none;margin:0;padding:0 8px 8px}
 .rr-go{display:flex;align-items:baseline;gap:8px;width:100%;padding:7px 4px;border:0;border-top:1px solid var(--divider);
   background:none;color:var(--text-muted);font:inherit;font-size:var(--fs-sm);line-height:1.45;text-align:left;cursor:pointer;border-radius:var(--r-sm,6px)}
-.rr-trace li:first-child .rr-go{border-top:0}
+.rr-trace li:first-child .rr-go,.rr-plist li:first-child .rr-go{border-top:0}
 .rr-go:hover,.rr-go.on{color:var(--text)}
 .rr-go:focus-visible{outline:2px solid var(--accent-line,var(--accent));outline-offset:1px}
 .rr-n{flex:none;min-width:18px;color:var(--text-faint);font-variant-numeric:tabular-nums}
 .rr-t{min-width:0}
+.rr-plist .rr-t{flex:1 1 auto;color:var(--text)}
+.rr-plist .rr-t small{display:block;margin-top:2px;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.4}
+.rr-s{flex:none;color:var(--text-faint);font-size:var(--fs-xs)}
+.rr-plist li:not(.fixed) .rr-s{color:var(--text-muted)}
+.rr-facts{display:grid;gap:0;margin:0 12px;padding:6px 0 0;border-top:1px solid var(--divider)}
+.rr-facts div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:var(--fs-sm)}
+.rr-facts dt{color:var(--text-faint)}
+.rr-facts dd{margin:0;color:var(--text);font-variant-numeric:tabular-nums}
+.rr-foot{margin:4px 12px 10px;color:var(--text-faint);font-size:var(--fs-xs)}
+.rr-files .v-dl{display:flex;flex-direction:column;gap:1px;padding:0 4px 4px}
 .rr-canvas{position:relative}
 
 /* the pins and their legend: one colour per result, dark ink on each for contrast */
@@ -1491,22 +1574,28 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rpv-dot.not_fixed,.rp-pin.not_fixed{background:var(--danger)}
 .rpv-dot.left_as_is,.rp-pin.left_as_is{background:var(--warn)}
 .rp-pin{color:#111;font:600 11px/18px var(--sans);padding:0 4px}
-.rp-pin.sel{outline:2px solid #fff;outline-offset:2px}
-.rp-pin:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.rp-pin.sel{outline:2px solid var(--glass-bright);outline-offset:2px}
+.rp-pin:focus-visible{outline:2px solid var(--glass-bright);outline-offset:2px}
 .rp-pin[hidden]{display:none!important}
-.rpv-ctl{position:absolute;left:12px;top:12px;z-index:9;display:flex;flex-wrap:wrap;align-items:flex-start;gap:10px;
-  max-width:calc(100% - 24px)}
+.rpv-ctl{position:absolute;left:14px;top:14px;z-index:9;display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;
+  max-width:calc(100% - 28px)}
 /* THE REPAIR VIEW'S SWITCHES: the console's segmented choice (.vo-seg), sized and inked for a dark canvas - the chosen
    side is the solid stone of the site's primary button, the other side washes under the pointer, a side that cannot
    be chosen is faded with its reason said beneath (.rpv-why), and a keyboard focus is ringed */
-.rpv-sw{display:flex;flex-direction:column;align-items:flex-start;gap:4px;max-width:280px}
-.vo-seg.rpv-switch{padding:3px;border:1px solid var(--border-strong);background:var(--overlay-bg);box-shadow:0 1px 3px rgba(0,0,0,.45)}
-.vo-seg.rpv-switch button{height:28px;padding:0 12px;color:var(--text-muted);font-size:var(--fs-sm)}
+/* (2026-12-01, owner: "cleaner and sleeker"): one dark glass pill per switch, the chosen side a raised stone chip in
+   bright ink - clear without being the brightest thing on the screen; a side's reason in small quiet type under it */
+.rpv-sw{display:flex;flex-direction:column;align-items:flex-start;gap:5px;max-width:260px}
+.vo-seg.rpv-switch{gap:2px;padding:3px;border:1px solid var(--border);border-radius:9px;background:rgba(var(--glass-panel-rgb),.78);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none}
+.vo-seg.rpv-switch button{height:26px;padding:0 11px;border-radius:6px;color:var(--text-faint);font:500 var(--fs-sm)/1 var(--sans);
+  transition:color .12s,background .12s}
 .vo-seg.rpv-switch button:not(:disabled):not([aria-pressed="true"]):hover{background:var(--stone-soft);color:var(--text)}
-.vo-seg.rpv-switch button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);font-weight:600;cursor:default}
+.vo-seg.rpv-switch button[aria-pressed="true"]{background:var(--surface-raised);color:var(--text-bright);
+  box-shadow:inset 0 0 0 1px var(--border-strong);cursor:default}
+.vo-seg.rpv-switch button:disabled{opacity:.4}
 .vo-seg.rpv-switch button:focus-visible{outline:2px solid var(--accent-line);outline-offset:2px}
-.rpv-why{margin:0;padding:4px 8px;border-radius:var(--r-md);background:var(--overlay-bg);color:var(--text-muted);
-  font-size:var(--fs-xs);line-height:1.35}
+.rpv-why{margin:0;padding:0 4px;background:none;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.4;
+  text-shadow:0 1px 3px #000}
 .v-legend .rpv-review{display:flex;align-items:baseline;gap:6px;color:var(--text);line-height:1.35}
 .v-legend .rpv-review i{flex:none;width:10px;height:10px;border-radius:2px;background:var(--warn);transform:translateY(1px)}
 .v-legend .rpv-review span{display:inline-block}
@@ -1518,8 +1607,10 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rpv-opt.on{background:var(--surface-2);color:var(--text)}
 .rpv-opt:disabled{opacity:.45;cursor:default}
 .rpv-opt:focus-visible{outline:2px solid var(--accent-line,var(--accent));outline-offset:-2px}
-.rpv-legend{position:absolute;left:12px;bottom:12px;z-index:9;display:flex;gap:12px;padding:6px 10px;
-  border:1px solid var(--border);border-radius:8px;background:var(--background);color:var(--text-muted);font-size:var(--fs-sm)}
+.rpv-legend{position:absolute;left:14px;bottom:14px;z-index:9;display:flex;gap:14px;padding:6px 12px;
+  border:1px solid var(--border);border-radius:999px;background:rgba(var(--glass-panel-rgb),.78);-webkit-backdrop-filter:blur(8px);
+  backdrop-filter:blur(8px);color:var(--text-muted);font-size:var(--fs-xs)}
+.rpv-legend .rpv-dot{width:8px;height:8px;transform:none}
 .rpv-legend[hidden]{display:none}
 .rpv-legend span{display:inline-flex;align-items:center;gap:6px}
 .rpv-dev[hidden]{display:none}
@@ -1528,16 +1619,221 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 .rr-result .v-dlbtn.primary b{color:var(--primary-ink)}
 /* the lane's bar is progress, not trouble: the neutral ink, never the accent's red */
 .rr-repair .rr-bar>i{background:var(--primary)}
-/* MESH | REPAIR: the two results' tab list, in the segmented look of the viewer's own switches */
-.rr-tabs{display:flex;gap:0;margin:14px 0 -6px;padding:0}
-#workbench>.rr-tabs{flex:none;margin:0;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--background)}
-.rr-tab{padding:7px 16px;border:1px solid var(--border);border-left-width:0;background:var(--background);color:var(--text-muted);
-  font:inherit;font-size:var(--fs-md);cursor:pointer}
-.rr-tab:first-child{border-left-width:1px;border-radius:8px 0 0 8px}
-.rr-tab:last-child{border-radius:0 8px 8px 0}
-.rr-tab.on{background:var(--surface-2);color:var(--text)}
-.rr-tab:focus-visible{outline:2px solid var(--accent-line,var(--accent));outline-offset:2px}
+/* MESH | REPAIR: the two results' tab list - plain words on the top edge, the chosen one in bright ink over the
+   accent's short stripe (the selection mark), the other quiet until the pointer is on it. On the workbench it is the
+   file bar's height, so the two make one top line */
+.rr-tabs{display:flex;align-items:stretch;gap:2px;height:36px;margin:14px 0 -6px;padding:0;border-bottom:1px solid var(--border)}
+#workbench>.rr-tabs{flex:none;height:44px;margin:0;padding:0 10px;background:var(--background)}
+.rr-tab{position:relative;padding:0 12px;border:0;border-radius:0;background:none;color:var(--text-faint);
+  font:500 var(--fs-md)/1 var(--sans);letter-spacing:0;cursor:pointer;transition:color .12s}
+.rr-tab:hover{color:var(--text)}
+.rr-tab.on{color:var(--text-bright);cursor:default}
+.rr-tab.on::after{content:'';position:absolute;left:12px;right:12px;bottom:-1px;height:2px;border-radius:2px 2px 0 0;
+  background:var(--accent)}
+.rr-tab:focus-visible{outline:2px solid var(--accent-line,var(--accent));outline-offset:-6px;border-radius:8px}
 /* a later run's result took the workbench over: this run's tab list goes with its two results */
 #workbench>.rr-tabs:has(+ .viewer[hidden] + .viewer[hidden]){display:none}
 /* a narrow canvas keeps its switches and legends; the mouse hint gives way */
 @container (max-width:760px){.rpv-hint{display:none}}
+
+/* ------------------------------------------------- the check panel, cleaned (5 Dec) ---- */
+/* one label and one control a row; short tags, never sentences; the file name as uploaded */
+.gc-lead b.gc-file::first-letter{text-transform:none}
+.gc-file{overflow-wrap:anywhere}
+.gc-stage .rc-k{width:96px}
+.gc-unit-hint,.gc-stage .gc-unit-hint{display:inline;margin:0 0 0 8px;color:var(--text-faint);font-size:var(--fs-sm)}
+.gc-unit-hint[data-check="1"]{color:var(--warn)}
+.gc-unit-hint:empty{display:none}
+.gc-unit-fact .gc-unit-hint{display:block;margin:2px 0 0}
+.gc-unit-size{color:var(--text)}
+.tm-unit{margin:2px 0 8px;color:var(--text-muted);font-size:var(--fs-sm)}
+.tm-unit .gc-unit-hint{display:inline;margin-left:8px}
+.gc-guess.gc-muted{color:var(--text-faint)}
+.gc-extents{display:flex;flex-wrap:nowrap;gap:8px}
+.gc-extents label{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;font-size:var(--fs-xs)}
+.gc-extents .gc-num{width:52px;height:28px}
+.gc-hint:empty{display:none}
+.gc-actions{margin-top:10px;padding-top:12px}
+/* the repair choice: three cards, one short line each; the picked card takes the accent edge */
+.rc-opts{gap:8px}
+.rc-opt,.rc-asis{padding:10px 12px;border-radius:var(--r-md,8px);cursor:pointer;transition:border-color .12s,background .12s}
+.rc-opt:hover{border-color:var(--border-strong);background:var(--surface-2)}
+.rc-opt:has(input:checked){border-color:var(--accent-line,var(--accent));background:var(--surface-2)}
+.rc-opt-t b{font-size:var(--fs-md)}
+.rc-opt-h{line-height:1.4}
+.rc-auto{padding:8px 12px;border-radius:var(--r-md,8px)}
+.rc-said{margin:0 0 8px;color:var(--text-faint);font-size:var(--fs-sm)}
+@media (prefers-reduced-motion:reduce){.rc-opt{transition:none}}
+
+/* THE ONE FORMAT (core/run_format.js, 6 Dec): every running section carries exactly one bar and one caption, the same
+   on every route - a filling bar when the count and its total are known, a moving bar ("Still ...") when they are not.
+   Stone, the running state's colour: a red bar read as an error. */
+.rr-bar>i{background:var(--live)}
+.rr-repair .rr-bar>i{background:var(--live)}
+.rr-bar.moving{position:relative}
+.rr-bar.moving>i{width:28%!important;animation:rr-move 1.6s ease-in-out infinite;transition:none}
+@keyframes rr-move{0%{transform:translateX(-100%)}100%{transform:translateX(360%)}}
+@media (prefers-reduced-motion:reduce){.rr-bar.moving>i{animation:none;width:100%!important;opacity:.45}}
+.rr-steps li.now{flex-wrap:wrap}
+.rr-steps .rs-live{flex-basis:100%;display:flex;flex-direction:column;gap:4px;margin:4px 0 2px}
+.rr-steps .rs-live .rr-bar{flex:none;width:100%;height:2px}
+.rr-steps .rs-live:empty{display:none}
+.rr-steps .rs-live .rr-now{font-size:var(--fs-xs);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.rr-steps li.bad::before{content:'×';left:1px;top:0;color:var(--text-faint);font-size:var(--fs-xs)}
+.rr-steps li.skip{color:var(--text-faint)}
+.rr-steps li.skip::before{content:'–';left:1px;top:0;color:var(--text-faint)}
+.rr-live .rr-now{font-size:var(--fs-xs);color:var(--text-muted);font-variant-numeric:tabular-nums}
+.rr-try-old{margin:2px 0;font:var(--fs-xs)/1.5 var(--sans);color:var(--text-faint)}
+.rr-try-why{margin:4px 0 2px;font:var(--fs-sm)/1.5 var(--sans);color:var(--text-muted)}
+.rr-try-h{margin:6px 0 2px;font:500 var(--fs-xs)/1.4 var(--sans);letter-spacing:.04em;color:var(--text)}
+.rr-verdict-h{margin:2px 0;font:500 var(--fs-sm)/1.5 var(--sans);color:var(--text)}
+.rr-nums li{font-variant-numeric:tabular-nums}
+
+/* ------------------------------------------------------ the information tab ---- */
+/* INFO_TAB (Areen, 10-11 Dec; 17 Dec): the route's screen keeps its panel as a tab - what we found on the part - while
+   it goes on by itself and after. No Proceed and no question in it (the check's asks and "check" tags are said in the
+   chat); a flow part's set-up stays the user's to change in place - opening names, roles, add/remove, the flow
+   direction, the far field, the ground - and FEA, shell and thermal panels are read-only. */
+.gc-stage.info-tab :is(.gc-tip,.gc-ask,.gc-perf,.gc-guess,.fea-pair-type){display:none}
+/* a flow part's form as a quiet list: no table head, no "sure" column; a value looks like text until pointed at,
+   and the line clicked (or its sticker) opens as its editor - its boxes drawn, and Remove beside it */
+.gc-open-h,.gc-x-w{display:none}
+.gc-role option[value="not_an_opening"]{display:none}
+.gc-closed-note[hidden],.gc-table tr[hidden],.gc-amend[hidden]{display:none}
+.gc-closed-note{margin:4px 0 2px;line-height:1.5;color:var(--text-faint);font-size:var(--fs-sm)}
+.gc-info:empty{display:none}
+.gc-info{display:flex;align-items:center;gap:8px;color:var(--text-faint);font-size:var(--fs-sm)}
+.gc-stage.info-tab .gc-open-h{display:flex;margin-top:4px}
+.gc-stage.info-tab .gc-table :is(thead,.gc-conf){display:none}
+.gc-stage.info-tab .gc-table td{padding:3px 4px;border:0}
+.gc-stage.info-tab .gc-table tbody tr{cursor:pointer}
+.gc-stage.info-tab .gc-table tbody tr:hover td{background:var(--hover)}
+.gc-stage.info-tab .gc-form :is(.gc-sel,.gc-role,.gc-name,.gc-num){height:28px;
+  border-color:transparent;background-color:transparent}
+.gc-stage.info-tab .gc-form :is(.gc-sel,.gc-role,.gc-name,.gc-num):is(:hover,:focus),
+.gc-stage.info-tab .gc-table tr.sel :is(.gc-role,.gc-name,.gc-num){border-color:var(--border);
+  background-color:var(--surface-1)}
+.gc-stage.info-tab .gc-table tr:not(.sel) .gc-x{visibility:hidden}
+.gc-stage.info-tab .gc-x .gc-x-i{display:none}
+.gc-stage.info-tab .gc-x .gc-x-w{display:inline;font-size:var(--fs-sm)}
+.gc-stage.info-tab .gc-tools{padding-top:4px}
+.gc-stage.info-tab .gc-tools .gc-add:not(.armed){height:26px;padding:0 8px;border-color:transparent;
+  background:none;color:var(--text-muted)}
+.gc-stage.info-tab .gc-tools .gc-add:not(.armed):hover{border-color:var(--border);color:var(--text)}
+/* the read-only facts: a value is text; the unit's other reading, when the size makes it doubtful, one muted line */
+.gc-unit-other{display:block;margin-top:2px;color:var(--text-faint);font-size:var(--fs-sm);line-height:1.45}
+.gc-hint:empty{display:none}
+.gc-hint{margin-top:8px;color:var(--text-faint);font-size:var(--fs-sm)}
+.ms-val{color:var(--text)}
+.ms-said{color:var(--text-muted);font-size:var(--fs-sm)}
+/* one quiet line under the tab: a change made after the screen went on is kept (or why it was not) */
+.gc-amend{color:var(--text-faint);font-size:var(--fs-sm)}
+.gc-amend[data-state="ok"]{color:var(--ok)}
+.gc-amend[data-state="warn"]{color:var(--warn)}
+/* "Your model" under what we found, in the same column rather than floating over the part */
+.gc-stage.info-tab .fea-form{flex:none}
+.gc-panel>.ms-card{position:static;z-index:auto;flex:none;width:auto;max-height:none;overflow:visible;padding:14px 0 20px;
+  border:0;border-top:1px solid var(--divider);border-radius:0;background:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+.gc-panel>.ms-card .ms-ctrls{flex-wrap:wrap}
+
+/* ======================================================================== the calm pass, 14 Dec ====
+   Areen: "cluttered and kiddish". One place to type, one accent, no boxes inside boxes. The theme's own colours
+   (tokens.css, unchanged - Areen 14 Dec: keep the theme, keep the simplicity). 8px grid: panel padding 16px, rows 36-40px, sections 24px apart.
+   Weights 400 and 500 only; numbers tabular. Radii: 6px controls, 4px chips and pills, 8px panels. */
+
+/* ---- the chat box: chips and the choices' summary above one field; attach left, Send right ---- */
+#input-bar{display:flex;flex-direction:column;padding:12px 16px 16px}
+#input-bar>.rerun{order:0}
+#input-bar>.box-chips{order:1}
+
+#input-bar>#input-inner{order:3}
+#input-bar>.box-msg{order:4}
+#input-bar>.box-chips[data-box="chat"]{display:flex;flex-wrap:wrap;gap:6px;margin:0 auto 8px;padding-left:40px}
+#input-bar>.box-chips[hidden]{display:none}
+
+.box-chip{height:24px;max-width:220px;gap:4px;padding:0 2px 0 8px;border:0;border-radius:4px;
+  background:var(--surface-raised);color:var(--text-muted);font:400 var(--fs-sm)/1 var(--sans);font-variant-numeric:tabular-nums}
+.box-chip-face::before{display:none}
+.box-chip-x{width:18px;height:18px;padding:0;border-radius:4px;color:var(--text-faint);font-size:11px}
+.box-chip-x:hover{background:var(--hover);color:var(--text)}
+.rerun{gap:6px}
+.rerun-lead{color:var(--text-faint);font:400 var(--fs-sm)/1 var(--sans)}
+.rerun-chip{height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--text-muted);
+  font:500 var(--fs-sm)/1 var(--sans)}
+.rerun-chip:hover{background:var(--hover);color:var(--text);border:0}
+
+/* ---- buttons: one look for the secondary and the ghost ---- */
+.v-btn.v-ghost{height:28px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:var(--text-muted);
+  font:500 var(--fs-sm)/1 var(--sans)}
+.v-btn.v-ghost:hover:not(:disabled){background:var(--hover);color:var(--text)}
+.v-btn.v-ghost.armed{background:var(--selected);border:0;color:var(--accent-text);font-weight:500}
+
+/* ---- the right panel: sections by space and one hairline, never a box inside a box ---- */
+.v-bar>.v-sec{padding:16px}
+.v-bar>.v-sec+.v-sec{border-top:1px solid var(--divider)}
+.v-sec-h,.v-sec-l{display:block;margin:0;color:var(--text-muted);font:500 var(--fs-xs)/1 var(--sans);letter-spacing:.04em;
+  text-transform:uppercase}
+
+/* one status line on top of the lists: "Hot spots 165 · all refined" left, "Limits  Ours" right */
+.rp-lists{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:4px;align-items:center}
+.rp-lists>.rp-spots-host{grid-column:1;grid-row:1;min-width:0}
+.rp-lists>.rp-check-host{display:contents}
+.rp-lists .rp-check{grid-column:2;grid-row:1;justify-self:end;display:flex;align-items:center;gap:6px;
+  font:400 var(--fs-sm)/1 var(--sans);color:var(--text-muted)}
+.rp-lists .rp-check label{color:var(--text-muted);font:400 var(--fs-sm)/1 var(--sans)}
+.rp-lists .rp-checksel{height:28px;padding:0 6px;border:0;border-radius:6px;background:transparent;color:var(--text);
+  font:500 var(--fs-sm)/1 var(--sans);cursor:pointer}
+.rp-lists .rp-checksel:hover{background:var(--hover)}
+.rp-lists .rp-checknote{grid-column:1/-1;grid-row:2;margin:0;color:var(--text-faint);font:400 var(--fs-xs)/1.4 var(--sans)}
+.rp-lists>.rp-notes-host{grid-column:1/-1;grid-row:3}
+.rp-lists>.rp-spots-host:empty+.rp-check-host .rp-check,.rp-lists>.rp-check-host:only-child .rp-check{grid-column:1/-1}
+.rp-drop{border:0;border-radius:0}
+.rp-drop>summary{height:32px;padding:0;gap:6px;font:500 var(--fs-md)/1 var(--sans);color:var(--text)}
+.rp-drop>summary:hover{background:transparent;color:var(--text)}
+.rp-drop .rp-n{color:var(--text-muted);font-weight:400;font-variant-numeric:tabular-nums}
+.rp-drop .rp-hint{margin-left:0;color:var(--text-faint);font:400 var(--fs-sm)/1 var(--sans)}
+.rp-drop .rp-hint::before{content:"· ";color:var(--text-faint)}
+.rp-notes-host .rp-drop{margin-top:8px;border-top:1px solid var(--divider);padding-top:4px}
+
+/* ---- the Selection inspector ---- */
+
+/* ---- the numbers on the part: small neutral pills; the one under the pointer takes the accent ---- */
+.v-pin{min-width:18px;height:18px;padding:0 5px;border:1px solid var(--pin-line);border-radius:4px;
+  background:var(--surface-raised);color:var(--text);font:500 var(--fs-xs)/16px var(--sans);font-variant-numeric:tabular-nums;
+  box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.v-pin:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);box-shadow:0 1px 2px rgba(0,0,0,.5)}
+.v-pin.back{opacity:.45;border-color:var(--pin-line)}
+
+/* ---- the changed places on a changed mesh: plain rows ---- */
+
+#input-bar>#input-inner,
+#input-bar>.box-chips[data-box="chat"],
+#input-bar>.rerun{width:100%;max-width:1060px;margin-left:auto;margin-right:auto}
+#app.wb #input-bar>#input-inner,#app.wb #input-bar>.box-chips[data-box="chat"],#app.wb #input-bar>.rerun{max-width:none}
+#input-inner{align-items:flex-end}
+#input-inner>#chat-input{flex:1 1 auto;min-width:0}
+
+/* ---- Before | After: a hairline and one small round grip; the whole 24px strip round the line drags it (14 Dec) ---- */
+
+
+/* ---- the mesh viewport: the same charcoal gradient as the scene, so the frame never flashes black (14 Dec) ---- */
+.v-canvas{background:linear-gradient(180deg,var(--viewer-canvas-top) 0%,var(--viewer-canvas) 100%)}
+
+/* ---- the controls over the mesh viewport: quiet glass on the gradient, no web-link underlines (14 Dec) ---- */
+.viewer .vt,.viewer .v-heatctl,.viewer .v-hint,.viewer .v-count{
+  background:rgba(var(--glass-panel-rgb),.6);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  border:1px solid var(--glass-line);box-shadow:none}
+.viewer .vt{top:14px}
+.viewer .v-heatctl{top:58px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:2px;padding:3px 4px 3px 10px;
+  color:var(--text-faint);white-space:nowrap;font-size:var(--fs-sm)}
+.viewer .v-heatctl a{padding:3px 8px;border-radius:6px;color:var(--text-muted);text-decoration:none;cursor:pointer}
+.viewer .v-heatctl a:hover{color:var(--text)}
+.viewer .v-heatctl a.on{background:var(--glass-on);color:var(--text-bright)}
+.viewer .v-hint,.viewer .v-count{color:var(--glass-ink);font-size:11px;padding:3px 8px}
+
+/* ---------------------------------------------------------------- light ---- */
+/* LIGHT (Settings > Appearance, tokens.css html[data-theme="light"]): the few rules a token cannot carry */
+html[data-theme="light"] .rpv-why{text-shadow:none}
+
+/* PIC-look1: a user's copy of a review picture comes see-through; the viewport's own background goes behind it */
+.e-shot img.e-look,#lb img.e-look{background:linear-gradient(180deg,var(--viewer-canvas-top),var(--viewer-canvas))}

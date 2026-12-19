@@ -16,8 +16,10 @@ logger = logging.getLogger(__name__)
 DRAWING_MARK = "GEOMETRY CHECK (drawing your part):"
 #: THE STAGE STEP'S ONE LINE (agents/intake/flow STAGE), the same on every route that has a part panel:
 #: the panel shows what the route needs (the unit; the openings of an internal flow; an FEA part's
-#: size and clean check) and its Proceed confirms it. The words are purpose_map.FEA_HOLD's.
-HOLD_REPLY = f"{DRAWING_MARK} checking your part - confirm it on the right and press Proceed."
+#: size and clean check). D6 (dev, 11 Dec): a screen opened by the user's words goes on by itself - its Proceed is
+#: hidden unless something needs their OK - so the line never tells them to press it. The words are
+#: purpose_map.FEA_HOLD's.
+HOLD_REPLY = f"{DRAWING_MARK} checking your part. It goes on by itself once the check is done; anything I need from you, I'll ask here."
 #: What the conversation says to a message sent while the part is still being drawn: the same step,
 #: in the same words.
 WAIT_REPLY = HOLD_REPLY
@@ -25,15 +27,15 @@ WAIT_REPLY = HOLD_REPLY
 #: check_mode "thermal"). Nothing on its panel is an opening to check: the file names every part,
 #: its power and the room air, so the line says what the file is and what to press. The model's
 #: own headline (application/thermal_view.headline) leads once the check has read the file.
-THERMAL_HOLD_REPLY = f"{DRAWING_MARK} {{headline}} Check the parts beside this chat and press Mesh this model."
+THERMAL_HOLD_REPLY = f"{DRAWING_MARK} {{headline}} The parts are beside this chat; it goes on by itself - tell me here if anything should change."
 #: ...before the check has read the file: there is no headline yet to give.
 THERMAL_OPENING_REPLY = (
-    f"{DRAWING_MARK} opening your thermal model now. It will appear beside this chat: "
-    "check the parts there and press Mesh this model."
+    f"{DRAWING_MARK} opening your thermal model now. It will appear beside this chat and goes on "
+    "by itself - tell me here if anything should change."
 )
 THERMAL_WAIT_REPLY = (
     f"{DRAWING_MARK} still opening your thermal model - it will appear beside this chat in a "
-    "moment. Check the parts there and press Mesh this model; I'll carry on from that."
+    "moment and go on by itself; I'll carry on from that."
 )
 #: What the confirm sends as the user's turn so the intake picks up where the hold left it.
 CONTINUE_TEXT = "I confirmed the geometry check. Go on."
@@ -55,6 +57,10 @@ def hold_decision(stored: dict | None, requested: dict | None, confirmed: dict |
 
     if stored is None or confirmed is not None:
         return None
+    if stored.get("status") == "failed" and _can_check_again(stored):
+        # A CHECK THAT DID NOT FINISH IS SAID, with the way to run it again - never passed over into flow
+        # questions with a guessed engine (dev-areen 2026-12-01, the tail plane)
+        return "failed"
     if stored.get("status") not in ("pending", "scouted"):
         return None
     if requested is None:
@@ -67,6 +73,44 @@ def hold_decision(stored: dict | None, requested: dict | None, confirmed: dict |
     if working or (now if now is not None else _time.time()) - asked_at <= WAIT_GRACE_S:
         return "wait"
     return None
+
+
+#: WHAT THE CHAT SAYS WHEN THE PART CHECK DID NOT FINISH (after its one automatic rerun, if its worker went
+#: away), with two buttons (purpose_map.choices_for): run it again, or go on without it.
+CHECK_FAILED_LINE = "The part check did not finish. Check it again, or carry on without it."
+CHECK_AGAIN, CARRY_ON = "Check again", "Carry on without the part check"
+CHECK_FAILED_CHOICES = ((CHECK_AGAIN, CHECK_AGAIN), ("Carry on without it", CARRY_ON))
+#: A check that could not even be queued (no worker configured) says so itself and the intake asks instead.
+_NOT_STARTED = "the geometry check could not be started"
+
+
+def _can_check_again(reported: dict) -> bool:
+    from meshpipeline.application.geometry_check import retry_step
+
+    return retry_step(reported) is not None and not str(reported.get("reason") or "").startswith(_NOT_STARTED)
+
+
+def _fold(text: str) -> str:
+    return " ".join("".join(c if c.isalnum() else " " for c in str(text or "").lower()).split())
+
+
+def asks_check_again(text: str) -> bool:
+    """The user's words ask to run the part check again ("Check again", "try the check again", "retry")."""
+    said = _fold(text)
+    return said in ("check again", "retry", "try again", "rerun", "re run", "run it again", "check it again") or (
+        "again" in said.split() and any(w in said.split() for w in ("check", "checking", "retry", "run", "try")))
+
+
+def carried_on(messages: list[dict] | None) -> bool:
+    """Whether the user went on without the failed check: after the check-failed line, they answered anything
+    but "check again" (the button, or their own words - a second message never meets the same line)."""
+    said = list(messages or [])
+    last = max((i for i, m in enumerate(said) if m.get("role") == "assistant"
+                and str(m.get("content") or "").strip() == CHECK_FAILED_LINE), default=None)
+    if last is None:
+        return False
+    return any(m.get("role") == "user" and str(m.get("content") or "").strip()
+               and not asks_check_again(str(m.get("content"))) for m in said[last + 1:])
 
 
 def should_hold(stored: dict | None, requested: dict | None, confirmed: dict | None) -> bool:
@@ -82,7 +126,7 @@ def _route(reading) -> str:
     return str(getattr(reading, "route", "") or "")
 
 
-def hold_reply(thermal: bool, headline: str = "", reading=None) -> str:
+def hold_reply(thermal: bool, headline: str = "", reading=None, *, solid: bool = False) -> str:
     """The holding line for this upload: the generic one (a picture with numbered openings to
     check), an FEA part's (its size, unit and clean check; no openings), or a thermal model's - its
     own headline when the check has read the file, else the plain "opening your thermal model"
@@ -91,7 +135,7 @@ def hold_reply(thermal: bool, headline: str = "", reading=None) -> str:
         from meshpipeline.application import purpose_map as pm
 
         if _route(reading) == pm.ROUTE_FEA:
-            return f"{DRAWING_MARK} {pm.fea_hold_text(reading)}"
+            return f"{DRAWING_MARK} {pm.fea_hold_text(reading, solid=solid)}"
         if _route(reading) == pm.ROUTE_ELECTRONICS:
             # cooling words on a file that is not an ECXML model: the cooling air is set up through
             # the flow check, and the line says where the full electronics setup comes from
@@ -103,12 +147,14 @@ def hold_reply(thermal: bool, headline: str = "", reading=None) -> str:
     return THERMAL_HOLD_REPLY.format(headline=said if said.endswith(".") else said + ".")
 
 
-def wait_reply(thermal: bool, reading=None) -> str:
-    """What a message sent while the check is still drawing is answered with."""
+def wait_reply(thermal: bool, reading=None, *, solid: bool = False) -> str:
+    """What a message sent while the check is still drawing is answered with (`solid`: the engineer's FEA solid)."""
     if thermal:
         return THERMAL_WAIT_REPLY
     from meshpipeline.application import purpose_map as pm
 
+    if solid and _route(reading) == pm.ROUTE_FEA:
+        return f"{DRAWING_MARK} {pm.FEA_SOLID_HOLD}"
     return FEA_WAIT_REPLY if _route(reading) == pm.ROUTE_FEA else WAIT_REPLY
 
 
@@ -132,9 +178,16 @@ def stored_thermal(session_id: str) -> tuple[bool, str]:
 
 def purpose_from(messages: list[dict] | None) -> str:
     """Everything the user has said so far, for the model: the answer to the opening question,
-    and the unit answer when there was one."""
-    return "\n".join(str(m.get("content", "")).strip() for m in (messages or [])
-                     if m.get("role") == "user" and str(m.get("content", "")).strip())[:2000]
+    and the unit answer when there was one. An analysis Opus read in their words (its reopen_part_check) is the last
+    line, in plain words: the naming reads the route from these words alone, its last line first."""
+    from meshpipeline.application.purpose_map import set_analysis_line
+
+    said = "\n".join(str(m.get("content", "")).strip() for m in (messages or [])
+                     if m.get("role") == "user" and str(m.get("content", "")).strip())
+    line = set_analysis_line(messages)
+    if not line:
+        return said[:2000]
+    return f"{said[:2000 - len(line) - 1]}\n{line}"
 
 
 def hold_applies(session_id: str) -> str | None:
@@ -171,6 +224,31 @@ def hold_applies(session_id: str) -> str | None:
                          working=working)
 
 
+def _reported(session_id: str) -> tuple[dict | None, dict | None]:
+    """(the check as reported through its time box, the check as stored)."""
+    from meshpipeline.application import geometry_check as gc
+    from meshpipeline.application import geometry_progress as gp
+
+    stored = gc.read_check(session_id)
+    return gc.time_boxed(stored, gc.naming_requested(session_id), progress=gp.read_progress(session_id) or {}), stored
+
+
+def rerun_due_now(session_id: str) -> str | None:
+    """The step to run again by itself for this session's check (a worker that went away, once), or None."""
+    from meshpipeline.application.geometry_check import rerun_due
+
+    reported, stored = _reported(session_id)
+    return rerun_due(reported, stored)
+
+
+def retry_step_now(session_id: str) -> str | None:
+    """The step "Check again" runs for this session's failed check, or None."""
+    from meshpipeline.application.geometry_check import STATUS_FAILED, retry_step
+
+    reported, _stored = _reported(session_id)
+    return retry_step(reported) if (reported or {}).get("status") == STATUS_FAILED else None
+
+
 def stage_settles_unit(session_id: str) -> bool:
     """WHETHER THE STAGE WILL SETTLE THE FILE'S UNIT: a geometry check is under way or ready and not
     yet confirmed, so the part will be shown with its unit box and Proceed records the unit (Areen,
@@ -199,6 +277,22 @@ def stage_settles_unit(session_id: str) -> bool:
     if not isinstance(stored, dict):
         return False
     return str(stored.get("status") or "") in ("pending", "scouted", "ready")
+
+
+def check_ready(session_id: str) -> bool:
+    """Whether the part check has finished and only waits to be confirmed (never raises)."""
+    try:
+        from meshpipeline.application.geometry_check import check_object_key, read_check
+        from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
+        if (read_check(session_id) or {}).get("status") != "ready":
+            return False
+        try:
+            get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json"))
+            return False
+        except ObjectNotFound:
+            return True
+    except Exception:  # noqa: BLE001 - not known: the turn goes on as before
+        return False
 
 
 def measured_size_mm(session_id: str) -> list[float] | None:
@@ -276,6 +370,42 @@ async def interpretation_payload(db, session, owner_id: str, organization_id: st
     recorded = await GeometryInterpretationRepository().get_for_owner(
         db, iid, owner_id, organization_id=organization_id)
     return asdict(GeometryInterpretationRef.from_domain(recorded)) if recorded else None
+
+
+async def source_payload(db, session, owner_id: str, organization_id: str) -> dict | None:
+    """The uploaded file as the scout reads it, from the session's source row, or None."""
+    source_id = getattr(session, "geometry_source_id", None)
+    if not source_id:
+        return None
+    from meshpipeline.contracts.geometry_source import GeometrySourceRef
+    from meshpipeline.persistence.repositories.geometry_source_repository import GeometrySourceRepository
+
+    row = await GeometrySourceRepository().get_for_owner(db, source_id, owner_id, organization_id=organization_id)
+    return GeometrySourceRef.from_row(row).to_payload() if row is not None else None
+
+
+async def run_check_again(db, session, session_id: str, owner_id: str, organization_id: str, step: str, *,
+                          auto: bool) -> bool:
+    """Run `step` of the part check again ("scout" or "naming") with the session's upload, unit and words -
+    `auto`: the one rerun after a lost worker (geometry_check.rerun_due). False when it could not be queued."""
+    import asyncio
+
+    from meshpipeline.application import geometry_check as gc
+
+    sid = str(session_id)
+    interpretation = await interpretation_payload(db, session, owner_id, organization_id)
+    source = await source_payload(db, session, owner_id, organization_id) if step == gc.RETRY_SCOUT else None
+    try:
+        requested = await asyncio.to_thread(gc.naming_requested, sid)
+    except Exception:  # noqa: BLE001 - as the check's read treats it: not asked yet
+        requested = None
+    purpose = str((requested or {}).get("purpose_text") or purpose_from(getattr(session, "messages", None)))
+    ran = await asyncio.to_thread(gc.run_again, sid, owner_id, step, source=source, interpretation=interpretation,
+                                  purpose_text=purpose, auto=auto)
+    logger.info("geometry check: the %s %s %s - session_id=%s", step,
+                "runs again by itself (its worker went away)" if auto else "runs again",
+                "" if ran else "could NOT be queued", sid)
+    return ran
 
 
 async def unit_fixing_format(db, session, owner_id: str, organization_id: str):

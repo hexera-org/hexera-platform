@@ -3,22 +3,21 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState, useSyncExternalStore } from "react";
 
 import { NavLink } from "@/app/_components/nav-link";
 import { FilesPanel } from "@/app/_components/files-panel";
-import { RecentRunsList } from "@/app/_components/recent-runs-list";
-import type { RecentRun } from "@/app/_components/recent-runs";
+import { RecentProjects } from "@/app/_components/projects-host";
 import type { RunRead } from "@/app/_components/run-files";
 import { formatCredits } from "@/app/_components/ledger";
-import { CONSOLE_SECTIONS, currentSection } from "@/app/_components/sections";
+import { CONSOLE_SECTIONS, PROJECTS_HREF, currentSection } from "@/app/_components/sections";
 import { PanelIcon, useSidebar } from "@/app/_components/shell";
+import { NARROW_QUERY, settingsFoldOpens } from "@/app/_components/sidebar-state";
 
 type SidebarProps = {
   email: string;
   /** The credit balance, or null when the API could not say. */
   credits: number | null;
-  /** The first read of the recent runs, done by the layout; null when the API could not say. */
-  recent: RecentRun[] | null;
   /** Rendered, never imported: SignOutButton's inline "use server" action cannot be reached
    *  from a Client Component's import graph. The layout builds it and hands it over. */
   signOut: React.ReactNode;
@@ -26,15 +25,27 @@ type SidebarProps = {
   files?: RunRead | null;
 };
 
+function subscribeNarrow(onChange: () => void) {
+  const query = window.matchMedia(NARROW_QUERY);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+function narrowNow() {
+  return window.matchMedia(NARROW_QUERY).matches;
+}
+
 /** One stroke weight and one box for every mark in the sidebar, so the column lines up. */
 const NEW_RUN_ICON = "M12 5v14M5 12h14";
+/** How many projects the sidebar lists. The whole list lives on the Projects page. */
+const RECENT_LIMIT = 8;
 const SETTINGS_ICON = "M4 7h9m4 0h3M4 17h3m4 0h9M15 5v4M9 15v4";
 
-/** The slim sidebar: the brand and the hide switch, New run, the product sections, the recent
- *  runs, and the account tucked into one Settings fold at the foot. */
-export function Sidebar({ credits, email, files = null, recent, signOut }: SidebarProps) {
+/** The slim sidebar: the brand and the hide switch, New project, the product sections, the recent
+ *  projects, and the account tucked into one Settings fold at the foot. */
+export function Sidebar({ credits, email, files = null, signOut }: SidebarProps) {
   const pathname = usePathname();
-  // a new run is New run's page, not a run in the list: no section is marked while it is open
+  // a new project is New project's page, not a row in the list: no section is marked while it is open
   const onNewRun = pathname === "/runs/new";
   const current = onNewRun ? "" : currentSection(pathname);
   const { pane, setHidden, setPane } = useSidebar();
@@ -44,6 +55,12 @@ export function Sidebar({ credits, email, files = null, recent, signOut }: Sideb
   const product = CONSOLE_SECTIONS.filter((section) => section.group === "product");
   const account = CONSOLE_SECTIONS.filter((section) => section.group === "account");
   const inSettings = account.some((section) => section.href === current);
+  // THE SETTINGS FOLD opens by itself on a settings page in the wide sidebar, never on the narrow
+  // bar (its menu would cover the page); a tap is the user's own choice until they move on.
+  const narrow = useSyncExternalStore(subscribeNarrow, narrowNow, () => null);
+  const [manualFold, setManualFold] = useState<{ open: boolean; path: string } | null>(null);
+  const foldOpen =
+    manualFold && manualFold.path === pathname ? manualFold.open : settingsFoldOpens(inSettings, narrow ?? false);
 
   return (
     <aside aria-label="Console" className="sidebar">
@@ -65,7 +82,7 @@ export function Sidebar({ credits, email, files = null, recent, signOut }: Sideb
 
       {onRun ? (
         <div aria-label="Side panel" className="sidebar__switch" role="group">
-          <button aria-pressed={!showFiles} onClick={() => setPane("runs")} type="button">Runs</button>
+          <button aria-pressed={!showFiles} onClick={() => setPane("runs")} type="button">Projects</button>
           <button aria-pressed={showFiles} onClick={() => setPane("files")} type="button">Files</button>
         </div>
       ) : null}
@@ -74,7 +91,7 @@ export function Sidebar({ credits, email, files = null, recent, signOut }: Sideb
       <NavLink aria-current={onNewRun ? "page" : undefined}
         className={`sidebar__new${onNewRun ? " sidebar__new--current" : ""}`} href="/runs/new">
         <Mark d={NEW_RUN_ICON} />
-        <span>New run</span>
+        <span>New project</span>
       </NavLink>
 
       <nav aria-label="Console sections" className="sidebar__nav">
@@ -84,13 +101,25 @@ export function Sidebar({ credits, email, files = null, recent, signOut }: Sideb
       </nav>
 
       <p className="sidebar__group label">Recent</p>
-      <RecentRunsList initial={recent} />
+      <RecentProjects limit={RECENT_LIMIT} runsHref={PROJECTS_HREF} />
       </>)}
 
       <div className="sidebar__foot">
         {/* the account pages, folded: they are visited rarely, and open by themselves when the
             user is on one of them */}
-        <details className="sidebar__settings" open={inSettings || undefined}>
+        <details
+          className="sidebar__settings"
+          // before the browser knows the width, a fold the route opened hides its menu on a
+          // narrow screen (globals.css), so a phone never paints the menu over the page
+          data-auto={narrow === null ? "" : undefined}
+          onToggle={(event) => {
+            const now = event.currentTarget.open;
+            if (now !== foldOpen) {
+              setManualFold({ open: now, path: pathname });
+            }
+          }}
+          open={foldOpen || undefined}
+        >
           <summary>
             <Mark d={SETTINGS_ICON} />
             <span>Settings</span>
@@ -150,7 +179,12 @@ function Credits({ balance }: { balance: number | null }) {
     <div className={`sidebar__credits${low ? " sidebar__credits--low" : ""}`}>
       <Link className="sidebar__credits-main" href="/settings/billing" title="See billing">
         <span>Credits</span>
-        <b>{balance === null ? "—" : formatCredits(balance)}</b>
+        {/* the narrow bar hides the "Credits" label (dashboard.css), so the unit rides after the
+            number there instead: "20,642 credits", never a bare number */}
+        <b>
+          {balance === null ? "—" : formatCredits(balance)}
+          {balance === null ? null : <span className="sidebar__credits-unit"> credits</span>}
+        </b>
       </Link>
       {low ? (
         <Link className="sidebar__topup" href="/settings/billing">Top up</Link>

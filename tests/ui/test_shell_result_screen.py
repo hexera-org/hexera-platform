@@ -76,7 +76,8 @@ def test_the_result_screen_of_a_shell_run_is_the_shell(live, shell_payload):
     drawn = live.evaluate(f"""(() => ({{shown: window._vdbg['{job}:tools'].visible().slice().sort(),
       cells: document.querySelector('#viewer-{job} .v-count').textContent}}))()""")
     assert drawn["shown"] == sorted(names), drawn
-    assert f"{rec['elements']:,} cells" in drawn["cells"], drawn
+    # in the route's own word for one (A5 / S04-8: "685 cells" on a shell)
+    assert f"{rec['elements']:,} shell elements" in drawn["cells"], drawn
     got = live.evaluate(f"""(() => {{
       const bar = document.querySelector('#viewer-{job} .v-bar');
       return {{keys: [...bar.querySelectorAll('.rp-keys dt')].map(d => d.textContent),
@@ -84,7 +85,9 @@ def test_the_result_screen_of_a_shell_run_is_the_shell(live, shell_payload):
                status: document.getElementById('v-status-{job}').textContent,
                verdict: bar.querySelector('.rp-verdict').innerText.trim(),
                text: document.getElementById('viewer-{job}').innerText}}; }})()""")
-    assert got["keys"] == ["Elements", "Worst quality", "Time"], got
+    # the count is the viewport's own line (clean screen, 14 Dec); what the mesh is made of is the last row
+    assert got["keys"] == ["Elements", "Worst Jacobian", "Time", "Element type"], got   # the mock's Mesh rows
+    assert got["vals"][3].startswith("4-node quads"), got
     assert got["status"].startswith("your delivered FEA mesh · A mid-surface shell: ")
     assert "each element carries its wall thickness in the file" in got["status"]
     assert f"{rec['elements']:,} plate elements" in got["status"]
@@ -110,8 +113,8 @@ def test_a_shell_result_is_coloured_by_the_shells_own_measures(live, shell_paylo
       {h}.set('warp');
       const warp = {h}.colorOf(name, 0);
       {h}.set('skew');
-      const lg = document.querySelector('#viewer-{job} .v-legend');
-      return {{words, before, warp, skew: {h}.colorOf(name, 0), active: {h}.active(), legend: lg && lg.textContent}};
+      const lg = document.querySelector('#v-shape-{job}');
+      return {{words, before, warp, skew: {h}.colorOf(name, 0), active: {h}.active(), legend: lg && lg.textContent.toLowerCase()}};
     }})()''')
     assert got['words'][:3] == ['aspect ratio', 'warp', 'skew'], got
     assert 'Jacobian' in got['words'] and 'smallest corner angle' in got['words']

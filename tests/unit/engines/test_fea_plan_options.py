@@ -57,7 +57,7 @@ def test_the_quicker_mesh_is_recommended_when_it_gives_up_only_corners_and_round
 def test_the_full_mesh_is_recommended_when_the_quicker_one_would_coarsen_a_wall_or_a_stress_raiser(monkeypatch, kind):
     out = _options(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner", kind)))
     assert out["choice"] is True and out["recommended"] == PO.FULL
-    assert "short of their rules" in out["why"]
+    assert "coarser than accuracy needs" in out["why"]
 
 
 def test_no_quicker_mesh_when_even_its_minimums_need_a_bigger_machine(monkeypatch):
@@ -81,19 +81,23 @@ def test_the_stage_shows_both_meshes_with_the_recommended_one_picked(monkeypatch
     assert "usually about" in full["words"] and ", up to " in full["words"]
     assert view["why"].endswith("A retry can take longer.")
     # RUN-10: the quicker mesh (3 million) runs on the faster machine
-    assert "a faster machine (16 cores)" in quick["words"] and "1 zones coarser" in quick["words"]
+    assert "a faster machine (16 cores)" in quick["words"] and "1 zone made coarser" in quick["words"]
     # the answer is checked against what was offered: the pick, else the recommended one
     assert F.plan_answer("full", _facts(out)) == "full"
     assert F.plan_answer("", _facts(out)) == "quicker"
     assert F.plan_answer("bogus", _facts(out)) == "quicker"
-    assert F.plan_words("full", _facts(out)).startswith("Mesh: full rules (about 25.0 million elements")
+    assert F.plan_words("full", _facts(out)).startswith("Mesh: full accuracy (about 25.0 million elements")
 
 
 def test_no_choice_offered_means_no_answer(monkeypatch):
     out = _options(monkeypatch, _plan(1_000_000))
     view = F.plan_view(_facts(out))
     assert view["choice"] is False and "on a faster machine (16 cores)" in view["words"]
-    assert "on the standard machine" in F.plan_view(_facts(_options(monkeypatch, _plan(100_000))))["words"]
+    # ONE PLAIN LINE when there is nothing to choose (s06, 3 Dec): the count and the time, the machine only when it is
+    # not the standard one, no note under it and no retry said twice
+    std = F.plan_view(_facts(_options(monkeypatch, _plan(100_000))))
+    assert std["words"].startswith("About ") and "machine" not in std["words"] and std["words"].endswith(".")
+    assert std["why"] == "" and "retry" not in std["words"].lower()
     assert F.plan_answer("quicker", _facts(out)) == ""
     assert F.plan_view({}) is None
     assert F.plan_view({F.PLAN_FACT_KEY: {"sizing": True, "token": "t"}})["state"] == "sizing"
@@ -121,6 +125,7 @@ def test_the_time_is_said_as_usually_and_up_to():
     assert PO.minutes_words(30, 60) == "usually about 30 minutes, up to 60 minutes"
     assert PO.minutes_words(45, 200) == "usually about 45 minutes, up to 3.3 hours"
     assert PO.minutes_words(None, 20) == "up to about 20 minutes"
+    assert PO.minutes_words(None, 1) == "up to about 1 minute"
     assert PO.minutes_words(20, 20) == "up to about 20 minutes"
     assert PO.minutes_words(5, None) == ""
     # the usual time is the measured whole-run rate; the upper end the part's slow rate (PLAN-fea-13)
@@ -172,7 +177,8 @@ def test_the_stages_plans_are_reused_only_for_the_same_solid_and_code(monkeypatc
     the AI changed nothing); otherwise it plans itself."""
     calls: list = []
     _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("round",)), calls)
-    kept = {"key": "same", "full": _plan(24_000_000), "quicker": _plan(2_900_000, ("round",))}
+    # (the kept full plan is under RUN-18's size built without asking: one past it is planned again, test_fea_ask_above)
+    kept = {"key": "same", "full": _plan(19_000_000), "quicker": _plan(2_900_000, ("round",))}
     plan, said = FD.size_choice({}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=None, kept=kept, key="same")
     assert calls == [] and plan["estimate"]["elements"] == 2_900_000 and said["inputs"]["reused_stage_plan"] is True
     plan, said = FD.size_choice({}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=None, kept=kept,
@@ -204,7 +210,7 @@ def test_a_count_or_sizes_the_user_named_set_the_mesh_over_the_size_choice(monke
         seen.append({"cap": cap, "target": target, "sizes": sizes, "correction": correction})
         return _plan(7_000_000)
     monkeypatch.setattr(FD, "choose_plan", choose)
-    kept = {"key": "same", "full": _plan(24_000_000), "quicker": _plan(2_900_000, ("round",))}
+    kept = {"key": "same", "full": _plan(19_000_000), "quicker": _plan(2_900_000, ("round",))}
     target = {"elements": 7_000_000, "mode": "about", "source": "ai"} if asked == "count" else None
     sizes = {"Part_1": 0.002} if asked == "sizes" else None
     plan, said = FD.size_choice({"fea_plan_choice": pick} if pick else {}, {"faces": {}}, None, 0.1, levers=[],

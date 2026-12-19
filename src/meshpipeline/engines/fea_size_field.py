@@ -152,6 +152,7 @@ class _Distance:
         self.pd = _polydata(xyz, tris)
         self.f = vtkImplicitPolyDataDistance()
         self.f.SetInput(self.pd)
+        self.memo = _CubeMemo()
 
     def __call__(self, p: np.ndarray) -> np.ndarray:
         from vtkmodules.util.numpy_support import numpy_to_vtk, vtk_to_numpy
@@ -162,6 +163,124 @@ class _Distance:
         out = numpy_to_vtk(np.zeros(len(p)), deep=True)
         self.f.FunctionValue(a, out)
         return np.asarray(vtk_to_numpy(out), dtype=float).copy()
+
+
+#: TIME-23: A ZONE GROUP'S DISTANCE IS KEPT PER CUBE for one sizing, as the whole surface's is (_SignedKept): a sizing's
+#: passes count the same cubes again (the same grid while the coarsest size holds) against mostly the same triangle
+#: sets - only the zones' sizes move between them (a 2,128-face assembly: 24 counts, ~88% of the sets the same from one
+#: to the next, 29 minutes). The distance to a set at a cube is the same float every time it is measured, so a kept
+#: one is read back instead. At most this many cubes are kept in one process, over all sets (16 bytes each, 24 for a
+#: capped corner's); 0 keeps none.
+GROUP_KEEP_CUBES = 12_000_000
+
+
+class _CubeMemo:
+    """TIME-23: one triangle set's (or capped corner's) distance at octree cubes, kept for one sizing: per grid level
+    (_SignedKept names cubes alike), sorted runs of cube keys with their distances - and, for a capped corner searched
+    only so far, how far (its inf means only "farther than that")."""
+
+    def __init__(self):
+        self.runs: dict[tuple, list[tuple[np.ndarray, np.ndarray, np.ndarray | None]]] = {}
+        #: floors on the distance at cubes a parent's ruled out (_parent_floor), for their children only: the last two
+        #: levels of the count going on (they take no room of GROUP_KEEP_CUBES)
+        self.floors: dict[tuple, list[tuple[np.ndarray, np.ndarray]]] = {}
+
+    def put_floor(self, at: tuple, keys: np.ndarray, lb: np.ndarray) -> None:
+        for k in [k for k in self.floors if k[0] != at[0] or k[1] < at[1] - 1]:
+            del self.floors[k]
+        order = np.argsort(keys, kind="stable")
+        self.floors.setdefault(at, []).append((keys[order], lb[order]))
+
+    def floor(self, at: tuple, keys: np.ndarray) -> np.ndarray:
+        out = np.zeros(len(keys))
+        for k, v in self.floors.get(at, ()):
+            pos = np.minimum(np.searchsorted(k, keys), len(k) - 1)
+            got = k[pos] == keys
+            out[got] = np.maximum(out[got], v[pos[got]])
+        return out
+
+    def take(self, at: tuple, keys: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The kept distances (nan where not kept), how far each was searched (inf: no limit) and which are kept - the
+        latest kept for a cube (a capped corner's cube is kept again when a farther search had to measure it)."""
+        vals = np.full(len(keys), np.nan)
+        bound = np.full(len(keys), np.inf)
+        hit = np.zeros(len(keys), dtype=bool)
+        for k, v, b in reversed(self.runs.get(at, ())):
+            pos = np.minimum(np.searchsorted(k, keys), len(k) - 1)
+            got = (k[pos] == keys) & ~hit
+            vals[got] = v[pos[got]]
+            if b is not None:
+                bound[got] = b[pos[got]]
+            hit |= got
+        return vals, bound, hit
+
+    def put(self, at: tuple, keys: np.ndarray, vals: np.ndarray, bound: np.ndarray | None = None) -> None:
+        scope = _scope()
+        room = GROUP_KEEP_CUBES - scope.kept_cubes
+        if room <= 0 or not len(keys):
+            return
+        keys, vals = keys[:room], vals[:room]
+        bound = None if bound is None else bound[:room]
+        scope.kept_cubes += len(keys)
+        order = np.argsort(keys, kind="stable")
+        runs = self.runs.setdefault(at, [])
+        runs.append((keys[order], vals[order], None if bound is None else bound[order]))
+        if len(runs) > 8:
+            # merged into one run now and then, the latest first among a cube's (take reads the first it finds)
+            runs = runs[::-1]
+            k = np.concatenate([r[0] for r in runs])
+            v = np.concatenate([r[1] for r in runs])
+            b = None if all(r[2] is None for r in runs) else \
+                np.concatenate([r[2] if r[2] is not None else np.full(len(r[0]), np.inf) for r in runs])
+            order = np.argsort(k, kind="stable")
+            self.runs[at] = [(k[order], v[order], None if b is None else b[order])]
+
+
+def _kept_faces(dist: _Distance, q: np.ndarray, keys: np.ndarray | None, at: tuple | None) -> np.ndarray:
+    """dist(q), the cubes' kept distances read back (TIME-23, _CubeMemo: the same floats) and the rest measured."""
+    if keys is None or at is None or GROUP_KEEP_CUBES <= 0:
+        return dist(q)
+    keys = _own(keys)
+    vals, _b, hit = dist.memo.take(at, keys)
+    hit &= np.isfinite(vals)        # (inf: kept only as "farther than", _parent_floor)
+    if not hit.all():
+        miss = ~hit
+        got = np.asarray(dist(q[miss]), dtype=float)
+        vals[miss] = got
+        dist.memo.put(at, keys[miss], got)
+    return vals
+
+
+def _own(keys: np.ndarray) -> np.ndarray:
+    """A cube's own key (the histogram names each cube and its parent: column 0 and 1)."""
+    return keys[:, 0] if keys.ndim == 2 else keys
+
+
+#: TIME-23: a cube a parent's floor rules out keeps that floor for its own children (_CubeMemo.floors)
+KEEP_FLOORS = True
+
+#: TIME-23: a cube's need capped by its parent's face size (_histogram); False measures as before (the same sizes)
+CAP_FROM_PARENT = True
+
+#: TIME-23: how far a parent cube's kept distance is trusted down to its cube's (VTK's distance is the exact one to a
+#: float or so - 1e-10 of it measured; this is a thousand times that)
+PARENT_SLACK = 1e-7
+
+
+def _parent_floor(memo: _CubeMemo, at: tuple, keys: np.ndarray) -> np.ndarray:
+    """TIME-23: a floor on each cube's distance to a group from its parent cube's kept one: a distance moves no more
+    than the point does, and a cube's centre is its half-diagonal from its parent's - so the parent's distance less
+    that (a little less, for the floats). 0 where the parent's is not kept (or for a first-level cube)."""
+    out = np.zeros(len(keys))
+    if keys.ndim != 2 or at[1] <= 0:
+        return out
+    up = (at[0], at[1] - 1)
+    pv, pb, hit = memo.take(up, keys[:, 1])
+    d = memo.floor(up, keys[:, 1]) if memo.floors else np.zeros(len(keys))
+    if hit.any():
+        d[hit] = np.maximum(d[hit], np.where(np.isfinite(pv[hit]), np.abs(pv[hit]), pb[hit]))   # inf: past its bound
+    rc = at[0][1] / 2.0 ** at[1] * math.sqrt(3.0) / 2.0 * (1.0 + 1e-9)
+    return np.maximum(0.0, d * (1.0 - PARENT_SLACK) - rc)
 
 
 class _SignedKept:
@@ -217,18 +336,35 @@ class _SignedKept:
 
 
 class _BallDistance:
-    """Distance past the nearest of a set of balls (0 inside one)."""
+    """Distance past the nearest of a set of balls (0 inside one) - PLAN-fea-41: each ball and each link between two
+    (a band, its radius and size running from one ball's to the other's) at its OWN size: the distance returned is the
+    one at which the group's size grows to the size there (own size + growth x the distance past it), so the group's
+    law, size + g1 x max(0, that), is the smallest of the balls' and links' own laws."""
 
-    def __init__(self, balls):
+    def __init__(self, balls, sizes=None, links=None, size: float = 0.0, g1: float = 0.3):
         b = np.asarray(balls, dtype=float).reshape(-1, 4)
         self.c, self.r = b[:, :3], b[:, 3]
+        h = np.full(len(b), float(size)) if sizes is None else np.asarray(sizes, dtype=float)
+        # a ball's own size as the distance the group's size takes to grow to it
+        self.head = np.maximum(0.0, h - float(size)) / max(float(g1), 1e-12)
+        self.links = [(int(i), int(j)) for i, j in links or []]
 
     def __call__(self, p: np.ndarray) -> np.ndarray:
         if not len(p):
             return np.zeros(0)
         d = np.full(len(p), np.inf)
-        for c, r in zip(self.c, self.r, strict=True):
-            d = np.minimum(d, np.maximum(0.0, np.linalg.norm(p - c, axis=1) - r))
+        for c, r, a in zip(self.c, self.r, self.head, strict=True):
+            d = np.minimum(d, a + np.maximum(0.0, np.linalg.norm(p - c, axis=1) - r))
+        for i, j in self.links:
+            ab = self.c[j] - self.c[i]
+            ll = float(ab @ ab)
+            if ll <= 0.0:
+                continue
+            u = np.clip((p - self.c[i]) @ ab / ll, 0.0, 1.0)
+            off = np.linalg.norm(p - (self.c[i] + u[:, None] * ab), axis=1)
+            r = (1.0 - u) * self.r[i] + u * self.r[j]
+            a = (1.0 - u) * self.head[i] + u * self.head[j]
+            d = np.minimum(d, a + np.maximum(0.0, off - r))
         return d
 
 
@@ -246,6 +382,7 @@ class _EdgeDistance:
                 pts.append(p + t * (q - p))
         self.pts = np.unique(np.vstack(pts), axis=0)
         self.tree = cKDTree(self.pts)
+        self.memo = _CubeMemo()
 
     def __call__(self, p: np.ndarray, bound: float = math.inf) -> np.ndarray:
         """The distance to the nearest sample (inf where none lies within `bound`)."""
@@ -268,6 +405,29 @@ class _Group:
     #: distance to the box stands in - never more, so the size there is never coarser than the rule)
     lo: np.ndarray | None = None
     hi: np.ndarray | None = None
+    #: VER-mark30: a place asked finer on a delivered mesh sizes nothing past where its law reaches this (the size the
+    #: mesh had there): beyond it every size is the rules' own
+    top: float | None = None
+
+
+#: the zone kinds held along the edge their two faces share: a capped corner, an edge the user asked finer (NOTE-xx), a
+#: junction (PLAN-fea-38) and the section it runs into (PLAN-fea-40)
+#: (PLAN-fea-42: a taper's bands are held along the edge the wall thins towards)
+EDGE_KINDS = ("corner", "edge", "junction", "section", "taper")
+#: VER-mark35: a mark asked finer along the edge through it holds its size in from that edge as far as the mark is
+#: big, but never more than this many elements of its own size (PLAN-fea-44: a size a user asked for is never held
+#: over a long reach), and the edge is followed through joints that turn under this (degrees)
+MARK_EDGE_REACH = 10.0
+MARK_EDGE_TURN = 30.0
+
+
+#: NOTE-51: the zone kinds only a user's ask makes (a picked area, a marked spot)
+USER_KINDS = ("area", "mark_spot")
+
+
+def _asked(z: dict) -> bool:
+    """NOTE-51: a zone the user asked for (it carries `user`, or is of a kind only an ask makes)."""
+    return bool(z.get("user")) or z.get("kind") in USER_KINDS
 
 
 def group_zones(zones: list[dict]) -> list[dict]:
@@ -281,6 +441,9 @@ def group_zones(zones: list[dict]) -> list[dict]:
     buckets: dict[tuple[int, bool, int], list[dict]] = {}
     spots: dict[tuple[int, str], list[dict]] = {}
     parts: list[dict] = []
+    coarser: list[dict] = []
+    stretches: list[dict] = []
+    alongs: dict[str, list[dict]] = {}
     for z in zones:
         size = float(z["size_m"])
         if size <= 0 or not math.isfinite(size):
@@ -288,9 +451,25 @@ def group_zones(zones: list[dict]) -> list[dict]:
         if z.get("kind") == "part":
             parts.append(z)
             continue
+        if (z.get("coarser") or z.get("graded_to_m")) and z.get("kind") in ("area", "mark_spot"):
+            # VER-mark29: a place the user asked coarser is a group of its own (never merged with a rules' zone of
+            # like size): the adapters hold it on its faces by that ask
+            coarser.append(z)
+            continue
         b = int(math.floor(math.log(size) / math.log(GROUP_RATIO)))
-        if z.get("kind") == "wall_spot":
-            spots.setdefault((b, str((z.get("faces") or [""])[0])), []).append(z)
+        if z.get("kind") == "taper" and z.get("within_m"):
+            # PLAN-fea-42: a taper along a STRETCH of an edge is a group of its own - held along the edge, but only
+            # inside the ball round its stretch (the larger of the two laws, as a thin spot's)
+            stretches.append(z)
+            continue
+        if z.get("kind") == "mark_spot" and z.get("along") == "edge":
+            # VER-mark35: a mark asked along the edge through it - one group per mark, held along that edge
+            alongs.setdefault(str(z.get("user") or z.get("id")), []).append(z)
+            continue
+        if z.get("kind") in ("wall_spot", "mark_spot"):     # (VER-mark13: a marked spot is a ball on its face)
+            # PLAN-fea-41: ONE GROUP PER FACE, each ball at its own size (a size band per group gave neighbouring
+            # spots of one trailing edge different sizes: round patches, not a band)
+            spots.setdefault((0, str((z.get("faces") or [""])[0])), []).append(z)
             continue
         # ...and of like REACH, in the zone's own sizes (PLAN-fea-31): a group holds its smallest size out to its
         # largest reach, so a zone whose size drifted into a group of far-reaching zones took their reach - the size
@@ -298,7 +477,8 @@ def group_zones(zones: list[dict]) -> list[dict]:
         # factor 0.6% coarser)
         reach = float(z.get("reach_m") or 0.0)
         rb = int(math.floor(math.log(reach / size) / math.log(REACH_RATIO))) if reach > 0 else -(10 ** 6)
-        key = (b, z.get("kind") == "corner", rb)
+        # (a capped corner, and an edge the user asked finer - NOTE-xx - are held along the edge two faces share)
+        key = (b, z.get("kind") in EDGE_KINDS, rb)
         buckets.setdefault(key, []).append(z)
     out = []
     for (_b, edge, _rb), zs in sorted(buckets.items()):
@@ -306,15 +486,42 @@ def group_zones(zones: list[dict]) -> list[dict]:
         out.append({"size": min(float(z["size_m"]) for z in zs),
                     "reach": max(float(z.get("reach_m") or 0.0) for z in zs), "edge": edge,
                     "faces": faces,
-                    "edges": [list(z.get("faces") or [])[:2] for z in zs] if edge else []})
+                    "edges": [list(z.get("faces") or [])[:2] for z in zs] if edge else [],
+                    # NOTE-51: a place the user asked (a picked face, a marked spot), told from the rules' own zones
+                    **({"user": True} if any(_asked(z) for z in zs) else {})})
     # PLAN-fea-3's thin spots: the wall rule held off the face (out to the wall's own reach) but only
     # inside balls round where the wall is thin - the size is the larger of the two laws, so it grows
     # away from the face and away from the balls alike. After the face and edge groups, so a plan
     # without them groups exactly as before.
     for (_b, face), zs in sorted(spots.items(), key=lambda kv: (kv[0][0], _face_key(kv[0][1]))):
+        zs = sorted(zs, key=lambda z: (float(z["size_m"]), [float(v) for v in z["at_m"]]))
+        balls = [[*[float(v) for v in z["at_m"]], float(z["radius_m"])] for z in zs]
+        # (only measured thin spots are linked: a user's marked spot is a ball of its own, VER-mark13)
+        # (...nor a run's balls, PLAN-fea-43: they stand close enough along it to read as one band already)
+        thin = [k for k, z in enumerate(zs) if z.get("kind") == "wall_spot" and not z.get("run")]
+        links = sorted(sorted([thin[i], thin[j]]) for i, j in spot_links([balls[k] for k in thin]))
         out.append({"size": min(float(z["size_m"]) for z in zs),
                     "reach": max(float(z.get("reach_m") or 0.0) for z in zs), "edge": False, "faces": [face],
-                    "edges": [], "balls": [[*[float(v) for v in z["at_m"]], float(z["radius_m"])] for z in zs]})
+                    "edges": [], "balls": balls, "ball_sizes": [float(z["size_m"]) for z in zs], "links": links,
+                    **({"user": True} if any(_asked(z) for z in zs) else {})})
+    for _user, zs in sorted(alongs.items()):
+        # the size held out to the mark's radius from the edge; `spot_reach`: the ball's own reach, for a mark no edge
+        # runs through (made as VER-mark13's ball)
+        z0 = zs[0]
+        size = min(float(z["size_m"]) for z in zs)
+        out.append({"size": size, "reach": min(float(z0["radius_m"]), MARK_EDGE_REACH * size), "edge": True,
+                    "faces": sorted({str(f) for z in zs for f in z.get("faces") or []}, key=_face_key), "edges": [],
+                    "along": [*[float(v) for v in z0["at_m"]], float(z0["radius_m"])],
+                    "spot_reach": max(float(z.get("reach_m") or 0.0) for z in zs), "user": str(_user)})
+    for z in coarser:
+        # (VER-mark30: a place asked finer on a delivered mesh grades back to the size it had there, `graded_to`)
+        out.append({"size": float(z["size_m"]), "reach": float(z.get("reach_m") or 0.0), "edge": False,
+                    "faces": sorted({str(f) for f in z.get("faces") or []}, key=_face_key), "edges": [],
+                    **({"coarser": True} if z.get("coarser") else {"graded_to": float(z["graded_to_m"])})})
+    for z in sorted(stretches, key=lambda z: (float(z["size_m"]), str(z.get("id")))):
+        out.append({"size": float(z["size_m"]), "reach": float(z.get("reach_m") or 0.0), "edge": True,
+                    "faces": sorted({str(f) for f in z.get("faces") or []}, key=_face_key),
+                    "edges": [list(z.get("faces") or [])[:2]], "within": [float(v) for v in z["within_m"]]})
     # PLAN-fea-17: AN ASSEMBLY PART'S BASE holds THROUGH THE PART (a ceiling inside its volume, not only
     # on its faces), growing only outside it; one group per part, never merged with another part's
     for z in parts:
@@ -322,6 +529,45 @@ def group_zones(zones: list[dict]) -> list[dict]:
                     "faces": sorted({str(f) for f in z.get("faces") or []}, key=_face_key), "edges": [],
                     "part": str(z.get("part") or z.get("id") or "")})
     return out
+
+
+#: PLAN-fea-41: two thin spots of one face are one thin run when the gap between their balls is at most this many of the
+#: smaller ball's radii. The measure joins thin readings within 2 sample spacings into one run and pads each piece's
+#: ball half a spacing past its readings, so neighbouring pieces of one run lie within one spacing - two of the smaller
+#: radius - of each other
+LINK_GAP_RADII = 2.0
+#: the rule that links a face's thin spots into bands (engines/gmsh/fea_adapter._band builds them)
+BAND_RULE = "PLAN-fea-41"
+
+
+def spot_links(balls: list[list[float]]) -> list[list[int]]:
+    """PLAN-fea-41: which thin spots of a face lie along one thin run, as pairs of indices into `balls` ([x, y, z, r]):
+    the shortest links (a minimum spanning forest over the centres) between balls at most LINK_GAP_RADII of the smaller
+    radius apart. A trailing edge cut into pieces becomes a chain of links, each a band between two spots. Pure."""
+    n = len(balls)
+    if n < 2:
+        return []
+    b = np.asarray(balls, dtype=float).reshape(-1, 4)
+    c, r = b[:, :3], b[:, 3]
+    d = np.linalg.norm(c[:, None] - c[None], axis=2)
+    ok = d <= r[:, None] + r[None] + LINK_GAP_RADII * np.minimum(r[:, None], r[None])
+    np.fill_diagonal(ok, False)
+    # Prim's, per connected piece: always the shortest admissible link out of the tree grown so far
+    w = np.where(ok, d, np.inf)
+    seen = np.zeros(n, dtype=bool)
+    best = np.full(n, np.inf)
+    via = np.full(n, -1)
+    out: list[list[int]] = []
+    for _ in range(n):
+        free = np.flatnonzero(~seen)
+        k = int(free[np.argmin(best[free])]) if np.isfinite(best[free]).any() else int(free[0])
+        seen[k] = True
+        if via[k] >= 0:
+            out.append(sorted([int(via[k]), k]))
+        closer = ~seen & (w[k] < best)
+        best[closer] = w[k][closer]
+        via[closer] = k
+    return sorted(out)
 
 
 def _face_key(name: str) -> tuple[str, int]:
@@ -411,6 +657,37 @@ class SizeField:
             got = self._shared[(ks[0], ks[1])] = self._edges_found(ks)
         return got
 
+    def _edge_along(self, faces, along) -> tuple[np.ndarray, np.ndarray]:
+        """VER-mark35: the segments of THE EDGE THROUGH A MARK (`along`: [x, y, z, radius], metres) - of the surface's
+        edges between two CAD faces, one of them of `faces`, the one nearest the mark and inside its radius, followed
+        both ways through every joint that turns under MARK_EDGE_TURN degrees. Empty when none runs through it."""
+        from meshpipeline.engines.cfd_edge_band import follow
+        none = (np.zeros((0, 3)), np.zeros((0, 3)))
+        ks = sorted({self.index[f] for f in faces if f in self.index})
+        if not ks or not len(self.tris):
+            return none
+        t = self.tris
+        e = np.sort(np.vstack([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), axis=1)
+        lab = np.tile(self.label, 3)
+        key = e[:, 0].astype(np.int64) * (int(e.max()) + 1) + e[:, 1]
+        o = np.argsort(key, kind="stable")
+        key, e, lab = key[o], e[o], lab[o]
+        at = np.flatnonzero((key[1:] == key[:-1]) & (lab[1:] != lab[:-1]))
+        if not len(at):
+            return none
+        pairs = e[at]
+        mine = np.isin(lab[at], ks) | np.isin(lab[at + 1], ks)
+        a, b = self.xyz[pairs[:, 0]], self.xyz[pairs[:, 1]]
+        p, r = np.asarray(along[:3], dtype=float), float(along[3])
+        ab = b - a
+        s = np.clip(((p - a) * ab).sum(axis=1) / np.maximum((ab * ab).sum(axis=1), 1e-300), 0.0, 1.0)
+        d = np.where(mine, np.linalg.norm(a + s[:, None] * ab - p, axis=1), np.inf)
+        k = int(np.argmin(d))
+        if not d[k] <= r:
+            return none
+        took = follow(self.xyz, pairs, np.array([k]), MARK_EDGE_TURN)
+        return a[took], b[took]
+
     def _edges_found(self, ks: list[int]) -> tuple[np.ndarray, np.ndarray]:
         sides = []
         for k in ks:
@@ -444,15 +721,27 @@ class SizeField:
                     dist, lo, hi = self._compact(idx)
                     out.append(_Group(g["size"], g["reach"], dist, None, inside=True, lo=lo, hi=hi))
                 continue
+            found = None
+            if g.get("along"):
+                # VER-mark35: the edge through the mark, as the mesher finds it (gmsh/fea_adapter.edge_at) - the count
+                # is of the band the run builds; no edge there: the mark's ball, as the mesher makes it
+                found = self._edge_along(g["faces"], g["along"])
+                if not len(found[0]):
+                    g = {**g, "edge": False, "reach": float(g["spot_reach"]), "balls": [list(g["along"])],
+                         "ball_sizes": [g["size"]], "links": []}
             if g.get("balls"):
                 idx = self._tris_of(g["faces"])
                 if not len(idx):
                     continue
                 dist, lo, hi = self._compact(idx)
-                out.append(_Group(g["size"], g["reach"], dist, None, _BallDistance(g["balls"]), lo=lo, hi=hi))
+                out.append(_Group(g["size"], g["reach"], dist, None,
+                                  _BallDistance(g["balls"], g.get("ball_sizes"), g.get("links"), g["size"],
+                                                self.growth - 1.0), lo=lo, hi=hi))
                 continue
             if g["edge"]:
-                ends = [self._edges_of(fs) for fs in g["edges"]]
+                ends = [found] if found is not None else [self._edges_of(fs) for fs in g["edges"]]
+                if not ends:
+                    continue
                 aa = np.vstack([a for a, _b in ends])
                 bb = np.vstack([b for _a, b in ends])
                 if not len(aa):
@@ -462,7 +751,13 @@ class SizeField:
                 key = (aa.tobytes(), bb.tobytes(), float(spacing))
                 edge = self._edge_sets.get(key) or self._edge_was.get(key) or _EdgeDistance(aa, bb, spacing)
                 self._edge_sets[key] = edge
-                out.append(_Group(g["size"], g["reach"], None, edge, lo=both.min(axis=0), hi=both.max(axis=0)))
+                lo, hi, held = both.min(axis=0), both.max(axis=0), None
+                if g.get("within"):
+                    # PLAN-fea-42: a stretch of the edge - the edge's law only inside the ball round the stretch
+                    c, r = np.asarray(g["within"][:3], dtype=float), float(g["within"][3])
+                    held = _BallDistance([g["within"]], None, None, g["size"], self.growth - 1.0)
+                    lo, hi = np.maximum(lo, c - r), np.minimum(hi, c + r)
+                out.append(_Group(g["size"], g["reach"], None, edge, held, lo=lo, hi=hi))
             else:
                 # ONE GROUP PER PART of an assembly (a face group spans every part with a zone of that
                 # size): each has its own box, so a point far from a part never measures its faces
@@ -474,7 +769,7 @@ class SizeField:
                     if not len(idx):
                         continue
                     dist, lo, hi = self._compact(idx)
-                    out.append(_Group(g["size"], g["reach"], dist, None, lo=lo, hi=hi))
+                    out.append(_Group(g["size"], g["reach"], dist, None, lo=lo, hi=hi, top=g.get("graded_to")))
         # finest first, so the size found so far rules out the most measuring (sizes() prunes by it)
         return sorted(out, key=lambda grp: grp.size)
 
@@ -482,17 +777,30 @@ class SizeField:
         """The zones' size at each point (inf where no zone is set)."""
         return self.sizes(p)[0]
 
-    def sizes(self, p: np.ndarray, r: float = 0.0) -> tuple[np.ndarray, np.ndarray]:
+    def sizes(self, p: np.ndarray, r: float = 0.0, keys: np.ndarray | None = None,
+              at: tuple | None = None, cap: np.ndarray | None = None, faces_out: bool = False):
         """The zones' size at each point, and the size a cube of half-diagonal `r` round it must be
         resolved to. They differ only for an assembly part's base (PLAN-fea-17): that size is the
         SAME all through the part, so a cube lying `r` deep inside the part needs no finer look for
-        it - only a cube across the part's boundary does (and every other zone, as always)."""
+        it - only a cube across the part's boundary does (and every other zone, as always).
+        `keys`/`at`: the points are octree cubes, so named (_SignedKept.keys) - their distances are kept (TIME-23).
+        `cap`: a size each point's need is known to be no more than (TIME-23, _histogram): a group whose floor is past
+        it is not measured. `faces_out`: also the least size the face and corner groups give each point (with the cap
+        on: of those measured), the next level's cap."""
         p = np.asarray(p, dtype=float).reshape(-1, 3)
+        if keys is None or at is None:
+            keys = at = None
+        if cap is not None and self.growth < 1.0:
+            cap = None
+        hf = np.full(len(p), np.inf) if faces_out else None
         if TILE_POINTS > 0 and len(p) >= 2 * TILE_POINTS and len(self.groups) > 1 and self.growth >= 1.0:
-            return self._sizes_tiled(p, r)
-        return self._sizes_each(p, r)
+            h, need = self._sizes_tiled(p, r, keys, at, cap, hf)
+        else:
+            h, need = self._sizes_each(p, r, None, None, None, keys, at, cap, hf)
+        return (h, need, hf) if faces_out else (h, need)
 
-    def _sizes_tiled(self, p: np.ndarray, r: float) -> tuple[np.ndarray, np.ndarray]:
+    def _sizes_tiled(self, p: np.ndarray, r: float, keys: np.ndarray | None = None, at: tuple | None = None,
+                     cap: np.ndarray | None = None, hf: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
         """sizes(), THE SAME TO THE BIT, a tile of points at a time (TIME-12). The points are sorted into tiles (a grid
         over them, about TILE_POINTS each) and each tile keeps the largest size its points still need. A group is
         measured only in the tiles where the floor its box gives the tile's box (never more than the floor at any of
@@ -511,6 +819,9 @@ class SizeField:
         order = np.argsort(key, kind="stable")
         key = key[order]
         ps = p[order]
+        ks = None if keys is None else keys[order]
+        cs = None if cap is None else cap[order]
+        hfs = None if hf is None else np.full(n, np.inf)
         starts = np.flatnonzero(np.concatenate([[True], key[1:] != key[:-1]]))
         counts = np.diff(np.concatenate([starts, [n]]))
         tlo = np.minimum.reduceat(ps, starts, axis=0)
@@ -518,12 +829,17 @@ class SizeField:
         h = np.full(n, np.inf)
         need = np.full(n, np.inf)
         most = np.full(len(starts), np.inf)              # each tile's largest need: never under any of its points'
+        # (and its largest cap: a group whose floor is past it is measured in none of its points, _sizes_each)
+        top = None if cs is None else np.maximum.reduceat(cs, starts)
         everyone = np.arange(n)
         g1 = self.growth - 1.0
         for g in self.groups:
             if g.lo is not None and g.hi is not None:
                 floor = np.linalg.norm(np.maximum(0.0, np.maximum(g.lo - thi, tlo - g.hi)), axis=1)
-                sel = g.size + g1 * np.maximum(0.0, floor - g.reach) < most
+                fl = g.size + g1 * np.maximum(0.0, floor - g.reach)
+                sel = fl < most
+                if top is not None:
+                    sel &= fl <= top
                 if not sel.any():
                     continue
                 c = counts[sel]
@@ -532,7 +848,11 @@ class SizeField:
                 first = ends - c
             else:
                 sel, idx, first = slice(None), everyone, starts
-            hs, ns = self._sizes_each(ps[idx], r, h[idx], need[idx], (g,))
+            hfi = None if hfs is None else hfs[idx]
+            hs, ns = self._sizes_each(ps[idx], r, h[idx], need[idx], (g,), None if ks is None else ks[idx], at,
+                                      None if cs is None else cs[idx], hfi)
+            if hfi is not None and hfs is not None:
+                hfs[idx] = hfi
             h[idx] = hs
             need[idx] = ns
             most[sel] = np.maximum.reduceat(ns, first)
@@ -540,11 +860,16 @@ class SizeField:
         out_need = np.empty(n)
         out_h[order] = h
         out_need[order] = need
+        if hf is not None:
+            hf[order] = hfs
         return out_h, out_need
 
     def _sizes_each(self, p: np.ndarray, r: float, h: np.ndarray | None = None, need: np.ndarray | None = None,
-                    groups=None) -> tuple[np.ndarray, np.ndarray]:
-        """sizes() for every point against every group's box (or `groups`, going on from `h` and `need`)."""
+                    groups=None, keys: np.ndarray | None = None, at: tuple | None = None,
+                    cap: np.ndarray | None = None, hf: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+        """sizes() for every point against every group's box (or `groups`, going on from `h` and `need`). `cap`, `hf`:
+        sizes() (`hf` filled in place). A group is left out where its floor is past the point's cap: there its size
+        is over the need the point ends with (cap is never under it), so it changes neither number."""
         if h is None or need is None:
             h = np.full(len(p), np.inf)
             need = np.full(len(p), np.inf)
@@ -555,9 +880,28 @@ class SizeField:
                 # PRUNED: the distance to the group's box is a floor on the distance to it, so where even
                 # that floor gives no finer size than found so far, the group is not measured (exact)
                 floor = np.linalg.norm(np.maximum(0.0, np.maximum(g.lo - p, p - g.hi)), axis=1)
-                look = g.size + g1 * np.maximum(0.0, floor - g.reach) < need
+                fl = g.size + g1 * np.maximum(0.0, floor - g.reach)
+                look = fl < need
+                if cap is not None:
+                    look &= fl <= cap
                 if not look.any():
                     continue
+                if keys is not None and at is not None and g1 >= 0.0 and GROUP_KEEP_CUBES > 0:
+                    # TIME-23: AND THE PARENT CUBE'S DISTANCE, a floor on the cube's (_parent_floor) - tested exactly
+                    # as the box's floor; a cube it rules out is kept as "farther than" that floor for its children
+                    memo = g.faces.memo if g.faces is not None else g.edges.memo  # type: ignore[union-attr]
+                    kl = keys[look]
+                    pf = _parent_floor(memo, at, kl)
+                    fp = g.size + g1 * np.maximum(0.0, np.maximum(pf, floor[look]) - g.reach)
+                    far = fp >= need[look]
+                    if cap is not None:
+                        far |= fp > cap[look]
+                    if far.any():
+                        if KEEP_FLOORS:
+                            memo.put_floor(at, _own(kl[far]), np.maximum(pf[far], floor[look][far]))
+                        look[look] = ~far
+                        if not look.any():
+                            continue
                 ball = None
                 if g.balls is not None and BALLS_FIRST:
                     # TIME-12: A THIN SPOT'S BALLS FIRST: its size is never under size + (growth - 1) x the distance
@@ -565,23 +909,32 @@ class SizeField:
                     # under the need, the face is not measured - its size there could change nothing (exact: the
                     # same monotone steps as the size itself)
                     ball = g.balls(p[look])
-                    near = g.size + g1 * np.maximum(0.0, ball) < need[look]
+                    fb = g.size + g1 * np.maximum(0.0, ball)
+                    near = fb < need[look]
+                    if cap is not None:
+                        near &= fb <= cap[look]
                     look[look] = near
                     ball = ball[near]
                     if not look.any():
                         continue
                 q = p[look]
+                kq = None if keys is None else keys[look]
                 if g.faces is not None:
-                    d = np.abs(g.faces(q))
+                    d = np.abs(_kept_faces(g.faces, q, kq, at))
                 else:
-                    d = self._edge_reach(g, q, need[look])
+                    d = self._edge_reach(g, q, need[look] if cap is None else np.minimum(need[look], cap[look]),
+                                         kq, at)
                 past = d - g.reach
                 if g.balls is not None:
                     past = np.maximum(past, g.balls(q) if ball is None else ball)
                 hg = np.full(len(p), np.inf)
                 hg[look] = g.size + g1 * np.maximum(0.0, past)
+                if g.top is not None:
+                    hg[hg > g.top] = np.inf
                 h = np.minimum(h, hg)
                 need = np.minimum(need, hg)
+                if hf is not None:
+                    np.minimum(hf, hg, out=hf)
                 continue
             if g.inside:
                 # signed: inside the part (negative) the size is the part's own; outside it grows. Only
@@ -594,22 +947,49 @@ class SizeField:
                     # part's size is never under its own anywhere (inside it is that size, outside it grows), so it
                     # could change neither the size nor what the cube needs there: left at 0, it gives that size
                     box &= need > g.size
+                    if cap is not None:
+                        box &= cap >= g.size
                 if box.any():
-                    sd[box] = g.faces(p[box])  # type: ignore[misc]
+                    sd[box] = _kept_faces(g.faces, p[box], None if keys is None else keys[box], at)  # type: ignore[arg-type]
                 d = np.maximum(0.0, sd)
                 deep = sd <= -r
             else:
-                d = np.abs(g.faces(p)) if g.faces is not None else g.edges(p)  # type: ignore[misc]
+                d = np.abs(_kept_faces(g.faces, p, keys, at)) if g.faces is not None \
+                    else self._edges_kept(g, p, math.inf, keys, at)
             past = d - g.reach
             if g.balls is not None:
                 # a thin spot: past its wall's reach from the face, or past its balls, whichever is more
                 past = np.maximum(past, g.balls(p))
             hg = g.size + g1 * np.maximum(0.0, past)
+            if g.top is not None:
+                hg = np.where(hg > g.top, np.inf, hg)
             h = np.minimum(h, hg)
             need = np.minimum(need, hg if deep is None else np.where(deep, np.inf, hg))
+            if hf is not None and not g.inside:
+                np.minimum(hf, hg, out=hf)
         return h, need
 
-    def _edge_reach(self, g: _Group, q: np.ndarray, need: np.ndarray) -> np.ndarray:
+    def _edges_kept(self, g: _Group, q: np.ndarray, bound: float, keys: np.ndarray | None,
+                    at: tuple | None) -> np.ndarray:
+        """g.edges(q, bound) - TIME-23: a cube's kept distance read back where it answers alike. A kept finite distance
+        is the nearest sample's, exact; past `bound` the search would have said inf, and either way the group's size
+        there is no finer than the point needs (bound is never under the point's own limit, _edge_reach): the same
+        min. A kept inf answers only a search no farther than the one that found it."""
+        assert g.edges is not None
+        if keys is None or at is None or GROUP_KEEP_CUBES <= 0:
+            return g.edges(q, bound)
+        keys = _own(keys)
+        vals, was, hit = g.edges.memo.take(at, keys)
+        hit &= np.isfinite(vals) | (was >= bound)
+        if not hit.all():
+            miss = ~hit
+            got = np.asarray(g.edges(q[miss], bound), dtype=float)
+            vals[miss] = got
+            g.edges.memo.put(at, keys[miss], got, np.full(int(miss.sum()), float(bound)))
+        return vals
+
+    def _edge_reach(self, g: _Group, q: np.ndarray, need: np.ndarray, keys: np.ndarray | None = None,
+                    at: tuple | None = None) -> np.ndarray:
         """A capped corner group's distance at `q`, its tree searched only as far as it could still matter (TIME-12):
         past reach + (need - size) / (growth - 1) the group's size is at least what the point needs, so it changes
         neither the size nor the need there. The search goes EDGE_MARGIN_M past the farthest such point and returns
@@ -618,16 +998,16 @@ class SizeField:
         assert g.edges is not None
         g1, margin = self.growth - 1.0, EDGE_MARGIN_M
         if g1 <= 0.0 or margin is None:
-            return g.edges(q)
+            return self._edges_kept(g, q, math.inf, keys, at)
         lim = g.reach + (need - g.size) / g1
         free = ~np.isfinite(lim)
         if free.all():
-            return g.edges(q)
+            return self._edges_kept(g, q, math.inf, keys, at)
         d = np.empty(len(q))
         if free.any():
-            d[free] = g.edges(q[free])
+            d[free] = self._edges_kept(g, q[free], math.inf, None if keys is None else keys[free], at)
         bound = max(0.0, float(lim[~free].max())) + margin
-        d[~free] = g.edges(q[~free], bound)
+        d[~free] = self._edges_kept(g, q[~free], bound, None if keys is None else keys[~free], at)
         return d
 
     def signed(self, p: np.ndarray) -> np.ndarray:
@@ -655,6 +1035,8 @@ class SizeField:
         # never multiprocessing's spawn (it re-imports the caller's main module, which a script without
         # a main guard runs again): `python -m` this module, fed by pipes - started only when a level is
         # measured
+        if not _scope().depth:
+            _scope().kept_cubes = 0     # (outside a sizing only this field's own sets keep anything)
         pool = _LazyPool(self._spec, n) if n > 1 else None
         failed = True
         try:
@@ -696,10 +1078,29 @@ class SizeField:
         self._rows[float(coarsest)] = list(out)
         return out
 
-    def _on(self, pool, what: str, p: np.ndarray, r: float):
-        """self.signed(p) or self.sizes(p, r) - in slices on the workers when the level is big enough."""
+    def _on(self, pool, what: str, p: np.ndarray, r: float, keys: np.ndarray | None = None,
+            at: tuple | None = None, block: np.ndarray | None = None, cap: np.ndarray | None = None):
+        """self.signed(p) or self.sizes(p, r) - in slices on the workers when the level is big enough. With the
+        cubes' keys (sizes, TIME-23) each slice is a fixed set of blocks of space (`block`), so a cube goes to the
+        same worker in every pass of a sizing and finds the distances that worker kept."""
         if pool is None or len(p) < PARALLEL_MIN_POINTS:
-            return self.signed(p) if what == "signed" else self.sizes(p, r)
+            if what == "signed":
+                return self.signed(p)
+            if keys is not None and at is not None:
+                return self.sizes(p, r, keys, at, cap, True)
+            return self.sizes(p, r)
+        if what == "sizes" and keys is not None and at is not None and block is not None:
+            m = 4 * pool.n
+            slot = np.asarray(block, dtype=np.int64) % m
+            order = np.argsort(slot, kind="stable")
+            cuts = np.searchsorted(slot[order], np.arange(1, m))
+            sl = np.split(order, cuts)
+            parts = pool.get().map("sizes_kept", [(p[i], keys[i], at, None if cap is None else cap[i]) for i in sl],
+                                   r)
+            hz, need, hf = np.empty(len(p)), np.empty(len(p)), np.empty(len(p))
+            for i, (a, b, c) in zip(sl, parts, strict=True):
+                hz[i], need[i], hf[i] = a, b, c
+            return hz, need, hf
         parts = pool.get().map(what, np.array_split(p, 4 * pool.n), r)
         if what == "signed":
             return np.concatenate(parts)
@@ -740,6 +1141,7 @@ class SizeField:
             e, cubes, zones_only = held["e"], held["cubes"], held["zones_only"]
             sizes, vols = list(held["sizes"]), list(held["vols"])
             rest, sd_rest, hz_rest = held["rest"], held["sd_rest"], held["hz_rest"]
+            hf_rest = None
             lo, n, level = held["lo"], held["n"], held["level"]
             centres = np.zeros((0, 3))
         else:
@@ -753,8 +1155,12 @@ class SizeField:
             zones_only = 0.0
             rest = None
             level = 0
+            hf_rest = None
         # the grid this count's cubes are named on (_SignedKept): its corner, its first cube's edge and its shape
         start = (np.asarray(lo, dtype=float).tobytes(), float(e) * 2.0 ** level, tuple(int(k) for k in n))
+        g1 = self.growth - 1.0
+        span_m = float((self.xyz.max(axis=0) - self.xyz.min(axis=0)).max())
+        cap = None
         while rest is not None or len(centres):
             if rest is None:
                 cubes += len(centres)
@@ -762,9 +1168,25 @@ class SizeField:
                 sd = self._signed_at(pool, centres, r, (start, level), lo, e, n)
                 keep = sd < r
                 centres, sd = centres[keep], sd[keep]
+                if cap is not None:
+                    cap = cap[keep]
                 if not len(centres):
                     break
-                hz, need = self._on(pool, "sizes", centres, r)
+                # TIME-23: the cubes named on this count's grid (their kept distances) and the block of space each is
+                # in (its worker): a 4 x 4 x 4 of blocks to each first-level cube
+                ckeys = _SignedKept.keys(centres, lo, e, n, level) if GROUP_KEEP_CUBES > 0 else None
+                if ckeys is not None:
+                    pk = _SignedKept.keys(centres, lo, 2.0 * e, n, level - 1) if level > 0 else None
+                    ckeys = np.stack([ckeys, pk if pk is not None else np.full(len(ckeys), -1, dtype=np.int64)],
+                                     axis=1)
+                blk = None
+                if ckeys is not None:
+                    bijk = np.clip(np.floor((centres - lo) / (e * 2.0 ** level / 4.0)).astype(np.int64), 0,
+                                   4 * np.asarray(n, dtype=np.int64) - 1)
+                    blk = (bijk[:, 0] * (4 * int(n[1])) + bijk[:, 1]) * (4 * int(n[2])) + bijk[:, 2]
+                got = self._on(pool, "sizes", centres, r, ckeys, (start, level), blk, cap)
+                hz, need = got[0], got[1]
+                hf = got[2] if len(got) > 2 else None
                 want = np.minimum(need, coarsest)
                 # a cube wholly inside one part is resolved for every zone but that part's own size, which
                 # is the same all through it (PLAN-fea-17)
@@ -777,6 +1199,7 @@ class SizeField:
                     fine = np.isfinite(hz[leaf])
                     zones_only += float(np.sum(v[fine] / np.minimum(hz[leaf][fine], coarsest) ** 3)) * per_h3
                 rest, sd_rest, hz_rest = centres[~leaf], sd[~leaf], hz[~leaf]
+                hf_rest = None if hf is None else hf[~leaf]
             if zones_only > stop_elements or cubes + 8 * len(rest) > max_cubes:
                 complete = not len(rest)
                 if not complete:
@@ -798,6 +1221,14 @@ class SizeField:
             e /= 2.0
             level += 1
             centres = (rest[:, None, :] + offsets[None, :, :] * (e / 2.0)).reshape(-1, 3)
+            # TIME-23: A CUBE'S NEED IS NO MORE THAN ITS PARENT'S FACE SIZE PLUS (growth - 1) x their centres' distance
+            # (a face or corner group's size grows no faster than that, and its distance moves no more than the point
+            # does): that cap, a little over for the floats, lets sizes() leave out the groups past it
+            cap = None
+            if hf_rest is not None and g1 >= 0.0 and CAP_FROM_PARENT:
+                step = g1 * (e * math.sqrt(3.0) / 2.0)
+                cap = np.repeat((hf_rest + step) * (1.0 + 1e-6) + g1 * 1e-6 * span_m, 8)
+            sd_rest = hz_rest = hf_rest = None
             rest = None
         h = np.concatenate(sizes) if sizes else np.zeros(0)
         v = np.concatenate(vols) if vols else np.zeros(0)
@@ -821,6 +1252,8 @@ class _Scope(threading.local):
     depth = 0
     pool: _Pool | None = None
     dists: dict | None = None
+    #: TIME-23: the cubes' group distances kept in this process (_CubeMemo), against GROUP_KEEP_CUBES
+    kept_cubes = 0
 
 
 _SCOPES = _Scope()
@@ -844,6 +1277,7 @@ def sizing():
         scope.depth -= 1
         if scope.depth == 0:
             pool, scope.pool, scope.dists = scope.pool, None, None
+            scope.kept_cubes = 0
             if pool is not None:
                 pool.close()
 
@@ -1054,7 +1488,10 @@ def _serve() -> None:
                 continue
             assert field is not None
             r = rest[0] if rest else 0.0
-            value = field.signed(arg) if what == "signed" else field.sizes(arg, r)
+            if what == "sizes_kept":
+                value = field.sizes(arg[0], r, arg[1], arg[2], arg[3], True)
+            else:
+                value = field.signed(arg) if what == "signed" else field.sizes(arg, r)
             pickle.dump((True, value), out, protocol=pickle.HIGHEST_PROTOCOL)
         except Exception as exc:  # noqa: BLE001 - told to the parent, which raises it
             pickle.dump((False, f"{type(exc).__name__}: {exc}"), out)

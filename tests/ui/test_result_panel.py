@@ -15,8 +15,8 @@ from test_mesh_report import _fea_payload  # noqa: E402
 
 pytestmark = pytest.mark.ui
 
-NOTES = ["2 element(s) at a cusp in the CAD, set aside from the quality floor - the material runs to nothing "
-         "here; round it off in CAD: measured (12.5, -3, 40) mm, (14.25, -3, 40) mm, limit none"]
+NOTES = ["2 elements at a sharp point in the CAD, set aside from the quality floor - the material runs to nothing "
+         "here; round it off in CAD. At (12.5, -3, 40) mm; (14.25, -3, 40) mm"]
 FILES = [{"id": "", "type": "mesh", "label": "Nastran bulk data (.bdf)", "size": 2000, "url": "#"},
          {"id": "", "type": "mesh_bundle", "label": "FEA mesh (.tar.gz)", "size": 9000, "url": "#"}]
 
@@ -71,20 +71,34 @@ def test_an_fea_result_is_a_verdict_four_numbers_the_downloads_and_two_folded_li
     _open(live, "rp-fea", surf, {"metrics": {"pass": True}, "files": FILES, "withNotes": NOTES, "notes": [],
                                  "createdAt": "2026-10-29T10:00:00Z", "endedAt": "2026-10-29T10:09:40Z"})
     got = _read(live, "rp-fea")
+    # the run's figures past a limit are the chat's closing message (said once, S05-16), not listed again here
     assert got["verdict"].startswith("Passed with notes.") and "notes" in got["verdictCls"], got
-    assert got["keys"] == ["Elements", "Worst quality", "Walls OK", "Time"], got
+    # each figure names its measure (S02-12 / S03-13): never "Worst quality"; the count is the viewport's own line
+    # (clean screen, 14 Dec: never said twice) and what the mesh is made of is the table's last row
+    # an FEA mesh's Mesh rows start with its element count (the approved mock, 16 Dec)
+    assert got["keys"] == ["Elements", "Worst scaled Jacobian", "Thinnest wall", "Time", "Element type"], got
     # Everything first, then each file, then the Mesh report
     assert got["downloads"][0] == "Everything" and got["downloads"][1] == "Nastran bulk data (.bdf)", got
     assert "Mesh report" in got["downloads"], got
-    # two folded lists, closed at first
-    assert [o for _s, o in got["drops"]] == [False, False], got
-    assert got["drops"][0][0].startswith("Notes 1") and got["drops"][1][0].startswith("Hot spots 348"), got
+    # one folded list, closed at first: the notes are in the chat, not listed again here
+    assert [o for _s, o in got["drops"]] == [False], got
+    assert got["drops"][0][0].startswith("Hot spots 348"), got
     # 348 hot spots are four kinds, never 348 rows
     assert got["spotRows"] == 4 and got["spotKinds"][0] == "Sharp inside corners", got
-    # a note keeps its title and sends its places to the report
-    assert got["noteGroups"] == ["Past a limit"]
-    assert "at a cusp in the CAD" in got["noteText"] and "(12.5" not in got["noteText"]
-    assert "Each place is in the Mesh report." in got["noteText"]
+    # what the mesh is made of, in one line under the numbers (S03-12)
+    made = live.evaluate("(document.querySelector('#v-keys-rp-fea .rp-made dd') || {}).textContent || ''")
+    assert made.startswith("10-node tets"), made
+    # a note keeps its title and sends its places to the report (verdict_limits.words: "... . At (x, y, z) mm")
+    part = live.evaluate("""(async () => { const { noteParts, notesHtml } = await import('/static/js/viewer/result_panel.js');
+      const div = document.createElement('div'); div.innerHTML = notesHtml([{kind: 'Past a limit', items: __N__}]);
+      const past = document.createElement('div');
+      past.innerHTML = notesHtml([{kind: 'Past a limit', items: __N__, past: true}, {kind: 'Reviewer notes', items: ['a']}]);
+      return {p: noteParts(__N__[0]), hint: div.querySelector('.rp-hint').textContent,
+              pastHint: past.querySelector('.rp-hint').textContent}; })()""".replace("__N__", json.dumps(NOTES)))
+    assert "at a sharp point in the CAD" in part["p"]["title"] and "(12.5" not in json.dumps(part["p"]), part
+    assert "Each place is in the Mesh report." in part["p"]["why"], part
+    # the tag follows what is listed (R-06): how many are past a limit, else "worth a look"; never "nothing to fix"
+    assert part["hint"] == "worth a look" and part["pastHint"] == "1 past a limit", part
     # the open pair stays in sight in red, and the faces accounted for in one line (MESH-8)
     assert got["alert"] and "Every face is accounted for." in got["faces"], got
 
@@ -111,7 +125,8 @@ def test_a_passed_cfd_mesh_has_no_empty_lists(live, tmp_path):
     _open(live, "rp-cfd", surf, {"metrics": {"pass": True}, "files": FILES[1:], "notes": []})
     got = _read(live, "rp-cfd")
     assert got["verdict"].startswith("Passed.") and "pass" in got["verdictCls"], got
-    assert got["keys"][0] == "Cells" and "Time" not in got["keys"], got
+    # the cell count is the viewport's own count line, not a row here (clean screen, 14 Dec)
+    assert "Cells" not in got["keys"] and "Time" not in got["keys"], got
     assert got["drops"] == [] and got["downloads"] == ["Everything", "ParaView", "Mesh report"], got
     # Areen 2026-11-14: "make it the same as FEA" - no "Delivered mesh" block of cell types and
     # quality rows under the panel; those are in the Mesh report, and the heat map is the canvas's
@@ -260,3 +275,33 @@ def test_the_result_panel_never_scrolls_sideways(live, tmp_path, width):
     assert out["bar"][0] <= out["bar"][1], out
     assert out["page"][0] <= out["page"][1], out
     assert out["wide"] == [], out
+
+
+def test_the_count_under_the_viewer_is_in_the_meshs_own_word(live):
+    """NOTE-spec28 (dev, 11 Dec): "69,504 shell elements" under a mesh of bricks. The server sends the word for an
+    analysis model's count (the result block's `noun`); without one the line is as it was."""
+    got = live.evaluate("""(async () => {
+      const m = await import('/static/js/viewer/result_panel.js');
+      return [
+        m.countLabel({fea: {shell: {quads: 0}, elements: 69504, noun: 'hexahedra'}}, 12),
+        m.countLabel({fea: {shell: {quads: 0}, elements: 3657, noun: 'elements'}}, 12),
+        m.countLabel({fea: {shell: {quads: 685}, elements: 685}}, 12),
+        m.countLabel({fea: {elements: 19005}}, 12),
+        m.countLabel({cell_count: 1553935}, 12),
+        m.countLabel({fea: {shell: {quads: 0}, elements: 10, noun: '<b>x</b>'}}, 12),
+        m.countLabel({}, 12),
+      ];
+    })()""", timeout=60)
+    assert got == ["69,504 hexahedra", "3,657 elements", "685 shell elements", "19,005 elements", "1,553,935 cells",
+                   "10 shell elements", "12 boundary faces"], got
+
+
+def test_the_thinnest_wall_is_one_figure_as_the_note_and_the_chat_say_it(live):
+    """CHAT-N6 (dev, 12 Dec, exercise_jion at 2 mm): the panel read "Thinnest wall 0.9" beside the note's and the
+    chat's 0.86 for the same wall. Two significant figures everywhere (contracts/narration.wall_count)."""
+    got = live.evaluate("""(async () => {
+      const { keyNumbers } = await import('/static/js/viewer/result_panel.js');
+      return [0.86, 0.855, 2.56, 1.84, 12.4, 2].map((m) => keyNumbers({fea: {elements: 100,
+        through_wall: {ok: true, min: m}}}).find((r) => r.k === 'Thinnest wall').v);
+    })()""", timeout=60)
+    assert got == ["0.86", "0.85", "2.6", "1.8", "12", "2"], got

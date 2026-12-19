@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from meshpipeline.agents.reviewer.cad_views import VIEW_BODY
 from meshpipeline.agents.reviewer.scene_text import (
     go_to_coordinates_text,
     move_camera_text,
@@ -90,6 +91,9 @@ class TypedToolResult:
     content: Any
     evidence: EvidenceItem | None
     is_viewer_tool: bool
+    #: PIC-look1: the user's copy of the view's picture (render/user_look), for the page only - the model is given
+    #: `content`, never this. "" when the renderer drew none.
+    user_image_b64: str = ""
 
 VIEWER_RENDERING_TOOLS = frozenset({
     "set_camera_preset", "move_camera", "rotate_camera", "zoom", "go_to_coordinates",
@@ -121,10 +125,33 @@ def _image_part(image_ref: str) -> dict:
             "image_url": {"url": f"data:image/png;base64,{base64.b64encode(data).decode()}"}}
 
 
+#: the biggest user's copy read back for the page (the session's own limit on a picture)
+USER_COPY_MAX_BYTES = 12 * 1024 * 1024
+
+
+def user_copy_b64(image_ref: str) -> str:
+    """PIC-look1: the user's copy kept beside a validated picture (render/user_look.user_path), as base64; "" when
+    there is none - an older renderer, a copy that failed - and the page shows the picture itself."""
+    if not image_ref:
+        return ""
+    try:
+        from meshpipeline.render.user_look import user_path
+        p = user_path(image_ref)
+        size = p.stat().st_size if p.is_file() else 0
+        if not 0 < size <= USER_COPY_MAX_BYTES:
+            return ""
+        return base64.b64encode(p.read_bytes()).decode()
+    except Exception:  # noqa: BLE001 - the page has the picture itself
+        return ""
+
+
 class ReviewerRenderRuntime:
 
-    def __init__(self, session: Any, mesh_units: str, lane: RendererExecutionLane) -> None:
+    def __init__(self, session: Any, mesh_units: str, lane: RendererExecutionLane,
+                 context: RenderContext | None = None) -> None:
         self._session = session
+        #: VER-21: the workspace and manifest the CAD comparison views are drawn from (None: no comparison)
+        self._context = context
         self._mesh_units = mesh_units
         self._lane = lane
         self._closed = False
@@ -132,6 +159,8 @@ class ReviewerRenderRuntime:
         # reads it so the unified review records the SESSION's authoritative target identity, not the
         # model's requested arguments. None until a render occurs; reset per `execute_typed` call.
         self._last_evidence: EvidenceItem | None = None
+        # PIC-look1: the user's copy of the most recent view's picture ("" for none), read beside its picture
+        self._last_user_b64 = ""
 
  # scene facts
     @_renderer_call("reading the scene")
@@ -159,12 +188,22 @@ class ReviewerRenderRuntime:
         scene = await self.scene()
         opening = await self._lane.run(self._session.opening_evidence)
         image = opening[0].image_ref if opening else ""
+        # VER-21: THE CAD BESIDE THE MESH. The body-scale comparison takes the opening view's place (the same mesh,
+        # now with the CAD it was built from beside it); the close-ups ride with it. Drawn on the renderer's own lane.
+        cad = await self._cad_views()
+        shot = (cad[0].image_b64 if cad and cad[0].view_id == VIEW_BODY else
+                base64.b64encode(Path(image).read_bytes()).decode() if image else None)
+        # PIC-look1: the page's copy of that same opening picture
+        user = (str(getattr(cad[0], "user_b64", "") or "") if cad and cad[0].view_id == VIEW_BODY else
+                user_copy_b64(image))
         return OpeningContext(
+            initial_user_b64=user,
             nav_context=navigation_context(scene),
             patch_views=tuple(scene.patch_views),
             patch_colour_legend=patch_colour_legend(scene),
-            initial_screenshot_b64=(
-                base64.b64encode(Path(image).read_bytes()).decode() if image else None),
+            initial_screenshot_b64=shot,
+            cad_views=tuple(v for v in cad if v.view_id != VIEW_BODY or shot != v.image_b64),
+            cad_opening=bool(cad and shot == cad[0].image_b64),
             has_geometry=scene.has_geometry,
             # THE FIFTH OPENING FACT. The reviewer filters its coverage floor down to patches that
             # actually loaded - a manifest names far-field and 2D front/back patches no review
@@ -178,6 +217,24 @@ class ReviewerRenderRuntime:
             patch_names=[t.label for t in (await self.capabilities()).targets
                          if t.kind is TargetKind.PATCH],
         )
+
+    async def _cad_views(self) -> tuple:
+        """VER-21's comparison views, or () - never a reason the review cannot run."""
+        ctx = self._context
+        if ctx is None or not getattr(ctx, "workspace", ""):
+            return ()
+        from functools import partial
+
+        from meshpipeline.agents.reviewer.cad_views import build
+        save = Path(ctx.save_dir or ctx.workspace) / "cad_compare"
+        job = partial(build, ctx.workspace, ctx.manifest, save)
+        # where the renderer runs (its child process: sandbox/render_child), never in the worker
+        native = getattr(self._session, "run_native", None)
+        try:
+            return tuple(await (self._lane.run(native, job) if native is not None else self._lane.run(job)))
+        except Exception:  # noqa: BLE001
+            logger.warning("reviewer: the CAD comparison views were not drawn", exc_info=True)
+            return ()
 
  # tool execution
     async def execute_viewer_tool(self, fn: str, args: dict) -> Any:
@@ -319,6 +376,11 @@ class ReviewerRenderRuntime:
                 "Do not draw conclusions about this patch from the viewer; judge it "
                 "from the mesh metrics instead."
             )
+        if not visible and renderable == [patch_name]:
+            # hiding the one group there is leaves an empty frame (an FEA preview's whole surface is its one group
+            # "free": the page showed a blank "Without free" picture, 10 Dec) - no view is taken
+            return (f"'{patch_name}' is the only group in this view: hiding it would leave nothing to see, so no "
+                    "view was taken. Use go_to_coordinates or zoom to look closer instead.")
         ev = await self._exec(RenderCommand(kind=CommandKind.TOGGLE_ENTITY, entity_id=patch_name,
                                       visible=visible))
         action = "shown" if visible else "hidden"
@@ -356,14 +418,17 @@ class ReviewerRenderRuntime:
     @_renderer_call("running a viewer tool")
     async def execute_typed(self, fn: str, args: dict) -> TypedToolResult:
         self._last_evidence = None
+        self._last_user_b64 = ""
         content = await self.execute_viewer_tool(fn, args)
         if content is NOT_VIEWER_TOOL:
             return TypedToolResult(content=content, evidence=None, is_viewer_tool=False)
-        return TypedToolResult(content=content, evidence=self._last_evidence, is_viewer_tool=True)
+        return TypedToolResult(content=content, evidence=self._last_evidence, is_viewer_tool=True,
+                               user_image_b64=self._last_user_b64 if isinstance(content, list) else "")
 
     async def _parts(self, ev: EvidenceItem, text: str) -> Any:
         if not ev.image_ref:
             return self._refusal(ev)
+        self._last_user_b64 = user_copy_b64(ev.image_ref)
         return [{"type": "text", "text": text}, _image_part(ev.image_ref)]
 
     def _refusal(self, ev: EvidenceItem) -> str:
@@ -395,7 +460,7 @@ async def open_runtime(spec: Any, context: RenderContext):
                 # THE reader. A manifest that cannot state its unit stops the runtime here
                 # rather than letting the reviewer narrate a metre mesh in millimetres.
                 mesh_units=completed_mesh_unit(context.manifest).value,
-                lane=lane)
+                lane=lane, context=context)
             try:
                 yield runtime
             finally:

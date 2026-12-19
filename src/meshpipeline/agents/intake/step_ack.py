@@ -64,6 +64,7 @@ _ANALYSIS_SAYS = {
 #: the next step's own line follows the sentence: the sentence never says it too
 _STEP_SAID = re.compile(r"\bproceed\b|\bpress\b|\bplan\b|\bconfirm\w*|\bon the right\b|\bpanel\b|\bsay go\b", re.I)
 _DIGIT = re.compile(r"\d")
+_SHELL_SAID = re.compile(r"\bshells?\b|\bmid-?surface", re.I)
 
 
 # #
@@ -71,9 +72,11 @@ _DIGIT = re.compile(r"\d")
 # #
 
 def facts(step: str, *, words: str, route: str = "", flow: str = "", analysis: str = "",
-          analysis_label: str = "") -> dict[str, Any]:
+          analysis_label: str = "", the_file: Mapping | None = None) -> dict[str, Any]:
     """What the model is told: the step, their words, and the values taken (`taken`: route, flow, analysis - only
-    the ones that were taken), with the plain sentence that says exactly that. Pure."""
+    the ones that were taken), with the plain sentence that says exactly that. `the_file`: the part check's reading
+    of a file with no closed solid (application/surface_check.chat_fact, SURF-20) - an FEA mesh of it is a shell, and
+    why. Pure."""
     taken: dict[str, str] = {}
     if step == PURPOSE and route in _ROUTE_WORDS:
         taken["route"] = _ROUTE_WORDS[route]
@@ -82,7 +85,24 @@ def facts(step: str, *, words: str, route: str = "", flow: str = "", analysis: s
     if step in (PURPOSE, ANALYSIS) and analysis in _ANALYSIS_SAYS and taken.get("route", "FEA") == "FEA":
         taken["analysis"] = str(analysis_label or analysis).lower()
         taken["analysis_key"] = analysis
+    if step == PURPOSE and taken.get("route") == "FEA":
+        # CHAT-new7: a shell asked in the words is said back as a shell mesh (3 Dec: "FEA shell mesh, static" was
+        # answered "Okay, an FEA mesh" - the one word that decides the mesh left out); the table the stage reads it by
+        from meshpipeline.application import purpose_map as pm
+        if pm.mesh_as_of(str(words or "")).value == pm.MESH_SHELL:
+            taken["mesh"] = "shell"
+    file_said: dict[str, Any] = {}
+    if step == PURPOSE and taken.get("route") == "FEA" and isinstance(the_file, Mapping) and the_file.get(
+            "meshed_as") == "shell":
+        # SURF-20 (dev, 11 Dec, sample_hard_top.3dm: "FEA on this" answered "Okay, an FEA mesh" while the panel said
+        # "No closed solid - reading it as a surface"): the file decides the mesh is a shell - taken, with its reason
+        taken["mesh"] = "shell"
+        taken["why_shell"] = "the file holds surfaces only - no closed solid"
+        file_said = {k: the_file[k] for k in ("no_closed_solid", "what_that_means", "surface_reading")
+                     if the_file.get(k) is not None}
     out: dict[str, Any] = {"step": step, "their_words": str(words or ""), "taken": taken}
+    if file_said:
+        out["the_file"] = file_said
     out["plain_version_that_is_exactly_right"] = plain(out)
     return out
 
@@ -97,6 +117,14 @@ def analysis_facts(messages, submit_args: Mapping) -> dict[str, Any] | None:
     msgs = [m for m in messages or () if isinstance(m, Mapping)]
     users = [str(m.get("content") or "").strip() for m in msgs if m.get("role") == "user"]
     latest = users[-1] if users else ""
+    if latest and flow._GO_ANSWER.match(latest) and flow.analysis_defaulted(msgs) \
+            and flow.analysis_said(msgs) == flow.DEFAULT_ANALYSIS:
+        # NOTE-xx: a go at the open analysis question took the usual analysis - said as taken, with no other choice
+        label = pm.ANALYSIS_LABELS.get(flow.DEFAULT_ANALYSIS, "")
+        if label and label.lower() in str(submit_args.get("request_txt") or "").lower():
+            return {**facts(ANALYSIS, words=latest, analysis=flow.DEFAULT_ANALYSIS, analysis_label=label),
+                    "defaulted": True, "plain_version_that_is_exactly_right": defaulted_plain(label)}
+        return None
     buttons = flow._analysis_buttons() | flow._purpose_buttons() | {flow._stage_continue()}
     if not latest or latest in buttons or flow.asks_something(latest):
         return None
@@ -107,6 +135,11 @@ def analysis_facts(messages, submit_args: Mapping) -> dict[str, Any] | None:
     if not label or label.lower() not in str(submit_args.get("request_txt") or "").lower():
         return None
     return facts(ANALYSIS, words=latest, analysis=key, analysis_label=label)
+
+
+def defaulted_plain(label: str) -> str:
+    """NOTE-xx: the code's sentence when a go answered the analysis question: the analysis taken, and why."""
+    return f"No analysis picked, so I've taken {str(label).lower()}, the usual one."
 
 
 def _a(words: str) -> str:
@@ -126,7 +159,9 @@ def plain(f: Mapping) -> str:
     if route == "CFD":
         return "Okay, a CFD mesh" + (f" with the flow {t['flow']}" if t.get("flow") else "") + "."
     if route == "FEA":
-        return "Okay, an FEA mesh" + (f" for {_a(t['analysis'])} analysis" if t.get("analysis") else "") + "."
+        kind = "an FEA shell mesh" if t.get("mesh") == "shell" else "an FEA mesh"
+        why = f" - {t['why_shell']}" if t.get("why_shell") else ""
+        return f"Okay, {kind}" + (f" for {_a(t['analysis'])} analysis" if t.get("analysis") else "") + why + "."
     return "Okay, an electronics cooling case."
 
 
@@ -139,7 +174,7 @@ def _block_task() -> str:
             "right after your words (never mention the plan, the panel, Proceed or what comes next). In ONE short "
             "sentence, say back what you took from their answer - exactly the values in `taken`, in natural short "
             "words: the route (CFD, FEA or electronics cooling), the flow (through or around the part), the "
-            "analysis. Use those values as given, never your own reading of their words, and say nothing that is "
+            "analysis, the mesh (a shell) and why when `taken` gives a reason. Use those values as given, never your own reading of their words, and say nothing that is "
             "not in `taken`. No numbers. Never ask a question.\n")
 
 
@@ -147,9 +182,11 @@ def _block_examples() -> str:
     return ("Examples (the facts differ each time):\n"
             "They: 'CFD, external aero over this car' (route CFD, flow around the part) -> 'Okay, a CFD mesh with "
             "the flow around the part.'\n"
-            "They: 'it goes through it, it is a pipe' (flow through the part) -> 'Got it, the flow goes through the "
+            "They: 'it goes through it, it is a pipe' (flow through the part) -> 'Okay, the flow goes through the "
             "part.'\n"
-            "They: 'a modal one please' (analysis vibration (modal)) -> 'Sure, a vibration (modal) analysis.'\n"
+            "They: 'a modal one please' (analysis vibration (modal)) -> 'Right, a vibration (modal) analysis.'\n"
+            "They: 'FEA shell mesh for static stress' (route FEA, mesh shell, analysis static stress) -> 'Okay, an "
+            "FEA shell mesh for a static stress analysis.'\n"
             "They: 'stress analysis of this bracket' (route FEA, analysis static stress) -> 'All right, an FEA "
             "mesh for a static stress analysis.'\n")
 
@@ -165,7 +202,7 @@ STEP_ACK_PROMPT_BLOCKS: tuple = (
     ("voice", "the plan step's own voice (plan_reply)", _PLAN_BLOCKS["voice"]),
     ("task", "say back what the typed answer was taken as, in one short sentence; never the next step's line, a "
              "number or a question", _block_task),
-    ("examples", "four example exchanges in that voice", _block_examples),
+    ("examples", "five example exchanges in that voice", _block_examples),
     ("language", "the user's language; plain text; the sentence's own length cap", _block_language),
 )
 
@@ -196,6 +233,8 @@ def check(reply: str, f: Mapping) -> str:
         return "a rule id"
     if PR._BANNED.search(text):
         return "an exclamation, filler or emoji"
+    if PR._FILLER.search(text):
+        return "filler or an empty promise ('noted', 'got it', 'in mind')"
     if _STEP_SAID.search(text):
         return "says the next step's line"
     if _DIGIT.search(text):
@@ -208,6 +247,11 @@ def check(reply: str, f: Mapping) -> str:
         for other in ("CFD", "FEA"):
             if other != route and re.search(rf"\b{other}\b", text):
                 return f"another route said ({other})"
+    # CHAT-new7: a shell asked is said; a shell nobody asked for never is
+    if t.get("mesh") == "shell" and not _SHELL_SAID.search(text):
+        return "the shell mesh asked for not said"
+    if t.get("mesh") != "shell" and _SHELL_SAID.search(text):
+        return "a shell mesh said that was not asked for"
     flow = t.get("flow")
     if flow:
         other = next(v for v in _FLOW_WORDS.values() if v != flow)

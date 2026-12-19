@@ -73,6 +73,71 @@ def enqueue_part_words(**kwargs: Any) -> bool:
     return True
 
 
+EngineerTalkEnqueuer = Callable[..., Any]
+"""Starts one talk turn of the AI mesh engineer (application/engineer_chat.run_talk): enqueue_engineer_talk(
+session_id=..., owner_id=..., key=..., text=..., faces=..., source=...)."""
+
+_engineer_talk_enqueuer: EngineerTalkEnqueuer | None = None
+
+
+def set_engineer_talk_enqueuer(enqueuer: EngineerTalkEnqueuer | None) -> None:
+    global _engineer_talk_enqueuer
+    _engineer_talk_enqueuer = enqueuer
+
+
+def enqueue_engineer_talk(**kwargs: Any) -> bool:
+    """Hand one message to the engineer on the geometry worker (it looks at the part with tools: minutes, never on a
+    request). False when nothing is configured to run it: the chat then says it could not answer."""
+    if _engineer_talk_enqueuer is None:
+        logger.info("engineer talk not configured - skipping enqueue for session=%s", kwargs.get("session_id"))
+        return False
+    _engineer_talk_enqueuer(**kwargs)
+    return True
+
+
+EngineerPrereadEnqueuer = Callable[..., Any]
+"""Starts the engineer's reading of a checked part (application/engineer_part.preread): enqueue_engineer_preread(
+session_id=..., owner_id=..., source=..., sha=...)."""
+
+_engineer_preread_enqueuer: EngineerPrereadEnqueuer | None = None
+
+
+def set_engineer_preread_enqueuer(enqueuer: EngineerPrereadEnqueuer | None) -> None:
+    global _engineer_preread_enqueuer
+    _engineer_preread_enqueuer = enqueuer
+
+
+def enqueue_engineer_preread(**kwargs: Any) -> bool:
+    """Hand the checked part to the geometry worker for the engineer's first reading (a minute or two on a big part,
+    never on a request). False when nothing is configured to run it: the first talk turn reads the part itself."""
+    if _engineer_preread_enqueuer is None:
+        logger.info("engineer reading not configured - skipping enqueue for session=%s", kwargs.get("session_id"))
+        return False
+    _engineer_preread_enqueuer(**kwargs)
+    return True
+
+
+WallMeasureEnqueuer = Callable[..., Any]
+"""Starts the late FEA measurement of a checked part (geometry_check.measure_if_missing): enqueue_wall_measure(
+session_id=..., owner_id=...)."""
+
+_wall_measure_enqueuer: WallMeasureEnqueuer | None = None
+
+
+def set_wall_measure_enqueuer(enqueuer: WallMeasureEnqueuer | None) -> None:
+    global _wall_measure_enqueuer
+    _wall_measure_enqueuer = enqueuer
+
+
+def enqueue_wall_measure(**kwargs: Any) -> bool:
+    """Hand a part whose walls were never measured to the geometry worker (CAD work, never in a chat turn). False when
+    nothing is configured to run it: the panel then has no thinnest-wall row, and the run measures for itself."""
+    if _wall_measure_enqueuer is None:
+        return False
+    _wall_measure_enqueuer(**kwargs)
+    return True
+
+
 ShellCheckEnqueuer = Callable[..., Any]
 """Starts one shell check (SHSTAGE-2): enqueue_shell_check(session_id=..., owner_id=..., interpretation=...)."""
 

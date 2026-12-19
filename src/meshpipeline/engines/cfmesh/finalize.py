@@ -44,7 +44,9 @@ def census_quality(ws: Path, intake_patches: list) -> dict:
              and not is_ground(str(p.get("name")), "wall")]
     out: dict = {"layers_requested": target, "layers_stated": stated or None,
                  "layers_in_meshdict": in_dict}
-    per, why = census(ws / "constant" / "polyMesh", target, walls, planned_first_m=planned_first_of(ws))
+    from meshpipeline.engines.layer_census import plain_wall_cell_of
+    per, why = census(ws / "constant" / "polyMesh", target, walls, planned_first_m=planned_first_of(ws),
+                      wall_cell_m=plain_wall_cell_of(ws))
     if not per:
         out["layer_coverage_source"] = "unmeasured"
         out["layer_census_note"] = why or "no wall patch of the contract is in the mesh"
@@ -91,6 +93,10 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
     incomplete = delivery_problem(ws)
     if incomplete:
         return {"success": False, "stdout": "", "stderr": "", "output": incomplete}
+    # VER-mark8..30: the asks at each mark that are met on the built mesh (better cells, a look, layers there) - before
+    # the mesh is checked, so every step after reads the mesh as delivered
+    from meshpipeline.engines.mark_rework import rework as _mark_rework
+    _mark_rework(ws)
     # EACH STEP TIMED: the steps after the mesher are minutes a customer waits too (7.1 between the
     # mesher handing back and submit_mesh on a coronary tree, the CFD board, 21 Nov)
     import time as _time
@@ -153,6 +159,17 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
             q.update(census_quality(ws, intake_patches))
     except Exception:
         logger.exception("finalize: layer census failed (non-fatal)")
+    # CFDREQ-52: a wall-function ask is judged on the first cell, not the layer count
+    try:
+        from meshpipeline.engines.cfd_requirements import wall_function_cover
+        q.update(wall_function_cover(ws, q))
+    except Exception:
+        logger.exception("finalize: wall-function first-cell cover failed (non-fatal)")
+    # RUN-18: the plan's cell need (what the part needs, the limit it was built to, whether it was held under it)
+    from meshpipeline.engines.cell_need import read_need
+    _need_rec = read_need(ws)
+    if _need_rec:
+        q["cell_need"] = _need_rec
     _lap("layers")
     patch_entities, bbox = {}, (0.0,) * 6
     _review_tris: dict = {}   # per-patch triangles → precomputed reviewer camera views
@@ -178,6 +195,9 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
                 _solids.setdefault(_name, []).extend(_tris)
         except Exception:
             logger.exception("Executor: reading review geometry %s failed", _stl)
+    # CFDREQ-64: a patch cut for layers on picked faces is drawn as the wall it was folded back into
+    from meshpipeline.engines.cfd_layers_here import fold_review
+    _solids = fold_review(ws, _solids)
     if _solids:
         _review_tris = _solids
         try:

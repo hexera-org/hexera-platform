@@ -146,6 +146,131 @@ def reference_length_along_the_flow(body, stored_size_mm=None, proposed_mm=None)
     return body.model_copy(update={"reference_length_mm": along}), note
 
 
+def setup_said(body, proposal: dict | None) -> str:
+    """THE SET-UP THE USER'S OWN WORDS STATED (SETUP-1), as the declaration says it: the ground or
+    free air, the flow direction, a yaw angle - each only when the check took it from their words
+    (application/external_setup) and the form still holds it. '' when nothing came from their words,
+    or the flow is not around the part."""
+    if getattr(body, "flow", None) != "external" or not isinstance(proposal, dict):
+        return ""
+    parts = []
+    grounded = bool(getattr(body, "grounded", False))
+    if proposal.get("grounded_by") == "words" and grounded == bool(proposal.get("grounded")):
+        quote = str(proposal.get("grounded_said") or "").strip()
+        parts.append(("on the ground" if grounded else "in free air, with no ground")
+                     + (f" (\"{quote}\")" if quote else ""))
+    axis = getattr(body, "flow_axis", None)
+    if proposal.get("flow_axis_by") == "words" and axis and axis == proposal.get("flow_axis"):
+        quote = str(proposal.get("flow_axis_said") or "").strip()
+        parts.append(f"the flow along {axis}" + (f" (\"{quote}\")" if quote else ""))
+    out = ("The user's own words set this: " + "; ".join(parts) + ".") if parts else ""
+    yaw = proposal.get("yaw_deg")
+    if isinstance(yaw, (int, float)) and not isinstance(yaw, bool) and axis:
+        out = (out + " " if out else "") + (
+            f"The user asked for {float(yaw):g} degrees of yaw: the far field is laid along {axis} and wide enough "
+            "for it; the inflow angle itself is set in the solver.")
+    return out
+
+
+#: How the declaration says what the check told the user about the part (CHECK-1, CHECK-3); the brief reads it back
+#: for the plan card (application/intake_brief, `check_said_of`).
+CHECK_MARK = "The check told the user:"
+#: each line quoted whole, so the brief reads them back one by one whatever they say
+_CHECK_RE = re.compile(re.escape(CHECK_MARK) + r"((?: \"[^\"]+\")+)\.")
+
+
+def check_said(body, proposal: dict | None) -> str:
+    """WHAT THE CHECK TOLD THE USER THAT THE PLAN MUST CARRY (CHECK-1, CHECK-3): a doubt about what they called
+    the part (s10's "reducer" with two 96 mm ends) and what a fitting's flow region leaves out (s09's tee: its
+    sockets, no straight pipe) - so a doubt raised at the check never vanishes before the plan and the result.
+    '' when the check said neither, or the flow is not through the part. AIR-tmp4: a file read as the air round a part
+    (and kept so) carries that line for a flow around it."""
+    if not isinstance(proposal, dict):
+        return ""
+    got = proposal.get("air_region")
+    air: dict = got if isinstance(got, dict) else {}
+    if getattr(body, "flow", None) == "external" and air.get("line") and getattr(body, "air_region", None) is not False:
+        return f"{CHECK_MARK} \"{str(air['line']).strip().replace(chr(34), chr(39))}\"."
+    if getattr(body, "flow", None) != "internal":
+        return ""
+    lines = [str(proposal.get(k) or "").strip().replace('"', "'") for k in ("part_doubt", "fitting_note")]
+    return f"{CHECK_MARK} " + " ".join(f'"{x}"' for x in lines if x) + "." if any(lines) else ""
+
+
+def check_said_of(messages) -> list[str]:
+    """The lines the latest declaration carries from the check (`check_said`), in order, or []."""
+    for m in reversed(list(messages or [])):
+        if isinstance(m, dict) and _is_declaration(m):
+            found = _CHECK_RE.search(str(m.get("content") or ""))
+            return re.findall(r"\"([^\"]+)\"", found.group(1)) if found else []
+    return []
+
+
+def confirmed_check_said(session_id: str) -> list[str]:
+    """What the check told the user about the part and they went on with (`check_said`), as the stored confirmation
+    keeps it: its lines in order, read for the run's result ("Checked before meshing: ..."). [] when the check said
+    nothing, there is no confirmation, or it cannot be read."""
+    import json
+
+    if not session_id:
+        return []
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - a line on the result is never worth a run
+        return []
+    said = str((record or {}).get("check_said") or "") if isinstance(record, dict) else ""
+    found = _CHECK_RE.search(said)
+    return re.findall(r"\"([^\"]+)\"", found.group(1)) if found else []
+
+
+def confirmed_regions(session_id: str) -> list[str] | None:
+    """ENG-tmp1: the model's part names as the stored confirmation keeps them ([] for a model of one body), or None
+    when there is no confirmation to read (the engine pick then sets aside only what it knows it cannot locate)."""
+    import json
+
+    if not session_id:
+        return None
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - not known
+        return None
+    if not isinstance(record, dict):
+        return None
+    return [str(r) for r in record.get("regions") or [] if str(r).strip()]
+
+
+def confirmed_air_region(session_id: str) -> bool:
+    """AIR-tmp4: whether the run meshes the PART inside a file the check read as the air round it - the user's answer
+    on the stage (the confirmation's `air_region`), else the check's own reading. False when the check read no air
+    region, the user said the file is the part itself, or nothing can be read (the file is meshed as uploaded)."""
+    import json
+
+    if not session_id:
+        return False
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    store = get_object_store()
+    try:
+        record = json.loads(store.get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - no confirmation: the file as uploaded
+        return False
+    said = record.get("air_region") if isinstance(record, dict) else None
+    if said is not None:
+        return bool(said)
+    if isinstance(record, dict) and record.get("flow") not in (None, "external"):
+        return False
+    try:
+        scout = json.loads(store.get_bytes(object_key=check_object_key(session_id, "scout.json")))
+    except Exception:  # noqa: BLE001 - the file as uploaded
+        return False
+    air = ((scout or {}).get("facts") or {}).get("air_region") if isinstance(scout, dict) else None
+    return bool(isinstance(air, dict) and air.get("found"))
+
+
 def stored_lengths(stored_check: dict | None, scale_to_m: float) -> tuple[list[float] | None, tuple[float, ...]]:
     """The part's size and every reference length the check proposed, from the stored check (read
     under the scout's own scale), re-read in `scale_to_m` - what a confirmation is compared with.
@@ -321,6 +446,17 @@ FEA_CONNECTION_WORDS = {
 }
 
 
+#: PLAN-fea-17: the stage measured the parts and none touches another
+FEA_APART_WORDS = ("Parts connected: not joined - the parts do not touch each other, so each is a separate piece in "
+                   "the mesh. To make them one structure, add the part that holds them together in your CAD, or hold "
+                   "each piece with its own support in your solver.")
+#: how an assembly's parts are meshed, by what the stage settled (fea_mesh_as)
+ASSEMBLY_HOW = {"solid": "meshed together as solids",
+                "shell": "meshed together as one shell model (each part's mid-surface; a part with no plate in it "
+                         "kept solid)",
+                "mixed": "meshed together as shells and solids in one model"}
+
+
 def fea_confirmation_message(body) -> str:
     """The declaration of a part confirmed on the FEA stage: the part, meshed as a solid for
     structural analysis, how many bodies the file has, what the clean check found, its size and
@@ -334,9 +470,18 @@ def fea_confirmation_message(body) -> str:
     said_parts = str(getattr(body, "parts_summary", "") or "").strip().rstrip(".")
     connection = str(getattr(body, "fea_connection", "") or "").strip()
     if connection:
-        parts.append(f"An assembly of {said_parts}, meshed together as solids." if said_parts
-                     else "An assembly of several parts, meshed together as solids.")
-        parts.append(FEA_CONNECTION_WORDS.get(connection, FEA_CONNECTION_WORDS["bonded"]))
+        # SHSTAGE-5: said as settled at Proceed - a shell stage's assembly is never "meshed together as solids"
+        how = ASSEMBLY_HOW.get(str(getattr(body, "fea_mesh_as", "") or "").strip().lower(), ASSEMBLY_HOW["solid"])
+        mix = str(getattr(body, "fea_mix_summary", "") or "").strip().rstrip(".")
+        if mix:
+            # CHAT-llm11: the user's own mix of parts, said part by part (application/model_spec.mix_words)
+            how = f"meshed together in one model, each part as the user set it ({mix})"
+        parts.append(f"An assembly of {said_parts}, {how}." if said_parts else f"An assembly of several parts, {how}.")
+        if getattr(body, "parts_apart", False):
+            # PLAN-fea-17: measured - no part touches another, so whatever was asked nothing is joined
+            parts.append(FEA_APART_WORDS)
+        else:
+            parts.append(FEA_CONNECTION_WORDS.get(connection, FEA_CONNECTION_WORDS["bonded"]))
         # where they meet, counted as the stage counts them (application/fea_check.joints_words)
         joints_said = str(getattr(body, "joints_summary", "") or "").strip().rstrip(".")
         if joints_said:
@@ -437,6 +582,9 @@ def confirmation_message(body) -> str:
     leaks_said = str(getattr(body, "leaks_summary", "") or "").strip()
     if leaks_said and body.flow == "internal":
         parts.append(leaks_said)
+    told = str(getattr(body, "check_said", "") or "").strip()
+    if told and body.flow == "internal":
+        parts.append(told)
     if body.seed_point_mm and len(body.seed_point_mm) == 3:
         p = body.seed_point_mm
         parts.append(f"A point inside the flow: ({p[0]:.0f}, {p[1]:.0f}, {p[2]:.0f}) mm.")
@@ -561,6 +709,71 @@ def confirmed_up_axis(session_id: str) -> str:
         return ""
     up = str((record or {}).get("up_axis") or "").strip().lower() if isinstance(record, dict) else ""
     return up if up in UP_AXES else ""
+
+
+def confirmed_reference_length_typed(session_id: str) -> bool | None:
+    """LAD-cfd-913: True when the user TYPED the reference length on the stage (the stored confirmation's
+    `reference_length_typed`), so the far field is said in their length; None otherwise - a length left to the check,
+    or given in the chat, is then compared with the body's own by the engine (never called ours by this flag alone)."""
+    import json
+
+    if not session_id:
+        return None
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - unknown is "compare with the body", never a refusal
+        return None
+    return True if isinstance(record, dict) and record.get("reference_length_typed") is True else None
+
+
+#: WRAP-7 / INS-54: the holes the user marked "not an opening" on the stage reach the run, so a run that builds the
+#: fluid by the inside wrap closes the ones that open into it (the staging seals every opening not declared already)
+CLOSED_HOLES_RULE = "INS-54"
+
+
+def closed_holes_of(record) -> list[dict]:
+    """The holes the user confirmed as NOT an opening, with where the check measured each and its size, from a stored
+    confirmation: [{"name", "near_mm", "diameter_mm" | "width_mm"+"height_mm"}]; [] when none (or external flow)."""
+    if not isinstance(record, dict) or record.get("flow") != "internal":
+        return []
+    out: list[dict] = []
+    for o in record.get("openings") or []:
+        if not isinstance(o, dict) or o.get("role") != "not_an_opening":
+            continue
+        c = o.get("centroid_mm")
+        if not (isinstance(c, (list, tuple)) and len(c) == 3):
+            continue
+        try:
+            near = [round(float(v), 3) + 0.0 for v in c]
+        except (TypeError, ValueError):
+            continue
+        h: dict = {"name": str(o.get("name") or f"hole_{len(out) + 1}"), "near_mm": near}
+        w, ht, d = _num_or_none(o.get("width_mm")), _num_or_none(o.get("height_mm")), _num_or_none(o.get("diameter_mm"))
+        if w and ht:
+            h.update(width_mm=w, height_mm=ht)
+        elif d:
+            h["diameter_mm"] = d
+        else:
+            continue
+        out.append(h)
+    return out
+
+
+def confirmed_closed_holes(session_id: str) -> list[dict]:
+    """The holes the user marked not an opening on the stage (closed_holes_of), [] when none or unreadable."""
+    import json
+
+    if not session_id:
+        return []
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.contracts.object_storage import get_object_store
+    try:
+        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
+    except Exception:  # noqa: BLE001 - unknown: none closed, as before
+        return []
+    return closed_holes_of(record)
 
 
 def leak_closing_of(record) -> dict | None:
@@ -764,12 +977,91 @@ NO_INSIDE_QUESTION = "This part has no openings or inside for fluid. Did you mea
 ONE_MOUTH_QUESTION = ("The space inside this part has only one opening, so the fluid has no way through it. "
                       "Did you mean flow around it?")
 
+#: FLOW-said (docs/RULES.md): A FLOW THE USER STATED IS NEVER SILENTLY REPLACED. The stage opens on a preview of the part
+#: before it is measured, drawn as a body in a flow ("around the part", no openings) because nothing is measured yet;
+#: pressed then, Proceed declared flow around it although the user had typed "the flow inside this pipe elbow" and the
+#: chat had said "with the flow through the part" (dev, 10 Dec, case 6: an outside-flow mesh, nothing said). The
+#: preview's "around" is nobody's answer: while the part is still measured, a stated inside flow holds Proceed with one
+#: plain line; once measured, the check's proposal follows the words (FLOW-1) and a flip the user makes is theirs.
+#: VER-hold: Proceed on the stage's unmeasured preview is held this long from the preview's writing (the stage's
+#: own wait, ui/js/viewer/geometry_stage.HOLD_MS); past it the user was told what is not known yet and goes on
+PREVIEW_HOLD_S = 60.0
+#: CHAT-N8 (dev, 12 Dec, the first case after a deploy, exercise_jion for FEA): "Could not confirm: Still measuring
+#: your part - a few seconds. Proceed again when its openings show." - on an FEA part, which has no openings, and for
+#: about 4 minutes, not a few seconds. The words name what is still measured ON THIS ROUTE and how long Proceed can be
+#: held at most; the hold is counted from when the preview was first stored (`preview_at`), never from the check's
+#: latest write (a naming landed on the preview, the size choice stored on it: each rewrite restarted the minute)
+RULE_HOLD_WORDS = "CHAT-N8"
+STILL_MEASURING = ("Still measuring your part: its openings and the clean check are not in yet. It goes on by itself "
+                   "in {s} s at most, with or without them.")
+STILL_MEASURING_FEA = ("Still measuring your part: its walls and the clean check are not in yet. It goes on by itself "
+                       "in {s} s at most, with or without them.")
+
+
+def preview_hold(stored_check: dict | None, now: float, *, fea: bool = False) -> str:
+    """VER-hold: the line that holds Proceed while the stored check is still the stage's quick preview - its
+    "solid body, flow around it, no openings" are defaults, nobody's answer (case 6, 10 Dec) - for PREVIEW_HOLD_S
+    from when the preview was first stored; "" once the full reading landed, the preview was left standing ("kept":
+    nothing more is coming), or the wait is over. `fea`: an FEA part's words (its walls, no openings)."""
+    check = stored_check if isinstance(stored_check, dict) else {}
+    facts = check.get("facts") if isinstance(check.get("facts"), dict) else {}
+    if facts.get("preview") is not True or check.get("preview") == "kept":
+        return ""
+    try:
+        since = float(check.get("preview_at") or check.get("written_at") or 0.0)
+    except (TypeError, ValueError):
+        since = 0.0
+    left = PREVIEW_HOLD_S - (now - since)
+    if not since or left <= 0:
+        return ""
+    import math
+    return (STILL_MEASURING_FEA if fea else STILL_MEASURING).format(s=max(1, math.ceil(left)))
+
+
+FLOW_SAID_RULE = "FLOW-said"
+SAID_INSIDE_STILL_MEASURING = ("You said the fluid flows inside the part, and its open ends are still being found. "
+                               "It goes on by itself once they show - say \"around the part\" if you meant the "
+                               "flow outside it.")
+SAID_INSIDE_NO_ENDS = ("You said the fluid flows inside the part, but its open ends were not found. Tell me where "
+                       "the fluid goes in and out, or say \"around the part\" to mesh the flow outside it instead.")
+
+
+def _user_words(messages) -> str:
+    return " ".join(str((m or {}).get("content") or "") for m in messages or ()
+                    if isinstance(m, dict) and m.get("role") == "user")
+
+
+def said_flow_held(flow: str | None, openings, stored_check: dict | None, messages) -> str:
+    """FLOW-said: the one plain line that holds Proceed when the form would replace a flow the user stated in words,
+    else "". Held: flow "around" while the part is still being measured (the preview's default, not an answer), and
+    flow "through" with fewer than two open ends on a part with a way through it (the ends cannot be guessed)."""
+    from meshpipeline.application.flow_kind import INTERNAL, words_reading
+    said = words_reading(_user_words(messages))
+    if said.tier != "said" or said.kind != INTERNAL:
+        return ""
+    check = stored_check if isinstance(stored_check, dict) else {}
+    facts = check.get("facts") if isinstance(check.get("facts"), dict) else {}
+    # still measured: the preview is up and the full reading has not landed (a reading that failed leaves the
+    # preview "kept": nothing more is coming, so nothing is waited for)
+    measuring = facts.get("preview") is True and check.get("preview") != "kept"
+    if flow == "external":
+        return SAID_INSIDE_STILL_MEASURING if measuring else ""
+    if flow == "internal" and not measuring:
+        def role(o) -> str:
+            return str((o.get("role") if isinstance(o, dict) else getattr(o, "role", "")) or "")
+        ports = [o for o in openings or () if role(o) in ("inlet", "outlet")]
+        inside = facts.get("inside") if isinstance(facts.get("inside"), dict) else {}
+        if len(ports) < 2 and inside.get("has_inside"):
+            return SAID_INSIDE_NO_ENDS
+    return ""
+
 
 #: INS-7: an internal-flow part with no way through whose surface is open or in loose pieces is
-#: told it needs CAD repair, never offered flow around it (a broken surface is no part to flow
+#: told what is open and the way on (a closed version), never offered flow around it (a broken surface is no part to flow
 #: round either). The repair stage closes it; this stage only says what it found.
 CAD_REPAIR_MESSAGE = ("This part's surface is not closed in one piece ({what}), so the space the fluid "
-                      "fills cannot be found. It needs CAD repair first.")
+                      "fills cannot be found. To go on, upload a version with those gaps closed and the "
+                      "pieces joined: it is checked again as soon as it arrives.")
 
 
 def needs_cad_repair(surface: dict | None) -> str:

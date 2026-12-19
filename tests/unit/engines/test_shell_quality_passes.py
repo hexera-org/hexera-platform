@@ -10,10 +10,16 @@ import pytest
 from tests.unit.engines.test_shell_requirements import criteria
 
 from meshpipeline.engines import shell_quality as SQ
+from meshpipeline.engines import shell_requirements as SR
 from meshpipeline.engines import shell_run
 from meshpipeline.engines.gmsh import shell_adapter as sa
 from meshpipeline.engines.gmsh import shell_quality_passes as QP
 from meshpipeline.engines.shell_mesh import ShellMesh
+
+
+def _guard(m: ShellMesh) -> float:
+    """The worst of the passes' own guard (shell_quality.CORNER_GUARD) on mesh m."""
+    return SQ.guard_figures(m)["corner_sine_ratio"]["worst"]
 
 
 def _grid(n: int = 4, h: float = 10.0, push: tuple[float, float] = (0.0, 0.0)) -> ShellMesh:
@@ -59,11 +65,11 @@ def test_the_rule_is_cited_by_its_id():
 
 def test_a_jacobian_past_our_target_is_improved_by_moving_free_nodes_only():
     mesh = _grid(push=(4.0, 3.0))
-    before = SQ.measure(mesh)["figures"]["jacobian_ratio"]["worst"]
+    before = _guard(mesh)
     assert before < 0.6
     got, applied, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
     assert rec is not None and rec["kept"] >= 1
-    after = SQ.measure(got)["figures"]["jacobian_ratio"]["worst"]
+    after = _guard(got)
     assert after > before
     # every node on the plate's edge stays on it, its corners where they stood; the elements are the same elements
     edge_x = np.flatnonzero(mesh.xyz[:, 0] % 40 == 0)
@@ -75,10 +81,18 @@ def test_a_jacobian_past_our_target_is_improved_by_moving_free_nodes_only():
     assert np.array_equal(got.quads, mesh.quads) and len(got.trias) == 0
     assert np.allclose(got.xyz[:, 2], 0.0)
     # the record and the one line say it, and the plan carries the mesh's own figures
-    line = next(x for x in rec["lines"] if x["id"] == "jacobian_ratio")
-    assert line["improved"] and line["before"] == pytest.approx(before) and line["after"] == pytest.approx(after)
+    # (VER-new1: the passes steer by their guard, the corner sine ratio; the line is told by the one Jacobian the
+    # verdict reports, before and after)
+    told_before = SQ.measure(mesh)["figures"]["jacobian"]["worst"]
+    told_after = SQ.measure(got)["figures"]["jacobian"]["worst"]
+    assert told_after > told_before
+    line = next(x for x in rec["lines"] if x["id"] == "jacobian")
+    assert line["improved"] and line["before"] == pytest.approx(told_before)
+    assert line["after"] == pytest.approx(told_after)
     assert rec["words"].startswith("Improved ") and "the worst element shape (Jacobian) from " in rec["words"]
-    assert applied["quality"]["figures"]["jacobian_ratio"]["worst"] == pytest.approx(after)
+    assert f"from {told_before:.3g}" in rec["words"] or f"from {told_before:.4g}" in rec["words"]
+    assert applied["quality"]["figures"]["jacobian"]["worst"] == pytest.approx(told_after)
+    assert "corner_sine_ratio" not in applied["quality"]["figures"]
     assert SQ.measure(got)["valid"]
 
 
@@ -170,7 +184,7 @@ def test_the_users_lines_are_the_lines_while_they_set_any():
     lines = QP.lines_in_force(applied, req)
     assert {ln["kind"] for ln in lines} == {"user", "solver"}
     jac = next(r for r in applied["requirements"]["rows"] if r["field"] == "limit:jacobian")
-    assert jac["met"] is False
+    assert SR.missed(jac) and jac["met"] is None          # NOTE-14 (amended): an aim, short of it
     got, applied2, rec = QP.run(mesh, applied, req, deadline=None)
     assert rec is not None and rec["kept"] >= 1
     jac2 = next(r for r in applied2["requirements"]["rows"] if r["field"] == "limit:jacobian")
@@ -219,8 +233,25 @@ def test_passes_go_on_past_six_while_each_is_kept(monkeypatch):
     monkeypatch.setattr(QP._Sweep, "sweep", sweep)
     monkeypatch.setattr(QP, "kept", lambda old, new, lines: True)
     monkeypatch.setattr(QP, "GAIN_SHARE", None)      # (the stop on small gains is its own test below)
+    monkeypatch.setattr(QP, "SAME_RUN", None)        # (and the stop on no change shown, SHMESH-100b)
     _got, _a, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
     assert rec["kept"] == 9 and rec["tried"] == 10 and rec["stopped"] == "nothing more to improve"
+
+
+def test_passes_stop_after_two_that_change_nothing_shown(monkeypatch):
+    # (SHMESH-100b: each pass moves a node by a millionth and is kept - no worst figure changes to a tenth)
+    mesh = _grid(push=(4.0, 3.0))
+
+    def sweep(self, past_cols, deadline, clock):
+        self.X[6, 0] += 1e-6
+        self.moved += 1
+        return True
+
+    monkeypatch.setattr(QP._Sweep, "sweep", sweep)
+    monkeypatch.setattr(QP, "kept", lambda old, new, lines: True)
+    monkeypatch.setattr(QP, "GAIN_SHARE", None)
+    _got, _a, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
+    assert rec["tried"] == QP.SAME_RUN and rec["stopped"] == f"no change in {QP.SAME_RUN} passes"
 
 
 def test_passes_stop_once_they_no_longer_help(monkeypatch):
@@ -237,6 +268,7 @@ def test_passes_stop_once_they_no_longer_help(monkeypatch):
     monkeypatch.setattr(QP._Sweep, "sweep", sweep)
     monkeypatch.setattr(QP, "kept", lambda old, new, lines: True)
     monkeypatch.setattr(QP, "_pass_helps", lambda first, prev, now, lines: calls["n"] < 3)
+    monkeypatch.setattr(QP, "SAME_RUN", None)        # (SHMESH-100b's stop is its own test above)
     _got, _a, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
     assert rec["tried"] == 2 + QP.GAIN_RUN and rec["kept"] == rec["tried"]
     assert rec["stopped"].startswith(f"gains under {QP.GAIN_SHARE:.0%}") and rec["gain_stop"] == rec["tried"]
@@ -412,6 +444,20 @@ def test_the_line_shows_as_many_digits_as_the_change_needs():
                               "pass (2 s of the time left).")
 
 
+def test_a_worst_value_that_got_worse_is_never_called_improved():
+    """The worst skew went 21.4 -> 26.3 while fewer elements sat past the line: only the count is told as improved."""
+    skew = {"kind": "ours", "id": "skew", "deg": True, "improved": True, "worst_better": False, "name": "worst skew",
+            "before": 21.4, "after": 26.3, "n_before": 40, "n_after": 12}
+    angle = {"kind": "ours", "id": "min_angle_quad", "deg": True, "improved": True, "worst_better": True,
+             "name": "smallest quad corner angle", "before": 30.8, "after": 32.3, "n_before": 5, "n_after": 5}
+    words = QP._words({"kept": 2, "seconds": 9.0, "lines": [skew, angle]})
+    assert "21.4 to 26.3" not in words
+    assert words == ("Improved the elements past the worst skew line from 40 to 12; the smallest quad corner angle "
+                     "from 30.8 to 32.3 degrees in 2 extra passes (9 s of the time left).")
+    skew_same = dict(skew, n_after=40)
+    assert "skew" not in QP._words({"kept": 2, "seconds": 9.0, "lines": [skew_same, angle]})
+
+
 def _two_bad(n: int = 8, h: float = 10.0) -> tuple[ShellMesh, int, int]:
     """An n x n plate with two nodes pushed: `good` (the worse) and `bad` (a smaller push, far from it)."""
     m = _grid(n, h)
@@ -435,12 +481,12 @@ def test_one_bad_patch_is_set_aside_and_the_good_patches_of_its_pass_kept(monkey
         return st
 
     monkeypatch.setattr(QP, "_measure", measure)
-    before = SQ.measure(mesh)["figures"]["jacobian_ratio"]["worst"]
+    before = _guard(mesh)
     got, _a, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
     assert rec["kept"] >= 1 and rec["set_aside"] >= 1
     assert np.array_equal(got.xyz[bad], xyz0[bad])
     assert not np.array_equal(got.xyz[good], xyz0[good])
-    assert SQ.measure(got)["figures"]["jacobian_ratio"]["worst"] > before
+    assert _guard(got) > before
     assert np.array_equal(got.quads, mesh.quads) and SQ.measure(got)["valid"]
 
 
@@ -537,10 +583,10 @@ def test_a_node_no_usual_step_helps_is_tried_at_finer_steps(monkeypatch):
     monkeypatch.setattr(QP, "STEPS", (5.0,))           # (every usual step folds an element round it)
     monkeypatch.setattr(QP, "PASS_MAX", 20)
     mesh = _edge_pushed()
-    before = SQ.measure(mesh)["figures"]["jacobian_ratio"]["worst"]
+    before = _guard(mesh)
     got, _applied2, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
     assert rec is not None and rec["kept"] >= 1
-    assert SQ.measure(got)["figures"]["jacobian_ratio"]["worst"] > before
+    assert _guard(got) > before
     held = np.flatnonzero(mesh.held)
     assert np.array_equal(got.xyz[held], mesh.xyz[held])
     assert np.array_equal(got.xyz[[0, 4, 20, 24]], mesh.xyz[[0, 4, 20, 24]])
@@ -552,10 +598,10 @@ def test_two_neighbouring_nodes_move_together_where_no_single_node_can(monkeypat
     monkeypatch.setattr(QP, "FINE_STEPS", (5.0,), raising=False)
     monkeypatch.setattr(QP, "PASS_MAX", 20)
     mesh = _edge_pushed()
-    before = SQ.measure(mesh)["figures"]["jacobian_ratio"]["worst"]
+    before = _guard(mesh)
     got, _applied2, rec = QP.run(mesh, _applied(mesh), None, deadline=None)
     assert rec is not None and rec["kept"] >= 1 and rec["paired"] >= 1
-    assert SQ.measure(got)["figures"]["jacobian_ratio"]["worst"] > before
+    assert _guard(got) > before
     held = np.flatnonzero(mesh.held)
     assert np.array_equal(got.xyz[held], mesh.xyz[held])
     assert np.array_equal(got.xyz[[0, 4, 20, 24]], mesh.xyz[[0, 4, 20, 24]])

@@ -12,6 +12,14 @@ import meshpipeline.pipeline.executor as ex
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.errors import SystemFailure  # noqa: E402
 
+
+@pytest.fixture(autouse=True)
+def _job_limit_at_the_standard_machine(monkeypatch):
+    # RUN-18: these scenarios are written for one job's limit at the standard machine's 8 M - the size built without
+    # asking is set to it, so they test a plan held at the job limit, whatever that limit is
+    import meshpipeline.settings.policy as _p
+    monkeypatch.setattr(_p, "CELL_BUILD_WITHOUT_ASKING", _p.CELL_HARD_LIMIT)
+
 MANIFEST = {
     "schema_version": 1,
     "geometry": {"domain_box": [[0, 0, 0], [1, 1, 1]]},
@@ -247,14 +255,16 @@ async def test_a_mesh_that_is_not_the_part_is_not_kept(quiet, monkeypatch, tmp_p
     assert out["executor_success"] is False and not out.get("sound_attempts")
 
 
-async def test_a_refused_mesh_a_later_gate_also_refuses_is_not_kept(quiet, monkeypatch, tmp_path):
+async def test_a_refused_mesh_a_later_gate_also_refuses_is_kept_with_both_said(quiet, monkeypatch, tmp_path):
+    # NODE-1: neither check is a validity rail, so the valid mesh is kept, its first refusal said with it
     _arm(monkeypatch, tmp_path)
     _with_gates(monkeypatch, (
         _refusing("port_areas", "patch_not_captured",
                   misses=[{"name": "outlet", "delivered_m2": 2e-3, "expected_m2": 1e-3}]),
         _refusing("boundary_types", "boundary_type")))
     out = await ex.node_executor(_state(tmp_path))
-    assert not out.get("sound_attempts")
+    (row,) = out["sound_attempts"]
+    assert row["refused"] == "port_areas"
     # the port facts are still left for the next plan
     rec = json.loads((tmp_path / "gate_facts.json").read_text())
     assert rec["gate"] == "port_areas" and rec["facts"]["misses"][0]["name"] == "outlet"
@@ -290,3 +300,41 @@ async def test_a_trial_solve_that_did_not_converge_on_a_valid_mesh_is_kept(quiet
     (row,) = out["sound_attempts"]
     assert row["refused"] == "solvability"
     assert "400 iterations" in row["requirement_caveats"][-1]["words"]
+
+
+# THE REFUSED CHECK, ONCE (dev-areen windsor, 3 Dec: one refusal of nine checks read "2 of 10 checks failed")
+
+def _checks(made):
+    return [c for p in made for c in p.calls if c["method"] == "acheck"]
+
+
+async def test_a_refused_check_is_published_once(quiet, monkeypatch, tmp_path, _execution_publisher):
+    from meshpipeline.engines.gates import GateSpec
+    _arm(monkeypatch, tmp_path)
+    _with_gates(monkeypatch, (GateSpec(key="first", check=lambda ctx: (True, "")),
+                              _refusing("quality_floor", "mesh_quality", fatal=["negative volume cells"])))
+    await ex.node_executor(_state(tmp_path))
+    checks = _checks(_execution_publisher)
+    assert [c["ok"] for c in checks] == [True, False], checks
+    assert "detail" not in checks[-1], "a refusal that is not delivered carries no delivery words"
+
+
+async def test_a_refusal_kept_deliverable_says_what_it_measured(quiet, monkeypatch, tmp_path, _execution_publisher):
+    _arm(monkeypatch, tmp_path)
+    _with_gates(monkeypatch, (_refusing(
+        "port_areas", "patch_not_captured",
+        misses=[{"name": "outlet", "delivered_m2": 2e-3, "expected_m2": 1e-3}]),))
+    out = await ex.node_executor(_state(tmp_path))
+    (failed,) = [c for c in _checks(_execution_publisher) if not c["ok"]]
+    (concern,) = out["sound_attempts"][0]["requirement_caveats"]
+    assert failed["detail"] == concern["words"] and "'outlet'" in failed["detail"]
+
+
+async def test_a_flow_mesh_past_the_solver_hard_bar_is_not_kept(quiet, monkeypatch, tmp_path):
+    # LAD-cfd-11 / NODE-1: solver-unsafe is not valid for flow - the refused mesh is not kept to be delivered
+    _arm(monkeypatch, tmp_path)
+    _with_quality(tmp_path, {"max_non_ortho": 86.56})
+    _with_gates(monkeypatch, (_refusing("quality_floor", "mesh_quality", checks=[
+        {"key": "max_non_ortho", "measured": 86.56, "op": "<=", "threshold": 85.0}]),))
+    out = await ex.node_executor(_state(tmp_path))
+    assert out["executor_success"] is False and not out.get("sound_attempts")

@@ -28,8 +28,16 @@ router = APIRouter()
 # second copy of the wording. It states only what is true the instant an upload lands: bytes
 # arrived. It does not name a format, claim the file was opened, or suggest an engine, because at
 # this point nothing has parsed the geometry and the engine is the user's choice.
+#
+# RENDER FIRST (Areen, 10 Dec): the part is drawn the moment it lands and nothing is asked - the user types what
+# they want and clicks faces or bodies on the part, in any order. The greeting asks no question: it says what
+# they can do.
 UPLOAD_ACKNOWLEDGEMENT = (
-    "Geometry received. What are you meshing this for?"
+    "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them."
+)
+#: the greetings sessions opened before render-first still carry (read back as the same step)
+EARLIER_UPLOAD_ACKNOWLEDGEMENTS = (
+    "Geometry received. What are you meshing this for?",
 )
 
 _JOBS_DIR = Path(rtcfg.JOBS_DIR)
@@ -58,6 +66,24 @@ def sanitised_upload_name(filename: str) -> tuple[str, str]:
     safe_stem = _re.sub(r"[^A-Za-z0-9_\-.]", "_", Path(raw).stem)[:64]
     cleaned = safe_stem + Path(raw).suffix.lower()
     return cleaned, Path(cleaned).suffix.lower()
+
+
+def name_gate(filename: str, suffix: str) -> None:
+    """What the name alone refuses: a suffix no format here has (a native CAD part is told which export to upload
+    instead). A file with NO extension goes on to the content check, which names it by its bytes - a STEP saved as
+    "bracket" is a STEP - or refuses it in the same words (live grid, 18 Dec: every route refused fea_bracket_noext,
+    a STEP, before reading a byte)."""
+    if suffix in ACCEPTED_SUFFIXES:
+        return
+    said = refusal_suffix(filename)
+    if said:
+        raise HTTPException(status_code=422, detail=unsupported_message(said))
+
+
+def named_as_read(filename: str, asked: str, found: str) -> str:
+    """The name an upload is recorded under once its bytes named its format: the file's own name, with the format's
+    suffix put on when its name had none of ours."""
+    return filename if asked in ACCEPTED_SUFFIXES or not found else f"{Path(filename).stem}{found}"
 
 
 def checked_upload(dest: Path, suffix: str) -> tuple[Path, str]:
@@ -191,7 +217,7 @@ class StepFileOut(BaseModel):
         "POST /api/v1/upload/direct, PUT the bytes to the `upload_url` it returns, then POST its "
         "`finalize_url` - which answers exactly what this route answers."))
 async def upload_step_file(
-    file:     UploadFile = File(..., description="Geometry file. CAD: .step/.stp, .iges/.igs, .brep. Electronics thermal models: .ecxml (JEDEC JEP181 ECXML; also an Icepak _ec.xml), read as one named solid per part plus the air around them, its materials, powers, fans and vents kept beside the geometry. Surface or volume meshes: .stl, .obj, .ply, .off, .3mf, .glb, .gltf (single file), .vtk, .vtp, .vtu, .msh (Gmsh or Fluent), .bdf/.nas, .inp, .mesh, .su2, .3dm (Rhino meshes), .dae (COLLADA). The contents decide the format, not the name. A volume mesh is read as its boundary surface; named groups become named regions. Every file becomes a canonical CAD solid or STL surface before an engine sees it. GET /api/v1/client-config lists the formats."),
+    file:     UploadFile = File(..., description="Geometry file. CAD: .step/.stp, .iges/.igs, .brep. Electronics thermal models: .ecxml (JEDEC JEP181 ECXML; also an Icepak _ec.xml), read as one named solid per part plus the air around them, its materials, powers, fans and vents kept beside the geometry. Surface or volume meshes: .stl, .obj, .ply, .off, .3mf, .glb, .gltf (single file), .vtk, .vtp, .vtu, .msh (Gmsh or Fluent), .bdf/.nas, .inp, .mesh, .su2, .3dm (Rhino, read as CAD), .dae (COLLADA). The contents decide the format, not the name. A volume mesh is read as its boundary surface; named groups become named regions. Every file becomes a canonical CAD solid or STL surface before an engine sees it. GET /api/v1/client-config lists the formats."),
     owner_id: str        = Depends(owner_dep),
     plan:     str        = Depends(plan_dep),
     organization_id: str = Depends(org_dep),
@@ -203,8 +229,7 @@ async def upload_step_file(
             "its CAD product or else its file name; the session meshes that one file.")),
 ):
     filename, suffix = sanitised_upload_name(file.filename or "")
-    if suffix not in ACCEPTED_SUFFIXES:
-        raise HTTPException(status_code=422, detail=unsupported_message(refusal_suffix(filename)))
+    name_gate(filename, suffix)
 
     try:
         from meshpipeline.application.job_service import JobService
@@ -255,7 +280,9 @@ async def upload_step_file(
 
     # off the event loop: the check reads the file, and a large one must not stall other requests
     import asyncio as _asyncio
+    asked = suffix
     dest, suffix = await _asyncio.to_thread(checked_upload, dest, suffix)
+    filename = named_as_read(filename, asked, suffix)
 
     step_filename = filename
     unit_stated = True
@@ -273,7 +300,7 @@ async def upload_step_file(
     from meshpipeline.contracts.object_storage import get_object_store
     from meshpipeline.persistence.session import get_db
 
-    digest, counted = sha256_of(dest)
+    digest, counted = await _asyncio.to_thread(sha256_of, dest)
     source_id = _uuid.uuid4()
     object_key = source_object_key(source_id)
 
@@ -316,7 +343,8 @@ async def upload_step_file(
                             detail="Storage is unavailable - the upload was not saved.") from exc
 
     try:
-        get_object_store().upload_file(local_path=dest, object_key=object_key)
+        # (off the event loop, as every slow step here: one upload must not stall every other request)
+        await _asyncio.to_thread(lambda: get_object_store().upload_file(local_path=dest, object_key=object_key))
     except Exception as exc:
         dest.unlink(missing_ok=True)
         logger.error("upload_step_file: object upload failed - session_id=%s: %s", session_id, exc)
@@ -357,7 +385,7 @@ async def upload_step_file(
             interpretation_id = None
             # an assembly joined from files none of which states a unit carries the joiner's mm label
             # only: not evidence, so the unit is confirmed as a lone BREP's is
-            evidence = _declared_unit_evidence(dest) if unit_stated else None
+            evidence = await _asyncio.to_thread(_declared_unit_evidence, dest) if unit_stated else None
             if evidence is not None and evidence.resolved and evidence.unit is not None:
                 from meshpipeline.contracts.geometry_units import ResolutionBasis
                 from meshpipeline.persistence.repositories.geometry_interpretation_repository import (  # noqa: E501
@@ -413,8 +441,8 @@ async def upload_step_file(
     # THE GEOMETRY CHECK: scouted on the worker from the moment the bytes are safe, so the
     # labelled picture is ready by the time the user has answered the first question. Never in
     # the upload's own failure path - a check that cannot start is a note, not a lost upload.
-    _enqueue_geometry_check(str(session_id), owner_id, source_payload=_source_payload,
-                            interpretation_payload=_interpretation_payload)
+    await _asyncio.to_thread(_enqueue_geometry_check, str(session_id), owner_id, source_payload=_source_payload,
+                             interpretation_payload=_interpretation_payload)
 
     # An upload is an upload. Nothing has been parsed, measured or checked at this point, so the
     # acknowledgement is a fixed server-owned sentence rather than a model turn: with no request

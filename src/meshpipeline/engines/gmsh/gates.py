@@ -104,8 +104,8 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     # AN FEA PLAN'S MESH (engines/fea_*.py): the solid's own rule is judged - at least
     # FEA_WALL_FLOOR elements through every wall (PLAN-fea-3), measured on the mesh - not a flow
     # cross-section's count across the narrowest box side
-    fea = q.get("fea") or {}
-    if fea.get("plan"):
+    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
+    if is_fea_mesh(q):   # NODE-4: every FEA mesh, whichever route built it
         # A VALID MESH IS THE ONLY BLOCKER (Areen, 21 Oct): the elements through each wall are a note
         # on the delivery (engines/fea_results, the VER-2 rows), never a failure
         return True, ""
@@ -162,6 +162,12 @@ def _gate_gmsh_region_contract(ctx: GateCtx) -> tuple[bool, str]:
     manifest = ctx.manifest_or_load()
     if not (manifest and ctx.intake_patches):
         return True, ""
+    from meshpipeline.engines.fea_engineer import is_engineer_workspace
+    if is_engineer_workspace(ctx.workspace):
+        # OPUS'S MESH (19 Dec, every mesh goes through Opus): the user's named groups are held to its build inside its
+        # own loop (engines/fea_engineer.named_misses) and a name it could not place is said in its report - one missing
+        # group never throws the delivered mesh away (local fix, never fatal)
+        return True, ""
     # EVERY approved group is held to the deck, a `free` one included: a surface group the user
     # named must exist whatever its role. What is let through is only an UNDECLARED free group -
     # the leftover surfaces gmsh gathers into its default group - which no one approved or named.
@@ -205,7 +211,7 @@ GMSH_GATES: tuple[GateSpec, ...] = (
     # A NOTE ON A SOUND MESH, NOT A FAILURE (engines/resolution_policy, LAD-cfd-1/3)
     GateSpec(key="resolution_floor", check=_gate_resolution_floor, blocking=False, section="MESH",
              proves="The narrowest dimension of the part is resolved in enough cells to carry the flow",
-             cause=FailureCause.UNDER_RESOLVED),
+             cause=FailureCause.UNDER_RESOLVED, flow_only=True),
     GateSpec(key="patch_contract", check=_gate_gmsh_region_contract, section="GROUPS",
              proves="Every named group you asked for exists in the deck",
              cause=FailureCause.CONTRACT_MISMATCH),
@@ -214,7 +220,7 @@ GMSH_GATES: tuple[GateSpec, ...] = (
     # region, is refused here though every other gate passes
     GateSpec(key="port_areas", check=gate_port_areas, section="GROUPS",
              proves="Every inlet and outlet is the opening you declared, at its size",
-             cause=FailureCause.PATCH_NOT_CAPTURED),
+             cause=FailureCause.PATCH_NOT_CAPTURED, flow_only=True),
     # SHARED with every flow engine (engines/cad_fidelity.py), and LAST: a sound, correctly named mesh
     # is held to the CAD it was built from - its boundary on the surface, none of the surface
     # missing, the fluid volume the CAD's. The numbers are recorded either way; only a mesh that is

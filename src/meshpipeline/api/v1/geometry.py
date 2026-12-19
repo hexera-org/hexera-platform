@@ -94,6 +94,18 @@ class ConfirmIn(BaseModel):
     reference_length_typed: bool = False
     extents: dict[str, float] | None = None
     grounded: bool = False
+    #: AIR-tmp4: the user's answer to "This file looks like the air around a part, not the part itself: is that
+    #: right?" - True keeps the check's reading (the part inside is meshed), False meshes the file as uploaded; left
+    #: out, the check's reading stands (application/geometry_confirmation.confirmed_air_region).
+    air_region: bool | None = None
+    #: SET BY THE SERVER from the stored check, never taken from the form: which of the set-up the
+    #: user's own words stated (the ground, the flow direction, a yaw angle) and the user kept on the
+    #: form - said in the declaration as theirs (SETUP-1, geometry_confirmation.setup_said).
+    setup_said: str = ""
+    #: SET BY THE SERVER from the stored check: what the check told the user about the part that the
+    #: plan must carry too - a doubt about what they called it, what a fitting's flow region leaves
+    #: out (CHECK-1, CHECK-3; geometry_confirmation.check_said).
+    check_said: str = ""
     #: WHICH WAY IS UP: the axis of the part that points to the sky, as the stage proposed it or
     #: the user turned it. It turns the views of the part and of its mesh, never the file; left
     #: out, the part is shown as drawn (+z).
@@ -140,6 +152,8 @@ class ConfirmIn(BaseModel):
     #: SET BY THE SERVER for an FEA assembly: where its parts meet, in the stage's own words
     #: (application/fea_check.joints_words), so the chat counts the joints the stage counted.
     joints_summary: str = ""
+    #: PLAN-fea-17: the stage measured the parts and none touches another (set by the server, never by the client)
+    parts_apart: bool = False
     #: PLAN-fea-18: the stage's switch for the small-gap joins (on unless the user switched it off);
     #: read into the run from the stored confirmation (application/fea_check.confirmed_gap_joins).
     fea_gap_joins: bool | None = None
@@ -153,6 +167,9 @@ class ConfirmIn(BaseModel):
     #: the declaration line that says it.
     fea_mesh_as_picked: str = ""
     mesh_as_summary: str = ""
+    #: CHAT-llm11: SET BY THE SERVER - each part's treatment when the user's model sets a mix ("Shell: 5 parts; solid:
+    #: Block", application/model_spec.plan_mix), said in the declaration in place of one "meshed as" for every part
+    fea_mix_summary: str = ""
     #: SHSTAGE-8: A SHELL'S ELEMENTS, "quads" or "triangles", from the shell line's one choice. Sent by the stage; the
     #: server keeps it only when it is the user's own click (it differs from where the control started) - "" when
     #: the control was left as it started, the notes and settings then decide as the run reads them. Read into the
@@ -203,6 +220,10 @@ class ConfirmIn(BaseModel):
     #: setting, application/repair_settings) - refused with 403 otherwise. Default False: changes
     #: past the auto-accept threshold wait for the review screen.
     repair_auto_accept: bool = False
+    #: A CHANGE ON THE PICTURE AFTER IT WAS CONFIRMED (the stage's information tab, 11 Dec): the answer is replaced
+    #: where it stands - the stored copy, the patches and the declaration in place - and no chat turn is run, so an
+    #: edit never adds a message or moves the intake on. Refused like any confirm once the run has started.
+    amend: bool = False
 
     @field_validator("extents")
     @classmethod
@@ -305,6 +326,12 @@ async def _with_stand(session_id: str, facts, session, owner_id: str, organizati
     try:
         from meshpipeline.application import part_matches as PM
         from meshpipeline.application import plan_cost
+        # NOTE-61: ONE NUMBER FOR THE MESH - with a count in the notes (or a cost of them landed), the card shows the
+        # count the run plans with them, never the count for nothing typed (the yacht, 11 Dec: the card said about
+        # 632,262, the run planned about 422k for the 400k he typed)
+        now = await asyncio.to_thread(PM.count_now, session) if session is not None else None
+        if now:
+            return {**facts, fea_check.PLAN_FACT_KEY: {**got, "stand": now}}
         standard = await _meshing_standard_of(organization_id)
         held = await asyncio.to_thread(plan_cost.stand_for, session_id, facts, standard)
         if held is None:
@@ -380,6 +407,15 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     # that cannot be forgotten, and it stores nothing, so a worker that was merely slow still lands
     # its result - and one that is still beating is never called stuck, however big the file.
     payload = time_boxed(stored, requested, progress=progress) or stored
+    # A STEP WHOSE WORKER WENT AWAY RUNS AGAIN BY ITSELF, ONCE (geometry_check.rerun_due), and is served as the
+    # running check it now is, with its calm line - never as a failure the user has to act on
+    from meshpipeline.application.geometry_check import rerun_due
+    _again = rerun_due(payload, stored) if session.job_id is None else None
+    if _again is not None:
+        async with get_db() as db:
+            _ran = await gh.run_check_again(db, session, str(session_id), owner_id, organization_id, _again, auto=True)
+        if _ran:
+            return await get_check(session_id, owner_id, organization_id)
     from meshpipeline.application import fea_check
     from meshpipeline.contracts.geometry_fields import form_spec
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
@@ -393,8 +429,19 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         # NOTE-26: the card's count for "go now" is the count such a run plans (with the team's standard and the AI
         # step's decision): kept, it is shown; not yet, it is asked for on the geometry worker
         _facts = await _with_stand(str(session_id), payload.get("facts"), session, owner_id, organization_id)
+        # PLAN-fea-46: the offers of the plan the next run will mesh (the plan kept with the notes; stored, not measured)
+        from meshpipeline.engines.fea_feature_offers import next_run_offers
+        _offers = await asyncio.to_thread(next_run_offers, str(session_id), session, _facts)
         payload["fea"] = await asyncio.to_thread(fea_check.fea_view, _facts,
-                                                 getattr(session, "messages", None), live=_live)
+                                                 getattr(session, "messages", None), live=_live,
+                                                 notes=getattr(session, "user_notes", None), offers=_offers)
+        # THE AI MESH ENGINEER'S FEA SOLID: no "Mesh size: about N elements, up to about 1 minute" from the rules - the
+        # engineer says its own plan, as targets, in the chat (live run 1, 15 Dec)
+        from meshpipeline.application import engineer_chat as _EC
+        if isinstance(payload["fea"], dict) and await asyncio.to_thread(_EC.solid_path, session):
+            # null, not left out (live run 2, 15 Dec: the line drawn before the part was known to be an FEA solid stood
+            # on - a poll without the key changes nothing): null takes the drawn line away (fea_form.dropPlan)
+            payload["fea"]["plan"] = None
         # SHSTAGE-2: A SHELL ONLY WHEN THE USER'S WORDS ASKED FOR ONE - the shell check as it stands (started now when
         # it was asked for after the naming); nothing at all for a solid, the stage from before shell existed
         from meshpipeline.application import shell_check
@@ -415,6 +462,10 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             if _shell.get("mesh_as") == "shell":
                 _std = await _meshing_standard_of(organization_id)
                 _shell = {**_shell, "elements": shell_elements.view(_shell, _msgs, standard=_std)}
+                # SHSTAGE-n (card size): a shell's card tells the shell plan's count (never the solid's) and what the shell
+                # does at the hot spots - counted again with a size the user typed
+                payload["fea"] = await asyncio.to_thread(shell_check.with_shell_card, payload["fea"], _shell,
+                                                         str(session_id))
             payload["fea"]["shell"] = _shell
         # ...and NO OPENINGS: a solid part for structural analysis has no inlet or outlet, so the
         # scout's flow openings (read before the purpose was known) are not served on its check
@@ -447,6 +498,9 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # and the unit they are read in - on whose word - for the unit box beside the sizes
             if (payload.get("facts") or {}).get("scale_to_m"):
                 payload["proposal"]["scale_to_m"] = float(payload["facts"]["scale_to_m"])
+            # the file as it was uploaded, for the panel's header (the part's name is the model's reading of it)
+            if (payload.get("facts") or {}).get("upload_name"):
+                payload["proposal"]["file"] = str(payload["facts"]["upload_name"])
             payload["proposal"]["unit"], payload["proposal"]["unit_basis"] = unit_in_effect(interpretation)
             if fixing is not None:
                 # THE CONVERTER FIXED IT (an ECXML model's millimetre geometry): the box shows the
@@ -500,6 +554,11 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                                         db_factory=get_db, logger=logger)
             if asked:
                 payload["ask"] = {"reply": asked, "choices": choices_for(asked)}
+    if isinstance(payload.get("proposal"), dict) and "notes" in payload["proposal"]:
+        # NOTE-shown: the screen gets the notes in plain words - the openings finder's own working and rule ids stay
+        # in the stored proposal, for the model and the chat
+        from meshpipeline.application.check_notes import shown as _shown_notes
+        payload["proposal"] = {**payload["proposal"], "notes": _shown_notes(payload["proposal"]["notes"])}
     # THE LIVE LINE the chat shows while the part is checked: the step running now, the steps
     # done with their times, a note when one runs long, and the way on when one fails - held to
     # this check's own limits (sized to its file)
@@ -581,7 +640,7 @@ def in_confirmed_unit(body: ConfirmIn, scale_to_metres: float | None) -> Confirm
     return ConfirmIn(**rescaled_lengths(plain, k), scale_to_m=float(scale_to_metres))
 
 
-UNIT_FIRST = ("Say what unit the file is in first - in the box beside the sizes, or in the chat: "
+UNIT_FIRST = ("Say what unit the file is in first, in the chat: "
               "millimetres, centimetres, metres or inches. The sizes cannot be confirmed in a unit "
               "nobody has named.")
 
@@ -648,7 +707,8 @@ async def retry_check(session_id: uuid.UUID, body: RetryIn | None = None,
             raise HTTPException(409, "The uploaded file could not be found for this session")
         # the words handed to an earlier naming go back with the new scout's facts
         gc.clear_naming_request(sid)
-        gc.start_scout(sid, owner_id, source=source, interpretation=interpretation, where="retry")
+        await asyncio.to_thread(gc.start_scout, sid, owner_id, source=source, interpretation=interpretation,
+                                where="retry")
     else:
         purpose = str((requested or {}).get("purpose_text") or gh.purpose_from(session.messages))
         if not gc.restart_naming(sid, owner_id, purpose_text=purpose, interpretation=interpretation):
@@ -694,6 +754,63 @@ async def get_check_skin(session_id: uuid.UUID, owner_id: str = Depends(owner_de
     return Response(content=raw, media_type="application/json")
 
 
+@router.get("/{session_id}/check/edge-health")
+async def get_check_edge_health(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                                organization_id: str = Depends(org_dep)) -> Response:
+    """VIEW-1: the part's edges by how many faces use each (open, branching), its loose faces and the clean
+    check's places, as the scout stored them beside the skin (cad/edge_health) - for the stage's Health view. The
+    stored bytes are handed through as they are; nothing about the CAD is read here (API-NO-CAD). 404 when the check
+    stored none."""
+    if not gcfg.GEOMETRY_CHECK_ENABLED:
+        raise HTTPException(404, "The geometry check is not enabled on this deployment")
+    await _owned_session(session_id, owner_id, organization_id)
+    from meshpipeline.application.geometry_check import check_object_key
+    from meshpipeline.cad.edge_health import OBJECT_NAME
+    from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
+
+    try:
+        raw = await asyncio.to_thread(get_object_store().get_bytes,
+                                      object_key=check_object_key(str(session_id), OBJECT_NAME))
+    except ObjectNotFound:
+        raise HTTPException(404, "No edge health has been stored for this session's geometry check") from None
+    return Response(content=raw, media_type="application/json")
+
+
+@router.get("/{session_id}/check/plan-sizes")
+async def get_check_plan_sizes(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                               organization_id: str = Depends(org_dep)) -> dict:
+    """VIEW-2: the planned element size of every face, for the stage's Sizes view before Proceed - the face map
+    the check kept, each face's size from the plan the NEXT RUN WILL MESH (with the user's notes as they stand,
+    CHAT-N5) and why, in plain words (application/plan_sizes). {"pending": true} while those notes are being read or
+    costed: the stage asks again. Read from what is stored; nothing about the CAD is measured here (API-NO-CAD). 404
+    when the part has no plan face by face (a flow part, a check still sizing)."""
+    if not gcfg.GEOMETRY_CHECK_ENABLED:
+        raise HTTPException(404, "The geometry check is not enabled on this deployment")
+    session = await _owned_session(session_id, owner_id, organization_id)
+    from meshpipeline.application import plan_sizes
+    got = await plan_sizes.next_payload(str(session_id), session)
+    if got is None:
+        raise HTTPException(404, "No planned sizes for this part yet.")
+    return got
+
+
+@router.get("/{session_id}/check/thickness")
+async def get_check_thickness(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                              organization_id: str = Depends(org_dep)) -> dict:
+    """VIEW-3: the wall the check measured under every face, for the stage's Thickness view - the face map the
+    check kept, each face's wall from the stored FEA measurement (or none: not measured), and the thin spots
+    (application/wall_map). Read from what is stored; nothing about the CAD is measured here (API-NO-CAD). 404 when
+    the check measured no wall (a surface model, a flow part, a check not done)."""
+    if not gcfg.GEOMETRY_CHECK_ENABLED:
+        raise HTTPException(404, "The geometry check is not enabled on this deployment")
+    await _owned_session(session_id, owner_id, organization_id)
+    from meshpipeline.application import wall_map
+    got = await asyncio.to_thread(wall_map.payload, str(session_id))
+    if got is None:
+        raise HTTPException(404, "No wall thickness was measured for this part.")
+    return got
+
+
 class PartPickIn(BaseModel):
     #: the phrase of the notes the row stands for (its index in the reading), and the parts the user picked for it
     phrase: int = Field(ge=0, le=500)
@@ -710,6 +827,14 @@ async def get_check_parts(session_id: uuid.UUID, owner_id: str = Depends(owner_d
     session = await _owned_session(session_id, owner_id, organization_id)
     from meshpipeline.application import part_matches as PM
     got = await asyncio.to_thread(lambda: PM.view(session, owner_id=owner_id))
+    if isinstance(got, dict) and got.get("status") == "ready" and PM.kept_notes_due(session):
+        # CHAT-N13: THE CARD'S OWN POLL READS KEPT NOTES IT FINDS UNREAD (the part measured after the confirm's turn
+        # kept them): their reading starts here, so the card's numbers follow by themselves - never at the user's
+        # next message. The poll keeps asking while it is read
+        from meshpipeline.application import meshing_standard_service as MSS
+        from meshpipeline.persistence.session import get_db as _get_db
+        _standard = await MSS.for_reading(_get_db, organization_id=organization_id)
+        got = await asyncio.to_thread(lambda: PM.read_kept(session, owner_id=owner_id, standard=_standard, shown=got))
     if not got or got.get("status") not in ("reading", "waiting"):
         from meshpipeline.agents.intake import plan_reply as PR
         from meshpipeline.persistence.repositories.session_repository import SessionRepository
@@ -720,6 +845,8 @@ async def get_check_parts(session_id: uuid.UUID, owner_id: str = Depends(owner_d
         count = await PR.count_owed(session, owner_id=owner_id, session_repo=SessionRepository(),
                                     db_factory=get_db, organization_id=organization_id)
         if reply or count:
+            from meshpipeline.contracts.engine_text import without_tool_names
+            reply = without_tool_names(reply) if reply else reply          # WORD-tmp9, as every chat reply
             return {**(got or {"status": "none"}), **({"reply": reply} if reply else {}),
                     **({"count_line": count} if count else {})}
     return got or {"status": "none"}
@@ -785,6 +912,77 @@ async def pick_check_parts(session_id: uuid.UUID, body: PartPickIn, owner_id: st
     return got
 
 
+class ModelEdit(BaseModel):
+    #: one field of the model spec by its dotted path ("bodies.Part_2.treatment"), and its new value (null: Auto, or
+    #: the row removed)
+    path: str = Field(min_length=1, max_length=200)
+    value: bool | int | float | str | list | dict | None = None
+
+
+class ModelEditIn(BaseModel):
+    edits: list[ModelEdit] = Field(min_length=1, max_length=50)
+
+
+@router.get("/{session_id}/check/model")
+async def get_check_model(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                          organization_id: str = Depends(org_dep)) -> dict:
+    """NOTE-spec1: the "Your model" panel as it stands - each body's shell / solid / hex, thickness, material and
+    order, the connections, constraints, loads and analyses, what the deck will carry, and every ask told back.
+    {"status": "none"} off the FEA route, "waiting" until the parts are measured."""
+    session = await _owned_session(session_id, owner_id, organization_id)
+    from meshpipeline.application import model_spec as SPEC
+    return await _panel_for(session, await asyncio.to_thread(SPEC.view, session))
+
+
+async def _panel_for(session, got):
+    """The "Your model" panel as answered - on the AI mesh engineer's FEA solid without the word reader's "Next best" /
+    "Not possible yet" verdicts: the engineer decides what is applied and says it (live run 1, 15 Dec: "Next best: Hole
+    edge faces can't be picked from the facts" beside a mesh the engineer had given 0.8 mm hole edges)."""
+    from meshpipeline.application import engineer_chat as EC
+    if isinstance(got, dict) and await asyncio.to_thread(EC.solid_path, session):
+        from meshpipeline.application.model_spec import without_verdicts
+        return without_verdicts(got)
+    return got
+
+
+@router.post("/{session_id}/check/model/read")
+async def read_check_model(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
+                           organization_id: str = Depends(org_dep)) -> dict:
+    """NOTE-spec1: the user's words as they stand read into the spec (once per change of the words), answered as the
+    panel; `ask`: the one short question the words leave, the first time it comes up. Once the run started the panel
+    is answered as it stands."""
+    session = await _owned_session(session_id, owner_id, organization_id)
+    from meshpipeline.application import model_spec as SPEC
+    if session.job_id is not None:
+        return await _panel_for(session, await asyncio.to_thread(SPEC.view, session))
+    # CHAT-llm12: the read shared with the chat's reply (application/card_read): whichever asks first reads, the
+    # other gets the stored reading - one model call per message
+    from meshpipeline.application import card_read
+    got = await asyncio.to_thread(lambda: card_read.read_shared(session, owner_id=owner_id))
+    # CHAT-llm12: the reader's question is never posted as a bubble of its own beside the chat's reply (the console
+    # posts `ask` as one: "Please click the bolt holes...", four times in a turn, every turn). What waits for a click
+    # is in the reply writer's note (did_this_turn: not_placed / waiting_for_a_click), said by the model in its own
+    # words when it matters; the question stays kept with the reading (application/model_spec "asked").
+    if isinstance(got, dict) and got.pop("ask", None):
+        logger.info("model read: the reader's question kept, not posted (CHAT-llm12) - session=%s", session_id)
+    return await _panel_for(session, got)
+
+
+@router.post("/{session_id}/check/model")
+async def edit_check_model(session_id: uuid.UUID, body: ModelEditIn, owner_id: str = Depends(owner_dep),
+                           organization_id: str = Depends(org_dep)) -> dict:
+    """NOTE-spec3: the user's edits on the panel, kept on top of the reading of their words for the run."""
+    session = await _owned_session(session_id, owner_id, organization_id)
+    if session.job_id is not None:
+        raise HTTPException(409, "The run has already started, so its model cannot change. "
+                                 "Change it before you approve the next run.")
+    from meshpipeline.application import model_spec as SPEC
+    got = await asyncio.to_thread(SPEC.edit, session, [e.model_dump() for e in body.edits])
+    if got is None:
+        raise HTTPException(422, "That is not something the model panel can set.")
+    return await _panel_for(session, got)
+
+
 class FaceAtIn(BaseModel):
     #: where the viewer's ray met the part's skin (metres, the skin's own coordinates), and the skin's normal there
     point_m: list[float] = Field(min_length=3, max_length=3)
@@ -834,18 +1032,42 @@ async def get_check_shell_surface(session_id: uuid.UUID, owner_id: str = Depends
     return Response(content=raw, media_type="application/json")
 
 
+#: who confirmed the check: the page (what the user sees on the part, sent by itself) or the server, which goes on by
+#: itself once the part is read and nothing holds it (application/check_by_itself) - no page need be open
+BY_PAGE = "page"
+BY_SERVER = "server"
+
+
 @router.post("/{session_id}/check/confirm")
 async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = Depends(owner_dep),
                         organization_id: str = Depends(org_dep)) -> dict:
     """Record what the user confirmed: the session's declared input kind and patches, a message
     in the conversation the intake treats as declared, and a copy in the check's folder.
 
-    `repair_goal: "off"` meshes the file exactly as uploaded: the run skips CAD repair entirely."""
+    `repair_goal: "off"` meshes the file exactly as uploaded: the run skips CAD repair entirely.
+    The server's own confirmation of this upload stands: the page's, sent after it, is answered as done."""
+    return await confirm_measured(session_id, body, owner_id, organization_id)
+
+
+async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str, organization_id: str, *,
+                           go_on: bool = True, by: str = BY_PAGE) -> dict:
+    """The confirmation itself (the route's, and the server's own: application/check_by_itself). `go_on`: one chat turn
+    follows it, as the page's does (False when a message of the user's is being answered anyway). `by`: kept on the
+    stored copy, with the upload it was for."""
     if not gcfg.GEOMETRY_CHECK_ENABLED:
         raise HTTPException(404, "The geometry check is not enabled on this deployment")
     session = await _owned_session(session_id, owner_id, organization_id)
     if session.job_id is not None:
         raise HTTPException(409, "This session has already been dispatched")
+    if not body.amend:
+        # THE SERVER WENT ON ALREADY (19 Dec): the page, open meanwhile, sends the same measured part by itself - it is
+        # answered as done, nothing is declared twice and no second turn runs
+        from meshpipeline.application.geometry_check import check_object_key as _ck
+        _before = await asyncio.to_thread(_read_json, _ck(str(session_id), "confirmed.json"))
+        if isinstance(_before, dict) and _before.get("by") == BY_SERVER \
+                and _before.get("source_id") == str(getattr(session, "geometry_source_id", "") or ""):
+            return {"ok": True, "message": str(_before.get("message") or ""), "patches": _before.get("patches") or [],
+                    "already": True, "next": None}
     # THE REVIEW BYPASS IS THE ORGANISATION'S TO ALLOW (CRS v5 beta): asked for without that
     # permission it is refused here, in the same request, rather than silently dropped later
     if body.repair_auto_accept and body.repair_goal != "off":
@@ -903,6 +1125,22 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     # A WHOLE THERMAL MODEL is the stored check's to say, never the form's
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
     _stored_check = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json")) or {}
+    # VER-hold: THE PREVIEW IS NOBODY'S ANSWER - a Proceed on the stage's quick preview waits a little for the full
+    # reading (re-read), and is held with one plain line while it is still to land (the stage holds it too)
+    from meshpipeline.application import fea_check as _fc
+    from meshpipeline.application.geometry_confirmation import preview_hold
+
+    def _held_now() -> str:
+        # CHAT-N8: the words for this route - an FEA part has walls to measure, no openings
+        return preview_hold(_stored_check, time.time(),
+                            fea=_fc.stage_route(_stored_check, session.messages) == _fc.STAGE_FEA)
+    for _ in range(5):
+        if not _held_now():
+            break
+        await asyncio.sleep(2.0)
+        _stored_check = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json")) or {}
+    if (_held := _held_now()):
+        raise HTTPException(409, _held)
     # AN FEA PART is the user's words' to say (application/purpose_map), never the form's: the
     # part itself is meshed, so there is no fluid, no opening and no flow to confirm
     from meshpipeline.application import fea_check
@@ -934,6 +1172,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
             "fea_connection": connection,
             "parts_summary": fea_check.parts_words(asm) if asm else "",
             "joints_summary": fea_check.joints_words(asm.get("interfaces")) if asm else "",
+            # PLAN-fea-17: MEASURED and nothing touches - said on the card, never "bonded"
+            "parts_apart": bool(asm and asm.get("measured") and asm.get("parts") and not asm.get("interfaces")),
             "fea_pairs": pair_changes or None,
             "pairs_summary": fea_check.pairs_summary(pair_changes, asm),
             "fea_gap_joins": gap_on if gaps else None,
@@ -956,6 +1196,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
                 logger.warning("geometry confirm: the shell check was not started (%s)", type(exc).__name__)
             _view = await asyncio.to_thread(shell_check.view_for, str(session_id), facts, session.messages)
         _settled = shell_check.settle(_view)
+        if _settled["mesh_as"] == "solid":
+            # BACKGROUND MID-SURFACE: settled solid - the mid-surface started when FEA was picked stops, quietly
+            await asyncio.to_thread(shell_check.cancel_quietly, str(session_id))
         # SHSTAGE-8: the shell's elements - the user's click is the last word for this run; a control left where it
         # started is no pick (the notes and settings decide as the run reads them)
         from meshpipeline.application import shell_elements
@@ -963,15 +1206,20 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         if _settled["mesh_as"] == "shell":
             _started = shell_elements.start(session.messages, standard=await _meshing_standard_of(organization_id))
             _elements = shell_elements.settle(body.fea_shell_elements, _started)
-        body = body.model_copy(update={"fea_mesh_as": _settled["mesh_as"],
+        # CHAT-llm11: a model whose parts are set differently (this one solid, the rest shells) is said part by part -
+        # never "one shell model" / "You asked for a shell mesh" over the user's own mix
+        from meshpipeline.application import model_spec as _spec
+        _mix = await asyncio.to_thread(_spec.plan_mix, session) if _settled["mesh_as"] != "solid" else ""
+        body = body.model_copy(update={"fea_mesh_as": _settled["mesh_as"], "fea_mix_summary": _mix,
                                        "fea_shell_thickness_mm": (_view or {}).get("thickness_mm")
                                        if (_view or {}).get("surface") else None,
                                        "fea_mesh_as_picked": (f"{_settled['picked']} ({_settled['by']})"
                                                               if _settled["picked"] else ""),
                                        "fea_shell_elements": _elements["pick"],
                                        "fea_shell_elements_by": _elements["by"],
-                                       "mesh_as_summary": " ".join(w for w in (shell_check.declaration_words(_settled),
-                                                                               _elements["words"]) if w)})
+                                       "mesh_as_summary": " ".join(w for w in (
+                                           shell_check.mix_declaration_words(_mix) if _mix else
+                                           shell_check.declaration_words(_settled), _elements["words"]) if w)})
         proposed = _stored_check.get("proposal") or {}
         body = body.model_copy(update={
             "input_kind": "solid-body", "flow": None, "openings": [], "seed_point_mm": None,
@@ -993,6 +1241,13 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     elif body.input_kind is None or body.flow is None:
         raise HTTPException(422, "Say what the file is (input_kind) and whether the fluid flows "
                                  "through it or around it (flow).")
+    if not body.check_mode:
+        # FLOW-said: a flow the user stated in words is never replaced by the preview's default, nor declared
+        # through the part with its ends unknown - one plain line, the way on in it
+        from meshpipeline.application.geometry_confirmation import said_flow_held
+        held = said_flow_held(body.flow, body.openings, _stored_check, session.messages)
+        if held:
+            raise HTTPException(409, held)
     if not body.check_mode and body.flow == "internal":
         # THE FLOW KIND BY RULE (INS-3): "through it" on a part with no inside to flow through, and
         # fewer than two openings on it, is asked about here - one plain question, with flowing
@@ -1008,6 +1263,10 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     _leaks = (_stored_check.get("facts") or {}).get("leaks") if body.flow == "internal" and not body.check_mode else None
     _size, _said = leak_closing_answer(_leaks, body.close_leaks_mm)
     body = body.model_copy(update={"close_leaks_mm": _size, "leaks_summary": _said})
+    # WHAT THE USER'S OWN WORDS SET (SETUP-1): the ground, the direction, a yaw - said as theirs
+    from meshpipeline.application.geometry_confirmation import check_said, setup_said
+    body = body.model_copy(update={"setup_said": setup_said(body, _stored_check.get("proposal")),
+                                   "check_said": check_said(body, _stored_check.get("proposal"))})
     if body.input_kind == "solid-assembly" and not body.regions:
         # an assembly's regions are the file's, as the check read them: named in the declaration
         facts = (_read_json(check_object_key(str(session_id), "scout.json")) or {}).get("facts") or {}
@@ -1026,7 +1285,16 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     if corrected is None and interpretation is None:
         # the numbers on the form are the file's own, read as millimetres until somebody says
         # otherwise; a declaration in a unit nobody named would bind the ports at the wrong scale
-        raise HTTPException(409, UNIT_FIRST)
+        # - and the chat asks for it, once, in the conversation itself: words typed next are read as its answer
+        from meshpipeline.agents.intake import message as _msg
+        try:
+            _asked = await _msg.ask_unit_that_holds(session_id, owner_id, session_repo=SessionRepository(),
+                                                    db_factory=get_db, logger=logger)
+        except Exception:  # noqa: BLE001 - refused all the same, in the plain words
+            logger.warning("geometry check: the unit question was not put in the chat - session=%s", session_id,
+                           exc_info=True)
+            _asked = ""
+        raise HTTPException(409, _asked or UNIT_FIRST)
     scale = scale_to_metres(LengthUnit(corrected)) if corrected else float(interpretation["scale_to_metres"])  # type: ignore[index]
     body = in_confirmed_unit(body, scale)
     # the declaration says which unit the file is in, so the intake is told the scale in words
@@ -1068,7 +1336,8 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     # the copy says the scale its sizes are in - the unit in force, which every length above was
     # re-read into - so a later change of unit re-reads it from that, never from a guess
     record = {"confirmed_at": time.time(), "owner_id": owner_id, "message": message,
-              "patches": patches, **body.model_dump(), "scale_to_m": float(scale)}
+              "patches": patches, **body.model_dump(), "scale_to_m": float(scale), "by": by,
+              "source_id": str(getattr(session, "geometry_source_id", "") or "")}
     ours = json.dumps(record).encode()
     _put_bytes(store, key, ours)
 
@@ -1087,7 +1356,9 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
                 # intake authority withdraw it in this same transaction.
             session.input_kind = body.input_kind
             session.intake_patches = patches
-            session.messages = with_declaration(session.messages, message)
+            # an amendment re-words the declaration where it stands; a confirm puts it last, as the newest answer
+            from meshpipeline.application.geometry_confirmation import replace_declaration
+            session.messages = (replace_declaration if body.amend else with_declaration)(session.messages, message)
             await db.commit()
     except BaseException:
         # THE STORED COPY GOES BACK: the session never took the declaration (nor the unit), so a
@@ -1095,7 +1366,13 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
         # the console would stop waiting for one.
         _take_back(store, key, ours=ours, earlier=earlier, session_id=str(session_id))
         raise
-    logger.info("geometry check confirmed - session_id=%s openings=%d", session_id, len(body.openings))
+    logger.info("geometry check %s - session_id=%s openings=%d", "amended" if body.amend else "confirmed",
+                session_id, len(body.openings))
+    if body.amend:
+        # A CHANGE AFTER THE CONFIRMATION moves nothing on: the intake already went on from the first one
+        return {"ok": True, "message": message, "patches": patches, "amended": True, "next": None}
+    if not go_on:
+        return {"ok": True, "message": message, "patches": patches, "next": None}
     # THE INTAKE PICKS UP FROM HERE. The hold left the conversation waiting on this button; one
     # ordinary chat turn, in the user's name, lets the intake ask what is still missing. A turn
     # that fails leaves the confirmation in place; the user's next message runs it again.

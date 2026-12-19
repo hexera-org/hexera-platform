@@ -11,6 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
+from meshpipeline.contracts import quality_limits as _QL
+
 logger = logging.getLogger(__name__)
 
 #: A mesh above this many faces is not measured for the viewer. Every pass over the mesh runs a
@@ -29,8 +31,9 @@ MAX_HOTSPOTS_PER_METRIC = 60
 
 #: checkMesh's own skewness bars (maxInternalSkewness / maxBoundarySkewness, the standard
 #: meshQualityControls values the engine criteria cite). A boundary face is a half-cell measurement
-#: and checkMesh allows it five times more before it counts. The numbers are OpenFOAM's, not ours.
-INTERNAL_SKEW_LIMIT = 4.0
+#: and checkMesh allows it five times more before it counts. The numbers are OpenFOAM's, not ours; the
+#: internal one is the narrated line's own (VER-new2, contracts/quality_limits).
+INTERNAL_SKEW_LIMIT = _QL.SKEWNESS_LIMIT
 BOUNDARY_SKEW_LIMIT = 20.0
 
 #: checkMesh's aspect-ratio bar (primitiveMesh::aspectThreshold_): a cell past 1000 is reported as
@@ -459,19 +462,54 @@ def attach_quality_fields(resp: dict, polymesh_dir, *, non_ortho_limit: float,
     The colouring is an addition to a mesh the user already has. Nothing that goes wrong while
     measuring it may cost them the mesh, so every failure is logged and swallowed here, and the
     viewer simply has no heatmap for that job."""
+    extras: dict = {}
     try:
         names = [p.get("name") for p in (resp.get("patches") or []) if isinstance(p, dict)]
         fields = quality_fields(polymesh_dir, non_ortho_limit=non_ortho_limit,
-                                skew_limit=skew_limit, aspect_limit=aspect_limit, patch_names=names)
+                                skew_limit=skew_limit, aspect_limit=aspect_limit, patch_names=names,
+                                asks=_typed_asks_of(polymesh_dir), extras=extras, unit_mm=_unit_mm(resp))
         if fields:
             resp["quality_fields"] = fields
     except Exception:  # noqa: BLE001 - a heatmap is never worth a delivery
         logger.exception("viewer quality fields unavailable - the mesh ships without a heatmap")
+    if resp.get("quality_fields") and extras:
+        # the workspace's size-type measures (render/surface_extras): new keys only, never a reason to lose the heatmap
+        from meshpipeline.render import surface_extras
+        surface_extras.cfd(resp, polymesh_dir, extras)
+    extras.clear()
+
+
+def _unit_mm(resp: dict) -> float:
+    """Millimetres per one of the response's length unit (metres when it does not say)."""
+    from meshpipeline.render.surface_extras import mm_per
+    return mm_per(resp.get("mesh_units"))
+
+
+def _typed_asks_of(polymesh_dir) -> list:
+    """RESULT-4: the limits the user typed on a cell measure, past somewhere, from the delivered case's manifest (the
+    requirement report the run wrote); [] when there is none. Never raises."""
+    try:
+        import json as _json
+
+        from meshpipeline.render.quality_spread import typed_asks
+        man = Path(polymesh_dir).parent.parent / "mesh_manifest.json"
+        q = (_json.loads(man.read_text()).get("quality") or {}) if man.exists() else {}
+        return [a for a in typed_asks(q) if a["measure"] in _ASK_CELL]
+    except Exception:  # noqa: BLE001
+        logger.warning("typed limits not read", exc_info=True)
+        return []
+
+
+#: RESULT-4: a typed limit on a flow mesh's cells -> the heatmap measure that colours the same figure (each cell's
+#: worst face, engines/cfd_cell_measures' definitions: non-orthogonality on its faces between two cells, skewness on
+#: every face of it, aspect ratio its own)
+_ASK_CELL = {"non_orthogonality": "non_ortho", "skewness": "skewness", "aspect_ratio": "aspect_ratio"}
 
 
 def quality_fields(polymesh_dir, *, non_ortho_limit: float,
                    skew_limit: float = INTERNAL_SKEW_LIMIT,
-                   aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None) -> dict | None:
+                   aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None, asks=None,
+                   extras: dict | None = None, unit_mm: float = 1000.0) -> dict | None:
     """Per-face quality fields for the viewer, or None when the mesh cannot or should not be measured.
 
     A boundary face carries the WORST value of the cell behind it, over that cell's internal
@@ -483,6 +521,9 @@ def quality_fields(polymesh_dir, *, non_ortho_limit: float,
     `non_ortho_limit` and `skew_limit` are the engine's bars; they are reported back verbatim so
     the viewer's red line is the same line the quality gate drew. Aspect ratio is the third field:
     checkMesh's own number per cell, against checkMesh's bar (`aspect_limit`).
+
+    `extras`, a dict, gets what this pass read and worked out (the mesh, its face centres and cell volumes) for the
+    workspace's measures (render/surface_extras) - so they never read the mesh again. The fields are the same either way.
     """
     declared = declared_count(Path(polymesh_dir) / "faces")
     if declared is not None and declared > MAX_FACES_FOR_FIELDS:
@@ -495,12 +536,14 @@ def quality_fields(polymesh_dir, *, non_ortho_limit: float,
         logger.info("viewer quality fields skipped: %s", exc)
         return None
     return quality_fields_of(mesh, non_ortho_limit=non_ortho_limit, skew_limit=skew_limit,
-                             aspect_limit=aspect_limit, patch_names=patch_names)
+                             aspect_limit=aspect_limit, patch_names=patch_names, asks=asks, extras=extras,
+                             unit_mm=unit_mm)
 
 
 def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
                       skew_limit: float = INTERNAL_SKEW_LIMIT,
-                      aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None) -> dict | None:
+                      aspect_limit: float = ASPECT_RATIO_LIMIT, patch_names=None, asks=None,
+                      extras: dict | None = None, unit_mm: float = 1000.0) -> dict | None:
     """The per-face quality fields of a mesh already in memory - read from a polyMesh above, or
     built from a volume mesh's cells by render/volume_quality. One measurement for every engine,
     so a gmsh or VMTK delivery is coloured by exactly the numbers an OpenFOAM one is."""
@@ -574,26 +617,75 @@ def quality_fields_of(mesh: _Mesh, *, non_ortho_limit: float,
                 "%d hotspot(s), %.1fs", mesh.n_faces, ni,
                 sum(p["count"] for p in per_patch.values()), len(hot), _time.monotonic() - _t0)
 
-    return {
-        "basis": "owner_cell_max",
-        "metrics": {
-            "non_ortho": {"label": "non-orthogonality", "unit": "°",
-                          "limit": float(non_ortho_limit),
-                          "max": float(no.max()) if ni else 0.0,
-                          "n_over": int(np.count_nonzero(no > non_ortho_limit)),
-                          "n_faces": int(ni)},
-            "skewness": {"label": "skewness", "unit": "",
-                         "limit": float(skew_limit), "boundary_limit": BOUNDARY_SKEW_LIMIT,
-                         "max": float(sk.max()),
-                         "n_over": int(np.count_nonzero(sk > sk_limits)),
+    metrics = {
+        "non_ortho": {"label": "non-orthogonality", "unit": "°",
+                      "limit": float(non_ortho_limit),
+                      "max": float(no.max()) if ni else 0.0,
+                      "n_over": int(np.count_nonzero(no > non_ortho_limit)),
+                      "n_faces": int(ni)},
+        "skewness": {"label": "skewness", "unit": "",
+                     "limit": float(skew_limit), "boundary_limit": BOUNDARY_SKEW_LIMIT,
+                     "max": float(sk.max()),
+                     "n_over": int(np.count_nonzero(sk > sk_limits)),
+                     "n_faces": int(mesh.n_faces)},
+        "aspect_ratio": {"label": "aspect ratio", "unit": "",
+                         "limit": float(aspect_limit),
+                         "floor": 1.0, "scale_to": float(max(ar.max(), 2.0)),
+                         "max": float(ar.max()),
+                         "n_over": int(np.count_nonzero(ar_faces > ar_limits)),
                          "n_faces": int(mesh.n_faces)},
-            "aspect_ratio": {"label": "aspect ratio", "unit": "",
-                             "limit": float(aspect_limit),
-                             "floor": 1.0, "scale_to": float(max(ar.max(), 2.0)),
-                             "max": float(ar.max()),
-                             "n_over": int(np.count_nonzero(ar_faces > ar_limits)),
-                             "n_faces": int(mesh.n_faces)},
-        },
+    }
+    # RESULT-4: each measure's spread and its worst places, from the arrays above - counted on what the measure
+    # lives on (a face's angle on the faces between two cells, the skewness on every face against its own bar, the
+    # aspect ratio on the cells), so the count past the limit is the true total the result reads
+    from meshpipeline.render.quality_spread import spread
+    _t1 = _time.monotonic()
+    for key, got in (
+            ("non_ortho", spread(no, non_ortho_limit, centres=fCtrs[:ni], noun="face")),
+            ("skewness", spread(sk, skew_limit, past=sk > sk_limits, centres=fCtrs, noun="face")),
+            ("aspect_ratio", spread(ar, aspect_limit, centres=cCtrs, noun="cell"))):
+        if got:
+            metrics[key]["spread"] = got
+    logger.info("viewer quality spreads: %.2fs (%s)", _time.monotonic() - _t1, "RESULT-4")
+
+    out = {
+        "basis": "owner_cell_max",
+        "metrics": metrics,
         "patches": per_patch,
         "hotspots": hot,
     }
+    # THE PLOT VIEW'S SPREADS (render/plot_spreads), from the same arrays: what each measure lives on, the cells' sizes
+    # (the cube root of the volume, in the mesh's unit: `unit_mm` makes it mm) and each cell's step to its neighbours
+    from meshpipeline.render import plot_spreads as PS
+    seen = PS.on_surface(nc, *(_patch_faces(mesh, p)[1] for p in patches))
+    PS.add(out, "non_ortho", no, noun="face", limit=non_ortho_limit)
+    PS.add(out, "skewness", sk, noun="face", limit=skew_limit, past=sk > sk_limits)
+    PS.add(out, "aspect_ratio", ar, noun="cell", limit=aspect_limit, seen=seen)
+    size = np.cbrt(np.abs(cVols))
+    PS.add(out, "size", size, noun="cell", scale=unit_mm, seen=seen)
+    if ni:
+        PS.add(out, "size_step", PS.step_between(size, mesh.owner[:ni], mesh.neighbour), noun="cell", seen=seen)
+    # RESULT-4: each limit the user typed on the cells, counted and placed cell by cell as the report counts it
+    if asks:
+        from meshpipeline.render.quality_spread import ask_spread
+        cell_sk_all = cell_sk.copy()
+        np.maximum.at(cell_sk_all, mesh.owner[ni:], sk[ni:])            # a cell's worst face: its boundary faces too
+        by = {"non_orthogonality": cell_no, "skewness": cell_sk_all, "aspect_ratio": ar}
+        typed = {}
+        for a in asks:
+            got = ask_spread(by[a["measure"]], a, centres=cCtrs, noun="cell", metric=_ASK_CELL[a["measure"]])
+            if got:
+                typed[a["id"]] = got
+        if typed:
+            out["asks"] = typed
+    # RESULT-7: the same arrays counted against checkMesh's own thresholds, for "Check against"
+    try:
+        from meshpipeline.render.solver_checks import cfd
+        got = cfd(non_ortho=no, skewness=sk, aspect_ratio=ar, face_centres=fCtrs, cell_centres=cCtrs)
+        if got:
+            out["solver_checks"] = got
+    except Exception:  # noqa: BLE001 - the choice is a convenience; the heatmap stands without it
+        logger.exception("solver checks unavailable - the result offers only its own limits")
+    if extras is not None:
+        extras.update(mesh=mesh, face_centres=fCtrs, cell_volumes=cVols)
+    return out

@@ -528,6 +528,18 @@ STATE_FIELDS: dict[str, str] = {
     "fea_mesh_as":           "an FEA part meshed as a shell (its mid-surface, plate elements) only when the user's "
                              "words asked for one, else a solid, as settled at Proceed (SHSTAGE-5); 'mixed' only "
                              "from a confirmation stored before it left the stage; 'solid' when nothing says",
+    "fea_mesh_as_why":       "the one plain sentence the result says when a shell the user asked for is meshed as a "
+                             "solid (a shell asked in a note after Proceed on a triangle file: shell_check."
+                             "TRIANGLES_WHY); '' when there is none",
+    "model_spec":            "NOTE-spec1: the model spec the user saw and edited on the 'Your model' panel (contracts/"
+                             "model_spec): per body shell / solid / hex / left out with thickness, material, order and "
+                             "size, per face sizes, connections, constraints, loads and analyses, every ask told; the "
+                             "route obeys it and the deck writer reads its copy (model_spec.json); None when it says "
+                             "nothing - the run as before",
+    "change_spec":           "VER-any2: the words of a change sent back on a delivered mesh as read into the model spec "
+                             "at the run's start (application/change_spec): the settings it put on the spec, each "
+                             "with the user's words, told with the result (VER-any4); None for a run that is no change "
+                             "or whose change set nothing in the spec",
     "fea_shell_elements":    "a shell's elements as the user clicked them on the stage's shell line (SHSTAGE-8): "
                              "'quads' or 'triangles', the last word on that one field (STD-4); '' when the control "
                              "was left as it started - the notes and settings then decide",
@@ -538,8 +550,18 @@ STATE_FIELDS: dict[str, str] = {
                              "fact read by the executor/runners, NOT an engine-native param",
     "up_axis":               "which way is up in the file, as confirmed on the stage (+z, -y, ...): the "
                              "ground is laid under it (INS-9); '' = +z up",
+    "reference_length_typed": "True when the user typed the reference length on the stage (the far field is then "
+                              "said in their length); None when not known - the engine compares it with the body",
+    "closed_holes":          "the holes the user marked not an opening on the stage (INS-54): the inside "
+                             "wrap closes the ones that open into the fluid with a wall lid; [] = none",
     "leak_closing":          "the leak size the user confirmed on the stage (INS-8): every leak of the "
                              "surface up to it is closed for the mesh by each route's staging; None = as drawn",
+    "loose_surface":         "LOOSE-1: the part check's measure of faces in no solid beside the solids (how many, "
+                             "their share of the surface area) - a solid mesh leaves them out, and the result says "
+                             "so (application/loose_surface); None = none",
+    "check_said":            "what the check told the user about the part and they went on with (CHECK-1, "
+                             "CHECK-3), from the stored confirmation; said on the result as 'Checked before "
+                             "meshing: ...'; [] = nothing",
     "cfd_wrap":              "the CFD wrap rung (LAD-cfd-5, pipeline/cfd_wrap): whether the run meshes a "
                              "wrapped copy of the surface after every engine failed on it as drawn, on "
                              "which engine, from which attempt; {} = never on it",

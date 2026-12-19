@@ -152,15 +152,18 @@ def test_two_bodies_are_meshed_as_an_assembly_never_stopped(tmp_path, monkeypatc
     ({"purpose": "structural", "dimensionality": "3D", "intake_patches": []}, True),
     ({"purpose": "structural"}, True),
     ({"purpose": "structural", "dimensionality": "2D"}, False),
-    ({"purpose": "structural", "intake_patches": [{"name": "fixed end", "type": "fixed"}]}, False),
+    # a face the user named with a role (a support, a load) is Opus's to place as well (19 Dec)
+    ({"purpose": "structural", "intake_patches": [{"name": "fixed end", "type": "fixed"}]}, True),
     ({"purpose": "internal_cfd", "flow_topology": "internal"}, False),
     ({"purpose": "external_cfd"}, False),
 ])
 def test_only_a_3d_structural_solid_takes_the_fea_driver(state, takes):
+    from meshpipeline.engines import fea_engineer as FE
     from meshpipeline.engines.registry import get_spec
 
     driver = get_spec("gmsh").build_driver_for(state)
-    assert (driver is FD.drive) is takes
+    # a 3D structural solid is meshed by the AI mesh engineer (engines/fea_engineer)
+    assert (driver is FE.drive) is takes
     if not takes:
         assert driver is None            # the builder loop, as before
 
@@ -350,7 +353,8 @@ def test_the_rules_own_plan_is_meshed_when_it_fits(tmp_path):
     record, surface, diag = FD.measure_staged(ws)
     plan = FD.choose_plan(record, surface, diag)
     assert plan["fits"] and not plan.get("coarsened") and "resolution_short" not in plan
-    assert plan["limit"]["elements"] == FD.memory_elements(FD._ceiling_gib())
+    # RUN-18: the rules' own plan is held to the size built without asking (engines/fea_driver.ask_above)
+    assert plan["limit"]["elements"] == min(FD.memory_elements(FD._ceiling_gib()), FD.ask_above())
 
 
 def test_over_the_limit_the_finest_zones_are_coarsened_and_what_is_short_is_named(tmp_path, monkeypatch):
@@ -622,8 +626,8 @@ def test_a_wall_thin_only_in_places_is_refined_only_there(tmp_path):
     face held to the sliver."""
     ws = _stage(fx.sliver_block(), tmp_path / "sliver")
     record, surface, diag = FD.measure_staged(ws)
-    thin = {n: r for n, r in record["faces"].items() if r.get("thin_spots")}
-    assert thin, "the sliver is read as a thin spot"
+    thin = {n: r for n, r in record["faces"].items() if r.get("thin_spots") or r.get("thin_runs")}
+    assert thin, "the sliver is read as a thin spot (or, thinning towards one place, as a run: PLAN-fea-43)"
     name, row = min(thin.items(), key=lambda kv: kv[1]["thickness_min_mm"])
     assert row["thickness_min_mm"] < 0.8 and row["thickness_wall_mm"] > 1.0
     plan = FD.make_plan(record, surface, diag)
@@ -634,6 +638,7 @@ def test_a_wall_thin_only_in_places_is_refined_only_there(tmp_path):
     whole = json.loads(json.dumps(record))
     for r in whole["faces"].values():
         r.pop("thin_spots", None)
+        r.pop("thin_runs", None)
         r.pop("thickness_wall_mm", None)
     old = FD.make_plan(whole, surface, diag)
     assert plan["estimate"]["elements"] * 2 < old["estimate"]["elements"]

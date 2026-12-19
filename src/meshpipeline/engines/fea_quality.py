@@ -9,8 +9,9 @@ and CalculiX order the deck writes):
 * JACOBIAN: the determinant of the map from the reference tetrahedron, sampled at the 10 nodes and
   the centroid - the whole curved element, not only its corners (Johnen et al., CAD 103, 2018).
   Not above zero anywhere means the element is inverted: no solver assembles it (VER-1).
-* SCALED JACOBIAN: Verdict's scaled Jacobian of the straight-sided element (1 for a perfect
-  tetrahedron), times the curved element's smallest Jacobian over its straight one.
+* SCALED JACOBIAN: Verdict's scaled Jacobian of the element's straight corner shape (1 for a perfect
+  tetrahedron), for 4-node and 10-node elements alike (#1130, 16 Dec). The curving is judged by the
+  Jacobian above: a valid curved element reads its corner shape here, an invalid one reads below 0.
 * JACOBIAN RATIO: the largest Jacobian over the smallest across the nodes (Ansys's corner-node
   form; 1 for a straight element).
 * ASPECT RATIO: the longest edge over the shortest height (corner to opposite face), divided by
@@ -20,9 +21,8 @@ and CalculiX order the deck writes):
 THE LIMITS (Hexera's internal gate: the strictest of the version-1 solvers, design section 9;
 sources in Documents/HEXERA_FEA_RESEARCH.md section 3). Every one is a NOTE: only an inverted
 element (a Jacobian not above zero) fails a mesh.
-  scaled Jacobian at least 0.2 for straight tetrahedra (Cubit/Verdict's acceptable range), and only
-  under 0.01 for curved (quadratic) ones (QUADRATIC_SCALED_JACOBIAN: a curved element's figure
-  reads its curving, and none of the version-1 solvers checks it - they check validity);
+  scaled Jacobian at least 0.1 for 4-node and 10-node tetrahedra alike (contracts/quality_limits.
+  FEA_SCALED_JACOBIAN_LIMIT, #1130: Verdict's 0.2 flagged 16 of 17 of our meshes, 0.1 the real slivers);
   Jacobian ratio at most 30 (Ansys MAPDL's corner-node warning);
   aspect ratio at most 20 (Ansys MAPDL's warning; Abaqus warns on its own measure at 10);
   dihedral angles between 5 and 170 degrees.
@@ -33,13 +33,17 @@ import math
 
 import numpy as np
 
+from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
+
 #: (key, label, op, limit, source) - the FEA rows of the production limits (VER-2)
 LIMITS: tuple[tuple[str, str, str, float, str], ...] = (
-    ("fea_min_scaled_jacobian", "Worst scaled Jacobian (1 is a perfect element)", ">=", 0.2,
-     "Cubit/Verdict acceptable range for tetrahedra (0.2 to 1)"),
+    ("fea_min_scaled_jacobian", "Worst scaled Jacobian (1 is a perfect element)", ">=", FEA_SCALED_JACOBIAN_LIMIT,
+     "Hexera's shape limit for 4- and 10-node tetrahedra, the corner shape (contracts/quality_limits, #1130)"),
     ("fea_max_jacobian_ratio", "Worst Jacobian ratio across an element's nodes", "<=", 30.0,
      "Ansys MAPDL shape check, corner-node Jacobian ratio warning"),
-    ("fea_max_aspect_ratio", "Worst aspect ratio (1 is a perfect element)", "<=", 20.0,
+    # dev 14 Dec: beside a typed "aspect ratio under 2.7" (longest edge over shortest, engines/fea_requirements) the
+    # report read 4.41 here and 3.008 there - each says which aspect ratio it is
+    ("fea_max_aspect_ratio", "Worst aspect ratio, Ansys's measure (1 is a perfect element)", "<=", 20.0,
      "Ansys MAPDL shape check, aspect ratio warning"),
     ("fea_min_dihedral_deg", "Smallest angle between two faces of an element (degrees)", ">=", 5.0,
      "Hexera's internal gate: the dihedral range 5 to 170 degrees"),
@@ -47,24 +51,18 @@ LIMITS: tuple[tuple[str, str, str, float, str], ...] = (
      "Hexera's internal gate: the dihedral range 5 to 170 degrees"),
 )
 
-#: THE SHAPE-SCORE NOTE FOR CURVED (QUADRATIC) TETRAHEDRA (Areen, 22 Oct): the scaled Jacobian
-#: limit, and the SICN note floor, for 10-node elements. Their figure is the straight element's
-#: times the curving's Jacobian loss, so a valid curved element that follows a round reads well
-#: under 0.2 (all-260 run: 122 of 124 notes were this row alone); validity (above 0) stays the only
-#: blocker.
+#: THE OLD SICN NOTE FLOOR FOR CURVED (QUADRATIC) TETRAHEDRA (22 Oct): still read by the gmsh FEA route's
+#: minSICN counts (engines/gmsh/fea_adapter.py, engines/fea_engineer.py, engines/fea_local_rework.py) until they
+#: count the corner scaled Jacobian against contracts/quality_limits.FEA_SCALED_JACOBIAN_LIMIT (#1130). The
+#: scaled Jacobian row no longer reads it: it is the corner shape for both orders now.
 QUADRATIC_SCALED_JACOBIAN = 0.01
 
 
 def limits_for(order: int) -> tuple[tuple[str, str, str, float, str], ...]:
-    """LIMITS for elements of this order: a quadratic mesh's scaled Jacobian is noted only under
-    QUADRATIC_SCALED_JACOBIAN."""
-    if int(order or 1) < 2:
-        return LIMITS
-    return tuple((k, lab, op, QUADRATIC_SCALED_JACOBIAN,
-                  "curved (quadratic) tetrahedra: a note only under 0.01 - the figure reads the curving; "
-                  "validity (above 0) is what the solvers check")
-                 if k == "fea_min_scaled_jacobian" else (k, lab, op, lim, src)
-                 for k, lab, op, lim, src in LIMITS)
+    """LIMITS for elements of this order: one set for 4-node and 10-node tetrahedra (#1130: the scaled
+    Jacobian is the corner shape for both, held to FEA_SCALED_JACOBIAN_LIMIT)."""
+    del order
+    return LIMITS
 
 
 #: the reference tetrahedron's points the Jacobian is sampled at: the 4 corners, the 6 edge
@@ -126,8 +124,14 @@ def element_measures(X: np.ndarray) -> dict[str, np.ndarray]:
     lmax = np.max(np.stack([n[0] * n[2] * n[3], n[0] * n[1] * n[4], n[1] * n[2] * n[5], n[3] * n[4] * n[5]]), axis=0)
     with np.errstate(divide="ignore", invalid="ignore"):
         sj_lin = np.where(lmax > 0, jacobi * math.sqrt(2.0) / lmax, 0.0)
-        curved = np.where(det_lin > 0, np.minimum(min_detj / det_lin, 1.0), 0.0)
-    sj = np.where(min_detj > 0, sj_lin * curved, np.minimum(sj_lin, 0.0) - (min_detj <= 0))
+    # THE CORNER SHAPE FOR BOTH ORDERS (#1130): a valid element reads its straight corner shape; an invalid one
+    # (a Jacobian not above zero anywhere over the curved element) reads below zero, so no limit can pass it
+    sj = np.where(min_detj > 0, sj_lin, np.minimum(sj_lin, 0.0) - (min_detj <= 0))
+    # the older figure, the corner shape times the curving's Jacobian loss: kept only for the region tools' own
+    # "never make the mesh's worst element worse" check, which is not a limit and is unchanged by #1130
+    with np.errstate(divide="ignore", invalid="ignore"):
+        curving = np.where(det_lin > 0, np.minimum(min_detj / det_lin, 1.0), 0.0)
+    sj_curved = np.where(min_detj > 0, sj_lin * curving, np.minimum(sj_lin, 0.0) - (min_detj <= 0))
     # aspect: longest edge over shortest height (6V = |det|; height to face = 3V / face area)
     longest = np.max(np.stack(n), axis=0)
     faces = ((1, 2, 3), (0, 2, 3), (0, 1, 3), (0, 1, 2))
@@ -160,7 +164,8 @@ def element_measures(X: np.ndarray) -> dict[str, np.ndarray]:
             fang.append(np.degrees(np.arccos(np.clip(cosv, -1.0, 1.0))))
     F = np.stack(fang)
     edges = np.stack(n)
-    out = {"min_detj": min_detj, "jac_ratio": ratio, "scaled_jacobian": sj, "aspect": aspect,
+    out = {"min_detj": min_detj, "jac_ratio": ratio, "scaled_jacobian": sj, "scaled_jacobian_curved": sj_curved,
+           "aspect": aspect,
            "min_dihedral": A.min(axis=0), "max_dihedral": A.max(axis=0),
            "min_face_angle": F.min(axis=0), "max_face_angle": F.max(axis=0),
            "edge_ratio": edges.max(axis=0) / np.maximum(edges.min(axis=0), 1e-300),
@@ -184,6 +189,8 @@ def measure(mesh, set_aside=None) -> dict:
     """The mesh's worst figures and how many elements miss each limit. `mesh`: SolidMesh.
     `set_aside`: gmsh element tags set aside at a cusp (PLAN-fea-10) - left out of the figures and
     the limits, reported on their own; an inverted element is counted wherever it is."""
+    if getattr(mesh, "element_nodes", None) is not None:
+        return _measure_mixed(mesh, set_aside)
     ids = np.asarray(mesh.node_ids)
     index = np.full(int(ids.max()) + 1, -1, dtype=np.int64)
     index[ids] = np.arange(len(ids))
@@ -252,6 +259,57 @@ def measure(mesh, set_aside=None) -> dict:
             "over_limit": over, "worst_at_m": where,
             "limits": [{"key": k, "label": lab, "op": op, "limit": lim, "source": src,
                         "measured": figures[k], "elements_over": over[k]} for k, lab, op, lim, src in limits]}
+
+
+def _measure_mixed(mesh, set_aside=None) -> dict:
+    """measure() for a mesh holding hexahedra, prisms or pyramids (abaqus_deck.SolidMesh.element_nodes): the
+    tetrahedra measured exactly as measure() does; every other element by its corner Jacobians
+    (engines/solid_shape.element_measures, Verdict's scaled Jacobian per kind; zero or less is inverted). The worst
+    scaled Jacobian and the inverted count cover every element; the other figures are the tetrahedra's."""
+    from meshpipeline.engines import solid_shape as ss
+    from meshpipeline.engines.gmsh.abaqus_deck import KINDS, SolidMesh, kind_counts
+
+    en = np.asarray(mesh.element_nodes, dtype=np.int64)
+    el = np.asarray(mesh.elements, dtype=np.int64)
+    tw = 10 if np.isin(en, [10, 13, 15, 20]).any() else 4
+    tet = en == tw
+    tags = np.asarray(getattr(mesh, "element_tags", np.zeros(0)), dtype=np.int64)
+    sub = SolidMesh(mesh.node_ids, mesh.xyz, el[tet][:, :tw], np.asarray(mesh.element_volume)[tet], {},
+                    element_tags=tags[tet] if len(tags) == len(el) else np.zeros(0, dtype=np.int64))
+    out = measure(sub, set_aside)
+    ids = np.asarray(mesh.node_ids, dtype=np.int64)
+    index = np.full(int(ids.max()) + 1, -1, dtype=np.int64)
+    index[ids] = np.arange(len(ids))
+    xyz = np.asarray(mesh.xyz, dtype=float)
+    card = {"hex": "CHEXA", "wedge": "CPENTA", "pyr": "CPYRAM"}
+    row = next(r for r in out["limits"] if r["key"] == "fea_min_scaled_jacobian")
+    worst, inverted, over, at = math.inf, 0, 0, None
+    for n, kind in KINDS.items():
+        pick = en == n
+        if kind.family == "tet" or not pick.any():
+            continue
+        rows = index[el[pick][:, :kind.corners]]
+        sj = ss.element_measures(xyz, rows, card[kind.family])["scaled_jacobian"]
+        inverted += int(np.count_nonzero(sj <= 0))
+        over += int(np.count_nonzero(sj < row["limit"]))
+        i = int(np.argmin(sj))
+        if float(sj[i]) < worst:
+            worst, at = float(sj[i]), xyz[rows[i]].mean(axis=0)
+    tet_sj = out.get("fea_min_scaled_jacobian")
+    if math.isfinite(worst) and (tet_sj is None or worst < tet_sj):
+        out["fea_min_scaled_jacobian"] = worst
+        out["worst_at_m"]["scaled_jacobian"] = [round(float(c), 6) for c in at]
+    out["fea_inverted"] = int(out["fea_inverted"]) + inverted
+    out["over_limit"]["fea_min_scaled_jacobian"] += over
+    row["measured"] = out["fea_min_scaled_jacobian"]
+    row["elements_over"] = out["over_limit"]["fea_min_scaled_jacobian"]
+    out["elements"] = int(len(el))
+    out["kinds"] = kind_counts(en)
+    out["non_tet"] = {"elements": int(np.count_nonzero(~tet)), "inverted": inverted,
+                      "min_scaled_jacobian": worst if math.isfinite(worst) else None,
+                      "measure": "corner Jacobians (Verdict scaled Jacobian per kind); the other figures are the "
+                                 "tetrahedra's"}
+    return out
 
 
 __all__ = ["LIMITS", "QUADRATIC_SCALED_JACOBIAN", "element_measures", "limits_for", "measure"]

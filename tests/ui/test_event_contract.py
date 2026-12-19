@@ -121,15 +121,18 @@ def test_the_browser_can_render_everything_the_backend_publishes(live, event_voc
     })()""".replace("__VOCABULARY__", json.dumps([list(types), list(stages)])))
 
     # `closing` is held by the stream for the result card rather than drawn; `stage` opens a
-    # lane. Everything else must put something on screen.
-    silent = [t for t, n in out["rendered"].items() if n == 0 and t not in ("closing", "stage")]
+    # lane; `mesh_partial` (an older run's frame of its mesh so far) is ignored on purpose - the
+    # viewer shows a mesh only once it is delivered (2026-12-07). Everything else must put
+    # something on screen.
+    silent = [t for t, n in out["rendered"].items()
+              if n == 0 and t not in ("closing", "stage", "mesh_partial")]
     assert not silent, (
         f"the backend publishes {sorted(silent)} and the browser draws nothing for them - "
         f"a user would see their run stall")
 
-    rows = {"Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"}
+    rows = {"Checking your CAD", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"}
     for stage, label in out["labels"].items():
-        assert label in rows, f"stage {stage!r} reaches the user as {label!r}, not one of the four rows"
+        assert label in rows, f"stage {stage!r} reaches the user as {label!r}, not one of the box's rows"
     assert out["labels"]["adaptive_refinement_sweep"] in rows, (
         "a stage the UI has no word for must join a row, not require a UI release")
 
@@ -172,9 +175,9 @@ def test_a_pending_job_says_it_is_waiting_for_a_worker(live):
         waitingCopy(null),
       ];
     })()""")
-    assert out[0] == "waiting for a worker to start (about 8 minutes)"
-    assert out[1] == "waiting for a worker to start (about 1 minute)"
-    assert out[2] == "waiting for a worker to start", "no estimate on the wire: no invented number"
+    assert out[0] == "Waiting for a mesh machine to start (this can take up to 8 minutes)."
+    assert out[1] == "Waiting for a mesh machine to start (this can take up to 1 minute)."
+    assert out[2] == "Waiting for a mesh machine to start.", "no estimate on the wire: no invented number"
     assert out[3] == "" and out[4] == "" and out[5] == "", "a worker has it: the line steps aside"
 
 
@@ -193,17 +196,18 @@ def test_the_review_lane_never_shows_raw_json(live):
       Stage.reasoning('reviewer', {id:'r2', phase:'completed', duration_ms:2600,
                                    content:'**Resubmitting corrected material** I need to cite the iso view.'});
       const lane = document.getElementById('stage').innerText;
-      const bodies = [...document.querySelectorAll('.e-think .body')].map(b => b.style.display === 'none' ? '' : b.textContent);
-      return {lane, call: document.querySelector('.e-tool .call').textContent, bodies};
+      return {lane, tools: document.querySelectorAll('.e-tool').length,
+              thoughts: document.querySelectorAll('.e-think').length};
     })()""")
-    assert out["call"] == "Zoom to region", out
-    for raw in ('"screen_x"', "magnification", '"axis_key"', "{", "Render crop", "**"):
+    # owner, 3 Dec: the review row shows what the run decided - never a tool card or the model's own reasoning
+    assert out["tools"] == 0 and out["thoughts"] == 0, out
+    for raw in ('"screen_x"', "magnification", '"axis_key"', "{", "Render crop", "**", "Zoom to region",
+                "I need to"):
         assert raw not in out["lane"], (raw, out["lane"])
-    assert out["bodies"] == ["", "Resubmitting corrected material I need to cite the iso view."], out
 
 
 def test_every_stage_the_backend_publishes_is_in_the_one_row_table(live, event_vocabulary):
-    # THE ONE TABLE (core/run_rows.js): every route's stages map onto the same four rows, so a new
+    # THE ONE TABLE (core/run_rows.js): every route's stages map onto the same five rows, so a new
     # backend stage is one line there - and a stage left out would silently join whatever row is open
     _types, stages = event_vocabulary
     out = live.evaluate("""(async () => {
@@ -215,8 +219,8 @@ def test_every_stage_the_backend_publishes_is_in_the_one_row_table(live, event_v
               build: [R.rowFor('builder', {type:'meshing'}, false), R.rowFor('builder', {type:'note'}, true)],
               receipt: R.rowFor('builder', {type:'receipt'}, true)};
     })()""".replace("__STAGES__", json.dumps([list(stages)])))
-    assert out["keys"] == ["engine", "design", "build", "review"]
-    assert out["titles"] == ["Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"]
+    assert out["keys"] == ["repair", "engine", "design", "build", "review"]
+    assert out["titles"] == ["Checking your CAD", "Choosing the engine", "Designing the mesh", "Creating the mesh", "Reviewing the mesh"]
     missing = [s for s, row in out["mapped"].items() if row not in out["keys"]]
     assert not missing, f"stages with no row in core/run_rows.js: {missing}"
     assert out["design"] == "design" and out["build"] == ["build", "build"] and out["receipt"] == "design"

@@ -242,8 +242,14 @@ def test_the_check_stores_the_skin_the_viewer_draws(tmp_path, monkeypatch):
     monkeypatch.setattr(scout_mod, "read_cad", lambda path: None)
     monkeypatch.setattr(scout_mod, "scout_cad", lambda path, *, prepared, shape=None: _Scout(_facts()))
 
-    def _skin(path, dest, *, prepared, shape=None):
+    def _skin(path, dest, *, prepared, shape=None, meshed=None):
         write_stl_binary(Path(dest), _box_triangles((0, 0, 0), (1, 1, 1)))
+        if meshed is not None:                          # VIEW-1 reads the view copy: here a meshed box
+            from OCP.BRepMesh import BRepMesh_IncrementalMesh
+            from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
+            box = BRepPrimAPI_MakeBox(1.0, 1.0, 1.0).Shape()
+            BRepMesh_IncrementalMesh(box, 0.1, False, 0.5, True)
+            meshed.append(box)
         return Path(dest)
     monkeypatch.setattr(scout_mod, "write_view_stl", _skin)
     monkeypatch.setattr(snaps_mod, "render_snapshots", lambda skin, openings, out: [])
@@ -266,6 +272,12 @@ def test_the_check_stores_the_skin_the_viewer_draws(tmp_path, monkeypatch):
     assert stored["skin_key"] == "sessions/abcdef12-1111/geometry_check/skin.json"
     assert stored["proposal"]["openings"][0]["centroid_mm"] == [0.0, 0.0, 0.0]
     assert stored["proposal"]["holes"] == []                   # a closed box has no hole to snap to
+    # VIEW-1: the box's edges classed and stored beside the skin; only the counts stay on the facts
+    health = stored["facts"]["edge_health"]
+    assert health["open"] == 0 and health["shared"] == 12 and health["branching"] == 0
+    assert health["object_key"] == "sessions/abcdef12-1111/geometry_check/edge_health.json"
+    assert json.loads(store.written[health["object_key"]])["counts"]["shared"] == 12
+    assert "_edge_health_payload" not in stored["facts"]
 
 
 def test_a_step_files_check_serves_the_holes_of_the_skin_the_stage_is_clicked_on(tmp_path, monkeypatch):
@@ -299,7 +311,7 @@ def test_a_step_files_check_serves_the_holes_of_the_skin_the_stage_is_clicked_on
         tube += [(a0, b1, b0), (a0, a1, b1), (c0, d0, d1), (c0, d1, c1),
                  (a0, c0, c1), (a0, c1, a1), (b0, d1, d0), (b0, b1, d1)]
 
-    def _skin(path, dest, *, prepared, shape=None):
+    def _skin(path, dest, *, prepared, shape=None, meshed=None):
         write_stl_binary(Path(dest), tube)
         return Path(dest)
     monkeypatch.setattr(scout_mod, "write_view_stl", _skin)
@@ -390,6 +402,41 @@ def test_the_naming_rescales_the_facts_and_the_skin_to_the_confirmed_unit(monkey
     assert abs(edge[0] - 2.0) < 1e-6                                          # and so did its edges
     # and the skin says by how much, for what is placed on it from the kernel's millimetres
     assert abs(new_skin["rescaled_by"] - 1000.0) < 1e-9
+
+
+def test_the_naming_re_reads_a_declared_units_facts_in_the_unit_in_force(monkeypatch):
+    """UNIT-5: the scout read the file in the unit it states (inches); by the naming the session holds another
+    unit. The facts are re-read in it whatever the scout's reading was, so the stage size is the size the run
+    meshes - an inch propeller was shown 443 mm under the label "mm" and meshed at 17 mm. A second naming of
+    the same session moves the skin no further."""
+    import base64
+    import json
+    import struct
+
+    from meshpipeline.contracts import object_storage
+
+    sid = "abcdef12-3333"
+    stored = _scouted(sid, unit_assumed=False, scale=0.0254)
+    skin = {"kind": "skin", "patches": [{"name": "skin", "points_b64":
+            base64.b64encode(struct.pack("<9f", *[0.0, 0.0, 0.0, 0.0254, 0.0, 0.0, 0.0, 0.0254, 0.0])).decode()}]}
+    store = _NamingStore({f"sessions/{sid}/geometry_check/scout.json": json.dumps(stored).encode(),
+                          f"sessions/{sid}/geometry_check/skin.json": json.dumps(skin).encode()})
+    monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
+    monkeypatch.setattr(gc, "_name_with_vision", lambda facts, shots, **k: {
+        "part": "pipe elbow", "flow": "internal", "input_kind": "body-surface", "confidence": 0.9,
+        "openings": [{"id": 1, "name": "water_in", "role": "inlet", "confidence": 0.9}], "_size": facts["size_mm"]})
+    mm = {"interpretation_id": "i1", "geometry_source_id": "s1", "unit": "mm", "scale_to_metres": 0.001,
+          "basis": "user_confirmed", "evidence": "test"}
+    k = 0.001 / 0.0254
+    for _ in range(2):
+        store.objects[f"sessions/{sid}/geometry_check/scout.json"] = json.dumps(stored).encode()
+        result = gc.run_geometry_naming(session_id=sid, owner_id="o1", purpose_text="water through the elbow",
+                                        interpretation=mm)
+        assert result["facts"]["scale_to_m"] == 0.001
+        assert result["facts"]["size_mm"][0] == round(_facts()["size_mm"][0] * k, 6)
+        new_skin = json.loads(store.objects[f"sessions/{sid}/geometry_check/skin.json"])
+        pts = struct.unpack("<9f", base64.b64decode(new_skin["patches"][0]["points_b64"]))
+        assert abs(pts[3] - 0.001) < 1e-7 and abs(new_skin["rescaled_by"] - k) < 1e-12
 
 
 def test_a_naming_that_finds_no_scout_in_time_marks_its_request_withdrawn(monkeypatch):
@@ -532,13 +579,19 @@ def test_a_naming_asked_long_ago_and_never_answered_reads_as_failed_but_keeps_th
     assert gc.time_boxed(scouted, withdrawn, now=1e12) is scouted               # gave up waiting for the scout
 
 
-def test_a_stale_check_never_holds_the_chat():
+def test_a_stale_check_never_holds_the_chat_it_is_said_with_check_again():
     from meshpipeline.application.geometry_hold import hold_decision
 
     pending = {"status": "pending", "written_at": 0.0}
     assert hold_decision(pending, None, None, now=10.0) == "queue"
     late = gc.time_boxed(pending, None, now=gc.SCOUT_HARD_LIMIT_S + gc.STALE_MARGIN_S + 1)
-    assert hold_decision(late, None, None, now=1e9) is None
+    # never a wait: the chat says the check did not finish, with Check again (one turn - the next goes on,
+    # geometry_hold.carried_on), never flow questions with a guessed engine (dev-areen 2026-12-01)
+    assert hold_decision(late, None, None, now=1e9) == "failed"
+    # a check that could not even be queued says so itself; the intake asks instead, as before
+    unqueued = {"status": "failed", "retry": "scout",
+                "reason": "the geometry check could not be started; the intake will ask instead"}
+    assert hold_decision(unqueued, None, None, now=1e9) is None
 
 
 def test_a_naming_that_gave_up_waiting_for_the_scout_holds_again_only_once_the_part_is_measured():

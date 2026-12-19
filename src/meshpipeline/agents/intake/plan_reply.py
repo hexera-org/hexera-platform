@@ -26,7 +26,7 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from typing import Any
 
 from meshpipeline.agents.intake import plan_talk as PT
@@ -36,8 +36,8 @@ logger = logging.getLogger(__name__)
 
 RULE = "NOTE-19"
 
-#: the longest a reply may be, in characters
-MAX_CHARS = 300
+#: the longest a reply may be, in characters (CHAT-new1: room for every ask of a message, three or four of them)
+MAX_CHARS = 400
 #: how long the model may take before the plain sentence is said
 TIMEOUT_S = 6.0
 #: where a reply came from (logged for debugging, never shown)
@@ -55,6 +55,10 @@ def facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> dict[str
     files = [a for a in note.get("attachments") or () if isinstance(a, Mapping)]
     pictures = PT.pictures_of(note)
     rows, unsure = PT.mine(note, view, note_id=note_id) if view is not None else ([], [])
+    # CHAT-new1: every other ask the notes' reader holds for these words, with how it will be met
+    asks = PT.asks_mine(note, view, note_id=note_id, rows=rows) if view is not None else []
+    # NOTE-xx: beside a count, "finer" on the whole part is the count's to size - never said as a setting of its own
+    rows, by_count = PT.over_count(rows)
     applied = []
     counts = [r for r in rows if r.get("count")]
     for r in counts:
@@ -72,6 +76,7 @@ def facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> dict[str
                         "place": {"picked": "they clicked it on the model",
                                   "guessed": "YOUR guess from their words: say it as yours ('I took that as ...') "
                                              "and that they can click it on the model if they meant another spot",
+                                  "named": "their words named it: every sharp edge of the part, no guess",
                                   "whole": "the whole model"}[how]})
     picture = ""
     if pictures:
@@ -85,6 +90,12 @@ def facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> dict[str
                     **({"a_click_that_answers_their_earlier_words": str(note["answers"])}
                        if note.get("answers") else {})},
         "applied": applied,
+        # CHAT-new1: EVERY other ask in their words, as the run's own reader holds it - each must be said: "set" ones
+        # with their numbers as given, the others as not possible, with why and what is built instead
+        "asks_in_this_message": [{"what": " ".join(str(a.get("what") or "").split()),
+                                  "will_be": ("applied as a setting" if a.get("how") == "set" else "NOT applied"),
+                                  **({"why_not": str(a.get("why") or "")} if a.get("how") != "set" else {})}
+                                 for a in asks],
         "flow_lines": PT.lines_mine(view, UN.said(note)),
         "could_not_place": [str(u.get("words") or u.get("quote") or "") for u in unsure],
         # NOTE-21: words that name ONE place where the part has several they do not tell apart: nothing set there,
@@ -102,14 +113,15 @@ def facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> dict[str
         "picture": picture,
         # NOTE-24: a count beside sizes the user typed - which one wins on this route; the result tells which held
         "count_may_not_hold": PT.count_clash(view, counts),
+        # NOTE-xx: "finer" on the whole part beside a count: the count sets how fine (one ask, said once)
+        **({"the_count_sets_how_fine": PT.COUNT_SETS_HOW_FINE} if by_count and counts else {}),
         # NOTE-26: what what they set does to the mesh, when it is worth saying (application/plan_cost)
         # (NOTE-26: what it costs is never in the reply - its own line follows it, count_owed)
         # what the checklist already holds from their earlier messages (so the reply can speak like one who knows it)
         "already_on_the_checklist": [{"what": PT.row_what(r), "where": PT.row_place(r)[0]}
                                      for r in (view or {}).get("rows") or ()
                                      if isinstance(r, Mapping) and r not in rows][:MAX_LISTED],
-        # NOTE-25: nothing on the checklist from it - what really happens to the words (kept: NOTE-18; read by every
-        # route's planning step as guidance: NOTE-2; told back with the result: NOTE-8, NOTE-12)
+        # NOTE-25 / CHAT-new2: nothing on the checklist from it - what is true of the words: they set nothing
         **_kept_facts(note, view, note_id=note_id),
         "no_checklist": view is None and bool(text.strip()),
         # nothing reads it before the run on this route: kept, read when the mesh is built - never "couldn't read"
@@ -119,35 +131,20 @@ def facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> dict[str
     }
 
 
-def _cost_facts(view: Mapping | None, rows) -> dict[str, Any]:
-    """NOTE-26: the plan's element count before and after what the user set, as the model may say it - no minutes
-    (application/plan_cost: no time model held covers the whole wait); {} when nothing was set by this message or the
-    change is too small to say (PT.cost_mine)."""
-    cost = PT.cost_mine(view, rows)
-    if not cost:
-        return {}
-    b, a = cost.get("before") or {}, cost.get("after") or {}
-    out: dict[str, Any] = {"elements_before": PT.count_words(b.get("elements")),
-                           "elements_after": PT.count_words(a.get("elements")),
-                           "needs_a_bigger_machine": bool(cost.get("bigger_machine")),
-                           "say_it_like": PT.cost_line(cost)}
-    return {"what_it_costs": out}
-
-
 def _kept_facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> dict[str, Any]:
     """NOTE-25: for words the checklist took nothing from, what the run really does with them; {} otherwise."""
     if not PT.took_nothing(note, view, note_id=note_id):
         return {}
     if PT.geometry_edit(UN.said(note)):
         return {"not_by_meshing": "they ask for a change to the CAD itself (removing or filling features), which "
-                                  "meshing cannot do: the mesh follows the part as it is. Their words are kept with "
-                                  "the request, and the result will say it was not applied"}
+                                  "meshing cannot do: the mesh follows the part as it is"}
     asked = PT.asks_of_the_mesh(UN.said(note))
-    return {"kept_for_planning": {
-        "what_happens": "nothing is set from these words now; they are kept, and you keep them in mind when the "
-                        "mesh is planned (the planning step reads them as guidance)",
-        "they_asked_something_of_the_mesh": asked,
-        **({"the_result": "the result will say what came of it"} if asked else {})}}
+    # CHAT-new2: what is TRUE of these words - they set nothing, and nothing on the plan changes for them; never "kept
+    # in mind" (an empty promise: the run box then said "no mesh setting of ours matches it")
+    return {"sets_nothing": {
+        "what_happens": ("no mesh setting of ours matches what they asked, so nothing on the plan changes for it"
+                         if asked else "it is context, not a mesh setting, so nothing on the plan changes"),
+        "they_asked_something_of_the_mesh": asked}}
 
 
 # #
@@ -157,14 +154,12 @@ def _kept_facts(note: Mapping, view: Mapping | None, *, note_id: str = "") -> di
 def _block_voice() -> str:
     return ("You are the meshing assistant, talking with an engineer in chat while they set up a mesh. Answer THE "
             "PERSON, the way a friendly colleague would: first person ('I've set', 'I'll go finer', 'I took that "
-            "as'), contractions, everyday words. When you did what they asked, you may start with a short, natural "
-            "acknowledgement that fits what they said, a different one each time: a question like 'can you do X?' "
-            "gets 'Sure', 'Yep' or 'Done'; a statement gets 'Okay', 'All right', 'Sounds good', 'Will do' or "
-            "'Done', or no opener at all - just say what you did. Use 'Got it' rarely, and never when your last "
-            "reply (it is given) opened with it. When you could NOT do it, or could not tell where, give no "
-            "acknowledgement at all (words you keep in mind for the planning are not that: see below): say it straight ('I couldn't tell where the lip is'). Then say what you set "
-            "and where, in your own words, as short as it can be said. One or two short sentences. No exclamation "
-            "marks, no emoji, no 'Certainly', no 'Great question', no 'As an AI'.\n")
+            "as'), contractions, everyday words. Open with what you set, not with filler: never 'Noted', 'Got it', "
+            "'Sounds good' or 'I'll keep that in mind'. Only a question like 'can you do X?' may get a "
+            "one-word 'Yes,' or 'Sure,' first. When you could NOT do something, or could not tell where, say it "
+            "straight ('I couldn't tell where the lip is', 'I can't set two rows round the holes'). Say what you set "
+            "and where, in your own words, as short as it can be said: the fewest sentences that hold every ask. No "
+            "exclamation marks, no emoji, no 'Certainly', no 'Great question', no 'As an AI'.\n")
 
 
 def _block_facts_only() -> str:
@@ -172,9 +167,13 @@ def _block_facts_only() -> str:
             "picked', 'the 22 mm hole', 'the whole mesh'. Never mention mesh quality, time, an element or cell "
             "count the facts do not hold, or anything that will happen beyond the facts. Never use a number that is not in the facts. If nothing "
             "was applied, do not say or suggest that anything was set: say plainly what you couldn't take and what "
-            "they can do (kept_for_planning is different: see below). Nothing has been meshed yet at this point: speak of what you've SET or what you'll do "
+            "they can do (sets_nothing is different: see below). Nothing has been meshed yet at this point: speak of what you've SET or what you'll do "
             "('I've set 1 mm on Face 23', 'I'll go finer at that hole'), never of a mesh already made ('I've made the "
-            "mesh finer' is wrong). If kept_for_the_run is true, nothing reads it before the run: say you've noted it (with "
+            "mesh finer' is wrong). EVERY ASK IN THEIR MESSAGE IS ANSWERED IN THIS ONE REPLY: each entry of applied "
+            "and of asks_in_this_message is said - the ones 'applied as a setting' with their numbers exactly as "
+            "given, the 'NOT applied' ones plainly as not possible, with why_not in a few plain words; never leave "
+            "one out, never promise one that is NOT applied, never say you'll keep it in mind. If kept_for_the_run "
+            "is true, nothing reads it before the run: say you've kept it (with "
             "the size and face from their message) and, in a few words of your own, that the result will show "
             "whether this mesher could apply it; never say it is applied or set, and never say you couldn't read "
             "it. Never cite rule ids.\n")
@@ -199,7 +198,10 @@ def _block_count() -> str:
             "'at least 2 million cells', 'about 800k elements'). A count needs no place. If count_may_not_hold says "
             "something, the count may not fit with sizes they typed: say in a few natural words which one wins and "
             "that the result will say if the count couldn't be held; never promise the count. You may mention what "
-            "is already_on_the_checklist when it helps, never as something this message set.\n")
+            "is already_on_the_checklist when it helps, never as something this message set. If "
+            "the_count_sets_how_fine is there, they also said 'fine' or 'finer' for the whole part: say in a few "
+            "words that the count sets how fine the whole part is; never say you set a finer mesh on the whole "
+            "part.\n")
 
 
 def _block_cost() -> str:
@@ -211,20 +213,19 @@ def _block_cost() -> str:
 
 
 def _block_examples() -> str:
-    return ("Examples of the voice (the facts differ each time; never copy their numbers, and do not reuse their "
-            "openers in the same order):\n"
+    return ("Examples of the voice (the facts differ each time; never copy their numbers):\n"
             "They: 'can you do a 0.5 mm mesh sizing in here?' (Face 23 picked; applied 0.5 mm on Face 23) -> "
-            "'Sure, I've set 0.5 mm elements on Face 23.'\n"
-            "They: '1 mm on these too' (3 faces picked; applied 1 mm on them) -> 'Done, those 3 faces get 1 mm "
+            "'Yes, I've set 0.5 mm elements on Face 23.'\n"
+            "They: '1 mm on these too' (3 faces picked; applied 1 mm on them) -> 'Those 3 faces get 1 mm "
             "elements as well.'\n"
             "They: 'in that big hole I want a refined mesh, see the picture' (picture; finer at the hole, 22 mm "
-            "across, your guess) -> 'Okay, I'll go finer in that hole. I took it as the 22 mm one, so click it on "
+            "across, your guess) -> 'I'll go finer in that hole. I took it as the 22 mm one, so click it on "
             "the model if you meant another spot. I can't read the picture itself, so I went by your words.'\n"
             "They: '2 mm on the flange' (applied 2 mm on the flange, your guess) -> 'I've put 2 mm on the flange. "
             "That's my read of where you meant; click it on the model if not.'\n"
-            "They: 'keep skewness under 0.8' (applied to the whole model) -> 'Will do, I'll hold skewness under 0.8 "
+            "They: 'keep skewness under 0.8' (applied to the whole model) -> 'I'll hold skewness under 0.8 "
             "across the whole mesh.'\n"
-            "They: 'use 3 mm everywhere' (applied 3 mm on the whole model) -> 'All right, 3 mm elements across the "
+            "They: 'use 3 mm everywhere' (applied 3 mm on the whole model) -> '3 mm elements across the "
             "whole part.'\n"
             "They: '1 mm on the lip' (could not be placed) -> 'I couldn't tell where the lip is. Click it on the "
             "model and send that again.'\n"
@@ -232,48 +233,51 @@ def _block_examples() -> str:
             "part and I can't tell which one you mean from the picture, so I haven't set it yet. Click it on the "
             "model and send that again.'\n"
             "They: 'keep it under 1.5 million elements' (applied: a count, at most 1.5 million elements) -> "
-            "'Will do, I'll keep the mesh under 1.5 million elements.'\n"
-            "They: 'about 800k elements' (applied: a count; count_may_not_hold: their 2 mm size wins) -> 'Okay, "
-            "I'll aim for about 800k elements. Your 2 mm size comes first, so if both can't fit, the result will "
+            "'I'll keep the mesh under 1.5 million elements.'\n"
+            "They: 'about 800k elements' (applied: a count; count_may_not_hold: their 2 mm size wins) -> "
+            "'I'll aim for about 800k elements. Your 2 mm size comes first, so if both can't fit, the result will "
             "say so.'\n"
-            "They: 'y+ of 1 on the walls please' (kept_for_the_run) -> 'Noted, y+ of 1 on the walls. The result "
+            "They: 'y+ of 1 on the walls please' (kept_for_the_run) -> 'I've kept a y+ estimate of about 1 on the walls. The result "
             "will show whether this mesher could apply it.'\n"
-            "They: 'the part is cast aluminium' (kept_for_planning) -> 'Got it, cast aluminium. I'll keep that in "
-            "mind when the mesh is planned.'\n"
-            "They: 'it's for a stress analysis' (kept_for_planning) -> 'Noted, it's for a stress analysis. I'll keep "
-            "that in mind for the mesh planning.'\n"
-            "They: 'make it a good quality mesh please' (kept_for_planning, they_asked_something_of_the_mesh) -> "
-            "'Okay, a good quality mesh. I'll keep that in mind when the mesh is planned, and the result will say "
-            "what came of it.'\n"
+            "They: 'around 500k cells, 5 boundary layers, first layer 0.05 mm' (applied: a count, about 500k cells; "
+            "asks_in_this_message: 5 boundary layers, first boundary layer 0.05 mm thick, both applied) -> 'I'll aim "
+            "for about 500k cells, with 5 boundary layers and a first layer 0.05 mm thick.'\n"
+            "They: '5 mm quads, two rows of elements around every hole' (asks_in_this_message: global element size "
+            "5 mm and quads applied; 'two rows of elements around every hole' NOT applied, no setting matches it) -> "
+            "'I've set 5 mm quads. I can't set two rows of elements round every hole: no mesh setting of ours does "
+            "that, so the mesh is built without it.'\n"
+            "They: 'the part is cast aluminium' (sets_nothing) -> 'Cast aluminium doesn't set anything on the mesh, "
+            "so the plan stays as it is.'\n"
+            "They: 'make it a good quality mesh please' (sets_nothing, they_asked_something_of_the_mesh) -> 'No "
+            "setting of ours matches a good quality mesh as such, so nothing on the plan changes for it.'\n"
             "They: 'remove the small holes' (not_by_meshing) -> 'Removing holes is a change to the CAD itself, which "
-            "meshing can't do, so the mesh keeps them. I've kept your note, and the result will say it wasn't "
-            "applied.'\n")
+            "meshing can't do, so the mesh keeps them.'\n")
 
 
 def _block_kept() -> str:
-    return ("If kept_for_planning is there, this message set nothing and that is fine: answer like a person who "
-            "heard them, in ONE short sentence, two at most. A short opener fits here ('Got it', 'Noted', 'Okay'); "
-            "say what they told you in a few words of your own (never their whole sentence, never in quotation "
-            "marks) and that you'll keep it in mind when the mesh is planned. Only if "
-            "they_asked_something_of_the_mesh is true may you add that the result will say what came of it. No "
-            "list of what they can set, no 'checklist', no 'lock in', no 'mesh setting', and never say it is set, "
-            "applied, done or guaranteed. If not_by_meshing is there, they asked for a "
-            "change to the CAD itself: say meshing can't do that, so the mesh follows the part as it is, and that "
-            "you've kept their words and the result will say it wasn't applied.\n")
+    return ("If sets_nothing is there, this message set nothing: say so as it is, in ONE short sentence, two at "
+            "most - what they told you in a few words of your own (never their whole sentence, never in quotation "
+            "marks) and, as what_happens says, that it sets nothing and nothing on the plan changes for it. No "
+            "opener ('Noted', 'Got it', 'Okay'), never 'I'll keep that in mind', never a promise about the result, "
+            "no list of what they can set, no 'checklist', no 'lock in', and never say it is set, applied, done or "
+            "guaranteed. If not_by_meshing is there, they asked for a change to the CAD itself: say meshing can't "
+            "do that, so the mesh follows the part as it is.\n")
 
 
 def _block_language() -> str:
     return ("Answer in the language the user wrote in. Plain text only: no markdown, no lists, no quotes around the "
-            "whole reply. At most 300 characters.\n")
+            f"whole reply. At most {MAX_CHARS} characters.\n")
 
 
 #: THE REPLY WRITER'S PROMPT BLOCKS (name, purpose, build), composed in this order - the only system text it gets
 PLAN_REPLY_PROMPT_BLOCKS: tuple = (
-    ("voice", "answer the person: first person, contractions, a natural acknowledgement that fits what they said, "
-              "then what is set and where; one or two sentences; varied; no exclamation marks, emoji or filler",
-     _block_voice),
-    ("facts_only", "only what the facts say; the place in its natural short form; no quality, counts, time or "
-                   "promises; no number or claim the facts do not hold; no rule ids", _block_facts_only),
+    ("voice", "answer the person: first person, contractions, no filler opener ('Noted', 'Got it', 'Sounds good'), "
+              "what is set and where, and what can't be, straight; the fewest sentences; no exclamation marks or "
+              "emoji", _block_voice),
+    ("facts_only", "only what the facts say; the place in its natural short form; every ask in the message said in "
+                   "this one reply, set ones with their numbers, the others as not possible with why; no quality, "
+                   "counts, time or promises; no number or claim the facts do not hold; no rule ids",
+     _block_facts_only),
     ("guess_and_picture", "a guess said as mine with how to correct it; words not placed said; a kind of place the "
                           "part has none of: none found, what it has, nothing set, a click asked; a picture: kept, "
                           "not read, once", _block_guess_and_picture),
@@ -281,11 +285,11 @@ PLAN_REPLY_PROMPT_BLOCKS: tuple = (
               "wins and that the result tells it, never a promise", _block_count),
     ("cost", "what they set does to the mesh, when worth saying: elements before and after (no minutes), a bigger "
              "machine if needed, one plain sentence, no warning", _block_cost),
-    ("kept", "words that set nothing: one or two short natural sentences - what they said, in my words, kept in "
-             "mind when the mesh is planned (the result told only when they asked something of the mesh); no menu, "
-             "no jargon; a change to the CAD: meshing can't, kept, told; never 'set'", _block_kept),
-    ("examples", "four or five example exchanges in that voice", _block_examples),
-    ("language", "the user's own language; plain text; at most 300 characters", _block_language),
+    ("kept", "words that set nothing: one or two short sentences - what they said, in my words, and that it sets "
+             "nothing so nothing on the plan changes; never 'keep in mind', no opener, no menu, no jargon; a change "
+             "to the CAD: meshing can't; never 'set'", _block_kept),
+    ("examples", "example exchanges in that voice", _block_examples),
+    ("language", "the user's own language; plain text; at most MAX_CHARS characters", _block_language),
 )
 
 
@@ -312,6 +316,14 @@ _CLAIM = re.compile(r"\b(?:applied|applying|added|in place|done|i(?:'| ha)ve (?:
                     r"noted|got)|i set|i(?:'| wi)ll (?:go|use|set|make|hold|keep|put|add|apply)|is set|are set|"
                     r"now set|set to|set at|set on|will use|now using|now uses|sized|gets?|getting)\b", re.I)
 _BANNED = re.compile(r"!|\bcertainly\b|\bas an ai\b|\bgreat question\b|[\U0001F300-\U0001FAFF☀-➿]", re.I)
+#: CHAT-new2: filler and the empty promise - never said in a reply to a mesh ask ("Noted. I'll keep 5 mm quads and two
+#: rows around every hole in mind", 3 Dec, then "no mesh setting of ours matches it" one line later)
+_FILLER = re.compile(r"\b(?:noted|got it|sounds good|in mind|bear (?:that|it) in mind)\b", re.I)
+#: CHAT-new1: an ask that can't be applied, said as such
+_CANT = re.compile(r"\b(?:can'?t|cannot|can not|won'?t|isn'?t|aren'?t|not|no)\b", re.I)
+#: words that name no ask by themselves (the ask's own words beside them do)
+_GENERIC = frozenset("""mesh meshes element elements cell cells size sizes global whole part every around about first
+    from with your notes shell solid each where they this that them than into only fit better""".split())
 #: a guessed place said as one: the reply says it is a guess, or how to correct it
 _GUESS_SAID = re.compile(r"\b(?:click|pick|guess\w*|took (?:that|it|this) as|assum\w*|another (?:spot|place|one)|"
                          r"somewhere else|elsewhere|different (?:spot|place|one)|meant)\b", re.I)
@@ -393,9 +405,8 @@ _SET_CLAIM = re.compile(r"\b(?:applied|applying|in place|locked in|i(?:'| ha)ve 
                         r"i set|i(?:'| wi)ll (?:set|use|apply|make|put|add|go|hold)|is set|are set|now set|set to|"
                         r"set at|set on|sized|guarantee\w*|will be (?:applied|set|used)|done)\b", re.I)
 _NEGATED = re.compile(r"(?:n't|n’t|\bnot|\bnever|\bno|\bcannot)\b[^.;]{0,25}$", re.I)
-_JARGON = re.compile(r"\bmesh settings?\b", re.I)
 #: NOTE-25: words kept for the planning are answered like a person: none of our form words, no menu of what can be set
-_FORM_WORDS = re.compile(r"\b(?:mesh settings?|checklist|lock(?:ed)? (?:it |that |this )?in)\b", re.I)
+_FORM_WORDS = re.compile(r"\b(?:checklist|lock(?:ed)? (?:it |that |this )?in)\b", re.I)
 _MENU = re.compile(r"\b(?:(?:i|you) can (?:set|give|type|click|pick|add)|click\w*|quality limit|element count|"
                    r"if you want something)\b", re.I)
 _RESULT = re.compile(r"\bresults?\b", re.I)
@@ -418,20 +429,25 @@ def _quotes_them(text: str, f: Mapping) -> bool:
     return False
 
 
+#: CHAT-new2: words that set nothing, said as such ("doesn't set anything", "nothing on the plan changes", "no setting
+#: of ours matches")
+_NOTHING_SAID = re.compile(r"\b(?:nothing|doesn'?t|does not|don'?t|do not|won'?t|will not|can'?t|cannot|isn'?t|"
+                           r"no (?:\w+ ){0,3}(?:setting|change))\b", re.I)
+
+
 def _kept_check(text: str, f: Mapping) -> str:
-    """NOTE-25: a reply to words kept for the planning reads like a person: short, their words not quoted back, no
-    form words, no menu, and the result told only when they asked something of the mesh. "" when it may be said."""
-    kept = f.get("kept_for_planning") or {}
+    """NOTE-25 / CHAT-new2: a reply to words that set nothing reads like a person: short, their words not quoted
+    back, no form words, no menu, and no promise about the result. "" when it may be said."""
     if _FORM_WORDS.search(text):
-        return "our form words ('checklist', 'lock in', 'mesh setting')"
+        return "our form words ('checklist', 'lock in')"
     if _MENU.search(text):
         return "a list of what can be set"
     if _sentences(text) > KEPT_SENTENCES + (1 if (f.get("message") or {}).get("pictures") else 0):
-        return "a kept note said in more than two sentences"
+        return "words that set nothing said in more than two sentences"
     if _quotes_them(text, f):
         return "their sentence quoted back"
-    if _RESULT.search(text) and not kept.get("they_asked_something_of_the_mesh"):
-        return "the result promised for plain context"
+    if _RESULT.search(text):
+        return "a promise about the result for words that set nothing"
     return ""
 
 
@@ -466,6 +482,9 @@ def _count_check(text: str, f: Mapping) -> str:
     return ""
 
 
+#: NOTE-xx: "finer ... whole part" (or "whole part ... finer") said as a setting of its own
+_FINER_WHOLE = re.compile(r"\b(?:finer|coarser)\b[^.]{0,40}\b(?:whole|entire|everywhere|all over)\b|"
+                          r"\b(?:whole|entire)\b[^.]{0,40}\b(?:finer|coarser)\b", re.I)
 _BIGGER = re.compile(r"\b(?:bigger|larger|faster|more powerful)\s+machine\b", re.I)
 
 
@@ -479,6 +498,29 @@ def _cost_check(text: str, f: Mapping) -> str:
         return "the cost not said"
     if _BIGGER.search(text) and not cost.get("needs_a_bigger_machine"):
         return "a bigger machine said when none is needed"
+    return ""
+
+
+def _key_words(what: str) -> set[str]:
+    """The words that name an ask ("two rows of elements around every hole" -> rows, hole), as 4-letter stems."""
+    return {w[:4] for w in re.findall(r"[a-z]{4,}", str(what or "").casefold()) if w not in _GENERIC}
+
+
+def _asks_check(text: str, f: Mapping) -> str:
+    """CHAT-new1: EVERY ASK IN THE MESSAGE IS ANSWERED - each one's numbers (or, with none, its own words) are in the
+    reply, and one that is NOT applied is said as not possible, never promised. "" when the reply may be said."""
+    low = text.casefold()
+    stems = {w[:4] for w in re.findall(r"[a-z]{4,}", low)}
+    for a in f.get("asks_in_this_message") or ():
+        what = str(a.get("what") or "")
+        nums = _numbers(what)
+        if nums and not nums <= _numbers(text):
+            return f"an ask left out ({what})"
+        keys = _key_words(what)
+        if not nums and keys and not keys & stems:
+            return f"an ask left out ({what})"
+        if a.get("will_be") != "applied as a setting" and not _CANT.search(text):
+            return f"an ask that is not applied, not said as such ({what})"
     return ""
 
 
@@ -496,12 +538,18 @@ def check(reply: str, f: Mapping, *, last_reply: str = "") -> str:
         return "a rule id"
     if _BANNED.search(text):
         return "an exclamation, filler or emoji"
+    if _FILLER.search(text):
+        return "filler or an empty promise ('noted', 'got it', 'in mind')"
     allowed = _numbers(json.dumps(f, ensure_ascii=False))
     allowed |= {str(len(a)) for a in ((f.get("message") or {}).get("faces_picked") or [],) if a}
     stray = sorted(_numbers(text) - allowed)
     if stray:
         return f"a number not in the facts ({', '.join(stray)})"
-    applied = list(f.get("applied") or ()) or list(f.get("flow_lines") or ())
+    why = _asks_check(text, f)
+    if why:
+        return why
+    applied = (list(f.get("applied") or ()) or list(f.get("flow_lines") or ())
+               or [a for a in f.get("asks_in_this_message") or () if a.get("will_be") == "applied as a setting"])
     if f.get("applied"):
         # (NOTE-24: a count is the whole mesh's by nature - it names no place)
         if any(not a.get("count") for a in f["applied"]) and not _place_named(text, f):
@@ -509,18 +557,19 @@ def check(reply: str, f: Mapping, *, last_reply: str = "") -> str:
         why = _count_check(text, f) or _cost_check(text, f)
         if why:
             return why
+        if f.get("the_count_sets_how_fine") and _FINER_WHOLE.search(text):
+            return "a finer mesh on the whole part said beside a count (the count sets how fine)"
         if any(str(a.get("place") or "").startswith("YOUR guess") for a in f["applied"]) \
                 and not _GUESS_SAID.search(text):
             return "a guessed place not said as a guess"
-    if f.get("kept_for_planning") or f.get("not_by_meshing"):
-        # NOTE-25: kept words are said as kept - never as set, applied or guaranteed, never in our jargon
+    if f.get("sets_nothing") or f.get("not_by_meshing"):
+        # NOTE-25 / CHAT-new2: words that set nothing are said as setting nothing - never as set, applied or
+        # guaranteed, never as "kept in mind"
         if _claims_set(text):
-            return "claims something was applied when nothing was (a kept note)"
-        if not _KEPT.search(text):
-            return "a kept note not said as kept"
-        if _JARGON.search(text):
-            return "our jargon ('mesh setting')"
-        why = _kept_check(text, f) if f.get("kept_for_planning") else ""
+            return "claims something was applied when nothing was (words that set nothing)"
+        if not _NOTHING_SAID.search(text):
+            return "words that set nothing, not said as setting nothing"
+        why = _kept_check(text, f) if f.get("sets_nothing") else ""
         if why:
             return why
     elif f.get("kept_for_the_run") and not applied:
@@ -595,6 +644,220 @@ async def written(note: Mapping, view: Mapping | None, *, note_id: str = "", las
 _LOCKS: dict[str, asyncio.Lock] = {}
 
 
+# #
+# CHAT-llm1: the plan step's replies through the one conversational reply writer
+# #
+
+def _route_words(messages: Sequence[Any]) -> str:
+    try:
+        from meshpipeline.agents.intake import flow
+        return {"fea": "FEA (structural)", "cfd": "CFD (flow)"}.get(flow.route_of(list(messages or ())), "")
+    except Exception:  # noqa: BLE001 - the reply goes without the route
+        return ""
+
+
+def _lookup_for(session: Any, card: Mapping | None) -> Callable:
+    """CHAT-llm13: look_up_mesh at the plan step - the plan for the next run at the place asked (the card's rows for
+    the user's requirements there, the bodies by the names the user sees); after a run, the delivered mesh there."""
+    sid = str(getattr(session, "id", "") or "")
+
+    async def lookup(args: Mapping) -> dict:
+        from meshpipeline.agents.intake import reply_writer as RW
+        from meshpipeline.application import mesh_lookup
+        planned = await mesh_lookup.plan_step_look(sid, args, rows=RW.rows_of_card(card or {}),
+                                                   names=await asyncio.to_thread(RW.part_names, sid), session=session)
+        job = str(getattr(session, "job_id", "") or "")
+        if sid:
+            # (the part's newest mesh, a family's or study's build too: application/build_mesh, 19 Dec)
+            from meshpipeline.application import build_mesh as BM
+            job = await BM.adelivered_ref(sid, job)
+        if not job:
+            return planned
+        return {"planned_for_the_next_run": planned,
+                "in_the_mesh_delivered_last": mesh_lookup.look(await mesh_lookup.delivered_index(job), args)}
+    return lookup
+
+
+async def say(session: Any, *, words: str, did: Sequence[Mapping], plain: str, owner_id: str, where: str,
+              faces: Sequence[Any] = (), pictures: int = 0, plan: Mapping | None = None,
+              facts: Mapping | None = None, stage: str = "plan, before the mesh is made",
+              next_step: str = "", ask_fn=None, view: Mapping | None = None,
+              card: Mapping | None = None) -> dict[str, str]:
+    """CHAT-llm1: the reply to the plan step's latest message, written by the reply writer from the conversation, the
+    part's facts, the plan's numbers and `did` (what the system did with the message), with `plain` as the fallback.
+    Never raises: {"text", "source", "why"}."""
+    from meshpipeline.agents.intake import reply_writer as RW
+    sid = str(getattr(session, "id", "") or "")
+    messages = list(getattr(session, "messages", None) or [])
+    try:
+        # CHAT-llm12: the card as it stands with this message (each part's treatment, what was set): waited for while
+        # it still reads the newest words - said before it, the solid was named as the case's first body
+        if card is None:
+            card = await RW.card_now(session) if sid else {"status": "none"}
+        from meshpipeline.application import mesh_lookup
+        # CHAT-N5: THE PLAN AS THE NEXT RUN WILL MESH IT - with the user's notes as they stand: a question waits for it
+        # while it is worked out; a requirement's reply never waits (its cost comes after it, NOTE-26)
+        next_plan = await mesh_lookup.next_run_plan(sid, session=session,
+                                                    wait_s=0.0 if where == "plan_requirement" else None) if sid else {}
+        part = await asyncio.to_thread(RW.part_facts, sid) if sid else {}
+        if sid:
+            # CHAT-N11: the plan card as it is on screen and the part check's true state, from their own sources - the
+            # engine said is the card's, and why from the ranking's reasons, never another mesher
+            shown = await asyncio.to_thread(RW.plan_card_said, session)
+            facts = {**dict(facts or {}), "the_plan_card_on_screen": shown,
+                     **({"the_part_check": st} if (st := await asyncio.to_thread(
+                         RW.check_state, sid, messages, planned=bool(getattr(session, "request_txt", None))))
+                        else {})}
+            part = RW.with_card_engine(part, shown)
+        if next_plan.get("pending") and part.get("thinnest_wall"):
+            part = {**part, "thinnest_wall": mesh_lookup.wall_while_pending(part["thinnest_wall"])}
+        if card.get("status") == RW.CARD_STALE:
+            part = {**part, "each_part_pending": RW.CARD_READING}
+        if faces and sid:
+            # CHAT-llm13: the picked place's numbers - what is planned there, and what the last delivered mesh is there
+            here = await mesh_lookup.at_plan_step(sid, faces, RW.rows_of_card(card),
+                                                  job_id=str(getattr(session, "job_id", "") or ""), plan=next_plan)
+            if here:
+                facts = {**dict(facts or {}), "at_the_faces_they_picked": here}
+        if plan is None and sid:
+            from meshpipeline.application import fea_check
+            plan = await asyncio.to_thread(fea_check.planned_sizes, sid)
+        # CHAT-llm11: the plan as it stands now (with the requirements so far: what the card is drawn from), never
+        # the check's first plan once a requirement moved it; CHAT-llm12: said as the plan only when it is the cost of
+        # the notes as they stand, and the did-list made to agree with it before the model speaks
+        planned = RW.plan_now(view, plan, set_now=any(i.get("status") in RW.SETS for i in did),
+                              cost=await asyncio.to_thread(cost_state, session, view))
+        # CHAT-llm13: the plan as the card names it when the user's model makes bricks (or shells and solids) - its
+        # engine and elements, never the tetrahedral costing said as the plan; CHAT-F5: made BEFORE the did-list is
+        # held to the plan, so a "hex mesh" the notes' reading matched to no setting is not said as not possible
+        planned = RW.with_model_engine(planned, await asyncio.to_thread(RW.model_plan, session, view))
+        if next_plan.get("pending") and where != "plan_requirement":
+            # CHAT-N8: a question while the plan with their notes is still worked out (waited for above, bounded):
+            # no size of a plan made without their notes is in the facts - the model says the sizes are being
+            # worked out with what they typed, and gives no figure it cannot stand behind
+            planned = {**{k: planned[k] for k in ("engine", "element") if isinstance(planned, Mapping)
+                          and planned.get(k)}, "sizes_with_their_notes": mesh_lookup.PLAN_PENDING}
+        did = RW.agree_with_plan(did, planned)
+        b = RW.brief(words=words, stage=stage, did=did, faces=faces, pictures=pictures, route=_route_words(messages),
+                     part=part, plan=planned, facts=facts, next_step=next_step or RW.PLAN_NEXT, plain=plain,
+                     open_question=await asyncio.to_thread(RW.reader_question, sid) if sid else "")
+        return await RW.write(b, conversation=messages, fallback=plain, where=where, session_id=sid,
+                              user_id=owner_id, ask_fn=ask_fn, lookup=_lookup_for(session, card) if sid else None)
+    except Exception as exc:  # noqa: BLE001 - the plain sentence stands
+        logger.warning("plan reply: the reply writer failed (%s: %s) - session=%s", type(exc).__name__,
+                       str(exc)[:200], sid)
+        return {"text": plain, "source": SOURCE_FALLBACK, "why": f"writer failed ({type(exc).__name__})"}
+
+
+async def requirement_said(session: Any, note: Mapping, view: Mapping | None, *, note_id: str,
+                           owner_id: str) -> tuple[str, str]:
+    """CHAT-llm1 / CHAT-llm4: a requirement's reply - the did-list from the checklist's facts for this message, any
+    item the "Your model" card holds as not found yet or not possible never said as set - written by the reply
+    writer. (reply, source)."""
+    from meshpipeline.agents.intake import reply_writer as RW
+    plain = PT.reply_for(note, view, note_id=note_id)
+    said = UN.said(note)
+    fixed = PT.fixed_reply(note, view)
+    if fixed:
+        did = [RW.item(said, RW.KEPT, why=fixed)]
+    else:
+        did = RW.did_from_plan_facts(facts(note, view, note_id=note_id))
+        turn = await asyncio.to_thread(RW.turn_did, note, str(getattr(session, "id", "") or ""))
+        if turn:
+            # CHAT-llm4: the card's own account of this message (engines/promises.turn_outcome) is what was set; the
+            # checklist's facts add only what sets nothing (kept for the run, not by meshing, small talk)
+            did = turn + [i for i in did if i.get("status") in (RW.KEPT, RW.NOT_POSSIBLE, RW.NOTHING)]
+        # CHAT-llm12: ONE STORY - what this message set is the "Your model" card's rows as they stand with it (waited
+        # for while the card still reads it), never another reading's ("Set: 0.001 mm" beside "not possible yet")
+        card = await RW.card_now(session)
+        by_card = RW.did_by_card(did, card, said)
+        if by_card != did:
+            did = by_card
+            plain = RW.plain_of(did) or plain
+        if turn and any(i.get("status") not in RW.SETS for i in did):
+            # the plain sentence says each ask as the did-list holds it (never "I've set" beside one not set)
+            plain = RW.plain_of(did) or plain
+        if any(i.get("status") not in RW.SETS for i in did) and not any(i.get("status") in RW.SETS for i in did) \
+                and "I've set" in plain:
+            # the card holds it as not placed: the plain sentence may not say it was set either
+            plain = ("That isn't placed on the part yet, so nothing is set for it. Click the faces on the model and "
+                     "send it again.")
+    count_line, count_key = await asyncio.to_thread(_count_now, session, view, note, note_id)
+    if count_line and not any(i.get("status") in RW.SETS for i in did):
+        # CHAT-llm12: nothing of this message is set by the card's account: no count is said as its doing
+        count_line = ""
+    if count_line and await asyncio.to_thread(costing_not_the_plan, session, view):
+        # CHAT-N1: the costing is tetrahedral and the user's model makes hexahedra (or shells): never its count
+        count_line = ""
+    if count_line:
+        # CHAT-llm1: the count this message moved, when it has already landed, is said in the one reply - never as a
+        # second message after it
+        plain = f"{plain} {count_line}"
+    got = await say(session, words=said, did=did, plain=plain, owner_id=owner_id, where="plan_requirement", view=view,
+                    card=card if not fixed else None,
+                    faces=list(note.get("faces") or ()), pictures=len(PT.pictures_of(note)),
+                    facts={**({"element_count_now": count_line} if count_line else {}), "already_set_before":[{"what": PT.row_what(r), "where": PT.row_place(r)[0]}
+                                                  for r in (RW.their_asks(view) or {}).get("rows") or ()
+                                                  if isinstance(r, Mapping)
+                                                  and str(r.get("note") or "") != note_id][:MAX_LISTED]})
+    if count_key:
+        from meshpipeline.application import part_matches as PM
+        await asyncio.to_thread(PM.count_said, str(getattr(session, "id", "") or ""), count_key)
+    return got["text"], got["source"]
+
+
+#: CHAT-llm12: the plan cost on the view, matched against the notes as they stand
+COST_CURRENT, COST_PENDING, COST_NONE = "current", "being worked out", "could not be worked out"
+
+
+def cost_state(session: Any, view: Mapping | None) -> str:
+    """CHAT-llm12: whether the plan cost on `view` is the cost of the notes AS THEY STAND (this message included):
+    COST_CURRENT when the reading under the notes' current key was costed and the view holds that cost;
+    COST_NONE when that reading is done and no cost could be worked out for it; else COST_PENDING (still being read
+    or costed - the cost on the view is then an older reading's and is never said as the plan with this message:
+    0.001 mm was said set while the card still held the 1 mm plan). Never raises."""
+    try:
+        from meshpipeline.application import part_matches as PM
+        from meshpipeline.application.geometry_check import read_check
+        sid = str(getattr(session, "id", "") or "")
+        notes = PM.notes_of(getattr(session, "user_notes", None), getattr(session, "request_txt", None))
+        if not sid or not notes.strip():
+            return COST_CURRENT                     # no words to read: the stage's own plan is the plan
+        seen = PM.parts_seen(read_check(sid)) or PM.NOTES_ONLY
+        stored = PM._read(sid, PM.MATCHES)
+        if not stored or stored.get("status") != "done" or stored.get("key") != PM.key_of(notes, seen["table"]):
+            return COST_PENDING
+        if not stored.get("cost"):
+            # CHAT-N8: a reading made while the part was still sized is costed again when the sizing lands
+            return COST_PENDING if stored.get("cost_pending") or PM.waits_for_sizing(stored, sid) else COST_NONE
+        cost = (view or {}).get("cost")
+        if isinstance(cost, Mapping) and dict(stored["cost"]) != dict(cost):
+            return COST_PENDING
+        return COST_CURRENT
+    except Exception as exc:  # noqa: BLE001 - unknown: said as still being worked out
+        logger.info("plan reply: the plan's cost not matched to the notes (%s)", type(exc).__name__)
+        return COST_PENDING
+
+
+def _count_now(session: Any, view: Mapping | None, note: Mapping, note_id: str) -> tuple[str, str]:
+    """The count line for this requirement when its cost has already landed (the same line count_owed would keep as
+    its own message) and its key, else ("", ""). Never raises."""
+    try:
+        from meshpipeline.application import part_matches as PM
+        got = PM.count_owed(session)
+        if not got or not view or view.get("cost") != got.get("cost"):
+            return "", ""
+        rows = PT.mine(note, view, note_id=note_id)[0]
+        cost = PT.cost_mine(view, rows)
+        if not cost:
+            return "", ""
+        typed = next((str((r.get("count") or {}).get("typed") or "") for r in rows if r.get("count")), "")
+        return PT.cost_line(cost, asked_typed=typed), str(got.get("key") or "")
+    except Exception as exc:  # noqa: BLE001 - the count comes with the card's poll, as before
+        logger.info("plan reply: no count for the reply (%s)", type(exc).__name__)
+        return "", ""
+
+
 def _own_turns(messages: Sequence[Any]) -> int:
     from meshpipeline.contracts.user_notes import system_written
     return sum(1 for m in messages or () if isinstance(m, Mapping) and m.get("role") == "user"
@@ -636,11 +899,19 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
                 # from the numbers the product holds before the run - never "I couldn't find a mesh setting"
                 from meshpipeline.application import fea_check
                 plan = await asyncio.to_thread(fea_check.planned_sizes, sid)
-                got = await answered(str(note.get("text") or ""), view, plan, faces=list(note.get("faces") or ()),
-                                     pictures=len(PT.pictures_of(note)),
-                                     last_reply=last_reply_of(getattr(session, "messages", None) or ()),
-                                     session_id=sid, user_id=owner_id)
+                if write_fn is None:
+                    got = await _question_said(session, str(note.get("text") or ""), view, plan,
+                                               faces=list(note.get("faces") or ()),
+                                               pictures=len(PT.pictures_of(note)), owner_id=owner_id)
+                else:
+                    got = await answered(str(note.get("text") or ""), view, plan,
+                                         faces=list(note.get("faces") or ()), pictures=len(PT.pictures_of(note)),
+                                         last_reply=last_reply_of(getattr(session, "messages", None) or ()),
+                                         session_id=sid, user_id=owner_id)
                 reply, source = got["text"], got["source"]
+            elif write_fn is None:
+                # CHAT-llm1: the reply writer, from the conversation, the part and what this message really set
+                reply, source = await requirement_said(session, note, view, note_id=nid, owner_id=owner_id)
             else:
                 reply, source = await (write_fn or write)(
                     note, view, note_id=nid, last_reply=last_reply_of(getattr(session, "messages", None) or ()),
@@ -664,6 +935,46 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
         except Exception as exc:  # noqa: BLE001 - the card still shows the list; the next poll tries again
             logger.warning("plan reply: not said (%s: %s) - session=%s", type(exc).__name__, str(exc)[:200], sid)
             return ""
+
+
+#: CHAT-N1 (dev, 12 Dec, chblock4 "hex mesh, 4 mm": right after Proceed the chat said "That takes it from about 60,000
+#: to about 12,000 elements. That is 10-node (quadratic) tetrahedra..." - the plan was hexahedra, 1,944 delivered; and
+#: in another session the same line came after a QUESTION, "how many elements through the thinnest wall?"): THE COUNT
+#: LINE IS SAID ONLY RIGHT AFTER THE USER'S OWN MESSAGE THAT SET IT - the newest thing the user said is that
+#: requirement, Proceed was not pressed - and never when the costing is not the plan (the user's model makes
+#: hexahedra or shells: the costing is tetrahedral, its count and element are not this plan's).
+RULE_COUNT_DUE = "CHAT-N1"
+
+
+def costing_not_the_plan(session: Any, view: Mapping | None) -> bool:
+    """CHAT-N1: whether the plan's costing (tetrahedral) is not the plan the card shows - the user's model makes
+    hexahedra or shells, or its engine is still being read (reply_writer.model_plan). Never raises."""
+    try:
+        from meshpipeline.agents.intake import reply_writer as RW
+        model = RW.model_plan(session, view)
+        return bool(model.get("kinds") or model.get("reading"))
+    except Exception as exc:  # noqa: BLE001 - not known: no count said
+        logger.info("plan reply: the model's plan not read for the count line (%s)", type(exc).__name__)
+        return True
+
+
+def count_due(session: Any, note: Mapping | None, view: Mapping | None) -> bool:
+    """CHAT-N1: whether the count line may be said now for `note`: the user's newest message is that requirement (not
+    a question, not Proceed or anything after it), the plan has not been approved, and the costing is the plan.
+    Never raises."""
+    try:
+        from meshpipeline.agents.intake import approval as ap
+        if note is None or getattr(session, "job_id", None) is not None:
+            return False
+        approval = (getattr(session, "intake_gate", None) or {}).get("approval")
+        if not isinstance(approval, Mapping) or approval.get("status") != ap.AWAITING:
+            return False                                   # Proceed pressed (or the plan is gone): nothing to cost
+        if int(note.get("turn") or -1) != _own_turns(list(getattr(session, "messages", None) or [])):
+            return False                                   # the user has said something since: a question, a go
+        return not costing_not_the_plan(session, view)
+    except Exception as exc:  # noqa: BLE001 - not known: no count said
+        logger.info("plan reply: the count line's turn not read (%s)", type(exc).__name__)
+        return False
 
 
 def _last_chat_note(session: Any) -> dict | None:
@@ -695,14 +1006,29 @@ async def count_owed(session: Any, *, owner_id: str, session_repo, db_factory, o
             if not got:
                 return ""
             note = _last_chat_note(fresh)
+            if note is not None:
+                from meshpipeline.agents.intake import reply_writer as RW
+                nothing = await asyncio.to_thread(RW.card_sets_nothing, fresh, UN.said(note))
+                if nothing is None:
+                    return ""                 # the card still reads it: the next poll says it, or not
+                if nothing:
+                    # CHAT-llm12: the card holds this message as setting nothing: no count is said as its doing
+                    await asyncio.to_thread(PM.count_said, sid, got["key"])
+                    return ""
             view = await asyncio.to_thread(lambda: PM.view(fresh, owner_id=owner_id))
+            if not await asyncio.to_thread(count_due, fresh, note, view):
+                # CHAT-N1: not right after the message that set it, or not this plan's count: never said
+                await asyncio.to_thread(PM.count_said, sid, got["key"])
+                return ""
             nid = PM.note_id(getattr(fresh, "user_notes", None), note) if note else ""
             rows = PT.mine(note, view, note_id=nid)[0] if note and view else []
             cost = PT.cost_mine(view, rows) if view and view.get("cost") == got["cost"] else None
             if not cost:
                 await asyncio.to_thread(PM.count_said, sid, got["key"])      # nothing worth saying: never asked again
                 return ""
-            line = PT.cost_line(cost)
+            # NOTE-xx: a typed count is answered against the number as they typed it ("not the 300k you asked for")
+            typed = next((str((r.get("count") or {}).get("typed") or "") for r in rows if r.get("count")), "")
+            line = PT.cost_line(cost, asked_typed=typed)
             async with db_factory() as db:
                 again = await session_repo.get_for_owner(db, session.id, owner_id, organization_id=organization_id)
                 if again is None or owed_note(again) is not None or getattr(again, "job_id", None) is not None:
@@ -949,9 +1275,28 @@ def asked_not_set(note: Mapping, view: Mapping | None, *, note_id: str = "") -> 
     return bool(text.strip()) and view is not None and PT.asks(text) and PT.took_nothing(note, view, note_id=note_id)
 
 
+async def _question_said(session: Any, text: str, view: Mapping | None, plan: Mapping | None, *,
+                         faces: Sequence[Any] = (), pictures: int = 0, owner_id: str = "",
+                         chat: bool = False) -> dict[str, str]:
+    """CHAT-llm1 / CHAT-llm2: a question (about this mesh, about meshing, about the plan) or small talk at the plan
+    step, answered by the reply writer: nothing was set by it, and the facts are the plan's numbers, the requirements
+    so far and what waits for a click. Small talk falls back to one plain line and the next step; a question to the
+    plain answer from the plan's numbers."""
+    from meshpipeline.agents.intake import reply_writer as RW
+    f = question_facts(text, RW.their_asks(view), plan, faces=faces, pictures=pictures)
+    did = [RW.item(text, RW.NOTHING, why=("small talk or off topic: nothing set, nothing kept" if chat
+                                          else "a question: nothing set by it, nothing kept"))]
+    facts_ = {k: f[k] for k in ("your_requirements", "waiting_for_a_click", "still_being_read", "not_known_yet")
+              if f.get(k)}
+    return await say(session, words=text, did=did, plain=RW.CHAT_FALLBACK if chat else answer_plain(f),
+                     owner_id=owner_id, where="plan_chat" if chat else "plan_question", faces=faces,
+                     pictures=pictures, plan=plan, facts={"requirements_so_far": facts_} if facts_ else None,
+                     view=view)
+
+
 async def answer_question(session: Any, view: Mapping | None, plan: Mapping | None, *, owner_id: str, session_repo,
                           db_factory, organization_id: str = "", text: str = "", faces: Sequence[Any] = (),
-                          pictures: int = 0, ask_fn=None) -> str:
+                          pictures: int = 0, ask_fn=None, chat: bool = False) -> str:
     """NOTE-20: the answer to the conversation's last message - a question about the mesh - written now and kept in
     the conversation, once (the conversation is read again first: an answer already given, or a conversation that
     moved on, keeps nothing). Never raises; "" when nothing was kept."""
@@ -964,8 +1309,14 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
     lock = _LOCKS.setdefault(sid, asyncio.Lock())
     async with lock:
         try:
-            got = await answered(text, view, plan, faces=faces or list(asked.get("faces") or ()), pictures=pictures,
-                                 last_reply=last_reply_of(messages), session_id=sid, user_id=owner_id, ask_fn=ask_fn)
+            if ask_fn is None:
+                # CHAT-llm1: the one reply writer (the old answerer stays for its own callers and tests)
+                got = await _question_said(session, text, view, plan, faces=faces or list(asked.get("faces") or ()),
+                                           pictures=pictures, owner_id=owner_id, chat=chat)
+            else:
+                got = await answered(text, view, plan, faces=faces or list(asked.get("faces") or ()),
+                                     pictures=pictures, last_reply=last_reply_of(messages), session_id=sid,
+                                     user_id=owner_id, ask_fn=ask_fn)
             async with db_factory() as db:
                 fresh = await session_repo.get_for_owner(db, session.id, owner_id, organization_id=organization_id)
                 last = list(getattr(fresh, "messages", None) or [])[-1:] if fresh is not None else []

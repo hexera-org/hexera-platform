@@ -133,6 +133,10 @@ def prepare_surface(workspace, *, geometry_file: str,
         else:
             _write_solid(fh, wall_patch, body)
         _write_solid(fh, farfield_patch, _box_triangles(domain_min, domain_max))
+    # CFDREQ-64: boundary layers typed with faces picked - the walls' triangles on those faces become solids (patches)
+    # of their own before the edges are read, folded back into their wall after meshing
+    _split_picked_layers(ws, stl_path, walls=list(regions) if regions else [wall_patch],
+                         names=[*(list(regions) if regions else [wall_patch]), farfield_patch], box=(bb_min, bb_max))
 
     # Persist the REQUESTED far-field box corners. The domain-extent gate
     # must measure the box the builder prepared - NOT the octree-padded mesh
@@ -175,23 +179,51 @@ def _to_fms(ws: Path, feature_angle: float, bashrc: str) -> str:
         (ws / "geom.fms").unlink(missing_ok=True)
         return "geom.stl"
     fms = ws / "geom.fms"
+    from meshpipeline.engines.cfmesh import features as F
+    (ws / F.FEATURES_FILE).unlink(missing_ok=True)
+    from meshpipeline.engines.cfmesh.budgets import features as _budget
     cmd = (f"source {bashrc} >/dev/null 2>&1 && "
            f"surfaceFeatureEdges -angle {feature_angle} geom.stl geom.fms")
     try:
-        rc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                         capture_output=True, text=True, timeout=600).returncode
+        with (ws / F.FEATURES_LOG).open("w") as fh:
+            rc = run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(), stdout=fh,
+                             stderr=subprocess.STDOUT, timeout=float(_budget().budget_s)).returncode
     except subprocess.TimeoutExpired:
-        logger.warning("surfaceFeatureEdges exceeded 600s - killed; meshing off raw STL")
+        logger.warning("surfaceFeatureEdges ran past its budget - killed; meshing off raw STL")
         rc = -1
     if rc == 0 and fms.exists():
+        F.write(ws, angle=float(feature_angle), state="done", rc=0)
         return "geom.fms"
-    if rc >= 0:
-        logger.warning("surfaceFeatureEdges failed (rc=%s); meshing off raw STL", rc)
+    if F.owed_here(bashrc):
+        # LAD-cfd-33: NO OPENFOAM ON THIS MACHINE (the worker's image: meshing runs off the box) - the step could never
+        # start here. It is owed to the mesh machine, which runs it before the mesher and points the case at its edge
+        # file (engines/cfmesh/features.features_on_the_mesher)
+        F.write(ws, angle=float(feature_angle), state="owed")
+        logger.info("cfMesh: no OpenFOAM here - the sharp-edge step runs on the mesh machine (%s)", F.FEATURES_RULE)
+        return "geom.stl"
+    logger.warning("surfaceFeatureEdges failed (rc=%s); meshing off raw STL, told (%s)", rc, F.FEATURES_RULE)
+    F.write(ws, angle=float(feature_angle), state="failed", rc=rc, words=F.FAILED_WORDS)
     return "geom.stl"
 
 
+def _split_picked_layers(ws: Path, stl_path: Path, *, walls: list, names: list, box) -> None:
+    """CFDREQ-64 on cfMesh: geom.stl's wall solids cut where they lie on the faces picked for layers (in place: the
+    patches come from its solids); the rows are told by render_cfmesh_case from the record. Never raises."""
+    from meshpipeline.engines import cfd_layers_here as LH
+    from meshpipeline.engines import cfd_requirements as CR
+    try:
+        ask = CR.Ask.of(ws, "cfmesh")
+        if ask is None or not LH.count_entries(ask.req):
+            LH.save(ws, None)
+            return
+        LH.split_surface(ask, ws, stl_path, str(walls[0]), names, box=box, walls=walls, in_place=True)
+    except Exception:  # noqa: BLE001 - one bad spot never ends a run: the faces keep the wall's layers, told
+        logger.warning("cfMesh: the wall was not split on the faces picked for layers", exc_info=True)
+        LH.save(ws, None)
+
+
 def prepare_surface_internal(workspace, *, surfaces_src: dict, feature_angle: float = 30.0,
-                             bashrc: str = _DEFAULT_BASHRC) -> dict:
+                             bashrc: str = _DEFAULT_BASHRC, wall_name: str | None = None) -> dict:
     ws = Path(workspace)
     if not surfaces_src:
         raise ValueError("internal topology needs named boundary surfaces "
@@ -212,6 +244,9 @@ def prepare_surface_internal(workspace, *, surfaces_src: dict, feature_angle: fl
 
     bb_min = [min(v[i] for t in all_tris for v in t) for i in range(3)]
     bb_max = [max(v[i] for t in all_tris for v in t) for i in range(3)]
+    if wall_name:
+        # CFDREQ-64: the wall's triangles on the faces picked for layers, solids of their own (see prepare_surface)
+        _split_picked_layers(ws, stl_path, walls=[wall_name], names=list(surfaces_src), box=(bb_min, bb_max))
     surface = _to_fms(ws, feature_angle, bashrc)
     return {"surface_file": surface, "body_bbox": [bb_min, bb_max],
             "patch_names": list(surfaces_src)}
@@ -244,21 +279,20 @@ def domain_from_strategy(body_bbox, L: float, strategy: dict | None = None,
     before, and every body whose largest extent is not streamwise failed that gate: a rotor came
     back with 47.8 lengths downstream where 8 were asked (2026-10-04). It is kept in the signature
     for callers only."""
-    from meshpipeline.engines.far_field import far_field_box, margins_from
+    from meshpipeline.engines.far_field import chosen_ruler, far_field_box, margins_from
     (bmin, bmax) = body_bbox
     s = strategy or {}
     req = request or {}
+    # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it; a strategy's
+    # own reference length stands as before
+    ref_m, flat, ruler_words = chosen_ruler(bmin, bmax, req.get("flow_axis"), req)
+    ref_m = s.get("reference_length_m") or ref_m
+    flat = flat and not s.get("reference_length_m")
+    logger.info("far field sized in %s", ruler_words)
     margins = margins_from(s.get("domain_margin"), req.get("requested_extents"),
-                           req.get("request_txt"))
+                           req.get("request_txt"), flat=flat)
     return far_field_box(bmin, bmax, margins, flow_axis=req.get("flow_axis"),
-                         reference_length_m=(s.get("reference_length_m")
-                                             or req.get("reference_length_m")))
-
-
-def _render_object_refinements(features: list, *, cell_floor: float = 0.0) -> str:
-    """objectRefinements blocks; no region cuts finer than `cell_floor` (the passage ceiling)."""
-    blocks = _object_refinement_blocks(features, cell_floor=cell_floor)
-    return "objectRefinements\n{\n" + "\n".join(blocks) + "\n}\n" if blocks else ""
+                         reference_length_m=ref_m, up_axis=req.get("up_axis"))
 
 
 def _object_refinement_blocks(features: list, *, cell_floor: float = 0.0) -> list[str]:
@@ -505,6 +539,51 @@ def external_wall_cell(surface_area_m2: float, cell_budget: int, n_layers: int,
     return min(cell, L / 20.0)
 
 
+#: CFDREQ-45: THE BUILDER'S SIZES HAVE A FLOOR. A model-chosen wall cell or background (far) cell on an external body
+#: may be finer than the product's own rule (external_wall_cell; the background at its largest extent over
+#: BACKGROUND_FACTOR), never coarser than this many times it - two octree levels. Measured on the 123 external board
+#: parts (batch 5, testlab-4): the 20 cfMesh meshes landed at 0.7-1.7 x the rule's wall cell (median 1.1), snappy's
+#: 225 at median 2.7 x (p90 5.1 x), while the builder's "default L/20" is 20 x the rule at the median (p10 5 x) - a
+#: 1.3 m aircraft came out at 35 mm wall cells and 29 k cells in all
+EXTERNAL_SIZE_FLOOR_MULTIPLE = 4.0
+#: the background's own rule: the domain's largest extent over this many cells (the strategy's max_cell_factor default)
+BACKGROUND_FACTOR = 40.0
+RULE_SIZE_FLOOR = "CFDREQ-45"
+
+
+def external_size_floor(ask, strategy: dict, *, rule_wall: float, largest_extent: float) -> tuple[dict, str]:
+    """CFDREQ-45: the builder's `strategy` with its wall_cell no coarser than EXTERNAL_SIZE_FLOOR_MULTIPLE x
+    `rule_wall` and its background no coarser than that multiple of the rule's (max_cell_factor no lower than
+    BACKGROUND_FACTOR / the multiple), and one plain sentence when the floor acted ("" when it did not). A size or a
+    cell count the user typed wins: nothing is changed then (their words are told by CFDREQ-1)."""
+    from meshpipeline.engines.thin_body import sizes_typed
+    if ask is not None and (sizes_typed(ask) or ask.user_budget()):
+        return strategy, ""
+    out = dict(strategy or {})
+    said: list[str] = []
+    w = out.get("wall_cell")
+    top = EXTERNAL_SIZE_FLOOR_MULTIPLE * float(rule_wall or 0.0)
+    if w is not None and top > 0.0 and float(w) > top * (1.0 + 1e-9):
+        out["wall_cell"] = top
+        said.append(f"the cells on your model are {_mm_words(top)}, not the {_mm_words(float(w))} first planned")
+    f = out.get("max_cell_factor")
+    f_min = BACKGROUND_FACTOR / EXTERNAL_SIZE_FLOOR_MULTIPLE
+    if f is not None and float(f) < f_min and largest_extent > 0.0:
+        out["max_cell_factor"] = f_min
+        said.append(f"the cells far from it are {_mm_words(largest_extent / f_min)}, not "
+                    f"{_mm_words(largest_extent / max(float(f), 4.0))}")
+    if not said:
+        return out, ""
+    logger.warning("cfMesh: %s - the builder's sizes held to %g x the rule's (wall rule %.4g m): %s",
+                   RULE_SIZE_FLOOR, EXTERNAL_SIZE_FLOOR_MULTIPLE, float(rule_wall), "; ".join(said))
+    text = " and ".join(said) + ": that is the coarsest our sizing rule allows for a model this size"
+    return out, text[0].upper() + text[1:]
+
+
+def _mm_words(m: float) -> str:
+    return f"{m:.3g} m" if m >= 1.0 else f"{m * 1e3:.3g} mm"
+
+
 def snap_to_octree(max_cell: float, wall_cell: float) -> float:
     """The octree cell (max_cell / 2^n) no finer than `wall_cell`, nudged up so cfMesh stops at that
     level: it refines a cell while it is larger than the size asked."""
@@ -723,7 +802,8 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                        accept_fewer: bool = False,
                        port_widths: dict | None = None,
                        internal_wall_area: float | None = None,
-                       wake: Any = None, internal: bool = False) -> dict:
+                       wake: Any = None, internal: bool = False,
+                       thin_surface: Path | None = None) -> dict:
     ws = Path(workspace)
     strategy = strategy or {}
     ext = [float(domain_max[i] - domain_min[i]) for i in range(3)]
@@ -740,11 +820,25 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             # CFDREQ-3 x RUN-9: the user's count up to the largest machine - a plan past the standard machine's
             # cells runs on a bigger one (machine_for_plan)
             cell_budget = _ask.budget(int(cell_budget or _polr.CELL_HARD_LIMIT), hard=_MM.ceiling_cells())
+    # RUN-18: what the plan may GROW to for what the part needs (its thin parts, narrow passages, a finer wall) - the
+    # user's own count, else the size built without asking; `cell_budget` stays the base plan's sizing budget
+    # (a budget under the standard machine's - a pass cut coarser, a caller's own - stays the limit it set)
+    import meshpipeline.settings.policy as _pol_n
+    from meshpipeline.engines import cell_need as _CN
+    # TIME-tmp1: the base plan fits what is left of the attempt's share of the run's time (engines/cell_need.time_fit)
+    _fit = _CN.time_fit()
+    if _fit is not None and int(cell_budget or _pol_n.CELL_HARD_LIMIT) > _fit:
+        logger.info("cfMesh: budget %s -> %d cells to fit this attempt's share of the run's time (%s)",
+                    cell_budget, _fit, _CN.RULE_FIT)
+        cell_budget = int(_fit)
+    _theirs = _ask is not None and (_ask.user_budget() or _ask.floor is not None)
+    _grow_lim = (int(cell_budget) if cell_budget and (_theirs or int(cell_budget) < int(_pol_n.CELL_HARD_LIMIT))
+                 else int(_CN.job_limit(_ask)))
 
     # maxCellSize = COARSE background cell. factor is (largest extent / cell);
     # higher factor = finer background. cfMesh refines DOWN from this, so a
     # coarse background keeps even a large far-field cheap.
-    factor = max(4.0, float(strategy.get("max_cell_factor", 40.0)))
+    factor = max(4.0, float(strategy.get("max_cell_factor", BACKGROUND_FACTOR)))
     max_cell = max(ext) / factor
     # BUDGET CLAMP: keep the background grid under 40% of the cell budget so the
     # wall shell + any objectRefinements have headroom. Coarsen (raise) max_cell
@@ -853,8 +947,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             _n_grow = CR.MAX_BRIDGE_LAYERS
             _cost = internal_estimate(max_cell=max_cell, wall_cell=octree_cell(max_cell, _fine), thickness=0.0,
                                       n_layers=_n_grow, wall_area=_wall_a, typical_radius=_r_t)
-            import meshpipeline.settings.policy as _polg
-            _lim = int(cell_budget) if cell_budget else int(_polg.CELL_HARD_LIMIT)
+            _lim = _grow_lim                    # RUN-18
             if _wall_a > 0.0 and 0.0 < _cost <= _lim:
                 strategy = dict(strategy, wall_cell=_fine)
                 _ask.layer_note = (f"the passage is {_across:.1f} wall cells across at its narrowest: 12 are needed "
@@ -955,8 +1048,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                         wall = float(sum(float(_areas[i]) for i in ids))
                         b["layer_cells"] = _n_layers * wall * (1.0 / c ** 2 - 1.0 / wall_cell ** 2)
             return boxes
-        import meshpipeline.settings.policy as _pol
-        _limit = int(cell_budget) if cell_budget else int(_pol.CELL_HARD_LIMIT)
+        _limit = _grow_lim                     # RUN-18: the narrow passages grow the plan up to it
         if _areas is not None:
             _thick_m = float(_caps.get("refinement_thickness") or 0.0)
             _base = (GS.fill_cells(_areas, passage_field[1], max_cell)
@@ -1006,6 +1098,57 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             f"({i}) {o}" for i, o in enumerate(_gap.options(), 1))
             if _gap.status in (GS.LIMITED, GS.OVER_LIMIT) else "")
             if _gap.resolution_short else "")
+    # CFDREQ-43/44: AN EXTERNAL BODY'S THIN PARTS (a wing, a fin, a trailing edge) get cells of their own size, in a
+    # band round their own faces - about 4 across each region's own thickness, within what one job builds
+    # (engines/thin_body). A size the user typed wins: theirs stands, and the thin parts' cells across are said
+    _thin_text = ""
+    _thin_cells = 0.0
+    _thin_note = ""
+    # RUN-19: a need record left by an earlier pass never speaks for this one
+    (ws / _CN.FILE).unlink(missing_ok=True)
+    if thin_surface is not None and not internal and not passage_radius:
+        from meshpipeline.engines import thin_body as _TB
+        _w_eff = octree_cell(max_cell, wall_cell)
+        if _TB.sizes_typed(_ask):
+            _thin_note = _TB.typed_words(_ask, _w_eff, thin_surface)
+        else:
+            _t_lim = float(_grow_lim)          # RUN-18: the thin parts grow the plan up to it
+            _t_lay = max(0, int(strategy.get("n_layers", 0)))
+            _t_base = float((plan or {}).get("estimated_cells") or estimate_cells(
+                volume=vol, max_cell=max_cell, wall_cell=_w_eff, wall_area=wall_area, n_layers=_t_lay) or 0.0)
+            # CFDREQ-51: every re-plan is budgeted on at least what the attempt before really built without its bands
+            # (abc 00116175's third cfMesh attempt was planned at 3.06 M besides its bands and came to 10.9 M)
+            _t_base = _TB.retry_base(ws, _t_base)
+            # CFDREQ-46: the attempt after one whose wall missed the thin parts while their plan was held back plans
+            # them at their full rule, within the one-job limit
+            _t_full = _TB.full_rule_asked(ws, "cfmesh")
+            # RUN-18: the full rule in the FIRST plan - all the room the limit leaves over the base
+            _thin = _TB.for_stl(thin_surface, wall_cell=_w_eff,
+                                budget_cells=_TB.full_budget(_t_base, _t_lim), n_layers=_t_lay,
+                                cost_scale=_TB.CFMESH_BAND_SCALE)   # CFDREQ-47: cfMesh's bands, as measured
+            if _thin is not None:
+                _thin_text = _TB.cfmesh_surfaces(_thin, max_cell=max_cell, tri_dir=ws / "constant" / "triSurface")
+                _thin_cells = _thin.cells if _thin_text else 0.0
+                _add_to_plan(plan, _thin_cells)
+                if _thin_text:
+                    _at = next((i for i, d in enumerate(dict_parts) if d.startswith("surfaceMeshRefinement")), None)
+                    if _at is None:
+                        dict_parts.append(f"surfaceMeshRefinement\n{{\n{_thin_text}}}\n")
+                    else:
+                        dict_parts[_at] = dict_parts[_at][:-2] + _thin_text + "}\n"
+
+                _thin_note = _thin.note(base_cells=_t_base, limit=_t_lim)
+                _thin.write(ws, engine="cfmesh", max_cell_m=max_cell, base_cells=int(_t_base), limit=int(_t_lim),
+                            full_rule=bool(_t_full))
+                # RUN-18: what this part needs, said plainly; held under it, what is short and what to type
+                _thin_note = _CN.write_need(ws, base_cells=_t_base, thin=_thin, limit=_t_lim,
+                                            theirs=_CN.user_count(_ask) is not None) or _thin_note
+            else:
+                # RUN-19: no thin parts - the plan's need is its base, carried to the delivered record all the same
+                _CN.write_need(ws, base_cells=_t_base, thin=None, limit=_t_lim,
+                               theirs=_CN.user_count(_ask) is not None)
+        if not _thin_note:
+            (ws / _TB.FILE).unlink(missing_ok=True)
     # the builder's own regions stop at the ceiling; a narrow passage's box is sized for it
     _blocks = (_object_refinement_blocks([*(strategy.get("features") or []), *(_ask_boxes if _ask else [])],
                                          cell_floor=_floor)
@@ -1067,7 +1210,10 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                        n_layers=max(0, int(strategy.get("n_layers", 0))))
     _planned = _planned_total(
         base=_planned_base, narrow=_narrow, wall_cell=wall_cell, max_cell=max_cell,
-        features=[*(strategy.get("features") or []), *(_ask_boxes if _ask else []), *_wake_boxes], cell_floor=_floor)
+        features=[*(strategy.get("features") or []), *(_ask_boxes if _ask else []), *_wake_boxes],
+        cell_floor=_floor)
+    if _planned and _thin_cells:
+        _planned = int(float(_planned) + _thin_cells)
     if _ask is not None and _planned:
         # CFDREQ-3: the user's count over the case's own estimate - the wall a level coarser at a time to fit it
         _w2 = CR.cfmesh_fit_planned(_ask, wall_cell=wall_cell, max_cell=max_cell, planned=_planned)
@@ -1086,12 +1232,11 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
     _field_areas = (passage_field[2] if passage_field is not None and len(passage_field) > 2 else None)
     if plan is None and (bool(passage_radius) or bool(port_widths)) and (
             internal_wall_area or _field_areas is not None):
-        import meshpipeline.settings.policy as _pol_b
         from meshpipeline.engines.gap_sizing import box_cost
         _user_count = _ask is not None and (_ask.user_budget() or _ask.floor is not None)
         _thick_m = float(_caps.get("refinement_thickness") or 0.0) if _caps else 0.0
         _n_lay = max(0, int(strategy.get("n_layers", 0)))
-        _limit = int(cell_budget) if cell_budget else int(_pol_b.CELL_HARD_LIMIT)
+        _limit = _grow_lim                     # RUN-18
         _field_r = passage_field[1] if (passage_field is not None and _field_areas is not None) else None
 
         def _priced(w: float, m: float) -> float:
@@ -1162,7 +1307,17 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                 **({"over_limit": True} if est > _limit else {})}
 
     n_layers = max(0, int(strategy.get("n_layers", 0)))
-    if n_layers > 0:
+    # CFDREQ-64: the walls' patches cut on the faces picked for layers (prepare_surface), each with its own count
+    from meshpipeline.engines import cfd_layers_here as _LH
+    _lh_split = _LH.from_record(ws) if _ask is not None else None
+    _lh_n: dict = {}
+    if _ask is not None:
+        _LH.tell_heights(_ask)
+        if _lh_split is not None:
+            _lh_n = _LH.counts(_ask, _lh_split, {}, default=n_layers)
+        else:
+            _LH.tell_unsplit(_ask, ws)
+    if n_layers > 0 or any(int(v) > 0 for v in _lh_n.values()):
         ratio = float(strategy.get("thickness_ratio", 1.2))
         first = strategy.get("first_layer_thickness")
         first_line = (f" maxFirstLayerThickness {float(first):.6g};" if first else "")
@@ -1179,8 +1334,11 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                  and str(p.get("name")) != wall_patch
                                  and not is_ground(str(p.get("name")), "wall")]
         _entries = "".join(
-            f"        {w}\n        {{ nLayers {n_layers}; thicknessRatio {ratio:g};"
-            f"{first_line} allowedDiscontinuity 0; }}\n" for w in dict.fromkeys(_walls))
+            f"        {w}\n        {{ nLayers {_lh_n.get(w, n_layers)}; thicknessRatio {ratio:g};"
+            f"{first_line} allowedDiscontinuity 0; }}\n" for w in dict.fromkeys(_walls)
+            if int(_lh_n.get(w, n_layers)) > 0)
+        if _lh_split is not None:
+            _entries += _LH.cfmesh_entries(_lh_split, _lh_n, ratio=ratio, first_line=first_line)
         # CFDREQ-30: the layer optimiser's parameters in full - its relThicknessTol is what holds a layer to
         # the height asked (one layer is otherwise ~0.63 of the wall cell, whatever maxFirstLayerThickness says)
         from meshpipeline.engines.cfd_requirements import CFMESH_LAYER_OPTIMISATION
@@ -1202,6 +1360,9 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             continue
         of_type = _ROLE_TO_OF_TYPE.get(role, "patch")
         entries.append(f"        {nm} {{ newName {nm}; type {of_type}; }}")
+    if _lh_split is not None:
+        # CFDREQ-64: the picked patches keep their names (and are walls) until createPatch folds them back
+        entries += [f"        {r} {{ newName {r}; type wall; }}" for r in _lh_split.source]
     # 2D (default_boundary=False): NO defaultName/defaultType. cartesian2DMesh's
     # generated front/back planes do NOT match newPatchNames entries (live-proven:
     # even identity entries missed them and defaultName absorbed all 34k faces into
@@ -1215,6 +1376,11 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
 
     (ws / "system").mkdir(parents=True, exist_ok=True)
     (ws / "system" / "meshDict").write_text("".join(dict_parts))
+    if _lh_split is not None:
+        # CFDREQ-64: folded back into the wall after meshing (engines/cfmesh/native runs createPatch on it)
+        _LH.write_create_patch(ws, _LH.fold_patches(_lh_split),
+                               "FoamFile { version 2.0; format ascii; class dictionary; object createPatchDict; }\n")
+        _LH.told(_ask, _lh_split, {**{w: n_layers for w in _lh_split.names if w not in _lh_split.source}, **_lh_n}, ws)
     if _ask is not None:
         _ask.write(ws)
         CR.say_sync(ws, _ask.lines())
@@ -1249,6 +1415,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                                 "radius": round(b["radius_m"], 6)} for b in _narrow] or None,
             **({"narrow_note": _narrow_note} if _narrow_note else {}),
             **({"budget_note": _budget_note} if _budget_note else {}),
+            **({"thin_note": _thin_note} if _thin_note else {}),
             **({"port_cells": {k: round(v, 6) for k, v in _port_cells.items()}}
                if _port_cells else {}),
             **({"gap_plan": _gap.record()} if _gap is not None and _gap.spots else {}),
@@ -1580,8 +1747,9 @@ def _neck_bridges(boxes: list) -> list[dict]:
 
 
 def _bind_intake_shared(t: dict, declaration: list, *, bore: bool = True):
-    from meshpipeline.engines.port_binding import bind_intake
-    return bind_intake(t, declaration, bore=bore)
+    # INS-54: openings measured elsewhere than the confirmed ones -> the inside wrap from the confirmed ones
+    from meshpipeline.cad.alpha_wrap.inside_stage import bind_or_wrap
+    return bind_or_wrap(t, declaration, bore=bore)
 
 
 def _opening_widths(srcs: dict, wall_key: str, declaration: list, *, names) -> dict:
@@ -1686,8 +1854,8 @@ def _stage_passages(ws: Path, srcs: dict, wall_key: str, declaration: list | Non
     why = plan.refusal()
     if why:
         return {"error": why[0].upper() + why[1:],
-                "next": "Relay this to the user verbatim - only they can say which openings are "
-                        "real. Do NOT retry with a different strategy."}
+                "next": "Tell the user this with its way on - only they can say which openings are "
+                        "real. A strategy value does not change it; another engine or the user's answer may."}
     if not plan.left_out and not plan.several and not plan.no_inlet:
         # (INS-40: a passage left unmeshed for having no inlet is taken off the staged surface here too)
         return unchanged
@@ -1771,12 +1939,22 @@ def _configure_internal(workspace, *, strategy: dict, wall_patch: str,
                 t = _surface_way()
         else:
             t = _surface_way()
+        if solid.exists() and t.get("source") != "inside_wrap":
+            # VER-25 before meshing (INS-54): the fluid from the part's own faces holds the staged wall to them; a
+            # staged wall that is not the part's fluid is replaced by the inside wrap's (this tool step has no live
+            # line of its own; its log says the wait)
+            from meshpipeline.engines import cad_fluid_check
+            from meshpipeline.engines.workspace_facts import read_input_kind as _kind_of
+            logger.info("cfMesh internal: %s", cad_fluid_check.CHECKING_WORDS)
+            t = cad_fluid_check.hold(ws, t, cad_path=solid, to_metres=getattr(prepared_state, "to_metres", None),
+                                     fluid_domain=_kind_of(workspace) == "fluid-domain", intake_patches=_decl,
+                                     input_kind=_kind_of(workspace), out_dir=ws / "_internal_stls")
     except InternalSurfaceError as exc:
         record_staging_stop(ws, "cfMesh", str(exc))          # INS-44: the closing message says it
         return {"success": False,
                 "error": f"The fluid could not be closed off from this surface: {exc}",
-                "next": "Relay this to the user verbatim - the openings on the picture need "
-                        "changing, which only they can do. Do NOT retry with a different strategy."}
+                "next": "Tell the user this with its way on - the openings on the picture need "
+                        "changing, which only they can do. A strategy value does not change it."}
     except BindError as exc:
         record_staging_stop(ws, "cfMesh", _NOT_MATCHED + str(exc))
         return {"success": False,
@@ -1794,6 +1972,8 @@ def _configure_internal(workspace, *, strategy: dict, wall_patch: str,
     _bore = read_input_kind(ws) != "fluid-domain"
     try:
         t, _wall_key, _bound_note = _bind_intake_shared(t, _decl, bore=_bore)
+        from meshpipeline.cad.internal_surface import bound_patches as _bound_patches
+        _decl = _bound_patches(ws, _decl)   # INT-tmp28: less any opening left as wall (staging or binding)
         from meshpipeline.engines.region_check import record_port_openings, trusted_declaration
         # sized from the measured opening where the typed size disagrees (as the gate judges it)
         _sizing_decl = trusted_declaration(
@@ -1846,7 +2026,7 @@ def _configure_internal(workspace, *, strategy: dict, wall_patch: str,
     _srcs = _staged["srcs"]
     prep = prepare_surface_internal(
         workspace, surfaces_src=_srcs,
-        feature_angle=float(args.get("feature_angle", 30.0)))
+        feature_angle=float(args.get("feature_angle", 30.0)), wall_name=str(_wall_key))
     if _staged.get("bbox"):
         prep["body_bbox"] = _staged["bbox"]          # the domain is every passage's
     # the local passage radius of the staged boundary (wall + port caps close it) sizes the
@@ -1948,9 +2128,8 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
         return {"success": False, "error": (
             f"the patch contract declares a ground plane ('{_ground}'), and cfMesh's far field "
             "here is a closed box around the body - it cannot lay the body on the box's floor."),
-            "next": (f"Relay this to the user: mesh the body free in the flow (drop '{_ground}'), "
-                     "or use an engine that builds a ground plane. Do NOT retry with a different "
-                     "strategy - no strategy value changes this.")}
+            "next": (f"Tell the user the two ways on: mesh the body free in the flow (drop '{_ground}'), "
+                     "or use an engine that builds a ground plane. No cfMesh strategy value changes this.")}
     # the INTAKE-DECLARED dimensionality decides (neutral workspace file, same
     # treatment as flow_topology); an explicit arg only fills in when none was declared
     _dim = read_dimensionality(workspace) or str(args.get("dimensionality") or "3D").upper()
@@ -2028,7 +2207,8 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
                            surface=None) -> dict:
     from meshpipeline.cad.analysis import analyze_surface
     from meshpipeline.cad.prepared_surface import require_metre_surface
-    analysis = analyze_surface(require_metre_surface(surface, workspace, geometry_file))
+    _metre = require_metre_surface(surface, workspace, geometry_file)
+    analysis = analyze_surface(_metre)
     body_bbox = (analysis["bbox_min"], analysis["bbox_max"])
     if args.get("domain_min") and args.get("domain_max"):
         dmin, dmax = args["domain_min"], args["domain_max"]
@@ -2053,9 +2233,11 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
             _ax, _ = flow_axis_of(_req.get("flow_axis"))
             if _areas:
                 dmin, dmax = list(dmin), list(dmax)
+                from meshpipeline.engines.far_field import chosen_ruler
                 _rec = grow_for_blockage(dmin, dmax, _ax, _areas[_ax], ruler_m=ruler_of(
                     body_bbox[0], body_bbox[1], _req.get("flow_axis"),
-                    strategy.get("reference_length_m") or _req.get("reference_length_m")))
+                    strategy.get("reference_length_m") or chosen_ruler(body_bbox[0], body_bbox[1],
+                                                                       _req.get("flow_axis"), _req)[0]))
                 if _rec is not None:
                     logger.warning("far field: %s", blockage_words(_rec))
     from meshpipeline.engines.declared_boundary import body_walls, farfield_name
@@ -2072,18 +2254,23 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
         body_walls=body_walls(_patches) or None)
     strategy = dict(strategy or {})
     _sized_here = strategy.get("wall_cell") is None
+    _rule_wall = external_wall_cell(analysis.get("surface_area") or 0.0, cell_budget,
+                                    int(strategy.get("n_layers", 0) or 0), float(analysis["L"]))
     if _sized_here:
         # no size from the builder: spend the budget on the wall, measured from its area
-        strategy = {**strategy, "wall_cell": external_wall_cell(
-            analysis.get("surface_area") or 0.0, cell_budget,
-            int(strategy.get("n_layers", 0) or 0), float(analysis["L"]))}
+        strategy = {**strategy, "wall_cell": _rule_wall}
+    # CFDREQ-45: the builder's own sizes may go finer than the rule, never more than a few times coarser
+    from meshpipeline.engines import cfd_requirements as _CRf
+    strategy, _floor_said = external_size_floor(
+        _CRf.Ask.of(workspace, "cfmesh"), strategy, rule_wall=_rule_wall,
+        largest_extent=max(float(dmax[i]) - float(dmin[i]) for i in range(3)))
     summary = render_cfmesh_case(
         workspace, surface_file=prep["surface_file"], wall_patch=wall_patch,
         patches=_patches, body_bbox=prep["body_bbox"], L=analysis["L"],
         domain_min=dmin, domain_max=dmax, strategy=strategy, cell_budget=cell_budget,
         max_halvings=EXTERNAL_MAX_HALVINGS, snap_wall=_sized_here,
         wall_area=float(analysis.get("surface_area") or 0.0) or None, fit_run=_sized_here,
-        wake=_external_wake_request(workspace, strategy))
+        wake=_external_wake_request(workspace, strategy), thin_surface=getattr(_metre, "path", None))
     plan = summary.get("run_plan") or {}
     if plan and not plan.get("fits"):
         # A RUN THAT WOULD CLEARLY NOT FINISH is not started: it is refused here, in seconds, with
@@ -2105,9 +2292,14 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
                             "configure_mesh again." if not _sized_here else
                             "No setting of this engine makes it fit - STOP and end your turn."))}
     _clear_run_too_long(workspace)
+    _thin_said = summary.get("thin_note")
+    if _floor_said:
+        summary["size_floor_note"] = _floor_said
     return {"success": True, "wrote": ["system/meshDict"], "topology": "external", **summary,
-            "next": "meshDict written (valid + budget-clamped). Call run_mesh NOW. "
-                    "Reconfigure ONLY in response to a concrete run_mesh failure."}
+            "next": "meshDict written (valid + budget-clamped). "
+                    + (f"Tell the user, in these words: {_floor_said}. " if _floor_said else "")
+                    + (f"Tell the user, in these words: {_thin_said[0].upper() + _thin_said[1:]}. " if _thin_said else "")
+                    + "Call run_mesh NOW. Reconfigure ONLY in response to a concrete run_mesh failure."}
 
 
 def _configure_external_2d(workspace, *, geometry_file: str, strategy: dict, surface=None,

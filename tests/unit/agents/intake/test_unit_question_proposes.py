@@ -208,11 +208,12 @@ async def test_an_approval_given_while_the_unit_is_open_is_held_on_the_question(
 
 
 @pytest.mark.asyncio
-async def test_an_approval_that_answers_the_unit_in_the_same_breath_goes_to_dispatch(monkeypatch):
+async def test_a_yes_that_answers_the_unit_settles_it_and_points_at_proceed(monkeypatch):
     gate = {"approval": _live_approval(), **uc.asked({}, uc.PROPOSED)}
     recorded: list = []
     outcome, _ = await _settle("yes", gate=gate, monkeypatch=monkeypatch, recorded=recorded)
-    assert outcome.status is msg.MessageStatus.approve and recorded == [LengthUnit.millimetre]
+    assert outcome.status is msg.MessageStatus.approval_deferred and recorded == [LengthUnit.millimetre]
+    assert outcome.reply == msg.PRESS_PROCEED                  # (words start nothing: the card's Proceed does)
 
 
 @pytest.mark.asyncio
@@ -221,7 +222,7 @@ async def test_a_unit_answered_during_a_live_approval_keeps_the_approval_waiting
     recorded: list = []
     outcome, repo = await _settle("metres", gate=gate, monkeypatch=monkeypatch, recorded=recorded)
     assert outcome.status is msg.MessageStatus.approval_deferred and recorded == [LengthUnit.metre]
-    assert outcome.reply.startswith("Noted: the file is in metres.") and ap.CLARIFICATION in outcome.reply
+    assert outcome.reply.startswith("The file is in metres.") and ap.CLARIFICATION in outcome.reply
     written = repo.set_intake_gate.await_args.args[2]
     assert "unit_question" not in written and written["approval"]["expected_confirmation_msg_count"] == 4
 

@@ -111,12 +111,26 @@ celery_app.conf.update(
         "worker.tasks.name_geometry": {"queue": "geometry_checks"},
         # the parts checklist's reading of the notes (application/part_matches): the user waits on it too
         "worker.tasks.read_part_words": {"queue": "geometry_checks"},
+        "worker.tasks.measure_walls": {"queue": "geometry_checks"},
+        # THE CHAT HAS A QUEUE OF ITS OWN (18 Dec, dev: messages waited 60 to 388 s behind scouts, namings and part
+        # readings for one of the geometry queue's two slots): the engineer's answer to one message
+        # (application/engineer_chat), mostly waiting on the model, drained by a container of its own
+        # (deploy/gcp/worker/startup.sh `hexera-talk-worker`, docker-compose.yml `worker-talk`)
+        "worker.tasks.engineer_talk": {"queue": "engineer_talk"},
+        # its first reading of a checked part, queued when the check finishes (application/engineer_part.preread)
+        "worker.tasks.engineer_preread": {"queue": "geometry_checks"},
         # SHSTAGE-2: an FEA part's shell check for the stage's "Mesh as" - minutes, not seconds, in a child
         # process of its own; it holds one of the queue's slots while it runs
         "worker.tasks.shell_check_geometry": {"queue": "geometry_checks"},
         # TIME-21: a look at an FEA sizing on a VM of its own - a moment of a slot each, the sizing itself when the
         # VM failed it
         "worker.tasks.watch_fea_sizing": {"queue": "geometry_checks"},
+        # WORKSPACE STUDIES (package 04): each worker Opus of a study builds on a queue of its own, so a study never
+        # slows another user's chat; its fleet is sized apart (deploy/gcp/worker/study_workers.md)
+        "worker.tasks.study_worker_turn": {"queue": "study_workers"},
+        # a family or study build's 3D view made from its kept mesh, when its worker kept none (application/build_mesh):
+        # seconds to a minute of the meshers, like a geometry check
+        "worker.tasks.study_build_view": {"queue": "geometry_checks"},
         "tasks.cleanup.purge_expired_workspaces":  {"queue": "cleanup_tasks"},
         "tasks.cleanup.reap_stalled_jobs":         {"queue": "cleanup_tasks"},
         "tasks.cleanup.reconcile_orphan_artifacts": {"queue": "cleanup_tasks"},
@@ -126,7 +140,9 @@ celery_app.conf.update(
     task_queue_max_priority={
         "training_export": 9,
         "geometry_checks": 5,
+        "engineer_talk": 5,
         "simulation_jobs": 5,
+        "study_workers": 5,
         "cleanup_tasks":   1,
     },
     # THE SCHEDULE, AND WHERE IT RUNS. The compose stack runs it with the `beat` service and a

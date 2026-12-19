@@ -74,6 +74,29 @@ def _enqueue_part_words(**kwargs) -> None:
                                 task_id=f"part-words-{kwargs.get('session_id', '')}-{kwargs.get('key', '')}")
 
 
+def _enqueue_engineer_talk(**kwargs) -> None:
+    from meshpipeline.adapters.pipeline_execution.celery import engineer_talk
+    from meshpipeline.adapters.pipeline_execution.talk_order import join, talk_task_id
+    session_id, key = str(kwargs.get("session_id") or ""), str(kwargs.get("key") or "")
+    # its place among this conversation's own messages, taken before a worker can see it (talk_order)
+    join(session_id, key)
+    # one task per message (its key): the same message queued twice runs once
+    engineer_talk.apply_async(kwargs=kwargs,
+                              task_id=talk_task_id(session_id, key))
+
+
+def _enqueue_wall_measure(**kwargs) -> None:
+    from meshpipeline.adapters.pipeline_execution.celery import measure_walls
+    measure_walls.apply_async(kwargs=kwargs, task_id=f"measure-walls-{kwargs.get('session_id', '')}")
+
+
+def _enqueue_engineer_preread(**kwargs) -> None:
+    from meshpipeline.adapters.pipeline_execution.celery import engineer_preread
+    # one task per session and upload: the same part checked again is read again under the same id
+    engineer_preread.apply_async(kwargs=kwargs, task_id=f"engineer-preread-{kwargs.get('session_id', '')}-"
+                                                        f"{str(kwargs.get('sha') or '')[:12]}")
+
+
 def _enqueue_shell_check(**kwargs) -> None:
     from meshpipeline.adapters.pipeline_execution.celery import shell_check_geometry
     from meshpipeline.application.shell_check import SHELL_CHECK_LIMIT_S
@@ -90,6 +113,12 @@ def _enqueue_sizing_watch(**kwargs) -> None:
     watch_fea_sizing.apply_async(kwargs=kwargs, countdown=countdown)
 
 
+def _enqueue_study_view(**kwargs) -> None:
+    from meshpipeline.adapters.pipeline_execution.celery import ask_study_build_view
+    # a family or study build's 3D view made from its kept mesh (application/build_mesh.ask_remake)
+    ask_study_build_view(**kwargs)
+
+
 def _route_model(step: str) -> str:
     """The model a step's route asks (the decision cache keys by it: a new model is a new key)."""
     if step == "builder":
@@ -101,6 +130,12 @@ def _route_model(step: str) -> str:
         from meshpipeline.agents.intake.settings import INTAKE_ROUTE as route
     elif step == "reviewer":
         from meshpipeline.agents.reviewer.settings import VISUAL_REVIEWER_ROUTE as route
+    elif step == "shell_fixer":
+        from meshpipeline.engines.shell_ai_settings import SHELL_FIXER_ROUTE as route
+    elif step == "chat":
+        # CHAT-llm7: the chat writer's role (the intake route unless CHAT_MODEL / CHAT_PROVIDER say otherwise)
+        from meshpipeline.agents.intake.settings import chat_route
+        route = chat_route()
     else:
         return ""
     return f"{route.primary.provider}:{route.primary.model}"
@@ -147,7 +182,15 @@ def install_adapters() -> None:
     model_inference.set_model_router(CachingModelRouter(router, model_of=_route_model))
     event_stream.set_publisher_factory(JobPublisher)
     event_stream.set_subscription_factory(RedisEventSubscription)
+    # THE CHAT'S PUSH (contracts/chat_push): the engineer's status lines and "reply ready", live to the page
+    from meshpipeline.adapters.event_stream.redis import RedisChatListener, publish_chat
+    from meshpipeline.contracts import chat_push
+    chat_push.set_chat_push(publish_chat, RedisChatListener)
     object_storage.set_object_store(build_object_store())
+    # a store that cannot write "only if nothing is there" is said loudly now (the engineer's mid-run messages refuse
+    # it rather than fall back to a check then a write); the health check says it too
+    import logging as _logging
+    object_storage.say_if_no_atomic_create(_logging.getLogger("meshpipeline.runtime.composition"))
     # THE CRS REPAIR STORES' gs:// PORT (contracts/gcs_buckets.py): the verdict cache when
     # CRS_V4_VERDICT_CACHE_URI names a bucket. Binding opens nothing; a store asks for a bucket only when used.
     from meshpipeline.adapters.mesh_execution.gcs_exchange import bind_gcs_buckets
@@ -167,11 +210,17 @@ def install_adapters() -> None:
     geometry_check.set_naming_enqueuer(_enqueue_geometry_naming)
     geometry_check.set_part_words_enqueuer(_enqueue_part_words)
     geometry_check.set_shell_check_enqueuer(_enqueue_shell_check)
+    geometry_check.set_engineer_talk_enqueuer(_enqueue_engineer_talk)
+    geometry_check.set_engineer_preread_enqueuer(_enqueue_engineer_preread)
+    geometry_check.set_wall_measure_enqueuer(_enqueue_wall_measure)
     # TIME-21: a big FEA sizing on a VM of its own (the big-machine route), and the watch that brings it back
     from meshpipeline.adapters.mesh_execution.fea_sizing_vm import VmSizing
     from meshpipeline.contracts import fea_sizing_remote
     fea_sizing_remote.set_sizing_remote(VmSizing())
     fea_sizing_remote.set_watch_enqueuer(_enqueue_sizing_watch)
+    # a family or study build whose worker kept no 3D view has it made from its kept mesh on the first read
+    from meshpipeline.application import build_mesh
+    build_mesh.use_remaker(_enqueue_study_view)
     # where a waiting check stands in its queue, for the console's line ("queued behind 2 other checks")
     from meshpipeline.adapters.pipeline_execution.geometry_running import queue_state as _geometry_queue_state
     geometry_check.set_queue_reader(_geometry_queue_state)
@@ -184,12 +233,6 @@ def install_adapters() -> None:
     from meshpipeline.adapters.mesh_execution.gcs_exchange import kept_deleter, kept_reader
     from meshpipeline.contracts import kept_objects
     kept_objects.set_kept_objects(kept_reader, kept_deleter)
-    # THE MESH ARRIVING: a running mesher may leave a boundary surface of the mesh-so-far beside
-    # its result, and the API serves those bytes rather than handing the browser a bucket URL.
-    # Read-only, one key at a time (contracts/mesh_partial).
-    from meshpipeline.adapters.mesh_execution.gcs_exchange import download_exchange_bytes
-    from meshpipeline.contracts import mesh_partial
-    mesh_partial.set_partial_reader(download_exchange_bytes)
     # THE PRE-FLIGHT: the written case is held to the approved patches before any mesher starts,
     # so a name the case does not carry costs seconds and an internal error naming it - never a
     # whole run that ends as "quality".

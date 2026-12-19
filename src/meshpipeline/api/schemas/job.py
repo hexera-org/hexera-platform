@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -70,9 +71,20 @@ class JobStatus_(BaseModel):
     # the run ends, or when no review outcome applies. `review_concerns` lists the open points.
     review_outcome: str | None = None
     review_concerns: list[str] = []
+    # WORD-tmp1: the things the user typed, counted once (application/final_result.asks_of): {"missed", "total"} -
+    # "asks_not_met" names this count on the result screen; None with nothing typed (total 0: not known on an older run)
+    review_asks: dict | None = None
     # the AI reviewer's notes on a run the measured limits decided, each labelled
     # "Reviewer note: ..." - shown to the customer, deciding nothing (docs/RULES.md VER)
     review_notes: list[str] = []
+    # VER-mark12: A CHANGE RUN'S ANSWER PER MARK ({ordinal, where, asked, status, said, measured, why_not}), read off
+    # the durable record (application/mark_results) - the console rings each mark on the new mesh with its row. The
+    # console read it here while it lived only inside `final_result`, so each row said "You asked: ..." alone (10 Dec).
+    # [] on every run that is no change.
+    mark_results: list[dict] = []
+    # RESULT-8: the run a change run was made from (its own dispatch payload's), so "Before | After" reads the earlier
+    # mesh after a reload too; None on every run that is no change
+    changed_from: str | None = None
     # WHY THE OWNER CANCELLED, in their words. Set only on a `cancelled` job, and only when they
     # gave one; the closing line itself is the final_message, the same on every surface.
     cancel_reason: str | None = None
@@ -81,6 +93,10 @@ class JobStatus_(BaseModel):
     # can say "waiting for a worker to start (about N minutes)" instead of a silent spinner;
     # None once a worker has started (or when the estimate is disabled).
     worker_wake_minutes: int | None = None
+    # HOW MANY TIMES THE RUN WAS STARTED AGAIN because the worker running it stopped (0 normally) -
+    # the console says "restarted once" beside the run time. Read off the reaper's durable re-run mark
+    # (application/maintenance/cleanup.restarts_of), so it reads the same after the run ends.
+    restarts: int = 0
     # WHAT THE USER CALLED THE FILE this run meshes - display only, never a path. The console
     # showed it from the upload it made itself, so a reload (or a run opened from a link) lost it;
     # it is read from the run's geometry source so every view of the run can name its file.
@@ -104,6 +120,11 @@ class JobStatus_(BaseModel):
     repair: dict | None = None
 
 
+class DisputePickedFace(BaseModel):
+    id: str = Field(min_length=1, max_length=128)     # the engine's name for the CAD face (Face_k, Part_k_Face_j, Region_k)
+    label: str = Field(default="", max_length=200)    # the chip's plain words
+
+
 class DisputeFlag(BaseModel):
     x: float
     y: float
@@ -114,6 +135,13 @@ class DisputeFlag(BaseModel):
     # the surface's outward normal at the spot (optional): of two faces equally near the mark (an edge), the one
     # facing this way is the one meant (VER-10, cad/face_map.face_at)
     normal: list[float] | None = Field(default=None, min_length=3, max_length=3)
+    # VER-mark5: CAD faces PICKED on the finished mesh (POST /simulation/{id}/faces/at): taken as the faces of this mark,
+    # never re-guessed from the point (the point and span then only ring the spot on screen)
+    faces: list[DisputePickedFace] | None = Field(default=None, max_length=20)
+    # VER-mark1: the screen's one-click ask for this mark; the mark's own words (note) beat it when they say more
+    ask: Literal["finer", "coarser", "size", "quality", "layers", "look"] | None = None
+    # a size typed beside the button, in millimetres
+    size_mm: float | None = Field(default=None, gt=0, le=1e6)
 
 
 class DisputeIn(BaseModel):
@@ -152,9 +180,9 @@ class DisputeFace(BaseModel):
 
 
 class DisputeOut(BaseModel):
-    # the NEW job: for kind=change a new run of the same part with the change as a requirement (VER-9); for
-    # kind=review the re-review of the same mesh (VER-11); None for kind=ask (nothing could be tied to the part,
-    # nothing started)
+    # the NEW job, once the change's card was approved: for kind=change a new run of the same part with the change as
+    # a requirement (VER-9); for kind=review the re-review of the same mesh (VER-11). None before that: sending a change
+    # puts it on the part's card (`card`), and only the card's Proceed starts it (POST /chat/card/{session_id}/approve)
     job_id: uuid.UUID | None
     dispute_of: uuid.UUID        # the finished (parent) job the request was made on
     flags: int
@@ -166,6 +194,7 @@ class DisputeOut(BaseModel):
     marks_not_on_the_part: list[int] = []    # 1-based mark numbers that tied no face
     session_id: str | None = None            # the conversation the new run belongs to (the parent's)
     last_run_minutes: int | None = None
+    card: dict[str, Any] | None = None       # the part's live card after it (contracts/workspace.LiveCard)
 
 
 class CancelIn(BaseModel):

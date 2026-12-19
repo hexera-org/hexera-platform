@@ -180,13 +180,16 @@ def facts(workspace) -> dict:
     inp_faces = len(deck.get("face_sets") or {}) or None
     # MESH-8 / MESH-9: the faces left out for a measured reason count as accounted for, never as missing
     acc = _m(q.get("fea_faces")) or face_accounting(q, plan)
+    # FEAW-new1: the element each file carries, by the delivered order (4-node when the user asked for linear)
+    from meshpipeline.engines.fea_writers import solvers
+    el = {k: e for k, _l, _f, e, _t in solvers(1 if q.get("element_order") == 1 else 2)}
     per_file = [
-        {"solver": "CalculiX / Abaqus", "file": "mesh.inp", "element": "C3D10",
+        {"solver": "CalculiX / Abaqus", "file": "mesh.inp", "element": el["calculix"],
          "present": present(ws, "mesh.inp"), "elements": cells or None, "named_faces": inp_faces},
-        {"solver": "Nastran", "file": "mesh.bdf", "element": "CTETRA (10-node)",
+        {"solver": "Nastran", "file": "mesh.bdf", "element": el["nastran"],
          "present": present(ws, "mesh.bdf"), "elements": nastran.get("elements"),
          "named_faces": nastran.get("faces")},
-        {"solver": "Ansys MAPDL", "file": "mesh.cdb", "element": "SOLID187",
+        {"solver": "Ansys MAPDL", "file": "mesh.cdb", "element": el["ansys"],
          "present": present(ws, "mesh.cdb"), "elements": ansys.get("elements"),
          "named_faces": ansys.get("faces")},
     ]
@@ -212,6 +215,14 @@ def facts(workspace) -> dict:
                       "micro": aside.get("micro_elements"),
                       "ftetwild_slivers": _m(aside.get("ftetwild_slivers")).get("elements")},
         "straightened": q.get("fea_straightened"),
+        # PLAN-fea-6 measured: how smoothly the size changes between neighbours (engines/fea_grading.py)
+        "size_jump": dict(_m(q.get("fea_size_jump"))) or None,
+        # LAD-fea-19: the flat elements mended in place, and where
+        "mended": [dict(r) for r in q.get("fea_mended") or [] if isinstance(r, Mapping)] or None,
+        # LAD-fea-20: the stretched elements reshaped in place, and where any could not be
+        "shape_mended": [dict(r) for r in q.get("fea_shape_mended") or [] if isinstance(r, Mapping)] or None,
+        # MESH-24: the narrow CAD faces given elements of their own width, by name
+        "narrow_sized": dict(_m(q.get("fea_short_edges"))) or None,
         **({"assembly": assembly_checklist(fea.get("assembly"), plan, inp_faces,
                                            accounted=int(acc.get("accounted") or 0))}
            if fea.get("assembly") else {}),
@@ -232,8 +243,11 @@ def assembly_checklist(asm: Mapping | None, plan: Mapping, named_faces: int | No
     joints = list(a.get("joints") or [])
     wanted_joints = plan_asm.get("pairs")
     want_faces = len(plan.get("faces") or [])
+    from meshpipeline.engines.fea_plan import apart_words
     return {
         "mode": a.get("mode"),
+        # PLAN-fea-17: the plan measured no pair of parts touching - nothing is joined
+        "apart": bool(apart_words(plan_asm)),
         "parts": {"present": present, "expected": want_parts, "ok": present == want_parts and want_parts > 0},
         "joints": {"written": len(joints), "expected": wanted_joints,
                    "ok": wanted_joints is None or len(joints) == int(wanted_joints)},
@@ -244,6 +258,56 @@ def assembly_checklist(asm: Mapping | None, plan: Mapping, named_faces: int | No
 
 def _n(v) -> str:
     return "not measured" if v is None else (f"{v:,}" if isinstance(v, int) else str(v))
+
+
+#: NOTE-spec29 (dev, 11 Dec, job 5b31b186: 7,775 bricks): the model route is delivered the way a shell run is, and the
+#: reviewer was told "This is a SHELL mesh the user asked for: plate elements on the part's mid-surface". It wrote "the
+#: delivered formulation is reported as shell mid-surfaces rather than the requested solid mesh" and "identifies only
+#: Model_Part_1_solid in the viewer, not per-CAD-face Face_k groups" - shown to the user as reviewer notes.
+RULE_MODEL_FACTS = "NOTE-spec29"
+_SOLID_FIGURES = (("scaled_jacobian_brick", "worst scaled Jacobian of a hexahedron"), ("scaled_jacobian", "worst scaled "
+                  "Jacobian"), ("max_angle_quad", "largest corner angle of a face, degrees"),
+                  ("min_angle_quad", "smallest corner angle of a face, degrees"), ("aspect", "worst aspect ratio"),
+                  ("warp_deg", "worst face warp, degrees"))
+
+
+def _model_facts_text(ws: Path, q: Mapping, model: Mapping) -> str:
+    """NOTE-spec29: an analysis model's facts for the reviewer: what it is made of (bricks, wedges, tetrahedra,
+    pyramids, plates), that it is the mesh the user's model asked for, its measured validity and shape, its files."""
+    from meshpipeline.engines.bucket_files import present
+    from meshpipeline.engines.shell_writers import SHELL_SOLVERS
+
+    solid = model.get("kind") == "solid"
+    made = str(model.get("words") or "")
+    first = ("- This is a SOLID mesh built part by part from the user's own model: " + made + ". It is NOT a shell: it "
+             "has no plate elements and no mid-surface. " if solid else
+             "- This is an ANALYSIS MODEL built part by part from the user's own model, plates and solids together: "
+             + made + ". The plate elements carry their wall thickness in the file; the solid parts are solid. ")
+    lines = ["MEASURED FEA FACTS (taken by the pipeline from the delivered files - judge against these, "
+             "never re-derive them from a picture):",
+             first + "Each part is meshed as the user set it (hexahedra where a hex mesh was asked and the part sweeps, "
+             "tetrahedra joined by pyramids where it does not). Hexahedra and wedges are first-order (8 and 6 nodes) by "
+             "design: a second-order tetrahedral default does not apply to them and is not what was asked.",
+             "- Its elements are grouped ONE GROUP PER PART, not one per CAD face: that is how this model is delivered "
+             "(loads and supports are set on the part's nodes in the solver), not a missing output. Never mention a "
+             "group's or a face's internal name in a note.",
+             "- Validity (the hard pass/fail, measured): "
+             + ("VALID - no inverted, folded or flat element." if measured_valid(q) else
+                f"NOT VALID - {_n(q.get('fea_inverted'))} inverted, folded or flat elements."),
+             f"- Elements: {_n(q.get('cells'))} ({made}), {_n(q.get('nodes'))} nodes."]
+    sq = _m(q.get("solid_quality"))
+    figs = _m(sq.get("figures"))
+    said = []
+    for key, label in _SOLID_FIGURES:
+        fig = _m(figs.get(key))
+        if isinstance(fig.get("worst"), (int, float)) and not isinstance(fig.get("worst"), bool):
+            said.append(f"{label} {float(fig['worst']):.3g} (limit {fig.get('op', '')} {fig.get('limit')}, "
+                        f"{_n(fig.get('past'))} past it)")
+    if said:
+        lines.append("- Solid element shape, measured on every element: " + "; ".join(said) + ".")
+    for _k, label, file, _element, _t in SHELL_SOLVERS:
+        lines.append(f"- {file} ({label}): " + ("written" if present(ws, file) else "MISSING") + ".")
+    return "\n".join(lines)
 
 
 def shell_facts_text(workspace) -> str:
@@ -258,6 +322,10 @@ def shell_facts_text(workspace) -> str:
         return ""
     sq = _m(q.get("shell_quality"))
     from meshpipeline.engines.bucket_files import present
+    model = _m(_m(q.get("fea")).get("model"))
+    if model.get("kind") in ("solid", "mixed"):
+        # NOTE-spec29: an analysis model is told as what it is made of - never as a mid-surface shell
+        return _model_facts_text(ws, q, model)
     lines = ["MEASURED FEA FACTS (taken by the pipeline from the delivered files - judge against these, "
              "never re-derive them from a picture):",
              ("- This is a SHELL mesh of a SURFACE file (the CAD holds a sheet, no solid): plate elements on the "
@@ -310,7 +378,10 @@ def facts_text(workspace) -> str:
              + ("VALID - no inverted element, nothing fatal." if f["valid"] is True else
                 "NOT VALID - " + ("; ".join(f["fatal"]) or f"{_n(f['inverted'])} inverted") if f["valid"] is False
                 else "not measured."),
-             f"- Elements: {_n(f['elements'])} quadratic tetrahedra (element order {_n(f['element_order'])}), "
+             f"- Elements: {_n(f['elements'])} "
+             f"{'linear 4-node' if f['element_order'] == 1 else 'quadratic'} tetrahedra "
+             f"(element order {_n(f['element_order'])}"
+             f"{', as the user asked' if f['element_order'] == 1 else ''}), "
              f"{_n(f['nodes'])} nodes.",
              f"- CAD faces in the part: {_n(f['cad_faces'])}."]
     said = faces_words(f.get("faces") or {})
@@ -325,12 +396,38 @@ def facts_text(workspace) -> str:
     if f["coarsened"]:
         lines.append(f"- The plan was coarsened to stay under {_n(f['limit'])} elements; short of a rule: "
                      + (", ".join(str(s) for s in f["resolution_short"][:8]) or "nothing listed") + ".")
+    if f.get("size_jump"):
+        from meshpipeline.engines.fea_grading import words as grading_words
+        lines.append("- Size grading (measured): " + grading_words(f["size_jump"]))
+    if f.get("mended"):
+        from meshpipeline.engines.fea_mend import words as mend_words
+        said = " ".join(w for w in (mend_words(r) for r in f["mended"]) if w)
+        if said:
+            lines.append("- Mended in place (LAD-fea-19): " + said)
+    if f.get("shape_mended"):
+        from meshpipeline.engines.fea_mend import shape_words
+        said = " ".join(w for w in (shape_words(r) for r in f["shape_mended"]) if w)
+        if said:
+            lines.append("- Stretched elements reshaped in place (LAD-fea-20): " + said)
+    if f.get("narrow_sized"):
+        from meshpipeline.engines.gmsh.fea_short import words as narrow_words
+        said = narrow_words(f["narrow_sized"])
+        if said:
+            lines.append("- Narrow faces (MESH-24): " + said)
     sa = f["set_aside"]
     if sa.get("elements"):
         lines.append(f"- Set aside from the quality floor: {_n(sa.get('elements'))} elements "
                      f"({_n(sa.get('cusp'))} at a cusp in the CAD, {_n(sa.get('micro'))} at a micro detail).")
     asm = f.get("assembly")
-    if asm:
+    if asm and asm.get("apart"):
+        # PLAN-fea-17: MEASURED, nothing touches - the reviewer is told so in so many words
+        lines.append(f"- ASSEMBLY: {_n(asm['parts']['expected'])} SEPARATE PIECES, NOT JOINED. Measured: no part touches "
+                     "another - 0 joints, no shared nodes, no contact pairs; each piece is held only by the supports "
+                     "the user sets in their solver. Whatever the pictures seem to show, do not describe any part as "
+                     "connected, bonded or attached to another, or the mesh as a shared-node assembly. Every part "
+                     "present: " + ("yes" if asm["parts"]["ok"] else "NO")
+                     + f" ({_n(asm['parts']['present'])} of {_n(asm['parts']['expected'])} parts have elements).")
+    elif asm:
         joined = {"bonded": "shared nodes (one conformal mesh)", "contact": "named contact pairs",
                   "tie": "tied surface pairs"}.get(str(asm.get("mode")), str(asm.get("mode")))
         lines.append(f"- ASSEMBLY ({joined}). Every part present: "

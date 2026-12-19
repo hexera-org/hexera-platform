@@ -530,6 +530,25 @@ class EngineSpec:
     #: rows mark the case weak or outside, or the measured record of another engine clearly beats
     #: it (fitness ENG-2/ENG-3). Empty = home nowhere: ranked on its record alone.
     home_classes: tuple[str, ...] = ()
+    #: WHERE THIS ENGINE IS THE SYSTEM'S FIRST PICK (ENG-12), as TurfRow conditions that must ALL
+    #: hold, measured, on the flow they name: then it ranks first among the engines its own turf
+    #: does not put weak or outside, ahead of the record (ENG-2..4). A fact nobody measured makes
+    #: no first pick. The user's own engine still wins (ENG-6). Empty = never the first pick.
+    first_pick: tuple[TurfRow, ...] = ()
+    #: ENG-13: MORE WAYS TO BE THE FIRST PICK - groups of TurfRow conditions, each group on its own the way
+    #: `first_pick` is (every row of the group holds, measured, on the flow it names). The CAD-fitted mesher's second
+    #: group: an external file that is not one clean closed solid, wrapped first (LAD-cfd-30). Empty = none.
+    first_pick_also: tuple[tuple[TurfRow, ...], ...] = ()
+    #: ENG-17: what is said when this engine is the first pick WHICHEVER WAY the one fact not measured yet turns out
+    #: (every fact that is known holds, and both values of the missing yes/no fact lead to one of its first-pick groups
+    #: on this flow - home_turf.first_pick_either_way): plain words that claim nothing that was not measured. Empty =
+    #: a plain sentence built from the fact's own words.
+    first_pick_unmeasured_words: str = ""
+    #: THE PURPOSES WHOSE REWORK NEEDS ITS BASE KEPT: on these the engine reworks an area inside the mesh it already
+    #: built, so that mesh must be there and every other command must be the one it was built with. The engineer session
+    #: refuses a rework that breaks this before a rebuild is spent (registry.engines_reworking_a_kept_base). Empty =
+    #: the session checks nothing first; the route itself says why a rework cannot run.
+    reworks_kept_base_for: tuple[str, ...] = ()
 
     def forms_for(self, flow: str) -> tuple[str, ...] | None:
         """The geometry forms this bundle consumes for `flow`, or None when it is not designed
@@ -696,6 +715,9 @@ class EngineSpec:
     # an engine whose box is all far field would deliver the ground with zero faces after a full
     # build, so intake refuses it up front, with the way on stated.
     supports_ground_plane: bool = False
+    #: The engine's own plain sentence for that refusal (a user named it for a grounded body), when it has one; empty
+    #: = the generic sentence above.
+    no_ground_words: str = ""
     # Can this engine's workflow emit MORE THAN ONE distinct wall patch - i.e. separate
     # a body into named wall regions (wing vs fuselage)? Default True: engines that split
     # on named surface regions / groups (cfMesh solids, gmsh groups) can. snappy's external
@@ -930,10 +952,11 @@ class EngineSpec:
             out.append(Rejection(
                 code="ground_plane_unsupported", phase="declared", field="patches",
                 actual=_ground,
-                message=f"a ground plane was declared ('{_ground}'), but {self.name} cannot lay "
-                        "the far-field box's floor under the body as a wall - every face of its "
-                        "box is far field. To proceed, mesh the body free in the flow (drop "
-                        f"'{_ground}'), or use an engine that builds a ground plane.",
+                message=self.no_ground_words or (
+                    f"a ground plane was declared ('{_ground}'), but {self.name} cannot lay "
+                    "the far-field box's floor under the body as a wall - every face of its "
+                    "box is far field. To proceed, mesh the body free in the flow (drop "
+                    f"'{_ground}'), or use an engine that builds a ground plane."),
                 fix_hint=f"drop '{_ground}' (body free in the flow) or use an engine that builds "
                          "a ground plane"))
 
@@ -1060,8 +1083,9 @@ class EngineSpec:
             return ("[GEOMETRY_UNSUITABLE] the input surface self-intersects"
                     + _crossing_words(analysis.get("self_intersection"))
                     + f": there its triangles pass through each other, so it encloses no single "
-                    f"volume and {_label(self.name)} cannot fill it. No mesh parameter changes "
-                    "that. Fix the surface where it crosses - in a mesh tool, delete the crossing "
+                    f"volume and {_label(self.name)} cannot fill it - no setting of it changes that. "
+                    "A mesher that wraps the surface does not need it to be clean. To mesh it on this "
+                    "one, fix the surface where it crosses - in a mesh tool, delete the crossing "
                     "triangles and close the gap (MeshLab's self-intersecting-face selection, "
                     "then Close Holes) - or export it again from the source model.")
         if ic.min_thickness_ratio <= 0:

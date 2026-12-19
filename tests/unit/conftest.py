@@ -19,6 +19,9 @@ os.environ.setdefault("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "u
 # meshpipeline import (engines/determinism reads it at import). setdefault: a lab run of a suite in production
 # mode (MESH_GMSH_THREADS=8) still can; the multi-thread path has its own tests (test_gmsh_multicore.py).
 os.environ.setdefault("MESH_GMSH_THREADS", "1")
+# THE SHELL CACHE OFF (cad/shell_cache): a test that holds up or breaks the extraction must see it run, never a result
+# an earlier test kept for the same geometry; tests/unit/cad/test_shell_cache.py turns it on in a folder of its own.
+os.environ["HEXERA_SHELL_CACHE"] = "off"
 
 # THE RUNTIME DATA ROOTS, OFF THE CHECKOUT. settings/runtime.py defaults these to CWD-relative
 # ./data and ./workspaces, and `api/v1/upload.py` binds AND mkdirs its jobs dir at IMPORT time -
@@ -257,6 +260,40 @@ def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(_RUNTIME_TMP, ignore_errors=True)
 
 
+# SHMESH-140: A TEST THAT FORKS GMSH'S QUAD MESHER ITSELF, IN A PROCESS THAT CANNOT. gmsh's own CAD triangulation (its
+# STL bounds, a quad mesh made in-process) leaves a process whose forked quad meshers wait forever; any earlier test
+# can do that to this one. A shell RUN then starts its mesh in a fresh process (shell_adapter.SPAWN_WHEN_POISONED),
+# but a test that forks the quad mesher on a model it built in memory cannot hand it over, and a function a shell
+# test swapped in (monkeypatch) does not travel to that fresh process: a test marked forks_quad_mesher, or a shell or
+# surface test that monkeypatches, is run in a fresh pytest process when this one cannot fork it, and its result is
+# that run's.
+_SHELL_TEST_FILES = ("test_shell_", "test_surface_", "test_mixed_")
+
+
+def _shmesh140_fresh(item) -> bool:
+    if item.get_closest_marker("forks_quad_mesher") is not None:
+        return True
+    return "monkeypatch" in getattr(item, "fixturenames", ()) and item.path.name.startswith(_SHELL_TEST_FILES)
+
+
+@_pytest.hookimpl(tryfirst=True)
+def pytest_pyfunc_call(pyfuncitem):
+    if os.environ.get("SHMESH140_FRESH") == "1" or not _shmesh140_fresh(pyfuncitem):
+        return None
+    from meshpipeline.engines.gmsh import shell_quadqs as sqq
+
+    if not sqq.fork_poisoned():
+        return None
+    import subprocess
+
+    got = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", pyfuncitem.nodeid],
+                         cwd=str(pyfuncitem.config.rootpath), env={**os.environ, "SHMESH140_FRESH": "1"},
+                         capture_output=True, text=True, timeout=3600, check=False)
+    assert got.returncode == 0, ("run in a fresh process (this one cannot fork gmsh's quad mesher, SHMESH-140): "
+                                 + (got.stdout + got.stderr)[-3000:])
+    return True
+
+
 @_pytest.fixture(autouse=True)
 def _runtime_paths_are_test_owned(tmp_path):
     from meshpipeline.settings import runtime as rtcfg
@@ -327,6 +364,21 @@ def _repair_engine_is_v3_unless_a_test_says():
 
 
 @_pytest.fixture(autouse=True)
+def _review_renders_in_this_process():
+    """The review's renderer runs in a child process in the product (sandbox/render_child); the unit
+    tier's render fakes are patched into THIS process and would never reach a child. Its own tests
+    turn it on (tests/unit/sandbox/test_render_child.py). Set and put back by hand, as above."""
+    from meshpipeline.sandbox import render_child
+
+    before = render_child.ENABLED
+    render_child.ENABLED = False
+    try:
+        yield
+    finally:
+        render_child.ENABLED = before
+
+
+@_pytest.fixture(autouse=True)
 def _model_clock_starts_at_zero():
     """progress_clock's native-run seconds are process-wide; a test that ran a mesher must not shift
     model_time() for whichever test the shard runs next."""
@@ -383,7 +435,8 @@ class FakePublisher:
                                                               op_id=op_id)
     def error(self, text, op_id="") -> None:        self._rec("note", text=text, tone="error",
                                                               op_id=op_id)
-    def check(self, statement, *, ok) -> None:      self._rec("check", statement=statement, ok=ok)
+    def check(self, statement, *, ok, detail="") -> None:
+        self._rec("check", statement=statement, ok=ok)
     def action(self, actions) -> None:              self._rec("action", actions=actions)
     # the production spelling (`arationale`/`areasoning` in application/execution_publisher.py),
     # not a convenient shorthand: a double whose signature differs raises a TypeError that the
@@ -404,21 +457,21 @@ class FakePublisher:
         self._rec("tool_result", id=rid, call_id=call_id, tool_name=tool_name, status=status,
                   duration_ms=duration_ms, op_id=op_id)
     def search(self, query) -> None:                self._rec("search", query=query)
-    def screenshot(self, image_b64, op_id="") -> None:
+    def screenshot(self, image_b64, op_id="", caption="", look="") -> None:
         self._rec("screenshot", op_id=op_id)
     # `history` and `op_id` are accepted because `ameshing`/`ameshed` pass them: a double that
     # refuses an argument the protocol sends raises a TypeError the callers swallow, which is the
     # same silent gap as a missing method. They are not recorded, so the event shape is unchanged.
     def meshing(self, engine, budget_s, history=None, op_id="") -> None:
         self._rec("meshing", engine=engine, budget_s=budget_s)
-    def meshed(self, cells=None, op_id="") -> None: self._rec("meshed", cells=cells)
+    def meshed(self, cells=None, op_id="", unit="") -> None: self._rec("meshed", cells=cells)
     def plan(self, cells=None, layers=None, refinements=None, op_id="") -> None:
         self._rec("plan", cells=cells, layers=layers, refinements=refinements, op_id=op_id)
     def mesh_stage(self, key, label, op_id="") -> None:
         self._rec("mesh_stage", key=key, label=label, op_id=op_id)
     def narrate(self, kind, text, *, n=None, of=None, unit="", op_id="") -> None:
         self._rec("narrate", kind=kind, text=text, n=n, of=of, unit=unit, op_id=op_id)
-    def verdict(self, verdict, summary="") -> None: self._rec("verdict", verdict=verdict)
+    def verdict(self, verdict, summary="", rebuild=False) -> None: self._rec("verdict", verdict=verdict)
     def closing(self, text, event_id="") -> None:
         # production passes the terminal identity so an early close and a later
         # outbox delivery are one event; the double must accept it
@@ -427,9 +480,6 @@ class FakePublisher:
     def receipt(self, title, rows, op_id="") -> None:
         self._rec("receipt", title=title, op_id=op_id,
                   rows=[dict(r) for r in (rows or ())])
-
-    def mesh_partial(self, phase, object_key, op_id="") -> None:
-        self._rec("mesh_partial", phase=phase, object_key=object_key, op_id=op_id)
 
     def repair_progress(self, progress, op_id="") -> None:
         self._rec("repair_progress", progress=dict(progress), op_id=op_id)
@@ -650,3 +700,22 @@ def _stub_export_check(request):
     # test_builder_settings.py) then re-imported its settings with the bad env still set.
     monkeypatch = request.getfixturevalue("monkeypatch")
     monkeypatch.setattr(delivery_check, "export_check", lambda *args, **kwargs: "")
+
+
+@_pytest.fixture(autouse=True)
+def _a_card_was_pressed(request):
+    """NOTHING STARTS WITHOUT THE CARD'S PROCEED (contracts/start_gate): a run, a study or a version asked for outside a
+    press is refused. A unit test of what comes AFTER the press (the dispatch, a round's builds) calls it directly, so
+    the press is taken as given here. A module that tests the rule itself says `START_GATE = True` and meets the real
+    gate. Put back by hand, not through monkeypatch (see the fixtures above)."""
+    from meshpipeline.contracts import start_gate
+    if getattr(request.module, "START_GATE", False):
+        yield
+        return
+    names = ("require_job", "require_study", "require_version")
+    held = {n: getattr(start_gate, n) for n in names}
+    for n in names:
+        setattr(start_gate, n, lambda *a, **k: None)
+    yield
+    for n, f in held.items():
+        setattr(start_gate, n, f)

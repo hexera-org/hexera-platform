@@ -269,6 +269,9 @@ def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None 
     current = stored is not None and was.get("key") == key
     lapsed = current and was.get("status") == "reading" and (
         time.time() - float(was.get("at") or 0) > READING_STALE_S)
+    waits = waits_for_sizing(stored, sid) if current and was.get("status") == "done" else ""
+    if start and waits == "sized":
+        lapsed = True                   # CHAT-N8: read before the part was sized - read again now that it is
     if start and (not current or lapsed):
         if enqueue_reading(sid, key, getattr(session, "user_notes", None), getattr(session, "request_txt", None),
                            owner_id=owner_id or str(getattr(session, "owner_id", "") or ""), previous=stored,
@@ -280,13 +283,23 @@ def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None 
             "status": "done", "rows": [], "unsure": []}
         got = with_counts(got, own, flow=seen.get("route") == ROUTE_CFD) or got
         got = with_cost(got, stored.get("cost"))
-        if stored.get("cost_pending"):
+        if stored.get("cost_pending") or waits:
             # NOTE-26: the cost is still being worked out - the console keeps asking, and its line follows the reply
+            # (CHAT-N8: or it waits for the part's sizing, and is read again when that lands)
             got = {**got, "cost_pending": True}
         if str((stored.get("section") or {}).get("status") or "") == "failed":
             # the model step did not answer: said so plainly (the run reads the notes again)
             got = {**got, "failed": True}
         lines = notes_lines(stored, notes=notes, facts=_acted_facts(session))
+        # CHAT-new1: every ask the notes' reader holds (the run's own reader, kept with this reading), each tied to the
+        # note it was read from - so the reply to a message says EVERY ask in it, at once, with how it will be met
+        asks = with_note_ids(reader_asks(reader_section(stored, str(seen.get("route") or "")),
+                                         route=str(seen.get("route") or ""), here=_mesh_kind(check)), own)
+        if asks:
+            got = {**got, "asks": asks}
+            if seen.get("route") != ROUTE_CFD and not lines:
+                # a solid or shell: the asks no parts row already shows are listed too (the tray counts them all)
+                lines = ask_lines([a for a in asks if not covered(a, got.get("rows"))])
         if seen.get("route") == ROUTE_CFD:
             # NOTE-24: a count the checklist shows as its own row is not listed again as the reader's line
             lines = listed_once(lines, got.get("rows"))
@@ -332,6 +345,128 @@ def notes_lines(stored: Mapping | None, *, notes: str = "", facts: Mapping | Non
         from meshpipeline.engines import notes_acted as NA
         sec = NA.apply(sec, notes, facts)
     return [str(w) for w in MR.words(sec)]
+
+
+#: CHAT-new1: how one ask of the notes' reader will be met, as the reply and the tray say it
+ASK_SET, ASK_NOT_HERE, ASK_NO_SETTING, ASK_DROPPED = "set", "not_here", "no_setting", "dropped"
+#: why words no setting of ours matches are not applied, and what the mesh does instead (the next best)
+NO_SETTING_WHY = "no mesh setting of ours matches it, so the mesh is built without it"
+_QUOTED_SPAN = re.compile(r"[\"“]([^\"”]+)[\"”]")
+
+
+def reader_section(stored: Mapping | None, route: str) -> Mapping | None:
+    """The notes' reading the run itself applies, kept with the card's reading: on a flow mesh the CFD reader's
+    (run_reading's "notes"), on a solid or shell the FEA reader's with the team's standard (its "fea_inputs")."""
+    if not isinstance(stored, Mapping):
+        return None
+    if route == ROUTE_CFD:
+        sec = stored.get("notes")
+    else:
+        sec = (stored.get("fea_inputs") or {}).get("asked") if isinstance(stored.get("fea_inputs"), Mapping) else None
+    return sec if isinstance(sec, Mapping) else None
+
+
+def _mesh_kind(check: Mapping | None) -> str:
+    """"shell" when the part check settled a shell mesh, else "" (the reading's own kind). Never raises."""
+    try:
+        from meshpipeline.application.shell_check import wants_shell
+        return "shell" if wants_shell((check or {}).get("facts")) else ""
+    except Exception:  # noqa: BLE001 - not known: the reading's own kind
+        return ""
+
+
+def reader_asks(sec: Mapping | None, *, route: str, here: str = "") -> list[dict]:
+    """CHAT-new1: EVERY ASK THE NOTES' READER HOLDS, as the run will meet it - {"what": the ask in the run box's words
+    ("5 boundary layers", "global element size 5 mm"), "quote": the user's words it was read from, "how": ASK_SET
+    (applied as a setting), ASK_NOT_HERE (this kind of mesh never takes it), ASK_NO_SETTING (no setting of ours
+    matches it) or ASK_DROPPED (read, and refused by the checks), "why" (for the last three), "field"}. Only the user's
+    own asks: never a row of the team's settings, never one we proposed. `here`: the kind of mesh at this step
+    ("shell"), else the reading's own. Pure."""
+    from meshpipeline.engines import mesh_requirements as MR
+    if not isinstance(sec, Mapping) or sec.get("status") != "used":
+        return []
+    req = sec.get("requirements") or {}
+    flow = route == ROUTE_CFD
+    kind = here or str(sec.get(MR.HERE_KEY) or "")
+    out: list[dict] = []
+    for r in req.get("rows") or ():
+        if not isinstance(r, Mapping) or not str(r.get("asked") or "").strip():
+            continue
+        if r.get("from", "notes") != "notes" or r.get("proposed") is True:
+            continue
+        field = str(r.get("field") or "")
+        why = MR.not_on_route(field, "flow" if flow else "fea", "" if flow else kind, r, req)
+        # (NOTE-spec27: the whole-mesh size as a number too - the plan card's size row reads it before any costing)
+        whole = (req.get("sizes") or {}).get("global_mm") if field == "global" else None
+        out.append({"what": str(r["asked"]), "quote": str(r.get("quote") or ""), "field": field,
+                    "how": ASK_NOT_HERE if why else ASK_SET, **({"why": why} if why else {}),
+                    **({"mm": float(whole)} if isinstance(whole, (int, float)) and not isinstance(whole, bool)
+                       and whole > 0 else {})})
+    for d in sec.get("dropped") or ():
+        text = str(d or "").strip()
+        if text:
+            m = _QUOTED_SPAN.search(text)
+            out.append({"what": text, "quote": m.group(1) if m else "", "how": ASK_DROPPED,
+                        "why": re.sub(r":\s*not applied\.?$", "", text)})
+    for q in sec.get("not_applied") or ():
+        if str(q or "").strip():
+            out.append({"what": str(q), "quote": str(q), "how": ASK_NO_SETTING, "why": NO_SETTING_WHY})
+    for e in req.get("not_mesh") or ():
+        if isinstance(e, Mapping) and str(e.get("quote") or "").strip():
+            out.append({"what": str(e["quote"]), "quote": str(e["quote"]), "how": ASK_NOT_HERE,
+                        "why": str(e.get("instead") or MR.NOT_MESH_DEFAULT)})
+    return out
+
+
+def with_note_ids(asks: list[dict], user_notes) -> list[dict]:
+    """Each ask stamped with the id of the newest of the user's own notes its quote stands in (the reader's own
+    word-for-word test), as `with_notes` stamps the card's rows. Pure."""
+    if not asks:
+        return asks
+    from meshpipeline.cad import part_words as PW
+    from meshpipeline.contracts.user_notes import own_notes, said
+    notes = [(str(n.get("id") or ""), said(n)) for n in own_notes(user_notes)]
+
+    def stamp(a: dict) -> dict:
+        hit = next((i for i, text in reversed(notes) if PW.quoted_in(a.get("quote") or "", text)), "")
+        return {**a, "note": hit} if hit else dict(a)
+    return [stamp(a) for a in asks]
+
+
+def _overlap(a: str, b: str) -> bool:
+    from meshpipeline.cad import part_words as PW
+    return bool(a.strip() and b.strip()) and (PW.quoted_in(a, b) or PW.quoted_in(b, a))
+
+
+def covered(ask: Mapping, rows) -> bool:
+    """CHAT-new1: an ask the card's own rows already say - a count row beside the reader's count, or a parts row read
+    from the same words - so it is said once."""
+    field = str(ask.get("field") or "")
+    for r in rows or ():
+        if not isinstance(r, Mapping):
+            continue
+        if r.get("count"):
+            if field.startswith("cells:"):
+                return True
+            continue
+        if field.startswith(("global", "local")) or not field:
+            if _overlap(str(ask.get("quote") or ""), str(r.get("quote") or "")):
+                return True
+    return False
+
+
+def ask_lines(asks) -> list[str]:
+    """The tray's line for each ask: "From your notes: 5 boundary layers." when it is applied, else what is not and
+    why - the run box's own words."""
+    out = []
+    for a in asks or ():
+        if a.get("how") == ASK_SET:
+            out.append(f"From your notes: {a['what']}.")
+        elif a.get("how") == ASK_DROPPED:
+            out.append(f"Not applied: {a['why']}.")
+        else:
+            out.append(f"Not applied: “{a['what']}” - {a.get('why') or NO_SETTING_WHY}.")
+    return out
 
 
 def _acted_facts(session: Any) -> dict:
@@ -433,16 +568,12 @@ def with_counts(got: dict | None, user_notes, *, flow: bool) -> dict | None:
     """NOTE-24: the count the user's notes state for the whole mesh ("keep it under 1.5 million elements") as a row of
     the checklist - the newest note that states one (the run's readers keep the latest), stamped with its id - where
     the run's own reader applies it: every flow mesh (CFDREQ-3), and the solid and shell meshes while their AI step
-    reads the notes (AI-fea-4, PLAN-fea-27, SHMESH-23; with it off the run applies no count, so none is shown). Pure
-    but for that switch."""
+    reads the notes (AI-fea-4, PLAN-fea-27, SHMESH-23). NOTE-xx: the solid and shell runs read this same count in code
+    (engines/fea_driver.typed_count), so it is shown whether or not their AI step is on. Pure."""
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.contracts.user_notes import own_notes
     if got is None:
         return got
-    if not flow:
-        from meshpipeline.engines.fea_ai import FEA_AI
-        if not FEA_AI:
-            return got
     rows: list[dict] = []
     for n in reversed(own_notes(user_notes)):
         rows = PT.count_rows(n, flow=flow, note_id=str(n.get("id") or ""))
@@ -457,8 +588,11 @@ def with_cost(got: dict, cost: Mapping | None) -> dict:
     if not got or not isinstance(cost, Mapping):
         return got
     after = int((cost.get("after") or {}).get("elements") or 0)
-    if not after:
-        return got              # (a reading with nothing to cost keeps only its marker, plan_cost.NOTHING)
+    plan = (cost.get("after") or {}).get("plan")
+    if not after and not (isinstance(plan, Mapping) and plan.get("not_applied")):
+        # (a reading with nothing to cost keeps only its marker, plan_cost.NOTHING; one with no count but words no
+        # setting matches - a shell with no shell plan kept - keeps them, said before Proceed, NOTE-xx)
+        return got
     from meshpipeline.agents.intake import plan_talk as PT
     rows = [({**r, "estimate": f"Planned: {PT.count_words(after)} elements"} if r.get("count") and after else r)
             for r in got.get("rows") or []]
@@ -580,14 +714,9 @@ def size_words(e: Mapping) -> str:
     return {"refine": "finer", "coarsen": "coarser", "name": "named"}.get(ask, "")
 
 
-def _short(quote: str, n: int = 60) -> str:
-    q = " ".join(str(quote or "").split())
-    return q if len(q) <= n else q[: n - 1].rstrip() + "…"
-
-
 def _unsure_text(u: Mapping) -> str:
     """The card's line for a phrase not placed: which part was unclear, or (NOTE-21) which one of several places."""
-    quote = _short(u.get("quote") or "", 40)
+    quote = " ".join(str(u.get("quote") or "").split())        # CHAT-new3: whole, never cut
     n = u.get("which_one")
     if isinstance(n, int) and n > 1:
         noun = str(u.get("noun") or "place")
@@ -612,14 +741,24 @@ def rows_of(reading: Mapping, seen: Mapping, session_id: str) -> dict | None:
     names = {str(r["id"]): str(r.get("name") or "") for r in table if r.get("feature")}
     one_part = sum(1 for r in table if not r.get("feature")) == 1
     rows = []
+    from meshpipeline.engines.fea_part_sizes import _edges_entry
     for e in reading.get("entries") or []:
         ids = [*e.get("parts", []), *e.get("rest_parts", [])]
-        rows.append({"phrase": e.get("phrase"), "words": _short(e.get("quote") or ""),
+        # NOTE-xx: "finer at the edges" goes along the part's sharp edges, never on the whole part - the row says so
+        edges = _edges_entry(e, set(names))
+        # CHAT-new3: the user's words whole (the card wraps them), never cut with "…"
+        rows.append({"phrase": e.get("phrase"), "words": " ".join(str(e.get("quote") or "").split()),
                      "quote": e.get("quote") or "", "parts": ids,
-                     "parts_text": _where(e, ids, names, one_part),
+                     # NOTE-54: the holes our reading took for "the bolt holes", by their sizes
+                     "parts_text": "the edges" if edges else (str(e["chosen"]) if e.get("chosen") else
+                                                              _where(e, ids, names, one_part)),
+                     **({"chosen": True} if e.get("chosen") else {}),
                      "size": size_words(e), "picked": e.get("why") == "picked by you",
-                     **({"rest": True} if one_part and e.get("rest_parts") and not e.get("parts") else {})})
-    unsure = [{"phrase": u.get("phrase"), "words": _short(u.get("quote") or ""), "quote": u.get("quote") or "",
+                     **({"edges": True} if edges else {}),
+                     **({"rest": True} if one_part and e.get("rest_parts") and not e.get("parts") and not edges
+                        else {})})
+    unsure = [{"phrase": u.get("phrase"), "words": " ".join(str(u.get("quote") or "").split()),
+               "quote": u.get("quote") or "",
                "text": _unsure_text(u), "size": size_words(u),
                # NOTE-21: one place named, several it could be - how many, and what they are
                **({"which_one": int(u["which_one"]), "noun": str(u.get("noun") or "")}
@@ -667,18 +806,12 @@ def rows_of(reading: Mapping, seen: Mapping, session_id: str) -> dict | None:
     return out
 
 
-_JUNK_NAME = re.compile(r"^(?:p|pt|part|body|solid|shape|component|comp|feature|brep|item|mesh|object|obj|unnamed|"
-                        r"default|copy|instance|occurrence|occ)?[\s_\-.#:]*\d*(?:\s*[(\[<]\d+[)\]>])?$", re.I)
-
-
 def readable(name: str) -> str:
     """A CAD part name shown to the user only when it reads as a name ("Bolt M8", "Rail"); "p5 (3)", "Body1",
-    "Solid_12" and the like say nothing and are left out."""
-    n = " ".join(str(name or "").split())
-    letters = re.sub(r"[^A-Za-z]", "", n)
-    if len(letters) < 3 or _JUNK_NAME.match(n) or re.fullmatch(r"[A-Za-z]{0,2}[\d\W_]+", n):
-        return ""
-    return n[:40]
+    "Solid_12" and the like say nothing and are left out. The one rule every body name follows (contracts/body_names,
+    NOTE-52)."""
+    from meshpipeline.contracts.body_names import readable as _readable
+    return _readable(name)
 
 
 def card_picture(session_id: str, name: str) -> bytes | None:
@@ -849,7 +982,17 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
         ai_state = {k: v for k, v in fea_state.items() if k != "user_notes"}
         cost = plan_cost.for_reading(session_id, section, user_notes, asked=fea_notes[0], base_asked=fea_notes[1],
                                      previous=previous if isinstance(previous, Mapping) else None, ai_state=ai_state)
-        keep_cost(session_id, key, cost)
+        later = None
+        if cost is None and not plan_cost.stage_sized(session_id) and plan_cost.sizing_under_way(session_id):
+            # CHAT-N8: read while the stage was still sizing the part - nothing to cost against yet. Kept as waiting
+            # for the sizing (never as "could not be worked out"), and read again when the sizing lands
+            later = {"user_notes": json.loads(json.dumps(list(user_notes or []), default=str)),
+                     "request_txt": str(request_txt or ""), "owner_id": str(owner_id or ""),
+                     **({"standard": json.loads(json.dumps(dict(meshing_standard), default=str))}
+                        if isinstance(meshing_standard, Mapping) else {})}
+        keep_cost(session_id, key, cost, after_sizing=later)
+        if later is not None and plan_cost.stage_sized(session_id):
+            cost_when_sized(session_id)             # the sizing landed while this reading was kept
     return {"status": "done", "entries": len(section.get("entries") or [])}
 
 
@@ -873,19 +1016,157 @@ def enqueue_stand(session_id: str, facts: Mapping | None, *, owner_id: str = "",
         return False
 
 
-def keep_cost(session_id: str, key: str, cost: Mapping | None) -> bool:
+def keep_cost(session_id: str, key: str, cost: Mapping | None, *, after_sizing: Mapping | None = None) -> bool:
     """NOTE-26: the cost of a reading kept with it - only while the notes are still the ones it read (a newer
-    requirement's reading has its own: a stale count is never kept, so never said). False when it was not kept."""
+    requirement's reading has its own: a stale count is never kept, so never said). False when it was not kept.
+    `after_sizing` (CHAT-N8): no cost because the stage was still sizing the part - kept with what reads the notes
+    again once it is sized (cost_when_sized)."""
     now = _read(session_id, MATCHES)
     if now is None or now.get("key") != key or now.get("status") != "done":
         logger.info("part matches: the notes changed while they were costed - this cost dropped - session=%s",
                     session_id)
         return False
-    got = {k: v for k, v in now.items() if k != "cost_pending"}
+    got = {k: v for k, v in now.items() if k not in ("cost_pending", COST_AFTER_SIZING)}
     if cost is not None:
         got["cost"] = dict(cost)
+    elif isinstance(after_sizing, Mapping):
+        got[COST_AFTER_SIZING] = dict(after_sizing)
     _write(session_id, MATCHES, got)
     return True
+
+
+#: CHAT-N8 (dev, 12 Dec, exercise_jion, "FEA please, static stress, 2 mm on the whole part"): the notes were read the
+#: moment the check was confirmed, while the stage was still sizing the part - nothing to cost against, so the reading
+#: was kept as "could not be worked out" and stayed so: the card showed "11.5 mm: our default", the chat said the
+#: check's 0.76 mm on the thinnest wall as the plan, and nothing costed the 2 mm until the user's next message 90 s
+#: later. A reading costed before the sizing landed is kept as WAITING FOR THE SIZING (said as still being worked out)
+#: and read again the moment the sizing lands (geometry_check.store_plan_fact -> cost_when_sized)
+RULE_COST_AFTER_SIZING = "CHAT-N8"
+COST_AFTER_SIZING = "cost_after_sizing"
+
+
+def waits_for_sizing(stored: Mapping | None, session_id: str) -> str:
+    """CHAT-N8: a reading kept with no cost because the stage was still sizing the part: "sizing" while it still is,
+    "sized" once it landed (read again: cost_when_sized), "" for any other reading (or a sizing that ended unsized:
+    the run sizes it, and the reading is said as not costed). Never raises."""
+    try:
+        if not isinstance(stored, Mapping) or stored.get("cost") or not isinstance(stored.get(COST_AFTER_SIZING), Mapping):
+            return ""
+        from meshpipeline.application import plan_cost
+        if plan_cost.stage_sized(session_id):
+            return "sized"
+        return "sizing" if plan_cost.sizing_under_way(session_id) else ""
+    except Exception:  # noqa: BLE001 - not known: as before
+        return ""
+
+
+def cost_when_sized(session_id: str) -> bool:
+    """CHAT-N8: THE SIZING LANDED - a reading of the notes kept while the stage was still sizing the part is read
+    again now (the same notes, the same owner and standard), so its cost follows within seconds, not at the user's
+    next message. True when it was queued. Never raises."""
+    try:
+        stored = _read(session_id, MATCHES) or {}
+        later = stored.get(COST_AFTER_SIZING)
+        if stored.get("status") != "done" or stored.get("cost") or not isinstance(later, Mapping):
+            return False
+        from meshpipeline.application import plan_cost
+        if not plan_cost.stage_sized(session_id):
+            return False
+        last = stored.get("previous")
+        queued = enqueue_reading(session_id, str(stored.get("key") or ""), later.get("user_notes"),
+                                 later.get("request_txt"), owner_id=str(later.get("owner_id") or ""),
+                                 previous=last if isinstance(last, Mapping) else None,
+                                 notes_only=bool(stored.get("notes_only")),
+                                 standard=later.get("standard") if isinstance(later.get("standard"), Mapping) else None)
+        logger.info("part matches: the notes read again now the part is sized (%s, %s) - session=%s",
+                    RULE_COST_AFTER_SIZING, "queued" if queued else "not queued", session_id)
+        return queued
+    except Exception as exc:  # noqa: BLE001 - the user's next message reads them again
+        logger.warning("part matches: the notes were not read again after the sizing (%s) - session=%s",
+                       type(exc).__name__, session_id)
+        return False
+
+
+#: CHAT-N13 (dev, 12 Dec, session b5719080, exercise_jion): "FEA please, static stress, 2 mm on the whole part" typed
+#: before the check was confirmed. The confirm's turn kept it as a note while the check was still measuring the part -
+#: no parts to tie the words to yet ("waiting") - so no reading started, and none started when the measurement landed
+#: seconds later: the card's poll then saw the notes unread ("ready") and stopped, and the check's own poll had stopped
+#: at the confirm. The card had no size rows for 165 s, until the user's next message read them (the same steps four
+#: minutes later were fine: there the measurement landed before the confirm's turn ended). Notes the plan holds are
+#: now read BY THEMSELVES: kept while the part is still measured, they are read the moment it is (the check landing,
+#: read_owed), and kept notes the card's own poll finds unread are read there and then (read_kept) - never at the
+#: user's next message
+RULE_READ_WHEN_MEASURED = "CHAT-N13"
+#: the notes owed a reading once the part is measured, beside the check (the privacy sweep deletes it)
+OWED = "notes_owed.json"
+
+
+def kept_notes_due(session: Any) -> bool:
+    """NOTE-50: whether the session's notes are the plan's to read now - the plan stands (`request_txt`), the user's
+    own notes are kept, and no run is dispatched. Words typed before the plan is made are not notes yet (CHAT-N8)."""
+    return bool(getattr(session, "request_txt", None)) and getattr(session, "job_id", None) is None \
+        and bool(getattr(session, "user_notes", None))
+
+
+def read_kept(session: Any, *, owner_id: str = "", standard: Mapping | None = None,
+              shown: Mapping | None = None) -> dict | None:
+    """NOTE-50, CHAT-N13: THE PLAN'S KEPT NOTES ARE READ BY THEMSELVES. Kept notes not read yet ("ready") are read
+    now; kept while the check still measures the part ("waiting"), they are kept beside it with what reads them, and
+    read the moment it is measured (read_owed - at once, when it landed meanwhile). `shown`: the card's view already
+    read (else it is read here). Answers the card's view as it now stands. Never raises."""
+    got = shown if shown is not None else view(session, owner_id=owner_id)
+    try:
+        if not isinstance(got, Mapping) or not kept_notes_due(session):
+            return got
+        status = got.get("status")
+        if status == "ready":
+            return finalize(session, owner_id=owner_id, standard=standard) or got
+        if status != "waiting":
+            return got
+        sid = str(getattr(session, "id", "") or "")
+        _write(sid, OWED, {"at": time.time(), "owner_id": str(owner_id or getattr(session, "owner_id", "") or ""),
+                           "user_notes": json.loads(json.dumps(list(getattr(session, "user_notes", None) or []),
+                                                               default=str)),
+                           "request_txt": str(getattr(session, "request_txt", None) or ""),
+                           **({"standard": json.loads(json.dumps(dict(standard), default=str))}
+                              if isinstance(standard, Mapping) else {})})
+        logger.info("part matches: the notes are read once the part is measured (%s) - session=%s",
+                    RULE_READ_WHEN_MEASURED, sid)
+        if read_owed(sid):                          # measured while this was kept: read now
+            return view(session, owner_id=owner_id) or got
+        return got
+    except Exception as exc:  # noqa: BLE001 - the user's next message reads them
+        logger.warning("part matches: the kept notes were not read (%s)", type(exc).__name__)
+        return got
+
+
+def read_owed(session_id: str) -> bool:
+    """CHAT-N13: THE PART IS MEASURED - notes kept while it was still measured (read_kept) are read now, with the same
+    owner and standard, once. Called where the check lands (geometry_check._land_named). True when a reading was
+    queued. Never raises."""
+    try:
+        owed = _read(session_id, OWED)
+        if not owed or not owed.get("user_notes"):
+            return False
+        from meshpipeline.application.geometry_check import read_check
+        if parts_seen(read_check(session_id)) is None:
+            return False                            # not measured yet: kept for the landing that measures it
+        _write(session_id, OWED, {})
+        from types import SimpleNamespace
+        owner = str(owed.get("owner_id") or "")
+        held = SimpleNamespace(id=session_id, user_notes=list(owed["user_notes"]),
+                               request_txt=str(owed.get("request_txt") or ""), owner_id=owner, job_id=None,
+                               messages=[])
+        standard = owed.get("standard")
+        got = _view(held, owner_id=owner, start=True, standard=standard if isinstance(standard, Mapping) else None)
+        queued = isinstance(got, Mapping) and got.get("status") == "reading"
+        logger.info("part matches: the notes kept while the part was measured - %s (%s) - session=%s",
+                    "read now" if queued else "nothing to read", RULE_READ_WHEN_MEASURED, session_id)
+        return queued
+    except Exception as exc:  # noqa: BLE001 - the card's poll or the user's next message reads them
+        logger.warning("part matches: the notes kept while the part was measured were not read (%s) - session=%s",
+                       type(exc).__name__, session_id)
+        return False
 
 
 # #
@@ -959,6 +1240,33 @@ def for_run(session_id: str, user_notes, request_txt) -> dict | None:
 COUNT_SAID = "part_cost_said.json"
 
 
+def count_now(session: Any) -> dict | None:
+    """NOTE-61: the count the run would plan with the notes as they stand - the cost of their current reading ("after",
+    the run's own "Estimated before meshing", NOTE-26) - else, while it is not costed, the count the notes state in
+    code (fea_driver.typed_count: the count the run aims at). {"elements", "at_least", ..., "source": "cost" | "asked",
+    "mode"} or None when the notes set no count and no cost has landed. Never raises."""
+    try:
+        from meshpipeline.application.geometry_check import read_check
+        sid = str(getattr(session, "id", "") or "")
+        own = getattr(session, "user_notes", None)
+        seen = parts_seen(read_check(sid))
+        stored = _read(sid, MATCHES)
+        if seen is not None and stored is not None and stored.get("status") == "done" and stored.get("cost"):
+            notes = notes_of(own, getattr(session, "request_txt", None))
+            after = (stored["cost"] or {}).get("after") or {}
+            if stored.get("key") == key_of(notes, seen["table"]) and int(after.get("elements") or 0) > 0:
+                return {**dict(after), "source": "cost",
+                        "at_least": bool(after.get("at_least") or (stored["cost"] or {}).get("floor"))}
+        from meshpipeline.engines.fea_driver import typed_count
+        typed = typed_count({"user_notes": own or []})
+        if typed and int(typed.get("elements") or 0) > 0:
+            return {"elements": int(typed["elements"]), "mode": typed.get("mode") or "about", "source": "asked"}
+        return None
+    except Exception as exc:  # noqa: BLE001 - the card shows its own count
+        logger.warning("part matches: the count now was not read (%s)", type(exc).__name__)
+        return None
+
+
 def count_owed(session: Any) -> dict | None:
     """NOTE-26: the cost of the reading of the notes as they stand, when it has landed and its line is not said yet:
     {"key", "cost"}; None otherwise (still costing, nothing to say, said, or the notes changed). Never raises."""
@@ -987,5 +1295,5 @@ def count_said(session_id: str, key: str) -> None:
 
 __all__ = ["CARD_PICTURES", "CARD_VIEWS", "MODEL", "NOTES_ONLY", "before_run", "finalize", "flow_route", "notes_lines",
            "read_notes", "card_picture", "model_bytes", "readable", "MATCHES", "PARTS_KEY", "PICKS", "PICTURE_NAMES", "ROUTE_CFD", "ROUTE_FEA", "copy_parts",
-           "enqueue_reading", "for_run", "key_of", "notes_of", "parts_seen", "parts_words", "pick", "picture_keys",
+           "enqueue_reading", "for_run", "key_of", "cost_when_sized", "waits_for_sizing", "COST_AFTER_SIZING", "OWED", "kept_notes_due", "read_kept", "read_owed", "notes_of", "parts_seen", "parts_words", "pick", "picture_keys",
            "rows_of", "run_reading", "size_words", "store_parts", "view", "with_faces", "with_picks"]

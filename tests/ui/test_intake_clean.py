@@ -1,6 +1,7 @@
 # Responsibility: Verify the intake stays quiet and simple (Areen, 2026-11-13): the engine is chosen with no card
-# and no lab numbers, the user's own words (in the chat or a note) still choose another, the chat is closed while
-# the stage is up, a unit picked on the stage lets Proceed go on, and the confirmation reads as a short card.
+# and no lab numbers, the user's own words (in the chat or a note) still choose another, the chat stays open beside
+# the stage, a doubtful unit is said on it (never asked there: INFO-ONLY, 17 Dec) while it goes on with the unit it
+# read, and the confirmation reads as a short card.
 # Boundaries: the page's own wiring (ui/js/main.js); only the network is stood in for.
 from __future__ import annotations
 
@@ -102,8 +103,8 @@ def test_an_engine_named_at_the_plan_step_is_typed_in_the_chat_as_said(live):
       await c.say('external aero of this car');
     })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps({**_brief(), "proceed_ask": "x"}))
        .replace("__S__", session), timeout=60)
-    live.wait_for("document.querySelector('.req-card') && document.querySelector('#plan-bar .rc-go')", timeout=30,
-                  what="the plan card and its Proceed")
+    live.wait_for("document.querySelector('.req-card')", timeout=30, what="the plan card")
+    assert live.evaluate("document.querySelectorAll('#plan-bar, .req-card .rc-go').length") == 0
     assert live.evaluate("document.querySelectorAll('.req-card .rc-notes-in, .req-card textarea').length") == 0
     live.evaluate("""(() => {
       const inp = document.getElementById('chat-input');
@@ -167,34 +168,27 @@ def _open_stage(live, session: str, chat_reply: str) -> None:
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{session}']", timeout=90, what="the stage to open")
 
 
-def test_the_chat_is_closed_while_the_stage_is_up_and_proceed_with_the_stage_unit_goes_on(live):
+def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_asked(live):
     session = "clean-stage"
     _open_stage(live, session, "I'll take inches - say ok, or name the unit.")
     box = live.evaluate("""(() => {const i = document.getElementById('chat-input');
       return {disabled: i.disabled, send: document.getElementById('send-btn').disabled, hint: i.placeholder};})()""")
-    assert box == {"disabled": True, "send": True, "hint": "Finish on the panel →"}, box
-    # a reply that lands while the stage is up does not open the box again
+    # RENDER FIRST (Areen, 10 Dec): the chat stays open beside the route's screen
+    assert box["disabled"] is False and box["hint"] != "Finish on the panel →", box
     live.evaluate("(async () => { const c = await import('/static/js/shell/composer.js'); await c.say('hello'); })()")
     live.wait_for("window.__bodies.length === 1", timeout=20, what="the message to be answered")
-    assert live.evaluate("document.getElementById('chat-input').disabled") is True
-
-    # THE UNIT IS PICKED ON THE STAGE. The box shows no unit while it is open, so picking millimetres
-    # is a real pick (the box used to show millimetres already, and the pick changed nothing)
-    unit = live.evaluate(f"""(() => {{
-      const sel = document.querySelector('#gstage-{session} .gc-unit');
-      return {{value: sel.value, first: sel.options[0].textContent}};
+    assert live.evaluate("document.getElementById('chat-input').disabled") is False
+    # INFO-ONLY (17 Dec): a doubtful unit no longer stops the screen for a pick on the panel - it goes on by itself
+    # with the unit the check read, says the other reading beside it as information, and the chat corrects it
+    info = live.evaluate(f"""(() => {{
+      const root = document.getElementById('gstage-{session}');
+      return {{autoGo: root.classList.contains('info-tab'), unit: root.querySelector('.gc-unit-v').textContent,
+               other: (root.querySelector('.gc-unit-other') || {{}}).textContent || '',
+               controls: root.querySelectorAll('.gc-panel :is(.gc-proceed, .rc-go, .gc-unit, .gc-pick)').length}};
     }})()""")
-    assert unit == {"value": "", "first": "pick the unit…"}, unit
-    # Proceed before a pick says why and stays
-    live.evaluate(f"document.querySelector('#gstage-{session} .gc-proceed').click()")
-    assert live.evaluate("window.__confirmed") is None
-    assert "Pick the file's unit first" in live.evaluate(f"document.querySelector('#gstage-{session} .gc-hint').textContent")
-    live.evaluate(f"""(() => {{
-      const sel = document.querySelector('#gstage-{session} .gc-unit');
-      sel.value = 'mm'; sel.dispatchEvent(new Event('change'));
-      document.querySelector('#gstage-{session} .gc-proceed').click();
-    }})()""")
-    live.wait_for("window.__confirmed !== null", timeout=30, what="Proceed to confirm with the stage's unit")
+    assert info["autoGo"] is True and info["unit"] == "millimetres" and info["controls"] == 0, info
+    assert "inches" in info["other"] and "say so in the chat" in info["other"], info
+    live.wait_for("window.__confirmed !== null", timeout=30, what="the screen to go on with the unit it read")
     assert live.evaluate("window.__confirmed.unit") == "mm"
     live.wait_for("!document.getElementById('chat-input').disabled", timeout=30, what="the chat to open again")
 
@@ -203,10 +197,10 @@ def test_the_chat_is_closed_while_the_stage_is_up_and_proceed_with_the_stage_uni
     assert "✓ Confirmed: Camaro" in text and "4836 × 1920 × 1350 mm (file in metres)" in text, text
     assert "Flow around it, along +x" in text and "On the ground" in text, text
     for raw in ("input_kind", "solid-body", "reference lengths", "Far-field", "GEOMETRY CHECK",
-                "wall patch named ground", "already converted", "Noted your changes"):
+                "wall patch named ground", "already converted", "Changed on the picture"):
         assert raw not in text, (raw, text)
     assert "What speed is the car going?" in text
-    assert_clean(live, "the stage, the closed chat and Proceed")
+    assert_clean(live, "the stage going on by itself beside the open chat")
 
 
 def test_a_declaration_reads_as_a_short_card_for_internal_flow_too(live):

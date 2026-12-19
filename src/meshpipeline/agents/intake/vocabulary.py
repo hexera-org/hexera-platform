@@ -78,6 +78,10 @@ def to_key(vocabulary: str, value) -> str:
     folded.update({_fold(name): key for name, key in table.items()})
     if vocabulary == PURPOSE:
         folded.update(_PURPOSE_ALIASES)
+    if vocabulary == ENGINE:                      # an engine's older names ("CAD-fitted" for hex core)
+        from meshpipeline.contracts.display_names import MESH_ENGINE_ALIASES
+        folded.update({_fold(a): key for key, names in MESH_ENGINE_ALIASES.items() for a in names
+                       if key in table.values()})
     return folded.get(_fold(raw), raw)            # already a key, or unknown - validation decides
 
 
@@ -116,8 +120,17 @@ def humanize(text: str) -> str:
     if not out:
         return out
     pairs = [(k, v) for table in VOCABULARIES.values() for k, v in table.items()]
+
+    def _named(name: str):
+        # WORD-tmp9: a plain name ("cube mesh") that opens a sentence after another takes its capital there (the
+        # text's own start is left as written: it may be a piece set into a sentence)
+        def sub(m: re.Match) -> str:
+            before = m.string[:m.start()].rstrip(" ")
+            opens = bool(before) and before[-1] in ".!?\n"
+            return name[:1].upper() + name[1:] if opens and name[:1].islower() else name
+        return sub
     for key, name in sorted(pairs, key=lambda kv: len(kv[0]), reverse=True):
-        out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", name, out)
+        out = re.sub(rf"(?<![\w-]){re.escape(key)}(?![\w-])", _named(name), out)
     return out
 
 
@@ -133,11 +146,6 @@ def vocabulary_of(field: str) -> str:
     return ""
 
 
-def display_of_field(field: str, value) -> str:
-    vocabulary = vocabulary_of(field)
-    return to_display(vocabulary, value) if vocabulary else str(value or "").strip()
-
-
 def engines_named_in(text: str, selected: str = "") -> list[str]:
     # Which engines a piece of text names, by registry key, ignoring the selected one.
     #
@@ -147,18 +155,51 @@ def engines_named_in(text: str, selected: str = "") -> list[str]:
     # mention of multi-region while snappyHexMesh is selected as nothing at all. They are separate
     # engines - one meshes external CFD from a body surface and the other cannot, and only the
     # other does conjugate heat transfer - so confusing them is not a naming quibble.
+    import re
+
     from meshpipeline.engines.registry import engine_names
 
     scan = str(text or "").lower()
     spellings: list[tuple[str, str]] = []
     for key in engine_names():
-        spellings.extend((s.lower(), key) for s in {key, to_display(ENGINE, key)})
+        spellings.extend((s.lower(), key) for s in engine_spellings(key))
     found: set[str] = set()
     for spelling, key in sorted(spellings, key=lambda sk: len(sk[0]), reverse=True):
-        if spelling and spelling in scan:
+        if not spelling:
+            continue
+        if spelling in _DESCRIPTIVE:
+            # "body-fitted" names hex core only as a name: before "mesher"/"engine"/"route"/"one", or ending
+            # the clause ("use body-fitted", "the body-fitted mesher") - never describing something ("a
+            # body-fitted mesh", "a body-fitted internal fluid mesh", "body-fitted layers")
+            pattern = (rf"(?<![\w-]){re.escape(spelling)}"
+                       rf"(?=\s+(?:mesher|engine|route|one)\b|\s*(?:[.,;:!?)]|$))")
+            if re.search(pattern, scan):
+                found.add(key)
+                scan = re.sub(pattern, " ", scan)
+            # WORD-tmp9: a longer plain name describing something is used up too, so a shorter one inside it
+            # ("cube mesh" in "cube mesh, one per part cannot...") is not read as another engine
+            scan = re.sub(rf"(?<![\w-]){re.escape(spelling)}(?![\w-])", " ", scan)
+            continue
+        if spelling in scan:
             found.add(key)
             scan = scan.replace(spelling, " ")
     return sorted(found - {selected})
+
+
+#: An alias that is also a plain description (display_names.MESH_ENGINE_ALIASES): read with care.
+#: WORD-tmp9: the engines' plain names ("cube mesh", "tube mesh") are descriptions too - "a cube mesh around the car"
+#: names no engine; "use the cube mesh mesher" or "use cube mesh." does. The two coined ones, "snapped cube mesh" and
+#: "even-layer cube mesh", describe nothing else and are always a name.
+_DESCRIPTIVE: Final = frozenset({"body-fitted", "body fitted", "cube mesh",
+                                 "cube mesh, one per region", "cube mesh, one per part", "tube mesh",
+                                 "tetrahedral or shell mesh", "tetrahedral mesh with wall layers"})
+
+
+def engine_spellings(key: str) -> tuple[str, ...]:
+    """Every way a user may write engine `key`: the key, the name they read, and its older names
+    (contracts/display_names.MESH_ENGINE_ALIASES) - "hex core", "hexcore", "CAD-fitted", "bodyfit"..."""
+    from meshpipeline.contracts.display_names import MESH_ENGINE_ALIASES
+    return tuple(dict.fromkeys((key, to_display(ENGINE, key), *MESH_ENGINE_ALIASES.get(key, ()))))
 
 
 def normalize_tool_args(args: dict) -> dict:

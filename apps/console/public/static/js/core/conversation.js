@@ -23,9 +23,17 @@ export function carried(m) {
   return attachments.length || faces.length ? { attachments, faces } : null;
 }
 
+/* An Opus message with the workspace's additions (contract 8.8: steps, cards, answered) keeps the stored message
+   whole as `msg`, so the chat draws them where the message is. A message without them reads as before. */
+// (`check_mark`: which app mark the server took off the text - user_notes.for_browser - so the chat draws a confirmed
+//  check as its card)
+const WS_KEYS = ["steps", "cards", "answered", "check_mark"];
 function item(m) {
   const c = carried(m);
-  return c ? { role: m.role, text: String(m.content ?? ""), extra: c } : { role: m.role, text: String(m.content) };
+  if (c) return { role: m.role, text: String(m.content ?? ""), extra: c };
+  const out = { role: m.role, text: String(m.content) };
+  if (m.role === "assistant" && WS_KEYS.some((k) => m[k] != null)) out.msg = m;
+  return out;
 }
 
 /** What a page reopened on an unfinished conversation draws, in order: {role, text} for each message a person

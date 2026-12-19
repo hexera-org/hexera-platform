@@ -18,14 +18,14 @@ export function takeOver(box, anchorEl) {
   const tg = document.getElementById("wb-toggle");
   if (tg) { tg.hidden = false;
     tg.onclick = () => { const on = app.classList.toggle("wb-collapsed");
-      tg.textContent = on ? "Show conversation" : "Hide conversation";
+      tg.textContent = on ? "Show chat" : "Hide chat";
       tg.setAttribute("aria-pressed", on ? "true" : "false"); }; }
   return () => {
     box.remove();
     const left = [...wb.querySelectorAll(".viewer")];
     if (left.length) { left[left.length - 1].hidden = false; return; }
     app.classList.remove("wb", "wb-collapsed");
-    if (tg) { tg.hidden = true; tg.textContent = "Hide conversation"; tg.setAttribute("aria-pressed", "false"); }
+    if (tg) { tg.hidden = true; tg.textContent = "Hide chat"; tg.setAttribute("aria-pressed", "false"); }
   };
 }
 
@@ -110,11 +110,15 @@ function splitOn() {
 }
 
 function splitOff() {
+  if (document.querySelector("#workbench > .start-view")) return;   // the empty view keeps the split until a part is drawn
   const app = document.getElementById("app");
   if (app) { app.classList.remove("intake", "iv-dragging"); app.style.removeProperty("--intake-w"); }
   if (divider) divider.remove();
   if (onResize) { window.removeEventListener("resize", onResize); onResize = null; }
 }
+
+/** The chat beside the view, on or off, for the page with no part yet (viewer/start_view.js). */
+export function chatSplit(on) { if (on) splitOn(); else splitOff(); }
 
 /* THE HELD VIEWER: the geometry stage's box (or, when the stage never opened, a box of the parts model's own),
    kept from the moment the part is drawn until the run starts. */
@@ -141,12 +145,18 @@ export function holdIntake(box, release) {
 /** The held viewer, or null. */
 export function intakeBox() { return held && held.box.isConnected ? held.box : null; }
 
-/** The check answered: the stage's panel goes, the part stays where it is, alone in the viewer. */
+/** A CHANGE ON THE PANEL STILL ON ITS WAY (an opening renamed, a role set, the far field changed a moment ago) goes
+ *  before the next message: the chat's Proceed then starts the run with it. The stage sets `box.flushChanges`. */
+export async function flushIntake() {
+  const box = intakeBox();
+  if (!box || typeof box.flushChanges !== "function") return;
+  try { await box.flushChanges(); } catch (e) { console.warn("intake viewer: a change could not be sent", e); }
+}
+
+/** The check answered: the part stays where it is, its one read-only panel beside it (17 Dec: the same screen
+ *  before and after - nothing appears or goes when the facts are sent on). */
 export function settleIntake(box) {
-  if (!box) return;
-  const panel = box.querySelector(".v-bar");
-  if (panel) panel.hidden = true;
-  box.classList.add("iv-plain");
+  if (box) box.classList.add("iv-plain");
 }
 
 /** Where the parts model is drawn: a host laid over the held viewer's model (the same place on the page), or a
@@ -156,6 +166,11 @@ export function partsHost() {
   if (partsEl && partsEl.isConnected) return partsEl;
   let box = intakeBox();
   if (!box) {
+    // A VIEWER ALREADY ON SCREEN STAYS (Areen, 14 Dec): a change typed on a finished mesh swapped the mesh for the
+    // bare part in a row's colour. The parts model only ever shares the intake's own viewer; it never takes another
+    // one's place (the caller then keeps it in the card)
+    const wb = document.getElementById("workbench");
+    if ([...wb.querySelectorAll(".viewer")].some((v) => !v.hidden)) return null;
     box = document.createElement("div");
     box.className = "viewer iv-view iv-plain";
     box.innerHTML = '<div class="v-canvas"></div>';
@@ -168,6 +183,8 @@ export function partsHost() {
   partsEl = document.createElement("div");
   partsEl.className = "iv-parts";
   box.appendChild(partsEl);
+  // new rows come to the front: a view the stage had on goes off (geometry_stage.js turns it off as it is hidden)
+  box.classList.remove("iv-parts-aside");
   box.classList.add("iv-parts-on");
   return partsEl;
 }
@@ -178,9 +195,23 @@ export function dropPartsHost(el) {
   if (el) el.remove();
   if (el === partsEl) partsEl = null;
   if (!box) return;
-  box.classList.remove("iv-parts-on");
+  box.classList.remove("iv-parts-on", "iv-parts-aside");
   // a viewer that was only ever the parts model has nothing left to show
   if (box.dataset.own === "1" && held && held.box === box) endIntake();
+}
+
+/** THE RUN STARTED. In the workspace (Areen, 18 Dec) the page stays exactly as it was - the chat on the left, the part
+ *  in 3D, the panels where the user left them - until the run's own view takes the workbench; only then does the
+ *  intake end (its viewer goes, the split with it). Without the workspace frame the viewer goes now, as before. */
+export function runStarted() {
+  const wb = document.getElementById("workbench"), h = held;
+  if (!(h && wb && wb.classList.contains("ws-on"))) { endIntake(); return; }
+  const replaced = () => [...wb.querySelectorAll(":scope > .viewer")].some((v) => v !== h.box && !v.hidden);
+  const mo = new MutationObserver(() => {
+    if (held !== h) { mo.disconnect(); return; }     // a new part, or the intake ended some other way
+    if (replaced() || !h.box.isConnected) { mo.disconnect(); endIntake(); }
+  });
+  mo.observe(wb, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
 }
 
 /** The run started (or the page moved on): the viewer goes, and the conversation has the page back. */

@@ -141,6 +141,21 @@ if [ "${WORKER_PROVISIONING_MODEL}" = SPOT ] && [ "${WORKER_STOP_TIMEOUT}" -gt 2
    WORKER_PROVISIONING_MODEL=STANDARD."
 fi
 
+# THE STUDY SLOTS ON ONE INSTANCE (workspace package 04): the --concurrency of the study container
+# (worker/startup.sh), which drains `study_workers`. One slot holds one study worker's build. The
+# study engine holds the pool to STUDY_POOL (settings/study.py, 16) by itself, so this only says how
+# many of those run at once on each instance; four instances at the default give the whole pool.
+STUDY_WORKER_SLOTS="${STUDY_WORKER_SLOTS:-4}"
+[[ "${STUDY_WORKER_SLOTS}" =~ ^[0-9]+$ ]] && [ "${STUDY_WORKER_SLOTS}" -gt 0 ] \
+  || die "STUDY_WORKER_SLOTS must be a positive whole number, got '${STUDY_WORKER_SLOTS}'"
+
+# THE CHAT'S SLOTS ON ONE INSTANCE: the --concurrency of the talk container (worker/startup.sh), which drains
+# `engineer_talk`. One slot holds one chat turn, mostly waiting on the model. create-queue-depth-publisher.sh
+# reads the same variable, so the demand counts the slots the fleet really has.
+TALK_WORKER_SLOTS="${TALK_WORKER_SLOTS:-128}"
+[[ "${TALK_WORKER_SLOTS}" =~ ^[0-9]+$ ]] && [ "${TALK_WORKER_SLOTS}" -gt 0 ] \
+  || die "TALK_WORKER_SLOTS must be a positive whole number, got '${TALK_WORKER_SLOTS}'"
+
 # scaling - the same knobs create-queue-depth-publisher.sh reads, so the two writers of this policy
 # cannot disagree about it
 WORKER_MIG_MIN_REPLICAS="${WORKER_MIG_MIN_REPLICAS:-0}"
@@ -465,16 +480,18 @@ if [ "${WORKER_SELF_RETIRE}" = true ]; then
 fi
 
 # 2) the credentials the instance will fetch, BY NAME. Each entry is
-#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the five
+#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the six
 #    deploy/gcp/worker/startup.sh already reads. A credential this deployment does not use has no
-#    key at all - startup.sh treats an absent key as "not used here" and carries on.
+#    key at all - startup.sh treats an absent key as "not used here" and carries on. (The Anthropic
+#    key, AILOOP-11, is named only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
 WORKER_SECRET_METADATA=()
 WORKER_SECRET_NAMES=()
 for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
             "minio-secret-key-secret:MINIO_SECRET_KEY_SECRET" \
             "deepinfra-api-key-secret:DEEPINFRA_API_KEY_SECRET" \
             "deepseek-api-key-secret:DEEPSEEK_API_KEY_SECRET" \
-            "openai-api-key-secret:OPENAI_API_KEY_SECRET"; do
+            "openai-api-key-secret:OPENAI_API_KEY_SECRET" \
+            "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET"; do
   meta_key="${pair%%:*}"
   holder="${pair##*:}"
   secret_name="${!holder:-}"
@@ -717,6 +734,10 @@ WORKER_METADATA=(
   # (a reclaimed Spot VM has ~30 s, a deleted on-demand VM ~90 s) and the scripts are static files.
   "worker-stop-timeout=${WORKER_STOP_TIMEOUT}"
   "geometry-stop-timeout=${GEOMETRY_STOP_TIMEOUT}"
+  # The study container's slots (STUDY_WORKER_SLOTS above), read by startup.sh as its --concurrency.
+  "study-worker-slots=${STUDY_WORKER_SLOTS}"
+  # ...and the talk container's (TALK_WORKER_SLOTS above).
+  "talk-worker-slots=${TALK_WORKER_SLOTS}"
   # THE OBJECT STORE AND THE DEPLOYMENT'S OWN NAMES, from the same variables create-api-service.sh
   # gives the API. The env object above is published once, from .env.example, the first time a
   # personal environment's fleet is created and never again - so without these a dev-<slug> worker
@@ -818,19 +839,43 @@ WORKER_METADATA=(
   || WORKER_METADATA+=("cad-repair-standalone-jobs=${CAD_REPAIR_STANDALONE_JOBS}")
 [ -z "${CAD_REPAIR_INVESTIGATION_TRACE:-}" ] \
   || WORKER_METADATA+=("cad-repair-investigation-trace=${CAD_REPAIR_INVESTIGATION_TRACE}")
-# The verdict by measured limits (docs/RULES.md VER), only when the target states it (dev does,
-# prod does not yet): the run decides pass, concerns or fail from the mesh's measured numbers and
-# the AI review only adds notes. Absent, the env object's value (the shipped default, off) stands.
-[ -z "${VERDICT_BY_LIMITS:-}" ] || WORKER_METADATA+=("verdict-by-limits=${VERDICT_BY_LIMITS}")
-# Whether a running mesh may publish a decimated frame of itself for the viewer. The WORKER holds
-# the decision - it passes the switch to the mesher as a per-execution override, because the mesh
-# job and the big VM carry no env of their own - so turning this off takes effect on the next run
-# rather than the next mesh image deploy.
-[ -z "${MESH_PROGRESSIVE_SNAPSHOT_ENABLED:-}" ] \
-  || WORKER_METADATA+=("mesh-progressive-snapshot-enabled=${MESH_PROGRESSIVE_SNAPSHOT_ENABLED}")
-# The rank pin that makes a frame reachable at all. It travels with the switch above because the
-# two are one decision: a frame is only read from a SERIAL snappy run, so the flag without this
-# leaves a deployment holding both halves of a feature and seeing none of it.
+# The shell AI fix (AILOOP-11), stated on every deploy (NODE-5). With it on, shell and surface runs are made on the
+# worker (the mesh job holds no model key) and their finished mesh is tidied by the loop's model route.
+[ -z "${SHELL_AI_FIX:-}" ] || WORKER_METADATA+=("shell-ai-fix=${SHELL_AI_FIX}")
+[ -z "${SHELL_AI_FIX_MAX_SECONDS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-seconds=${SHELL_AI_FIX_MAX_SECONDS}")
+[ -z "${SHELL_AI_FIX_MAX_CALLS:-}" ] || WORKER_METADATA+=("shell-ai-fix-max-calls=${SHELL_AI_FIX_MAX_CALLS}")
+# THE AI MODEL OF EVERY ROLE, per personal environment and only when stated (the workflow's
+# <ROLE>_PROVIDER/_MODEL/_EFFORT_<SLUG> variables, or AI_MODEL_ALL_<SLUG> for all roles at once - see
+# resolve_ai_models in lib.sh). Absent attributes leave the env object's shipped routes in force.
+resolve_ai_models
+[ -z "${INTAKE_PROVIDER:-}" ] || WORKER_METADATA+=("intake-provider=${INTAKE_PROVIDER}")
+[ -z "${INTAKE_MODEL:-}" ] || WORKER_METADATA+=("intake-model=${INTAKE_MODEL}")
+[ -z "${INTAKE_EFFORT:-}" ] || WORKER_METADATA+=("intake-effort=${INTAKE_EFFORT}")
+[ -z "${CHAT_PROVIDER:-}" ] || WORKER_METADATA+=("chat-provider=${CHAT_PROVIDER}")
+[ -z "${CHAT_MODEL:-}" ] || WORKER_METADATA+=("chat-model=${CHAT_MODEL}")
+[ -z "${CHAT_EFFORT:-}" ] || WORKER_METADATA+=("chat-effort=${CHAT_EFFORT}")
+[ -z "${BUILDER_PROVIDER:-}" ] || WORKER_METADATA+=("builder-provider=${BUILDER_PROVIDER}")
+[ -z "${BUILDER_MODEL:-}" ] || WORKER_METADATA+=("builder-model=${BUILDER_MODEL}")
+[ -z "${BUILDER_EFFORT:-}" ] || WORKER_METADATA+=("builder-effort=${BUILDER_EFFORT}")
+[ -z "${VISUAL_REVIEWER_PROVIDER:-}" ] || WORKER_METADATA+=("visual-reviewer-provider=${VISUAL_REVIEWER_PROVIDER}")
+[ -z "${VISUAL_REVIEWER_MODEL:-}" ] || WORKER_METADATA+=("visual-reviewer-model=${VISUAL_REVIEWER_MODEL}")
+[ -z "${VISUAL_REVIEWER_EFFORT:-}" ] || WORKER_METADATA+=("visual-reviewer-effort=${VISUAL_REVIEWER_EFFORT}")
+[ -z "${SEARCH_SUMMARIZER_PROVIDER:-}" ] || WORKER_METADATA+=("search-summarizer-provider=${SEARCH_SUMMARIZER_PROVIDER}")
+[ -z "${SEARCH_SUMMARIZER_MODEL:-}" ] || WORKER_METADATA+=("search-summarizer-model=${SEARCH_SUMMARIZER_MODEL}")
+[ -z "${SEARCH_SUMMARIZER_EFFORT:-}" ] || WORKER_METADATA+=("search-summarizer-effort=${SEARCH_SUMMARIZER_EFFORT}")
+[ -z "${PLANNER_PROVIDER:-}" ] || WORKER_METADATA+=("planner-provider=${PLANNER_PROVIDER}")
+[ -z "${PLANNER_MODEL:-}" ] || WORKER_METADATA+=("planner-model=${PLANNER_MODEL}")
+[ -z "${PLANNER_EFFORT:-}" ] || WORKER_METADATA+=("planner-effort=${PLANNER_EFFORT}")
+[ -z "${SHELL_FIXER_PROVIDER:-}" ] || WORKER_METADATA+=("shell-fixer-provider=${SHELL_FIXER_PROVIDER}")
+[ -z "${SHELL_FIXER_MODEL:-}" ] || WORKER_METADATA+=("shell-fixer-model=${SHELL_FIXER_MODEL}")
+[ -z "${SHELL_FIXER_EFFORT:-}" ] || WORKER_METADATA+=("shell-fixer-effort=${SHELL_FIXER_EFFORT}")
+# capture provenance (the job record's model names), kept equal to the routes above
+[ -z "${DEEPSEEK_MODEL:-}" ] || WORKER_METADATA+=("deepseek-model=${DEEPSEEK_MODEL}")
+[ -z "${REVIEWER_MODEL:-}" ] || WORKER_METADATA+=("reviewer-model=${REVIEWER_MODEL}")
+# What the live page may show (D21): the workers publish trace events too, so they carry the same two switches.
+[ -z "${PUBLIC_TRACE_MODE:-}" ] || WORKER_METADATA+=("public-trace-mode=${PUBLIC_TRACE_MODE}")
+[ -z "${ALLOW_PUBLIC_RAW_TRACE:-}" ] || WORKER_METADATA+=("allow-public-raw-trace=${ALLOW_PUBLIC_RAW_TRACE}")
+# The snappy rank pin: the worker passes it to the mesher, whose container carries no env of its own.
 [ -z "${MESH_SNAPPY_RANKS:-}" ] || WORKER_METADATA+=("mesh-snappy-ranks=${MESH_SNAPPY_RANKS}")
 WORKER_METADATA+=(${WORKER_SECRET_METADATA[@]+"${WORKER_SECRET_METADATA[@]}"})
 

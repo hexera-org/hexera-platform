@@ -84,60 +84,29 @@ def _network() -> str:
 
 # ---------------------------------------------------------------- the choice ----
 
-def test_the_geometry_check_offers_three_choices_with_repair_and_mesh_first(live):
+def test_the_geometry_check_asks_nothing_about_repair_and_sends_no_repair_answer(live):
+    # INFO-ONLY (Areen, 17 Dec): the panels hold no "What should we do with your CAD?" - repair + mesh is the server's
+    # default, and "repair only" or "mesh as uploaded" said in the chat change it (agents/intake/approval.repair_goal_for);
+    # neither panel sends a repair answer of its own, even when the chat already made one
     out = live.evaluate("""(async () => {
       const { formHtml, readForm } = await import('/static/js/render/geometry_form.js');
-      const host = document.createElement('div'); document.body.appendChild(host);
-      host.innerHTML = formHtml({flow:'internal', input_kind:'fluid-domain', openings:[]});
-      const opts = [...host.querySelectorAll('.rc-opt')].map(l => ({
-        label: l.querySelector('b').textContent, help: l.querySelector('.rc-opt-h').textContent,
-        checked: l.querySelector('input').checked, named: !!l.getAttribute('for')}));
-      const first = readForm(host, {});
-      const asIs = host.querySelector('.rc-asis-box');
-      const asIsLabel = asIs.closest('label').textContent.includes('Mesh my file as uploaded (skip CAD repair)');
-      const asIsStart = asIs.checked;
-      asIs.click();
-      const auto = host.querySelector('.rc-auto-box');
-      const meshOnly = {body: readForm(host, {}), autoDisabled: auto.disabled,
-                        radiosDisabled: [...host.querySelectorAll('.rc-opt input')].every(r => r.disabled)};
-      asIs.click();
-      host.querySelector('.rc-opt input[value="standalone"]').click();
-      auto.click();
-      const repairOnly = readForm(host, {});
-      const legend = host.querySelector('.rc-choice legend').textContent;
-      host.remove();
-      return {opts, first, meshOnly, repairOnly, legend, asIsLabel, asIsStart};
-    })()""")
-    assert [o["label"] for o in out["opts"]] == ["Repair + mesh", "Repair CAD only"]
-    assert [o["checked"] for o in out["opts"]] == [True, False], "Repair + mesh is not the default"
-    # "Mesh only" is the box: off by default, with one line of help
-    assert out["asIsLabel"] is True and not out["asIsStart"]
-    assert all(o["help"] and o["named"] for o in out["opts"]), "every option has one line of help and a label"
-    assert out["legend"] == "What should we do with your CAD?"
-    assert out["first"]["repair_goal"] == "meshing" and out["first"]["repair_auto_accept"] is False
-    # Mesh only repairs nothing, so there is nothing to accept
-    assert out["meshOnly"]["body"]["repair_goal"] == "off" and out["meshOnly"]["autoDisabled"] is True
-    assert out["meshOnly"]["radiosDisabled"] is True
-    assert out["repairOnly"] == {**out["repairOnly"], "repair_goal": "standalone", "repair_auto_accept": True}
-
-
-def test_a_choice_the_chat_made_is_shown_on_the_form(live):
-    out = live.evaluate("""(async () => {
-      const { formHtml } = await import('/static/js/render/geometry_form.js');
       const { feaPanelHtml, readFeaForm } = await import('/static/js/render/fea_form.js');
       const host = document.createElement('div'); document.body.appendChild(host);
-      host.innerHTML = formHtml({flow:'internal', openings:[], repair_goal:'standalone', repair_goal_source:'chat'});
-      const cfd = {checked: host.querySelector('.rc-opt input:checked').value,
-                   said: (host.querySelector('.rc-said') || {}).textContent || ''};
+      host.innerHTML = formHtml({flow:'internal', input_kind:'fluid-domain', openings:[], repair_goal:'standalone',
+                                 repair_goal_source:'chat', repair_auto_accept_allowed:true});
+      const cfd = {choice: host.querySelectorAll('.rc-choice, .rc-opt, .rc-asis-box, .rc-auto-box').length,
+                   text: host.textContent, body: readForm(host, {flow:'internal', openings:[], repair_goal:'standalone'})};
       host.innerHTML = feaPanelHtml({}, {repair_goal:'off'});
-      const fea = {checked: host.querySelector('.rc-asis-box').checked ? 'off' : '', body: readFeaForm(host, {})};
+      const fea = {choice: host.querySelectorAll('.rc-choice, .rc-opt, .rc-asis-box, .rc-auto-box').length,
+                   text: host.textContent, body: readFeaForm(host, {repair_goal:'off'})};
       host.remove();
       return {cfd, fea};
     })()""")
-    assert out["cfd"]["checked"] == "standalone"
-    assert "Set from your message" in out["cfd"]["said"]
-    # the FEA form carries the same choice and sends it
-    assert out["fea"]["checked"] == "off" and out["fea"]["body"]["repair_goal"] == "off"
+    for side in ("cfd", "fea"):
+        got = out[side]
+        assert got["choice"] == 0, (side, got)
+        assert "What should we do with your CAD?" not in got["text"] and "skip CAD repair" not in got["text"], side
+        assert "repair_goal" not in got["body"] and "repair_auto_accept" not in got["body"], (side, got["body"])
 
 
 # ------------------------------------------------------------------ the lane ----
@@ -152,7 +121,7 @@ LANE = """
     const live = n.querySelector('.rr-live');
     return {name: n.querySelector('.nm').textContent, count: n.querySelector('.ct').textContent,
             said: [...n.querySelectorAll('.rr-said .rr-line')].map(p => p.textContent),
-            live: live.hidden ? '' : live.textContent,
+            live: live.hidden ? '' : live.querySelector('.rr-now').textContent,
             bar: (live.querySelector('.rr-bar > i') || {style:{}}).style.width || '',
             mark: [...n.querySelector('.tl-dot').classList].filter(c => c !== 'tl-dot').join(' '),
             first: n === document.querySelector('#tl').firstElementChild}; };
@@ -181,13 +150,16 @@ def test_the_repair_lane_reads_in_plain_words_with_a_count(live):
       seen.cursor = cur;
       return seen;
     })()""", timeout=60)
-    assert out["checking"]["name"] == "Repairing your CAD" and out["checking"]["first"]
-    assert out["checking"]["live"] == "Checking your CAD…"
+    # the check and the repair are one row: it is called a repair once there is something to repair
+    assert out["checking"]["name"] == "Checking your CAD" and out["checking"]["first"]
+    assert out["found"]["name"] == "Repairing your CAD"
+    # the one caption format under the one bar: "Still <doing> · <elapsed>", or "<doing> · n of total · <elapsed>"
+    assert re.match(r"^Still checking your CAD · \d", out["checking"]["live"]), out["checking"]
     assert out["found"]["said"] == ["Found 12 problems to fix"]
-    assert out["third"]["live"] == "Repairing a thin gap — problem 3 of 12…"
+    assert re.match(r"^Repairing a thin gap · 3 of 12 problems · \d", out["third"]["live"]), out["third"]
     assert out["third"]["count"] == "3 of 12" and out["third"]["bar"] == "25%"
-    assert out["broader"]["live"] == "Trying a broader repair…"
-    assert out["verify"]["live"] == "Checking the repaired part…"
+    assert re.match(r"^Trying a broader repair · 9 of 12 problems · \d", out["broader"]["live"]), out["broader"]
+    assert re.match(r"^Checking the repaired part · 12 of 12 problems · \d", out["verify"]["live"]), out["verify"]
     assert out["done"]["said"] == ["Found 12 problems to fix", "Repair finished: 10 of 12 fixed"]
     assert out["done"]["count"] == "10 of 12 fixed" and out["done"]["live"] == ""
     # two problems left over: the lane finished with a warning, never a plain tick
@@ -318,7 +290,7 @@ def test_a_mesh_only_run_has_no_repair_lane_and_a_repair_only_run_has_only_it(li
               rows: [...shown.querySelectorAll('.tl-node')].filter(n => !n.hidden).map(n => n.querySelector('.nm').textContent),
               title: shown.querySelector('.proc-title').textContent, mark: lane().mark};
     })()""", timeout=60)
-    assert out["noLane"] and out["meshOnly"] == 4
+    assert out["noLane"] and out["meshOnly"] == 5        # (the CAD check is a row of every run)
     assert out["rows"] == ["Repairing your CAD"], out
     assert out["title"] == "Repair finished" and "done" in out["mark"]
 
@@ -351,9 +323,13 @@ def test_the_repair_result_shows_numbers_trace_files_and_the_part(live):
       const focused = v.focus('p3');
       return {
         head: box.querySelector('.rp-verdict').textContent,
-        keys: [...box.querySelectorAll('.rp-keys div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
+        top: [...box.querySelectorAll('.rp-keys div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
+        keys: [...box.querySelectorAll('.rp-keys div, .rr-facts div')].map(d => [d.querySelector('dt').textContent, d.querySelector('dd').textContent]),
+        foot: (box.querySelector('.rr-foot') || {}).textContent || '',
+        primary: [...box.querySelectorAll('.v-dlbtn.primary b')].map(b => b.textContent),
+        folds: [...box.querySelectorAll('details')].map(d => [d.querySelector('summary').textContent.trim(), d.open]),
+        probs: [...box.querySelectorAll('.rr-plist li')].map(l => [l.className, l.querySelector('.rr-t').textContent, l.querySelector('.rr-s').textContent]),
         files: [...box.querySelectorAll('.v-dl a')].map(a => [a.querySelector('b').textContent, a.getAttribute('href')]),
-        types: [...box.querySelectorAll('.rr-types li')].map(l => l.textContent),
         trace: [...box.querySelectorAll('.rr-trace li')].map(l => [l.className, l.querySelector('.rr-t').textContent]),
         pins: [...box.querySelectorAll('.rp-pin')].map(p => [p.className, p.getAttribute('aria-label')]),
         legend: [...box.querySelectorAll('.rpv-legend span')].map(s => s.textContent),
@@ -363,17 +339,28 @@ def test_the_repair_result_shows_numbers_trace_files_and_the_part(live):
     })()""".replace("__JOB__", JOB))
     assert out["head"].startswith("CAD partly repaired.") and "2 of 4 problems fixed" in out["head"]
     keys = dict(out["keys"])
+    # two figures at the top (owner, 1 Dec: "don't overcomplicate the right side"); the rest wait in "What we did"
+    assert [k for k, _ in out["top"]] == ["Problems fixed", "Largest change"], out["top"]
+    # the product mesher is the judge (owner, 5 Dec): no "Meshers passing" tile any more
     assert keys["Problems fixed"] == "2 of 4" and "Meshers passing" not in keys
-    # the threshold is the review's, never a cap the repair may not pass (owner, 29 Nov)
-    assert keys["Largest change"].startswith("0.04 mm")
-    assert "changes over 0.1 mm need your review" in keys["Largest change"]
-    assert "allowed" not in keys["Largest change"]
+    # the threshold is the review's, never a cap the repair may not pass (owner, 29 Nov); at 0.04 mm under 0.1 mm
+    # nothing needs the customer's review, so the figure stands alone and the threshold is said quietly in the fold
+    assert dict(out["top"])["Largest change"] == "0.04 mm"
+    assert out["foot"] == "Changes over 0.1 mm need your review."
+    assert "allowed" not in keys["Largest change"] + out["foot"]
     assert keys["Volume change"] == "+0.04%" and keys["Size change"] == "no change"
     assert keys["Time"] == "4 min 10 s"
-    # the repaired STEP leads; the customer's own file, the reports and the mesh hints follow; no mesh file here
+    # the repaired STEP is the one filled button; the customer's own file, the reports and the mesh hints follow in
+    # a fold; no mesh file here
+    assert out["primary"] == ["Repaired STEP"]
     assert [f[0] for f in out["files"]] == ["Repaired STEP", "Your STEP, unchanged", "Repair report (HTML)",
                                             "Repair report (JSON)", "Mesh hints"], out["files"]
-    assert out["types"][0].startswith("2 thin gaps") and "all fixed" in out["types"][0]
+    # one level of folds: Problems open (two were left), the rest closed
+    assert out["folds"] == [["Problems 4", True], ["What we did", False], ["Other files 4", False]], out["folds"]
+    assert out["probs"][0] == ["fixed", "Thin gap", "Fixed"]
+    assert out["probs"][2][0] == "not_fixed" and out["probs"][2][2] == "Not fixed"
+    assert "too large to close" in out["probs"][2][1]
+    assert out["probs"][3] == ["left_as_is", "Seam problemIt does not stop meshing", "Left as is"]
     assert out["trace"][0] == ["fixed", "Thin gap → Repaired it (faces moved up to 0.04 mm) → Fixed"]
     assert out["trace"][2][0] == "not_fixed" and "too large to close" in out["trace"][2][1]
     assert out["trace"][3] == ["left_as_is", "Seam problem → left as is: It does not stop meshing"]
@@ -388,6 +375,33 @@ def test_the_repair_result_shows_numbers_trace_files_and_the_part(live):
     for got, want in zip(out["focal"], [0.3, 0.25, 0.5], strict=True):
         assert abs(got - want) < 1e-3, f"the camera is not on problem 3: {out['focal']}"
     assert_clean(live, "the repair result")
+
+
+def test_the_panel_says_only_what_matters_nothing_found_and_a_change_to_review(live):
+    clean = _repair(outcome="unchanged", problems=[], max_change_mm=None, meshers_passing=4, meshers_total=4)
+    big = _repair(outcome="repaired", max_change_mm=0.3, problems=[_problem(1, "close_faces", "fixed", change=0.3)])
+    files = [f for f in FILES if f["type"] != "repaired_cad"]
+    out = live.evaluate("""(async () => {
+      const { repairResultHtml } = await import('/static/js/render/repair.js');
+      const read = (data) => { const h = document.createElement('div'); h.innerHTML = repairResultHtml('j', data);
+        return {head: h.querySelector('.rp-verdict').textContent, keys: h.querySelectorAll('.rp-keys div').length,
+                folds: h.querySelectorAll('details').length, primary: h.querySelectorAll('.v-dlbtn.primary').length,
+                files: [...h.querySelectorAll('.v-dl a b')].map(b => b.textContent),
+                change: [...h.querySelectorAll('.rp-keys div')].map(d => d.textContent).find(t => t.startsWith('Largest')) || '',
+                probsOpen: (h.querySelector('.rr-probs') || {}).open}; };
+      return {clean: read({pass: true, repair: __CLEAN__, files: __FILES__}),
+              big: read({pass: true, repair: __BIG__, files: __ALL__})};
+    })()""".replace("__CLEAN__", json.dumps(clean)).replace("__BIG__", json.dumps(big))
+        .replace("__FILES__", json.dumps(files)).replace("__ALL__", json.dumps(FILES)))
+    c = out["clean"]
+    # nothing found: the line and the files, nothing else
+    assert c["head"].startswith("No problems found.") and "meshed as it is" in c["head"]
+    assert c["keys"] == 0 and c["folds"] == 0 and c["primary"] == 0, c
+    assert c["files"][0] == "Your STEP, unchanged", c["files"]
+    b = out["big"]
+    # a change past the review threshold is called out beside the figure; all fixed keeps the problems folded
+    assert "changes over 0.1 mm need your review" in b["change"], b
+    assert b["primary"] == 1 and b["probsOpen"] is False
 
 
 def test_repair_only_takes_the_stage_and_a_failed_mesh_still_shows_the_repair(live):
@@ -588,7 +602,7 @@ def _hits(text: str, terms: list[str]) -> list[str]:
 
 
 #: the customer's repair surfaces: every string they hold is held to the whole rule
-REPAIR_SURFACES = ["ui/js/render/repair.js", "ui/js/render/repair_choice.js", "ui/js/viewer/repair_view.js",
+REPAIR_SURFACES = ["ui/js/render/repair.js", "ui/js/viewer/repair_view.js",
                    "apps/console/src/app/_components/repair-settings.ts",
                    "apps/console/src/app/_components/repair-settings-view.tsx"]
 #: identifiers a code string may hold as a key or selector, never as words shown (class names, data keys)
@@ -711,31 +725,10 @@ def test_the_lane_bar_is_neutral_not_the_error_red(live):
     assert out["bar"] != out["accent"], "the running repair bar is drawn in the accent red"
 
 
-def test_a_run_may_skip_review_only_when_the_organisation_allows_it(live):
-    out = live.evaluate("""(async () => {
-      const { formHtml, readForm } = await import('/static/js/render/geometry_form.js');
-      const host = document.createElement('div'); document.body.appendChild(host);
-      host.innerHTML = formHtml({flow:'internal', openings:[], repair_auto_accept_allowed:false, repair_auto_accept:true});
-      const box = host.querySelector('.rc-auto-box');
-      const locked = {disabled: box.disabled, checked: box.checked, help: host.querySelector('.rc-auto .rc-opt-h').textContent};
-      host.querySelector('.rc-opt input[value="standalone"]').click();
-      locked.afterPick = box.disabled;
-      locked.body = readForm(host, {});
-      host.innerHTML = formHtml({flow:'internal', openings:[], repair_auto_accept_allowed:true});
-      const open = {disabled: host.querySelector('.rc-auto-box').disabled};
-      host.remove();
-      return {locked, open};
-    })()""")
-    assert out["locked"]["disabled"] and not out["locked"]["checked"] and out["locked"]["afterPick"]
-    assert "An admin can allow skipping it" in out["locked"]["help"]
-    assert out["locked"]["body"]["repair_auto_accept"] is False
-    assert out["open"]["disabled"] is False
-
-
 def test_a_repair_only_run_waiting_for_a_worker_says_so_on_its_lane(live):
     out = live.evaluate("(async () => {" + LANE + """
       Stage.repairOnly();
-      Stage.waiting('waiting for a worker to start (about 8 minutes)');
+      Stage.waiting('Waiting for a mesh machine to start (this can take up to 8 minutes).');
       return lane().live;
     })()""")
     assert "mesh" not in out.lower(), out

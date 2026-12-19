@@ -359,6 +359,8 @@ QUEUE_NAME=${QUEUE_NAME:-${REDIS_KEY_PREFIX:-}simulation_jobs}
 # The geometry-check queue, under the same prefix. Published beside QUEUE_NAME as a second series
 # of the same metric (create-queue-depth-publisher.sh); the fleet is never sized on it.
 GEOMETRY_QUEUE_NAME=${GEOMETRY_QUEUE_NAME:-${REDIS_KEY_PREFIX:-}geometry_checks}
+# The chat's queue, the same way (celery_app.py task_routes engineer_talk).
+TALK_QUEUE_NAME=${TALK_QUEUE_NAME:-${REDIS_KEY_PREFIX:-}engineer_talk}
 REDIS_URL=${REDIS_URL:-}
 WORKER_MIG=${WORKER_MIG:-}
 WORKER_MIG_ZONE=${WORKER_MIG_ZONE:-}
@@ -538,6 +540,9 @@ EDGE_CERT=${EDGE_CERT:-${DEPLOY_ID}-edge-cert}
 DEEPINFRA_API_KEY_SECRET=${DEEPINFRA_API_KEY_SECRET:-deepinfra-api-key}
 DEEPSEEK_API_KEY_SECRET=${DEEPSEEK_API_KEY_SECRET:-deepseek-api-key}
 OPENAI_API_KEY_SECRET=${OPENAI_API_KEY_SECRET:-openai-api-key}
+# OPTIONAL and EMPTY by default (AILOOP-11): the Anthropic key's container, named only once it holds a version (a
+# worker given a secret name it cannot read refuses to start). Set by the GitHub variable of the same name.
+ANTHROPIC_API_KEY_SECRET=${ANTHROPIC_API_KEY_SECRET:-}
 MESH_API_KEY_SECRET=${MESH_API_KEY_SECRET:-mesh-api-key}
 USER_TOKEN_SECRET_SECRET=${USER_TOKEN_SECRET_SECRET:-user-token-secret}
 

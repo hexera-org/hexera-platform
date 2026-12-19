@@ -37,9 +37,22 @@ export const get = {
   userId: () => state.userId,
 };
 
+/* WHO NEEDS TO KNOW the page's conversation or run changed (the workspace frame reloads its builds): watch(key, fn)
+   -> unwatch; fn(value) runs after a setter changed that value. Still data only: no DOM, no timers. */
+const watchers = { sessionId: new Set(), jobId: new Set() };
+function changed(key, before) {
+  if (state[key] === before) return;
+  for (const fn of watchers[key] || []) { try { fn(state[key]); } catch (e) { console.warn("state watcher", e); } }
+}
+export function watch(key, fn) {
+  if (!watchers[key]) watchers[key] = new Set();
+  watchers[key].add(fn);
+  return () => watchers[key].delete(fn);
+}
+
 export const set = {
-  sessionId(v) { state.sessionId = v || null; },
-  jobId(v) { state.jobId = v || null; },
+  sessionId(v) { const b = state.sessionId; state.sessionId = v || null; changed("sessionId", b); },
+  jobId(v) { const b = state.jobId; state.jobId = v || null; changed("jobId", b); },
   jobStatus(v) { state.jobStatus = v || ""; },
   outcomeMessage(v) { state.outcomeMessage = v || ""; },
   laneCursor(v) { state.laneCursor = v || null; },
@@ -65,10 +78,12 @@ export function isTerminal() {
 export function waitingCopy(job) {
   if (!job || job.started_at) return "";
   if (job.status !== "pending" && job.status !== "queued") return "";
+  // the number is an upper bound for a fleet that is asleep, not an estimate (S03-10: "about 8 minutes" for a
+  // 12-second wait): said as the most it can take
   const m = Number(job.worker_wake_minutes);
   return m > 0
-    ? `waiting for a worker to start (about ${m} minute${m === 1 ? "" : "s"})`
-    : "waiting for a worker to start";
+    ? `Waiting for a mesh machine to start (this can take up to ${m} minute${m === 1 ? "" : "s"}).`
+    : "Waiting for a mesh machine to start.";
 }
 
 /** Begin a new run on this page. Clears everything scoped to the previous one and leaves
@@ -76,11 +91,13 @@ export function waitingCopy(job) {
  *  `sessionId` is the conversation the run came from - the one a "run again" must go to. A run
  *  opened by link passes none: whatever session the page holds later is not that run's. */
 export function beginRun(jobId, { sessionId = null } = {}) {
+  const before = state.jobId;
   state.jobId = jobId || null;
   state.runSessionId = sessionId || null;
   if (jobId) state.runOrigins[jobId] = state.runSessionId;
   state.jobStatus = "";
   state.outcomeMessage = "";
   state.laneCursor = null;
+  changed("jobId", before);
 }
 

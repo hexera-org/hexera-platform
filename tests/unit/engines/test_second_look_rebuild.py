@@ -27,7 +27,7 @@ def test_each_mark_on_the_part_is_one_finer_ask_against_the_delivered_mesh():
     (e,) = req["local"]
     assert e["what"] == "finer" and e["faces"] == ["Face_2"] and e["change_of"] == PARENT and e["marked"] == 1
     assert e["finding"] == ("the second look found nothing past a limit there (worst aspect ratio there 3.2, limit 20; "
-                            "worst scaled Jacobian there 0.64, limit 0.01)")
+                            "worst scaled Jacobian there 0.64, limit 0.1)")
     # the user's own requirements stay as they were
     own = {"local": [{"id": "r1", "what": "size", "mm": 2.0, "faces": ["Face_9"]}], "sizes": {"global_mm": 3.0}}
     both = MS.with_marks(own, _state())
@@ -83,9 +83,9 @@ def test_the_second_looks_reply_is_never_empty_and_passes_the_guard():
     f = CR.ChangeFacts(kind=CR.KIND_REVIEW, words="", faces=[{"id": "Face_66", "label": "Face 66 · round Ø12 mm"}],
                        marks=1, spots=1, last_run_minutes=9)
     said = CR.plain_reply(f)
-    assert said == ("I'll take a second look at the spot you marked on Face 66 · round Ø12 mm. If nothing there is "
+    assert said == ("I'll take a second look at the spot you marked on the round face, Ø12 mm. If nothing there is "
                     "past a limit, I'll rebuild with a finer mesh at that spot and keep everything else you asked for. "
-                    "The last run took 9 min.")
+                    "It's on the card: press Proceed to start it; the last run took 9 min.")
     assert change_reply.check(said, f.as_dict()) == ""
     assert change_reply.check("Got it, I'll rebuild it finer.", f.as_dict()) != "", "no second look said"
     assert change_reply.check("The mesh looks fine, I'll take a second look and rebuild.", f.as_dict()) != ""
@@ -200,9 +200,10 @@ def test_a_marked_spot_with_no_words_is_made_finer_there_and_told(bracket):
     plan, finer = _plan(record, surface, diag, _asked(3.0), parts)
     assert _at(plan, FACE) == pytest.approx(0.5 * _at(last, FACE), rel=1e-3)
     (row,) = [r for r in finer if r.get("marked")]
-    assert row["words"] == ("From your marks: spot 1, on Face 2 · flat - the second look found nothing past a limit "
+    # the face as the face picker says it, never its id (10 Dec)
+    assert row["words"] == ("From your marks: spot 1, on the flat face - the second look found nothing past a limit "
                             "there (worst aspect ratio there 3.2, limit 20; worst scaled Jacobian there 0.64, "
-                            "limit 0.01); the last mesh had about 1.5 mm there, this one has about "
+                            "limit 0.1); the last mesh had about 1.5 mm there, this one has about "
                             "0.75 mm.")
     # nothing else of the first run's plan changes
     now = {z["id"]: float(z["size_m"]) for z in plan["zones"]}

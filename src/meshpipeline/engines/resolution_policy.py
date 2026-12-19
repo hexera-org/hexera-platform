@@ -174,7 +174,7 @@ def factor_of(workspace) -> float:
 # #
 
 #: What the cell-limit gate proves, in the engineer's words (GateSpec.proves).
-CELL_LIMIT_PROVES = ("The mesh fits one standard job's cell limit (a bigger sound mesh is still "
+CELL_LIMIT_PROVES = ("The mesh fits the cells one job is built to (a bigger sound mesh is still "
                      "delivered, with a note)")
 
 
@@ -183,11 +183,29 @@ def gate_cell_limit(ctx) -> tuple[bool, str]:
     flow engine: over the limit, a sound mesh is delivered with the note - the size is what the
     geometry needed, and a retry could only shrink it. It used to sit inside each engine's manifest
     check and fail the run ("the mesh is TOO FINE. COARSEN it"; 7 dev files of the census)."""
-    import meshpipeline.settings.policy as polcfg
     from meshpipeline.contracts.failure_cause import FailureCause
     from meshpipeline.engines.gates import refuse
-    n = _num((ctx.manifest_or_load() or {}).get("cell_count"))
-    limit = int(polcfg.CELL_HARD_LIMIT)
+    mf = ctx.manifest_or_load() or {}
+    n = _num(mf.get("cell_count"))
+    q = mf.get("quality") if isinstance(mf.get("quality"), Mapping) else {}
+    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
+    if is_fea_mesh(q):
+        # AN FEA MESH (NODE-4: by purpose, whichever route built it) has its own element limit, planned and machine-sized before meshing (PLAN-fea-8, RUN-19):
+        # the flow route's one-job cell limit is not its rule (a 14 M-element FEA mesh was told "14.1 M cells" and
+        # the flow route's 8 M note)
+        return True, ""
+    # RUN-18: on snappyHexMesh and cfMesh the limit is the size built without asking, or the user's own count; the
+    # other flow engines keep the standard machine's
+    from meshpipeline.engines.cell_need import engine_limit
+    limit = int(engine_limit(str(mf.get("engine") or getattr(ctx, "engine", "") or "")))
+    try:
+        from meshpipeline.engines.cfd_requirements import requirements_for
+        cells = (requirements_for(ctx.workspace) or {}).get("cells") or {}
+        theirs = _num(cells.get("ceiling")) or _num(cells.get("target"))
+        if theirs:
+            limit = max(limit, int(theirs))
+    except Exception:  # noqa: BLE001 - an unread request is no count of the user's
+        pass
     if n is None or n <= limit:
         return True, ""
     # RUN-9: the machine it was meshed on, when that was a bigger one sized for the count asked for
@@ -198,7 +216,7 @@ def gate_cell_limit(ctx) -> tuple[bool, str]:
     except Exception:  # noqa: BLE001 - an unread machine is the standard one
         carried = limit
     return False, refuse(
-        f"[CELL_LIMIT] the mesh has {int(n):,} cells, over one standard job's {limit:,}. It is "
+        f"[CELL_LIMIT] the mesh has {int(n):,} cells, over the {limit:,} one job is built to. It is "
         "delivered as it is when it is otherwise sound (a note, not a failure): the size is what "
         "the geometry's sizing rules, or the user's own count, asked for.",
         FailureCause.CELL_BUDGET, cells=int(n), limit=limit,
@@ -249,13 +267,13 @@ def caveat(gate_key: str, facts: Mapping | None, manifest: Mapping | None, *,
     q = q if isinstance(q, Mapping) else {}
     # every engine's note carries the mesh's size against the limit (the snappy gate already
     # states them; the others do not), so the ladder can tell whether a rung has room
-    import meshpipeline.settings.policy as polcfg
+    from meshpipeline.engines.cell_need import engine_limit
     if _num(facts.get("cells")) is None and isinstance(manifest, Mapping):
         n = _num(manifest.get("cell_count"))
         if n is not None:
             facts["cells"] = int(n)
     if _num(facts.get("cell_limit")) is None:
-        facts["cell_limit"] = int(polcfg.CELL_HARD_LIMIT)
+        facts["cell_limit"] = int(engine_limit(engine))
     kind = NOTE_GATES.get(str(gate_key or ""), RESOLUTION_SHORT)
     out: dict[str, Any] = {"kind": kind, "gate": str(gate_key or ""), "engine": engine,
                            "rule": LAD_DELIVER_SOUND if kind == RESOLUTION_SHORT else LAD_CELL_LIMIT}
@@ -359,9 +377,10 @@ def rung_left(state: Mapping) -> bool:
 
 
 def retry_can_change(caveats, state: Mapping) -> bool:
-    """Whether a retry can change any of these caveats: a domain-extent near-miss (as always), or a
-    resolution note while a rung is left and a rebuild reaching the floor fits the limit. A cell
-    limit note never: a retry could only shrink a mesh the rules asked for (LAD-cfd-4)."""
+    """Whether a retry can change any of these caveats: a domain-extent near-miss (as always), a
+    resolution note while a rung is left and a rebuild reaching the floor fits the limit, or the thin
+    parts' full rule (CFDREQ-46: the caveat is made only when it fits one job). A cell limit note
+    never: a retry could only shrink a mesh the rules asked for (LAD-cfd-4)."""
     for c in caveats or ():
         if not isinstance(c, Mapping):
             continue
@@ -461,8 +480,9 @@ def deliverable_sound(state: Mapping) -> dict | None:
     none."""
     best: dict | None = None
     rows = [r for r in (state.get(SOUND_KEY) or ()) if isinstance(r, Mapping)]
-    # CFDREQ-28: meshes of two engines are chosen by the product's own verdict (_beats)
-    ctx = verdict_context(state) if len({str(r.get("engine") or "") for r in rows}) > 1 else None
+    # CFDREQ-28: meshes of two engines are chosen by the product's own verdict (_beats); LAD-cfd-3 amended (rulebook
+    # 139): so are two of one engine
+    ctx = verdict_context(state) if len(rows) > 1 else None
     for row in rows:
         ws = str(row.get("workspace") or "")
         if not ws:
@@ -497,6 +517,10 @@ _HARD_NON_ORTHO = 85.0
 #: moved it on - it ends on the better of them by the product's own measured verdict, and a kept mesh is always
 #: handed back when the next engine fails, is refused or runs out of time.
 ENGINE_BETTER_OF_TWO = "CFDREQ-28"
+#: LAD-cfd-3 amended (rulebook 139): two sound meshes of ONE engine are ordered by the same measured verdict, the
+#: newer on a tie (the aircraft of 30 Nov: attempt 2 was delivered only because it was the newer - layer cover and
+#: CAD fidelity were never compared)
+SAME_ENGINE_BY_VERDICT = "LAD-cfd-3"
 
 #: CFDREQ-28: two meshes whose worst missed row is missed by shares of its limit this close are missed alike
 #: (a hundredth of the limit: 0.8 of 80% coverage, 0.7 degrees of 70)
@@ -509,10 +533,12 @@ GATES_THAT_ARE_ROWS = frozenset({"layer_stack"})
 
 def near_misses(caveats) -> int:
     """The stated requirements a delivered mesh near-missed, as the verdict counts them (requirement_near_misses):
-    every caveat but our own notes (NOTE_KINDS) and a refusal whose measure is already a verdict row
-    (GATES_THAT_ARE_ROWS) - one shortfall is one missed row, never two."""
+    every caveat but our own notes (NOTE_KINDS), a refusal whose measure is already a verdict row
+    (GATES_THAT_ARE_ROWS) and CFDREQ-46's thin-parts retry (its measure is the CAD-fidelity row) - one shortfall is
+    one missed row, never two."""
+    from meshpipeline.engines.thin_body import THIN_SHORT
     return sum(1 for c in caveats or () if isinstance(c, Mapping) and c.get("kind") not in NOTE_KINDS
-               and str(c.get("gate") or "") not in GATES_THAT_ARE_ROWS)
+               and c.get("kind") != THIN_SHORT and str(c.get("gate") or "") not in GATES_THAT_ARE_ROWS)
 
 
 def _row_miss(row: Mapping) -> float:
@@ -591,13 +617,17 @@ def _manifest_quality(ws: str) -> Mapping:
 
 def _by_verdict(a: Mapping, b: Mapping, ctx: Mapping | None) -> int | None:
     """CFDREQ-28 between meshes of TWO ENGINES: +1 / -1 by standing_order, and on a tie the first (the cheaper,
-    it was built before the gate moved the run) is kept. None when both are one engine's, or either cannot be read -
+    it was built before the gate moved the run) is kept. LAD-cfd-3 amended (rulebook 139): two meshes of ONE engine
+    go by the same standing order (SAME_ENGINE_BY_VERDICT); reading alike, the order below decides (the narrowest
+    gap, then the newer). None when either cannot be read -
     the order below decides, as it always did."""
-    if not ctx or str(a.get("engine") or "") == str(b.get("engine") or ""):
+    if not ctx:
         return None
+    same = str(a.get("engine") or "") == str(b.get("engine") or "")
     pa, pb = _past_hard(a), _past_hard(b)
     if pa != pb:
-        # LAD-cfd-11 first: a mesh past the solver's hard non-orthogonality is the last resort, whatever it misses
+        # LAD-cfd-11 first: a flow mesh past the solver's hard non-orthogonality is solver-unsafe and never kept
+        # (engine_fallback.solver_unsafe); should one reach a ranking, it ranks under every other
         return -1 if pa else 1
     sa = a.get("standing") or verdict_standing(a, **ctx)
     sb = b.get("standing") or verdict_standing(b, **ctx)
@@ -608,6 +638,9 @@ def _by_verdict(a: Mapping, b: Mapping, ctx: Mapping | None) -> int | None:
         return got
     if a.get("refused") and str(a.get("refused")) == str(b.get("refused")):
         # the same gate refused both and the verdict reads them alike: the one nearer that gate's bar (LAD-cfd-9)
+        return None
+    if same:
+        # one engine's meshes that read alike: the order below (the narrowest gap's cells across, then the newer)
         return None
     return 1 if int(a.get("attempt") or 0) < int(b.get("attempt") or 0) else -1
 
@@ -668,7 +701,7 @@ def choice_line(best: Mapping, sb: Mapping | None, other: Mapping, so: Mapping |
     """The one plain line on the result: the mesh not chosen, and why (CFDREQ-28)."""
     from meshpipeline.engines.registry import engine_label
     tie = sb is not None and so is not None and standing_order(sb, so) == 0
-    return (f"the {engine_label(str(other.get('engine') or ''))} mesh of attempt {other.get('attempt')} was not "
+    return (f"the mesh of attempt {other.get('attempt')} ({engine_label(str(other.get('engine') or ''))}) was not "
             f"chosen: {_missed_words(so)}, and this one "
             + ("measures the same and was built first" if tie else
                _missed_words(sb).replace("it ", "", 1)))
@@ -698,7 +731,9 @@ def _beats(a: Mapping, b: Mapping, ctx: Mapping | None = None) -> bool:
 def _refused_order(a: Mapping, b: Mapping):
     """+1 where `a` is the better refused mesh on that count, -1 where `b` is, 0 where they tie. A mesh past
     the solver's hard non-orthogonality ranks under every mesh inside it, before anything else (LAD-cfd-11):
-    it is kept only as the last resort."""
+    it is kept only as the last resort. Under it again: a mesh far from the CAD (LAD-cfd-tmp30, `last_resort`)."""
+    la, lb = bool(a.get("last_resort")), bool(b.get("last_resort"))
+    yield 0 if la == lb else (-1 if la else 1)
     pa, pb = _past_hard(a), _past_hard(b)
     yield 0 if pa == pb else (-1 if pa else 1)
     da, db = _num(a.get("refused_distance")), _num(b.get("refused_distance"))
@@ -742,8 +777,30 @@ def better_earlier_sound(state: Mapping) -> dict | None:
     current = str(state.get("openfoam_workspace") or rows[-1].get("workspace") or "")
     if str(best.get("workspace") or "") == current:
         return None
+    # LAD-cfd-3 amended (rulebook 139): deliverable_sound ranks the run's meshes by the measured verdict, the newer on
+    # a tie - an earlier mesh it chose over this attempt's is the better one
+    return best
+
+
+def attempt_choice(state: Mapping) -> dict | None:
+    """LAD-cfd-3 amended (rulebook 139): when an earlier sound mesh of the run is delivered over the last attempt's
+    (better_earlier_sound), the plain line that says why - each one's standing by the measured verdict. None
+    otherwise."""
+    best = better_earlier_sound(state)
+    if best is None:
+        return None
+    rows = [r for r in (state.get(SOUND_KEY) or ()) if isinstance(r, Mapping)]
+    current = str(state.get("openfoam_workspace") or rows[-1].get("workspace") or "")
     mine = next((r for r in rows if str(r.get("workspace") or "") == current), rows[-1])
-    return best if resolution_of(best) > resolution_of(mine) else None
+    try:
+        manifest = json.loads((Path(current) / "mesh_manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        manifest = {}
+    ctx = verdict_context(state)
+    other = {**dict(mine), "manifest": manifest if isinstance(manifest, dict) else {}}
+    so = verdict_standing(other, **ctx) if other["manifest"] else None
+    sb = verdict_standing(best, **ctx)
+    return {"best": best, "other": other, "rule": SAME_ENGINE_BY_VERDICT, "line": choice_line(best, sb, other, so)}
 
 
 # #
@@ -801,8 +858,8 @@ def note_lines(c: Mapping) -> list[str]:
         # (never "the size your geometry needs": a count the user asked for makes a mesh this big
         # too, and is theirs - Areen, 14 Nov)
         return [f"  - The mesh has {cells / 1e6:.1f} M cells, more than the {limit / 1e6:.0f} M "
-                "one standard job is sized for." if cells and limit else
-                "  - The mesh has more cells than one standard job is sized for.",
+                "one job is built to." if cells and limit else
+                "  - The mesh has more cells than one job is built to.",
                 "    It is sound, so it is delivered as it is. Make sure your solver machine has "
                 "the memory for it."]
     x, floor = _num(c.get("cells_across")), _num(c.get("floor")) or 12.0
@@ -844,7 +901,7 @@ def note_lines(c: Mapping) -> list[str]:
 
 
 __all__ = ["CELL_LIMIT_PROVES", "ROOM_SHARE", "cite_plan", "ENGINE_BETTER_OF_TWO", "GATES_THAT_ARE_ROWS", "MISS_TIE",
-           "choice_line", "engine_choice", "near_misses", "standing_order", "verdict_context", "verdict_standing",
+           "attempt_choice", "choice_line", "engine_choice", "near_misses", "standing_order", "verdict_context", "verdict_standing",
            "gate_cell_limit", "LADDER_FILE", "LAD_AFTER_SWITCH", "LAD_CELL_LIMIT", "LAD_DELIVER_SOUND", "LAD_RUNG",
            "NOTE_GATES", "NOTE_KINDS", "OVER_CELL_LIMIT", "PLAN_GAP_LOCAL", "PLAN_PORTS",
            "PLAN_ROUTE_BIG", "PORT_CELLS_ACROSS", "RESOLUTION_SHORT", "RUNG_CAP", "RUNG_FACTORS",

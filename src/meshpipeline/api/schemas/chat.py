@@ -94,9 +94,9 @@ class ChatResponse(BaseModel):
     # ONE MORE MESSAGE AFTER THE REPLY (CFDREQ-37): the flow conditions the plan assumed, asked under the plan card -
     # {reply, choices}, drawn after the card; stored as its own message. None for any other turn.
     then: dict[str, Any] | None = None
-    # A YES THAT WAITS FOR THE NOTES TO BE READ (NOTE-5): the console shows the reading on the card and sends the
-    # same yes again once it lands (a minute at most); that second yes starts the run.
-    yes_after_reading: bool = False
+    # THE PART'S ONE LIVE CARD after this turn (contracts/workspace.LiveCard): its Proceed is the only thing that starts
+    # a build (POST /chat/card/{session_id}/approve with the id and the revision shown). None with no card.
+    card: dict[str, Any] | None = None
     # THE STAGE OPENS AGAIN: the user changed the analysis after the stage (FEA <-> CFD); the console watches
     # the geometry check again and shows the part on the new route's stage (agents/intake/message)
     restage: bool = False
@@ -107,3 +107,21 @@ class ChatResponse(BaseModel):
     # A REQUIREMENT'S REPLY STILL ON ITS WAY (NOTE-19): its reading takes longer than the send waits, so the console
     # keeps "Reading…" and the reply comes with the card's poll of the reading (GET .../check/parts, its `reply`)
     reply_later: bool = False
+    # A CHANGE ASKED IN THE CHAT ON THE DELIVERED MESH (CHAT-llm13): the run it started (job_id) revises this finished
+    # run - the console runs it as a change from the Changes box runs (that mesh held as "being changed", its faces
+    # ringed on the new one, the one progress box); `change_faces`: the faces it was sent on, in mark order
+    change_of: uuid.UUID | None = None
+    change_faces: list[str] = []
+    # THE AI MESH ENGINEER'S ANSWER ON ITS WAY (an FEA solid, addendum 1): the key the console polls
+    # (GET /api/v1/chat/engineer/{session_id}/{key}) until the engineer's reply comes; it takes the place of "Reading…"
+    engineer_reply: str | None = None
+
+    @model_validator(mode="after")
+    def _no_tool_names(self) -> ChatResponse:
+        """WORD-tmp9: every reply leaves with no tool's name - the model's own words included ("I'd mesh this with
+        snappyHexMesh" reads "I'd mesh this with cube mesh"); the sentence stays, only the name changes."""
+        from meshpipeline.contracts.engine_text import without_tool_names
+        self.reply = without_tool_names(self.reply)
+        if isinstance(self.then, dict) and isinstance(self.then.get("reply"), str):
+            self.then = {**self.then, "reply": without_tool_names(self.then["reply"])}
+        return self

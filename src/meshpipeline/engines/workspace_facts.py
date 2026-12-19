@@ -65,6 +65,49 @@ def fluid_solid_of(kind: str) -> bool:
     return str(kind or "").strip() == "fluid-domain"
 
 
+#: VER-25: the record of the fluid built from the CAD's own faces (engines/bodyfit/fluid_solid.RECORD_FILE)
+CAD_FLUID_RECORD = "bodyfit_fluid.json"
+
+
+def fluid_volumes(workspace) -> dict:
+    """VER-25: the fluid built from the part's own faces and the staged inside, their volumes (m3), when the run built
+    the CAD fluid and the staging measured its inside (the staged wall bounds the fluid): {"cad_fluid_volume_m3",
+    "staged_fluid_volume_m3"}, else {}."""
+    try:
+        p = Path(workspace) / CAD_FLUID_RECORD
+        rec = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        c, s = float(rec.get("volume_m3") or 0.0), float(rec.get("staged_volume_m3") or 0.0)
+        ok = rec.get("ok") and c > 0.0 and s > 0.0
+        return {"cad_fluid_volume_m3": c, "staged_fluid_volume_m3": s} if ok else {}
+    except Exception:  # noqa: BLE001 - unreadable means not measured, never fatal
+        return {}
+
+
+#: INT-tmp41: the hex core's fluid-region sanity record (engines/bodyfit/region_sanity)
+REGION_FILE = "bodyfit_region.json"
+
+
+def region_problems(workspace) -> dict:
+    """INT-tmp41: the verdict's facts from the region record - {"region_not_inside": [codes],
+    "region_not_inside_words": [sentences], "region_choices": [the one-click way back], "region_way": the way forward
+    (INT-tmp45, contracts/one_click) when recorded} when the fluid region was found plainly not the part's inside,
+    else {}."""
+    try:
+        p = Path(workspace) / REGION_FILE
+        rec = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+        probs = [q for q in (rec.get("problems") or []) if isinstance(q, dict) and q.get("words")]
+        if not probs:
+            return {}
+        from meshpipeline.contracts.one_click import way_of
+        way = way_of(rec)
+        return {"region_not_inside": [str(q.get("code")) for q in probs],
+                "region_not_inside_words": [str(q["words"]) for q in probs],
+                "region_choices": [c for c in (rec.get("choices") or []) if isinstance(c, dict)],
+                **({"region_way": way} if way else {})}
+    except Exception:  # noqa: BLE001 - unreadable means not measured, never fatal
+        return {}
+
+
 #: INS-8: the leak size the user confirmed on the stage, beside the run's surface (written by the
 #: builder's workspace, agents/builder/workspace.py).
 LEAK_CLOSING_FILE = "leak_closing.json"
@@ -82,6 +125,21 @@ def read_leak_closing(workspace) -> float:
         return v if 0.0 < v < float("inf") else 0.0
     except Exception:  # noqa: BLE001 - unreadable means nothing confirmed, never fatal
         return 0.0
+
+
+#: INS-54: the holes the user marked not an opening on the stage, beside the run's surface
+#: (agents/builder/workspace.write_closed_holes)
+CLOSED_HOLES_FILE = "closed_holes.json"
+
+
+def read_closed_holes(workspace) -> list[dict]:
+    """The holes the user marked not an opening ([{name, near_mm, diameter_mm | width_mm+height_mm}]); [] when none."""
+    try:
+        p = Path(workspace) / CLOSED_HOLES_FILE
+        rows = json.loads(p.read_text(encoding="utf-8")) if p.exists() else []
+        return [r for r in rows if isinstance(r, dict) and r.get("near_mm")] if isinstance(rows, list) else []
+    except Exception:  # noqa: BLE001 - unreadable means none, never fatal
+        return []
 
 
 def read_far_field_request(workspace) -> dict:

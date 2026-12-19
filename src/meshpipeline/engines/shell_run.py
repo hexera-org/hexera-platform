@@ -64,8 +64,10 @@ def no_shell_why(record: dict) -> str:
 def words(rec: dict) -> str:
     """What the shell run made, in plain words, for the decision record and the result."""
     if not rec.get("made"):
-        return (f"No shell mesh was made: {rec.get('why') or 'it could not be made'}. A solid mesh is delivered "
-                "instead.")
+        why = str(rec.get("why") or "it could not be made")
+        if why.endswith("as solid instead"):
+            return f"No shell mesh was made: {why}."     # (the extraction's deadline: its own words say the solid)
+        return f"No shell mesh was made: {why}. A solid mesh is delivered instead."
     n, q, t = int(rec.get("elements") or 0), int(rec.get("quads") or 0), int(rec.get("trias") or 0)
     said = f"Shell mesh: {n:,} elements ({q:,} quads, {t:,} triangles) on the mid-surface"
     kept = rec.get("kept_solid") or {}
@@ -74,6 +76,10 @@ def words(rec: dict) -> str:
         c = kept.get("counts") or {}
         said = (f"Shell and solid mesh: {n:,} elements ({q:,} quads, {t:,} triangles on the mid-surface; "
                 f"{int(c.get('solid_elements') or 0):,} 10-node tetrahedra in the thick regions)")
+    late = rec.get("out_of_time") or {}
+    if late.get("bodies"):
+        # the bodies the extraction's work budget ran out on, said first (their shells were not made)
+        said = f"{late['words']} {said}"
     gone = ((rec.get("quality") or {}).get("face_watch") or {}).get("words")
     if gone:
         said = f"{gone} {said}"      # SHMESH-74: faces left out are said first
@@ -81,6 +87,8 @@ def words(rec: dict) -> str:
 
     if cover_short(rec.get("coverage")):
         said = f"{cover_words(rec.get('coverage'))} {said}"      # MESH-1c: a shell short of the part, said first
+    if rec.get("size_mm"):
+        said += f", elements about {float(rec['size_mm']):.3g} mm"      # SHMESH-new1: the size it was made at
     walls = rec.get("walls_mm") or []
     if walls:
         said += f", walls {min(walls):.3g} to {max(walls):.3g} mm" if len(walls) > 1 else f", wall {walls[0]:.3g} mm"
@@ -100,9 +108,20 @@ def words(rec: dict) -> str:
         said += f" The plates do not meet at {rec['open_edges']} edge(s): the shell has gaps there."
     if rec.get("advice"):
         said += f" {rec['advice']}"       # SHELL-23: walls short for their thickness
+    left = (rec.get("quality") or {}).get("unfinished") or {}
+    if left.get("steps"):
+        # SHMESH-21i/21j: delivered as it stands at the time limit (or with a crawling step stopped), the clean-up
+        # steps it left named
+        from meshpipeline.engines.gmsh.shell_adapter import unfinished_words
+
+        said += " " + unfinished_words(list(left["steps"]), left.get("why")).replace(
+            " (SHMESH-21i)", "").replace(" (SHMESH-21j)", "")
     passes = ((rec.get("quality") or {}).get("quality_passes") or {}).get("words")
     if passes:
         said += f" {passes}"              # SHMESH-100: what the extra quality passes did with the time left
+    tidy = (rec.get("ai_loop") or {}).get("words") or []
+    if tidy:
+        said += " " + " ".join(str(w) for w in tidy)      # AILOOP-11: what the AI tidy did, in one or two lines
     if rec.get("plates_left_out"):
         said += f" {rec['plates_left_out']}"      # SHELL-26
     from meshpipeline.engines.shell_plan import count_words
@@ -120,14 +139,15 @@ def words(rec: dict) -> str:
 MSH = "shell.msh"
 
 
-def write_msh(path: Path, mesh, solid=None) -> list[dict]:
+def write_msh(path: Path, mesh, solid=None, solid_part: str | None = None) -> list[dict]:
     """The shell mesh as a gmsh MSH 2.2 ASCII file in metres: 4-node quads and 3-node triangles, each mid-face its own
     surface entity and physical group (k, named Mid_k), so the viewer draws one part per mid-face. Returns the faces:
     [{"tag", "name", "wall_mm", "elements", "part", "part_name"}] in tag order - SHWRITE-1: "part" the body the
     mid-face belongs to (Part_k) and "part_name" its name as the solver files write it (the CAD's, else Part_k).
     `solid`: MIXED-14, the thick regions kept solid (engines/mixed_mesh.SolidPart, mm) - drawn by their outer skin
     (the 10-node tetrahedra's boundary faces, as 3-node triangles) in one more group, SOLID_GROUP, listed last with
-    "solid": True and "elements" its tetrahedra."""
+    "solid": True and "elements" its tetrahedra. `solid_part`: the body the solid is (NOTE-spec4: a body kept solid
+    beside the shells); None: the shell's own first body (a thick region of a shelled body, MIXED-14)."""
     import numpy as np
 
     from meshpipeline.engines.shell_writers import part_labels
@@ -172,7 +192,7 @@ def write_msh(path: Path, mesh, solid=None) -> list[dict]:
               "wall_mm": round(float(np.median(walls[m])), 4) if walls.get(m) else None,
               "part": part_of[m], "part_name": labels.get(part_of[m], part_of[m])} for m in mids]
     if len(skin):
-        p0 = str(mesh.part[0]) if len(mesh.part) else ""
+        p0 = solid_part if solid_part else (str(mesh.part[0]) if len(mesh.part) else "")
         faces.append({"tag": s_tag, "name": SOLID_GROUP, "elements": int(len(solid.tets)), "wall_mm": None,
                       "part": p0, "part_name": labels.get(p0, p0), "solid": True})
     return faces
@@ -221,6 +241,19 @@ SLIVERS_KEPT = ("The narrow strips the extraction would have dropped were kept: 
                 "be meshed.")
 
 
+def past_limit(exc: BaseException | None) -> bool:
+    """SHMESH-21: whether the mesher was stopped by its clock (its _PastLimit, or its words carried on) - no geometry
+    failure: SHELL-26 / SHELL-59 never read the part again for it (8 Dec: a 10-plate assembly's faces were all meshed
+    when its clock stopped it, and the part was read again twice, each time stopped by the same clock - 98 minutes)."""
+    from meshpipeline.engines.gmsh import shell_adapter as sa
+
+    while exc is not None:
+        if isinstance(exc, sa._PastLimit) or "(SHMESH-21)" in str(exc):
+            return True
+        exc = exc.__cause__
+    return False
+
+
 def _again(rec: dict, record: dict) -> None:
     """The record's counts read again from a second extraction (SHELL-26, SHELL-59)."""
     from meshpipeline.cad.shell_words import left_out
@@ -231,6 +264,16 @@ def _again(rec: dict, record: dict) -> None:
                solid_bodies=int(verdicts.get("solid", 0)) + sum(len(b.get("solid_regions") or [])
                                                                 for b in record.get("bodies") or []),
                left_out=left_out(record))
+    late = [str(b.get("body")) for b in record.get("bodies") or [] if b.get("out_of_time")]
+    if late:
+        from meshpipeline.cad import midsurface as ms
+
+        shells = int(verdicts.get("shell", 0)) + int(verdicts.get("mixed", 0))
+        said = ms.out_of_time_words(late, shells, ms.EXTRACT_BUDGET_S / 60.0)
+        rec["out_of_time"] = {"bodies": late, "words": said.replace("are not shelled", "are not in this shell mesh")
+                              .replace("is not shelled", "is not in this shell mesh")}
+    else:
+        rec.pop("out_of_time", None)
 
 
 #: MIXED-12, A SHELL KEEPS ITS THICK REGIONS AS SOLID: when the user asks for a shell, what can be shelled is shell and
@@ -239,6 +282,36 @@ def _again(rec: dict, record: dict) -> None:
 #: the solid region, SHLINK-4's ties). The run's files are that one mesh, under the shell's names. A join that cannot
 #: be made leaves the shell as before (its thick regions left out, SHSTAGE-9), and says why.
 KEEP_THICK = True
+
+#: NOTE-spec8: A SHELL OF AN ASSEMBLY KEEPS ITS BODIES WITH NO PLATE AS SOLID, in the same model. The owner's rule
+#: (22 Nov): what can be shelled is shell, what cannot stays solid in the same mesh - never left out when it can be
+#: kept. A body the extraction finds no plate in (a bolt, a thick block, a body its work budget ran out on) is handed
+#: with the shells to the bodies route (engines/body_treatment, NOTE-spec4) as a solid; the stage and the plan say so
+#: beforehand (application/shell_check.summarise "keeps_bodies"). A body the user's model leaves out stays out.
+RULE_KEEP_BODIES = "NOTE-spec8"
+KEEP_SOLID_BODIES = True
+KEPT_BODIES_WHY = ("{names}: no wall of {them} is a plate, so {they} {verb} kept as solid elements in the same mesh as "
+                   "the shells.")
+
+
+def solid_bodies_to_keep(record: dict | None, spec: dict | None = None) -> list[str]:
+    """NOTE-spec8: the bodies of a shell record (cad/midsurface) a shell run keeps solid beside the shells: those with
+    no plate (verdict "solid") in a record of several bodies where at least one is a shell - never a body the spec
+    leaves out or already treats. [] for one body (MIXED-12 keeps its thick regions), or when nothing is a shell."""
+    from meshpipeline.contracts import model_spec as SPEC
+
+    bodies = [b for b in (record or {}).get("bodies") or [] if isinstance(b, dict)]
+    if len(bodies) < 2 or not any(b.get("verdict") in ("shell", "mixed") for b in bodies):
+        return []
+    said = SPEC.treatments(spec)
+    return [str(b.get("body")) for b in bodies if b.get("verdict") == "solid" and str(b.get("body")) not in said]
+
+
+def kept_bodies_why(names: list[str]) -> str:
+    many = len(names) > 1
+    shown = ", ".join(names[:-1]) + " and " + names[-1] if many else names[0]
+    return KEPT_BODIES_WHY.format(names=shown, them="them" if many else "it", they="they" if many else "it",
+                                  verb="are" if many else "is")
 KEPT_WORDS = ("{n} thick region{s} (bosses, lugs, lips or thick flanges) kept as solid elements in the same mesh "
               "({tets:,} 10-node tetrahedra), joined to the shell; the join is MPC set 1 in the Nastran file.")
 KEPT_NOT = "The thick regions could not be kept as solid and joined to the shell ({why}), so they are left out."
@@ -514,6 +587,8 @@ def _child_main(tx, fn) -> None:
     from meshpipeline.engines import mixed_run as mr
 
     os.setsid()            # its own group: a stop takes the solid mesher's workers with it
+    from meshpipeline.engines import shell_progress as PROG
+    PROG.quiet()           # (a side attempt: its meshes are not the run's, on its live line)
     mx.STEP = lambda name: tx.send(("step", name, time.time()))
     # with its result, the time read before it is handed over and the CPU seconds it spent (its own and its reaped
     # children's): read here, they do not depend on the parent seeing a process that is already exiting (MIXED-27)
@@ -871,6 +946,14 @@ def _deliver_kept(ws: Path, joined, sub: dict, record: dict, rec: dict, *, sourc
         rec["why"] = "the solver files could not all be written"
 
 
+def _seed(ws: Path) -> None:
+    # SHELL CACHE: the stage's extraction, copied into this run's folder (engines/fea_driver.fetch_kept_shell), kept
+    # where extract_file finds it - reused only when its key is this run's own
+    from meshpipeline.cad import shell_cache as SC
+
+    SC.seed(Path(ws) / SC.SEED_FOLDER)
+
+
 def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: str = "",
         target: dict | None = None, requirements: dict | None = None) -> dict:
     """Extract, mesh and write the shell of `step` (coordinates `mm_per_unit` mm each) into `workspace`. `target`: the
@@ -880,11 +963,25 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
     "requirements"). None: the rules' own shell, exactly as before. SHWRITE-1: the parts are named in every file as
     the assembly staging named them (name_parts)."""
     from meshpipeline.cad import midsurface as ms
+    from meshpipeline.engines import shell_progress as PROG
     from meshpipeline.engines import shell_writers as sw
     from meshpipeline.engines.gmsh import shell_adapter as sa
 
     ws = Path(workspace)
+    from meshpipeline.contracts import model_spec as SPEC
+    spec = SPEC.read(ws)
+    from meshpipeline.engines import model_route as MR
+    if MR.wanted(spec):
+        # NOTE-spec4: bolts, supports, loads or a hex body: the analysis model the spec asks for (engines/model_route)
+        return MR.run(ws, step, mm_per_unit=mm_per_unit, source=source, spec=spec)
+    if spec is not None and (SPEC.kept_solid(spec) or SPEC.left_out(spec)):
+        # NOTE-spec4: the user's model keeps some bodies 3D or leaves some out: the shells and the solid bodies in one
+        # model (engines/body_treatment); a spec that says neither leaves this run as it is
+        from meshpipeline.engines import body_treatment as BT
+        return BT.run(ws, step, mm_per_unit=mm_per_unit, source=source, target=target, requirements=requirements,
+                      spec=spec)
     started = time.time()
+    PROG.start(ws)                  # (its steps, said on the run's live line while it works)
     rec: dict = {"made": False, "mm_per_unit": float(mm_per_unit)}
     pending: dict | None = None     # MIXED-26: the kept-solid attempt, made beside the all-shell mesh
     before: dict = {}
@@ -892,10 +989,25 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
     try:
         out = ws / FOLDER
         out.mkdir(parents=True, exist_ok=True)
+        PROG.step("midsurface")
+        _seed(ws)
         record = ms.extract_file(step, out, mm_per_unit=mm_per_unit)
         rec.update(extract_s=round(time.time() - started, 1), advice=str(record.get("advice") or ""))
         _again(rec, record)
         kept_record = record
+        keep = solid_bodies_to_keep(record, spec) if KEEP_SOLID_BODIES and record.get("surface_faces") else []
+        if keep:
+            # NOTE-spec8: bodies with no plate are kept solid beside the shells (the bodies route, NOTE-spec4)
+            import copy
+
+            from meshpipeline.engines import body_treatment as BT
+            kept_spec = copy.deepcopy(dict(spec)) if spec else SPEC.empty()
+            for pid in keep:
+                kept_spec.setdefault("bodies", {}).setdefault(pid, {})["treatment"] = "solid"
+            logger.info("shell run: %d bod%s with no plate kept solid beside the shells (%s)", len(keep),
+                        "y" if len(keep) == 1 else "ies", RULE_KEEP_BODIES)
+            return BT.run(ws, step, mm_per_unit=mm_per_unit, source=source, target=target, requirements=requirements,
+                          spec=kept_spec, told_first=[kept_bodies_why(keep)])
         if not record.get("surface_faces"):
             rec["why"] = no_shell_why(record)
         else:
@@ -907,10 +1019,19 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                 rec["kept_solid_why"] = KEPT_NOT.format(why=kept_cannot_pay(record))      # MIXED-18, said
             before.update(rec)      # as they were, should the kept-solid mesh be delivered
             t1, c1 = time.time(), _cpu_self()
+            # VER-shmark1..4: a change asked by marks on the finished shell - made on that mesh where it can be (the
+            # local route), else meshed again keeping the finished run's plan, with the marks sized from what stood
+            from meshpipeline.engines import shell_mark as SM
+            mark = SM.prepare(ws, out, record, requirements, target)
+            requirements, target = mark["requirements"], mark["target"]
             try:
-                mesh, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
+                if mark.get("mesh") is not None:
+                    mesh, applied = mark["mesh"], mark["applied"]
+                else:
+                    mesh, applied = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target,
+                                                requirements=requirements)
             except ValueError as exc:
-                if not (ms.has_plates(record) or (SLIVERS_AGAIN and ms.has_slivers(record))):
+                if past_limit(exc) or not (ms.has_plates(record) or (SLIVERS_AGAIN and ms.has_slivers(record))):
                     raise
                 again = None
                 plates = True
@@ -925,7 +1046,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                     try:
                         again = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
                     except ValueError as exc2:
-                        if not (SLIVERS_AGAIN and ms.has_slivers(record)):
+                        if past_limit(exc2) or not (SLIVERS_AGAIN and ms.has_slivers(record)):
                             raise
                         exc = exc2
                 if again is None:
@@ -939,11 +1060,31 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                     again = sa.mesh_run(out, mm_per_unit=mm_per_unit, target=target, requirements=requirements)
                 mesh, applied = again
             rec["mesh_s"] = round(time.time() - t1, 1)
+            # AILOOP-8 / AILOOP-11: the AI fix loop on the finished shell, when SHELL_AI_FIX is on (off: the mesh as
+            # made, nothing else done); the quality record is measured again on a tidied mesh
+            from meshpipeline.engines import shell_ai_loop as AIL
+            if mark.get("mesh") is None:
+                mesh = AIL.after_mesh(mesh, out, requirements, rec,
+                                      applied=applied if isinstance(applied, dict) else None)
+            else:
+                # VER-shmark3: the finished mesh changed only round the marks - no new AI pass over the rest
+                AIL.refresh_quality(applied, mesh, requirements)
+            SM.finish(rec, mark, mesh, applied)
+            if spec is not None:
+                # NOTE-spec1: a thickness the user's model gives a body is its wall in every file (after the AI tidy,
+                # so the elements it remade carry the said wall too)
+                from meshpipeline.engines.body_treatment import apply_thickness
+                rec["thickness_set"] = apply_thickness(mesh, spec)
             name_parts(mesh, ws)
             from meshpipeline.cad.shell_words import left_out_lines
 
             # SHSTAGE-9: every deck's header says what this mesh has no elements for (nothing when nothing is)
-            exports = sw.write_all(ws, mesh, units="m", source=source, notes=left_out_lines(rec.get("left_out")))
+            PROG.step("writing")
+            from meshpipeline.engines import shell_delivery as SD
+
+            # SHWRITE-new1: 3-node triangles typed are written as 3-node triangles in every file (S3 in CalculiX)
+            exports = sw.write_all(ws, mesh, units="m", source=source, notes=left_out_lines(rec.get("left_out")),
+                                   s6=SD.calculix_s6(requirements))
             # THE SHELL IS THE RESULT (engines/shell_delivery): the viewer's picture of it, one group per mid-face
             faces = write_msh(ws / MSH, mesh)
             xyz_m = mesh.xyz / 1000.0
@@ -958,13 +1099,19 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
                                                                             if isinstance(v, dict)})
             # MESH-1c: how much of the part the shell covers (its mid-surface: half the solid's face area, less the
             # regions told as left out), against the upload when the driver staged less of it
-            from meshpipeline.engines import shell_delivery as SD
-
-            cov = SD.coverage(mesh, part_mm2=sum(float(b.get("area_mm2") or 0.0) for b in record.get("bodies") or []),
+            cov =SD.coverage(mesh, part_mm2=sum(float(b.get("area_mm2") or 0.0) for b in record.get("bodies") or []),
                               mid=True, kept=SD.kept_share(ws, source),
                               told_share=float((rec.get("left_out") or {}).get("area_share") or 0.0))
             if cov:
                 rec["coverage"] = cov
+            # SHMESH-new1: the design as built - size on the flats, elements across a face, rings round holes, the
+            # element each file carries, the wall thickness - for the design receipt and the result
+            rec["design"] = SD.design(mesh, applied if isinstance(applied, dict) else {}, requirements,
+                                      tria=str(((exports.get("calculix") or {}) if isinstance(exports, dict)
+                                                else {}).get("triangle") or ""))
+            rec["size_mm"] = next((d["value"] for d in rec["design"] if d["decided"] == "element size"), None)
+            rec["calculix_triangle"] = str(((exports.get("calculix") or {}) if isinstance(exports, dict) else {})
+                                           .get("triangle") or "") or None
             if isinstance(applied, dict) and isinstance(applied.get("target"), dict):
                 rec["target"] = applied["target"]
             if isinstance(applied, dict) and requirements:
@@ -976,6 +1123,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
             if pending is not None:
                 # MIXED-26: the all-shell mesh is in hand; the attempt gets a clock set from what it cost
                 h, pending = pending, None
+                PROG.step("shell_thick")        # (the run's live line: the thick regions' solid mesh is waited on)
                 _kept_finish(ws, h, kept_record, rec, before, plain_s=time.time() - t1, source=source,
                              requirements=requirements, plain_cpu_s=_cpu_self() - c1)
         for name in (ms.RECORD_FILE, ms.SURFACE_FILE):
@@ -989,6 +1137,7 @@ def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: 
         if pending is not None:
             # MIXED-26: the all-shell mesh could not be made, so the attempt is waited for under MIXED-12's guard alone
             h, pending = pending, None
+            PROG.step("shell_thick")
             try:
                 kept = _kept_finish(ws, h, kept_record, rec, before, plain_s=None, source=source,
                                     requirements=requirements)
@@ -1009,6 +1158,40 @@ def read(workspace: Path | str) -> dict:
         return got if isinstance(got, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def asked_not_made(workspace: Path | str | None, *, delivered: bool = True) -> str:
+    """SHSTAGE-7b: the result's FIRST line when a shell (or shell-and-solid) mesh was asked for and is not what the
+    run delivers - why, in plain words, and that a solid mesh is delivered instead (`delivered`: a mesh was delivered at
+    all); '' when no shell was asked or the shell is the result. 8 Dec: an 11.6M-element solid came back for a 4 mm
+    shell, and the shell run's words stayed in its own record. Never raises."""
+    try:
+        if not workspace or not Path(workspace).is_dir():
+            return ""
+        from meshpipeline.engines import mixed_run
+        from meshpipeline.engines.shell_delivery import is_shell_workspace
+
+        ws = Path(workspace)
+        if is_shell_workspace(ws):
+            return ""
+        for rec, what in ((read(ws), "shell"), (mixed_run.read(ws), "shell-and-solid")):
+            if not rec:
+                continue
+            if not rec.get("made") and rec.get("model_to_solid"):
+                # NOTE-spec25 (dev, 11 Dec, job f7e474b9): a hex model no brick could be made of is a solid run
+                # (engines/model_route.to_solid, NOTE-spec21) - nobody asked for a shell. The first line is the
+                # hand-over's own sentence, as it is
+                return str(rec.get("why") or "").strip()
+            if rec.get("made") and what != "shell":
+                return ""
+            why = str(rec.get("why") or "").strip().rstrip(".") if not rec.get("made") else \
+                "its solver files could not be delivered"
+            why = why or "it could not be made"
+            tail = " A solid mesh is delivered instead." if delivered else ""
+            return f"No {what} mesh was made: {why}.{tail}"
+    except Exception:  # noqa: BLE001 - the line is lost, nothing else
+        logger.warning("shell run: the asked-not-made line was not read", exc_info=True)
+    return ""
 
 
 def requirements_in(workspace: Path | str) -> dict | None:
@@ -1065,8 +1248,12 @@ def main(argv: list[str] | None = None) -> int:
             step, mm = str(in_millimetres(Path(args[0]), Path(args[1]), mm)), 1.0
         except Exception as exc:  # noqa: BLE001 - meshed in the staged unit, as before
             logger.warning("shell run: the staged solid was not put in millimetres (%s)", type(exc).__name__)
-    run(args[0], step, mm_per_unit=mm, source=Path(args[1]).name, target=target,
-        requirements=with_places(args[0], requirements_in(args[0])))
+    from meshpipeline.cad import midsurface as ms
+
+    # (RE-READ: the extraction's process kept warm through the run, for the re-reads the mesher may call for)
+    with ms.warm_extractions():
+        run(args[0], step, mm_per_unit=mm, source=Path(args[1]).name, target=target,
+            requirements=with_places(args[0], requirements_in(args[0])))
     return 0
 
 

@@ -13,7 +13,10 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+
+from meshpipeline.contracts.element_words import HEX_WORDS
 
 #: THE PATHS. "flow": CFD through or around the part, the geometry check confirms which on its
 #: stage. "fea": the part's own solid mesh for structural FEA. "electronics": electronics cooling
@@ -122,6 +125,38 @@ _FLOW_AS_LOAD = _rx(r"(stress|strain|deform\w*|displacement|deflect\w*|break\w*|
                     r"(\w+\s+){0,2}(from|due to|caused by|because of|under)\s+(the\s+)?"
                     r"(pressure|flow|water|air|wind|fluid)",
                     r"pressure load", r"\bload\w* on the walls")
+#: PURPOSE-2: WORDS THAT ARE A PART'S NAME, ITS MATERIAL OR ITS MESH, NOT A QUESTION. Each also hits one side's list
+#: above ("pipe bend" holds "bend", "water pump" holds "water"), so beside a real word of the OTHER side it is no
+#: second purpose: "CFD mesh for water flowing through this pipe bend" is CFD, "stress analysis of the inlet
+#: manifold" is FEA (dev-areen, 1 Dec: the bend made a tie and the user who wrote "CFD" was asked which). Alone,
+#: such a word still reads as it always did ("a duct" is a flow).
+_PART_WORDS_FEA = _rx(
+    r"\b(the|this|that|a|an|each|every|one|pipe|tube|duct|elbow|hose|u|return|\d+\s?(°|deg\w*|degree))"
+    r"[- ]bends?\b",
+    r"\bwelded\b", r"\bshock (absorber|tube|wave)s?\b", r"\bcompressib\w*", r"\bcompression (fitting|ratio|stroke)",
+    r"\btorque converter", r"\bstiffen(er|ers|ed)\b", r"\b(full|part|partial) load\b",
+    r"\bbreak(er|ers|water|out|through)\b", r"\bfail[- ]?safe\b", r"\b(un)?structured (hex |hexa |tet |poly )?"
+    r"(mesh|grid)", r"\bplastic\b(?! ?(ity|deformation|strain|analysis|zone|hinge|collapse))",
+    r"\bmechanical (seal|pump|fan|room|ventilation|draft)s?\b")
+_PART_WORDS_FLOW = _rx(
+    r"\b(nozzle|duct|manifold|inlet|outlet|impeller)s?\b", r"\bwater (tank|pump|heater|jacket|bottle|meter)s?\b",
+    r"\bgas (turbine|spring|tank|cylinder|bottle|meter|strut)s?\b", r"\bwind (turbine|tower)s?\b",
+    r"\blift (bracket|arm|lug|gate|cylinder|truck|table)s?\b", r"\baero(space|plane|nautic\w*)\b",
+    r"\bventilated (disc|disk|brake|rotor)s?\b", r"\bfluid[- ](filled|power|line|coupling)s?\b",
+    r"\bwater\b", r"\bgas\b")
+#: The discipline named outright: with a fluid as the load beside it ("CFD, and the stress from the flow") the
+#: user asks for both, so the question is asked.
+_NAMES_CFD = _rx(r"\bcfd\b", r"\bopenfoam\b", r"\bfluent\b", r"star-?ccm", r"\bcfx\b",
+                 r"\bflow (analysis|simulation|study)\b")
+
+
+def _question_words(rx: re.Pattern, part_words: re.Pattern, text: str) -> list[str]:
+    """`rx`'s hits less those inside a part's name (_PART_WORDS_FEA / _PART_WORDS_FLOW)."""
+    names = [m.span() for m in part_words.finditer(text)]
+    return [m.group(0).strip().lower() for m in rx.finditer(text)
+            if not any(a <= m.start() < b for a, b in names)]
+
+
 #: Words that name BOTH physics as one question - a coupled problem.
 _COUPLED = _rx(r"fluid[- ]structure", r"\bfsi\b", r"\bflutter", r"aero[- ]?elastic", r"multiphysics",
                r"\bstorm\b")
@@ -187,8 +222,8 @@ MESH_AS_SAID = (MESH_SHELL, MESH_SOLID)
 #: Only words that ASK for elements or a mesh type count: "a thin plate part" or "a thin sheet metal bracket" describe
 #: the part and say nothing about how to mesh it.
 _SHELL_WORDS = _rx(
-    r"\bshells?\b(?![- ]and[- ]tube)(?! side)", r"\b2-?d\b(?! (drawing|sketch|plane|axisym|section|profile))",
-    r"\bmid-?surfaces?\b", r"\bmid-?planes?\b", r"\bplate[- ](model|elements?|mesh)\b", r"\bfemap shell",
+    r"\bshells?\b(?![- ]and[- ]tube)(?! side)", r"\bshelled\b", r"\b2-?d\b(?! (drawing|sketch|plane|axisym|section|profile))",
+    r"\bmid[- ]?surfaces?\b", r"\bmid[- ]?planes?\b", r"\bplate[- ](model|elements?|mesh)\b", r"\bfemap shell",
     r"\bcquad4?\b", r"\bctria3?\b", r"\bpshell\b", r"\bshell ?(181|63|281|93|208|209)\b", r"\bs4r?\b",
     # Abaqus's 3-node shell, said as an element ("S3 elements", "S3/S4R"), never alone (an S3 bucket)
     r"\bs3r?\b(?=\s*(elements?\b|/\s*s4|,\s*s4|\s+(and|or)\s+s4))",
@@ -196,16 +231,16 @@ _SHELL_WORDS = _rx(
     r"\b(mesh\w*|model\w*|ideali[sz]\w*|represent\w*|treat\w*)\b(\s+[\w-]+){0,3}?\s+(as|with|using|by|into)\s+"
     r"(\w+\s+)?plates\b",
     r"\bsheet[- ]metal shell", r"\bthin[- ]shell")
-#: Words for a solid model: tetrahedra or hexahedra through the volume.
+#: Words for a solid model: tetrahedra or hexahedra through the volume. CHAT-N2: the hexahedral element's words are the
+#: one shared set (contracts/element_words: "brick mesh" and "bricks" read as "hex mesh" does - an FEA solid model).
 _SOLID_WORDS = _rx(
     r"\bsolid\b(?! (mechanics|part\b))(?!works)", r"\bsolid (mesh|model|elements?)\b",
     r"\b3-?d (mesh|elements?|tets?|tetra\w*|hex\w*|bricks?|solid)\b", r"\btets?\b", r"\btetra(s|hedral?|hedra|hedrons?)?\b",
-    r"\bhex(a|es)?[- ](mesh|elements?|dominant)\b", r"\bhexes\b", r"\bhexahedr\w*", r"\bbrick elements?\b", r"\bc3d\d+\w*\b",
-    r"\bctetra\b", r"\bchexa\b", r"\bsolid ?18[57]\b")
+    HEX_WORDS, r"\bc3d\d+\w*\b", r"\bctetra\b", r"\bsolid ?18[57]\b")
 #: A word that takes the next one back ("no tets", "not a solid mesh"): the words are then left to
 #: the paraphrase reading, never read as the word they deny.
 _NEGATED = _rx(r"\b(no|not|without|never|don'?t|do not|instead of|rather than|avoid)\b(\s+\w+){0,3}?\s+"
-               r"(shells?|2-?d|mid-?surfaces?|plates?|solids?|3-?d|tets?|tetra\w*|hex\w*|bricks?)\b")
+               r"(shells?|2-?d|mid-?surfaces?|plates?|solids?|3-?d|tets?|tetra\w*|" + HEX_WORDS + r")\b")
 
 
 @dataclass(frozen=True)
@@ -221,19 +256,67 @@ class MeshAsReading:
     unsure: bool = False
 
 
+#: NOTE-spec7: A SHELL ASKED WITH SOME OF THE PART KEPT SOLID IS A SHELL. The house rule (22 Nov): a shell is
+#: asked, what can be shelled is shell and the thick regions (or the bodies the words name) stay solid in the same
+#: mesh. "Shell every panel, keep thick regions solid" named both kinds, so the table left it to the model, whose
+#: prompt answered "none" for both - and the customer got a 4.5 M-element solid with no word (9 Dec, satellite).
+#: A solid word is such a qualifier when its clause keeps something solid (keep, stay, remain, leave), says where
+#: (thick, the rest, except, what cannot be a shell), or binds it to a named body ("a hexa bottom plate", "CHEXA for
+#: the fittings") with no shell word in the same clause.
+RULE_SHELL_ASK = "NOTE-spec7"
+_CLAUSES = re.compile(r"[.;,:\n()]|\s-\s|\b(?:and|but|while|with|whereas|then)\b", re.I)
+_KEEP_SOLID = _rx(
+    r"\b(keep|keeps|kept|keeping|leave|leaves|left|leaving|stay|stays|stayed|staying|remain|remains|remaining|"
+    r"retain|retains|retained|retaining)\b",
+    r"\b(thick|thicker|thickest|chunky|bulky|massive|stocky)\b",
+    r"\b(the rest|everything else|all (the )?others?|all other|otherwise|elsewhere|anything else)\b",
+    r"\b(except|apart from|other than|excluding|save for)\b",
+    r"\b(can'?t|cannot|can not|could ?n[o']t|unable|impossible|not possible|too)\b")
+#: bodies or regions a solid word may be bound to (never the whole part: "solid mesh of the part" is the part)
+_BODY_NOUNS = _rx(
+    r"\b(plates?|base|baseplate|bottom|top|lid|blocks?|brackets?|bolts?|screws?|fasteners?|nuts?|washers?|inserts?|"
+    r"bosses|boss|lugs?|hubs?|shafts?|pins?|frames?|fittings?|flanges?|ribs?|cores?|castings?|mounts?|housings?|"
+    r"regions?|areas?|sections?|features?|corners?|joints?|welds?|beams?|struts?|posts?|columns?|rails?|spacers?|"
+    r"standoffs?|brackets?|interfaces?|clamps?)\b")
+#: "what cannot be a shell" says where a shell stops, it takes no shell back
+_CANNOT_BE_SHELL = re.compile(r"\b(can'?t|cannot|can not|could ?n[o']t|won'?t|will not)\s+(be\s+)?(made\s+)?(into\s+)?"
+                              r"(an?\s+)?(shell\w*|mid-?surface\w*|plates?)\b", re.I)
+
+
+def _kept_solid_clause(clause: str) -> bool:
+    """Whether a clause's solid words keep something solid inside a shell ask (NOTE-spec7), never the whole part."""
+    if _KEEP_SOLID.search(clause):
+        return True
+    return bool(_BODY_NOUNS.search(clause)) and not _SHELL_WORDS.search(clause)
+
+
+def solid_is_kept(text: str) -> bool:
+    """NOTE-spec7: every solid word in the words sits in a clause that keeps part of the model solid inside a shell
+    ask ("keep thick regions solid", "the bottom plate as hex", "solid where thick") - the words ask for a shell."""
+    said = " ".join(str(text or "").split())
+    clauses = [c for c in _CLAUSES.split(said) if c and c.strip()]
+    hit = [c for c in clauses if _SOLID_WORDS.search(c)]
+    return bool(hit) and all(_kept_solid_clause(c) for c in hit) \
+        and any(_SHELL_WORDS.search(c) and not _SOLID_WORDS.search(c) for c in clauses)
+
+
 def mesh_as_of(text: str) -> MeshAsReading:
-    """SHSTAGE-1: THE FIXED WORD TABLE. Shell words alone set Shell, solid words alone set Solid; both
-    kinds, or a word taken back ("no tets"), leave it to the paraphrase reading (`unsure`)."""
+    """SHSTAGE-1: THE FIXED WORD TABLE. Shell words alone set Shell, solid words alone set Solid; a shell asked with
+    some of the part kept solid is Shell (NOTE-spec7); both kinds otherwise, or a word taken back ("no tets"), leave
+    it to the paraphrase reading (`unsure`)."""
     said = " ".join(str(text or "").split())
     if not said:
         return MeshAsReading()
     shell, solid = _hits(_SHELL_WORDS, said), _hits(_SOLID_WORDS, said)
-    if _NEGATED.search(said):
+    if _NEGATED.search(_CANNOT_BE_SHELL.sub(" ", said)):
         return MeshAsReading(why="taken back: " + ", ".join(_hits(_NEGATED, said)), unsure=True)
     if shell and not solid:
         return MeshAsReading(value=MESH_SHELL, by="table", why="shell words: " + ", ".join(shell))
     if solid and not shell:
         return MeshAsReading(value=MESH_SOLID, by="table", why="solid words: " + ", ".join(solid))
+    if shell and solid and solid_is_kept(said):
+        return MeshAsReading(value=MESH_SHELL, by="table",
+                             why="a shell, with some kept solid: " + ", ".join(shell + solid))
     if shell and solid:
         return MeshAsReading(why="both: " + ", ".join(shell + solid), unsure=True)
     return MeshAsReading(why="no mesh-as words")
@@ -265,8 +348,11 @@ def read_purpose(text: str) -> PurposeReading:
     fea, flow = _hits(_FEA, said), _hits(_FLOW, said)
     if _COUPLED.search(said):
         return PurposeReading(ask=ASK_DOMAIN, why="coupled: " + ", ".join(_hits(_COUPLED, said)))
+    # PURPOSE-2: a part's name on one side is no purpose beside a real word of the other side
+    fea_q, flow_q = _question_words(_FEA, _PART_WORDS_FEA, said), _question_words(_FLOW, _PART_WORDS_FLOW, said)
     if _HEAT.search(said):
         cooling, solid = _hits(_COOLING, said), _hits(_SOLID_HEAT, said)
+        fea = fea_q if (cooling or flow) else fea         # "cooling the plastic enclosure" is cooling
         if cooling and fea and not solid:
             # cooling AND the part's strength ("strength and cooling"): two jobs - which one?
             return PurposeReading(ask=ASK_DOMAIN, why="cooling and mechanics: " + ", ".join(cooling + fea))
@@ -282,14 +368,35 @@ def read_purpose(text: str) -> PurposeReading:
             _hits(_HEAT, said) + cooling + solid + fea))
     if fea and flow:
         if _FLOW_AS_LOAD.search(said):
+            if _NAMES_CFD.search(said):     # "CFD, and the stress from the flow": both asked for
+                return PurposeReading(ask=ASK_DOMAIN, why="CFD named beside a fluid as the load: " + ", ".join(
+                    _hits(_NAMES_CFD, said) + fea))
             return PurposeReading(route=ROUTE_FEA, analysis=analysis_of(said) or "static",
                                   why="a fluid as the load: " + ", ".join(fea))
+        if fea_q and not flow_q:
+            return PurposeReading(route=ROUTE_FEA, analysis=analysis_of(said),
+                                  why="mechanics: " + ", ".join(fea_q) + " (part words: " + ", ".join(flow) + ")")
+        if flow_q and not fea_q:
+            return PurposeReading(route=ROUTE_FLOW, topology=_topology(said),
+                                  why="flow: " + ", ".join(flow_q) + " (part words: " + ", ".join(fea) + ")")
         return PurposeReading(ask=ASK_DOMAIN, why="both: " + ", ".join(fea + flow))
     if fea:
         return PurposeReading(route=ROUTE_FEA, analysis=analysis_of(said), why="mechanics: " + ", ".join(fea))
     if flow:
         return PurposeReading(route=ROUTE_FLOW, topology=_topology(said), why="flow: " + ", ".join(flow))
+    # RENDER FIRST (Areen, 10 Dec): the user never has to name the simulation. Words that build a structural model -
+    # what is shell and what is solid ("this solid, everything else a shell"), bolts as springs, supports, gravity -
+    # say FEA by themselves
+    model = _hits(_SHELL_WORDS, said) + _hits(_SOLID_WORDS, said) + _hits(_MODEL_WORDS, said)
+    if model:
+        return PurposeReading(route=ROUTE_FEA, analysis=analysis_of(said), why="the model's make-up: " + ", ".join(model))
     return PurposeReading(ask=ASK_DOMAIN, why="no cue")
+
+
+#: RENDER FIRST: words that build a structural model without naming FEA - its connections, supports and loads
+_MODEL_WORDS = _rx(r"\bcbush", r"\brbe[23]\b", r"\bspc\b", r"\bgrav\b", r"\bgravity\b", r"\b\d+(\.\d+)?\s?g\b",
+                   r"\bbolts? as\b", r"\bsprings?\b", r"\bclamp", r"\bfixed (at|on|here|there|support)", r"\bsupports?\b",
+                   r"\bconstrain", r"\bboundary conditions?\b")
 
 
 #: WORDS THAT NAME AN ANALYSIS OUTRIGHT - what a user writes to change the analysis once a stage has settled one
@@ -318,7 +425,7 @@ def named_analysis(text: str) -> PurposeReading:
     fea, flow = _hits(_NAMES_FEA, said), _hits(_NAMES_FLOW, said)
     if fea and not flow:
         return PurposeReading(route=ROUTE_FEA, analysis=analysis_of(said), why="names: " + ", ".join(fea))
-    if flow and (_FEA.search(said) or _FLOW_AS_LOAD.search(said)):
+    if flow and (_question_words(_FEA, _PART_WORDS_FEA, said) or _FLOW_AS_LOAD.search(said)):
         return PurposeReading(why="a flow beside the part's mechanics")
     if flow and not fea:
         return PurposeReading(route=ROUTE_FLOW, topology=_topology(said), why="names: " + ", ".join(flow))
@@ -341,6 +448,18 @@ def _user_texts(messages) -> list[str]:
             if isinstance(m, dict) and m.get("role") == "user" and str(m.get("content") or "").strip()]
 
 
+_ASKS = re.compile(r"^\s*(?:how|what|whats|what's|why|which|is|are|does|do|should|would|when|where|explain|"
+                   r"tell me)\b", re.I)
+
+
+def general_question(text: str) -> bool:
+    """CHAT-llm2: a question about meshing in general ("how does a tet mesh differ from a hex mesh?") - its element
+    words are what it asks about, never what the mesh is for: it never settles the route. (A request in question form,
+    "can you make a hex mesh of this?", still does.)"""
+    t = str(text or "")
+    return bool(_ASKS.search(t)) and read_purpose(t).why.startswith("the model's make-up")
+
+
 def _answer_to(messages, asked: str) -> str:
     """The user's reply to the purpose question the application asked: the first user message
     after it ("" while it is unanswered)."""
@@ -356,6 +475,63 @@ def _answer_to(messages, asked: str) -> str:
     return ""
 
 
+#: THE ANALYSIS OPUS READ IN THE USER'S WORDS when it opened the part check again (its reopen_part_check), kept on the
+#: user's own message under this key: the route is then what Opus understood, whatever words said it - no pattern
+#: reads that message again. Each value's route, flow kind and the plain line the naming gets (it reads words only).
+ANALYSIS_SET = "analysis_set"
+SET_ANALYSES = {
+    "fea": (ROUTE_FEA, "", "This is FEA: structural analysis."),
+    "external_cfd": (ROUTE_FLOW, "external", "This is CFD: external flow around it."),
+    "internal_cfd": (ROUTE_FLOW, "internal", "This is CFD: internal flow through it."),
+    "cfd": (ROUTE_FLOW, "", "This is CFD."),
+}
+
+
+def with_analysis(messages, analysis: str) -> list:
+    """The conversation with `analysis` (a SET_ANALYSES key) kept on the user's latest message; as it was for ""."""
+    out = list(messages or [])
+    if analysis not in SET_ANALYSES:
+        return out
+    at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], dict) and out[i].get("role") == "user"),
+              None)
+    if at is not None:
+        out[at] = {**out[at], ANALYSIS_SET: analysis}
+    return out
+
+
+def _set_reading(message: Mapping) -> PurposeReading | None:
+    got = SET_ANALYSES.get(str(message.get(ANALYSIS_SET) or ""))
+    if got is None:
+        return None
+    said = str(message.get("content") or "")
+    return PurposeReading(route=got[0], topology=got[1], analysis=analysis_of(said) if got[0] == ROUTE_FEA else "",
+                          why="Opus read it in the user's words")
+
+
+def _latest_word(messages) -> tuple[PurposeReading | None, str]:
+    """The latest message that settles the analysis by itself: (its reading, the plain line of an analysis Opus read,
+    "" for words that name one). (None, "") when none does."""
+    users = [m for m in messages or [] if isinstance(m, dict) and m.get("role") == "user"
+             and str(m.get("content") or "").strip()]
+    for i in range(len(users) - 1, -1, -1):
+        kept = _set_reading(users[i])
+        if kept is not None:
+            return kept, SET_ANALYSES[str(users[i][ANALYSIS_SET])][2]
+        if i == 0:
+            break                       # (the first answer is read with the rest, as it always was)
+        text = str(users[i].get("content") or "").strip()
+        named = named_analysis(text)
+        if named.settled:
+            full = read_purpose(text)
+            return (full if full.route == named.route else named), ""
+    return None, ""
+
+
+def set_analysis_line(messages) -> str:
+    """The plain line of the analysis Opus read, while it is the latest word on it; "" otherwise."""
+    return _latest_word(messages)[1]
+
+
 def reading_for(messages) -> PurposeReading:
     """THE CONVERSATION'S PURPOSE, as the application routes it. The answer to a purpose question
     the application asked speaks first (it answers exactly that) and keeps speaking: it is the
@@ -367,19 +543,18 @@ def reading_for(messages) -> PurposeReading:
     generic path (a flow, whose stage asks through-or-around) - never a second question."""
     texts = _user_texts(messages)
     # THE LATEST WORD ON THE ANALYSIS WINS: a message that names one outright ("actually it is CFD, air
-    # flowing through it") after the route was read sends the job down its path - the stage opens again
-    for text in reversed(texts[1:]):
-        named = named_analysis(text)
-        if named.settled:
-            full = read_purpose(text)
-            return full if full.route == named.route else named
+    # flowing through it") after the route was read sends the job down its path - the stage opens again. An analysis
+    # Opus read in the user's words (ANALYSIS_SET) counts the same, whatever the words
+    latest, _line = _latest_word(messages)
+    if latest is not None:
+        return latest
     asked = question_asked(messages)
     said = _answer_to(messages, asked) if asked else ""
     if said:
         answer = read_purpose(f"heat: {said}" if asked == ASK_THERMAL else said)
         if answer.settled:
             return answer
-    reading = read_purpose("\n".join(texts))
+    reading = read_purpose("\n".join(t for t in texts if not general_question(t)))
     if reading.settled or not asked:
         return reading
     return PurposeReading(route=ROUTE_FLOW, why=f"still unclear after the {asked} question: the generic path")
@@ -398,15 +573,21 @@ def choices_for(reply: str) -> list[dict]:
     `send` is what a click sends as the user's message; `soon` greys a "coming soon" choice
     (still clickable: it is meshed as for static stress, with a note)."""
     text = str(reply or "").strip()
-    for kind, question in QUESTIONS.items():
+    for question in QUESTIONS.values():
         if text == question or text.endswith("\n\n" + question):
-            return [{"label": label, "send": send, "soon": False} for label, send in _CHOICES[kind]]
+            # RENDER FIRST (Areen, 10 Dec): the one question at go is a plain sentence in the chat - no buttons; the
+            # user answers in their own words (the words before it were read the same way)
+            return []
     # the analysis question also closes a brief answer to an off-script message (agents/intake/flow):
     # the same step, with the same buttons
     if text == ANALYSIS_QUESTION or text.endswith("\n\n" + ANALYSIS_QUESTION):
         return [{"label": label + ("" if v1 else " (coming soon)"),
                  "send": label if v1 else f"{label} (coming soon)", "soon": not v1}
                 for _k, label, v1 in ANALYSES]
+    # the part check that did not finish: run it again, or go on without it (application/geometry_hold)
+    from meshpipeline.application.geometry_hold import CHECK_FAILED_CHOICES, CHECK_FAILED_LINE
+    if text == CHECK_FAILED_LINE:
+        return [{"label": label, "send": send, "soon": False} for label, send in CHECK_FAILED_CHOICES]
     # (no cell-count buttons: the count is the user's to state, never ours to ask - Areen, 14 Nov)
     # the questionnaire's own steps (the CFD conditions, through-or-around): agents/intake/flow
     from meshpipeline.agents.intake.flow import step_choices
@@ -415,7 +596,7 @@ def choices_for(reply: str) -> list[dict]:
 
 #: THE HOLD LINE an FEA part is checked under (after the drawing mark, which the intake never
 #: reads as declared and the console holds the chat box on).
-FEA_HOLD = "checking your part - confirm it on the right and press Proceed."
+FEA_HOLD = "checking your part. It goes on by itself once the check is done; anything I need from you, I'll ask here."
 #: Said with the hold for heat in a solid part, which version 1 does not mesh as its own kind yet.
 HEAT_IN_SOLID_NOTE = ("Heat moving through a solid part is coming soon. For now I'll mesh it as for "
                       "static stress: the same solid mesh, with every face named.")
@@ -432,17 +613,31 @@ def coming_soon_note(analysis: str) -> str:
     return COMING_SOON.format(label=ANALYSIS_LABELS.get(analysis, analysis))
 
 
-def fea_hold_text(reading: PurposeReading) -> str:
+#: THE HOLD LINE ON THE AI MESH ENGINEER'S FEA SOLID: only the state. The engineer talks next, so nothing "goes on by
+#: itself" and nothing "will show on the right" (live run 1, 15 Dec); a sentence the model wrote replaces it.
+FEA_SOLID_HOLD = "checking your part."
+
+
+def fea_hold_text(reading: PurposeReading, *, solid: bool = False) -> str:
     """What the chat says while an FEA part is checked, after the drawing mark: the hold line, and
-    a plain note when what the words ask for is not in V1 yet."""
+    a plain note when what the words ask for is not in V1 yet. `solid`: the engineer's FEA solid (the short line)."""
     note = HEAT_IN_SOLID_NOTE if reading.heat_in_solid else coming_soon_note(reading.analysis)
-    return FEA_HOLD + (f" {note}" if note else "")
+    return (FEA_SOLID_HOLD if solid else FEA_HOLD) + (f" {note}" if note else "")
+
+
+def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool:
+    """Whether the words make this the AI mesh engineer's FEA solid: the FEA route, and no shell asked for."""
+    if reading is None or reading.route != ROUTE_FEA:
+        return False
+    words = " ".join(str(m.get("content") or "") for m in messages or ()
+                     if isinstance(m, Mapping) and m.get("role") == "user")
+    return mesh_as_of(words).value not in (MESH_SHELL, MESH_MIXED)
 
 
 __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", "ASK_DOMAIN",
            "ASK_THERMAL", "COMING_SOON", "DOMAIN_QUESTION", "ELECTRONICS_NOTE", "FEA_HOLD",
            "HEAT_IN_SOLID_NOTE", "MESH_AS_SAID", "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading",
-           "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
+           "FEA_SOLID_HOLD", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
            "ROUTE_FLOW", "THERMAL_QUESTION", "V1_ANALYSES", "analysis_of", "choices_for",
            "coming_soon_note", "fea_hold_text", "mesh_as_answer", "mesh_as_of", "question_asked", "question_for", "read_purpose",
-           "reading_for"]
+           "reading_for", "set_analysis_line", "solid_fea", "with_analysis"]

@@ -82,12 +82,18 @@ class FailureCause(StrEnum):
     #: marker (which way the review stopped), validated (the executor validated the mesh first),
     #: reruns (how many times the review was already started again on the same mesh).
     REVIEW_INCOMPLETE = "review_incomplete"
+    #: UNIT-7: the delivered mesh is not the size of the part the user confirmed (an inch propeller, confirmed at
+    #: 443 mm, was meshed at 17 mm and passed). Facts: true_size {status, confirmed_mm, measured_mm, ratio,
+    #: factor, rule}, reason (one sentence naming both sizes).
+    TRUE_SIZE = "true_size"
 
 
 #: The causes another builder attempt cannot change. A contract mismatch is authored from the
 #: approval by deterministic code - the next attempt writes the same case - and a refused geometry
 #: is the same file next time. Retrying either only burns another run (job ac1daa3e burned two).
-_NOT_RETRYABLE = frozenset({FailureCause.CONTRACT_MISMATCH, FailureCause.GEOMETRY_REJECTED})
+_NOT_RETRYABLE = frozenset({FailureCause.CONTRACT_MISMATCH, FailureCause.GEOMETRY_REJECTED,
+                            # UNIT-7: the same plan on the same engine builds the same wrong size
+                            FailureCause.TRUE_SIZE})
 
 #: The rejection sources that are not declared gates: the engine seams the executor calls itself.
 #: Declared gates name their own cause (GateSpec.cause); these are named once, here.
@@ -96,6 +102,7 @@ SEAM_CAUSES: dict[str, FailureCause] = {
     "domain_extent": FailureCause.DOMAIN_EXTENT,
     "solvability":   FailureCause.NOT_SOLVABLE,
     "geometry":      FailureCause.GEOMETRY_REJECTED,
+    "true_size":     FailureCause.TRUE_SIZE,
 }
 
 #: Said when the retry policy skipped the remaining attempts, so the user knows the stop was a
@@ -181,6 +188,7 @@ _STOP_CLASS: dict[FailureCause, StopClass] = {
     FailureCause.DOMAIN_EXTENT: StopClass.CHECK_FAILED,
     FailureCause.NOT_SOLVABLE: StopClass.CHECK_FAILED,
     FailureCause.REGION_SPLIT: StopClass.CHECK_FAILED,
+    FailureCause.TRUE_SIZE: StopClass.CHECK_FAILED,
     FailureCause.RUN_INFRASTRUCTURE: StopClass.INFRASTRUCTURE,
     FailureCause.REVIEW_INCOMPLETE: StopClass.INFRASTRUCTURE,
 }
@@ -278,8 +286,19 @@ def clean_reason(reason: object) -> str:
     text = " ".join(str(reason or "").split())
     while text.startswith("[") and "]" in text:
         text = text.split("]", 1)[1].strip()
+    # WORD-tmp9: a mesher's own error said by what it means, and no tool's name (contracts/engine_text)
+    from meshpipeline.contracts.engine_text import plain_reason
+    text = plain_reason(text)
     # room for a refusal that says where the defect is and what to do about it
     return text[:600].rstrip(".")
+
+
+def engine_who(f: Mapping, engine: str, default: str = "", article: str = "") -> str:
+    """WORD-tmp9: the engine a sentence names, as the user reads it - never its key or its tool's name; `article`
+    ("the") where the sentence uses it as a noun."""
+    from meshpipeline.contracts.engine_text import engine_words
+    raw = str(f.get("engine") or engine or "").strip()
+    return engine_words(raw, article=article) if raw else default
 
 
 def _contract(f: Mapping) -> tuple[str, str]:
@@ -338,6 +357,8 @@ def not_run_kind(error: object) -> str:
         return "uncollected"
     if "never-heard:" in said:
         return "never_heard"
+    if "gone:" in said and "out of memory" in said:
+        return "out_of_memory"
     if "gone:" in said:
         return "gone"
     if any(k in said for k in ("QUOTA", "quota", "ZONE_RESOURCE_POOL_EXHAUSTED", "RESOURCE_AVAILABILITY",
@@ -466,8 +487,8 @@ _REVIEW_STOPPED = {
     "reviewer_exhausted": "the reviewer used up its time before it reached a verdict",
     "reviewer_crashed": ("the review step failed with an error on our side before it reached a "
                          "verdict - nothing about the mesh was found wrong"),
-    "reviewer_render_unavailable": ("the tool that draws the mesh for the reviewer was not "
-                                    "available"),
+    # a renderer that crashed, hung or would not start (sandbox/render_child)
+    "reviewer_render_unavailable": "the tool that draws the mesh for the review stopped working",
     # also every pre-loop refusal: a malformed plan, a missing measurement or view or target
     "reviewer_evidence_missing": "the review did not have everything it needs to judge the mesh",
 }
@@ -476,7 +497,7 @@ _REVIEW_STOPPED = {
 def review_stopped_reason(marker: object) -> str:
     """Why a review stopped without a verdict, in plain words, from the marker it ended with."""
     return _REVIEW_STOPPED.get(str(marker or "").strip(),
-                               "the AI service that reviews the mesh was not available")
+                               "Opus, which reviews the mesh, was not available")
 
 
 def _review(f: Mapping) -> tuple[str, str]:
@@ -590,6 +611,10 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                       "example 'standard' instead of 'max'.")
     if c is FailureCause.DOMAIN_EXTENT:
         return _domain(f)
+    if c is FailureCause.TRUE_SIZE:
+        # UNIT-7: both sizes, in one sentence (the executor's), and what to do
+        what = str(f.get("reason") or "The mesh came out a different size from your part.").strip()
+        return (what if what.endswith(".") else what + "."), f"To run it again, {_RUN_AGAIN}."
     if c is FailureCause.NOT_SOLVABLE:
         return ("A trial solve on the mesh did not converge, so a flow solver would not run on "
                 "it.", f"You can run it again: {_RUN_AGAIN}.")
@@ -599,12 +624,15 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                 f"You can run it again ({_RUN_AGAIN}); if it repeats, check that the solids in "
                 "the file actually touch where they should.")
     if c is FailureCause.ENGINE_CRASHED:
-        who = f" ({f.get('engine') or engine})" if (f.get("engine") or engine) else ""
+        who = f" ({engine_who(f, engine)})" if (f.get("engine") or engine) else ""
         return (f"The mesher{who} stopped before it finished writing the mesh, so there was no "
                 "complete mesh to check. This is usually on our side, not your geometry's.",
                 f"You can run it again: {_RUN_AGAIN}.")
     if c is FailureCause.NOT_BUILT:
-        who = str(f.get("engine") or engine or "The engine")
+        if isinstance(f.get("ask"), str) and f.get("ask"):
+            # RUN-18: a plan past the size built without asking - a question, not a fault (engines/fea_driver.ask_words)
+            return str(f["ask"]), "Running it again unchanged would stop the same way."
+        who = engine_who(f, engine, "the engine", article="the")
         reason = clean_reason(f.get("reason"))
         if f.get("setup") and reason:
             # the APPROVED SETUP is what the engine cannot build (a symmetry plane with no cut
@@ -622,7 +650,7 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                           "this chat - the file, the boundaries or the engine.")
         return what, f"You can run it again ({_RUN_AGAIN}), or tell me what to change first."
     if c is FailureCause.ENGINE_TIMED_OUT:
-        who = f" ({f.get('engine') or engine})" if (f.get("engine") or engine) else ""
+        who = f" ({engine_who(f, engine)})" if (f.get("engine") or engine) else ""
         trip = f.get("guard")
         if trip:
             # A GUARD CLOCK STOPPED IT (docs/RULES.md TIME-3; pipeline/executor._guard_failure): an
@@ -699,10 +727,22 @@ def _describe(cause: object, facts: Mapping | None = None, *,
                 return ("The mesher ran, but its result could not be brought back from the machine that ran it, "
                         "so there was no mesh to check. That is our failure, not your geometry's.",
                         f"You can run it again with nothing changed: {_RUN_AGAIN}.")
+            if kind == "out_of_memory":
+                # RUN-4: it RAN, and its machine ran out of memory part way - after the step up (RUN-3) found none
+                return ("The mesher was building your mesh when its machine ran out of memory part way through, so "
+                        "no mesh came back. Nothing about your part was found wrong: the mesh needed more memory than "
+                        "the machine had. That is our failure, not your geometry's.",
+                        f"You can run it again ({_RUN_AGAIN}); if it stops the same way, tell us.")
+            if kind == "gone":
+                # RUN-4: it RAN, then its machine stopped part way - never told as a run that was not started
+                return ("The mesher was building your mesh when its machine stopped part way through, so no mesh "
+                        "came back. Nothing about your part was found wrong. That is our failure, not your "
+                        "geometry's.",
+                        f"You can run it again with nothing changed: {_RUN_AGAIN}; if it stops the same way, tell "
+                        "us.")
             why = {"permission": " (it was refused permission)",
                    "capacity": " (no machine of that size was free, or our quota for them was used up)",
                    "never_heard": " (it was started but never began: it did not boot, or could not load the mesher)",
-                   "gone": " (the machine stopped answering part way through)",
                    }.get(kind, "")
             return (f"No mesh was built: {where} could not be started on our side{why}, so the mesher never ran. "
                     "Nothing about your part was found wrong. That is our failure, not your geometry's.",
@@ -756,5 +796,5 @@ def _describe(cause: object, facts: Mapping | None = None, *,
 
 
 __all__ = ["not_run_kind", "RETRY_SKIPPED_NOTE", "SEAM_CAUSES", "STOP_CLASS_WORDS", "FailureCause", "StopClass",
-           "as_cause", "clean_reason", "describe", "rebuild_over_limit", "retry_can_help",
+           "as_cause", "clean_reason", "describe", "engine_who", "rebuild_over_limit", "retry_can_help",
            "review_stopped_reason", "stop_class_of"]

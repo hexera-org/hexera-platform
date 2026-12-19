@@ -127,6 +127,137 @@ def edge_census(mesh: ShellMesh) -> dict:
             "junction": junction, "normals_disagree": clash, "free_edges": free}
 
 
+#: SHMESH-146: NO HOLE OF THE MID-SURFACE IS LOST. Each free loop of the mid-surface (a hole's rim, an outer edge) must
+#: have the mesh's free edges along it: a point of the rim is found when a free element edge passes within RIM_TOL_EDGE
+#: of the median element edge (and RIM_TOL_SPAN of the rim's own span, so a small hole is not found on the plate's
+#: edge beside it); a rim with under RIM_FOUND of its points found is lost - the hole was meshed over
+RIM_TOL_EDGE = 0.5
+RIM_TOL_SPAN = 0.25
+RIM_FOUND = 0.5
+#: SHMESH-161: a free loop smaller across than this share of the mesh's typical edge is a pinhole no mesh at that size
+#: can keep open (three faces meeting a quarter millimetre apart at a corner, la_air_sk): not checked as a rim
+RIM_PINHOLE = 0.1
+
+
+def _seg_dist(P: np.ndarray, A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """(len(P),) the distance from each point to the nearest of the segments A[i]-B[i]."""
+    d = B - A
+    L2 = np.maximum(np.einsum("ij,ij->i", d, d), 1e-300)
+    t = np.clip(np.einsum("pij,ij->pi", P[:, None, :] - A[None], d) / L2, 0.0, 1.0)
+    near = A[None] + t[..., None] * d[None]
+    return np.linalg.norm(P[:, None, :] - near, axis=2).min(axis=1)
+
+
+#: SHMESH-168: NO HOLE CHANGES ITS SHAPE OR SIZE. A rim found (SHMESH-146) may still be off its CAD line - a ring cut
+#: by an edge left a hole 6 mm across 8 mm off and others dented, and passed. The mesh's free edges along a rim are
+#: the ones whose two nodes lie on it (within RIM_TRUE_SPAN of the rim's span); every point of the rim must lie within
+#: that much plus RIM_TRUE_CHORD of the edge's length of one of them (a chord's own sag). A rim with over RIM_TRUE_MISS
+#: of its points further off - a stretch with no edge along it: meshed over, a slit, a node pulled off it - is a wrong
+#: part, as a lost one is
+RIM_TRUE = True
+RIM_TRUE_SPAN = 0.03
+RIM_TRUE_MISS = 0.02
+#: (a chord between two nodes on the rim covers the rim beside it within this share of its length: a coarse hole - a
+#: polygon of few sides, every node on its line - is no wrong part here; its count is the hole rule's)
+RIM_TRUE_CHORD = 0.3
+
+
+def _seg_near(P: np.ndarray, A: np.ndarray, B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(distance from each point to the nearest of the segments A[i]-B[i], that segment's length)."""
+    d = B - A
+    L2 = np.maximum(np.einsum("ij,ij->i", d, d), 1e-300)
+    t = np.clip(np.einsum("pij,ij->pi", P[:, None, :] - A[None], d) / L2, 0.0, 1.0)
+    near = A[None] + t[..., None] * d[None]
+    dist = np.linalg.norm(P[:, None, :] - near, axis=2)
+    k = dist.argmin(axis=1)
+    return dist[np.arange(len(P)), k], np.sqrt(L2[k])
+
+
+def _near_chunks(P: np.ndarray, A: np.ndarray, B: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    dist, seg = np.empty(len(P)), np.empty(len(P))
+    step = max(1, 2_000_000 // max(len(A), 1))
+    for s in range(0, len(P), step):
+        dist[s:s + step], seg[s:s + step] = _seg_near(P[s:s + step], A, B)
+    return dist, seg
+
+
+def rims_off(mesh: ShellMesh, rims: list[list[np.ndarray]], skip: set[int] | frozenset = frozenset()
+             ) -> list[tuple[int, float]]:
+    """SHMESH-168: the rims (each a list of (m, 3) point runs, mm, one per CAD curve, dense along it; `skip`: indices
+    already lost or pinholes) the mesh keeps open but not on their CAD line and size. Returns [(index, the share of
+    the rim off)]."""
+    if not rims or not RIM_TRUE:
+        return []
+    users = edge_users(mesh)
+    free = np.array([k for k, u in users.items() if len(u) == 1], dtype=np.int64).reshape(-1, 2)
+    if not len(free):
+        return []
+    A, B = mesh.xyz[free[:, 0]], mesh.xyz[free[:, 1]]
+    lo_e, hi_e = np.minimum(A, B), np.maximum(A, B)
+    out: list[tuple[int, float]] = []
+    for i, runs in enumerate(rims):
+        runs = [np.asarray(r, dtype=float).reshape(-1, 3) for r in runs if len(r)]
+        if i in skip or not runs:
+            continue
+        P = np.vstack(runs)
+        span = float(np.linalg.norm(P.max(axis=0) - P.min(axis=0)))
+        if span <= 0:
+            continue
+        tol = RIM_TRUE_SPAN * span
+        near = np.flatnonzero(((lo_e <= P.max(axis=0) + tol) & (hi_e >= P.min(axis=0) - tol)).all(axis=1))
+        on = np.zeros(0, dtype=np.int64)
+        if len(near):
+            # (the rim's own line: its runs as segments)
+            SA_ = np.vstack([r[:-1] for r in runs if len(r) > 1])
+            SB_ = np.vstack([r[1:] for r in runs if len(r) > 1])
+            da, _l = _near_chunks(A[near], SA_, SB_)
+            db, _l = _near_chunks(B[near], SA_, SB_)
+            on = near[(da <= tol) & (db <= tol)]
+        if not len(on):
+            out.append((i, 1.0))
+            continue
+        dist, seg = _near_chunks(P, A[on], B[on])
+        miss = float((dist > tol + RIM_TRUE_CHORD * seg).mean())
+        if miss > RIM_TRUE_MISS:
+            out.append((i, round(miss, 3)))
+    return out
+
+
+def rims_lost(mesh: ShellMesh, rims: list[np.ndarray], pinholes: list[int] | None = None) -> list[int]:
+    """SHMESH-146: the rims (each an (n, 3) array of points along one free loop of the mid-surface, mm) the mesh has
+    no free edges along - holes meshed over. Returns their indices."""
+    if not rims:
+        return []
+    users = edge_users(mesh)
+    if not users:
+        return list(range(len(rims)))
+    keys = np.array(list(users.keys()), dtype=np.int64)
+    lens = np.linalg.norm(mesh.xyz[keys[:, 0]] - mesh.xyz[keys[:, 1]], axis=1)
+    h = float(np.median(lens))
+    free = np.array([k for k, u in users.items() if len(u) == 1], dtype=np.int64).reshape(-1, 2)
+    A, B = mesh.xyz[free[:, 0]], mesh.xyz[free[:, 1]]
+    lo_e, hi_e = np.minimum(A, B), np.maximum(A, B)
+    lost: list[int] = []
+    for i, P in enumerate(rims):
+        P = np.asarray(P, dtype=float).reshape(-1, 3)
+        if not len(P):
+            continue
+        span = float(np.linalg.norm(P.max(axis=0) - P.min(axis=0)))
+        if span < RIM_PINHOLE * h:
+            if pinholes is not None:
+                pinholes.append(i)
+            continue
+        tol = max(min(RIM_TOL_EDGE * h, RIM_TOL_SPAN * span if span > 0 else RIM_TOL_EDGE * h), 1e-9)
+        near = np.flatnonzero(((lo_e <= P.max(axis=0) + tol) & (hi_e >= P.min(axis=0) - tol)).all(axis=1))
+        if not len(near):
+            lost.append(i)
+            continue
+        found = float((_seg_dist(P, A[near], B[near]) <= tol).mean())
+        if found < RIM_FOUND:
+            lost.append(i)
+    return lost
+
+
 #: SHMESH-12: an element edge shorter than the floor (FLOOR_WALLS times the wall: below what a shell carries) and
 #: either shorter than SHORT_SHARE of the longest edge of every element on it, or than SHORT_SHARE of the floor
 #: itself, is a CAD sliver (a 0.002 mm edge where two kayak panels nearly meet; a 0.2 mm step meshed among 1.5 mm
@@ -225,13 +356,15 @@ def _folded_pairs(xyz: np.ndarray, trias: np.ndarray, t_face: list[int], limit: 
 
 
 def collapse_short(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: list[int], t_face: list[int],
-                   limit: np.ndarray) -> tuple[np.ndarray, np.ndarray, list[int], list[int], int]:
+                   limit: np.ndarray, hold: frozenset[int] = frozenset()
+                   ) -> tuple[np.ndarray, np.ndarray, list[int], list[int], int]:
     """SHMESH-12 (_collapse_short), with SHMESH-80b: the twins a merge writes are dropped where the surface stays as
-    clean (no more free edges, no more edges held by three or more), and the merge undone only elsewhere."""
+    clean (no more free edges, no more edges held by three or more), and the merge undone only elsewhere. An edge
+    with an end in `hold` is never merged (SHMESH-119: a round hole's rim keeps its count)."""
     if TWIN_GUARD and TWIN_DROP:
         from meshpipeline.engines.shell_quality import drop_twins
 
-        got = _collapse_short(xyz, quads, trias, q_face, t_face, limit, guard=False)
+        got = _collapse_short(xyz, quads, trias, q_face, t_face, limit, guard=False, hold=hold)
         q2, t2, fq, ft, merged = got
         if merged:
             q3, t3, fq3, ft3, gone = drop_twins(q2, t2, fq, ft)
@@ -241,11 +374,12 @@ def collapse_short(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face
             free1, over1 = _edge_load(q3, t3)
             if free1 <= free0 and over1 <= over0:
                 return q3, t3, fq3, ft3, merged
-    return _collapse_short(xyz, quads, trias, q_face, t_face, limit, guard=TWIN_GUARD)
+    return _collapse_short(xyz, quads, trias, q_face, t_face, limit, guard=TWIN_GUARD, hold=hold)
 
 
 def _collapse_short(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: list[int], t_face: list[int],
-                    limit: np.ndarray, *, guard: bool = True) -> tuple[np.ndarray, np.ndarray, list[int], list[int], int]:
+                    limit: np.ndarray, *, guard: bool = True, hold: frozenset[int] = frozenset()
+                    ) -> tuple[np.ndarray, np.ndarray, list[int], list[int], int]:
     """SHMESH-12: merge the two ends of every element edge shorter than `limit[face]` (the smaller of its elements'
     faces' floors) and either than SHORT_SHARE of the longest edge of each element on it or than SHORT_SHARE of
     that floor. A cluster of merged nodes keeps the one most faces meet at (a junction or a corner holds its
@@ -275,6 +409,8 @@ def _collapse_short(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_fac
         short = sorted(set(short) | {(d, a, b) for d, a, b, _i, _j in pairs})
         for _d, a, b, i, j in pairs:
             folded[len(quads) + i] = folded[len(quads) + j] = (a, b)
+    if hold:
+        short = [(d_, a, b) for d_, a, b in short if a not in hold and b not in hold]
     if not short:
         return quads, trias, list(q_face), list(t_face), 0
     parent = list(range(n))

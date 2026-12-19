@@ -77,10 +77,12 @@ def test_the_newest_note_that_states_a_count_gives_the_row(monkeypatch):
     assert [r["size"] for r in view["rows"]] == ["at most 500,000 elements"]
 
 
-def test_with_the_fea_ai_step_off_no_count_row_is_shown_where_the_run_would_not_apply_it(monkeypatch):
+def test_with_the_fea_ai_step_off_the_count_row_is_still_shown_the_run_reads_it_in_code(monkeypatch):
+    # NOTE-xx: the run plans the count it reads in code from the same words (engines/fea_driver.typed_count), so the
+    # row shows with the AI step off too - before, it was hidden because only the AI step applied a count
     monkeypatch.setattr(fea_ai, "FEA_AI", False)
     notes = _notes("keep it under 1.5 million elements")
-    assert _view(notes, flow=False)["rows"] == []
+    assert len(_view(notes, flow=False)["rows"]) == 1
     assert len(_view(notes, flow=True)["rows"]) == 1            # the flow reader applies it on every flow mesh
 
 
@@ -134,7 +136,9 @@ def test_the_reply_is_the_models_when_the_guard_takes_it_and_the_plain_line_when
             return reply
         monkeypatch.setattr(PR, "_ask", model)
         return asyncio.run(PR.written(note, view, note_id=nid))
-    good = run("Sounds good, I'll keep it under 1.5 million elements.")
+    good = run("Will do, I'll keep it under 1.5 million elements.")
     assert good["source"] == PR.SOURCE_MODEL and good["text"].endswith("under 1.5 million elements.")
     bad = run("I couldn't find a mesh setting in that.")
     assert bad["source"] == PR.SOURCE_FALLBACK and bad["text"] == "I'll keep it under 1.5 million elements."
+    # CHAT-new2: filler in front of a true line is refused too
+    assert run("Sounds good, I'll keep it under 1.5 million elements.")["source"] == PR.SOURCE_FALLBACK

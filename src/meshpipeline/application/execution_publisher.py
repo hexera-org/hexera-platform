@@ -107,10 +107,10 @@ class OwnershipCheckedPublisher:
     # gated counterpart here.
 
     @_healing
-    async def acheck(self, statement: str, *, ok: bool) -> None:
+    async def acheck(self, statement: str, *, ok: bool, detail: str = "") -> None:
         _own = await self._authorized("check")
         with self._fenced(_own):
-            self._inner.check(statement, ok=ok)
+            self._inner.check(statement, ok=ok, detail=detail)
 
     @_healing
     async def aaction(self, actions: list[str]) -> None:
@@ -125,10 +125,13 @@ class OwnershipCheckedPublisher:
             self._inner.search(query)
 
     @_healing
-    async def ascreenshot(self, image_b64: str, op_id: str = "") -> None:
+    async def ascreenshot(self, image_b64: str, op_id: str = "", caption: str = "", look: str = "") -> None:
         _own = await self._authorized("screenshot")
         with self._fenced(_own):
-            self._inner.screenshot(image_b64, op_id=op_id)
+            if look:
+                self._inner.screenshot(image_b64, op_id=op_id, caption=caption, look=look)
+            else:
+                self._inner.screenshot(image_b64, op_id=op_id, caption=caption)
 
     @_healing
     async def afile(self, display_path: str, byte_count: int,
@@ -176,10 +179,10 @@ class OwnershipCheckedPublisher:
             self._inner.meshing(engine, budget_s, history, op_id=op_id)
 
     @_healing
-    async def ameshed(self, cells: int | None = None, op_id: str = "") -> None:
+    async def ameshed(self, cells: int | None = None, op_id: str = "", unit: str = "") -> None:
         _own = await self._authorized("meshed")
         with self._fenced(_own):
-            self._inner.meshed(cells, op_id=op_id)
+            self._inner.meshed(cells, op_id=op_id, unit=unit)
 
     @_healing
     async def aplan(self, cells: int | None = None, layers: int | None = None,
@@ -193,12 +196,6 @@ class OwnershipCheckedPublisher:
         _own = await self._authorized("mesh_stage")
         with self._fenced(_own):
             self._inner.mesh_stage(key, label, op_id=op_id)
-
-    @_healing
-    async def amesh_partial(self, phase: str, object_key: str, op_id: str = "") -> None:
-        _own = await self._authorized("mesh_partial")
-        with self._fenced(_own):
-            self._inner.mesh_partial(phase, object_key, op_id=op_id)
 
     @_healing
     async def arepair_progress(self, progress: dict, op_id: str = "") -> None:
@@ -220,10 +217,10 @@ class OwnershipCheckedPublisher:
             self._inner.receipt(title, rows, op_id=op_id)
 
     @_healing
-    async def averdict(self, verdict: str, summary: str = "") -> None:
+    async def averdict(self, verdict: str, summary: str = "", rebuild: bool = False) -> None:
         _own = await self._authorized("verdict")
         with self._fenced(_own):
-            self._inner.verdict(verdict, summary)
+            self._inner.verdict(verdict, summary, rebuild=rebuild)
 
     @_healing
     async def aclosing(self, text: str, event_id: str = "") -> None:

@@ -10,6 +10,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from meshpipeline.contracts import quality_limits as _QL
 from meshpipeline.render.face_quality import (
     ASPECT_RATIO_LIMIT,
     INTERNAL_SKEW_LIMIT,
@@ -17,15 +18,16 @@ from meshpipeline.render.face_quality import (
     UnreadableMesh,
     _Mesh,
     _Patch,
+    _unit_mm,
     quality_fields_of,
 )
 
 logger = logging.getLogger(__name__)
 
-#: THE BAR THE HEATMAP PAINTS RED for an engine with no non-orthogonality gate of its own. It is
-#: the OpenFOAM family's solver-tolerance bar (engines/openfoam_criteria MAX_NON_ORTHO), the
-#: number a finite-volume solver cares about; restated here so render/ imports no engine.
-NON_ORTHO_LIMIT = 65.0
+#: THE BAR THE HEATMAP PAINTS RED for an engine with no non-orthogonality gate of its own: the
+#: verdict's own (VER-new2, contracts/quality_limits - render/ imports no engine), as the OpenFOAM
+#: family's advisory row (engines/openfoam_criteria MAX_NON_ORTHO) reads it too.
+NON_ORTHO_LIMIT = _QL.NON_ORTHO_LIMIT
 
 # The local faces of each cell kind, by corner count, in the corner order VTK and gmsh share
 # (tetrahedron, pyramid with its base first, wedge with its two triangles first, hexahedron).
@@ -198,7 +200,7 @@ def attach_volume_quality(resp: dict, points, cells: Sequence[np.ndarray],
         names = [p.get("name") for p in (resp.get("patches") or []) if isinstance(p, dict)]
         mesh = mesh_from_volume(points, cells, boundary)
         fields = quality_fields_of(mesh, non_ortho_limit=non_ortho_limit, skew_limit=skew_limit,
-                                   aspect_limit=aspect_limit, patch_names=names)
+                                   aspect_limit=aspect_limit, patch_names=names, unit_mm=_unit_mm(resp))
         if fields:
             resp["quality_fields"] = fields
     except UnreadableMesh as exc:

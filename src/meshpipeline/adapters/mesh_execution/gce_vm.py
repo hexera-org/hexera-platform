@@ -28,10 +28,23 @@ RULE = "RUN-4"
 #: Every VM this route starts carries this label, so an operator finds them all.
 LABEL = "mesh-bigjob"
 
-#: How long past the run's own timeout the mesh container may run on the VM before the VM stops it (the
-#: pull, the upload of the input and the hand-back of the result fit in it); under LIFETIME_MARGIN_S, so the
-#: VM ends itself well before Compute Engine's lifetime limit would.
+#: How long past its wall the mesh container may run on the VM before the VM stops it (the pull, the upload of
+#: the input and the hand-back of the result fit in it); under LIFETIME_MARGIN_S, so the VM ends itself well
+#: before Compute Engine's lifetime limit would.
 CONTAINER_MARGIN_S = 1800
+#: THE VM STOPS A MESH ONLY AT THE MACHINE'S WALL (RUN-4, contracts/native_time.VM_WALL_S: a VM has no wall, this
+#: is the backstop for a mesher that never ends), never at the run's own timeout. The run's timeout is the
+#: mesher's to read (TIMEOUT): a mesher with a share of the run's clock (TIME-tmp1) plans to it and hands over on
+#: it, and the hex core runs its routes to their end while they progress (INT-tmp48). The VM used to stop the
+#: container at the run's timeout + CONTAINER_MARGIN_S: a true-size propeller's hex core, still working in its
+#: second wrap 55 minutes in, was killed with no result (dev-areen job 4ee9e54f, 10 Dec: the timing fits a 27-minute
+#: share), and the job ended on "the service failed to take the job".
+RULE_WALL = "RUN-4"
+#: How the container ended, when it wrote no result of its own: said in its place (`vm_ended`), so the worker
+#: reads it at once - not after WAIT_STALL_S of silence - and says it as what it was.
+END_OUT_OF_MEMORY = "out_of_memory"
+END_DEADLINE = "deadline"
+END_EXIT = "exit"
 #: How many times the VM asks to delete itself, and the pause between asks, before it powers off instead.
 SELF_DELETE_TRIES = 3
 
@@ -50,7 +63,7 @@ HOLD_LIFETIME_S = 6 * 3600
 HOLD_POLL_S = 15
 
 #: What the VM runs at boot: the job's own container, run by run. Each run is ONE metadata value
-#: (`mesh-run`: id|input|output|engine|timeout|contract|snapshots|ranks|image, read in one request so a run
+#: (`mesh-run`: id|input|output|engine|timeout|contract|-|ranks|image, read in one request so a run
 #: handed over meanwhile is never read half old, half new), with its workspace on disk, held to the run's
 #: timeout plus CONTAINER_MARGIN_S. A VM held for its job (`hold-lease`: its hold's URL) then waits for the
 #: job's next run and takes it, for as long as the hold is renewed; one with no holder ends after its one run,
@@ -64,6 +77,7 @@ STARTUP_SCRIPT = r"""#!/bin/bash
 set -u
 MD=http://metadata.google.internal/computeMetadata/v1
 get() { curl -sf -H Metadata-Flavor:Google "$MD/$1"; }
+token() { get instance/service-accounts/default/token | sed -E 's/.*"access_token":"([^"]+)".*/\1/'; }
 say() { echo "[mesh-vm] $*"; logger -t mesh-vm "$*" 2>/dev/null || true; }
 end_vm() {
   trap - EXIT
@@ -88,9 +102,26 @@ mkdir -p /mnt/stateful_partition/work /mnt/stateful_partition/dockercfg
 chmod 1777 /mnt/stateful_partition/work
 export HOME=/mnt/stateful_partition/dockercfg
 PULLED=""
+# the run's own result, when its container wrote none (killed at the wall, out of memory, crashed): said in its
+# place - never over one the mesher wrote (ifGenerationMatch=0: a result already there is kept, HTTP 412)
+report_end() {
+  B=${OUT#gs://}; BUCKET=${B%%/*}; KEY=${B#*/}; RES="${KEY%/*}/result.json"
+  BODY="{\"rc\": -3, \"timed_out\": false, \"vm_ended\": {\"why\": \"$1\", \"exit_code\": \"$2\", \"rule\": \"__RULE__\"}, \"log_tail\": \"[CLOUD_RUN_FAILED] $ENG: the mesh VM's container ended without a result ($1, exit code $2)\"}"
+  CODE=$(curl -s -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $(token)" \
+    -H 'Content-Type: application/json' --data-binary "$BODY" \
+    "https://storage.googleapis.com/upload/storage/v1/b/$BUCKET/o?uploadType=media&ifGenerationMatch=0&name=${RES//\//%2F}")
+  case "$CODE" in
+    2*) say "run $ID: its container ended without a result ($1, exit code $2) - said in its place" ;;
+    412) ;;
+    *) say "run $ID: its end ($1, exit code $2) could not be written (HTTP $CODE)" ;;
+  esac
+}
+ooms() { dmesg 2>/dev/null | grep -ci 'out of memory' || true; }
 run_one() {
-  IFS='|' read -r ID IN OUT ENG T CON SNAP RANKS IMG <<< "$1"
+  IFS='|' read -r ID IN OUT ENG T CON _OLD RANKS IMG WALL <<< "$1"
   case "$T" in ''|*[!0-9]*) T=0 ;; esac
+  # the VM's stop is the machine's wall (a run value from before RUN-4's wall field: its timeout, as it was)
+  case "$WALL" in ''|*[!0-9]*) WALL=$T ;; esac
   if [ "$IMG" != "$PULLED" ]; then
     REG=$(echo "$IMG" | cut -d/ -f1)
     docker-credential-gcr configure-docker --registries="$REG" >/dev/null 2>&1 || true
@@ -98,26 +129,42 @@ run_one() {
     PULLED=$IMG
   fi
   find /mnt/stateful_partition/work -mindepth 1 -delete 2>/dev/null || true
-  END=$(( $(date +%s) + T + __MARGIN__ ))
+  END=$(( $(date +%s) + WALL + __MARGIN__ ))
+  OOM0=$(ooms)
+  WHY=""
+  docker rm -f mesh >/dev/null 2>&1 || true
   say "run $ID: meshing"
 # --cpus: every core of the VM, stated as the container's CPU QUOTA. The mesher sizes its parallel
 # work by that quota (engines/determinism.snappy_ranks); without one it fell back to MESH_THREADS (8)
 # and snappyHexMesh ran 8 ranks on a 16-, 32- or 64-core VM. Same machine type, same count.
-docker run -d --rm --name mesh --cpus "$(nproc)" \
+# not --rm: how the container ended (out of memory, its exit code) is read once it has, then it is removed
+docker run -d --name mesh --cpus "$(nproc)" \
     -e INPUT_URI="$IN" -e OUTPUT_URI="$OUT" -e ENGINE="$ENG" -e TIMEOUT="$T" \
-    -e HEXERA_MESH_CONTRACT="$CON" -e MESH_PROGRESSIVE_SNAPSHOT_ENABLED="$SNAP" \
+    -e HEXERA_MESH_CONTRACT="$CON" \
     -e MESH_SNAPPY_RANKS="$RANKS" \
     -e TMPDIR=/work -v /mnt/stateful_partition/work:/work \
     "$IMG" python -m meshpipeline.runtime.mesh_runner || say "the mesh container did not start"
-  while docker inspect mesh >/dev/null 2>&1; do
+  while [ "$(docker inspect -f '{{.State.Running}}' mesh 2>/dev/null)" = "true" ]; do
     if [ "$(date +%s)" -ge "$END" ]; then
-      say "past its deadline (the run's timeout + __MARGIN__ s): stopping the mesh"
+      say "past the machine's wall (+ __MARGIN__ s): stopping the mesh"
       docker stop -t 60 mesh || docker kill mesh || true
+      WHY=__DEADLINE__
       break
     fi
     sleep 30
   done
-  say "the mesh container has exited"
+  read -r KILLED CODE <<< "$(docker inspect -f '{{.State.OOMKilled}} {{.State.ExitCode}}' mesh 2>/dev/null)"
+  case "$CODE" in ''|*[!0-9-]*) CODE=unknown ;; esac
+  if [ -z "$WHY" ]; then
+    if [ "$KILLED" = "true" ] || { [ "$CODE" = "137" ] && [ "$(ooms)" -gt "$OOM0" ]; }; then
+      WHY=__OOM__
+    else
+      WHY=__EXIT__
+    fi
+  fi
+  docker rm -f mesh >/dev/null 2>&1 || true
+  say "the mesh container has exited ($WHY, exit code $CODE)"
+  report_end "$WHY" "$CODE"
 }
 LEASE=$(get instance/attributes/hold-lease || true)
 HELD_AT=$(date +%s)
@@ -146,7 +193,8 @@ while true; do
   sleep __POLL__
 done
 """.replace("__TRIES__", str(SELF_DELETE_TRIES)).replace("__MARGIN__", str(CONTAINER_MARGIN_S)).replace(
-    "__POLL__", str(HOLD_POLL_S)).replace("__STALE__", str(HOLD_STALE_S))
+    "__POLL__", str(HOLD_POLL_S)).replace("__STALE__", str(HOLD_STALE_S)).replace("__RULE__", RULE_WALL).replace(
+    "__DEADLINE__", END_DEADLINE).replace("__OOM__", END_OUT_OF_MEMORY).replace("__EXIT__", END_EXIT)
 
 
 @dataclass(frozen=True)
@@ -185,13 +233,23 @@ def job_label(holder: str) -> str:
     return re.sub(r"[^a-z0-9_-]", "-", str(holder).lower())[:63]
 
 
-def run_value(*, input_uri: str, output_uri: str, engine: str, timeout: int, contract: str, snapshots: bool,
+def machine_wall_s(timeout: int) -> int:
+    """Where the VM stops a mesh (RULE_WALL): the machine's wall (contracts/native_time.VM_WALL_S), or the run's
+    timeout when that is longer - never sooner."""
+    from meshpipeline.contracts.native_time import VM_WALL_S
+    return max(int(timeout), int(VM_WALL_S))
+
+
+def run_value(*, input_uri: str, output_uri: str, engine: str, timeout: int, contract: str,
               ranks: str, image: str) -> str:
     """The `mesh-run` metadata value the VM reads a run from (STARTUP_SCRIPT), one request for all of it. Its
-    id is the run's output: the same run handed over twice is run once."""
+    id is the run's output: the same run handed over twice is run once. The last field is where the VM stops the
+    mesh (machine_wall_s), apart from the timeout the mesher reads."""
     rid = run_id(output_uri)
+    # the seventh field's place is kept ("false"): a VM an older worker booted, held for its job up to
+    # HOLD_LIFETIME_S, still reads the fields after it in the same places
     return "|".join([rid, input_uri, output_uri, engine, str(int(timeout)), contract,
-                     "true" if snapshots else "false", ranks, image])
+                     "false", ranks, image, str(machine_wall_s(timeout))])
 
 
 def _job_container() -> tuple[str, str]:
@@ -220,25 +278,7 @@ def run_metadata(*, image: str, input_uri: str, output_uri: str, engine: str, ti
     """The metadata of one run, as the VM reads it (`mesh-run`) and as an operator and the sweep read it."""
     from meshpipeline.contracts.mesh_execution import MESH_EXCHANGE_VERSION
 
-    # THE SAME SWITCH THE CLOUD RUN ROUTE PASSES, for the same reason: the VM runs the job's own
-    # container, which carries no env of its own, so a setting the mesher reads reaches it only
-    # from here. The two routes must agree, or a mesh would publish frames on one path and not the
-    # other depending on how big it was - which reads as a bug in the feature rather than in us.
-    #
-    # So it is read from the SETTING THAT OWNS IT (settings/mesh_snapshot), not from the sibling
-    # adapter that happens to dispatch the other route: agreement between the two routes is the
-    # invariant, and an underscore import across siblings makes it brittle rather than enforcing
-    # it. Guarded and lazy, because a progress nicety must never be why a mesh is not submitted:
-    # the setting raises on a malformed boolean, and that must not take a dispatch with it.
-    try:
-        from meshpipeline.settings.mesh_snapshot import snapshots_enabled_at_dispatch
-        snapshots = snapshots_enabled_at_dispatch()
-    except Exception:  # noqa: BLE001 - unreadable settings mean no frames, never no mesh
-        snapshots = False
-    # The rank pin rides with the frame switch, for the reason stated on the Cloud Run route: the
-    # frame is only read from a serial run, and the module that decides rank count runs in the
-    # container. Sending one without the other is how a deployment ends up holding both settings
-    # and still skipping every frame.
+    # The rank pin, as on the Cloud Run route: the module that decides rank count runs in the container.
     try:
         import meshpipeline.engines.determinism as dcfg
         ranks = str(dcfg.MESH_SNAPPY_RANKS or "")
@@ -246,10 +286,9 @@ def run_metadata(*, image: str, input_uri: str, output_uri: str, engine: str, ti
         ranks = ""
     meta = {"mesh-image": image, "input-uri": input_uri, "output-uri": output_uri, "engine": engine,
             "timeout": str(int(timeout)), "mesh-contract": str(MESH_EXCHANGE_VERSION),
-            "mesh-snapshots": "true" if snapshots else "false",
             "mesh-snappy-ranks": ranks}
     meta["mesh-run"] = run_value(input_uri=input_uri, output_uri=output_uri, engine=engine, timeout=timeout,
-                                 contract=str(MESH_EXCHANGE_VERSION), snapshots=snapshots, ranks=ranks, image=image)
+                                 contract=str(MESH_EXCHANGE_VERSION), ranks=ranks, image=image)
     return meta
 
 
@@ -265,7 +304,8 @@ def instance_body(*, name: str, zone: str, machine: str, image: str, account: st
     labels = {"purpose": LABEL, "engine": engine.lower()[:60]}
     if holder:
         labels["job"] = job_label(holder)
-    lifetime = int(timeout) + LIFETIME_MARGIN_S
+    # the last backstop past the VM's own stop at the machine's wall (RULE_WALL)
+    lifetime = machine_wall_s(timeout) + LIFETIME_MARGIN_S
     if holder:
         lifetime = max(lifetime, HOLD_LIFETIME_S)
     body: dict = {
@@ -489,6 +529,55 @@ class _NameTaken(Exception):
     """A held VM's name is taken by a VM that did not take this run."""
 
 
+#: RUN-16: Compute Engine ACCEPTS an insert (HTTP 200, an operation) and refuses it a moment later in that operation
+#: (job of the aircraft, 30 Nov: "Quota 'C2D_CPUS' exceeded. Limit: 100.0 in region us-central1" - and the run then
+#: waited VM_START_S, 30 minutes, for a VM that never existed, three passes running). The operation is watched for
+#: this long after the insert; its error is the answer.
+INSERT_WATCH_S = 120
+INSERT_POLL_S = 3.0
+RULE_REFUSED = "RUN-16"
+#: a refusal for the whole region: another zone of it does not help
+_REGION_REFUSALS = ("QUOTA_EXCEEDED", "quotaExceeded", "Quota '")
+#: a refusal for one zone: the next zone is tried
+_ZONE_REFUSALS = ("ZONE_RESOURCE_POOL_EXHAUSTED", "does not exist in zone", "not available", "RESOURCE_AVAILABILITY",
+                  "UNSUPPORTED_OPERATION", "STOCKOUT")
+
+
+class MachineRefused(RuntimeError):
+    """RUN-16: Compute Engine refused the machine (no quota in the region, none free in any zone) - told within
+    seconds, so the run falls back (mesh_machine.fallback) or moves on, never waits for a VM that never came."""
+
+
+def _operation_error(op: dict) -> str:
+    errs = ((op or {}).get("error") or {}).get("errors") or []
+    return "; ".join(f"{e.get('code', '')}: {e.get('message', '')}".strip(": ") for e in errs if isinstance(e, dict))
+
+
+def _watch_insert(resp, *, token: str) -> str:
+    """RUN-16: the error Compute Engine gave the accepted insert's operation ('' when it went on, or when there is no
+    operation to read): read at once, then every INSERT_POLL_S until it is DONE or INSERT_WATCH_S has passed."""
+    import requests as _rq
+    try:
+        op = resp.json()
+    except Exception:  # noqa: BLE001 - an answer without an operation is the accepted insert as before
+        return ""
+    if not isinstance(op, dict):
+        return ""
+    waited = 0.0
+    while True:
+        err = _operation_error(op)
+        if err or str(op.get("status") or "") == "DONE" or not op.get("selfLink") or waited >= INSERT_WATCH_S:
+            return err
+        time.sleep(INSERT_POLL_S)
+        waited += INSERT_POLL_S
+        try:
+            got = _rq.get(str(op["selfLink"]), headers={"Authorization": f"Bearer {token}"}, timeout=30)
+            if 200 <= got.status_code < 300:
+                op = got.json()
+        except Exception:  # noqa: BLE001 - a read that failed is read again; past the watch the insert stands
+            logger.debug("VM insert operation not read", exc_info=True)
+
+
 def _insert(*, name: str, holder: str, machine: str, image: str, account: str, input_uri: str,
             output_uri: str, engine: str, timeout: int, disk_gb: int) -> VmReference:
     import requests as _rq
@@ -507,6 +596,17 @@ def _insert(*, name: str, holder: str, machine: str, image: str, account: str, i
             raise SubmissionIndeterminate(
                 f"{engine}: the VM request failed in transport ({type(exc).__name__}); it may exist") from None
         if 200 <= resp.status_code < 300:
+            # RUN-16: accepted is not started - the operation says whether Compute Engine refused it after all
+            refused = _watch_insert(resp, token=_access_token())
+            if refused:
+                last = f"{refused} in {zone}"
+                logger.warning("mesh for %s: Compute Engine refused the %s VM in %s: %s (%s)", engine, machine, zone,
+                               refused[:300], RULE_REFUSED)
+                if any(k in refused for k in _REGION_REFUSALS):
+                    raise MachineRefused(f"no {machine} VM could be started: {refused[:300]}")
+                if any(k in refused for k in _ZONE_REFUSALS):
+                    continue
+                raise MachineRefused(f"no {machine} VM could be started: {refused[:300]}")
             ref = VmReference(f"projects/{provcfg.GCP_PROJECT_ID}/zones/{zone}/instances/{name}")
             logger.warning("mesh for %s runs on a %s VM in %s (%s, %s%s)", engine, machine, zone, name, RULE,
                            f", held for job {holder}" if holder else "")
@@ -519,11 +619,12 @@ def _insert(*, name: str, holder: str, machine: str, image: str, account: str, i
             return VmReference(f"projects/{provcfg.GCP_PROJECT_ID}/zones/{zone}/instances/{name}")
         text = resp.text[:400]
         last = f"HTTP {resp.status_code} in {zone}"
-        if any(k in text for k in ("ZONE_RESOURCE_POOL_EXHAUSTED", "does not exist in zone", "not available",
-                                   "RESOURCE_AVAILABILITY", "UNSUPPORTED_OPERATION")):
+        if any(k in text for k in _ZONE_REFUSALS):
             continue
+        if any(k in text for k in _REGION_REFUSALS):
+            raise MachineRefused(f"no {machine} VM could be started: {text[:300]}")
         break
-    raise RuntimeError(f"no {machine} VM could be started ({last})")
+    raise MachineRefused(f"no {machine} VM could be started ({last})")
 
 
 def trigger_vm(*, input_uri: str, output_uri: str, engine: str, timeout: int, operation_key: str,

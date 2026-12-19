@@ -16,6 +16,7 @@ from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.engines import shell_structure as SS
 from meshpipeline.engines.gmsh import shell_adapter as SA
+from meshpipeline.engines.gmsh import shell_quadqs as SQQ
 from meshpipeline.engines.gmsh import shell_structured as ST
 from meshpipeline.engines.shell_mesh import ShellMesh
 
@@ -239,6 +240,9 @@ def _grids_unguarded(monkeypatch):
     # SHMESH-48x: these tests hold the grids themselves; the guard that sets a grid against its free mesh (and may mesh
     # the face free) is switched on where a test asks for it
     monkeypatch.setattr(ST, "GRID_GUARD", False)
+    # (SHMESH-136: the clean layout is the default; these tests hold today's structured route, which stays where
+    # the user names a pattern and as the last resort)
+    monkeypatch.setattr(SQQ, "CLEAN_FREE", False)
 
 
 def _mesh(brep, rec, requirements=None):
@@ -315,7 +319,9 @@ def test_a_round_hole_too_big_for_a_washer_is_left_to_the_field(tmp_path):
     brep, rec = _plate_with_holes(tmp_path, [(100.0, 100.0, 80.0)], size=(200.0, 200.0, 10.0))
     _m, applied = _mesh(brep, rec, _criteria())
     s = applied["quality"]["structure"]
-    assert s["washers"] == 0 and s["no_washer"] == {"larger than the washer limit (6 element sizes across)": 1}
+    # (SHMESH-145: it now takes a ring that follows its rim, not a washer of the round kind)
+    assert s["washers"] == 1 and not s["no_washer"]
+    assert s["hole_list"][0]["loop_ring_for"] == "larger than the washer limit (6 element sizes across)"
 
 
 def test_a_junction_keeps_one_node_per_point_and_a_rectangle_is_one_grid(tmp_path):
@@ -550,6 +556,9 @@ def test_holes_in_fitted_pieces_get_their_washers(tmp_path, monkeypatch, redraw)
     brep, rec = _bspline_hole_plate(tmp_path, BSPLINE_HOLES)
     monkeypatch.setattr(ST, "RESEAT", redraw)
     monkeypatch.setattr(SA_mod(), "STRUCTURED_GUARD", False)        # nothing hidden by the whole-step guard
+    from meshpipeline.engines.gmsh import shell_join as SJ
+
+    monkeypatch.setattr(SJ, "JOIN", False)      # (the pieces kept as drawn: SHMESH-144 would join them into two)
     mesh, applied = _mesh(brep, rec, _criteria())
     s = applied["quality"]["structure"]
     assert s["washers"] == 6 and s["no_washer"] == {}, s["hole_list"]

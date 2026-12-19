@@ -46,19 +46,31 @@ _FEA_WORDS = {
     OPENINGS: ("Reading the surface…", "Read the surface"),
     NAMING: ("Measuring the walls and hot spots…", "Found the walls and hot spots"),
 }
+#: Y2 (dev, 11 Dec, the yacht as external CFD: "Still naming - the model is slow right now" at 1 min 4 s, while the
+#: worker was measuring and converting the 20 MB model itself): what the naming step is doing, as the worker records it
+#: (its work's "doing"), so the slow line says what is true - the model's answer awaited, or our own measuring
+NAMING_ASKS_MODEL, NAMING_MEASURES = "asking_model", "measuring"
 #: What a failed step is said as: "Reading your CAD took too long" / "Couldn't finish reading your CAD".
 _DOING = {QUEUED: "starting", READING: "reading your CAD", MEASURING: "measuring the shape",
           OPENINGS: "finding the openings", PICTURES: "drawing the pictures", NAMING: "naming what it sees"}
 _FEA_DOING = {OPENINGS: "reading the surface", NAMING: "measuring the walls and hot spots"}
+#: SURF-19: AN FEA PART WITH NO CLOSED SOLID (the naming's work says `no_solid`): its naming reads the surface for a
+#: shell mesh - a sheet has no wall to measure through (cad/fea_measure SHEET_NO_WALLS), and the line says so; faces
+#: that close into a solid (`sheet` False) are measured as a solid's are, under its own words
+SHEET_WORDS = ("Reading the surface for a shell mesh…", "Read the surface for a shell mesh - no walls to measure")
 
 #: What the line says while the part is shown but still being measured, and once its full
 #: reading did not finish and the quick drawing stands.
-PREVIEW_NOTE = ("Your part is shown beside this chat - you can check it and press Proceed now; "
-                "its openings and the clean check follow when they are ready.")
-PREVIEW_NOTE_FEA = ("Your part is shown beside this chat - you can check its size and unit and press "
-                    "Proceed now; the clean check follows when it is ready.")
-KEPT_NOTE = ("The full check did not finish, so the part is shown from a quick drawing - check its size "
-             "and unit and press Proceed.")
+PREVIEW_NOTE = ("Your part is shown beside this chat. It is still being measured - its openings and the clean "
+                "check follow in a few seconds, then it goes on by itself.")
+PREVIEW_NOTE_FEA = ("Your part is shown beside this chat. It is still being measured - its size, unit and "
+                    "clean check follow in a few seconds, then it goes on by itself.")
+KEPT_NOTE = ("The full check did not finish, so the part is shown from a quick drawing and goes on with it - "
+             "tell me here if its size or unit is wrong.")
+#: CHAT-new4: the line while the part is drawn and the check waits for the user's answer - what to do, no promise
+#: RENDER FIRST (10 Dec): the part is on screen and nothing is asked - the line says it is there to click and talk about
+WAITING_PICTURE = "Your part is ready - click on it or tell me what you need"
+WAITING_THERMAL = "Model ready - answer in the chat and I'll set up the panel"
 
 #: After this long with no worker on the scout, the line says it is waiting to start; after the
 #: second, why. Production always has a worker on the queue; a dev stack may not.
@@ -380,7 +392,13 @@ def _slow_note(key: str, work: dict, thermal: bool, fea: bool = False) -> str:
     if key == PICTURES:
         return "Still drawing - a big part takes longer to draw"
     if key == NAMING:
-        return "Still naming - the model is slow right now"
+        doing = work.get("doing")
+        if doing == NAMING_MEASURES:
+            return (f"Still measuring the model for the mesh - big file ({size}), this can take a few minutes" if big
+                    else "Still measuring the model for the mesh - a model with many faces takes longer")
+        if doing == NAMING_ASKS_MODEL:
+            return "Still naming - waiting for the answer on the pictures, which is taking longer than usual"
+        return "Still naming - this part takes longer than most"
     return ""
 
 
@@ -388,10 +406,10 @@ def _advice(step: str, suffix: str, timed_out: bool, can_retry: bool, fea: bool 
     """What to do about a failed step, in one or two short sentences."""
     s = (suffix or "").lower()
     if step == NAMING and fea:
-        return ("The part is drawn: check its size and unit and press Proceed - the walls and hot spots "
-                "are measured again when it is meshed" + (", or try again." if can_retry else "."))
+        return ("The part is drawn and goes on as measured - the walls and hot spots are measured again when "
+                "it is meshed. Tell me here if its size or unit is wrong" + (", or try again." if can_retry else "."))
     if step == NAMING:
-        return ("The picture is ready: name the openings on it yourself and press Proceed"
+        return ("The picture is ready and goes on with the openings as measured. Tell me here if one is wrong"
                 + (", or try again." if can_retry else "."))
     if not can_retry:
         return "Carry on in the chat - I'll ask about the part there."
@@ -436,7 +454,24 @@ def duration_words(seconds: float) -> str:
     return f"{m} min {r} s" if r and m < 10 else f"{m} min"
 
 
+#: THE LINE WHILE A CHECK RUNS AGAIN BY ITSELF after its worker went away (geometry_check.rerun_due): calm, no failure.
+RERUN_NOTE = "Still checking your part - the first try stopped part way, so it is running again."
+
+
 def progress_view(stored: dict | None, requested: dict | None, progress: dict | None,
+                  now: float | None = None, *, scout_limit_s: float, naming_limit_s: float,
+                  confirmed: bool = False, fea: bool | None = None,
+                  queue: dict | None = None) -> dict | None:
+    """`_progress_view`, and while the check runs again by itself after a lost worker, its calm note."""
+    view = _progress_view(stored, requested, progress, now, scout_limit_s=scout_limit_s,
+                          naming_limit_s=naming_limit_s, confirmed=confirmed, fea=fea, queue=queue)
+    if (view is not None and (stored or {}).get("auto_rerun") and view.get("state") not in ("failed", "done")
+            and not view.get("note")):
+        view["note"] = RERUN_NOTE
+    return view
+
+
+def _progress_view(stored: dict | None, requested: dict | None, progress: dict | None,
                   now: float | None = None, *, scout_limit_s: float, naming_limit_s: float,
                   confirmed: bool = False, fea: bool | None = None,
                   queue: dict | None = None) -> dict | None:
@@ -514,6 +549,11 @@ def progress_view(stored: dict | None, requested: dict | None, progress: dict | 
         # a check stored before the steps were recorded: its whole scout time, on the first step
         by_key[READING]["seconds"] = _round(float(stored["seconds"]))
     nm = by_key[NAMING]
+    named_work = (naming or {}).get("work") or {}
+    if fea and named_work.get("no_solid"):
+        nm["doing"] = SHEET_WORDS[0]
+        if named_work.get("sheet") is not False:
+            nm["label"] = SHEET_WORDS[1]
     if confirmed and status != "ready":
         nm.update(state="skipped", seconds=None)    # the user proceeded on the measuring step's names
     if status == "ready" or confirmed:
@@ -532,8 +572,9 @@ def progress_view(stored: dict | None, requested: dict | None, progress: dict | 
         view["note"] = KEPT_NOTE
     if not requested or requested.get("withdrawn"):
         nm["state"] = "waiting"
-        view.update(state="waiting", current=("Model ready - answer in the chat and I'll set up the panel" if thermal
-                                              else "Picture ready - answer in the chat and I'll name what I see"))
+        # CHAT-new4: no promise nothing keeps - the naming step names the part's faces for the mesh, never "what I
+        # see" back in the chat (a shell bracket, 3 Dec: promised, then nothing named)
+        view.update(state="waiting", current=(WAITING_THERMAL if thermal else WAITING_PICTURE))
         return view
     nm["state"] = "active"
     if naming is None:
@@ -551,7 +592,9 @@ def progress_view(stored: dict | None, requested: dict | None, progress: dict | 
     elapsed = max(0.0, at - float(started if started is not None else picked))
     nm["seconds"] = _round(elapsed)
     view.update(state="running", live=True, current=nm["doing"], elapsed_s=_round(elapsed))
-    _add_slow_note(view, NAMING, elapsed, work, thermal, remaining=picked + naming_limit_s - at, fea=fea)
+    # Y2: the naming's own record of what it is doing beside the file's size (the scout's work)
+    _add_slow_note(view, NAMING, elapsed, {**work, **{k: v for k, v in named_work.items() if k == "doing"}}, thermal,
+                   remaining=picked + naming_limit_s - at, fea=fea)
     return view
 
 

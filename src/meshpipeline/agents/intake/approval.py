@@ -88,7 +88,10 @@ def classify(message: str, engine: str = "") -> str:
     named: tuple[str, ...] = ()
     if engine:
         from meshpipeline.agents.intake import vocabulary as _vocab
-        named = (engine, _vocab.to_display(_vocab.ENGINE, engine))
+        # WORD-tmp9: every spelling of it - the key, what the user reads, the tool's own name they may type
+        spellings = (engine, *_vocab.engine_spellings(engine))
+        # ...and with the article a sentence puts before it ("go ahead with the snapped cube mesh")
+        named = (*(f"{art} {s}" for s in spellings for art in ("the", "an", "a")), *spellings)
     reading = _consent.reading(message, named=named)
     if reading == _consent.APPROVE:
         return APPROVE_INTENT
@@ -104,13 +107,16 @@ def classify(message: str, engine: str = "") -> str:
 #: THE PLAN STEP'S ONE LINE (agents/intake/flow PLAN): the plan card stands with the notes box and
 #: its Proceed button, and this is all the chat says. Every way back to the plan - an answer to a
 #: question about it, a hedge, a turn that settled nothing - says exactly this, so the step reads the
-#: same every time. A typed yes still starts the run; the button sends "Proceed". No "above" or
+#: same every time. Only the card's Proceed button starts it; a typed yes never does. No "above" or
 #: "below": a plan redone in place is drawn above the line, a new one under it.
-PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
+PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card."
 #: ...and for "Repair CAD only", which makes no mesh: the same step, never asking for mesh requirements.
 #: Which one a conversation gets is flow.plan_line's call (flow.repair_only).
-REPAIR_PROCEED_ASK = "Here's the repair plan. Say go or press Proceed."
-PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK)
+REPAIR_PROCEED_ASK = "Here's the repair plan. Press Proceed on the card to start it."
+#: (the last two are how the line read before 18 Dec: conversations kept with it still show their plan under it)
+PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK,
+                "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed.",
+                "Here's the repair plan. Say go or press Proceed.")
 
 
 def ends_with_proceed_ask(text: object) -> bool:
@@ -151,6 +157,59 @@ def create(*, owner_id: str, session_id: str, selection_id: str, token_id: str,
         "expires_at": now + APPROVAL_TTL_S,
         "status": AWAITING,
     }
+
+
+#: (18 Dec) what a plan made by Opus before the intake's plan step runs as: the engineer's own route. The run builds the
+#: plan Opus told (engines/fea_engineer, engines/cfd_engineer); these only route it there.
+ENGINEER_REQUEST = ("The mesh the AI mesh engineer planned with the user in the chat, as on the card the user pressed "
+                    "Proceed on. The engineer builds that plan from its own record of the conversation.")
+ENGINEER_BRIEF = ("Acceptance: a valid mesh of the uploaded part as planned, the engineer's own checks passed, no "
+                  "fatal defects.")
+
+
+def engineer_payload(route: str, *, domain: str = "", patches: list | None = None, through: bool = False,
+                     input_kind: str = "") -> dict:
+    """THE PAYLOAD OF A PLAN MADE BEFORE THE INTAKE'S PLAN STEP: the FEA solid ("fea") or CFD ("cfd": round a body,
+    or `through` a part with the openings and the input kind the part check confirmed - never assumed: a through
+    payload without them raises) - the engineer's route, with the platform's defaults."""
+    base = {"domain": str(domain or "the uploaded part")[:120], "request_txt": ENGINEER_REQUEST,
+            "review_brief_txt": ENGINEER_BRIEF, "dimensionality": "3D", "mesh_fidelity": "standard",
+            "engine_source": "suggested_confirmed"}
+    if route == "cfd" and through:
+        if not str(input_kind or "").strip():
+            raise ValueError("flow through a part needs the input kind the part check confirmed")
+        return {**base, "purpose": "internal_cfd", "input_kind": str(input_kind),
+                "mesh_engine": "bodyfit", "engine_params": {}, "patches": list(patches or []),
+                "requirements_strict": False}
+    if route == "cfd":
+        return {**base, "purpose": "external_cfd", "input_kind": "body-surface", "mesh_engine": "bodyfit",
+                "engine_params": {}, "patches": list(patches or []), "requirements_strict": False}
+    return {**base, "purpose": "structural", "input_kind": "solid-body", "mesh_engine": "gmsh",
+            "engine_params": {"element_order": "2"}, "patches": []}
+
+
+def create_for_engineer(*, owner_id: str, session_id: str, payload: dict, source_ref, revision: str,
+                        proposal_msg_count: int) -> tuple[dict, dict]:
+    """The approval record and its confirmed engine selection for `payload` (engineer_payload), made exactly as the
+    intake's submit_requirements makes them, so the approval authority verifies and dispatches it unchanged."""
+    from meshpipeline.agents.intake import admission_token as at
+    from meshpipeline.agents.intake import engine_selection as es
+    sel = es.select_from_structured_input(payload["mesh_engine"], session_id=str(session_id), owner_id=str(owner_id),
+                                          revision=str(revision))
+    canon = at.canonical_payload(payload["mesh_engine"], payload["purpose"], payload["input_kind"],
+                                 payload["dimensionality"], payload["patches"], payload["engine_params"])
+    intent = at.approved_intent_canonical(
+        engine=payload["mesh_engine"], purpose=payload["purpose"], input_kind=payload["input_kind"],
+        dimensionality=payload["dimensionality"], patches=payload["patches"], engine_params=payload["engine_params"],
+        requested_mesh_fidelity=payload["mesh_fidelity"], requested_extents=payload.get("requested_extents"),
+        reference_length_m=payload.get("reference_length_m"), flow_axis=payload.get("flow_axis"),
+        requirements_strict=bool(payload.get("requirements_strict") or False),
+        request_txt=payload["request_txt"], source_ref=source_ref)
+    snap = create(owner_id=str(owner_id), session_id=str(session_id), selection_id=sel["id"], token_id="engineer",  # noqa: S106 - a label, not a secret
+                  canonical=canon, fingerprint=at.fingerprint(canon), intent_canonical=intent,
+                  intent_fingerprint=at.fingerprint(intent), payload=dict(payload), summary=at.CONFIRM_REQUIREMENTS_ASK,
+                  proposal_revision=str(revision), proposal_msg_count=int(proposal_msg_count))
+    return snap, sel
 
 
 def is_live(approval: dict | None) -> bool:
@@ -197,6 +256,16 @@ def invalidate(approval: dict | None, reason: str) -> dict | None:
         return None
     return {**approval, "status": INVALIDATED, "invalidated_reason": reason,
             "invalidated_at": time.time()}
+
+
+#: THE PART CHECK WAS OPENED AGAIN AFTER THIS PLAN (another analysis, or the openings marked again): the plan is kept as
+#: the record of what was approved, and nothing offers it, starts it or answers from it again. The next plan is a new
+#: snapshot (create) without the mark.
+PART_REOPENED = "part_reopened"
+
+
+def part_reopened(approval: dict | None) -> dict | None:
+    return {**approval, PART_REOPENED: True} if (approval or {}).get("payload") else approval
 
 
 #: The reason message.py writes when the user's answer to a summary was read as a change.
@@ -373,10 +442,44 @@ def _already_running(job_id) -> ConfirmOutcome:
         job_id=job_id)
 
 
+#: the dispatched approval's key for the plan card as approved
+APPROVED_CARD = "card"
+#: what the approved plan card keeps of the brief: what it draws, never the requirements' prose or the notes' reading
+_CARD_DROPS =("requirements_text", "review_brief_text", "part_matches", "user_notes", "proceed_ask")
+
+
+def approved_card(session) -> dict | None:
+    """THE PLAN CARD AS IT WAS APPROVED, kept with the dispatched approval: the session's own card cannot be built once
+    the run starts (request_txt is cleared below), and a reopened run still shows it in the conversation, under the plan
+    line, where it stood (owner, 2026-12-01: "everything that was in the chat must stay in the chat"). None when no card
+    can be built; never fails an approval."""
+    try:
+        from meshpipeline.application.intake_brief import build_brief
+        brief = build_brief(session)
+    except Exception:  # noqa: BLE001 - a card is a picture of the plan; the run never waits on it
+        return None
+    if not brief:
+        return None
+    card = {k: v for k, v in brief.items() if k not in _CARD_DROPS}
+    from meshpipeline.agents.intake import flow as _flow
+    card["plan_line"] = _flow.plan_line(getattr(session, "messages", None) or (),
+                                        {"repair_goal": card.get("repair_goal") or ""})
+    return card
+
+
+def dispatched_card(gate) -> dict | None:
+    """The plan card the session's last run was approved with, naming that run (`job_id`); None when there is none."""
+    approval = gate.get("approval") if isinstance(gate, dict) else None
+    if not isinstance(approval, dict) or approval.get("status") != DISPATCHED:
+        return None
+    card = approval.get(APPROVED_CARD)
+    return {**card, "job_id": str(approval.get("job_id") or "")} if isinstance(card, dict) and card else None
+
+
 async def _open_transaction(db, *, session, session_repo, owner_id: str, session_id,
                             source_ref_for_session, interpretation_ref_for_session,
                             source_repo, job_service, job_repo, logger,
-                            organization_id: str = ""):
+                            organization_id: str = "", card: dict | None = None):
     # Lock the session row for the whole create+link transaction. A concurrent consent
     # blocks here until we commit (with job_id set), then sees the link and returns the
     # no-re-dispatch outcome - so two rapid "yes" messages cannot both create a paid job.
@@ -474,7 +577,8 @@ async def _open_transaction(db, *, session, session_repo, owner_id: str, session
     # awaiting_confirmation -> dispatched, in the SAME transaction as the job link, so the two can
     # never disagree and no second confirmation can re-enter this path.
     gate["approval"] = {**snapshot, "status": DISPATCHED,
-                        "job_id": str(job.id), "dispatched_at": time.time()}
+                        "job_id": str(job.id), "dispatched_at": time.time(),
+                        **({APPROVED_CARD: card} if card else {})}
     await session_repo.set_intake_gate(db, session_id, gate)
     # Disarm consent: clear request_txt so a later affirmative message is not re-classified as
     # consent for an already-started job.
@@ -646,16 +750,22 @@ async def _meshing_standard(sessions, organization_id: str, *, logger) -> dict |
         return None
 
 
-def repair_goal_for(approved: dict, confirmed: dict, *, bypass_allowed: bool) -> dict:
+def repair_goal_for(approved: dict, confirmed: dict, *, bypass_allowed: bool, chosen: str | None = None) -> dict:
     """The repair choice a run is dispatched with, or {} for the default ("Repair + mesh").
 
     THE CHAT HAS THE LAST WORD ON THE CHOICE: the intake carries the form's choice into its
     submission, and a later "just fix my STEP" / "mesh only" in the conversation changes it there
-    (`repair_goal` on the approved payload). The review BYPASS is the form's only - a permission is
+    (`repair_goal` on the approved payload). THE CARD HAS THE VERY LAST WORD: `chosen`, the repair choice its
+    Proceed sent ("off" or "meshing"), wins over both. The review BYPASS is the form's only - a permission is
     never inferred from prose - and it is carried only when the organisation allows it."""
-    from meshpipeline.pipeline.repair_goal import CHOICE_OFF, CHOICES, DEFAULT_CHOICE
+    from meshpipeline.pipeline.repair_goal import CHOICE_MESHING, CHOICE_OFF, CHOICE_STANDALONE, CHOICES, DEFAULT_CHOICE
     said = str(approved.get("repair_goal") or "").strip().lower()
     goal = said if said in CHOICES else str(confirmed.get("goal") or DEFAULT_CHOICE)
+    if chosen in CHOICES:
+        # THE CARD HAS THE LAST WORD (18 Dec): its Proceed sends the repair choice it shows ("off" or "meshing"), and
+        # neither the form's older choice nor the plan's overrides it - except a "repair the CAD only" asked in the
+        # chat, which the card's "repair" keeps
+        goal = said if chosen == CHOICE_MESHING and said == CHOICE_STANDALONE else str(chosen)
     bypass = bool(confirmed.get("auto_accept_repairs")) and bypass_allowed and goal != CHOICE_OFF
     if goal == DEFAULT_CHOICE and not bypass:
         return {}
@@ -663,7 +773,7 @@ def repair_goal_for(approved: dict, confirmed: dict, *, bypass_allowed: bool) ->
 
 
 async def _repair_goal(sessions, organization_id: str, session_id, approved: dict, *,
-                       logger) -> dict:
+                       logger, chosen: str | None = None) -> dict:
     """The run's repair choice (`repair_goal_for`), with the organisation's bypass permission read
     now. Never fails the approval: an unreadable confirmation or setting is the default choice
     without a bypass (review required)."""
@@ -685,13 +795,13 @@ async def _repair_goal(sessions, organization_id: str, session_id, approved: dic
         except Exception as exc:  # noqa: BLE001 - a setting never fails an approval
             logger.warning("approval: the repair settings could not be read (%s) - review "
                            "required", type(exc).__name__)
-    return repair_goal_for(approved, confirmed, bypass_allowed=allowed)
+    return repair_goal_for(approved, confirmed, bypass_allowed=allowed, chosen=chosen)
 
 
 async def confirm_pending_approval(session, session_repo, owner_id: str, session_id, *,
                                    logger, organization_id: str = "", sessions=None,
                                    job_service=None, job_repo=None,
-                                   source_repo=None, dispatch=None) -> ConfirmOutcome:
+                                   source_repo=None, dispatch=None, card_repair: str | None = None) -> ConfirmOutcome:
     from meshpipeline.application.geometry_materializer import (
         interpretation_ref_for_session,
         source_ref_for_session,
@@ -719,6 +829,8 @@ async def confirm_pending_approval(session, session_repo, owner_id: str, session
         return ConfirmOutcome(ConfirmStatus.no_geometry,
                               "No geometry is associated with this session. Upload a file first.")
 
+    # the card as the user sees it now, read before the row is locked (it may read the stored check)
+    card = approved_card(session)
     try:
         async with sessions() as db:
             job_id, snapshot, source_ref, interp_ref = await _open_transaction(
@@ -727,7 +839,7 @@ async def confirm_pending_approval(session, session_repo, owner_id: str, session
                 source_ref_for_session=source_ref_for_session,
                 interpretation_ref_for_session=interpretation_ref_for_session,
                 source_repo=source_repo, job_service=job_service, job_repo=job_repo, logger=logger,
-                organization_id=organization_id)
+                organization_id=organization_id, card=card)
     except ApprovalTransactionError:
         raise
     except Exception as exc:
@@ -738,7 +850,7 @@ async def confirm_pending_approval(session, session_repo, owner_id: str, session
     try:
         standard = await _meshing_standard(sessions, organization_id, logger=logger)
         repair_goal = await _repair_goal(sessions, organization_id, session_id,
-                                         builder_payload(snapshot), logger=logger)
+                                         builder_payload(snapshot), logger=logger, chosen=card_repair)
         payload = _build_dispatch_payload(
             job_id=job_id, owner_id=owner_id, session_id=session_id, session=session,
             snapshot=snapshot, source_ref=source_ref, interp_ref=interp_ref,
@@ -782,8 +894,9 @@ REPAIR_ONLY_ACCEPTED = "We'll repair your CAD and give you a fixed STEP file."
 
 
 def accepted_line(filename: str, job_id, repair_goal: dict | None) -> str:
-    """The line a dispatched run is answered with: the repair's own for "Repair CAD only", else
-    the mesh's. The job id rides on both."""
+    """The line a dispatched run is answered with, in plain words: the repair's own for "Repair CAD only", else the
+    mesh's. No job id (19 Dec: "accepted and queued ... Job ID: 0aa9..." is the machine talking) - the run's id rides
+    on the answer's job_id field, and the run's box names the run."""
     if (repair_goal or {}).get("goal") == "standalone":
-        return f"{REPAIR_ONLY_ACCEPTED} File: {filename}. Job ID: {job_id}"
-    return f"Mesh generation accepted and queued for {filename}. Job ID: {job_id}"
+        return f"{REPAIR_ONLY_ACCEPTED} File: {filename}."
+    return f"Started the mesh of {filename}."

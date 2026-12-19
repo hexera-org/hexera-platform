@@ -16,7 +16,7 @@ from meshpipeline.engines.registry import (
 )
 
 ENGINES = sorted(engine_names())
-EXPECTED_ENGINES = ["cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]
+EXPECTED_ENGINES = ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]
 
 
 def test_the_registry_matches_the_declared_engine_ledger():
@@ -301,7 +301,7 @@ def test_the_moved_contracts_keep_their_field_names():
     assert set(Criterion.__dataclass_fields__) == {
         "key", "label", "op", "threshold", "gating", "rationale", "evidence_url"}
     assert set(GateSpec.__dataclass_fields__) == {"key", "check", "blocking", "section", "proves",
-                                                  "cause"}
+                                                  "cause", "flow_only"}
     assert set(GateCtx.__dataclass_fields__) == {
         "workspace", "engine", "domain", "intake_patches", "engine_params", "manifest"}
     assert {"name", "validation_axis", "guidance", "requires", "visual_only"} <= set(

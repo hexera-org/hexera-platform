@@ -102,6 +102,8 @@ class Prepared:
     #: MESH-8: each CAD face left out of the mesh as a skin of no thickness, and the face it lies on
     #: ({"face", "on", "words"}): accounted for in every file's notes, never a missing named face
     skins: list[dict] = field(default_factory=list)
+    #: PLAN-fea-21 MENDED: each tie the open-pair check read open and that was joined (mend_open_ties), and how
+    mended: list[dict] = field(default_factory=list)
 
 
 def skin_lines(prep: Prepared, mark: str) -> list[str]:
@@ -254,10 +256,132 @@ def prepare(mesh: SolidMesh, sidecar: dict, *, surface_tag: dict[int, int], volu
                             overlap=bool(pair.get("overlap")), reach=reach if reach > 0 else None,
                             pair=str(pair.get("key") or ""), faces=(fp_, fq_),
                             reach_set=bool(pair.get("reach_set"))))
+    raw = list(joints)
     joints = settle_ties(joints, elements, xyz, index, side)
     from meshpipeline.cad.fea_assembly import skin_pairs
-    return Prepared(node_ids=node_ids, xyz=xyz, elements=elements, element_part=owner, parts=parts,
+    prep = Prepared(node_ids=node_ids, xyz=xyz, elements=elements, element_part=owner, parts=parts,
                     faces=faces, joints=joints, skins=skin_pairs(sidecar.get("skins")))
+    # PLAN-fea-21 MENDED: a tie the open-pair check reads open is joined where it can be (mend_open_ties)
+    try:
+        mend_open_ties(prep, raw, index, side)
+    except Exception as exc:  # noqa: BLE001 - the tie stays as settled; the open-pair check still names it
+        prep.mended = [{"error": f"{type(exc).__name__}: {exc}"[:300]}]
+    return prep
+
+
+#: PLAN-fea-21 MENDED: an open tie's reach may be widened to the distance its nodes are measured at, up to this share
+#: of the joint's element edge (the coarser side's typical edge) - past it a reach would tie nodes that are not on the
+#: joint. Said with the joint, never silent.
+TIE_MEND_SHARE = 0.5
+TIE_MEND_RULE = "PLAN-fea-21"
+
+
+def _typical_edge(fs: FaceSet, elements: np.ndarray, xyz_of) -> float:
+    if not len(fs.elements):
+        return 0.0
+    conn = elements[fs.elements - 1]
+    tri = np.asarray(TET_FACE_CORNERS)[fs.labels - 1]
+    c = np.stack([xyz_of(conn[np.arange(len(conn)), tri[:, k]]) for k in range(3)], axis=1)
+    return float(np.median(np.linalg.norm(c - np.roll(c, 1, axis=1), axis=2)))
+
+
+def mend_open_ties(prep: Prepared, raw: list[Joint], index: np.ndarray, side: dict) -> list[dict]:
+    """PLAN-fea-21, MENDED BEFORE IT IS DELIVERED OPEN: a tie the open-pair check (open_joints) reads open - a face
+    with no node within reach of the other part, or no node lying OVER the other part's surface - is joined where
+    the two parts really meet, in two ways, each kept only when the tie comes out closed:
+
+    1. EACH SIDE WIDENED to the faces of its own part that come within the reach of the other side's nodes: a node
+       beside the master's face lies over its neighbour face of the same part (a joint at an edge, a narrow face
+       meshed by a few elements), and the solver ties it there;
+    2. THE REACH WIDENED to the distance the open faces' nodes are measured at (and a little past it), never past
+       TIE_MEND_SHARE of the joint's element edge: a meshed curved face lies off the CAD face by a sliver, and the
+       gap measured on the CAD is then too short for the mesh.
+
+    Parts that pass into each other (overlap) are not mended here (no reach mends that). Every tie mended is
+    recorded in prep.mended ({"name", "parts", "how", "reach_mm" before and after, "faces_added"}); prep.joints are
+    re-settled with the mended ties. Returns prep.mended."""
+    prep.mended = []
+    checked = open_joints(prep)
+    # a reach the user typed for the pair is theirs: never widened (their value wins; the open pair is named in
+    # red, as before, so they can widen it)
+    bad = {o["name"]: o for o in checked["open"] if not o.get("overlap") and o.get("reach_from") != "set"}
+    if not bad:
+        return prep.mended
+
+    def xyz_of(nids):
+        return prep.xyz[index[np.asarray(nids, dtype=np.int64)]]
+
+    from scipy.spatial import cKDTree
+
+    settled = {j.name: j for j in prep.joints}
+    by_part: dict[int, list[FaceSet]] = {}
+    for fs in prep.faces:
+        try:
+            by_part.setdefault(int(fs.name.split("_")[1]), []).append(fs)
+        except (IndexError, ValueError):
+            continue
+    trial = list(raw)
+    tried: list[tuple[int, dict]] = []
+    for k, j in enumerate(raw):
+        row = bad.get(j.name) or bad.get(j.name.replace("Tie", "Bond", 1))
+        if j.kind != "tie" or row is None:
+            continue
+        s = settled.get(j.name) or j
+        edge = max(_typical_edge(j.sides[0], prep.elements, xyz_of), _typical_edge(j.sides[1], prep.elements, xyz_of))
+        reach0 = float(s.tolerance if s.tolerance is not None else (j.reach or TOUCH_SHARE * edge))
+        cap = max(reach0, TIE_MEND_SHARE * edge)
+        need = float(row.get("needed_m") or 0.0)
+        reach = max(reach0, min(cap, 1.05 * need)) if need > reach0 else reach0
+        # 1. each side widened to its own part's faces within `cap` of the other side's nodes
+        sides, added = [], []
+        for a, b, part in ((0, 1, j.parts[0]), (1, 0, j.parts[1])):
+            other = xyz_of(j.sides[b].nodes)
+            tree = cKDTree(other) if len(other) else None
+            near = []
+            for fs in by_part.get(int(part), []):
+                if tree is None or not len(fs.nodes) or fs.name in (j.faces[a] if j.faces else ()):
+                    continue
+                d, _i = tree.query(xyz_of(fs.nodes), k=1, distance_upper_bound=cap)
+                if np.isfinite(d).any():
+                    near.append(fs)
+            sides.append(_union(j.sides[a].name, [j.sides[a], *near]) if near else j.sides[a])
+            added.append([fs.name for fs in near])
+        # the pair's own CAD faces stay what the open-pair check reads; the surfaces tied on take the neighbours too
+        mended = _with(j, sides=(sides[0], sides[1]), reach=reach)
+        trial[k] = mended
+        tried.append((k, {"name": j.name, "parts": [f"Part_{j.parts[0]}", f"Part_{j.parts[1]}"],
+                          "reach_mm": [round(reach0 * 1e3, 4), round(reach * 1e3, 4)],
+                          "cap_mm": round(cap * 1e3, 4), "faces_added": added[0] + added[1],
+                          "was": {k2: row.get(k2) for k2 in ("needed_m", "tied_share", "beside") if k2 in row}}))
+    if not tried:
+        return prep.mended
+    again = settle_ties(trial, prep.elements, prep.xyz, index, side)
+    old_joints = prep.joints
+    prep.joints = again
+    after = {o["name"] for o in open_joints(prep)["open"]}
+    before = {o["name"] for o in checked["open"]}
+    # KEPT AS A WHOLE (the ties settle together: one node one master, no chains) when it closes a tie and opens none
+    if not (after < before):
+        prep.joints = old_joints
+        return prep.mended
+    by_name_new = {j.name: j for j in again}
+    for _k, rec in tried:
+        name = rec["name"]
+        new = by_name_new.get(name) or by_name_new.get(name.replace("Tie", "Bond", 1))
+        if new is None or name in after or name.replace("Tie", "Bond", 1) in after:
+            continue
+        how = []
+        if rec["faces_added"]:
+            how.append(f"the tie reaches the {len(rec['faces_added'])} face(s) next to it on the same parts "
+                       f"({', '.join(rec['faces_added'][:4])}{', ...' if len(rec['faces_added']) > 4 else ''})")
+        if rec["reach_mm"][1] > rec["reach_mm"][0]:
+            how.append(f"its reach widened from {rec['reach_mm'][0]:g} mm to {rec['reach_mm'][1]:g} mm, the gap the mesh "
+                       f"really has there (at most {TIE_MEND_SHARE:g} of an element edge, {rec['cap_mm']:g} mm)")
+        prep.mended.append({**rec, "rule": TIE_MEND_RULE, "tied": int(len(new.tied)) if new.tied is not None else None,
+                            "how": "; ".join(how) or "re-settled", "words": (
+                                f"{name} ({rec['parts'][0]} and {rec['parts'][1]}) was open as meshed and is joined: "
+                                + ("; ".join(how) or "re-settled") + ".")})
+    return prep.mended
 
 
 #: A TOUCHING TIE'S TOLERANCE, as a share of the master's typical element edge: parts that touch are
@@ -593,8 +717,28 @@ def _left_out_words(j: Joint) -> str:
     return f" (left out: {', '.join(parts)})" if parts else ""
 
 
+def named_groups(prep: Prepared, groups: dict | None) -> tuple[dict[str, FaceSet], dict[str, list[int]]]:
+    """Named groups ({name: {"faces": [Part_k_Face_j...]} or {"parts": [k...]}}) on the prepared assembly:
+    (face groups {name: one face set over its faces}, part groups {name: part numbers}). A group with nothing in it
+    is left out."""
+    by = {f.name: f for f in prep.faces}
+    have = {int(p["n"]) for p in prep.parts}
+    faces: dict[str, FaceSet] = {}
+    parts: dict[str, list[int]] = {}
+    for name, g in (groups or {}).items():
+        if g.get("faces"):
+            members = [by[n] for n in g["faces"] if n in by]
+            if members:
+                faces[str(name)] = _union(str(name), members)
+        elif g.get("parts"):
+            got = [int(n) for n in g["parts"] if int(n) in have]
+            if got:
+                parts[str(name)] = got
+    return faces, parts
+
+
 def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "",
-              connection: str = "bonded") -> dict:
+              connection: str = "bonded", groups: dict | None = None) -> dict:
     per = prep.elements.shape[1]
     etype = {4: "C3D4", 10: "C3D10"}[per]
     contacts = [j for j in prep.joints if j.kind == "contact"]
@@ -646,6 +790,12 @@ def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str
         for j in prep.joints:
             for s in j.sides:
                 _surface(fh, s)
+        # named groups: faces as one *SURFACE + *NSET, parts as an *ELSET of their Part_k sets
+        face_groups, part_groups = named_groups(prep, groups)
+        for fs in face_groups.values():
+            _surface(fh, fs)
+        for name, nums in part_groups.items():
+            fh.write(f"*ELSET, ELSET={name}\n" + ", ".join(f"Part_{n}" for n in nums) + "\n")
         if contacts:
             fh.write(f"*SURFACE INTERACTION, NAME={INTERACTION}\n")
             fh.write("*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=HARD\n")
@@ -682,6 +832,7 @@ def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str
                         **({"from_tie": dict(j.left_out)} if j.kind == "bonded" and j.left_out else {})}
                        for j in prep.joints],
             "cad_face_names": {}, "face_aliases": {},
+            **({"groups": sorted([*face_groups, *part_groups])} if face_groups or part_groups else {}),
             # MESH-8: the CAD faces left out as skins of no thickness, each with the face it lies on
             **({"skins_left_out": [dict(s) for s in prep.skins]} if prep.skins else {})}
 
@@ -690,7 +841,8 @@ def write_inp(path: Path | str, prep: Prepared, *, units: str = "m", source: str
 # Nastran
 # #
 
-def write_bdf(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "") -> dict:
+def write_bdf(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "",
+              groups: dict | None = None) -> dict:
     from meshpipeline.engines.fea_writers import _cards, _f16
 
     per = prep.elements.shape[1]
@@ -764,6 +916,22 @@ def write_bdf(path: Path | str, prep: Prepared, *, units: str = "m", source: str
                         f"{1 if j.kind == 'tie' else 0:>8d}{0:>8d}")
             rows.append(f"{'':<8}{'MASTERS':<8}{j.parts[1]:>8d}")
         lines.extend(rows)
+    # named groups: faces as one SET3 + BSURFS, parts as a SET1 of their element numbers (ids after the faces')
+    face_groups, part_groups = named_groups(prep, groups)
+    face_names = {f.name for f in prep.faces}
+    k = len(prep.faces)
+    for name, fs in face_groups.items():
+        k += 1
+        lines.append(f"$ group {name} = " + ", ".join(n for n in (groups or {})[name].get("faces") or []
+                                                      if n in face_names))
+        lines.extend(_cards("SET3", [k, "GRID", *fs.nodes.tolist()]))
+        lines.extend(bsurfs(k, fs))
+    by_n = {int(p["n"]): p for p in prep.parts}
+    for name, nums in part_groups.items():
+        k += 1
+        els = np.concatenate([np.arange(by_n[n]["first"], by_n[n]["last"] + 1) for n in nums])
+        lines.append(f"$ group {name}: its elements (SET1 {k})")
+        lines.extend(_cards("SET1", [k, *els.tolist()]))
     Path(path).write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     return {"file": Path(path).name, "faces": len(prep.faces), "skins_left_out": len(prep.skins),
             "elements": int(len(prep.elements)),
@@ -791,11 +959,15 @@ def _oriented(conn: np.ndarray, lab: int, xyz_of) -> list[int]:
     return nodes
 
 
-def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "") -> dict:
+def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str = "",
+              groups: dict | None = None) -> dict:
     from meshpipeline.engines.fea_writers import _cmblock, unique_ansys_name
 
     per = prep.elements.shape[1]
+    # 10-node: SOLID187; 4-node (linear, asked by the user): SOLID285 (fea_writers.LINEAR_ELEMENTS), whose 3-corner
+    # faces take the 4-node contact element CONTA173 (a triangle as K = L) in place of the 8-node CONTA174
     et = 187 if per == 10 else 285
+    conta = 174 if per == 10 else 173
     contacts = _joined(prep.joints)
     index = np.zeros(int(prep.node_ids.max()) + 1, dtype=np.int64)
     index[prep.node_ids] = np.arange(len(prep.node_ids))
@@ -814,15 +986,15 @@ def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str
         *skin_lines(prep, "!"),
     ]
     if contacts:
-        lines += ["! CONTACT: each pair is TARGE170 (master) and CONTA174 (slave) elements sharing one real",
-                  "!   constant set; CONTA174 KEYOPT(12) = 5 (bonded, always) for a tied pair, 0 (standard,",
+        lines += [f"! CONTACT: each pair is TARGE170 (master) and CONTA{conta} (slave) elements sharing one real",
+                  f"!   constant set; CONTA{conta} KEYOPT(12) = 5 (bonded, always) for a tied pair, 0 (standard,",
                   "!   frictionless) for contact - defaults to change to your case."]
     lines += ["/PREP7", f"ET,1,{et}"]
     if any(j.kind == "contact" for j in contacts):
-        lines += ["ET,2,170", "ET,3,174", "KEYOPT,3,12,0"]
+        lines += ["ET,2,170", f"ET,3,{conta}", "KEYOPT,3,12,0"]
     if any(j.kind == "tie" for j in contacts):
         # KEYOPT(9) = 1: bonded where the faces stand, the gap neither closed nor a node moved (ADJUST=NO)
-        lines += ["ET,4,170", "ET,5,174", "KEYOPT,5,12,5", "KEYOPT,5,9,1"]
+        lines += ["ET,4,170", f"ET,5,{conta}", "KEYOPT,5,12,5", "KEYOPT,5,9,1"]
     for i, j in enumerate(contacts, start=2):
         # PINB (the 6th real constant): a tie's own tolerance (settle_ties), the same as CalculiX's and Nastran's
         tol = tie_tolerance(j) if j.kind == "tie" else j.reach
@@ -849,6 +1021,8 @@ def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str
                 if etype in (3, 5) and len(nodes) == 6:
                     c1, c2, c3, m12, m23, m31 = nodes
                     nodes = [c1, c2, c3, c3, m12, m23, c3, m31]       # CONTA174 as a triangle (K = L = O)
+                elif etype in (3, 5) and len(nodes) == 3:
+                    nodes = [*nodes, nodes[2]]                       # CONTA173 as a triangle (K = L)
                 surf.append((nxt, etype, i, nodes))
                 nxt += 1
             ranges[(id(j), s)] = (first, nxt - 1)
@@ -884,6 +1058,18 @@ def write_cdb(path: Path | str, prep: Prepared, *, units: str = "m", source: str
                 enm = unique_ansys_name(f"{side.name}_{'CONTA' if s == 0 else 'TARGE'}", taken)
                 taken.add(enm)
                 lines.extend(_elem_cmblock(enm, np.arange(rng[0], rng[1] + 1)))
+    # named groups: faces as a node component, parts as an element component
+    face_groups, part_groups = named_groups(prep, groups)
+    by_n = {int(p["n"]): p for p in prep.parts}
+    for name, fs in face_groups.items():
+        nm = unique_ansys_name(name, taken)
+        taken.add(nm)
+        lines.extend(_cmblock(nm, fs.nodes))
+    for name, nums in part_groups.items():
+        nm = unique_ansys_name(name, taken)
+        taken.add(nm)
+        lines.extend(_elem_cmblock(nm, np.concatenate([np.arange(by_n[n]["first"], by_n[n]["last"] + 1)
+                                                        for n in nums])))
     lines.append("FINISH")
     Path(path).write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
     return {"file": Path(path).name, "faces": len(prep.faces), "skins_left_out": len(prep.skins),
@@ -1047,21 +1233,24 @@ def open_joints(prep: Prepared) -> dict:
     return out
 
 
-def write_all(workspace, prep: Prepared, *, units: str = "m", source: str = "", connection: str = "bonded") -> dict:
+def write_all(workspace, prep: Prepared, *, units: str = "m", source: str = "", connection: str = "bonded",
+              groups: dict | None = None) -> dict:
     """mesh.inp, mesh.bdf and mesh.cdb for the assembly. Returns (the deck's record, exports). The deck
     is the deliverable; EACH solver file is written on its own, and one that fails is left out with
     its reason ({"error": ...}) - a note, never a lost mesh (Areen, 24 Oct: only a broken mesh fails)."""
     ws = Path(workspace)
-    deck = write_inp(ws / "mesh.inp", prep, units=units, source=source, connection=connection)
+    named = {"groups": groups} if groups else {}
+    deck = write_inp(ws / "mesh.inp", prep, units=units, source=source, connection=connection, **named)
     out: dict = {"deck": deck}
     for solver, name, write in (("nastran", "mesh.bdf", write_bdf), ("ansys", "mesh.cdb", write_cdb)):
         try:
-            out[solver] = write(ws / name, prep, units=units, source=source)
+            out[solver] = write(ws / name, prep, units=units, source=source, **named)
         except Exception as exc:  # noqa: BLE001 - a missing solver file is a note
             (ws / name).unlink(missing_ok=True)
             out[solver] = {"error": f"{type(exc).__name__}: {exc}"[:300]}
     return out
 
 
-__all__ = ["DEFAULT_REACH_SHARE", "INTERACTION", "JOINT_ID_BASE", "Joint", "NOT_TESTED", "Prepared", "open_joints", "prepare", "write_all", "write_bdf",
+__all__ = ["DEFAULT_REACH_SHARE", "INTERACTION", "JOINT_ID_BASE", "Joint", "NOT_TESTED", "Prepared", "named_groups",
+           "open_joints", "prepare", "write_all", "write_bdf",
            "write_cdb", "write_inp"]

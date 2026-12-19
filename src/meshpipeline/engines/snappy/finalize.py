@@ -131,6 +131,10 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
                               ". snappyHexMesh did not finish writing the mesh (a killed, "
                               "timed-out or cancelled run leaves a partial polyMesh); "
                               "re-run the mesh."))}
+    # VER-mark8..30: the asks at each mark that are met on the built mesh (better cells, a look, layers there) - before
+    # the mesh is checked, so every step after reads the mesh as delivered
+    from meshpipeline.engines.mark_rework import rework as _mark_rework
+    _mark_rework(ws)
     # EACH STEP TIMED: the steps after the mesher are minutes a customer waits too (as in the cfMesh
     # finalize)
     import time as _time
@@ -152,6 +156,9 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
         # set aside names how many places, the narrowest and the cells that would resolve them
         from meshpipeline.engines.gap_sizing import quality_plan
         q.update(quality_plan(ws))
+        # ...and a real fluid gap the ports' check left unplanned, named (CFDREQ-58)
+        from meshpipeline.engines.gap_sizing import named_quality
+        q.update(named_quality(ws))
         # ...and where its cells went, by the refinement and the rule that asked for them
         # (engines/snappy/cell_record): how a mesh shows it is not over-spent (rulebook 75)
         from meshpipeline.engines.snappy.cell_record import of_workspace as _cells_of
@@ -201,6 +208,18 @@ def finalize(workspace_dir: str, intake_patches: list, engine: str, domain: str 
                             "coverage_pct": v.get("coverage_pct")} for n, v in _walls.items()}
             except Exception:
                 logger.exception("finalize: layer-coverage parse failed (non-fatal)")
+    # CFDREQ-52: a wall-function ask is judged on the first cell, not the layer count - the coverage every reader
+    # takes becomes the share of the wall at the height asked or smaller than it because the part is thin there
+    try:
+        from meshpipeline.engines.cfd_requirements import wall_function_cover
+        q.update(wall_function_cover(ws, q))
+    except Exception:
+        logger.exception("finalize: wall-function first-cell cover failed (non-fatal)")
+    # RUN-18: the plan's cell need (what the part needs, the limit it was built to, whether it was held under it)
+    from meshpipeline.engines.cell_need import read_need
+    _need_rec = read_need(ws)
+    if _need_rec:
+        q["cell_need"] = _need_rec
     # THE HONEST LAYER-POLICY RECORD (engines/snappy/layer_policy.py). When the thin-feature
     # classifier locally reduced or dropped prism layers, the delivered quality data must SAY so
     # - per class: the layer count and the wall-area fraction it covers - so the reviewer and the

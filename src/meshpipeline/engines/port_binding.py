@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 # The symmetric ratio bound of the area test: measured/declared must land in [LO, HI]. A 25%
 # band either way separates standard adjacent bores by a full band (40 vs 60 mm differs 2.25x
@@ -36,6 +36,11 @@ _EPS = 1e-9  # so exact boundary ratios (0.75, 1.25) compare inclusively despite
 class BindError(ValueError):
     """A declaration that cannot be bound unambiguously. Raised before any meshing happens,
     so it costs seconds and carries everything the user needs to disambiguate."""
+
+
+class NoOpeningError(BindError):
+    """INT-tmp28: a declared port that no measured opening answers (fewer openings than ports, a location hint near
+    none, a size no opening has) - the one refusal an opening left as wall can settle (inside_stage.bind_or_wrap)."""
 
 
 def _bore_mm(entry: dict):
@@ -112,6 +117,9 @@ class Binding:
     port_map: dict[str, str]           # user name -> engine opening key
     folded_into_wall: tuple[str, ...]  # engine opening keys that are blind plugs, not ports
     evidence: tuple[dict, ...]         # one row per bound port, for the disclosure note
+    # TWO SIZE FORMS ON ONE PORT: the form each such port was bound by, and the words that say so
+    size_forms: dict[str, str] = field(default_factory=dict)
+    said: tuple[str, ...] = ()
 
 
 def _dist(a, b) -> float:
@@ -182,6 +190,88 @@ def _listing(openings: list[tuple]) -> str:
     return "\n".join(rows)
 
 
+#: INT-tmp14: a hint nearly as near two openings binds the one whose PLANE it lies on - its distance off that plane at
+#: most this share of its distance off the other's (two mouths 25 mm apart facing opposite ways never tie)
+RULE_PLANE_TIE = "INT-tmp14"
+PLANE_TIE_MARGIN = 0.5
+#: ...and the farther plane at least this share of the smaller opening's size (square root of its area) off the hint
+PLANE_TIE_MIN_SHARE = 0.05
+
+
+def _plane_pick(hint_m: tuple, two: list, openings: dict) -> int | None:
+    """INT-tmp14: which of two candidate openings (`two`, as ranked: [(key, (area, centroid, opening))]) the hint lies
+    on the plane of - by each opening's recorded unit normal; None when either has no normal or neither plane is
+    decisively nearer."""
+    if len(two) < 2:
+        return None
+    off = []
+    for key, (_a, c, _o) in two:
+        o = openings.get(key) or {}
+        n = o.get("normal") or o.get("plane_normal")      # (a plane's normal: its sign is not read)
+        if not n or len(n) != 3:
+            return None
+        nn = math.sqrt(sum(float(v) ** 2 for v in n)) or 0.0
+        if nn <= 0.0:
+            return None
+        off.append(abs(sum((float(h) - float(ci)) * float(v) / nn for h, ci, v in zip(hint_m, c, n))))
+    # planes that (nearly) coincide - two mouths side by side on one face - tell nothing: the tie stands
+    size = math.sqrt(max(min(float(two[0][1][0]), float(two[1][1][0])), 0.0))
+    if max(off) <= PLANE_TIE_MIN_SHARE * size:
+        return None
+    if off[0] <= PLANE_TIE_MARGIN * off[1]:
+        return 0
+    if off[1] <= PLANE_TIE_MARGIN * off[0]:
+        return 1
+    return None
+
+
+#: A PORT GIVEN MORE THAN ONE SIZE FORM IS BOUND, NEVER REFUSED (19 Dec lab: a box duct's inlet typed as "30 mm
+#: diameter" and "900 mm2" was refused here, and the staging fell to the inside wrap, which held every cell to the
+#: wrap's reach: the family's three levels built one mesh). The form whose area is nearest a measured opening (the one
+#: nearest its location hint, when it has one) is the one bound, and that is said.
+RULE_SIZE_FORMS = "INT-tmp49"
+_FORMS = (("diameter", "diameter"), ("area", "area"), ("wh", "width x height"))
+
+
+def _one_form(p: DeclaredPatch, form: str) -> DeclaredPatch:
+    if form == "diameter":
+        return replace(p, area_mm2=None, width_mm=None, height_mm=None)
+    if form == "area":
+        return replace(p, diameter_mm=None, inner_diameter_mm=None, width_mm=None, height_mm=None)
+    return replace(p, diameter_mm=None, inner_diameter_mm=None, area_mm2=None)
+
+
+def _form_words(p: DeclaredPatch, form: str) -> str:
+    if form == "diameter":
+        return f"a {p.diameter_mm:g} mm diameter"
+    if form == "area":
+        return f"a {p.area_mm2:g} mm² area"
+    return f"{p.width_mm:g} x {p.height_mm:g} mm"
+
+
+def one_size_form(p: DeclaredPatch, openings: list) -> tuple[DeclaredPatch, str, str]:
+    """(the port with one size form, that form, the words saying which was used) - RULE_SIZE_FORMS. `openings`: the
+    measured (key, area m2, centroid m, opening) rows."""
+    forms = [f for f, _w in _FORMS if _one_form(p, f).sizing_forms() == 1 and _one_form(p, f).declared_area_m2()]
+    if not forms:
+        return p, "", ""
+    pool = openings
+    if p.near_mm is not None and openings:
+        hint = tuple(v / 1000.0 for v in p.near_mm)
+        pool = [min(openings, key=lambda o: _dist(o[2], hint))]
+    def miss(f: str) -> tuple[float, float]:
+        a = float(_one_form(p, f).declared_area_m2() or 0.0)
+        best = min(pool, key=lambda o: abs(math.log(max(float(o[1]), 1e-30) / a))) if pool and a > 0 else None
+        return (abs(math.log(max(float(best[1]), 1e-30) / a)) if best else math.inf,
+                float(best[1]) if best else 0.0)
+    chosen = min(forms, key=lambda f: miss(f)[0])
+    area = miss(chosen)[1]
+    given = " and ".join(_form_words(p, f) for f in forms)
+    words = (f"{p.name} was given as {given}: {_form_words(p, chosen)} matches the opening there"
+             + (f" ({area * 1e6:.0f} mm²)" if area > 0 else "") + ", so that is the size it was bound by")
+    return _one_form(p, chosen), chosen, words
+
+
 def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
     walls = [d for d in declared if d.role == "wall"]
     ports = [d for d in declared if d.role in ("inlet", "outlet")]
@@ -196,11 +286,17 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
                 for key, rec in sorted(t["openings"].items())]
     frame = _frame(t)
 
-    # Rule 0: every port must be bindable by SOMETHING - one sizing form, a location, or both.
-    for p in ports:
+    # Rule 0: every port must be bindable by SOMETHING - one sizing form, a location, or both. A port given more
+    # than one size form is bound by the one a measured opening matches (RULE_SIZE_FORMS)
+    size_forms: dict[str, str] = {}
+    said: list[str] = []
+    for i, p in enumerate(ports):
         if p.sizing_forms() > 1:
-            raise BindError(f"port '{p.name}' declares more than one size form "
-                            f"(diameter/area/width x height) - state exactly one")
+            p, form, words = one_size_form(p, openings)
+            if form:
+                ports[i] = p
+                size_forms[p.name] = form
+                said.append(words)
         if p.declared_area_m2() is None and p.near_mm is None:
             raise BindError(f"port '{p.name}' has no size and no location - state its "
                             f"diameter (or area, or width x height) or roughly where it is.\n"
@@ -210,7 +306,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
     # opening's planar face is encoded as a B-spline (the detector misses it) or the declaration
     # names a port the part does not have. Both need the user, not a retry.
     if len(openings) < len(ports):
-        raise BindError(
+        raise NoOpeningError(
             f"declared {len(ports)} ports but only {len(openings)} openings were detected.\n"
             f"Detected openings:\n{_listing(openings)}\n{frame}\n"
             f"If a real opening is missing its face may be modelled as a B-spline rather than "
@@ -251,11 +347,19 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
         d1 = _dist(hint_m, centroid)
         d2 = _dist(hint_m, ranked[1][1][1]) if len(ranked) > 1 else math.inf
         if d1 > HINT_MAX_BBOX_FRACTION * diag:
-            raise BindError(
+            raise NoOpeningError(
                 f"port '{p.name}' states a location {p.near_mm} mm but the nearest detected "
                 f"opening is {d1:.4f} m away (limit {HINT_MAX_BBOX_FRACTION * diag:.4f} m) - "
                 f"the hint does not plausibly refer to any opening.\n"
                 f"Detected openings:\n{_listing(openings)}\n{frame}")
+        if d1 > HINT_MARGIN * d2:
+            # INT-tmp14: two openings near alike from the hint are told apart by their planes (each opening's
+            # normal): the hint lies on its own opening's plane, never on the other's
+            d3 = _dist(hint_m, ranked[2][1][1]) if len(ranked) > 2 else math.inf
+            won = _plane_pick(hint_m, ranked[:2], t["openings"]) if d1 <= HINT_MARGIN * d3 else None
+            if won is not None:
+                key, (area, centroid, opening) = ranked[won]
+                d1, d2 = 0.0, math.inf
         if d1 > HINT_MARGIN * d2:
             k2, (a2, c2, _o2) = ranked[1]
             raise BindError(
@@ -316,7 +420,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
                             key=lambda k: pool[k][1])
         names = sorted(p.name for p in class_ports)
         if len(candidates) < len(class_ports):
-            raise BindError(
+            raise NoOpeningError(
                 f"declared ports {names} ({class_area * 1e6:.1f} mm2) match only "
                 f"{len(candidates)} detected opening(s) of that size - a declared port has "
                 f"no opening.\nDetected openings:\n{_listing(openings)}\n{frame}\n"
@@ -367,7 +471,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
             if t["openings"][key].get("opening") else {})}
         for name, key in sorted(bound.items()))
     return Binding(wall_name=walls[0].name, port_map=dict(sorted(bound.items())),
-                   folded_into_wall=folded, evidence=evidence)
+                   folded_into_wall=folded, evidence=evidence, size_forms=size_forms, said=tuple(said))
 
 
 def declaration_targets(intake_patches: list) -> list:
@@ -383,6 +487,10 @@ def declaration_targets(intake_patches: list) -> list:
                     # the declared SHAPE, for candidates whose opening is an inner wire:
                     # circles are matched by bore diameter, rectangles by W x H
                     "d_m": (dp.diameter_mm / 1000.0 if dp.diameter_mm is not None else None),
+                    # INT-tmp47: a ring round a centre body - the body's diameter (its own end face is no port)
+                    **({"inner_d_m": dp.inner_diameter_mm / 1000.0}
+                       if dp.diameter_mm is not None and dp.inner_diameter_mm is not None
+                       and 0.0 < dp.inner_diameter_mm < dp.diameter_mm else {}),
                     "wh_m": ((dp.width_mm / 1000.0, dp.height_mm / 1000.0)
                              if dp.width_mm is not None and dp.height_mm is not None
                              else None)})
@@ -403,6 +511,14 @@ def bind_intake(t: dict, intake_patches: list, *, bore: bool = True) -> tuple[di
         return t, "wall", ""
     b = bind_ports([DeclaredPatch.from_intake(p) for p in declared], t)
     out = apply_binding(t, b)
+    if b.size_forms:
+        # RULE_SIZE_FORMS: the size each such port was bound by is the one its notes compare
+        keep = {"diameter": ("diameter_mm", "outer_diameter_mm", "inner_diameter_mm"), "area": ("area_mm2",),
+                "wh": ("width_mm", "height_mm")}
+        drop = {k for ks in keep.values() for k in ks}
+        declared = [({k: v for k, v in p.items() if k not in drop or k in keep[b.size_forms[str(p.get("name"))]]}
+                     if str(p.get("name")) in b.size_forms else p) for p in declared]
+        out["binding"]["size_forms"] = dict(b.size_forms)
     # A TYPED SIZE THE GEOMETRY DISAGREES WITH, said before meshing: the measured opening is the
     # one meshed and judged (engines/region_check). pvc_mixing_tee's "about 20 mm" bound to the
     # pipe end's 330 mm2 metal ring, and the 801 mm2 bore it opens into is what the flow crosses.
@@ -419,7 +535,8 @@ def bind_intake(t: dict, intake_patches: list, *, bore: bool = True) -> tuple[di
     note = (f"bound to your declared ports: {rows}; wall = {b.wall_name}"
             + (f"; {len(b.folded_into_wall)} blind face(s) folded into the wall"
                if b.folded_into_wall else "")
-            + (". Sizes: " + "; ".join(sizes) if sizes else ""))
+            + (". Sizes: " + "; ".join(sizes) if sizes else "")
+            + ("".join(f". {w}" for w in b.said)))
     return out, b.wall_name, note
 
 

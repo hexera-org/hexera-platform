@@ -82,6 +82,54 @@ def _target_obligations(manifest, engine_params, purpose):
     return ()
 
 
+def _place_index(resp, mesh, workspace, **kw) -> None:
+    """CHAT-llm13: the delivered mesh place by place on the viewer response (engines/place_index). NEVER a reason to
+    lose the view or the delivery: anything that goes wrong - the module itself included - leaves the response as it
+    was, and the chat then says it holds only the whole-mesh numbers (application/mesh_lookup.NO_INDEX)."""
+    try:
+        from meshpipeline.engines import place_index
+        place_index.attach(resp, mesh, workspace, **kw)
+    except Exception as exc:  # noqa: BLE001 - the index is the chat's, never the delivery's
+        import logging
+        logging.getLogger(__name__).warning("place index not attached: %s", type(exc).__name__)
+
+
+def _link_rows(resp: dict, mesh) -> None:
+    """RESULT-4: each row of the result's check that a heatmap measure reads at the same limit names it, and a
+    model's solid-element rows carry where their elements past the limit are (engines/solid_shape.places, measured on
+    the mesh's own hexahedra, wedges, pyramids and tetrahedra) - so the result screen can take the user to them. Never
+    a reason to lose the view."""
+    try:
+        import time
+        from types import SimpleNamespace
+
+        import numpy as np
+
+        from meshpipeline.render.quality_spread import WORST_CAP, link_rows
+        rows = (((resp.get("fea") or {}).get("check") or {}).get("rows")) or []
+        if not rows:
+            return
+        metrics = (resp.get("quality_fields") or {}).get("metrics") or {}
+        places = None
+        cells = [np.asarray(c) for c in ((mesh or {}).get("cells") or ()) if len(c)]
+        if cells and any(str((r or {}).get("key") or "").startswith("solid_") for r in rows):
+            from meshpipeline.engines.solid_shape import places as solid_places
+            kinds = {8: "CHEXA", 6: "CPENTA", 5: "CPYRAM", 4: "CTETRA"}
+            t0 = time.monotonic()
+            places = solid_places(SimpleNamespace(nodes=np.asarray(mesh["points"], float), blocks=[
+                SimpleNamespace(kind=kinds[c.shape[1]], conn=c + 1) for c in cells if c.shape[1] in kinds]),
+                cap=WORST_CAP)
+            import logging
+            logging.getLogger(__name__).info("solid element places: %.2fs (RESULT-4)", time.monotonic() - t0)
+        # an analysis model's view measured its solid elements itself (engines/fea_view_quality.model_fields): the
+        # places of the rows no measure reads come with it, in the view's lengths
+        places = places or (resp.get("quality_fields") or {}).get("row_places")
+        link_rows(rows, metrics, places, (resp.get("quality_fields") or {}).get("asks"))
+    except Exception as exc:  # noqa: BLE001 - a link is a convenience; the view stands without it
+        import logging
+        logging.getLogger(__name__).warning("result rows not linked: %s", type(exc).__name__)
+
+
 def _viewer_surface():
     from meshpipeline.engines.gmsh.viewer_surface import read_msh, surface_patches_of
     from meshpipeline.render.viewer_pack import stl_response
@@ -89,7 +137,9 @@ def _viewer_surface():
 
     def _hook(workspace, *, roles, units, skip_names=()):
         from pathlib import Path
-        if (Path(workspace) / "fea_plan.json").exists():
+
+        from meshpipeline.engines.fea_engineer import is_engineer_workspace
+        if (Path(workspace) / "fea_plan.json").exists() or is_engineer_workspace(workspace):
             # AN FEA MESH (FEA build step 5): every CAD face its own clickable part, Face_k as the
             # deck names it, and the FEA result block. Its heatmap is the FEA's own measures (the
             # verdict's figures and limits, engines/fea_view_quality) - never a flow mesh's
@@ -97,15 +147,41 @@ def _viewer_surface():
             from meshpipeline.engines.fea_view_quality import attach as attach_fea_quality
             from meshpipeline.engines.shell_delivery import is_shell_workspace
             from meshpipeline.render.viewer_pack import polygon_response
+            mesh = None
             try:
                 mesh = read_msh(workspace, by_face=True, face_names=viewer_face_names(workspace))
                 # A DELIVERED SHELL IS QUADS: drawn as its real elements, so "Solid + edges" shows the
                 # quads it is - a triangle soup drew every quad with its diagonal, a triangle mesh to an
                 # engineer. A solid's surface is triangles and is served exactly as before.
                 shell = is_shell_workspace(workspace)
+                from meshpipeline.engines.gmsh.viewer_surface import thinned_for_view
+                shown = mesh if shell else thinned_for_view(mesh)
                 resp = (polygon_response(mesh, roles, units, skip_names) if shell
-                        else stl_response(surface_patches_of(mesh), roles, units, skip_names))
-                attach_fea_quality(resp, mesh, workspace, shell=shell)
+                        else stl_response(surface_patches_of(shown), roles, units, skip_names))
+                kept: dict = {}
+                if shown is mesh:
+                    attach_fea_quality(resp, mesh, workspace, shell=shell, keep=kept)
+                    # CHAT-llm13: the mesh place by place, for the chat - built here, where the mesh is (a shell or
+                    # bricks by smooth region, engines/place_index_polys: stage 3)
+                    _place_index(resp, mesh, workspace, units=units)
+                else:
+                    # RUN-7's view cap on a mesh read whole: the heatmap measured on the full surface, carried onto
+                    # the thinned one (every drawn triangle the worst near it), as a bucket mesh's stand-in is
+                    from meshpipeline.engines.fea_view_quality import remap
+                    full = {"patches": [{"name": str(n)} for n, _p in mesh.get("patches") or []]}
+                    attach_fea_quality(full, mesh, workspace, shell=False, keep=kept)
+                    if resp is not None and full.get("quality_fields"):
+                        resp["quality_fields"] = remap(full["quality_fields"], mesh, shown)
+                    # CHAT-llm13: indexed on the full mesh (the view is thinned, the numbers are not)
+                    _place_index(resp, mesh, workspace, units=units, quality_fields=full.get("quality_fields"))
+                    if resp is not None:
+                        resp["downsampled"] = dict(shown.get("downsampled") or {})
+                # THE INSIDE FOR SECTION (Areen, 15 Dec): a solid's tetrahedra packed beside the payload, so the view's
+                # cut shows whole elements; the payload says it is there (engines/fea_section)
+                if resp is not None and not shell and mesh and mesh.get("tets"):
+                    from meshpipeline.engines import fea_section
+                    if fea_section.write(workspace, mesh, kept.get("values")):
+                        resp["section"] = {"volume": True, "tets": int(sum(len(b) for b in mesh["tets"]))}
             except Exception as exc:  # noqa: BLE001 - a valid FEA mesh is delivered without its view
                 import logging
 
@@ -116,6 +192,7 @@ def _viewer_surface():
                 fea = results(workspace)
                 if fea:
                     resp["fea"] = {**fea, "view_note": resp["view_note"]} if resp.get("view_note") else fea
+                    _link_rows(resp, mesh)
             return resp
         # named boundary groups from mesh.msh → the shared kind=stl payload, coloured by the
         # quality of the cells behind each face - the same measurement an OpenFOAM mesh gets
@@ -174,6 +251,8 @@ HOME_TURF = (
 SPEC = EngineSpec(
 
         name="gmsh",
+        # an FEA rework remeshes an area of the solid mesh already built (engineer/routes/gmsh_fea)
+        reworks_kept_base_for=("fea",),
         validation_notes=(
             "solid-body→solid-volume (structural): full-pipeline e2e on the real elbow90 STEP "
             "(13,985 order-2 tets delivered, 2026-07-10). Fluid domain→fluid-volume (CFD on a "
@@ -247,9 +326,11 @@ SPEC = EngineSpec(
         # volume it bounds, for every flow. A surface upload has no B-rep: for EXTERNAL flow the
         # driver classifies its triangles into faces and cuts the body out of a far-field box
         # (engines/gmsh/surface_volume.py); for INTERNAL flow it is taken through the staged fluid
-        # boundary, declared once below as input_contract.internal_from_surface. Structural FEA
-        # stays CAD-only (a solid's faces carry its boundary conditions).
-        accepts=(FlowSupport("structural", ("cad",)),
+        # boundary, declared once below as input_contract.internal_from_surface. Structural FEA takes
+        # a CLOSED triangle file too (18 Dec, the live grid's bracket as STL/OBJ/GLB/3DM): the run
+        # closes it and builds its solid (cad/triangle_solid), and the engineer meshes the volume its
+        # triangles bound, its faces split where the surface folds.
+        accepts=(FlowSupport("structural", ("cad", "surface")),
                  FlowSupport("external", ("cad", "surface")),
                  FlowSupport("internal", ("cad",))),
         # a tetrahedral mesher of a prepared volume: last on the flow ladders
@@ -330,6 +411,14 @@ SPEC = EngineSpec(
                 M("shell_abaqus.inp", required=False),
                 M("shell.cdb", required=False),
                 M("shell_run.json", required=False),
+                # NOTE-spec4: the analysis model's decks (engines/model_route); written only on that path
+                M("model_sol103_modal.bdf", required=False),
+                M("model_sol101_static.bdf", required=False),
+                M("model_modal.inp", required=False),
+                M("model_static.inp", required=False),
+                M("model_abaqus_modal.inp", required=False),
+                M("model_abaqus_static.inp", required=False),
+                M("model_spec_outcome.json", required=False),
                 # MIXED-5: a part Auto settled as shell + solid (engines/mixed_run); written only on that path
                 M("mixed.bdf", required=False),
                 M("mixed.inp", required=False),

@@ -28,8 +28,9 @@ def _build(**over):
 def test_success_is_truthful_and_names_the_engine():
     fr = _build()
     msg = render_message(fr)
-    assert "completed successfully" in msg and "cfmesh" in msg
-    assert "ready to download" in msg and "Review: passed" in msg
+    assert "completed successfully" in msg and "Engine: Cube mesh (even layer along the wall)" in msg
+    # the download button sits beside the mesh: a ready file is not said again in the text (RESULT-1)
+    assert "Required deliverable" not in msg and "Review: passed" in msg
     assert fr.outcome_code == "success" and fr.failure_category is None
 
 
@@ -106,7 +107,7 @@ def test_a_non_patch_gate_failure_leaves_patch_contract_ok_true():
 def test_the_engine_is_the_executed_engine_only():
     fr = _build(engine="cfmesh")
     assert fr.engine == "cfmesh"
-    assert "cfmesh" in render_message(fr) and "gmsh" not in render_message(fr)
+    assert "Engine: Cube mesh (even layer along the wall)" in render_message(fr) and "gmsh" not in render_message(fr).lower()
 
 
 # no secrets / paths / keys in any rendered message

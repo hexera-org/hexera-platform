@@ -42,10 +42,7 @@ import meshpipeline.agents.intake.settings as icfg
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.api.v1 import upload as _multipart
 from meshpipeline.contracts.intake_formats import (
-    ACCEPTED_SUFFIXES,
-    refusal_suffix,
     staged_name_for,
-    unsupported_message,
 )
 
 logger = logging.getLogger(__name__)
@@ -130,8 +127,7 @@ def _too_large(size: int) -> str:
 
 def _checked_name(filename: str) -> tuple[str, str]:
     cleaned, suffix = _multipart.sanitised_upload_name(filename)
-    if suffix not in ACCEPTED_SUFFIXES:
-        raise HTTPException(status_code=422, detail=unsupported_message(refusal_suffix(cleaned)))
+    _multipart.name_gate(cleaned, suffix)
     return cleaned, suffix
 
 
@@ -319,7 +315,9 @@ async def finalize_direct_upload(
                 raise HTTPException(status_code=503, detail=_STORE_DOWN) from exc
 
             try:
+                asked = suffix
                 dest, suffix = await asyncio.to_thread(_multipart.checked_upload, dest, suffix)
+                filename = _multipart.named_as_read(filename, asked, suffix)
             except HTTPException:
                 await _discard(store, scope, "the uploaded object is not geometry this product "
                                              "reads")
@@ -370,8 +368,8 @@ async def finalize_direct_upload(
     session_id, source_payload, interpretation_payload = recorded
     logger.info("finalize_direct_upload: stored %d bytes as source %s - session_id=%s owner=%s",
                 counted, source_id, session_id, owner_id)
-    _multipart._enqueue_geometry_check(str(session_id), owner_id, source_payload=source_payload,
-                                       interpretation_payload=interpretation_payload)
+    await asyncio.to_thread(_multipart._enqueue_geometry_check, str(session_id), owner_id,
+                            source_payload=source_payload, interpretation_payload=interpretation_payload)
 
     greeting = _multipart.UPLOAD_ACKNOWLEDGEMENT if icfg.INTAKE_GREETING_ON_UPLOAD else ""
     if greeting:

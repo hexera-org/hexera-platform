@@ -40,6 +40,51 @@ def test_the_fixed_phrases_name_the_element_kind(text, kind):
     assert MR.kind_in_words(text) == kind
 
 
+#: NOTE-28: words that PREFER quads - a saved standard's "Mostly quads; use triangles where they fit better." was
+#: read as triangles only, and the stage asked to switch a quads user to Triangles
+PREFERS_QUADS = ["Mostly quads; use triangles where they fit better.", "Mostly quads", "mostly quads, a few trias",
+                 "use triangles where they fit better", "Use triangles where needed", "quad-dominant mesh",
+                 "Quad dominant shell mesh", "quads preferred", "Prefer quads, triangles where necessary",
+                 "Mainly quads with triangles where a quad can't be well shaped", "quads where possible",
+                 "predominantly 4-node quads", "triangles only where needed", "trias where required"]
+
+
+@pytest.mark.parametrize("text", PREFERS_QUADS)
+def test_words_that_prefer_quads_are_quads_never_triangles(text):
+    assert MR.prefers_quads(text) and MR.kind_in_words(text) == "quads"
+
+
+@pytest.mark.parametrize("text", ["triangles only", "all trias", "no quads", "tria mesh", "Shell elements: triangles",
+                                  "use triangles for shells"])
+def test_only_words_that_ask_for_triangles_alone_are_triangles(text):
+    assert not MR.prefers_quads(text) and MR.kind_in_words(text) == "triangles"
+
+
+@pytest.mark.parametrize("text", PREFERS_QUADS[:6])
+@pytest.mark.parametrize("model_read", ["", "triangles_only", "quads_only", "other"])
+def test_a_preference_for_quads_is_read_as_the_quads_preference_whatever_the_model_did(text, model_read):
+    kinds = [(model_read, text)] if model_read in ("triangles_only", "quads_only") else []
+    answer = json.loads(_answer(kinds))
+    if model_read == "other":
+        answer["other"] = [{"quote": text, "kind": "mesh"}]
+    req, dropped, na = MR.check(json.dumps(answer), text)
+    assert req["kind"]["shell"] == "quads" and dropped == []
+    assert [(r["field"], r["asked"]) for r in req["rows"]] == [("quads_only", MR.PREFERRED_WORDS)]
+    # never told back as "not applied" or as guidance, and the mesher takes it as the preference (no strict quads)
+    assert na == []
+    from meshpipeline.engines import shell_requirements as SR
+
+    assert SR.kind_of(req) is None
+
+
+def test_the_founders_settings_line_starts_the_stage_on_quads():
+    sec = _notes("Mostly quads; use triangles where they fit better.", [("triangles_only", "use triangles where they "
+                                                                         "fit better")])
+    req = MR.requirements_of(sec)
+    assert req["kind"]["shell"] == "quads"
+    assert "triangles only" not in " ".join(MR.words(sec))
+
+
 @pytest.mark.parametrize("text", ["Shell elements: triangles", "trias", "tri mesh", "use triangles for shells"])
 def test_a_kind_the_model_left_in_no_field_is_read_from_the_users_line(text):
     notes = f"Global size 10 mm.\n{'Shell elements: ' + text if text == 'trias' else text}"
@@ -168,11 +213,6 @@ def _run(tmp_path, name: str, state: dict, monkeypatch, router=None):
 
 
 def test_a_run_makes_triangles_from_the_settings_switch_and_quads_when_the_stage_says_so(tmp_path, monkeypatch):
-    import hashlib
-
-    def _sha(p):
-        return hashlib.sha256(p.read_bytes()).hexdigest()
-
     _ws0, plain, plan0 = _run(tmp_path, "plain", {}, monkeypatch)
     ws1, tri, plan1 = _run(tmp_path, "tri", {MS.STATE_KEY: _std("triangles")}, monkeypatch)
     ws2, back, plan2 = _run(tmp_path, "back", {MS.STATE_KEY: _std("triangles"), MS.STAGE_KEY: "quads"}, monkeypatch)
@@ -182,11 +222,13 @@ def test_a_run_makes_triangles_from_the_settings_switch_and_quads_when_the_stage
     assert plan2["words"][1] == "Quads, chosen on the stage."
     # the stage's Quads is today's shell, file for file
     assert (back["elements"], back["quads"], back["trias"]) == (plain["elements"], plain["quads"], plain["trias"])
-    for f in ("shell.bdf", "shell_abaqus.inp", "shell.cdb", "shell.msh"):
-        assert _sha(_ws0 / f) == _sha(ws2 / f), f
-    # every deck says triangles: CTRIA3, CalculiX S6 (SHWRITE-2), Abaqus S3, SHELL181 triangles
+    from tests import shell_fixtures as sf
+
+    # (SHMESH-140: the same mesh - its nodes within a hair of each other run to run, not the same bytes)
+    assert sf.mesh_files_differ(_ws0, ws2, ("shell.bdf", "shell_abaqus.inp", "shell.cdb", "shell.msh")) == []
+    # every deck says triangles: CTRIA3, CalculiX S3 (typed 3-node triangles, SHWRITE-new1), Abaqus S3, SHELL181
     assert "$ Mesh only: 0 CQUAD4 and" in (ws1 / "shell.bdf").read_text()
-    assert "*ELEMENT, TYPE=S6" in (ws1 / "shell.inp").read_text()
+    assert "*ELEMENT, TYPE=S3" in (ws1 / "shell.inp").read_text()
     assert "*ELEMENT, TYPE=S3" in (ws1 / "shell_abaqus.inp").read_text()
     assert "SHELL181 triangles" in (ws1 / "shell.cdb").read_text()
     from meshpipeline.engines.fea_results import results
@@ -194,6 +236,9 @@ def test_a_run_makes_triangles_from_the_settings_switch_and_quads_when_the_stage
     res = results(ws1)
     assert res["summary"].startswith("A mid-surface shell:") and "triangular plate elements" in res["summary"]
     assert res["plan_words"][1] == "Triangles, from your settings."
+    # the S3 CalculiX carries is said with what it costs, and the result names it
+    assert any("quadratic triangles" in w for w in res["plan_words"]), res["plan_words"]
+    assert any(": S3 plates" in s["words"] for s in res["solvers"] if s["solver"] == "calculix"), res["solvers"]
 
 
 def test_a_run_takes_triangles_from_the_notes_over_the_settings(tmp_path, monkeypatch):
@@ -290,3 +335,17 @@ def test_the_api_takes_only_quads_or_triangles():
     assert MeshingStandardIn(text="", shell_elements="triangles").shell_elements == "triangles"
     with pytest.raises(ValidationError):
         MeshingStandardIn(text="", shell_elements="tets")
+
+
+
+@pytest.mark.parametrize("line", ["Mostly quads; use triangles where they fit better.", "Quad-dominant, trias where "
+                                  "needed", "Use triangles where they fit better"])
+def test_a_saved_standard_that_prefers_quads_never_starts_the_stage_on_triangles(line):
+    """NOTE-28, the live report: a saved standard's "Mostly quads; use triangles where they fit better." started the
+    stage on Triangles and asked "Your settings say Triangles. Use Quads for this run?"."""
+    std = MS.snapshot(line, None, shell_elements="quads")
+    assert SE.start([], standard=std)["value"] == "quads"
+    view = SE.view({"mesh_as": "shell"}, [], standard=std)
+    assert view["value"] == "quads" and "say Triangles" not in " ".join(view.get("confirm", {}).values())
+    # said in the chat, the same
+    assert SE.start([{"role": "user", "content": line}], standard=_std("quads"))["value"] == "quads"

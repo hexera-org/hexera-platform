@@ -314,18 +314,25 @@ def fea_export_plan(job_id: uuid.UUID, workspace: Path) -> list[_Planned]:
     """AN FEA MESH'S SOLVER FILES, one download each (FEA build step 6: mesh once, export many - the
     user picks the solver at download). Each is an optional `mesh` row under its own logical key;
     the bundle still carries them all. Nothing for any other run."""
+    from meshpipeline.engines.fea_engineer import is_engineer_workspace
     from meshpipeline.engines.fea_writers import EXPORT_ARTIFACTS
-    if not (workspace / "fea_plan.json").exists():
+    if not (workspace / "fea_plan.json").exists() and not is_engineer_workspace(workspace):
+        # (the AI mesh engineer's FEA solid writes no fea_plan.json: its solver files are offered all the same)
         return []
     from meshpipeline.artifact_keys import export_key
     from meshpipeline.engines.bucket_files import kept
     held = kept(workspace)
     out = []
-    from meshpipeline.engines.shell_delivery import is_shell_workspace
+    from meshpipeline.engines.shell_delivery import is_model_workspace, is_shell_workspace
     shell = is_shell_workspace(workspace)
+    model = is_model_workspace(workspace)
     for logical, file_name, _label in EXPORT_ARTIFACTS:
         if shell and file_name.startswith("mesh."):
             # SHSTAGE-7: a delivered shell's mesh.inp is its own shell.inp, the delivery's marker - offered once
+            continue
+        if model and file_name.startswith("shell"):
+            # NOTE-spec18: an analysis model's shell.* files are copies of its first decks (model_*), kept for the
+            # delivery's own steps: offered they read "Shell mesh: ... CQUAD4 / CTRIA3" on a mesh of bricks
             continue
         src = workspace / file_name
         if src.exists() and src.stat().st_size > 0:
@@ -345,7 +352,8 @@ def cfd_export_plan(job_id: uuid.UUID, workspace: Path) -> list[_Planned]:
     zip, the Fluent mesh, the EnSight case - written on the mesher). Only the files that belong to
     the mesh delivered (cfd_exports.offered); nothing for any other run."""
     from meshpipeline.engines.cfd_exports import offered
-    if (workspace / "fea_plan.json").exists():
+    from meshpipeline.engines.fea_engineer import is_engineer_workspace
+    if (workspace / "fea_plan.json").exists() or is_engineer_workspace(workspace):
         return []
     from meshpipeline.artifact_keys import export_key
     from meshpipeline.engines.bucket_files import kept
@@ -362,6 +370,27 @@ def cfd_export_plan(job_id: uuid.UUID, workspace: Path) -> list[_Planned]:
                                 "application/zip", src, required=False, chunks=_kept_raw(k),
                                 expect_bytes=k.bytes))
     return out
+
+
+def plan_artifacts(job_id: uuid.UUID, workspace: Path, scratch: list[Path], engine: str) -> list[_Planned]:
+    """The delivery plan of a finished workspace - what upload_job_artifacts uploads - for a delivery that registers
+    no job rows (a study build, application/study_workers.keep_outputs). `scratch` collects the files it wrote."""
+    return _build_plan(job_id, Path(workspace), scratch, engine)
+
+
+def upload_planned(store, p: _Planned, *, scratch_dir: Path):
+    """One planned artifact uploaded and checked as upload_job_artifacts does it (a streamed one from the exchange
+    bucket, RUN-7); an object that fails the check is deleted and the upload raises."""
+    stored = (_upload_streamed(store, p, scratch_dir=scratch_dir) if p.chunks is not None
+              else store.upload_file(local_path=p.local_path, object_key=p.object_key, content_type=p.content_type))
+    bad = _verify_streamed(store, stored, p) if p.chunks is not None else _verify_integrity(stored, p.local_path)
+    if bad:
+        try:
+            store.delete_object(object_key=stored.object_key)
+        except Exception:  # noqa: BLE001 - a stray object is the store's to sweep
+            logger.warning("artifact_uploader: %s not deleted after a failed check", stored.object_key)
+        raise RequiredArtifactDeliveryError(f"{p.artifact_type.value} failed its integrity check: {bad}")
+    return stored
 
 
 def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
@@ -437,11 +466,28 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
     _vpath = Path(_vname)
     _vpath.write_text(json.dumps(_payload, sort_keys=True, default=str))
     scratch.append(_vpath)
+    # RESULT-5: the few parts of the payload the sign-off report reads at the end of the run (application/
+    # signoff_delivery), kept beside the workspace - small, no patches. A report without them has no quality table.
+    try:
+        from meshpipeline.render.signoff_report import VIEW_FILE, view_facts
+        (workspace / VIEW_FILE).write_text(json.dumps(view_facts(_payload), sort_keys=True, default=str))
+    except Exception:  # noqa: BLE001 - a reading aid; the mesh is the deliverable
+        logger.warning("signoff report: the view facts were not kept", exc_info=True)
     plan.append(_Planned(ArtifactType.viewer_data, VIEWER_LOGICAL_KEY,
                          f"jobs/{job_id}/{VIEWER_LOGICAL_KEY}.json",
                          "application/json", _vpath,
                          required=is_required_class(spec.name, VIEWER_LOGICAL_KEY,
                                                     "structural" if _fea else "")))
+    # THE INSIDE OF AN FEA SOLID FOR SECTION (engines/fea_section): read by the viewer the first time Section is turned
+    # on. Internal (the viewer_data class is never offered for download) and optional: without it the view clips the
+    # surface. Only when this payload says it is there - a file left by an earlier attempt is not this mesh's.
+    from meshpipeline.engines.fea_section import SECTION_FILE, SECTION_LOGICAL_KEY
+    _section = workspace / SECTION_FILE
+    if _section.exists():
+        scratch.append(_section)            # (never packed into the review seed)
+        if ((_payload.get("surface") or {}).get("section") or {}).get("volume"):
+            plan.append(_Planned(ArtifactType.viewer_data, SECTION_LOGICAL_KEY,
+                                 f"jobs/{job_id}/{SECTION_FILE}", "application/gzip", _section, required=False))
 
     # THE MESH REPORT (render/mesh_report.py): every limit, place, hot spot, solver check and joint the short
     # result screen leaves out, as one page in the Everything bundle - written from the same payload the
@@ -521,6 +567,11 @@ def _build_plan(job_id: uuid.UUID, workspace: Path, scratch: list[Path],
     if review_seed.pack(str(job_id), workspace, _seed, skip=scratch):
         plan.append(_Planned(ArtifactType.viewer_data, review_seed.SEED_LOGICAL_KEY,
                              review_seed_key(str(job_id)), "application/gzip", _seed, required=False))
+    # THE DELIVERED MESH, FOR THE CHAT (CHAT-llm10): a few of the reviewer's own pictures of this mesh and their
+    # captions, kept so the chat can see how it came out. Internal and optional, as the seed (after it: not packed).
+    from meshpipeline.application import chat_views
+    for _logical, _key, _ctype, _path in chat_views.planned(str(job_id), workspace, scratch):
+        plan.append(_Planned(ArtifactType.viewer_data, _logical, _key, _ctype, _path, required=False))
     return plan
 
 

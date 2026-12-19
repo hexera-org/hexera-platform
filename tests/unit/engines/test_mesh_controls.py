@@ -113,7 +113,10 @@ def test_a_real_part_takes_the_count_through_its_walls_over_a_size_range(tmp_pat
     record[CA.RECORD_KEY] = req
     plan = FD.choose_plan(record, surface, diag, sizes={"Part_1": {"min_m": 0.006, "max_m": 0.008}})
     walls = [z for z in plan["zones"] if z["kind"] == "wall"]
-    assert walls and all(z["size_m"] == pytest.approx(z["thickness_m"] / 3, rel=1e-3) for z in walls)
+    # PLAN-fea-45: both asks met - 3 through each wall, and a wall thick enough to take 3 at the range's 7 mm keeps it
+    # (never coarser than the range for the count)
+    assert walls and all(z["size_m"] == pytest.approx(min(z["thickness_m"] / 3, 0.007), rel=1e-3) for z in walls)
+    assert all(z["thickness_m"] / z["size_m"] >= 3 * (1 - 1e-3) for z in walls)
     assert plan["controls"]["wall_elements"]["status"] == "applied"
     assert any(w.startswith("Walls: 3 elements through every wall, as your notes ask.") for w in plan["words"])
     assert any("to give the 3 elements through them your notes ask for" in w for w in plan["words"])
@@ -198,9 +201,9 @@ def test_the_report_holds_the_walls_to_the_count_asked():
     assert row["label"] == "Elements through the thinnest wall (2 planned; read to within 10%)" and row["limit"] == 1.8
     assert VL.through_wall_planned({"through_wall_asked": 3}) == (3, 2.7, ", as your notes ask")
     keys = dict(RPT._key_numbers({"surface": {"fea": {"through_wall": {"ok": True, "min": 5.0, "needed": 5}}}}))
-    assert keys["Walls"] == "every wall at least 5 elements thick"
+    assert keys["Walls"] == "thinnest wall 5 elements across"
     keys = dict(RPT._key_numbers({"surface": {"fea": {"through_wall": {"ok": False, "min": 4.2, "needed": 5}}}}))
-    assert keys["Walls"] == "thinnest wall 4.2 elements thick, 5 planned"
+    assert keys["Walls"] == "thinnest wall 4.2 elements across, 5 planned"
     # the plan's control carries the count asked, which the adapter hands the report
     knobs = {"zones": [], "growth": 1.3, "gentle": False}
     req, _d, _na = _read("5 elements through the thickness",
@@ -394,6 +397,29 @@ def test_a_route_answer_is_no_note_and_a_switch_does_not_turn_layers_off():
     # on the same engine a setting turned off is still said
     assert AP.changes_between(before, {"mesh_engine": "vmtk", "engine_params": {"wall_layers": "off"}}) == [
         "wall layers: on -> off"]
+
+
+def test_a_route_answer_that_also_asks_something_is_kept_whole():
+    """NOTE-29: the ask typed in the same message as the route's answer was dropped with it (a customer's "Fine elements
+    at the leading and trailing edges and the blade roots" never reached the plan); it is kept whole, quoted or not,
+    and a plain route answer still is no note."""
+    from meshpipeline.agents.intake import flow as F
+    from meshpipeline.contracts import user_notes as UN
+    said = ("Structural FEA mesh of this blade for Nastran. Fine elements at the leading and trailing edges and the "
+            "roots.")
+    msgs = [{"role": "assistant", "content": "Geometry received. What are you meshing this for?"},
+            {"role": "user", "content": said},
+            {"role": "assistant", "content": "What will you analyze?"},
+            {"role": "user", "content": "Static stress"}]
+    for quotes in ([], [said]):
+        notes, _un = UN.capture(msgs, quotes, consumer="intake", route_question=F.route_question,
+                                asks_more=F.route_answer_asks_more)
+        assert [n["text"] for n in notes] == [said]
+    for plain in ("FEA shell mesh", "Structural FEA mesh of this part for Nastran", "Static stress", "CFD, external"):
+        assert F.route_answer_asks_more(plain) is False, plain
+    for asks in ("FEA mesh with fine elements at the trailing edge", "solid mesh, quadratic elements please",
+                 "FEA mesh, refine the fillets"):
+        assert F.route_answer_asks_more(asks) is True, asks
 
 
 def test_a_gentler_grading_the_ladder_needed_is_kept_and_said():

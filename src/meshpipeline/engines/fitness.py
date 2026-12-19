@@ -47,6 +47,18 @@ ENG-4  EVERYONE ELSE ranks by the 95% LOWER bound of their pass rate on this sha
        share of runs whose mesh came out INVALID (broken cells), the share of delivered meshes
        past the 70-degree non-orthogonality limit (in fifths), the declared turf, measured layer
        coverage, and last the declared ladder_rank. Time never breaks a tie.
+ENG-12 THE DECLARED FIRST PICK. An engine whose spec declares first-pick conditions for this
+       flow (EngineSpec.first_pick: TurfRow conditions, every one measured and holding) goes
+       first, ahead of ENG-2..4, unless its own turf marks the case weak or outside. The
+       CAD-fitted mesher declares it for a closed CAD solid in external flow (on the ground too):
+       on the board it delivered 16 of 19 grounded parts in 5.5 min against 25, and it steps
+       aside in seconds where it cannot, so the hex-dominant meshers follow on the CAD as drawn.
+       An engine read in its own format still goes first, and the user's own engine always wins
+       (ENG-6).
+ENG-16 THE FIRST PICK FOR FLOW THROUGH A CAD PART. The same declaration, for internal flow: hex core
+       declares it for a CAD upload of the part's body with its openings confirmed. It goes first;
+       today's meshers follow in their measured order where it steps aside. A fluid-domain upload
+       is not in it.
 ENG-5  THE FALLBACK LADDER is this same ranked list (pipeline/engine_fallback.fallback_order),
        minus engines tried and engines that would refuse the case.
 
@@ -91,6 +103,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.cad.shape_traits import TRAITS_VERSION, ShapeTraits
+from meshpipeline.contracts import quality_limits as _QL
 
 logger = logging.getLogger(__name__)
 
@@ -140,8 +153,8 @@ DETAILED_EDGES = 12.0
 #: accurate, and the review flags the mesh. A tie reads the SHARE of an engine's delivered meshes
 #: on shapes like this that went past it, in steps of QUALITY_STEP: a few meshes over the line in a
 #: long record (cfMesh: 3 of 37 tubes) is no step, a third of them (cfMesh: 10 of 33 smooth bodies
-#: from CAD, where snappyHexMesh had none) is.
-NON_ORTHO_LIMIT = 70.0
+#: from CAD, where snappyHexMesh had none) is. The verdict's own number (VER-new2, contracts/quality_limits).
+NON_ORTHO_LIMIT = _QL.NON_ORTHO_LIMIT
 QUALITY_STEP = 0.2
 #: A QUALITY FAULT (see quality_fault): more than this share of an engine's delivered meshes past
 #: NON_ORTHO_LIMIT, or of its tries broken, on shapes like this - read only once MIN_SHAPES meshes
@@ -622,7 +635,21 @@ RULE_WORDS = {
     "ENG-2": "the home engine for this shape",
     "ENG-3": "its record here clearly beats the home engine's",
     "ENG-4": "ranked by its measured record on shapes like this",
+    "ENG-12": "the first pick its own declaration sets for this case",
+    "ENG-13": "the first pick for a file that is not one clean closed solid, wrapped first",
+    "ENG-16": "the first pick for flow through a CAD part",
+    "ENG-17": "the first pick whichever way the one fact not measured yet turns out",
 }
+#: ENG-12: an engine's declared first-pick conditions (EngineSpec.first_pick) put it first
+RULE_FIRST_PICK = "ENG-12"
+#: ENG-13: ...or one of its further groups (EngineSpec.first_pick_also): a messy external file, wrapped first
+RULE_FIRST_PICK_WRAP = "ENG-13"
+#: ENG-16: ...the declared first pick in INTERNAL flow (a CAD part with its openings confirmed)
+RULE_FIRST_PICK_INTERNAL = "ENG-16"
+#: ENG-17 (CHAT-N9): ...the first pick whichever way the one yes/no fact not measured yet turns out (home_turf.
+#: first_pick_either_way): a CAD upload in flow around it whose closedness the plan step has not measured is hex core's
+#: either way (ENG-12 closed, ENG-13 not closed) - how it runs is decided when the run measures the part
+RULE_FIRST_PICK_EITHER = "ENG-17"
 
 
 @dataclass(frozen=True)
@@ -645,14 +672,6 @@ class Recommendation:
         return {"engine": self.engine, "reason": self.reason, "shape": self.shape,
                 "fits": [f.as_dict() for f in self.fits], "traits": dict(self.traits),
                 "table_version": self.table_version}
-
-
-def ranking_of(data: Mapping | None) -> list[str]:
-    """The ranking kept in a recommendation's dict (as a run's state carries it)."""
-    if not isinstance(data, Mapping):
-        return []
-    return [str(f.get("engine")) for f in (data.get("fits") or ())
-            if isinstance(f, Mapping) and f.get("engine")]
 
 
 def fit_words(fit: EngineFit) -> str:
@@ -816,7 +835,7 @@ def recommend(traits: ShapeTraits, engines: Sequence[str], *, table: Table | Non
     The order follows the rules in the module doc (ENG-1..4); each fit names the rule that placed
     it."""
     from meshpipeline.engines.capability import engines_covering
-    from meshpipeline.engines.home_turf import rows_for, verdict
+    from meshpipeline.engines.home_turf import TURF_FACTS, first_pick_either_way, first_pick_group, rows_for, verdict
 
     engines = engines_covering(dict.fromkeys(engines), traits.flow, traits.passages) or list(engines)
     tab = committed_table() if table is None else table
@@ -841,7 +860,14 @@ def recommend(traits: ShapeTraits, engines: Sequence[str], *, table: Table | Non
         # ENG-2: a declared home class, unless the engine's own turf marks this case weak or outside
         home = bool(cls) and cls in tuple(getattr(spec, "home_classes", ()) or ()) \
             and turf not in ("weak", "outside")
-        scored.append(_Scored(name, ev, turf, words, layers, score, ladder, home))
+        # ENG-12: the engine's declared first-pick conditions all hold, measured, and its turf allows it
+        group = first_pick_group(spec, traits.flow, facts) if spec is not None else -1
+        # ENG-17: or whichever way the one yes/no fact not measured yet turns out
+        either = first_pick_either_way(spec, traits.flow, facts) if spec is not None and group < 0 else ""
+        first = turf not in ("weak", "outside") and (group >= 0 or bool(either))
+        # ENG-13: the first pick for a messy external file (a further group), wrapped first
+        scored.append(_Scored(name, ev, turf, words, layers, score, ladder, home, first=first,
+                              first_wrap=first and group > 0, first_either=either if first and group < 0 else ""))
 
     # ENG-3: a home engine keeps first place unless the measured record clearly says otherwise
     overrides: dict[str, str] = {}
@@ -866,6 +892,12 @@ def recommend(traits: ShapeTraits, engines: Sequence[str], *, table: Table | Non
     def rule(s: _Scored) -> str:
         if s.turf == "outside":
             return "ENG-1"
+        if s.first:
+            if s.first_either:
+                return RULE_FIRST_PICK_EITHER
+            if traits.flow == "internal":
+                return RULE_FIRST_PICK_INTERNAL
+            return RULE_FIRST_PICK_WRAP if s.first_wrap else RULE_FIRST_PICK
         if s.keeps_home:
             return "ENG-2"
         return "ENG-3" if s.name in beaters else "ENG-4"
@@ -880,7 +912,28 @@ def recommend(traits: ShapeTraits, engines: Sequence[str], *, table: Table | Non
     reason = top.reason if top is not None else ""
     if top is not None:
         notes = []
-        if top.home:
+        if top.rule == RULE_FIRST_PICK_EITHER:
+            # ENG-17: first whichever way the unmeasured fact turns out - said without claiming either way
+            unmeasured = next((s.first_either for s in scored if s.name == top.engine), "")
+            said = str(getattr(_spec(top.engine), "first_pick_unmeasured_words", "") or "")
+            fact_words = getattr(TURF_FACTS.get(unmeasured), "words", unmeasured)
+            notes.append(said or f"first as the pick for this case whichever way the part turns out ({fact_words} is "
+                                 "not measured yet); how it runs is decided when the run measures the part")
+        elif top.rule == RULE_FIRST_PICK_WRAP:
+            # ENG-13: a messy external file - the wrap first, said
+            notes.append("first as the pick for a file that is not one clean closed solid in this flow: it is wrapped "
+                         "into one clean wall and meshed on it; the other meshers follow on the file as drawn if the "
+                         "wrap is refused")
+        elif top.rule == RULE_FIRST_PICK_INTERNAL:
+            # ENG-16: flow through a CAD part - the fluid built from the part, the other meshers next
+            notes.append("first as the pick for flow through a CAD part with its openings confirmed: it builds the "
+                         "fluid from the part and grows its layers on the fluid's wall; the other meshers follow if "
+                         "it steps aside")
+        elif top.rule == RULE_FIRST_PICK:
+            # SAY WHY it leads engines with a longer record: the declared first pick for this case (ENG-12)
+            notes.append("first as the pick for a closed CAD solid in this flow; the other meshers follow on "
+                         "the CAD as drawn if it steps aside")
+        elif top.home:
             # SAY WHY the home engine leads engines whose records read higher: it is home, and
             # their records do not clearly beat its own (ENG-3)
             notes += [f"first as the home engine for {_CLASS_WORDS.get(cls, cls)}"
@@ -921,6 +974,12 @@ class _Scored:
     keeps_home: bool = False
     #: ENG-2/3 place: 0 keeps home, 1 clearly beat a home engine, 2 a home engine so beaten, 3 rest
     tier: int = 3
+    #: ENG-12: its declared first-pick conditions hold here
+    first: bool = False
+    #: ENG-13: ...through a further group (a messy external file, wrapped first)
+    first_wrap: bool = False
+    #: ENG-17: ...whichever way this one unmeasured yes/no fact turns out (its name; "" when not so)
+    first_either: str = ""
 
 
 def _sound(s: _Scored) -> bool:
@@ -959,7 +1018,9 @@ def _eng4_key(source_format: str, *, faulted: bool = True):
         # the declared ladder order. Measured before declared: cfMesh declares thick bodies home
         # and made broken meshes on 7 of 8 DrivAer cars. Time never breaks a tie.
         ev = s.ev
-        return (s.turf == "outside", not reads_own_format(s.name, source_format), s.tier,
+        # (a first pick on measured facts before one whichever way an unmeasured fact turns out, ENG-17)
+        return (s.turf == "outside", not reads_own_format(s.name, source_format), not s.first, bool(s.first_either),
+                s.tier,
                 faulted and not _sound(s), -math.floor(s.score / TIE_STEP + 1e-9), validity_step(ev),
                 quality_step(ev), _TURF_ORDER.get(s.turf, 1),
                 -(ev.layers_pct if ev.layers_pct is not None else -1.0), s.ladder, s.name)
@@ -988,9 +1049,9 @@ def flow_ranking(flow: str) -> tuple[str, ...]:
 
 __all__ = ["BLUNT", "BRANCHED", "CHAMBER", "DEFAULT_CELL_BUDGET", "DETAILED", "MIN_OVERRIDE_SHAPES",
            "MIN_RUNS", "MIN_SHAPES", "MULTI_REGION", "NON_ORTHO_LIMIT", "NO_LAYERS_VALUE", "OBSTACLES",
-           "PLAIN", "QUALITY_STEP", "RULE_WORDS", "SLENDER", "TABLE_PATH", "THIN_GAP", "TUBE",
+           "PLAIN", "QUALITY_STEP", "RULE_FIRST_PICK", "RULE_FIRST_PICK_EITHER", "RULE_FIRST_PICK_INTERNAL", "RULE_FIRST_PICK_WRAP", "RULE_WORDS", "SLENDER", "TABLE_PATH", "THIN_GAP", "TUBE",
            "EngineFit", "Evidence", "Recommendation", "Run", "Table", "bound_words", "brief_facts",
            "class_levels", "committed_table", "detail_of", "evidence_for", "evidence_words", "facts_of",
            "fit_words", "flow_ranking", "handles_through_fluid", "is_detailed", "quality_fault",
-           "quality_step", "ranked_engines", "ranking_of", "recommend", "shape_class", "shape_words",
+           "quality_step", "ranked_engines", "recommend", "shape_class", "shape_words",
            "table_from", "validity_step", "wilson_lower", "wilson_upper"]

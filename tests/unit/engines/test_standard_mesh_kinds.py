@@ -86,7 +86,7 @@ def test_an_aspect_ratio_limit_is_told_not_judged_on_a_mesh_with_prism_layers():
     got = CR._layer_cells_said(lim, dict(missed), {"layer_coverage_pct": 100.0})
     assert got["met"] is None and got["layer_cells"] is True and "prism layer cells are thin by design" in got["delivered"]
     assert MR.summary({"rows": [{**got, "asked": "aspect ratio under 4"}]}) == (
-        "Of the 1 thing you asked for: 0 met; 1 limit for even cells told, not judged, on a mesh with prism layers.")
+        "Of the 1 thing you asked for: 0 met, 1 met differently.")
     # no layers, a hard limit, or a CFD measure: judged as before
     assert CR._layer_cells_said(lim, dict(missed), {"layer_coverage_pct": 0.0}) == missed
     assert CR._layer_cells_said(lim, dict(missed), {"layer_coverage_pct": 99.0}, {"strictness": "hard"}) == missed
@@ -101,10 +101,11 @@ def test_a_size_far_larger_than_the_part_says_asked_built_and_why():
                    "delivered": "elements are about 0.95 mm, finer than the 10 mm asked: your part is 13 mm across, so "
                                 "its walls, holes and curves need smaller elements to keep their shape"}
     rep = {"rows": [{**row, "applied": True, **got}]}
-    assert MR.summary(rep) == "Of the 1 thing you asked for: 0 met; 1 finer than asked."
+    assert MR.summary(rep) == "Of the 1 thing you asked for: 0 met, 1 met differently."
     assert MR.asks_said(rep) == "Global element size 10 mm: finer than asked - " + got["delivered"] + "."
     assert MR.finer_global({**row, "strictness": "hard"}, 10.0, 0.95, 13.0)["met"] is False
-    assert MR.finer_global(row, 10.0, 6.0, 300.0) is None                # near the size asked: the row as it was
+    assert MR.finer_global(row, 10.0, 7.0, 300.0) is None                # near the size asked: the row as it was
+    assert MR.finer_global(row, 10.0, 6.0, 300.0) is not None            # NOTE-new2: under 1/1.5 of it, told finer
 
 
 def test_a_shells_global_row_built_far_finer_never_says_coarser_than_our_rules():
@@ -122,6 +123,6 @@ def test_a_shells_global_row_built_far_finer_never_says_coarser_than_our_rules()
                      mid=["Mid_1"] * len(quads), part=["Part_1"] * len(quads))
     row = {"id": "s1", "field": "global", "asked": "global element size 10 mm", "quote": "Global Mesh Size = 10 mm"}
     got = SR._size_row(row, "global", mesh, {"coarser": True}, {"sizes": {"global_mm": 10.0}})
-    assert "coarser than our accuracy rules" not in got["delivered"] and got["met"] is None
+    assert "our accuracy rules would pick smaller elements" not in got["delivered"] and got["met"] is None
     assert got["delivered"] == ("elements are about 3 mm, finer than the 10 mm asked: your part is 12 mm across, so its "
                                 "walls, holes and curves need smaller elements to keep their shape")

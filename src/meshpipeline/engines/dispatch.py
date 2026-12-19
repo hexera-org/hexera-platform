@@ -8,10 +8,11 @@ from typing import Any
 # OpenFOAM engines carry LLM-authored dicts that must be scanned before executing; the
 # scan is engine-owned (each bundle carries its own foam_exec clone). gmsh/vmtk author no
 # such dicts.
-_OPENFOAM_ENGINES = frozenset({"cfmesh", "snappy", "snappy_multiregion"})
+_OPENFOAM_ENGINES = frozenset({"bodyfit", "cfmesh", "snappy", "snappy_multiregion"})
 
 
 def engine_runners() -> dict:
+    from meshpipeline.engines.bodyfit.runner import _run_bodyfit_local
     from meshpipeline.engines.cfmesh.native import _run_cartesian_mesh_local
     from meshpipeline.engines.gmsh.gmsh_runner import _run_gmsh_local
     from meshpipeline.engines.netgen.runner import _run_netgen_local
@@ -20,6 +21,7 @@ def engine_runners() -> dict:
     from meshpipeline.engines.snappy_multiregion.multiregion_runner import _run_snappy_multiregion_local
     from meshpipeline.engines.vmtk.vmtk_runner import _run_vmtk_local
     return {
+        "bodyfit":            _run_bodyfit_local,
         "cfmesh":             _run_cartesian_mesh_local,
         "snappy":             _run_snappy_local,
         "snappy_multiregion": _run_snappy_multiregion_local,
@@ -53,7 +55,9 @@ def _run_stamped(runner, workspace: Any, *, engine: str, bashrc: str, timeout: i
     det.pin_process_environment(engine)
     with det.recording() as rec:
         out = runner(workspace, bashrc=bashrc, timeout=int(timeout))
-        if isinstance(out, dict) and out.get("timed_out") and not rec.guard_trips:
+        # (a run that handed back the mesh it kept when its time stopped it - TIME-tmp1, the kept pass - is no trip: its
+        # mesh is judged as built)
+        if isinstance(out, dict) and out.get("timed_out") and not out.get("kept_pass") and not rec.guard_trips:
             # the runner did not say which of its steps hit the guard: the run itself did
             det.note_guard_trip(engine, guard_s=float(timeout))
         try:

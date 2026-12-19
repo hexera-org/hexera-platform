@@ -15,8 +15,12 @@ SRC = pathlib.Path(executor_mod.__file__).resolve().parents[1]
 EXECUTION = {
     # 7th check: the gate a pre-flight refusal stands in for, reported as failed; 8th: a guard
     # clock stopped the attempt (docs/RULES.md TIME-3)
-    "pipeline/executor.py": {"astage": 1, "anote": 4, "acheck": 8},
-    "pipeline/engine_select.py": {"astage": 1, "anote": 1},
+    # UNIT-7 added the true-size check's one site
+    "pipeline/executor.py": {"astage": 1, "anote": 4, "acheck": 9},
+    # RUN BOX (6d268898c): an FEA solid whose engine Opus picks as it designs opens its engine step when the choice
+    # begins (open_choosing) and names the engine once chosen (say_chosen) - the same one engine step, said later, in
+    # place of the run start's "pinned" pair, which pipeline_run then skips (chosen_while_designing)
+    "pipeline/engine_select.py": {"astage": 2, "anote": 2},
     "pipeline/geometry_admission.py": {"astage": 1, "anote": 1},
 }
 
@@ -62,9 +66,10 @@ def test_each_owned_module_publishes_exactly_its_gated_events(rel):
         f"  expected: {EXECUTION[rel]}\n  found:    {counted}")
 
 
-def test_the_pipeline_execution_closure_is_seventeen_sites():
-    # 16th: the executor reports the gate a pre-flight refusal stood in for; 17th: a guard trip
-    assert sum(sum(v.values()) for v in EXECUTION.values()) == 17
+def test_the_pipeline_execution_closure_is_twenty_sites():
+    # 16th: the executor reports the gate a pre-flight refusal stood in for; 17th: a guard trip; 18th: the true-size
+    # check (UNIT-7); 19th and 20th: the engine step Opus's choice opens and names (run box, 6d268898c)
+    assert sum(sum(v.values()) for v in EXECUTION.values()) == 20
 
 
 @pytest.mark.parametrize("rel", sorted(EXECUTION))

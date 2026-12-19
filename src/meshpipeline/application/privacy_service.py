@@ -34,6 +34,8 @@ from meshpipeline.persistence.models import (
     MembershipRole,
     Organization,
     OrganizationMeshingStandard,
+    PartBuild,
+    PartCheckList,
     SimulationJob,
     SourceObjectCleanup,
     User,
@@ -48,6 +50,7 @@ logger = logging.getLogger(__name__)
 OWNER_SCOPED: tuple = (
     GeometrySource, SimulationJob, ChatSession, CadRepairJob, GeometryInterpretationRow,
     CaptureOperation, ArtifactReconciliation, SourceObjectCleanup, ApiKey,
+    PartBuild, PartCheckList,  # the workspace's builds and check lists (0028)
 )
 
 #: Columns an export never carries. A credential's hash is not the subject's data, it is ours -
@@ -367,7 +370,9 @@ async def _nothing_remains(db: AsyncSession, org_id: uuid.UUID) -> bool:
 #: The geometry check's fixed records under `sessions/<id>/geometry_check/`. The pictures are not
 #: fixed-named; their keys are read out of scout.json below.
 _CHECK_RECORDS = ("scout.json", "naming.json", "confirmed.json", "skin.json", "upright.png",
-                  "faces.npz")  # NOTE-17: the face map (application/face_pick)
+                  "faces.npz",  # NOTE-17: the face map (application/face_pick)
+                  "model_spec.json",  # NOTE-spec1: the model spec read from the user's words (application/model_spec)
+                  "edge_health.json")  # VIEW-1: the part's edges by class (cad/edge_health)
 
 
 async def _erase_bytes(db: AsyncSession, store, org_id: uuid.UUID, at: datetime) -> None:
@@ -425,9 +430,12 @@ async def _erase_bytes(db: AsyncSession, store, org_id: uuid.UUID, at: datetime)
         # the parts checklist's pictures and records (application/part_matches)
         from meshpipeline.application import part_matches as _pm
         picture_keys.extend(_pm.picture_keys(sid))
-        picture_keys.extend(check_object_key(sid, n) for n in (_pm.MATCHES, _pm.PICKS, _pm.COUNT_SAID))
+        picture_keys.extend(check_object_key(sid, n) for n in (_pm.MATCHES, _pm.PICKS, _pm.COUNT_SAID, _pm.OWED))
         # the files the user attached in the chat or notes box, by the keys the session's index kept (NOTE-16)
         picture_keys.extend(chat_attachments.object_keys(session))
+        # NOTE-17b: the face map the scout kept before any naming, named by the upload's digest
+        from meshpipeline.application import face_pick as _fp
+        picture_keys.extend(_fp.erasure_keys(sid, scout))
         for key in picture_keys + [check_object_key(sid, name) for name in _CHECK_RECORDS]:
             if key:
                 _delete_if_present(store, key)

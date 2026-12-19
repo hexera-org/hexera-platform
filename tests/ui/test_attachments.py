@@ -94,7 +94,7 @@ def test_the_chat_box_takes_a_pasted_picture_a_dropped_file_and_says_its_limits(
       return {before, textPaste, took, going, busy, held, withFile, afterRemove, kindLine, cleared, bigLine,
               limitLine: line(), count: row('chat').length, calls: window.__calls};
     })()""")
-    assert out["before"]["clip"] and out["before"]["tip"] == "Attach a picture or a file. It is sent to the AI with your words.", out
+    assert out["before"]["clip"] and out["before"]["tip"] == "Attach a picture or a file. It is sent to Opus with your words.", out
     assert out["before"]["first"] == "chat-input" and out["before"]["chips"] == [], out
     assert out["textPaste"] is False, "words on the clipboard were taken as a file"
     assert out["took"] is True and out["busy"] is True, out
@@ -102,13 +102,14 @@ def test_the_chat_box_takes_a_pasted_picture_a_dropped_file_and_says_its_limits(
     assert "is-pending" not in out["held"][0]["cls"] and out["held"][0]["thumb"], out
     assert [c["label"] for c in out["withFile"]] == ["", "spec.txt · 3 pages"], out
     assert [c["label"] for c in out["afterRemove"]] == ["spec.txt · 3 pages"], out
-    assert out["kindLine"] == "That kind of file cannot be attached. Pictures, PDF and text files can.", out
+    assert out["kindLine"] == "That kind of file cannot be attached. Pictures, PDF, Word, email and text files can.", out
     assert out["cleared"] == "", "the line stays after the user typed"
     assert out["bigLine"] == "That picture is too large: 10 MB is the most.", out
     assert out["limitLine"] == "Only 5 files per message." and out["count"] == 5, out
     uploads = [c[1] for c in out["calls"] if c[0] == "upload"]
     assert uploads == ["image.png", "spec.txt", "p1.png", "p2.png", "p3.png", "p4.png"], uploads
-    assert not [c for c in out["calls"] if c[0] == "other"], "a drop on the box reached the CAD upload"
+    # (the frame reads the part's own records, /parts/<id>/..., as soon as there is a part)
+    assert not [c for c in out["calls"] if c[0] == "other" and "/api/v1/parts/" not in c[1]], "a drop on the box reached the CAD upload"
     assert_clean(live, "attaching in the chat box")
 
 

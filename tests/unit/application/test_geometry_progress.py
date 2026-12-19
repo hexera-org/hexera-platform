@@ -100,7 +100,7 @@ DONE_STEPS = {"reading": {"at": T0 + 2, "end": T0 + 6}, "measuring": {"at": T0 +
 def test_a_drawn_part_waiting_on_the_users_answer_does_not_spin():
     view = _view(_scouted(), progress=_scout_record("pictures", DONE_STEPS, ok=True), now=T0 + 100)
     assert view["state"] == "waiting" and view["live"] is False
-    assert view["current"].startswith("Picture ready")
+    assert view["current"].startswith("Your part is ready")
     assert _states(view)["naming"] == "waiting" and _states(view)["pictures"] == "done"
 
 
@@ -110,14 +110,24 @@ def test_a_naming_no_worker_has_picked_up_says_it_is_waiting_to_start():
     assert view["state"] == "running" and view["current"] == "Waiting to start naming…"
 
 
-def test_the_naming_running_is_the_current_step_and_a_slow_model_is_said():
+def test_the_naming_running_is_the_current_step_and_a_slow_step_says_what_it_is_doing():
+    # Y2 (dev, 11 Dec, the yacht: "the model is slow right now" while the worker measured the model itself): the slow
+    # line says what the naming's own record says it is doing - never blames a model it is not waiting on
     asked = {"requested_at": T0 + 200}
     rec = _scout_record("pictures", DONE_STEPS)
     rec["naming"] = {"picked_at": T0 + 201, "current": "naming", "steps": {"naming": {"at": T0 + 202}}}
     view = _view(_scouted(), asked, rec, now=T0 + 210)
     assert view["current"] == "Naming what it sees…" and view["elapsed_s"] == 8.0 and view["live"] is True
-    slow = _view(_scouted(), asked, rec, now=T0 + 202 + gp.soft_limit_s("naming", {}) + 1)
-    assert slow["note"] == "Still naming - the model is slow right now"
+    late = T0 + 202 + gp.soft_limit_s("naming", {}) + 1
+    slow = _view(_scouted(), asked, rec, now=late)
+    assert slow["note"] == "Still naming - this part takes longer than most" and "model" not in slow["note"]
+    rec["naming"]["work"] = {"doing": gp.NAMING_ASKS_MODEL}
+    assert "waiting for the answer on the pictures" in _view(_scouted(), asked, rec, now=late)["note"]
+    rec["naming"]["work"] = {"doing": gp.NAMING_MEASURES}
+    measuring = _view(_scouted(), asked, rec, now=late)["note"]
+    assert measuring.startswith("Still measuring the model for the mesh") and "model is slow" not in measuring
+    rec["scout"]["work"] = {**dict(rec["scout"].get("work") or {}), "size_bytes": 20_000_000}
+    assert "big file (20 MB)" in _view(_scouted(), asked, rec, now=late)["note"]
 
 
 def test_a_ready_check_collapses_to_one_line_with_the_time_the_work_took():
@@ -157,12 +167,12 @@ def test_a_scout_no_worker_ever_picked_up_reads_as_such_once_the_time_box_fails_
     assert view["can_retry"] is True and view["advice"].startswith("Try again")
 
 
-def test_a_naming_that_failed_keeps_the_picture_and_says_to_name_it_by_hand():
+def test_a_naming_that_failed_keeps_the_picture_and_goes_on_with_the_measured_openings():
     stored = {"status": "failed", "written_at": T0 + 300, "step": "naming", "retry": "naming",
               "reason": "the naming step did not answer", "timed_out": True, "seconds": 20.0}
     view = _view(stored, {"requested_at": T0 + 200}, _scout_record("pictures", DONE_STEPS), now=T0 + 400)
     assert view["current"] == "Naming what it sees took too long." and view["reason"] == ""
-    assert "name the openings on it yourself" in view["advice"]
+    assert "goes on with the openings as measured" in view["advice"] and "Proceed" not in view["advice"]
     assert _states(view)["pictures"] == "done" and _states(view)["naming"] == "failed"
 
 
@@ -265,7 +275,7 @@ def test_the_scout_records_its_steps_in_order(tmp_path, monkeypatch):
                     "notes": [], "confidence": {}}
     monkeypatch.setattr(scout_mod, "scout_cad", lambda path, *, prepared, shape=None: _Scout())
 
-    def _skin(path, dest, *, prepared, shape=None):
+    def _skin(path, dest, *, prepared, shape=None, meshed=None):
         write_stl_binary(Path(dest), _box_triangles((0, 0, 0), (1, 1, 1)))
         return Path(dest)
     monkeypatch.setattr(scout_mod, "write_view_stl", _skin)
@@ -361,7 +371,8 @@ def test_an_fea_measurement_running_long_and_failing_is_said_in_fea_words():
               "reason": "the naming step did not answer", "timed_out": True, "seconds": 20.0}
     failed = _view(stored, asked, rec, now=T0 + 400)
     assert failed["current"] == "Measuring the walls and hot spots took too long."
-    assert failed["advice"].startswith("The part is drawn: check its size and unit") and _no_cfd_words(failed) == []
+    assert failed["advice"].startswith("The part is drawn and goes on as measured") and _no_cfd_words(failed) == []
+    assert "Proceed" not in failed["advice"]
 
 
 def test_a_stored_fea_measurement_marks_the_check_as_fea_without_the_words():

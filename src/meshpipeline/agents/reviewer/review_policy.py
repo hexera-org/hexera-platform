@@ -170,7 +170,7 @@ def settle(findings, measured: dict | None) -> tuple:
 
 def review_passes(findings, measured: dict | None) -> bool:
     """Whether an accepted review PASSES: every finding passed (after settle), or the job is an FEA job whose mesh
-    the measurements call valid - its verdict is the measured checks' (application/final_result.limits_decide_for),
+    the measurements call valid - its verdict is the measured checks' (application/final_result.derive_terminal_status),
     and what did not pass stands as concerns. No AI finding turns a valid FEA mesh into a FAIL."""
     return fea_valid(measured) or not any(getattr(f, "passed", True) is False for f in findings or ())
 
@@ -188,7 +188,19 @@ def measured_veto(wrong_problem: str, axis_key: str, measured: dict | None) -> s
         if body and ruler and 0.2 <= body / ruler <= 5.0:
             return (f"the measured body length ({body:.4g} m) matches the confirmed reference "
                     f"length ({ruler:.4g} m) in scale")
+    if wrong_problem in ("shape_changed", "missing_geometry") and m.get("cad_follows_body") in ("concern", "rebuild"):
+        # LAD-cfd-tmp30 (4 Dec standing rule): THE CAD CHECK IS A NOTE ON A DELIVERED MESH, NEVER A REASON TO FAIL
+        # ONE. Measured as not following the part, how far it is off is told beside the valid mesh (the CAD check's
+        # own record), so a review's shape or missing-part claim on what that check measured stands as a concern
+        return ("the CAD check measured how closely this mesh follows your CAD, and what it found is told with the "
+                "mesh")
     if wrong_problem == "shape_changed":
+        # VER-21: THE CAD CHECK'S BODY-RELATIVE MEASURE DECIDES WHAT IT MEASURES (VER-20). Measured as following
+        # the part, a shape claim is not accepted.
+        body = m.get("cad_follows_body")
+        if body == "pass":
+            return ("the CAD check measured the wall within the part's own thickness, and within half a percent of "
+                    "its size, of the CAD")
         raw = m.get("surface_deviation")
         sd: dict = raw if isinstance(raw, dict) else {}
         p95 = _num(sd.get("p95_ratio"))
@@ -199,6 +211,9 @@ def measured_veto(wrong_problem: str, axis_key: str, measured: dict | None) -> s
         coverage = _num(m.get("layer_coverage_pct"))
         if coverage is not None and coverage > 1.0:
             return f"prism layers were measured on {coverage:.1f}% of the wall - present, not absent"
+        if coverage is not None:
+            # LAD-cfd-tmp30: layer coverage is a note on a delivered mesh - even none at all is told, never a failure
+            return f"prism layers were measured on {coverage:.1f}% of the wall, and that is told with the mesh"
     return ""
 
 
@@ -306,6 +321,19 @@ def measurements_from(manifest: Mapping | None, state: Mapping | None) -> dict:
         if acc:
             out["fea_faces_complete"] = acc.get("complete") is True
             out["fea_faces_words"] = fea_review.faces_words(acc)
+    # NOTE-xx: THE TYPED ASKS' OUTCOMES (the route's asked-against-built report in quality.json), so the review's
+    # line never says the brief passes over asks that were not met (3 Dec: "it passes" beside "0 met")
+    # - only what someone typed: a row we proposed ourselves (`proposed`) is no ask of theirs
+    # WORD-tmp1: counted by the one tally the headline and the closing message read (mesh_requirements.asks_tally)
+    from meshpipeline.engines.mesh_requirements import asks_tally
+    tally = asks_tally(_mapping(q.get("requirements")))
+    if tally["total"]:
+        out["asks_total"] = tally["total"]
+        out["asks_missed"] = tally["missed"]
+    # VER-21: the CAD check's verdict on following the body (VER-20), the measure a shape claim is held to
+    fid = _mapping(_mapping(q.get("cad_fidelity")).get("verdicts")).get("follows_body")
+    if fid:
+        out["cad_follows_body"] = str(fid)
     box = _mapping(mf.get("geometry")).get("body_box")
     if isinstance(box, dict):
         try:
@@ -317,17 +345,6 @@ def measurements_from(manifest: Mapping | None, state: Mapping | None) -> dict:
     return out
 
 
-def asks_for_rebuild(axis_findings) -> bool:
-    """Whether a recorded review asks for a rebuild. A record written before findings were judged
-    (an in-flight job across a deploy) carries no `improve` key and keeps the old meaning: any
-    finding that did not pass asked for one."""
-    rows = [f for f in (axis_findings or []) if isinstance(f, dict)]
-    if not any("improve" in f for f in rows):
-        # unjudged: a FAIL with no recorded findings, or any finding that did not pass, rebuilds
-        return not rows or any(f.get("passed") is False for f in rows)
-    return any(f.get("improve") is True for f in rows)
-
-
 def blocking_findings(axis_findings) -> list[dict]:
     """The recorded findings that make the mesh the wrong problem - the only ones that fail a job."""
     return [f for f in (axis_findings or [])
@@ -336,24 +353,6 @@ def blocking_findings(axis_findings) -> list[dict]:
 
 
 __all__ = ["review_passes", "SETTLED_AXES", "settle", "settled_by_measurement", "FEA_NEVER_FAILED", "LEVERS", "MIN_QUOTE_CHARS", "NOT_WRONG_PROBLEM", "NO_LEVER", "WRONG_PROBLEM",
-           "Judgement", "asks_for_rebuild", "blocking_findings", "brief_quote_found", "fea_valid",
-           "concern_retry_spent",
+           "Judgement", "blocking_findings", "brief_quote_found", "fea_valid",
            "builder_levers", "judge", "judge_all", "measured_veto", "measurements_from"]
 
-
-def concern_retry_spent(state) -> bool:
-    """ONE IMPROVEMENT RETRY FOR CONCERNS PER RUN. True when the review that just concluded found
-    nothing that makes the mesh the wrong problem, and an EARLIER review of this run already did
-    the same and asked for an improvement (which the run has spent). The run then ends and
-    delivers its best valid mesh with the concerns listed (application/review_delivery) - a
-    concern never buys a second rebuild, and never another engine (pipeline/engine_fallback)."""
-    if blocking_findings(list(state.get("reviewer_axis_findings") or [])):
-        return False
-    now = int(state.get("retry_count", 0) or 0)
-    for h in state.get("review_history") or []:
-        if not isinstance(h, dict) or int(h.get("attempt") or 0) >= now:
-            continue
-        rows = [f for f in (h.get("findings") or []) if isinstance(f, dict)]
-        if h.get("verdict") == "FAIL" and not blocking_findings(rows) and asks_for_rebuild(rows):
-            return True
-    return False

@@ -83,8 +83,8 @@ class _Repo:
     async def get_for_owner(self, db, session_id, owner_id, organization_id=""):
         return self.w.session
 
-    async def append_message(self, db, session_id, role, content):
-        self.w.session.messages = [*self.w.session.messages, {"role": role, "content": content}]
+    async def append_message(self, db, session_id, role, content, *, extra=None):
+        self.w.session.messages = [*self.w.session.messages, {"role": role, "content": content, **(extra or {})}]
 
     async def set_messages(self, db, session_id, messages):
         self.w.session.messages = list(messages)
@@ -248,6 +248,7 @@ class World:
         from meshpipeline.persistence.repositories import session_repository as srmod
 
         self.model, self.confirmed, self.queued, self.dispatched, self.errors = model, False, False, False, []
+        self.read_to = None         # (the conversation up to the press; what the press says is not a step)
         #: the stored geometry check, as application/geometry_check.read_check serves it ({} until a "named" step)
         self.check: dict = {}
         self.shown: list[tuple[str, str]] = []          # what the console drew: (role, text)
@@ -268,6 +269,8 @@ class World:
                 return None
             yield SimpleNamespace(commit=_commit)
         monkeypatch.setattr(chatmod, "get_db", _db)
+        from meshpipeline.api.v1 import chat_card
+        monkeypatch.setattr(chat_card, "get_db", _db)
         self.repo, self.db = repo, _db
         # the hold lets the chat go once the part is confirmed, or once the naming has landed (a ready check)
         monkeypatch.setattr(gh, "hold_applies",
@@ -291,22 +294,34 @@ class World:
         async def _blank(*a, **k):
             return ""
 
-        async def _false(*a, **k):
-            return False
         monkeypatch.setattr(gh, "interpretation_payload", _none)
         monkeypatch.setattr(gh, "upload_check_mode", _blank)
         monkeypatch.setattr(gh, "stored_thermal", lambda sid: (False, ""))
         monkeypatch.setattr(gh, "stage_settles_unit", lambda sid: False)
         monkeypatch.setattr(gh, "measured_size_mm", lambda sid: None)
-        monkeypatch.setattr(msg, "notes_unread", _false)
         monkeypatch.setattr(part_matches, "view", lambda *a, **k: None)
         monkeypatch.setattr(measured_choice, "staged_upload", lambda *a, **k: "")
         monkeypatch.setattr(gc, "read_check", lambda sid: self.check)
 
-        class _NoStore:
+        self.objects = objects = {}
+
+        class _Kept:
+            """The store in memory (the part's card is kept there)."""
+
             def get_bytes(self, *, object_key):
-                raise object_storage.ObjectNotFound(object_key)
-        monkeypatch.setattr(object_storage, "get_object_store", lambda: _NoStore())
+                if object_key.endswith("/owed.json"):
+                    # (no Opus in this world: whether it put a plan up cannot be read, and the word rules stand)
+                    raise object_storage.StorageError("no record of Opus's here")
+                if object_key not in objects:
+                    raise object_storage.ObjectNotFound(object_key)
+                return objects[object_key]
+
+            def exists(self, *, object_key):
+                return object_key in objects
+
+            def upload_file(self, *, local_path, object_key, content_type=None, metadata=None):
+                objects[object_key] = local_path.read_bytes()
+        monkeypatch.setattr(object_storage, "get_object_store", lambda: _Kept())
 
         async def _dispatch(session, session_repo, owner_id, session_id, **kw):
             self.dispatched = True
@@ -368,9 +383,106 @@ class World:
             self.shown.append(("assistant", out.reply))
         return out
 
+    async def card(self):
+        """The part's live card, as the page reads it at any moment (GET /chat/card)."""
+        from meshpipeline.api.v1 import chat_card
+        return (await chat_card.read_card(SID, owner_id="alice", organization_id="")).card
+
+    async def press(self):
+        """PROCEED ON THE PART'S CARD, the one thing that starts a run (Areen, 18 Dec). An engineer session's plan is on
+        the card from Opus's turn: with no Opus in this world it is put up here as that turn would."""
+        import time as _time
+
+        from meshpipeline.api.v1 import chat_card
+        from meshpipeline.application import engineer_chat as EC
+        self.read_to = len(self.session.messages)
+        card = await self.card()
+        if card is None and EC.applies(self.session):
+            opus_plan_up(_time.time())
+            card = await self.card()
+        assert card is not None and card.can_approve, (card, "no card to press")
+        return await chat_card.approve_card(SID, chat_card.PressIn(id=card.id, revision=card.revision),
+                                            owner_id="alice", organization_id="", plan="")
+
     def steps(self) -> list[str]:
-        read = flow.steps(self.session.messages)
+        read = flow.steps(self.session.messages[:self.read_to])
         return [*read, ST] if self.dispatched else read
+
+
+def opus_plan_up(began, plan: bool = True) -> None:
+    """The end of a turn of Opus's, for the card (engineer_chat._plan_card): its plan stands, or it has none."""
+    from meshpipeline.application import engineer_chat as EC
+    EC._plan_card(str(SID), SimpleNamespace(s={"plan_to_build": plan, "card_plan": "2 mm tets", "engine": "gmsh"}, t={}),
+                  began)
+
+
+class OpusChat:
+    """OPUS ON THIS CHAT, scripted: every message the route hands to the engineer runs `turn(session, text)` (the tools
+    Opus would call, on its turn as engineer/session.py keeps it) and answers `reply`; `poll` is the console fetching
+    that reply. The record objects live in an in-memory store. Everything after the turn is the real code."""
+
+    def __init__(self, world, monkeypatch, turn=None, reply="Opening the part check again."):
+        import time as _time
+
+        from meshpipeline.application import chat_extras as CX
+        from meshpipeline.application import engineer_chat as EC
+        from meshpipeline.contracts import geometry_check as seam
+        from meshpipeline.contracts import object_storage
+        self.world, self.turn, self.reply, self.asked, self.key = world, turn, reply, [], ""
+        self.objects = objects = {}
+
+        class _Store:
+            def get_bytes(self, *, object_key):
+                if object_key not in objects:
+                    raise object_storage.ObjectNotFound(object_key)
+                return objects[object_key]
+
+            def exists(self, *, object_key):
+                return object_key in objects
+
+            def upload_file(self, *, local_path, object_key, content_type=None, metadata=None):
+                objects[object_key] = local_path.read_bytes()
+
+            def delete_object(self, *, object_key):
+                objects.pop(object_key, None)
+        store = _Store()
+        monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
+        #: False: a turn stays "thinking" until finish() - the worker has not answered yet
+        self.at_once, self.proceed, self.open = True, True, []
+        if ap.is_live((world.session.intake_gate or {}).get("approval")):
+            # (the plan step was reached before Opus was put on this chat: its first answer, with its plan, stands)
+            EC._write_owed(str(SID), {"key": "first", "status": "done", "reply": "The plan.", "plan": "2 mm tets",
+                                      "proceed": True, "since": _time.time()})
+            opus_plan_up(_time.time())
+
+        def enqueue(**kw):
+            self.asked.append(kw)
+            self.key = kw["key"]
+            self.open.append(kw)
+            if self.at_once:
+                self.finish()
+
+        def finish():
+            kw = self.open.pop(0)
+            lead = SimpleNamespace(session_id=str(SID), role="lead", brief=None, s={"plan_to_build": True},
+                                   t={"mode": "talk", "running": False, "words": kw["text"], "context": {}})
+            began = _time.time()
+            CX.begin_turn(str(SID), kw["key"])
+            try:
+                self.said = self.turn(lead, kw["text"]) if self.turn else None
+            finally:
+                CX.end_turn(str(SID), kw["key"])
+            opus_plan_up(began, self.proceed)
+            # (as after a plan turn whose plan still stands: the record's flag says a plan waits to be built)
+            if (EC.owed(str(SID)) or {}).get("key") == kw["key"]:
+                EC._write_owed(str(SID), {"key": kw["key"], "status": "done", "reply": self.reply, "plan": "",
+                                          "proceed": self.proceed, "since": _time.time()})
+        self.finish = finish
+        monkeypatch.setattr(seam, "_engineer_talk_enqueuer", enqueue)
+
+    async def poll(self, key=None):
+        from meshpipeline.api.v1.chat import engineer_reply
+        return await engineer_reply(SID, key or self.key, owner_id="alice", organization_id="")
 
 
 async def _run(monkeypatch, script, *, bad="", said_back=""):
@@ -380,6 +492,8 @@ async def _run(monkeypatch, script, *, bad="", said_back=""):
     for kind, value in script:
         if kind == "say":
             world.answers.append(await world.say(value))
+        elif kind == "press":
+            await world.press()
         elif kind == "named":
             await world.named(value)
         else:
@@ -401,106 +515,118 @@ BODY = {"body_kind": "single_solid", "flow": "external", "input_kind": "solid-bo
 THROUGH, AROUND = (send for _label, send in flow.FLOW_KIND_CHOICES)
 CASES = {
     # FEA
-    "fea_standard": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress"), ("say", "Proceed")],
-                     "", [P, S, C, A, PL, ST]),
-    "fea_two_at_once": ([("say", "Static stress FEA of this bracket"), ("stage", FEA_DECL), ("say", "Proceed")],
+    # RENDER FIRST (10 Dec): the analysis is never asked - static unless the words say another - so the plan follows
+    # the confirmation, and an analysis typed later is a change at the plan
+    "fea_standard": ([("say", "FEA"), ("stage", FEA_DECL), ("press", "")],
+                     "", [P, S, C, PL, ST]),
+    "fea_two_at_once": ([("say", "Static stress FEA of this bracket"), ("stage", FEA_DECL), ("press", "")],
                         "", [P, S, C, PL, ST]),
-    "fea_typed_analysis": ([("say", "stress analysis"), ("stage", FEA_DECL), ("say", "Proceed")],
+    "fea_typed_analysis": ([("say", "stress analysis"), ("stage", FEA_DECL), ("press", "")],
                            "", [P, S, C, PL, ST]),
     "fea_purpose_unclear": ([("say", "mesh this please"), ("say", FEA_BUTTON), ("stage", FEA_DECL),
-                             ("say", "Vibration (modal)"), ("say", "yes")], "", [P, PC, S, C, A, PL, ST]),
+                             ("say", "Vibration (modal)"), ("press", "")], "", [P, PC, S, C, PL, PL, ST]),
     "fea_off_script_at_analysis": ([("say", "FEA"), ("stage", FEA_DECL),
                                     ("say", "what is the difference between modal and static?"),
-                                    ("say", "Buckling"), ("say", "Proceed")], "", [P, S, C, A, ANS, A, PL, ST]),
-    "fea_off_script_at_plan": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress"),
-                                ("say", "what element type will it use?"), ("say", "Proceed")],
-                               "", [P, S, C, A, PL, ANS, PL, ST]),
-    "fea_hedge_at_plan": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress"), ("say", "maybe"),
-                           ("say", "yes")], "", [P, S, C, A, PL, PL, ST]),
-    "fea_change_mind_analysis": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress"),
-                                  ("say", "make it buckling"), ("say", "Proceed")], "", [P, S, C, A, PL, PL, ST]),
+                                    ("say", "Buckling"), ("press", "")], "", [P, S, C, PL, ANS, PL, ST]),
+    "fea_off_script_at_plan": ([("say", "FEA"), ("stage", FEA_DECL),
+                                ("say", "what element type will it use?"), ("press", "")],
+                               # CHAT-llm3: the answer steers back in its own words, no plan line pasted
+                               "", [P, S, C, PL, ANS, ST]),
+    "fea_hedge_at_plan": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "maybe"),
+                           ("press", "")], "", [P, S, C, PL, PL, ST]),
+    "fea_change_mind_analysis": ([("say", "FEA"), ("stage", FEA_DECL),
+                                  ("say", "make it buckling"), ("press", "")], "", [P, S, C, PL, PL, ST]),
     "fea_coming_soon": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "Fatigue (coming soon)"),
-                         ("say", "Proceed")], "", [P, S, C, A, PL, ST]),
+                         ("press", "")], "", [P, S, C, PL, PL, ST]),
     "fea_spec_pasted_early": ([("say", "FEA static stress. Spec: 2 mm elements near the 4 bolt holes, 5 kN on the tab"),
-                               ("stage", FEA_DECL), ("say", "Proceed")], "", [P, S, C, PL, ST]),
-    "fea_message_while_drawing": ([("say", "FEA"), ("say", "hello?"), ("stage", FEA_DECL), ("say", "Static stress"),
-                                   ("say", "Proceed")], "", [P, S, S, C, A, PL, ST]),
+                               ("stage", FEA_DECL), ("press", "")], "", [P, S, C, PL, ST]),
+    "fea_message_while_drawing": ([("say", "FEA"), ("say", "hello?"), ("stage", FEA_DECL),
+                                   ("press", "")], "", [P, S, S, C, PL, ST]),
     "fea_analysis_with_words_model_asks_loads": (
         [("say", "FEA"), ("stage", FEA_DECL), ("say", "static stress, it is bolted down at the base"),
-         ("say", "Proceed")], "fea_asks_loads", [P, S, C, A, PL, ST]),
+         ("press", "")], "fea_asks_loads", [P, S, C, PL, ANS, ST]),
     "fea_model_asks_its_own_notes_question": (
         [("say", "FEA"), ("stage", FEA_DECL), ("say", "static stress, it is bolted down at the base"),
-         ("say", "Proceed")], "own_notes_question", [P, S, C, A, PL, ST]),
+         ("press", "")], "own_notes_question", [P, S, C, PL, ANS, ST]),
     "fea_model_says_nothing_at_plan": (
-        [("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress"), ("say", "what element type will it use?"),
-         ("say", "Proceed")], "empty", [P, S, C, A, PL, PL, ST]),
+        [("say", "FEA"), ("stage", FEA_DECL), ("say", "what element type will it use?"),
+         ("press", "")], "empty", [P, S, C, PL, PL, ST]),
     "fea_model_says_nothing_at_analysis": (
-        [("say", "FEA"), ("stage", FEA_DECL), ("say", "what does modal mean?"), ("say", "Static stress"),
-         ("say", "Proceed")], "empty", [P, S, C, A, A, PL, ST]),
-    # a question before any route: answered, then the purpose question
+        [("say", "FEA"), ("stage", FEA_DECL), ("say", "what does modal mean?"),
+         ("press", "")], "empty", [P, S, C, PL, PL, ST]),
+    # RENDER FIRST: a question before any route is answered and nothing is asked back; the words then settle it
     "first_message_is_a_question": ([("say", "what can you mesh?"), ("say", FEA_BUTTON), ("stage", FEA_DECL),
-                                     ("say", "Static stress"), ("say", "Proceed")], "", [P, ANS, PC, S, C, A, PL, ST]),
+                                     ("press", "")], "", [P, ANS, S, C, PL, ST]),
+    # RENDER FIRST: a bare go with nothing said is the one moment the route is truly missing - asked once
+    "go_with_nothing_said": ([("say", "go"), ("say", FEA_BUTTON), ("stage", FEA_DECL), ("press", "")],
+                             "", [P, PC, S, C, PL, ST]),
+    # RENDER FIRST: "this solid, everything else a shell" says FEA by itself - no question
+    "fea_said_by_the_model_words": ([("say", "I want this to be solid, everything else a shell"),
+                                     ("stage", FEA_DECL), ("press", "")], "", [P, S, C, PL, ST]),
     # CFD internal
     "cfd_internal_standard": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                               ("say", "OK"), ("say", "Proceed")], "", [P, S, C, PL, F, PL, ST]),
+                               ("say", "OK"), ("press", "")], "", [P, S, C, PL, F, PL, ST]),
     "cfd_internal_resolve_the_wall": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                                       ("say", "Resolve the wall (y⁺ ≈ 1)"), ("say", "Proceed")], "", [P, S, C, PL, F, PL, ST]),
+                                       ("say", "Resolve the wall (y⁺ ≈ 1)"), ("press", "")], "", [P, S, C, PL, F, PL, ST]),
     "cfd_internal_own_values": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                                 ("say", "no, oil at 3 m/s"), ("say", "Proceed")], "", [P, S, C, PL, F, PL, ST]),
+                                 ("say", "no, oil at 3 m/s"), ("press", "")], "", [P, S, C, PL, F, PL, ST]),
     "cfd_internal_conditions_early": ([("say", "CFD of water through this elbow at 2 m/s"), ("stage", INTERNAL_DECL),
-                                       ("say", "Proceed")], "", [P, S, C, PL, ST]),
+                                       ("press", "")], "", [P, S, C, PL, ST]),
     "cfd_internal_off_script_at_flow": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                                         ("say", "what is y+?"), ("say", "OK"), ("say", "Proceed")],
+                                         ("say", "what is y+?"), ("say", "OK"), ("press", "")],
                                         # the question under the plan stays open over the answer: the OK keeps
                                         # the conditions, and the plan's line answers it
-                                        "", [P, S, C, PL, F, ANS, PL, PL, ST]),
+                                        "", [P, S, C, PL, F, ANS, PL, ST]),
     "cfd_internal_model_misbehaves": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                                       ("say", "OK"), ("say", "Proceed")], "cfd_second_question", [P, S, C, PL, F, PL, ST]),
+                                       ("say", "OK"), ("press", "")], "cfd_second_question", [P, S, C, PL, F, PL, ST]),
     "cfd_off_script_at_plan": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
-                                ("say", "OK"), ("say", "how many cells will it have?"), ("say", "Proceed")],
+                                ("say", "OK"), ("say", "how many cells will it have?"), ("press", "")],
                                # NOTE-20: a question about the mesh's count is answered from the plan's numbers; the
                                # plan stands on the card, so it is not shown again before the Proceed
                                "", [P, S, C, PL, F, PL, ANS, ST]),
     "cfd_question_with_the_plan_due": ([("say", "CFD of water through this elbow at 2 m/s"), ("stage", INTERNAL_DECL),
-                                        ("say", "hmm"), ("say", "Proceed")], "", [P, S, C, PL, PL, ST]),
+                                        ("say", "hmm"), ("press", "")], "", [P, S, C, PL, PL, ST]),
     # a change of analysis after the stage: the stage opens again on the new route, nothing asked in chat
     "fea_then_cfd_after_stage": ([("say", "FEA"), ("stage", FEA_DECL), ("say", "actually it is CFD, air flowing through it"),
-                                  ("stage", INTERNAL_DECL), ("say", "OK"), ("say", "Proceed")],
-                                 "", [P, S, A, S, C, PL, F, PL, ST]),
+                                  ("stage", INTERNAL_DECL), ("say", "OK"), ("press", "")],
+                                 "", [P, S, PL, S, C, PL, F, PL, ST]),
     "cfd_then_fea_after_stage": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
                                   ("say", "now a static stress analysis of the same part"), ("stage", FEA_DECL),
-                                  ("say", "Proceed")], "", [P, S, PL, F, S, C, PL, ST]),
+                                  ("press", "")], "", [P, S, PL, F, S, C, PL, ST]),
     "cfd_change_of_mind_at_the_plan": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL),
                                         ("say", "OK"), ("say", "actually I want a structural FEA of it"),
-                                        ("stage", FEA_DECL), ("say", "Static stress"), ("say", "Proceed")],
-                                       "", [P, S, PL, F, PL, S, C, A, PL, ST]),
+                                        ("stage", FEA_DECL), ("press", "")],
+                                       "", [P, S, PL, F, PL, S, C, PL, ST]),
     # CFD external
     "cfd_external_standard": ([("say", "external aero over this car"), ("stage", EXTERNAL_DECL), ("say", "OK"),
-                               ("say", "Proceed")], "", [P, S, C, PL, F, PL, ST]),
+                               ("press", "")], "", [P, S, C, PL, F, PL, ST]),
     # the question never holds the run: Proceed with it unanswered starts on the assumed conditions
     "cfd_external_proceed_without_answering": ([("say", "external aero over this car"), ("stage", EXTERNAL_DECL),
-                                                ("say", "Proceed")], "", [P, S, C, PL, F, ST]),
+                                                ("press", "")], "", [P, S, C, PL, F, ST]),
     "cfd_external_hedge_then_yes": ([("say", "external aero over this car"), ("stage", EXTERNAL_DECL),
-                                     ("say", "OK"), ("say", "hmm, maybe"), ("say", "yes")],
+                                     ("say", "OK"), ("say", "hmm, maybe"), ("press", "")],
                                     "", [P, S, C, PL, F, PL, PL, ST]),
     # through or around: asked once the naming has landed, only when still undecided and no words decided it
     "cfd_flow_kind_undecided": ([("say", "CFD please"), ("named", BAR), ("say", THROUGH),
-                                 ("stage", INTERNAL_DECL), ("say", "OK"), ("say", "Proceed")],
+                                 ("stage", INTERNAL_DECL), ("say", "OK"), ("press", "")],
                                 "", [P, S, FK, S, C, PL, F, PL, ST]),
     "cfd_flow_kind_undecided_around": ([("say", "CFD please"), ("named", BAR), ("say", AROUND),
-                                        ("stage", EXTERNAL_DECL), ("say", "OK"), ("say", "Proceed")],
+                                        ("stage", EXTERNAL_DECL), ("say", "OK"), ("press", "")],
                                        "", [P, S, FK, S, C, PL, F, PL, ST]),
     "cfd_flow_kind_said_first": ([("say", "CFD of the air flowing around this part"), ("named", BAR),
-                                  ("stage", EXTERNAL_DECL), ("say", "OK"), ("say", "Proceed")],
+                                  ("stage", EXTERNAL_DECL), ("say", "OK"), ("press", "")],
                                  "", [P, S, C, PL, F, PL, ST]),
     "cfd_flow_kind_shape_decides": ([("say", "CFD please"), ("named", BODY), ("stage", EXTERNAL_DECL),
-                                     ("say", "OK"), ("say", "Proceed")], "", [P, S, C, PL, F, PL, ST]),
+                                     ("say", "OK"), ("press", "")], "", [P, S, C, PL, F, PL, ST]),
     # "Repair CAD only" (CRS v5 beta): the plan follows the confirmation - no analysis, no flow conditions, no
     # openings or patch names asked, and no model turn (slug runs: the intake asked for CFD labels and patch names)
     "repair_only_internal_no_openings": ([("say", "water flowing through this elbow"),
-                                          ("stage", REPAIR_INTERNAL_DECL), ("say", "Proceed")],
+                                          ("stage", REPAIR_INTERNAL_DECL), ("press", "")],
                                          "", [P, S, C, PL, ST]),
-    "repair_only_fea": ([("say", "FEA"), ("stage", REPAIR_FEA_DECL), ("say", "Proceed")], "", [P, S, C, PL, ST]),
+    "repair_only_fea": ([("say", "FEA"), ("stage", REPAIR_FEA_DECL), ("press", "")], "", [P, S, C, PL, ST]),
+    # NO WORDS START IT (Areen, 18 Dec): a go typed at the plan is answered at the plan; the card's Proceed starts it
+    "cfd_go_in_words": ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL), ("say", "OK"),
+                         ("say", "okay go"), ("press", "")], "", [P, S, C, PL, F, PL, PL, ST]),
 }
 
 
@@ -540,22 +666,25 @@ async def test_no_chat_shows_a_retired_line_the_stages_words_as_the_users_or_a_c
 
 @pytest.mark.asyncio
 async def test_the_fea_plan_is_the_applications_when_the_answer_leaves_nothing_to_read(monkeypatch):
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress")])
-    # the stage's Proceed asked the analysis without a model; the button answer got the plan without one
+    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
+    # RENDER FIRST: the stage's Proceed gets the plan without a model and without a question - static stress, the
+    # analysis nobody named
     assert world.model.calls == 0
     assert world.session.messages[-1]["content"] == ap.PROCEED_ASK
     assert world.session.purpose == "structural" and world.session.mesh_engine
-    assert world.session.domain == "Bracket Static stress FEA"
-    assert "Static stress".lower() in world.session.request_txt.lower()
+    assert "static" in world.session.request_txt.lower()
     assert ap.is_live(world.session.intake_gate.get("approval"))
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("decl", [REPAIR_INTERNAL_DECL, REPAIR_FEA_DECL])
-async def test_a_repair_only_plan_is_a_repair_plan_and_asks_nothing_a_mesh_needs(monkeypatch, decl):
+@pytest.mark.parametrize("said,decl", [("check this elbow the water flows through", REPAIR_INTERNAL_DECL),
+                                       ("check this part for stress", REPAIR_FEA_DECL)])
+async def test_a_repair_only_plan_is_a_repair_plan_and_asks_nothing_a_mesh_needs(monkeypatch, said, decl):
     from meshpipeline.application.intake_brief import build_brief
 
-    world = await _run(monkeypatch, [("say", "check this part"), ("stage", decl)])
+    # (RENDER FIRST: words that say nothing of the simulation are answered by the intake's model, not a fixed
+    # question - so the opening here says which path, and the plan after the stage still needs no model)
+    world = await _run(monkeypatch, [("say", said), ("stage", decl)])
     assert world.model.calls == 0
     payload = world.session.intake_gate["approval"]["payload"]
     assert payload["repair_goal"] == "standalone"
@@ -601,10 +730,10 @@ async def test_a_repair_only_plan_is_not_swapped_to_the_flows_recommended_mesher
 
 def test_a_repair_only_run_is_accepted_in_the_repairs_own_words():
     said = ap.accepted_line("part.step", "j-1", {"goal": "standalone"})
-    assert said.startswith("We'll repair your CAD and give you a fixed STEP file.") and "j-1" in said
+    assert said == "We'll repair your CAD and give you a fixed STEP file. File: part.step." and "j-1" not in said
     assert "mesh" not in said.lower()
-    assert ap.accepted_line("part.step", "j-1", {"goal": "meshing"}).startswith("Mesh generation accepted")
-    assert ap.accepted_line("part.step", "j-1", None).startswith("Mesh generation accepted")
+    assert ap.accepted_line("part.step", "j-1", {"goal": "meshing"}) == "Started the mesh of part.step."
+    assert ap.accepted_line("part.step", "j-1", None) == "Started the mesh of part.step."
 
 
 def test_the_repair_plan_says_when_a_change_waits_and_follows_the_auto_accept_choice():
@@ -677,26 +806,45 @@ async def test_the_external_plan_carries_the_far_field_the_stage_confirmed(monke
 async def test_the_conditions_question_has_its_buttons_and_reads_a_named_fluid(monkeypatch):
     world = await _run(monkeypatch, [("say", "air flowing through this duct"), ("stage", INTERNAL_DECL)])
     asked = world.session.messages[-1]["content"]
-    assert asked.startswith(flow.INTERNAL_LEAD) and "air at 20 °C at 1 m/s at the inlet" in asked
+    # CHAT-new6: the fluid they named is never said as assumed
+    assert asked.startswith(flow.INTERNAL_TAKEN) and "air at 20 °C at 1 m/s at the inlet" in asked
     assert [c["label"] for c in pm.choices_for(asked)] == ["OK", "Resolve the wall (y⁺ ≈ 1)"]
 
 
 @pytest.mark.asyncio
 async def test_a_change_of_analysis_after_the_stage_opens_the_stage_again(monkeypatch):
+    # clean-out rule 3: Opus reads the words and opens the part check again itself (its reopen_part_check)
+    from meshpipeline.engineer.ws_tools import study_lead as T
     world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    out = await world.say("actually it is CFD, air flowing through it")
-    assert out.restage is True and world.restaged == 1 and world.model.calls == 0
-    assert out.reply == gh.HOLD_REPLY                     # the stage step's own line, nothing asked in chat
+    opus = OpusChat(world, monkeypatch, lambda s, text: T.reopen_part_check(
+        s, {"said": text, "why": "the mesh is for CFD", "analysis": "internal_cfd"}))
+    sent = await world.say("actually it is CFD, air flowing through it")
+    assert sent.reply_later and world.restaged == 0 and opus.said["opens"] is True
+    out = await opus.poll()
+    assert out["restage"] is True and world.restaged == 1 and world.model.calls == 0
+    assert out["then"]["reply"] == gh.HOLD_REPLY          # the stage step's own line, nothing asked in chat
     assert not flow.latest_declaration(world.session.messages)     # the old confirmation is withdrawn
     assert pm.reading_for(world.session.messages).route == pm.ROUTE_FLOW
 
 
 @pytest.mark.asyncio
+async def test_while_opus_is_not_reachable_the_words_still_open_the_stage_again(monkeypatch):
+    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
+    monkeypatch.setattr(msg, "_opus_reachable", lambda sid: False)
+    out = await world.say("actually it is CFD, air flowing through it")
+    assert out.restage is True and world.restaged == 1 and world.model.calls == 0
+    assert out.reply == un.without_lead(gh.HOLD_REPLY)       # (the app's mark is never in what a person reads)
+    assert not flow.latest_declaration(world.session.messages)
+    assert pm.reading_for(world.session.messages).route == pm.ROUTE_FLOW
+
+
+@pytest.mark.asyncio
 @pytest.mark.parametrize("script,open_step,buttons,plan", [
-    ([("say", "FEA"), ("stage", FEA_DECL)], A, True, False),
+    # RENDER FIRST: an FEA part's plan follows its stage at once - no analysis question in between
+    ([("say", "FEA"), ("stage", FEA_DECL)], PL, False, True),
     # CFDREQ-37 (rulebook 122): the conditions question stands under the plan, so the card is there too
     ([("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL)], F, True, True),
-    ([("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress")], PL, False, True),
+    ([("say", "FEA modal"), ("stage", FEA_DECL)], PL, False, True),
 ])
 async def test_a_reload_mid_intake_serves_the_conversation_and_its_open_step(monkeypatch, script, open_step, buttons,
                                                                             plan):
@@ -744,9 +892,29 @@ async def test_a_spec_pasted_early_is_kept_word_for_word_on_the_plan(monkeypatch
 
 
 @pytest.mark.asyncio
+async def test_words_at_the_plan_start_nothing_and_the_reply_points_to_proceed(monkeypatch):
+    """ONLY THE CARD'S PROCEED STARTS ANYTHING (Areen, 18 Dec): "go", "yes", "looks good" at an FEA solid's plan start
+    nothing, and what answers them points to Proceed on the card; the press then starts the run."""
+    import time as _time
+    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
+    opus_plan_up(_time.time())               # (Opus's first turn puts its plan on the card: no Opus in this world)
+    for words in ("Proceed", "yes", "okay go", "looks good"):
+        n = len(world.session.messages)
+        await world.say(words)
+        said = [m["content"] for m in world.session.messages[n:] if m.get("role") == "assistant"]
+        assert not world.dispatched, words
+        assert said and "Proceed" in said[-1], (words, said)
+    await world.press()
+    assert world.dispatched
+
+
+@pytest.mark.asyncio
 async def test_the_plan_card_carries_its_proceed_and_the_history_never_shows_the_stages_turn(monkeypatch):
+    import time as _time
+
     from meshpipeline.api.v1 import chat as chatmod
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL), ("say", "Static stress")])
+    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
+    opus_plan_up(_time.time())               # (the plan is on the card from Opus's turn: no Opus in this world)
     brief = await chatmod._brief(world.session, "alice")
     assert brief["proceed_ask"] == ap.PROCEED_ASK            # the card's Proceed button is drawn from it
     assert gh.CONTINUE_TEXT in [m["content"] for m in world.session.messages]   # the model still reads it
@@ -757,7 +925,7 @@ async def test_the_plan_card_carries_its_proceed_and_the_history_never_shows_the
 @pytest.mark.asyncio
 async def test_the_stage_turn_needs_no_model_so_a_model_failure_cannot_silence_it(monkeypatch):
     # (CFD: the plan, then the conditions question under it - CFDREQ-37, rulebook 122)
-    for decl, nxt in ((INTERNAL_DECL, [PL, F]), (FEA_DECL, [A])):
+    for decl, nxt in ((INTERNAL_DECL, [PL, F]), (FEA_DECL, [PL])):
         world = await _run(monkeypatch, [("say", "water flowing through this elbow" if decl != FEA_DECL else "FEA"),
                                          ("stage", decl)], bad="fails")
         assert world.errors == [] and flow.steps(world.session.messages) == [P, S, C, *nxt]
@@ -777,7 +945,10 @@ def test_every_application_step_has_one_fixed_line():
     assert flow.step_of("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == (ANS, A)
     assert flow.step_of("A short answer.\n\n" + pm.DOMAIN_QUESTION) == (ANS, PC)
     assert flow.step_of(flow.FLOW_KIND_QUESTION) == (FK,)
-    assert [c["label"] for c in pm.choices_for(flow.FLOW_KIND_QUESTION)] == ["Through the inside", "Around the outside"]
+    # render first (10 Dec): through or around is one plain sentence, no buttons; the old wording still reads as asked
+    assert flow.FLOW_KIND_QUESTION == "Is the flow through it or around it?"
+    assert pm.choices_for(flow.FLOW_KIND_QUESTION) == []
+    assert flow.step_of("Is the flow through the inside or around the outside?") == (FK,)
     assert pm.choices_for("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == pm.choices_for(pm.ANALYSIS_QUESTION)
 
 
@@ -793,7 +964,7 @@ async def test_the_answer_to_the_flow_kind_question_sets_the_stage_before_procee
     out = world.answers[-1]
     # the button is read as the user's stated words (FLOW-1) and the stage's form takes the answer
     assert out.stage_flow == preset, out
-    assert out.reply == gh.HOLD_REPLY and out.choices == []
+    assert out.reply == un.without_lead(gh.HOLD_REPLY) and out.choices == []
     assert world.model.calls == 0
     # asked once: the stage reading the check again asks nothing more
     assert await world.named(BAR) == ""

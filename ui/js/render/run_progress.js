@@ -1,24 +1,25 @@
 // Responsibility: Turn a mesh run's events into the run box's live line - what the row running now is
 // doing, in plain words (choosing the engine, designing, meshing and what the mesher says it is doing,
 // checking, the review), how far through the engine's own estimate says it is, a note when a row runs
-// long, and how the run ended. Its steps are the box's four rows (core/run_rows.js).
+// long, and how the run ended. Its steps are the box's rows (core/run_rows.js).
 // Boundaries: a model the stage renderer feeds and reads (render/stage.js draws the line inside the row
 // running now). It reads no prose to decide anything: an event's TYPE and lane say what happened; a note
 // is only ever shown as it was said.
 import { DESIGNS_IN, ROWS, STAGE_ROW } from "../core/run_rows.js";
 import { durationWords } from "./check_progress.js";
+import { asksWords } from "./outcome.js";
 
-/* THE STEPS ARE THE RUN BOX'S FOUR ROWS (core/run_rows.js): the same four for every route */
+/* THE STEPS ARE THE RUN BOX'S ROWS (core/run_rows.js): the same for every route */
 const STEPS = ROWS.map((r) => [r.key, r.doing, r.title]);
 /* which lane opening starts which step: the one table, with the builder's lane opening on its design */
 const LANE_STEP = Object.fromEntries(Object.entries(STAGE_ROW).map(([k, v]) => [k, k === DESIGNS_IN ? "design" : v]));
 /* what the running line says while a lane inside a row is open, when that is more exact than the row's word */
-const LANE_DOING = { repair: "Checking your part for repair…", executor: "Checking the mesh…",
+const LANE_DOING = { executor: "Checking the mesh…",
                      classifier: "Checking the mesh…", reviewer: "Reviewing the mesh against your brief…" };
 /* a step this long with no word from the run gets a note: it is still running, and the page will move */
 const QUIET_NOTE_MS = 10 * 60 * 1000;
 /* how long a step may run before its line says so - the mesh's own is the engine's measured time */
-const SOFT_MS = { engine: 60e3, design: 5 * 60e3, review: 8 * 60e3 };
+const SOFT_MS = { repair: 5 * 60e3, engine: 5 * 60e3, design: 5 * 60e3, review: 8 * 60e3 };
 
 /** "1.2M", "850k", "4,200" - a count read at a glance (the server's cells_words). */
 export function countWords(n) {
@@ -90,7 +91,8 @@ export function createRunProgress(now = () => Date.now()) {
     waiting(text) { waitingText = text || ""; },
     /** the engine lane's own words: "Mesh engine: cfMesh - it did best in our lab on shapes like this one" */
     engine(text, at) {
-      touch(at); const s = start("engine", at);
+      // it names the engine and starts nothing: which step runs is the rows' to say (render/stage.js, lane)
+      touch(at); const s = step("engine");
       if (/^Mesh engine:/.test(String(text || ""))) { s.label = String(text).trim(); s.engine = true; }
     },
     plan(summary, at) {
@@ -173,6 +175,7 @@ export function createRunProgress(now = () => Date.now()) {
         if (s.state === "active") { if (failed) { s.state = "failed"; s.seconds = (at - s.t0) / 1000; } else finish(s, at); }
       });
       ended = { pass: !!data.pass, cancelled: !!data.cancelled, concerns: !!data.concerns, notes: !!data.notes,
+                asks: data.asks ? (asksWords(data.asks) || "something you asked for was not met") : "",
                 total: data.totalMs != null ? data.totalMs / 1000 : null };
     },
     /** The commentary said so far, oldest first. */
@@ -185,9 +188,13 @@ export function createRunProgress(now = () => Date.now()) {
       const prefix = attempt > 1 ? `Attempt ${attempt}: ` : "";
       if (ended) {
         const total = ended.total;
+        const took = total != null ? ` in ${durationWords(total)}` : "";
+        // WORD-tmp1: "Mesh ready in 9 min, but 1 of the 3 things you asked for was not met"
+        if (ended.pass && ended.asks && !ended.concerns) return { state: "done", live: false, steps: shown,
+          current: `Mesh ready${took}, but ${ended.asks}` };
         if (ended.pass) return { state: "done", live: false, steps: shown,
           current: (ended.concerns ? "Mesh delivered with concerns" : ended.notes ? "Mesh ready, with notes" : "Mesh ready")
-            + (total != null ? ` in ${durationWords(total)}` : "") };
+            + took };
         if (ended.cancelled) return { state: "failed", live: false, steps: shown, current: "Run cancelled.",
           advice: "", can_retry: false };
         const at = steps.find((s) => s.state === "failed");
@@ -198,26 +205,45 @@ export function createRunProgress(now = () => Date.now()) {
       const active = steps.find((s) => s.state === "active");
       if (!active) {
         const started = steps.some((s) => s.state !== "todo");
+        // WORK SAID SINCE THE LAST STEP ENDED (a shell run meshing its faces before any mesher event, 8 Dec): that is
+        // what the run is doing - never "Still getting the next step ready" for the 25 minutes it meshed
+        const endedAt = Math.max(0, ...steps.filter((s) => s.t0 != null && s.seconds != null).map((s) => s.t0 + s.seconds * 1000));
+        if (started && pre && pre.at >= endedAt) {
+          return { state: "running", live: true, steps: shown, current: `${prefix}${pre.stage}…`, note: "",
+                   elapsed_s: Math.max(0, (t - pre.at) / 1000), kind: pre.kind, progress: null, detail: "" };
+        }
+        // the wait for a machine is said once: as the line itself, with its upper bound when the server sent one
         return { state: "queued", live: true, steps: shown,
-          current: started ? prefix + "Getting the next step ready…" : "Waiting for a worker…", note: started ? "" : waitingText,
-          elapsed_s: null };
+          current: started ? prefix + "Getting the next step ready…" : waitingText || "Waiting for a mesh machine to start…",
+          note: "", elapsed_s: null };
       }
       const elapsed = Math.max(0, (t - active.t0) / 1000);
       let current = prefix + active.doing, note = "", limit = "";
-      let kind = "", progress = null;
+      let kind = "", progress = null, detail = "";
       if (active.key !== "build" && pre && pre.at >= active.t0) {
         kind = pre.kind; current = `${prefix}${pre.stage}…`;
       }
       if (active.key === "build" && meshInfo && meshInfo.narrated) {
         kind = meshInfo.kind || "fill";
-        const count = meshInfo.n != null && meshInfo.of ? ` · ${countWords(meshInfo.n)} of about ${countWords(meshInfo.of)}${meshInfo.unit ? " " + meshInfo.unit : ""}`
+        // an estimate is "about" (cells, elements); a count of known things is exact ("140 of 227 faces")
+        const about = !meshInfo.unit || /^(cells|elements)$/.test(meshInfo.unit) ? "about " : "";
+        const count = meshInfo.n != null && meshInfo.of ? ` · ${countWords(meshInfo.n)} of ${about}${countWords(meshInfo.of)}${meshInfo.unit ? " " + meshInfo.unit : ""}`
           : meshInfo.n != null ? ` · ${countWords(meshInfo.n)}${meshInfo.unit ? " " + meshInfo.unit : ""} so far` : "";
         current = `${prefix}${meshInfo.stage || "Meshing your part"}${count}…`;
+        // the count alone, for a box that lists the mesher's steps above the line (render/stage.js)
+        detail = count.replace(/^ · /, "");
         // once this mesh has had an estimate, it keeps its bar for the rest of the mesh (advance):
         // a heartbeat holds it, a stage with no count holds it, and the estimate being passed
         // pins it at full. It starts again at nothing with the next mesh.
         if (meshInfo.frac != null) progress = meshInfo.frac;
         if (meshInfo.beat) note = meshInfo.beat + ". This updates when it moves.";
+        // EVERY ONE OF A COUNT OF KNOWN THINGS DONE ("42 of 42 faces") while the mesher goes on: that is not progress
+        // to show, and "Still meshing the faces" is no longer true (S05-01: a full bar for seven minutes, read as an
+        // error). The line says the count is done and the mesh is being finished; no bar, no heartbeat.
+        if (!about && meshInfo.n != null && Number(meshInfo.of) > 0 && Number(meshInfo.n) >= Number(meshInfo.of)) {
+          current = `${prefix}All ${countWords(meshInfo.of)} ${meshInfo.unit || "parts"} meshed - finishing the mesh…`;
+          detail = ""; progress = null; note = "";
+        }
       }
       if (active.key === "build" && meshInfo) {
         if (meshInfo.stage && !meshInfo.narrated) current = `${prefix}Meshing on the cloud mesher - ${meshInfo.stage}…`;
@@ -225,9 +251,8 @@ export function createRunProgress(now = () => Date.now()) {
         if (cap && elapsed >= cap) note = "Past its time limit - it stops by itself.";
         else if (cap && elapsed >= 0.8 * cap) note = `If it's still going at ${durationWords(cap)}, it stops by itself.`;
         else if (typ && elapsed > typ) note = `Taking longer than similar runs (usually about ${durationWords(typ)}).`;
-        // with no similar runs to go by, the mesher's time limit is said in plain words (#417's line, which
-        // the mesh bar carried before the run box)
-        if (!typ && cap) limit = `No similar runs yet · Time limit ${durationWords(cap)}`;
+        // with no similar runs to go by nothing is said about time until the run nears its limit (A17: "No similar
+        // runs yet · Time limit 69 min" meant nothing to a user) - the 80% line above says the limit when it matters
       } else if (SOFT_MS[active.key] && elapsed * 1000 > SOFT_MS[active.key]) {
         note = `Past ${durationWords(SOFT_MS[active.key] / 1000)} - still running.`;
       }
@@ -235,7 +260,7 @@ export function createRunProgress(now = () => Date.now()) {
         note = `No news for ${durationWords(QUIET_NOTE_MS / 1000)}. Still running; this updates when it moves.`;
       }
       return { state: "running", live: true, steps: shown, current, note: note || limit, elapsed_s: elapsed,
-               slow: note ? "yes" : undefined, kind, progress };
+               slow: note ? "yes" : undefined, kind, progress, detail };
     },
   };
 }

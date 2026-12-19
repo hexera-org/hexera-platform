@@ -12,6 +12,7 @@ from celery.signals import (
 
 from meshpipeline.adapters.pipeline_execution.celery_app import celery_app  # noqa: F401  (celery -A target)
 from meshpipeline.runtime.observability.sentry import setup_sentry
+from meshpipeline.settings import study as study_cfg
 
 
 class ConsumerHeartbeat(bootsteps.StartStopStep):
@@ -63,8 +64,49 @@ def _configure_logging(**kwargs):
     _setup()
 
 
+def runs_threads(worker) -> bool:
+    """Whether this worker runs its tasks as threads of one process (`--pool threads`: the chat's)."""
+    return "thread" in str(getattr(worker, "pool_cls", "") or "")
+
+
+def _compose_process() -> None:
+    """What a process needs before it runs a task: the product contracts bound to their settings-selected concrete
+    adapters (LLM router, event stream, object store, search, training export, mesh executor, pipeline launcher),
+    and the probe a running job polls, to hand itself back to the queue once the main process has begun shutting
+    down (application/worker_handoff.py)."""
+    from meshpipeline.contracts.worker_drain import set_drain_probe
+    from meshpipeline.runtime.composition import install_adapters
+    from meshpipeline.runtime.worker_drain import drain_requested
+    install_adapters()
+    set_drain_probe(drain_requested)
+
+
+def _load_chat() -> None:
+    """A turn's own code, loaded before the first message rather than in it."""
+    import importlib
+    for name in ("application.engineer_chat", "application.engineer_part", "engineer.session", "engines.fea_engineer",
+                 "engines.cfd_engineer", "engineer.routes.gmsh_fea", "engineer.routes.hexcore"):
+        importlib.import_module(f"meshpipeline.{name}")
+
+
+def _compose_thread_worker() -> None:
+    """THE CHAT'S WORKER (18 Dec, Areen: a chat never waits for another): its turns are threads of this one process, a
+    hundred and more at once, because a turn mostly waits on the model. There is no fork to compose, so the main process
+    is; the pictures are drawn in processes of their own, so that no turn holds the others up or takes them down; and
+    the model's SDK is loaded now, not in the first message."""
+    import threading
+
+    from meshpipeline.adapters.model_inference.providers import load_sdks
+    from meshpipeline.engineer.drawing import set_runner
+    from meshpipeline.runtime.drawing_child import in_child
+    _compose_process()
+    _load_chat()
+    set_runner(in_child)
+    threading.Thread(target=load_sdks, name="model-sdk", daemon=True).start()
+
+
 @worker_init.connect
-def _on_worker_init(**kwargs):
+def _on_worker_init(sender=None, **kwargs):
     # Main process, before forking: clear stale per-pid metric files.
     from meshpipeline.runtime.metrics_server import reset_multiproc_dir
     reset_multiproc_dir()
@@ -80,20 +122,15 @@ def _on_worker_init(**kwargs):
     # (broker context propagation) + httpx, so a worker job continues the API's trace.
     from meshpipeline.runtime.observability.otel import setup_tracing
     setup_tracing()
+    # (celery sends worker_process_init to a forked child alone)
+    if runs_threads(sender):
+        _compose_thread_worker()
 
 
 @worker_process_init.connect
 def _on_worker_process_init(**kwargs):
-    # Each fork, before running tasks: runtime composition - bind the product contracts to
-    # their settings-selected concrete adapters (LLM router, event stream, object store,
-    # search, training export, mesh executor, pipeline launcher).
-    from meshpipeline.runtime.composition import install_adapters
-    install_adapters()
-    # A job running here polls this while its graph runs, and hands itself back to the queue once
-    # the main process has begun shutting down (application/worker_handoff.py).
-    from meshpipeline.contracts.worker_drain import set_drain_probe
-    from meshpipeline.runtime.worker_drain import drain_requested
-    set_drain_probe(drain_requested)
+    # Each fork, before running tasks: runtime composition.
+    _compose_process()
 
 
 @worker_shutting_down.connect
@@ -145,21 +182,56 @@ class CeleryTap:
         self._consumer.call_soon(self._consumer.add_task_queue, self._queue)
 
     def neighbour_holding(self, timeout: float = 3.0) -> int | None:
-        """How many checks the geometry worker on this VM is running - it goes down with the VM too.
+        """How many tasks the geometry and study workers on this VM hold - they go down with the VM too.
 
-        Asked of `geometry@<this hostname>` over celery's own inspect channel: deploy/gcp/worker/
-        startup.sh gives both containers the VM's hostname so that name is known here. None when
-        nobody answers - on a VM with no geometry worker, or one too broken to answer, which then has
-        nothing running it could finish."""
-        import socket
-        node = f"geometry@{socket.gethostname()}"
+        Asked of `geometry@<this hostname>` and `study@<this hostname>` over celery's own inspect channel:
+        deploy/gcp/worker/startup.sh gives every container the VM's hostname so those names are known here.
+        A study worker's build runs for many minutes with no simulation job on the VM, and the VM must not
+        be removed under it. None when nobody answers - on a VM with neither worker, or with both too
+        broken to answer, which then have nothing running they could finish."""
+        nodes = [node for _, node in _neighbours()]
         try:
-            replies = celery_app.control.inspect(destination=[node], timeout=timeout).active() or {}
+            inspect = celery_app.control.inspect(destination=nodes, timeout=timeout)
+            replies = inspect.active() or {}
+            # a task received and not started yet goes down with the VM too
+            reserved = inspect.reserved() or {}
         except Exception:  # noqa: BLE001 - an unanswerable question is "nobody answered"
             return None
-        if node not in replies:
+        answered = [node for node in nodes if node in replies]
+        if not answered:
             return None
-        return len(replies[node] or [])
+        return sum(len(replies[node] or []) + len(reserved.get(node) or []) for node in answered)
+
+    def neighbour_stop_taking(self, timeout: float = 3.0) -> None:
+        """The geometry, chat and study workers on this VM take no new task (they keep the ones they hold). Never
+        raises: a worker that does not answer is asked what it holds next, and staying is always safe."""
+        for queue, node in _neighbours():
+            try:
+                celery_app.control.cancel_consumer(queue, destination=[node], reply=True, timeout=timeout)
+            except Exception:  # noqa: BLE001 - see above
+                pass
+
+    def neighbour_resume_taking(self, timeout: float = 3.0) -> None:
+        for queue, node in _neighbours():
+            try:
+                celery_app.control.add_consumer(queue, destination=[node], reply=True, timeout=timeout)
+            except Exception:  # noqa: BLE001 - each worker's liveness check restarts a stuck one
+                pass
+
+
+#: The queue the geometry-check container consumes (celery_app task_routes; deploy/gcp/worker/startup.sh).
+GEOMETRY_QUEUE = "geometry_checks"
+#: The queue the chat container consumes (celery_app task_routes; deploy/gcp/worker/startup.sh).
+TALK_QUEUE = "engineer_talk"
+#: The queue the study container consumes (settings/study.STUDY_QUEUE; deploy/gcp/worker/startup.sh).
+STUDY_QUEUE = study_cfg.STUDY_QUEUE
+
+
+def _neighbours() -> list[tuple[str, str]]:
+    """(queue, celery node) of every worker beside this one on the VM, the geometry worker first."""
+    import socket
+    host = socket.gethostname()
+    return [(GEOMETRY_QUEUE, f"geometry@{host}"), (TALK_QUEUE, f"talk@{host}"), (STUDY_QUEUE, f"study@{host}")]
 
 
 @worker_ready.connect

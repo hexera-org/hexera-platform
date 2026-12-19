@@ -13,7 +13,7 @@
  * loads this module, and this module is the only thing index.html loads.
  */
 import { apiFetch, setNotifier, useIdentity } from "./api/client.js";
-import { finalizePartMatches, getChatHistory, getJob, getPartMatches, getPartModel,
+import { cancelJob, finalizePartMatches, getChatHistory, getJob, getPartMatches, getPartModel,
   getPartPicture, pickPartMatch } from "./api/endpoints.js";
 import { dispatch, resultSurface } from "./core/events.js";
 import { beginRun, get as getState, isTerminalStatus, set as setState, waitingCopy }
@@ -21,25 +21,28 @@ import { beginRun, get as getState, isTerminalStatus, set as setState, waitingCo
 import { CheckProgress } from "./render/check_progress.js";
 import { Notice } from "./render/notice.js";
 import { openRepairPanel, openRepairResult } from "./render/repair.js";
-import { Stage, closeLightbox, openLightbox, setCancelHandler, setMeshPartialHandler, setResultHandler }
+import { Stage, closeLightbox, openLightbox, setCancelHandler, setPlanCostHandler, setResultHandler }
   from "./render/stage.js";
 import { configure as configureStream, lastSeq, replay, start as startStream, terminalResult }
   from "./realtime/stream.js";
 import { confirmCancel } from "./shell/cancel.js";
-import { configureComposer, disableInput, enableInput, holdForRun, mountComposer,
-  REPAIR_GOING, REVIEW_WAITING, RUN_GOING, offerNewRun, promptForRun, resumeSession, say, setPlaceholder, showRunFile }
+import { REPAIR_GOING, REVIEW_WAITING, RUN_GOING, browseForPart, configureComposer, continueSession, disableInput,
+  enableInput, holdForRun, mountComposer, noteCard, offerNewRun, planAfterModel, promptForRun, reopenStage,
+  resumeEngineerReply, resumeSession, say, setPlaceholder, showRunFile, waitForPart }
   from "./shell/composer.js";
 import { intakeOrder, runOrder } from "./core/conversation.js";
 import { refreshHealth } from "./shell/settings.js";
-import { configureDispute, revisionEnded, revisionOf, revisionStep } from "./viewer/dispute.js";
+import { mountSettings } from "./shell/appearance.js";
+import { adoptChange, configureDispute, revisionEnded, revisionOf } from "./viewer/dispute.js";
 import { offerReview, openParked } from "./review/review.js";
 import { openGeometryStage } from "./viewer/geometry_stage.js";
-import { dropPartsHost, endIntake, partsHost } from "./viewer/intake_view.js";
+import { dropPartsHost, partsHost, runStarted } from "./viewer/intake_view.js";
+import { openStart, startSays } from "./viewer/start_view.js";
 import { mountPartsView } from "./viewer/parts_view.js";
 import { keepMarks } from "./viewer/face_pick.js";
 import { savedUp } from "./viewer/view_controls.js";
 import { openViewer } from "./viewer/viewer.js";
-import { dropMeshPartial, showMeshPartial } from "./viewer/mesh_partial.js";
+import { onPush } from "./workspace/registry.js";
 
 /* the HTTP layer's two shared failures, given a voice */
 setNotifier({
@@ -54,8 +57,6 @@ setNotifier({
 /* one event interpretation path, live and replayed alike */
 function onEvent(ev) {
   setState.laneCursor(dispatch(ev, Stage, getState.laneCursor()));
-  // a run revising a mesh on screen says its step on that mesh's progress line too
-  revisionStep(getState.jobId(), Stage.liveNow());
 }
 
 /* LIVE STEPS THAT CANNOT REACH THE PAGE. The run itself is fine - the poller still reads its
@@ -94,25 +95,29 @@ configureStream({
     // stays closed and says what does work here - a new upload, which opens a new session. A
     // session a later upload opened is for OTHER geometry: its composer is its own conversation's
     // and is left exactly as it is, with no offer that would send "run again" to the wrong part.
+    // A RUN'S OWN CONVERSATION ALWAYS TAKES THE NEXT WORD (Areen's propeller run, 15 Dec: a 14-minute run ended live
+    // with the box locked on "Upload a new part", and only a reopen from Runs let him type). The page holds the run's
+    // conversation whenever it knows it - the run was started here or reopened as that conversation's latest - even
+    // when the page's own session was never set again (a reload or a reopen while the run was going).
+    const own = getState.runSessionId();
+    if (own && !getState.sessionId()) continueSession(own);
     const session = getState.sessionId();
-    if (!session || session !== getState.runSessionId()) {
+    if (!session || session !== own) {
       if (!session) {
         disableInput();
-        setPlaceholder("Upload a geometry file to start a new session…");
+        setPlaceholder(lockedPrompt());
       }
       return;
     }
     // THE RUN IS OVER, THE CONVERSATION IS NOT: the same session takes the next run on this
     // geometry - the same requirements again, or a change - and the composer says so.
-    enableInput();
-    setPlaceholder("Run it again, or tell me what to change…");
-    offerNewRun();
+    openForNext();
   },
   // WHILE THE JOB WAITS FOR A WORKER the header says so, with the backend's estimate; once a
   // worker has it the line empties and the live line and the timeline take over.
   // The run's clock follows the server's: it counts from when the job was created.
   onStatus: (job) => {
-    Stage.waiting(waitingCopy(job) || (streamDown ? STREAM_DOWN_SUB : ""));
+    Stage.waiting(waitingCopy(job), streamDown ? STREAM_DOWN_SUB : "");
     Stage.clock(job.created_at);
     // "Repair CAD only": the box is the repair's lane alone, from the first status on
     const repairOnly = (job.repair_goal || (job.repair || {}).choice) === "standalone";
@@ -136,6 +141,22 @@ configureStream({
     Notice.release("stream");
   },
 });
+
+/* A FINISHED RUN'S CONVERSATION TAKES THE NEXT WORD: a question about the mesh, a change, or the same run again. One
+   wording, live and reopened alike (R-01). */
+const NEXT_PROMPT = "Message Opus";
+const NEW_SESSION_PROMPT = "Upload a new part to start again";
+/* THE WORKSPACE (Areen, 18 Dec): a part's conversation is open whenever its run is on the page, so the box never locks
+   on it; only a run with no conversation at all says where talking happens, and a new part starts from Projects or
+   the composer's + - never "upload a new part" while he is still talking about this one */
+const inWorkspace = () => !!globalThis.__hexeraWorkspacePackages;
+const NO_CONVERSATION_PROMPT = "Open its part to talk about this run";
+const lockedPrompt = () => (inWorkspace() ? NO_CONVERSATION_PROMPT : NEW_SESSION_PROMPT);
+function openForNext() {
+  enableInput();
+  setPlaceholder(NEXT_PROMPT);
+  offerNewRun();
+}
 
 /* THE CLOSED CHAT BOX SPEAKS FOR A RUN only when it is that run's box, still closed for it (composer.promptForRun): a
    box a later upload opened for another part belongs to that conversation and is never overwritten. */
@@ -168,24 +189,12 @@ function parkedRun(job) {
   openParked(id, Stage.col(), opts).then((el) => { el?.querySelector("button")?.click(); });
 }
 
-/* THE MESH WHILE IT IS STILL BEING BUILT. The run published a pointer to a frame of its own
-   mesh-so-far; the viewer reads that one frame and shows it where the user is already looking,
-   without moving the camera and without claiming anything about the delivered mesh. It is a
-   progress nicety: when the route has nothing, the screen keeps what it had. */
-setMeshPartialHandler((phase, key) => {
-  // A REVISION KEEPS THE MESH IT REVISES ON SCREEN until its own is delivered
-  if (revisionOf(getState.jobId())) return;
-  showMeshPartial(getState.jobId(), phase, key,
-    { anchorEl: Stage.col(), sessionId: getState.sessionId() });
-});
-
 /* what "a run finished" means: attach the viewer, or do not */
+// NOTE-42: the plan card drawn again from the server once what the user typed is costed
+setPlanCostHandler(() => planAfterModel(getState.sessionId()));
 setResultHandler((data, anchor) => {
   const job = data.job || getState.jobId();
   if (!job) return;
-  // THE DELIVERED MESH WINS. Whatever frame of the mesh-so-far is on screen is dropped before the
-  // terminal surface opens, and a frame still in flight can no longer land over it.
-  dropMeshPartial(job);
   const surface = resultSurface(data);
   // A REVISION'S MESH TAKES THE REVISED ONE'S PLACE, on its camera; a revision that delivered no
   // mesh leaves the revised one where it is, usable again
@@ -203,11 +212,14 @@ setResultHandler((data, anchor) => {
     // flag -> re-review controls attached to the thing they describe.
     openViewer(job, anchor,
       { metrics: { attempts: data.attempts, pass: true }, files: data.files || [],
-        createdAt: data.createdAt, endedAt: data.endedAt,
+        createdAt: data.createdAt, endedAt: data.endedAt, restarts: data.restarts || 0, outcome: data.reviewOutcome || "",
         concerns: data.reviewOutcome === "delivered_with_concerns" ? (data.concerns || []) : null,
         reasoning: data.reviewOutcome === "delivered_with_concerns" ? (data.reasoning || "") : "",
         // passed by the measured limits, with figures past a limit: listed as notes, as on the result screen
-        withNotes: data.reviewOutcome === "passed_with_notes" ? (data.concerns || []) : null,
+        withNotes: data.reviewOutcome === "passed_with_notes" || data.reviewOutcome === "asks_not_met"
+          ? (data.concerns || []) : null,
+        // WORD-tmp1: a typed ask the mesh did not meet is said as that, never as "Passed with notes."
+        asks: data.reviewOutcome === "asks_not_met" ? (data.asks || { missed: 1, total: 0 }) : null,
         notes: data.notes || [], replaces });
   } else if (surface === "unreviewed") {
     openViewer(job, anchor,
@@ -223,6 +235,7 @@ setResultHandler((data, anchor) => {
     // a deliverable in its own right and it exists whatever the mesher went on to do - so it is
     // handed over here rather than withheld because a later stage failed.
     openRepairPanel(job, anchor, data);
+    startSays("This run made no mesh.");   // in the empty view, when that is what is there
   }
   // REPAIR + MESH: the repair is shown as fully as the mesh, under the run, whatever the mesh came to (the failure
   // path above already drew it)
@@ -238,12 +251,15 @@ setResultHandler((data, anchor) => {
 /* what "start a new run" means: one definition, used by three callers. `origin` is the
    conversation the run belongs to: the page's own session for a run the chat started, the
    disputed run's conversation for a re-review. */
-function attachJob(id, { replayHistory = false, message = "", origin = getState.sessionId() } = {}) {
-  // THE INTAKE'S VIEWER GOES as the mesher starts: the run's own view takes over from here
-  endIntake();
+function attachJob(id, { replayHistory = false, message = "", origin = getState.sessionId(), change = false } = {}) {
+  // THE INTAKE'S VIEWER GOES as the mesher starts: the run's own view takes over from here (in the workspace the
+  // page stays as it was until that view arrives - intake_view.js runStarted)
+  runStarted();
   if (message) Stage.chat("assistant", message);
   // THE CONVERSATION STAYS: the box joins it, under the message that started the run
   openBox(id, { sessionId: origin });
+  // A CHANGE TO A DELIVERED MESH: its one progress box says that is what it is building
+  if (change) Stage.changeRun();
   // WHERE THE RUN LIVES IN THE URL. The console routes runs at /runs/<id>; ui/index.html has no
   // routes and keeps the query string it has always used. Neither global set means the second
   // branch, which is today's behaviour byte for byte.
@@ -253,12 +269,10 @@ function attachJob(id, { replayHistory = false, message = "", origin = getState.
       routed ? "/runs/" + id : location.pathname + "?job=" + id);
   } catch { /* ignore */ }
   Stage.showCancel();
-  holdForRun();
+  // a change keeps the chat box's own words: the run's box and the line on the mesh already say what is going on
+  holdForRun({ keepPrompt: change });
   startStream(replayHistory ? 0 : undefined);
 }
-
-/* THE PLAN'S PROCEED, at the card's foot: the same answer a typed yes gives, said in the chat */
-const proceedPlan = () => say("Proceed");
 
 /* WHERE A RUN'S BOX GOES - one definition, for a run started here, a run reloaded and an earlier run of the same
    conversation: at the end of what the conversation shows at that moment. A reload draws the stored conversation
@@ -300,27 +314,16 @@ configureComposer({
   chat: (role, text, extra) => Stage.chat(role, text, undefined, extra),
   pending: () => Stage.pending(),
   replyLater: (el) => Stage.replyLater(el),
-  brief: (b) => Stage.brief(b, null, briefParts, proceedPlan),
-  // a yes before Finalize notes: wait (a minute at most) for the reading the server started
-  notesRead: async () => {
-    const t0 = Date.now();
-    while (Date.now() - t0 < 60e3) {
-      let m = null;
-      try { m = await getPartMatches(getState.sessionId()); } catch { /* try again */ }
-      if (m && m.status !== "reading" && m.status !== "waiting") return;
-      await new Promise((r) => setTimeout(r, 2000));
-    }
-  },
+  brief: (b) => Stage.brief(b, null, briefParts),
   // the buttons under an application question: what the mesh is for, an FEA part's analysis type
   choices: (list, pick) => Stage.choices(list, pick),
-  supportedCopy: (t, short) => Stage.setSupportedCopy(t, short),
   onJobStarted: (id) => attachJob(id),
-  // THE GEOMETRY CHECK TAKES THE STAGE, the way a delivered mesh does: the part in 3D with its
-  // stickers, the form beside it. When the stage cannot open, the same form arrives as a card.
+  // a change asked in the chat: its run's mesh takes the old one's place (what changed is told in the chat)
+  onChangeStarted: (from, id, { sessionId } = {}) => adoptChange(from, id, { sessionId }),
+  // THE GEOMETRY CHECK TAKES THE STAGE, the way a delivered mesh does: the part in 3D and ONE read-only panel
+  // beside it (17 Dec) - the same screen every time; nothing else stands in for it
   geometryCheck: (sessionId, d, confirm, retry) => openGeometryStage(sessionId, d, confirm,
-    { anchorEl: Stage.col(), retry, fallback: () => { Stage.geometryCheck(d, confirm); } }),
-  // the card, when it stands in for the stage, follows the check in place
-  geometryCard: (d) => Stage.geometryCheckUpdate(d),
+    { anchorEl: Stage.col(), retry }),
   // the check's live line, in the conversation while the part is checked
   checkProgress: (p, opts) => CheckProgress.show(Stage.col(), p, opts),
 });
@@ -331,14 +334,27 @@ configureDispute({
   // its "run again" must never reach that other geometry's session.
   // (a change names the conversation its run belongs to; when it does not, the disputed run's)
   onRerun: (id, message, disputedJobId, sessionId) => attachJob(id,
-    { message, origin: sessionId || getState.runOrigin(disputedJobId) }),
-  say: (text) => Stage.chat("assistant", text),
+    { message, origin: sessionId || getState.runOrigin(disputedJobId), change: true }),
+  // it waits on the card: our line in the chat, and the card's Proceed
+  onWaits: (d) => { if (d.reply) Stage.chat("assistant", d.reply); noteCard(d.card); },
 });
 
 /* what "stop this run" means: ask first, then the API. The ending arrives through the stream and
    the poller like every other, so a cancelled run renders through the one terminal path. */
-setCancelHandler(() => confirmCancel(getState.jobId(),
+setCancelHandler(() => Stage.isChangeRun() ? stopChange() : confirmCancel(getState.jobId(),
   { onError: (msg) => Stage.chat("assistant", msg) }));
+
+/* A CHANGE TO A DELIVERED MESH stops at once from its box's one "Cancel change": nothing is lost (the mesh it changes
+   is still on screen, as it was), so there is no second question. */
+async function stopChange() {
+  const b = document.getElementById("proc-cancel");
+  if (b) { b.disabled = true; b.textContent = "Cancelling…"; }
+  try { await cancelJob(getState.jobId(), ""); }
+  catch {
+    Stage.chat("assistant", "I couldn't stop the change just now. Please try again in a moment.");
+    if (b) { b.disabled = false; b.textContent = "Cancel change"; }
+  }
+}
 
 /* global keyboard affordances */
 document.addEventListener("keydown", (e) => {
@@ -362,10 +378,27 @@ window.addEventListener("online", () => { Notice.release("net"); refreshHealth()
 
 /* boot */
 
+/* THE WORKSPACE PACKAGES, LOADED: a stored conversation is drawn only once they are, so each message's cards, step
+   lines and answers come out as their package draws them (a reload drew them before, as the frame's stand-in card) */
+let _packages = Promise.resolve([]);
+const packagesReady = () => _packages;
+/* one that did not load: the page keeps its layout (it is the page's own markup) and says so, with the way on */
+function packagesLost() {
+  Notice.hold("packages", "Part of this page did not load. Reload it to try again.", "warn",
+    { action: "Reload", onAction: () => location.reload() });
+}
+
 function bootLive() {
   Stage.mount();
   mountComposer();
+  mountSettings();
   refreshHealth();
+  // THE WORKSPACE (spec Part 5.2): a pushed card goes into the chat where the conversation is now, drawn by the package
+  // that registered its kind; then every package that has landed plugs in (workspace/plugins.js)
+  onPush("card", (msg) => { if (msg && msg.card) Stage.card(msg.card); });
+  _packages = import("./workspace/plugins.js")
+    .then((m) => m.loaded.then((names) => { if (m.failed.length) packagesLost(); return names; }))
+    .catch((e) => { console.warn("workspace", e); packagesLost(); return []; });
 
   /* Deep link: /ui?job=<id>[&user=<owner>]
    *
@@ -382,8 +415,12 @@ function bootLive() {
   const deepLinkJob = params.get("job") || globalThis.__HEXERA_BOOT_JOB__ || null;
   if (params.get("user")) useIdentity(params.get("user"));
   const deepLinkSession = params.get("session") || null;
+  // ONE LAYOUT (Areen, 18 Dec): the page is painted as the workspace - the chat on the left, the empty view on the
+  // right - whatever the address opens: a new part, a conversation read back, a run
+  openStart({ run: !!deepLinkJob, onBrowse: browseForPart });
+  if (deepLinkJob || deepLinkSession) startSays("Opening your part…");
   if (!deepLinkJob && deepLinkSession) { openSession(deepLinkSession); return; }
-  if (!deepLinkJob) return;
+  if (!deepLinkJob) { waitForPart(); return; }
   openRun(deepLinkJob);
 }
 
@@ -392,19 +429,25 @@ function bootLive() {
    the plan card) and the check to watch again. A conversation that already started a run opens as that run. */
 async function openSession(sessionId) {
   Stage.clearEmpty();
-  const history = await getChatHistory(sessionId);
+  const [history] = await Promise.all([getChatHistory(sessionId), packagesReady()]);
   if (!history) {
     Stage.chat("assistant", "I could not open that conversation. The link may be wrong, or it may belong to another "
       + "account.");
+    waitForPart();            // the page still takes a new part
     return;
   }
   if (history.job_id) { openRun(history.job_id); return; }
   for (const item of intakeOrder(history.messages)) Stage.chat(item.role, item.text, undefined, withSid(item, sessionId));
   resumeSession(sessionId, history);
+  if (history.engineer_reply) resumeEngineerReply(sessionId, history.engineer_reply);
 }
 
 /* what a stored turn carried, with the conversation its files belong to (their thumbnails are fetched from it) */
-function withSid(item, sid) { return item.extra ? { ...item.extra, sid } : null; }
+function withSid(item, sid) {
+  if (item.extra) return { ...item.extra, sid };
+  // an Opus message with the workspace's additions (steps, cards, answered): the chat draws them with it
+  return item.msg ? { msg: item.msg } : null;
+}
 
 /* A RUN OPENED BY LINK - a reload, or the run re-opened from the sidebar. It draws what the page showed live, in
    the same order: the conversation the run came from, up to the message that started it (an earlier run of the
@@ -417,25 +460,57 @@ async function openRun(runId) {
     job = await getJob(runId, { throwOnError: false });
   } catch { /* already reported by the HTTP boundary */ }
   if (!job) {
-    Stage.chat("assistant", "I could not open that run. The link may be wrong, or the run may belong to another "
-      + "account.");
+    startSays("");
+    // ...with the way back to the runs list (P-37), where the console has one
+    const said = Stage.chat("assistant", "I could not open that run. The link may be wrong, or the run may belong to "
+      + "another account.");
+    const txt = globalThis.__HEXERA_ROUTED__ && said && said.querySelector(".txt");
+    if (txt) {
+      const back = document.createElement("a");
+      back.href = "/runs"; back.className = "back-link"; back.textContent = "Back to your runs";
+      txt.appendChild(back);
+    }
     return;
   }
   // THE QUESTIONS THE RUN ANSWERED. Intake ran against the session BEFORE the job existed, so the job's own event
   // log cannot replay it - it is served beside the job and read back here. A run that began without intake (or
   // whose session cannot be read) draws its box alone.
-  const history = job.session_id ? await getChatHistory(job.session_id) : null;
+  const [history] = await Promise.all([job.session_id ? getChatHistory(job.session_id) : null, packagesReady()]);
+  // THE CONVERSATION IS THIS PAGE'S AGAIN when the run is its latest: a finished run takes the next word as it did
+  // live (R-01); an earlier run of it, or a run with no conversation, says a new upload is the way on
+  // (in the workspace the run's conversation is the page's whenever it has one: an earlier run of it included, and a
+  // history whose job_id came back empty - dev, 18 Dec: a finished run of the part's own conversation locked the box)
+  // (the conversation's latest run is last_job_id: job_id goes null once a word is typed after a run ends)
+  const lastRun = history ? String(history.last_job_id || history.job_id || "") : "";
+  const latest = !!(job.session_id && history && (inWorkspace() || lastRun === String(runId)));
   for (const item of runOrder(history?.messages, runId)) {
-    if (item.current) await showRun(runId, job);
+    if (item.current) await showRun(runId, job, latest ? job.session_id : null);
     else if (item.run) await showPastRun(item.run);
     else Stage.chat(item.role, item.text, undefined, withSid(item, job.session_id));
   }
+  // THE PLAN CARD THIS RUN WAS APPROVED WITH stays in the conversation, under its plan line, as it was live
+  Stage.approvedCard(history?.brief, runId);
+  if (latest) noteCard(history.card);
+  // the conversation is the page's at once, the run still going included: a message sent while it runs goes to it,
+  // and its end opens the box for the next word exactly as live (Areen's propeller run, 15 Dec)
+  if (latest && (getState.jobId() === runId || inWorkspace())) continueSession(job.session_id);
+  if (latest && history.engineer_reply) resumeEngineerReply(job.session_id, history.engineer_reply);
+  // the part check Opus opened again after this run still waits: its stage opens, as it did live
+  const next = () => { openForNext(); if (history.restage) reopenStage(job.session_id); };
+  if (!isTerminalStatus(job.status) || getState.jobId() !== runId) {
+    if (latest && getState.jobId() === runId) holdForRun();
+    // an earlier run of the part, a later one of it drawn after: the conversation still takes the next word
+    else if (latest && inWorkspace() && isTerminalStatus(job.status)) next();
+    return;
+  }
+  if (latest) next();
+  else { disableInput(); setPlaceholder(lockedPrompt()); }
 }
 
 /* THIS RUN, read back from the server rather than this page's memory: the file it meshes, how long it has been
    running - or ran, once it has ended - and its steps. */
-async function showRun(runId, job) {
-  openBox(runId);
+async function showRun(runId, job, sessionId = null) {
+  openBox(runId, { sessionId });
   setState.jobStatus(job.status);
   showRunFile(job.geometry_filename);
   Stage.clock(job.created_at, isTerminalStatus(job.status) ? job.ended_at : null);
@@ -450,6 +525,7 @@ async function showRun(runId, job) {
   // LIVE. since=0 makes the server replay the entire log, then go live - a reload used to
   // cost the user the history of their run; now it costs them nothing.
   startStream(0);
+  startSays("Your mesh will show here.");
   Stage.showCancel();
   holdForRun();
 }

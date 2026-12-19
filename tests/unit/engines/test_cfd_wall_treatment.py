@@ -67,8 +67,40 @@ def test_ok_on_the_proposal_is_a_wall_function_ask_on_the_passage_s_own_diameter
     re_n = 1.0 * 0.2 / FC.NU["water"]
     f = (1.0 / (-1.8 * math.log10(6.9 / re_n))) ** 2
     assert h == pytest.approx(2 * 50 * FC.NU["water"] / (1.0 * math.sqrt(f / 8)), rel=1e-9)
-    assert "the proposal you accepted" in MR.words(CR.with_conditions(MR.section("none"), {
+    said = MR.words(CR.with_conditions(MR.section("none"), {
         "request_txt": OK_INTERNAL, "intake_patches": PATCHES, "purpose": "internal_cfd"}))[0]
+    assert "(wall functions, y+ 30-300, our default)" in said and "accepted" not in said
+
+
+@pytest.mark.parametrize("request_txt", [OK_INTERNAL, OK_EXTERNAL])
+def test_conditions_nobody_typed_are_ours_never_the_users(request_txt):
+    """s09 tee and s07 car (3 Dec): nothing typed, no OK pressed - and the plan said "the proposal you accepted" and
+    "From your flow conditions". Conditions left to us are said as ours, and the row is marked so the result says
+    "as planned", never counts it as an ask."""
+    sec = CR.with_conditions(MR.section("none"), {"request_txt": request_txt, "intake_patches": PATCHES,
+                                                  "purpose": "internal_cfd" if "Internal" in request_txt else "cfd"})
+    line = MR.words(sec)[0]
+    assert line.startswith("From the flow conditions we assumed: y+ estimate of about 50 at the walls")
+    assert "our default" in line and "you accepted" not in line and "your flow conditions" not in line
+    assert MR.requirements_of(sec)["rows"][0]["proposed"] is True
+
+
+def test_conditions_partly_typed_and_wholly_typed_say_whose_they_are():
+    part = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
+            + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
+            + f" {FC.ACCEPTED_LEAD} the wall treatment.")
+    sec = CR.with_conditions(MR.section("none"), {"request_txt": part, "intake_patches": PATCHES})
+    assert MR.words(sec)[0].startswith("From the flow conditions: ") and "our default" in MR.words(sec)[0]
+    sec = CR.with_conditions(MR.section("none"), {"request_txt": RESOLVED_INTERNAL, "intake_patches": PATCHES})
+    assert MR.words(sec)[0].startswith("From your flow conditions: ") and "our default" not in MR.words(sec)[0]
+    assert MR.requirements_of(sec)["rows"][0]["proposed"] is False
+
+
+def test_a_plan_stored_with_the_old_words_still_reads_what_was_left():
+    old = OK_INTERNAL.replace(FC.ACCEPTED_LEAD, "Left to the application's proposal, which the user accepted:")
+    assert FC.accepted(old) == {"the fluid", "its speed", "the wall treatment"}
+    assert FC.read(old)["wall_said"] is False
+    assert "accepted" not in FC.without(old)
 
 
 def test_the_y_plus_said_is_the_one_the_same_estimate_gives():
@@ -115,7 +147,9 @@ def test_snappy_builds_the_wall_function_first_layer_and_says_the_y_plus():
     assert n == CR.stack_count(h, wall, 1.2) and h * 1.2 ** (n - 1) <= 0.6 * wall
     row = _y_row(ask)
     assert row["status"] == "applied" and row["treatment"] == "functions" and row["y_plus_expected"] == 50
-    assert row["built"].startswith("wall functions: first layer") and "y+ about 50 for water at 1 m/s" in row["built"]
+    # CFDREQ-tmp22: the plan line in plain words - the thickness and what it is sized for, no y+ jargon
+    assert row["built"].startswith("first layer about ") and "sized for wall functions with water at 1 m/s" in \
+        row["built"] and "y+" not in row["built"]
 
 
 def test_snappy_resolves_a_wall_too_tight_for_wall_functions_and_says_so():
@@ -127,7 +161,7 @@ def test_snappy_resolves_a_wall_too_tight_for_wall_functions_and_says_so():
     # CFDREQ-25: the accepted proposal promised a resolved wall where wall functions do not fit: applied, said with why
     assert row["status"] == "applied" and row["treatment"] == "resolved" and row["y_plus_expected"] == 0.5
     assert row["fallback"] == "cells" and "do not suit this wall" in row["built"]
-    assert row["built"].startswith("a resolved wall") and "wall functions do not suit" in row["built"]
+    assert "sized for a resolved wall" in row["built"] and "wall functions do not suit" in row["built"]
 
 
 def test_snappy_resolved_wall_the_user_chose_is_y_plus_one_at_the_cells_top():
@@ -138,7 +172,7 @@ def test_snappy_resolved_wall_the_user_chose_is_y_plus_one_at_the_cells_top():
     assert h1 == pytest.approx(ask.how["visc_m"], rel=1e-4)            # y+ 1 at the top, as before
     assert CR.y_plus_of(h1, ask.how) == pytest.approx(0.5, rel=1e-3)   # its centre at about 0.5, said
     row = _y_row(ask)
-    assert row["built"].startswith("a resolved wall") and "centre sits at y+ about 0.5" in row["built"]
+    assert "sized for a resolved wall" in row["built"] and "y+" not in row["built"]
 
 
 @pytest.mark.parametrize(("typed", "centre", "buffer"), [
@@ -157,7 +191,7 @@ def test_a_typed_y_plus_is_built_by_its_range_and_told_with_the_centre_s_y_plus(
     row = _y_row(ask)
     yc = CR.y_plus_of(h, ask.how)
     assert yc == pytest.approx(typed if centre else typed / 2, rel=1e-9) and row["y_plus_centre"] == float(f"{yc:.3g}")
-    assert f"first layer {CR._mm(h)} high, its centre at y+ about" in row["built"]
+    assert f"first layer {CR._mm(h)} high, its centre at a y+ estimate of about" in row["built"]
     assert ("buffer layer" in row["built"]) is buffer
 
 
@@ -304,3 +338,24 @@ def test_a_first_cell_thinner_than_asked_is_told_with_the_built_number(tmp_path)
     # at 0.9 of the plan it is the height asked
     q2 = dict(q, layer_first_cell_m=0.9 * 2.72113e-05, layer_first_vs_plan=0.9)
     assert "thinner" not in CR._first_layer_row(tmp_path, {"layers": {}}, q2, {"first_m": 2.72113e-05})["delivered"]
+
+
+def test_a_first_cell_far_thinner_than_a_wall_function_ask_is_not_met(tmp_path):
+    # the aircraft of job b9e4082f: y+ about 30 asked, first layer 2.117 mm, built 0.384 mm (0.18 times) on 99.8% of
+    # the wall - it read "met ... thinner than asked"
+    (tmp_path / "system").mkdir()
+    (tmp_path / "system" / "meshDict").write_text(
+        "boundaryLayers { patchBoundaryLayers { wall { nLayers 3; thicknessRatio 1.2; "
+        "maxFirstLayerThickness 0.002117; } } }\n")
+    q = {"layer_coverage_pct": 99.8, "layer_coverage_basis": "height", "layer_first_planned_m": 0.002117,
+         "layer_area_at_plan_pct": 99.8, "layer_first_cell_m": 0.000384, "layer_first_vs_plan": 0.18}
+    row = CR._first_layer_row(tmp_path, {"layers": {"y_plus": 30.0}}, q, {"first_m": 0.002117})
+    assert row is not None and row["met"] is False
+    assert "0.18 times that - much thinner than asked, so y+ there is about 5.4, not 30" in row["delivered"]
+    assert "under 30 wall functions do not model the wall" in row["delivered"]
+    # on a wall-function ask 0.78 of the plan is short too (y+ about 23, the buffer layer)
+    q78 = dict(q, layer_first_cell_m=0.78 * 0.002117, layer_first_vs_plan=0.78)
+    assert CR._first_layer_row(tmp_path, {"layers": {"y_plus": 30.0}}, q78, {"first_m": 0.002117})["met"] is False
+    # a resolved wall keeps 0.78 as met (finer is fine there) but not 0.18
+    assert CR._first_layer_row(tmp_path, {"layers": {}}, q78, {"first_m": 0.002117})["met"] is True
+    assert CR._first_layer_row(tmp_path, {"layers": {}}, q, {"first_m": 0.002117})["met"] is False

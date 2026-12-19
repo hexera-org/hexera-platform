@@ -1,8 +1,10 @@
 # Responsibility: Verify in a real browser that face picking stays on for the whole plan step (NOTE-17, NOTE-18): pick
-#   two faces, send a requirement, and the next click on the model still picks a face - after a reply that came in the
+#   two faces, send a requirement (the chips leave the box with it, as in Claude's chat), and the next click on the
+#   model still picks a face - after a reply that came in the
 #   send's own answer and after one that came later with the poll, with the plan bar's list opened and closed, after
 #   the window is resized, and while "Reading…" still stands (that pick stays for the next message). The sent faces
-#   stay marked on the model in the quiet colour (--pick-kept), the faces picked for the next message in the accent;
+#   stay marked on the model in the quiet colour (--pick-kept), the faces picked for the next message in the accent,
+#   the rest in the part's own colour (--part-body);
 #   a mark goes with its requirement and with the run. One plan card, where it was. A reload at the plan step draws
 #   the part again, settled, so its faces can be picked.
 # Boundaries: the page's own wiring (ui/js/main.js); the server is stood in for in the page, like the real one: the
@@ -142,6 +144,9 @@ SETUP = """
       ROWS.push(row);
       return json({session_id: SID, reply: 'Finer mesh is set on the faces you picked.', brief: brief(), awaiting_confirmation: true});
     }
+    // the stage's views (Health, Sizes, Thickness) as the routes answer a part that has none stored: 404
+    if (['/check/edge-health', '/check/plan-sizes', '/check/thickness'].some((k) => s.endsWith(k)))
+      return new Response(JSON.stringify({detail: 'none'}), {status: 404, headers: {'Content-Type': 'application/json'}});
     if (s.startsWith('/api/')) return json({});
     return real(u, o);
   };
@@ -223,6 +228,42 @@ def _pick(live, face: str, point=None) -> None:
     assert live.evaluate("window.__t.state().chips") == [*before, face], f"the click on {face} picked another face"
 
 
+# a point on each face the steps below drag into view (the parts model's millimetres): the start end's ring, the bore's
+# lower half at mid-length
+_ON = {"Face_7": [OX, OY, OZ + (R_IN + R_OUT) / 2], "Face_6": [OX + LENGTH / 2, OY, OZ - R_IN]}
+
+
+def _drag_into_view(live, face: str) -> None:
+    """As a user does when a face sits under the see-through chat or off the edge (Areen, 18 Dec: the part stays framed
+    on the whole view; he moves it himself): one right-drag (the pan) on the open part of the model, by as much as
+    brings the face to the middle of the room beside the chat."""
+    _wait_view(live)
+    live.settle(0.3)
+    if live.evaluate(f"!!window.__t.where({json.dumps(face)})"):
+        return
+    at = [1000 * v for v in _ON[face]]
+    g = live.evaluate(f"""(() => {{ const v = window.__t.pv(), cam = v.debug.cam(), host = document.querySelector('.iv-parts');
+      const r = host.getBoundingClientRect(), c = host.querySelector('canvas'), a = c.width / Math.max(c.height, 1);
+      // vtk's own worldToNormalizedDisplay: the view matrix, then the projection (both row-major), the window centre in it
+      const mul = (M, p) => [0, 1, 2, 3].map((i) => M[4 * i] * p[0] + M[4 * i + 1] * p[1] + M[4 * i + 2] * p[2] + M[4 * i + 3] * p[3]);
+      const q = mul(cam.getProjectionMatrix(a, -1, 1), mul(cam.getViewMatrix(), [...{json.dumps(at)}, 1]));
+      const st = document.getElementById('stage').getBoundingClientRect();
+      return {{x: r.left + (q[0] / q[3] + 1) / 2 * r.width, y: r.top + (1 - (q[1] / q[3] + 1) / 2) * r.height,
+               left: Math.max(r.left, st.right), right: r.right, top: r.top, bottom: r.bottom}}; }})()""")
+    tx, ty = (g["left"] + g["right"]) / 2, (g["top"] + g["bottom"]) / 2
+    dx, dy = tx - g["x"], ty - g["y"]
+    x0, y0 = tx - dx / 2, ty - dy / 2                        # the drag's middle is the room's middle: it starts on the model
+    live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x0, "y": y0})
+    live._send("Input.dispatchMouseEvent", {"type": "mousePressed", "x": x0, "y": y0, "button": "right", "buttons": 2, "clickCount": 1})
+    for k in range(1, 25):
+        live._send("Input.dispatchMouseEvent", {"type": "mouseMoved", "x": x0 + dx * k / 24, "y": y0 + dy * k / 24,
+                                                "button": "right", "buttons": 2})
+    live._send("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": x0 + dx, "y": y0 + dy, "button": "right", "buttons": 0,
+                                            "clickCount": 1})
+    _wait_view(live)
+    live.wait_for(f"!!window.__t.where({json.dumps(face)})", timeout=10, what=f"{face} dragged into the room beside the chat")
+
+
 def _wait_view(live) -> None:
     live.wait_for("window.__t.pv() && window.__t.pv().debug.ready()", timeout=40, what="the parts model drawn and its ids taken")
 
@@ -238,26 +279,32 @@ def _shot(live, name: str) -> None:
         fh.write(base64.b64decode(data))
 
 
-def _colours(live) -> tuple:
+def _colours(live) -> dict:
+    """The theme's three colours on the model: the pick (--accent), a sent face's mark (--pick-kept), the part."""
     rgb = live.evaluate("""(async () => { const { themeRgb } = await import('/static/js/viewer/toolbar.js');
-      return [themeRgb('--accent', [0, 0, 0]), themeRgb('--pick-kept', [0, 0, 0])]; })()""")
-    return tuple(tuple(int(round(255 * v)) for v in c) for c in rgb)
+      return [themeRgb('--accent', [0, 0, 0]), themeRgb('--pick-kept', [0, 0, 0]), themeRgb('--part-body', [0, 0, 0])];
+    })()""")
+    return dict(zip(("bright", "quiet", "body"), (tuple(int(round(255 * v)) for v in c) for c in rgb), strict=True))
 
 
-def _kind(px, accent) -> str:
-    """'bright' (the accent: red >= 70% of it, the rest within 35 of its own), 'quiet' (red leads clearly, but the
-    other two well above the accent's), or 'grey' (no lead: the part)."""
-    r, g, b = px
-    lead = r - max(g, b)
-    if r >= 0.7 * accent[0] and max(g, b) <= max(accent[1], accent[2]) + 35:
-        return "bright"
-    if lead >= 25 and min(g, b) > max(accent[1], accent[2]) + 35:
-        return "quiet"
-    return "grey" if abs(lead) < 18 else "other"
+def _hue(px) -> tuple:
+    s = float(sum(px)) or 1.0
+    return tuple(v / s for v in px)
+
+
+def _kind(px, refs) -> str:
+    """Which of the theme's colours a lit pixel is: the nearest by hue (its share of red, green and blue - the same
+    for a face in light and in shade), or 'other' when it is near none of them."""
+    if sum(px) < 60:
+        return "other"
+    h = _hue(px)
+    gap = {k: math.dist(h, _hue(c)) for k, c in refs.items()}
+    best = min(gap, key=gap.get)
+    return best if gap[best] < 0.06 else "other"
 
 
 def _look(live, view: str | None) -> dict:
-    """The parts model from `view` (None: as it is): per face, how many of its samples are bright, quiet, grey."""
+    """The parts model from `view` (None: as it is): per face, how many of its samples are bright, quiet, body."""
     if view:
         # the parts model is drawn in its own millimetres
         pos, foc = {"front": ([OX + LENGTH / 2, OY - 0.55, OZ + 0.35], [OX + LENGTH / 2, OY, OZ]),
@@ -276,13 +323,13 @@ def _look(live, view: str | None) -> dict:
     from PIL import Image
     img = Image.open(io.BytesIO(base64.b64decode(live._send("Page.captureScreenshot", {"format": "png"})["data"]))).convert("RGB")
     dpr = float(live.evaluate("window.devicePixelRatio || 1"))
-    accent, _ = _colours(live)
+    refs = _colours(live)
     out: dict = {}
     for x, y, f in pts:
         px = img.getpixel((int(x * dpr), int(y * dpr)))
-        k = _kind(px, accent)
-        out.setdefault(f, {"bright": 0, "quiet": 0, "grey": 0, "other": 0})[k] += 1
-        if k in ("grey", "other"):
+        k = _kind(px, refs)
+        out.setdefault(f, {"bright": 0, "quiet": 0, "body": 0, "other": 0})[k] += 1
+        if k in ("body", "other"):
             ODD.append((f, k, x, y, px))
     return out
 
@@ -300,7 +347,7 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     _proceed(live, "pk-send")
     live.wait_for("window._vdbg.facepick.ready()", timeout=10, what="the stage to settle")
     live.evaluate("window.__t.C.say('static stress')", timeout=30)
-    live.wait_for("document.getElementById('plan-bar')", timeout=10, what="the plan bar")
+    live.wait_for("document.querySelector('#cc .req-card')", timeout=10, what="the plan card")
     # 1) two faces on the stage, one requirement; its reply in the send's own answer
     _pick(live, "Face_1", _outer(0.4 * math.pi))
     _pick(live, "Face_2", _outer(0.75 * math.pi))
@@ -309,7 +356,11 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     _wait_view(live)
     s = live.evaluate("window.__t.state()")
     assert s["chips"] == [] and s["ready"] and s["cards"] == 1, s
-    assert live.evaluate("document.querySelector('#plan-bar .pb-count').textContent.trim()") == "1 requirement"
+    # the chips went with the message: the user's bubble shows them
+    sent = live.evaluate("[...document.querySelectorAll('#cc .att-face')].map(e => e.textContent.trim())")
+    assert sent[-2:] == ["Face 1", "Face 2"], sent
+    # no checklist above the box (Areen, 14 Dec), and no plan bar at all (one live card, 18 Dec)
+    assert live.evaluate("document.querySelectorAll('#plan-bar, .pb-count').length") == 0
     # THE NEXT CLICK ON THE MODEL PICKS A FACE (the live fault: it only turned the model), and a second click drops it
     _pick(live, "Face_3")
     assert live.evaluate("window.__t.state().picked") == ["Face_3"]
@@ -317,22 +368,21 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     live.click(xy[0], xy[1])
     live.wait_for("window.__t.state().chips.length === 0", timeout=10, what="the face dropped by a second click")
     assert sorted(live.evaluate("window.__t.state().marked")) == ["Face_1", "Face_2"]
-    # THE SENT FACES STAY MARKED, quiet, from two angles; the rest is grey
+    # THE SENT FACES STAY MARKED, quiet, from two angles; the rest is the part's own colour
     for view in ("front", "end"):
         seen = _look(live, view)
         _all(seen, ["Face_1", "Face_2"] if view == "front" else ["Face_2"], "quiet")
-        _all(seen, [f for f in ("Face_3", "Face_7") if f in seen], "grey")
+        _all(seen, [f for f in ("Face_3", "Face_7") if f in seen], "body")
     _look(live, "front")
     _shot(live, "01_after_first_send_marks.png")
-    # 2) THE NEXT CLICK STILL PICKS: with the bar's list open, and closed again
-    live.evaluate("document.querySelector('#plan-bar .pb-count').click()")
+    # 2) THE NEXT CLICK STILL PICKS
     _pick(live, "Face_3")
     seen = _look(live, None)
     _all(seen, ["Face_3"], "bright")
     _all(seen, ["Face_1", "Face_2"], "quiet")
     _shot(live, "02_second_pick_bright_beside_marks.png")
-    live.evaluate("document.querySelector('#plan-bar .pb-count').click()")
     _look(live, "end")                    # the near end and the bore in view
+    _drag_into_view(live, "Face_7")       # the bore may sit under the chat: the user drags it out first
     # 3) a requirement whose reply comes later, with the poll: a pick while "Reading…" stands stays for the next one
     live.evaluate("window.__t.type('2 mm here, later is fine')")
     live.wait_for("window.__t.state().pending === 1 && window.__t.state().chips.length === 0", timeout=10, what="Reading…")
@@ -344,6 +394,7 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     # 4) the window resized: still picking; then a reply in the send's answer, and a pick while it is on its way
     _size(live, 1100, 820)
     _wait_view(live)
+    _drag_into_view(live, "Face_6")
     _pick(live, "Face_6")
     live.evaluate("window.__slow = 1500; window.__t.type('and finer on these two')")
     live.wait_for("window.__t.state().pending === 1", timeout=10, what="Reading…")
@@ -356,10 +407,8 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     seen = _look(live, "front")
     _all(seen, ["Face_2"], "bright")              # picked again: the accent wins over its mark
     _all(seen, ["Face_1", "Face_3"], "quiet")
-    live.evaluate("document.querySelector('#plan-bar .pb-count').click()")
     live.settle(0.3)
-    _shot(live, "03_bar_open.png")
-    live.evaluate("document.querySelector('#plan-bar .pb-count').click()")
+    _shot(live, "03_bar.png")
     # 5) A REQUIREMENT GONE: its faces' marks go with it (the reading no longer holds the first row)
     live.evaluate("document.querySelector('.box-chips[data-box=\"chat\"] .box-chip-face .box-chip-x').click()")
     live.evaluate("window.__slow = 300; window.__t.type('drop the first one')")
@@ -367,7 +416,7 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     s = live.evaluate("window.__t.state()")
     assert sorted(s["marked"]) == ["Face_3", "Face_6", "Face_7"], s
     seen = _look(live, "front")
-    _all(seen, ["Face_1", "Face_2"], "grey")
+    _all(seen, ["Face_1", "Face_2"], "body")
     _all(seen, ["Face_3"], "quiet")
     # 6) THE RUN STARTS (the intake's viewer goes, main.js attachJob): no mark, no light is left
     live.evaluate("window.__t.IV.endIntake()")

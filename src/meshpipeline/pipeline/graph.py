@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import logging
+from types import ModuleType
 from typing import Final, Literal
 
 from langgraph.graph import END, START, StateGraph
@@ -353,6 +354,17 @@ def route_after_handback(
     return _sound_or_end(state)
 
 
+def engineer_delivered(state: PipelineState) -> bool:
+    """The AI mesh engineer built and reviewed this mesh (FEA solid): its own review is the only one, so no ladder
+    retry, no other review and no rebuild follows (ai_mesh_engineer addendum 1, sections 2 and 6)."""
+    ws = state.get("openfoam_workspace") or ""
+    if not ws:
+        return False
+    from meshpipeline.engines.cfd_engineer import is_engineer_cfd
+    from meshpipeline.engines.fea_engineer import is_engineer_workspace
+    return is_engineer_workspace(ws) or is_engineer_cfd(ws)
+
+
 def route_after_executor(
     state: PipelineState,
 ) -> Literal["node_reviewer", "node_classifier", "node_guard_replay", "node_deliver_sound",
@@ -361,6 +373,13 @@ def route_after_executor(
     success            = state.get("executor_success", False)
     retry_count        = state.get("retry_count", 0)
     solvability_failed = state.get("solvability_failed", False)
+
+    if success and engineer_delivered(state):
+        # ONE AI: the engineer's mesh goes to the review step only to have the engineer's own verdict recorded
+        # (agents/reviewer/visual.node_reviewer says nothing and judges nothing on it), then the run ends
+        logger.info("route_after_executor: the AI mesh engineer delivered → its own review stands - job_id=%s",
+                    state.get("job_id"))
+        return "node_reviewer"
 
     if success:
         from meshpipeline.engines import resolution_policy as _rp
@@ -401,10 +420,10 @@ def route_after_executor(
                            state.get("job_id"))
             return "node_deliver_sound"
         if caveats and _rp.better_earlier_sound(state) is not None:
-            # THE BEST SOUND MESH IS DELIVERED (LAD-cfd-3): this attempt's rung came out with
-            # fewer cells across the narrowest gap than an earlier sound mesh of the run
+            # THE BEST SOUND MESH IS DELIVERED (LAD-cfd-3, amended in rulebook 139): an earlier sound mesh of the
+            # run stands better by the measured verdict (or, reading alike, resolves the narrowest gap better)
             logger.warning("route_after_executor: ladder spent, and an earlier sound mesh "
-                           "resolves the narrowest gap better → node_deliver_sound (LAD-cfd-3) "
+                           "measures better → node_deliver_sound (LAD-cfd-3) "
                            "- job_id=%s", state.get("job_id"))
             return "node_deliver_sound"
         if caveats:
@@ -413,6 +432,22 @@ def route_after_executor(
                 "ladder spent → reviewer (caveated delivery candidate) - job_id=%s",
                 len(caveats), state.get("job_id"))
         return "node_reviewer"
+
+    # THE PART IS CLOSED BETWEEN ITS OPENINGS (INS-54): the inside wrap found no way from the inlet to an outlet, or
+    # separate spaces - a fact about the part, not a mesher's failure: no other engine and no wrap rung can change
+    # it, and a one-sided mesh would be a wrong mesh. The run ends on the wrap's own words.
+    _facts = state.get("executor_failure_facts")
+    if isinstance(_facts, dict) and _facts.get("part_closed"):
+        from meshpipeline.engines import resolution_policy as _rp
+        if not state.get("user_dispute") and _rp.deliverable_sound(state) is not None:
+            # LAD-cfd-3: a sound mesh an earlier attempt built is still delivered - the closed part is said beside it,
+            # never a reason to throw that mesh away (no wrap rung: the wrap is what found the part closed)
+            logger.warning("route_after_executor: the inside wrap found the part closed, and an earlier attempt "
+                           "built a sound mesh → node_deliver_sound (LAD-cfd-3) - job_id=%s", state.get("job_id"))
+            return "node_deliver_sound"
+        logger.warning("route_after_executor: the inside wrap found the part closed between its openings (%s) → END "
+                       "on its words - job_id=%s", _facts.get("part_closed_rule"), state.get("job_id"))
+        return "__end__"
 
     # A GUARD CLOCK STOPPED THE ATTEMPT (docs/RULES.md TIME-3): an infrastructure stop, never a
     # result about the shape. It never reaches the classifier or the fallback ladder - no lever, no
@@ -438,6 +473,22 @@ def route_after_executor(
                            "engine (%s) - job_id=%s", state.get("engine"), TIME_WRAP_TRIP_MOVES_ON,
                            state.get("job_id"))
             return "node_cfd_wrap"
+        from meshpipeline.contracts import run_clock as _clock
+        if guard_trip_of(state).get("rule") == _clock.RULE:
+            # TIME-tmp1: the run's one clock stopped it - replaying the same work would spend time the run no longer
+            # has; the run ends on what it holds (an earlier sound mesh, or the wrap rung while time is left)
+            logger.warning("route_after_executor: the run's clock stopped the attempt (%s) → no replay - job_id=%s",
+                           _clock.RULE, state.get("job_id"))
+            return _sound_or_end(state)
+        if (not state.get("user_dispute") and int(state.get("retry_count", 0) or 0) <= bcfg.MAX_BUILDER_RETRIES
+                and another_engine_takes_over(state)):
+            # TIME-tmp2: NO UNCHANGED REPLAY WHILE ANOTHER ENGINE CAN TAKE THE RUN. A replay does the same planned work
+            # on the same plan (owner part B, 4 Dec: snappyHexMesh ran 36 min at 4 M cells and was cut); the ladder
+            # hands the run to the next engine instead, with the time the run has left
+            logger.warning("route_after_executor: a guard clock stopped the attempt on %s - another engine takes "
+                           "over instead of an unchanged replay (%s) → classifier - job_id=%s",
+                           state.get("engine"), RULE_NO_UNCHANGED_REPLAY, state.get("job_id"))
+            return "node_classifier"
         if _after_guard_trip(state) == "replay":
             return "node_guard_replay"
         logger.warning("route_after_executor: a guard clock stopped the attempt again after its "
@@ -540,6 +591,63 @@ def route_after_executor(
     return _sound_or_end(state)
 
 
+#: TIME-tmp2: no unchanged replay while another engine can take the run (route_after_executor)
+RULE_NO_UNCHANGED_REPLAY = "TIME-tmp2"
+
+#: WORD-tmp11: the live line a mesh delivered with concerns ends on - the result's own headline, word for word
+#: (application/final_result.concerns_headline / problems_headline, LOCAL-tmp117, where that branch has landed; this
+#: module's copy of the same sentence until then)
+DELIVERED_WITH_CONCERNS = "Delivered with concerns"
+_MORE_LISTED = "; and {n} more, listed with the result"
+
+
+def _own_concerns_headline(concerns) -> str:
+    """The result's concerns headline, word for word (final_result.concerns_headline): "Delivered with concerns:
+    <first concern, its trailing full stop dropped>; and N more, listed with the result"; "Delivered with concerns"
+    when none is worded."""
+    items = [str(c).strip() for c in concerns or [] if str(c).strip()]
+    first = " ".join(items[0].split()).rstrip(" .") if items else ""
+    more = len(items) - 1
+    return (DELIVERED_WITH_CONCERNS + (f": {first}" if first else "")
+            + (_MORE_LISTED.format(n=more) if first and more > 0 else ""))
+
+
+def concerns_headline(concerns) -> str:
+    """The result's own concerns headline (final_result.concerns_headline) when it is there, else the same words."""
+    from meshpipeline.application import final_result as _fr
+    shared = getattr(_fr, "concerns_headline", None)
+    if shared is None:
+        return _own_concerns_headline(concerns)
+    return str(shared(list(concerns or [])))
+
+
+def delivery_headline(best) -> str:
+    """WORD-tmp11: the delivery headline of a sound mesh delivered with what a check found on it - the result's own
+    sentence, its first point taken the way the result takes it (final_result.review_concerns_of: problems to fix
+    first, then the check that did not pass, then the reviewer's points, then missed limits) - never "The mesh did not
+    pass its checks" over a delivered mesh (the hull of 4 Dec ended its live lines on that, then was delivered). '' when
+    it carries no concern."""
+    best = best if isinstance(best, dict) else {}
+    _fr: ModuleType | None
+    try:
+        from meshpipeline.application import final_result as _fr_mod
+        _fr = _fr_mod
+    except Exception:  # noqa: BLE001 - the words fall back to the check's own
+        _fr = None
+    problems: list = getattr(_fr, "problems_to_fix_of", lambda _r: [])(best) if _fr is not None else []
+    if problems and _fr is not None and hasattr(_fr, "problems_headline"):
+        return _fr.problems_headline([str(problems[0].get("label") or "").strip()], len(problems))
+    if _fr is not None:
+        concerns = _fr.review_concerns_of(best)
+    else:
+        from meshpipeline.pipeline.engine_fallback import GATE_CONCERN
+        concerns = [str(c.get("words") or "") for c in best.get("requirement_caveats") or ()
+                    if isinstance(c, dict) and c.get("kind") == GATE_CONCERN]
+    if not [c for c in concerns if str(c).strip()] and not best.get("refused"):
+        return ""
+    return concerns_headline(concerns)
+
+
 async def node_deliver_sound(state: PipelineState) -> dict:
     """LAD-cfd-3: THE RUN DELIVERS ITS BEST SOUND MESH (resolution_policy.deliverable_sound). The
     last attempt failed and none is left - or it is sound but resolves the narrowest gap less well -
@@ -558,13 +666,21 @@ async def node_deliver_sound(state: PipelineState) -> dict:
     ladder["delivered_from"] = {
         "attempt": best.get("attempt"), "engine": best.get("engine"),
         "rule": _rp.LAD_DELIVER_SOUND,
+        # RESULT-2: the why in plain words - the check by what it checks, never its key or a rule id; the refusal and its
+        # rule are kept as facts beside it (`refused`, `refused_rule`)
         "why": ((f"attempt {state.get('retry_count')} resolved the narrowest gap less well than "
                  f"attempt {best.get('attempt')}") if _last_sound else
-                (f"the {best.get('refused')} check refused attempt {best.get('attempt')}'s sound mesh, "
-                 "and no retry or other engine could change that (LAD-cfd-8)") if best.get("refused") else
+                (f"{_lad.check_words(str(best.get('refused')))} did not pass on it, and another try with the "
+                 "same settings would not have changed that") if best.get("refused") else
                 (f"attempt {state.get('retry_count')} did not pass the automatic checks, and "
                  f"attempt {best.get('attempt')} built a sound mesh")),
+        "refused": str(best.get("refused") or ""),
+        "refused_rule": _lad.LAD_RETRY_BEARS if best.get("refused") else "",
         "short_of": [str(c.get("kind")) for c in best.get("requirement_caveats") or []]}
+    _same = _rp.attempt_choice(state) if _last_sound else None
+    if _same is not None:
+        # LAD-cfd-3 amended (rulebook 139): one engine's earlier mesh delivered over the last - why, in one plain line
+        ladder["delivered_from"].update(why=_same["line"], choice_rule=_same["rule"])
     _choice = _rp.engine_choice(state)
     if _choice is not None:
         # CFDREQ-28: the mesh of the other engine that was not chosen, and why, in one plain line
@@ -588,6 +704,14 @@ async def node_deliver_sound(state: PipelineState) -> dict:
     if best.get("workspace") and _drop_snapped(str(best.get("workspace"))):
         logger.info("node_deliver_sound: the kept snapped mesh of attempt %s is removed before delivery - job_id=%s",
                     best.get("attempt"), state.get("job_id"))
+    _said = delivery_headline(best)
+    if _said:
+        try:
+            from meshpipeline.application.execution_publisher import execution_publisher
+            await execution_publisher(str(state.get("job_id") or ""), agent="executor").anote(
+                _said, op_id=f"delivered:{best.get('attempt')}")
+        except Exception:  # noqa: BLE001 - a line not said never changes the delivery
+            logger.warning("node_deliver_sound: delivery headline not said", exc_info=True)
     logger.warning("node_deliver_sound: delivering attempt %s (%s) - the last attempt (%s) failed "
                    "at %s - job_id=%s", best.get("attempt"), best.get("engine"),
                    state.get("retry_count"), state.get("executor_failed_gate") or "finalize",
@@ -609,18 +733,22 @@ async def node_deliver_sound(state: PipelineState) -> dict:
 
 
 def limits_end_the_review(state: PipelineState) -> bool:
-    """VER-5: once the measured limits decide (VERDICT_BY_LIMITS), the review of a mesh every gate
-    passed ends the run whatever it said - and whether or not it concluded. Its points are notes;
-    the verdict is the measured one, worked out at terminal assembly. A user's dispute is the user's
-    own decision and keeps its routing."""
-    from meshpipeline.settings import policy as _polcfg
-    return bool(_polcfg.VERDICT_BY_LIMITS and state.get("executor_success") is True
+    """VER-5: the measured limits decide, so the review of a mesh every gate passed ends the run
+    whatever it said - and whether or not it concluded. Its points are notes; the verdict is the
+    measured one, worked out at terminal assembly. A user's dispute is the user's own decision and
+    keeps its routing."""
+    return bool(state.get("executor_success") is True
                 and not state.get("executor_failed_gate") and not state.get("user_dispute"))
 
 
 def route_after_reviewer(
     state: PipelineState,
 ) -> Literal["__end__", "node_classifier", "node_failure_handler", "node_review_retry"]:
+    if state.get("executor_success") is True and engineer_delivered(state):
+        # the engineer's own review was the review: nothing is rebuilt or reviewed again, whatever else is set
+        logger.info("route_after_reviewer: the AI mesh engineer's own review stands → END - job_id=%s",
+                    state.get("job_id"))
+        return _END
     if limits_end_the_review(state):
         # THE REVIEW ONLY ADDS NOTES, AND A REVIEW THAT DID NOT CONCLUDE ADDS NONE (VER-5). No rerun
         # of a review that cannot change the outcome, no failure because a model was busy or down:
@@ -643,8 +771,9 @@ def route_after_reviewer(
             logger.debug("route_after_reviewer: why record not kept", exc_info=True)
         return _END
     if state.get("api_failure"):
-        # A review that could not conclude says nothing about the mesh. When another look can
-        # change that, look again rather than throw away a mesh that passed every gate.
+        # Left here: a user's dispute (its review feeds the rebuild the user asked for), or a mesh
+        # no gate passed. A review that could not conclude says nothing about the mesh; when
+        # another look can change that, look again.
         if review_can_rerun(state):
             return "node_review_retry"
         return "node_failure_handler"
@@ -665,75 +794,18 @@ def route_after_reviewer(
     if _dispute.get("mode") == "accept" and retry_count == 0:
         # ACCEPT mode: the user inspected the mesh and amended the ACCEPTANCE CRITERIA
         # (their statement joined the review brief). The reviewer has just re-judged the
-        # SAME mesh against that corrected bar, so its verdict is HONOURED - pass and
-        # deliver, or fail and fall through to the normal retry path. No forced rebuild:
-        # rebuilding would throw away the very mesh the user said was good enough.
-        logger.info("route_after_reviewer: dispute ACCEPT re-review (verdict=%s) - honouring "
-                    "the verdict - job_id=%s", verdict, state.get("job_id"))
+        # SAME mesh against that corrected bar. No forced rebuild: rebuilding would throw
+        # away the very mesh the user said was good enough.
+        logger.info("route_after_reviewer: dispute ACCEPT re-review (verdict=%s) - job_id=%s",
+                    verdict, state.get("job_id"))
 
-    from meshpipeline.settings import policy as _polcfg
-    if _polcfg.VERDICT_BY_LIMITS:
-        # THE REVIEW ONLY ADDS NOTES (docs/RULES.md VER-1..4). A mesh reaches the reviewer only
-        # after every measured gate passed, so whatever the review says, the run ends here: the
-        # measured limits decide pass or concerns at terminal assembly, and the review's points
-        # are shown as notes. No rebuild, no bonus attempt, no wrong-problem failure. (A user's
-        # dispute in rebuild mode, above, is the user asking for a rebuild, not the review.)
-        logger.info("route_after_reviewer: review concluded (verdict=%s, a note only) → END; "
-                    "the measured limits decide (attempt=%d/%d) - job_id=%s", verdict,
-                    retry_count, bcfg.BUILDER_MAX_TOTAL_ATTEMPTS, state.get("job_id"))
-        return _END
-
-    # SHADOW (VERDICT_BY_LIMITS off): the review-led routing below still decides. Retired when the
-    # limits verdict is switched on: asks_for_rebuild, concern_retry_spent and the bonus attempt.
-    if verdict == Verdict.PASS:
-        logger.info(
-            "route_after_reviewer: PASS - job_id=%s attempt=%d/%d",
-            state.get("job_id"), retry_count, bcfg.BUILDER_MAX_TOTAL_ATTEMPTS,
-        )
-        return _END
-
-    # A REBUILD ONLY FOR A CHANGE THE BUILDER CAN MAKE. A review that did not pass but names no
-    # cited, buildable change (agents/reviewer/review_policy) has nothing a rebuild could act on:
-    # the run ends here and terminal assembly delivers the mesh with the concerns listed - or,
-    # for a confirmed wrong-problem finding, fails it with the class named.
-    from meshpipeline.agents.reviewer.review_policy import asks_for_rebuild, concern_retry_spent
-    if not asks_for_rebuild(state.get("reviewer_axis_findings")):
-        logger.info("route_after_reviewer: review did not pass but asks for no buildable change "
-                    "→ END (attempt=%d/%d) - job_id=%s", retry_count,
-                    bcfg.BUILDER_MAX_TOTAL_ATTEMPTS, state.get("job_id"))
-        return _END
-
-    # ONE IMPROVEMENT RETRY FOR CONCERNS. A review whose open points are all concerns (nothing
-    # makes the mesh the wrong problem) buys at most one same-engine improvement retry per run;
-    # after it the run ends and delivers its best valid mesh (application/review_delivery) with
-    # the concerns listed. Job 0d0fc370 spent three attempts - and an engine switch - on one
-    # layer-coverage concern over a production-grade mesh. (The retry stays on this engine: the
-    # ladder never moves a run on a review - pipeline/engine_fallback.)
-    if concern_retry_spent(state):
-        logger.info("route_after_reviewer: only concerns left and the run's improvement retry for "
-                    "concerns is spent → END, delivering the best valid mesh (attempt=%d/%d) "
-                    "- job_id=%s", retry_count, bcfg.BUILDER_MAX_TOTAL_ATTEMPTS,
-                    state.get("job_id"))
-        return _END
-
-    if retry_count <= bcfg.MAX_BUILDER_RETRIES:
-        logger.info(
-            "route_after_reviewer: FAIL attempt=%d/%d → classifier",
-            retry_count, bcfg.BUILDER_MAX_TOTAL_ATTEMPTS,
-        )
-        return "node_classifier"
-
-    if retry_count == bcfg.MAX_BUILDER_RETRIES + 1 and state.get("executor_success", False):
-        logger.info(
-            "route_after_reviewer: FAIL attempt=%d/%d - granting reviewer-feedback retry → classifier",
-            retry_count, bcfg.BUILDER_MAX_TOTAL_ATTEMPTS,
-        )
-        return "node_classifier"
-
-    logger.warning(
-        "route_after_reviewer: FAIL all %d attempts exhausted → END",
-        bcfg.BUILDER_MAX_TOTAL_ATTEMPTS,
-    )
+    # THE REVIEW ONLY ADDS NOTES (docs/RULES.md VER-1..5). Whatever the review says, the run ends
+    # here: the measured limits decide pass, concerns or fail at terminal assembly, and the review's
+    # points are shown as notes. No rebuild, no bonus attempt, no wrong-problem failure. (A user's
+    # dispute in rebuild mode, above, is the user asking for a rebuild, not the review.)
+    logger.info("route_after_reviewer: review concluded (verdict=%s, a note only) → END; "
+                "the measured limits decide (attempt=%d/%d) - job_id=%s", verdict,
+                retry_count, bcfg.BUILDER_MAX_TOTAL_ATTEMPTS, state.get("job_id"))
     return _END
 
 

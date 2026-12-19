@@ -412,6 +412,11 @@ async def run_unified_review(
          "image_url": {"url": f"data:image/png;base64,{opening.initial_screenshot_b64}"}},
         {"type": "text", "text": opening_context_text},
     ] if opening.initial_screenshot_b64 else opening_context_text
+    # VER-21: THE CAD BESIDE THE MESH - the close-ups the renderer chose from measurement, each its own evidence
+    cad_parts = cad_view_parts(opening, ledger)
+    if cad_parts:
+        user_content = ([*user_content, *cad_parts] if isinstance(user_content, list)
+                        else [{"type": "text", "text": user_content}, *cad_parts])
     messages: list[dict] = [
         {"role": "system", "content": system_prompt},
         {"role": "user", "content": user_content},
@@ -458,6 +463,26 @@ async def run_unified_review(
                                measured=measured)
 
 
+#: VER-21: the evidence artifact the CAD comparison views are recorded against
+CAD_ARTIFACT = "cad_reference"
+
+
+def cad_view_parts(opening, ledger: EvidenceLedger) -> list[dict]:
+    """The opening message's comparison pictures (agents/reviewer/cad_views): a line naming the first picture when it
+    is the body-scale comparison, then each close-up with its caption and its evidence id. [] when there are none."""
+    parts: list[dict] = []
+    if getattr(opening, "cad_opening", False):
+        parts.append({"type": "text", "text": (
+            "The FIRST picture above is your CAD (left) beside the mesh's wall (right), the whole body, one camera "
+            "(it is the opening view).")})
+    for v in tuple(getattr(opening, "cad_views", ()) or ()):
+        eid = ledger.add_render_view(v.view_id, CAD_ARTIFACT, "open", image_ok=True)
+        parts.append({"type": "text", "text": f"CAD (left) beside the mesh wall (right), one camera - {v.caption}:"})
+        parts.append({"type": "image_url", "image_url": {"url": f"data:image/png;base64,{v.image_b64}"}})
+        parts.append({"type": "text", "text": f"[evidence: {eid}]"})
+    return parts
+
+
 def _marker_for_exit(exit_reason: LoopExit) -> str:
     if exit_reason is LoopExit.deadline_exhausted:
         return MARKER_EXHAUSTED
@@ -498,7 +523,7 @@ async def _outcome_from(result, policy: ReviewLoopPolicy, messages: list[dict], 
         findings = settle(policy.accepted_findings, measured)
         if verdict is ReviewVerdict.failed and review_passes(findings, measured):
             # AN FEA MESH THE MEASUREMENTS CALL VALID PASSES ITS REVIEW: its points stand as concerns, the
-            # verdict is the measurements' (application/final_result.limits_decide_for) - and a review whose
+            # verdict is the measurements' (application/final_result.derive_terminal_status) - and a review whose
             # only failed points a measurement settled has nothing left that did not pass
             verdict = ReviewVerdict.passed
         # WHICH of the findings that did not pass may ask for a rebuild, and which are concerns.
@@ -513,8 +538,12 @@ async def _outcome_from(result, policy: ReviewLoopPolicy, messages: list[dict], 
         # The application's own account of the verdict, from the accepted findings -
         # not from anything the model said about them.
         if publish is not None:
+            # SAID IN THE USER'S WORDS: each criterion by its concern ("Cells degrade at sharp edges ..."), never by its
+            # key ("tet_cell_quality") - the run box shows these lines as they are
+            _concern = {getattr(ax, "name", ""): getattr(ax, "concern", "")
+                        for ax in getattr(policy.plan, "axes", ())}
             await _rationale.areviewer_verdict(
-                publish, passed=verdict is ReviewVerdict.passed,
+                publish, passed=verdict is ReviewVerdict.passed, words=_concern,
             # AxisFinding is the canonical typed record; a failed axis is one whose
             # own `passed` is false. The rationale names them rather than saying
             # "it failed", because a list of criteria is what the user can act on.
@@ -522,7 +551,10 @@ async def _outcome_from(result, policy: ReviewLoopPolicy, messages: list[dict], 
                     f.axis_key for f in findings
                     if getattr(f, "passed", True) is False),
                 rebuild_axes=tuple(k for k, j in judgements.items() if j.improve),
-                blocking_axes=tuple(k for k, j in judgements.items() if j.blocking))
+                blocking_axes=tuple(k for k, j in judgements.items() if j.blocking),
+                # NOTE-xx: the typed asks' outcomes (review_policy.measurements_from) - never "it passes" over a miss
+                asks_missed=int((measured or {}).get("asks_missed") or 0),
+                asks_total=int((measured or {}).get("asks_total") or 0))
         return UnifiedReviewOutcome(
             verdict=("PASS" if verdict is ReviewVerdict.passed else "FAIL"),
             reasoning=policy.accepted_reasoning,

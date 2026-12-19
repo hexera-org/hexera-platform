@@ -17,14 +17,15 @@ from meshpipeline.sandbox.safe_exec import (
 
 logger = logging.getLogger(__name__)
 
-SICN_FLOOR = 0.1   # single source for the gate + criteria threshold (the FEA bar)
+SICN_FLOOR = 0.1   # the shape note floor of a gmsh solid (a note on an FEA mesh, never a refusal: NODE-4)
 
 
 def quality_shortfalls(q: dict) -> list[dict]:
     """The bars this mesh misses, by the bar its quality report says it is judged by: a FLOW mesh
     ("cfd") by a near-flat-cell floor and face non-orthogonality (driver.CFD_SICN_FLOOR,
-    driver.CFD_MAX_NON_ORTHO), a solid ("fea", or a report that does not say) by SICN_FLOOR.
-    [] when it clears them; each miss is {key, label, measured, op, threshold}."""
+    driver.CFD_MAX_NON_ORTHO); an FEA mesh (contracts/mesh_purpose.is_fea_mesh, whichever route built it) fails only
+    on an invalid element (#1130, NODE-4). [] when it clears them; each miss is {key, label, measured, op, threshold}."""
+    from meshpipeline.contracts.mesh_purpose import is_fea_mesh
     from meshpipeline.engines.gmsh.driver import CFD_MAX_NON_ORTHO, CFD_SICN_FLOOR
     cfd = str(q.get("quality_bar") or "") == "cfd"
     floor = CFD_SICN_FLOOR if cfd else SICN_FLOOR
@@ -35,12 +36,18 @@ def quality_shortfalls(q: dict) -> list[dict]:
         bad = int(q.get("fea_inverted") or 0)
         return [{"key": "fea_inverted", "label": "folded or flat shell elements", "measured": bad, "op": "==",
                  "threshold": 0}] if bad else []
-    if (q.get("fea") or {}).get("plan") and sicn is not None:
-        # AN FEA PLAN'S MESH fails only when it is not valid (a degenerate element); under the 0.1
-        # floor is a note on the delivery (Areen, 21 Oct)
-        if float(sicn) <= 0.0:
+    if not cfd and is_fea_mesh(q):
+        # AN FEA SOLID, WHICHEVER ROUTE BUILT IT (#1130, NODE-4): only an invalid element fails it - gmsh minSICN not
+        # above 0, or an element the solver measure finds inverted (a 10-node tet invalid when curved included).
+        # Elements past the shape limit (contracts/quality_limits.FEA_SCALED_JACOBIAN_LIMIT, the 0.1 SICN floor) are
+        # counted and told on the delivery (engines/verdict_limits.fea_limits) - never a refusal
+        if sicn is not None and float(sicn) <= 0.0:
             out.append({"key": "min_sicn", "label": "element quality (SICN)", "measured": float(sicn),
                         "op": ">", "threshold": 0.0})
+        bad = int(q.get("fea_inverted") or 0)
+        if bad:
+            out.append({"key": "fea_inverted", "label": "inverted elements", "measured": bad, "op": "==",
+                        "threshold": 0})
         return out
     if sicn is None or float(sicn) < floor:
         out.append({"key": "min_sicn", "label": "element quality (SICN)",
@@ -694,6 +701,10 @@ def _run_fea_watched(ws: Path, *, timeout: int) -> dict:
 
 def _run_gmsh_local(workspace, *, timeout: int, **_ignored) -> dict:
     ws = Path(workspace)
+    from meshpipeline.engines import shell_machine
+    if shell_machine.is_job(ws):
+        # A SHELL, SURFACE OR MIXED RUN sent by the worker (engines/shell_machine): its own process, here
+        return shell_machine.run_job(ws, timeout=timeout)
     if (ws / "fea_plan.json").exists():
         return _run_fea_watched(ws, timeout=timeout)
     # Invoked by FULL module path, as a module of the installed distribution. A shorter path

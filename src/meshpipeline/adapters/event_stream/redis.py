@@ -75,9 +75,16 @@ return seq
 
 
 
+#: THE BIGGEST PICTURE THE REPLAY LOG KEEPS (base64 characters). The reviewer's pictures are sent as small JPEGs
+#: (agents/reviewer/visual.compact_picture: 960 px, ~30 KB, ~0.7 MB for a whole review), so a finished run - opened
+#: again, reloaded, or reached after a dropped socket - shows the pictures its review looked at (owner, 3 Dec: "reviewer
+#: doesn't even give me pictures"). A bigger one still goes out live and is left out of the log, as every picture was.
+DURABLE_PICTURE_MAX = 200_000
+
+
 def _durable_wire(event: E.UiEvent) -> dict:
     w = event.wire()
-    if w.get("type") == E.SCREENSHOT:
+    if w.get("type") == E.SCREENSHOT and len(str(w.get("image") or "")) > DURABLE_PICTURE_MAX:
         w.pop("image", None)
     return w
 
@@ -182,8 +189,8 @@ class JobPublisher:
         key = f"{self.agent}:{event.type}:{op_id}:g{_current_generation()}"
         self._emit_guarded(event, op_key=key)
 
-    def check(self, statement: str, *, ok: bool) -> None:
-        self.emit(E.check(self.agent, statement, ok=ok))
+    def check(self, statement: str, *, ok: bool, detail: str = "") -> None:
+        self.emit(E.check(self.agent, statement, ok=ok, detail=detail))
 
     def action(self, actions: list[str]) -> None:
         self.emit(E.action(self.agent, actions))
@@ -216,15 +223,15 @@ class JobPublisher:
              op_id: str = "") -> None:
         self._emit_keyed(E.file(self.agent, display_path, byte_count, operation), op_id)
 
-    def screenshot(self, image_b64: str, op_id: str = "") -> None:
-        self._emit_keyed(E.screenshot(self.agent, image_b64), op_id)
+    def screenshot(self, image_b64: str, op_id: str = "", caption: str = "", look: str = "") -> None:
+        self._emit_keyed(E.screenshot(self.agent, image_b64, caption, look), op_id)
 
     def meshing(self, engine: str, budget_s: int, history: dict | None = None,
                 op_id: str = "") -> None:
         self._emit_keyed(E.meshing(self.agent, engine, budget_s, history), op_id)
 
-    def meshed(self, cells: int | None = None, op_id: str = "") -> None:
-        self._emit_keyed(E.meshed(self.agent, cells), op_id)
+    def meshed(self, cells: int | None = None, op_id: str = "", unit: str = "") -> None:
+        self._emit_keyed(E.meshed(self.agent, cells, unit), op_id)
 
     def plan(self, cells: int | None = None, layers: int | None = None,
              refinements: list[str] | None = None, op_id: str = "") -> None:
@@ -232,9 +239,6 @@ class JobPublisher:
 
     def mesh_stage(self, key: str, label: str, op_id: str = "") -> None:
         self._emit_keyed(E.mesh_stage(self.agent, key, label), op_id)
-
-    def mesh_partial(self, phase: str, object_key: str, op_id: str = "") -> None:
-        self._emit_keyed(E.mesh_partial(self.agent, phase, object_key), op_id)
 
     def repair_progress(self, progress: dict, op_id: str = "") -> None:
         self._emit_keyed(E.repair_progress(self.agent, progress), op_id)
@@ -246,8 +250,8 @@ class JobPublisher:
     def receipt(self, title: str, rows: list[dict], op_id: str = "") -> None:
         self._emit_keyed(E.receipt(self.agent, title, rows), op_id)
 
-    def verdict(self, verdict: str, summary: str = "") -> None:
-        self.emit(E.verdict(self.agent, verdict, summary))
+    def verdict(self, verdict: str, summary: str = "", rebuild: bool = False) -> None:
+        self.emit(E.verdict(self.agent, verdict, summary, rebuild))
 
     def closing(self, text: str, event_id: str = "") -> None:
         if event_id:
@@ -294,6 +298,53 @@ def _get_async_redis():
         _async_redis = async_client(decode_responses=True)
         _async_redis_loop = loop
     return _async_redis
+
+
+def chat_channel(session_id: str) -> str:
+    """The pub/sub channel of one conversation's chat pushes (contracts/chat_push): live only, nothing kept."""
+    return f"chat:{session_id}:live"
+
+
+_chat_redis = None
+
+
+def publish_chat(session_id: str, body: str) -> None:
+    """contracts/chat_push's publish, bound by the runtime: one message on the conversation's channel."""
+    global _chat_redis
+    if _chat_redis is None:
+        _chat_redis = sync_client()
+    _chat_redis.publish(chat_channel(session_id), body)
+
+
+class RedisChatListener:
+    """contracts/chat_push's listener: one conversation's pushes, live, for the page's socket (api/v1/ws)."""
+
+    def __init__(self, session_id: str) -> None:
+        self._channel = chat_channel(session_id)
+        self._pubsub: Any = None
+
+    async def open(self) -> None:
+        self._pubsub = _get_async_redis().pubsub()
+        await self._pubsub.subscribe(self._channel)
+
+    async def next(self, timeout: float) -> str | None:
+        if self._pubsub is None:
+            return None
+        message = await self._pubsub.get_message(ignore_subscribe_messages=True, timeout=timeout)
+        if message is None or message.get("type") != "message":
+            return None
+        return message["data"]
+
+    async def close(self) -> None:
+        if self._pubsub is None:
+            return
+        try:
+            await self._pubsub.unsubscribe(self._channel)
+            await self._pubsub.aclose()
+        except Exception:        # noqa: BLE001 - teardown must never raise at the socket
+            pass
+        finally:
+            self._pubsub = None
 
 
 class RedisEventSubscription:

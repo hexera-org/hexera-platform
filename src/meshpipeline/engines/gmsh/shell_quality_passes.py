@@ -55,6 +55,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from meshpipeline.engines import shell_progress as PROG
 from meshpipeline.engines import shell_quality as SQ
 from meshpipeline.engines import shell_requirements as SR
 from meshpipeline.engines.shell_mesh import ShellMesh
@@ -108,6 +109,10 @@ STALL_MAX = 3
 GAIN_SHARE: float | None = 0.05
 GAIN_OF = "gained"
 GAIN_RUN = 4
+#: SHMESH-100b: the passes also stop after SAME_RUN passes in a row that leave every line as the run's line would say
+#: it (its worst figure, the share within its limit). Why: on a pan passes 4 to 13 each showed "worst warpage 30.3°"
+#: again - 2 min 48 s for nothing a user could see. The line said for a pass is the first one it changed. None: off
+SAME_RUN: int | None = 2
 #: SHMESH-100: on the CAD, a node's candidates are judged first in its tangent plane (along its curve's tangent); only
 #: the PROJECT_MAX best that pass the guard there are put on the CAD and judged again (a node with none costs no CAD)
 PROJECT_MAX = 4
@@ -160,7 +165,7 @@ class Remesher(Protocol):
         ...
 
 
-_PLAIN = {"jacobian":"worst element shape (Jacobian)", "jacobian_ratio": "worst element shape (Jacobian)",
+_PLAIN = {"jacobian": "worst element shape (Jacobian)",
           "aspect": "worst aspect ratio", "warp_deg": "worst warpage", "skew_deg": "worst skew",
           "taper": "worst taper", "min_angle_quad": "smallest quad corner angle",
           "max_angle_quad": "largest quad corner angle", "min_angle_tria": "smallest triangle corner angle",
@@ -168,7 +173,7 @@ _PLAIN = {"jacobian":"worst element shape (Jacobian)", "jacobian_ratio": "worst 
           "max_angle": "largest corner angle"}
 _DEGREES = ("warp_deg", "skew_deg", "min_angle_quad", "max_angle_quad", "min_angle_tria", "max_angle_tria",
             "min_angle", "max_angle")
-_QUAD_KEYS = ("aspect", "warp_deg", "skew_deg", "taper", "min_angle_quad", "max_angle_quad", "jacobian_ratio")
+_QUAD_KEYS = ("aspect", "warp_deg", "skew_deg", "taper", "min_angle_quad", "max_angle_quad", SQ.JACOBIAN)
 _TRIA_KEYS = ("aspect", "skew_deg", "min_angle_tria", "max_angle_tria")
 
 
@@ -199,8 +204,14 @@ def lines_in_force(applied: Mapping, requirements: Mapping | None) -> list[dict]
         for key, op, limit, _source in SQ.LIMITS:
             shapes = {s: key for s, keys in (("quad", _QUAD_KEYS), ("tria", _TRIA_KEYS)) if key in keys}
             name, deg = _name_of(shapes)
-            out.append({"kind": "ours", "id": key, "shapes": shapes, "op": op, "bound": float(limit), "name": name,
-                        "deg": deg})
+            row = {"kind": "ours", "id": key, "shapes": shapes, "op": op, "bound": float(limit), "name": name,
+                   "deg": deg}
+            if key == SQ.JACOBIAN:
+                # (VER-new1: the passes steer by their own guard, the corner sine ratio, as they always did; what
+                # they say of this line is the Jacobian the verdict reports: `told`)
+                g_key, g_op, g_limit = SQ.CORNER_GUARD
+                row.update(id=g_key, shapes={"quad": g_key}, op=g_op, bound=float(g_limit), told=key)
+            out.append(row)
     for shape, key, op, limit, card in SQ.NASTRAN_LIMITS:
         out.append({"kind": "solver", "id": card, "shapes": {shape: key}, "op": op, "bound": float(limit),
                     "name": f"elements past Nastran's {card}", "deg": False})
@@ -240,7 +251,19 @@ def _measure(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None) ->
     """The mesh measured as the verdict reads it: the figures, Nastran's counts, validity and the report rows."""
     q = SQ.measure(mesh)
     rep = SR.report(mesh, requirements, applied.get("sizing"), places=applied.get("places")) if requirements else None
-    return {"q": q, "rep": rep, "rows": {r.get("id"): r for r in ((rep or {}).get("rows") or [])}}
+    return {"q": q, "rep": rep, "rows": {r.get("id"): r for r in ((rep or {}).get("rows") or [])},
+            "guard": SQ.guard_figures(mesh)}
+
+
+def _told(state: Mapping, ln: Mapping, s: Mapping) -> dict:
+    """A line's summary as the user is told it: the guard's line (CORNER_GUARD) reads the Jacobian the verdict
+    reports (VER-new1), every other line its own summary `s`."""
+    key = ln.get("told")
+    if not key:
+        return dict(s)
+    q = state["q"]
+    n = int((q.get("past_limits") or {}).get(key) or 0)
+    return {"past": n > 0, "worst": ((q.get("figures") or {}).get(key) or {}).get("worst"), "n": n, "beyond": n}
 
 
 def _summary(state: Mapping, lines: list[dict]) -> list[dict]:
@@ -251,8 +274,12 @@ def _summary(state: Mapping, lines: list[dict]) -> list[dict]:
     for ln in lines:
         if ln["kind"] == "user":
             r = rows.get(ln["id"]) or {}
-            out.append({"past": r.get("met") is False, "worst": r.get("worst"), "n": int(r.get("outside") or 0),
+            out.append({"past": SR.missed(r), "worst": r.get("worst"), "n": int(r.get("outside") or 0),
                         "beyond": int(r.get("beyond") or 0)})
+        elif ln["kind"] == "ours" and ln.get("told"):
+            g = (state.get("guard") or {}).get(ln["id"]) or {}
+            n = int(g.get("past") or 0)
+            out.append({"past": n > 0, "worst": g.get("worst"), "n": n, "beyond": n})
         elif ln["kind"] == "ours":
             w = ((q.get("figures") or {}).get(ln["id"]) or {}).get("worst")
             n = int((q.get("past_limits") or {}).get(ln["id"]) or 0)
@@ -326,6 +353,13 @@ def _gap(worst: Any, ln: Mapping) -> float:
         return 0.0
     b = float(ln["bound"])
     return max(0.0, b - float(worst)) if ln["op"] == ">=" else max(0.0, float(worst) - b)
+
+
+def _shown(summ: list[dict], lines: list[dict], elements: int) -> list[tuple]:
+    """SHMESH-100b: each line as the run's line would say it (shell_progress.pass_words: its worst figure and the
+    share of elements within its limit, as read) - past or not."""
+    return [(bool(s["past"]), PROG.pass_words(0, ln, s, elements) if s["past"] else None)
+            for ln, s in zip(lines, summ, strict=True)]
 
 
 def _pass_helps(first: list[dict], prev: list[dict], now: list[dict], lines: list[dict]) -> bool:
@@ -1690,12 +1724,18 @@ def _words(rec: Mapping) -> str:
             parts.append(f"the elements past Nastran's {x['id']} from {x['n_before']:,} to {x['n_after']:,}")
             continue
         unit = " degrees" if x.get("deg") else ""
-        if x.get("before") is not None and x.get("after") is not None and x["before"] != x["after"]:
+        # "improved" is said only of a number that got better: the worst value when it moved the right way, else the
+        # count past the line when that fell; a worst value that got worse is not told as an improvement
+        worst_better = x.get("worst_better", x.get("before") != x.get("after"))
+        if x.get("before") is not None and x.get("after") is not None and x["before"] != x["after"] and worst_better:
             # (as many digits as show the change: 179.862 to 179.742 is not "180 to 180")
             d = next((k for k in range(3, 8) if f"{x['before']:.{k}g}" != f"{x['after']:.{k}g}"), 8)
             parts.append(f"the {x['name']} from {x['before']:.{d}g} to {x['after']:.{d}g}{unit}")
-        else:
+        elif int(x.get("n_after") or 0) < int(x.get("n_before") or 0):
             parts.append(f"the elements past the {x['name']} line from {x['n_before']:,} to {x['n_after']:,}")
+    if not parts:
+        return (f"Extra quality passes with the time left ran ({n} pass{'es' if n != 1 else ''}); no measure past a "
+                "limit got better.")
     said = "; ".join(parts)
     r = int(rec.get("remeshed") or 0)
     remade = (f", re-making {r} small patch{'es' if r != 1 else ''} of elements round the worst ones (the elements "
@@ -1716,6 +1756,7 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
     lines = lines_in_force(applied, requirements)
     t0 = clock()
     state = _measure(mesh, applied, requirements)
+    first_state = state
     summ = _summary(state, lines)
     past_cols = [j for j, s in enumerate(summ) if s["past"]]
     if not past_cols:
@@ -1745,6 +1786,7 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
                        stopped="nothing to move")
         # (the passes' own stop: PASS_SHARE of the time left when they began; the run's clock in any case)
         stop_at = None if deadline is None else t0 + PASS_SHARE * max(float(deadline) - t0, 0.0)
+        PROG.quality_begins(stop_at)        # (the run's live line: where the time left goes, and until when)
 
         def candidate() -> ShellMesh:
             m = dataclasses.replace(kept_mesh, xyz=sw.X.copy(), trias=sw.T.copy(), notes=list(kept_mesh.notes),
@@ -1759,6 +1801,7 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
         best: tuple[ShellMesh, dict, int, int] | None = None
         stall = 0
         slow = 0                # (SHMESH-100 stop rule: passes in a row that did not help)
+        same = 0                # (SHMESH-100b: passes in a row that left every line's worst as it was)
         rec.update(set_aside=0, probes=0, stalled=0)
         moved_n = turned_n = 0
         for _pass in range(PASS_MAX):
@@ -1815,6 +1858,10 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
                 stall += 1
                 rec["stalled"] += 1
             summ = _summary(kept_state, lines)
+            if ok:
+                PROG.quality_pass(int(rec["kept"]), kept_mesh, lines,           # (the run's live line and frame)
+                                  [{**_told(kept_state, ln, s), "past": s["past"]} for ln, s in zip(lines, summ, strict=True)],
+                                  prev_summ)
             past_cols = [j for j, s in enumerate(summ) if s["past"]]
             if not past_cols:
                 rec["stopped"] = "every figure inside its limit"
@@ -1822,6 +1869,14 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
             if not finished:
                 rec["stopped"] = f"their share of the time left ({PASS_SHARE:.0%})"
                 break
+            if SAME_RUN:
+                # (SHMESH-100b: a pass that left every line's worst figure as the run shows it)
+                n_el = int(kept_mesh.n_elements)
+                same = same + 1 if _shown(summ, lines, n_el) == _shown(prev_summ, lines, n_el) else 0
+                if same >= SAME_RUN and rec["kept"]:
+                    rec["stopped"] = f"no change in {same} passes"
+                    rec["same_stop"] = rec["tried"]
+                    break
             if GAIN_SHARE is not None:
                 # (the stop rule: a pass that took away under GAIN_SHARE of what counts on every line)
                 slow = 0 if (ok and _pass_helps(before, prev_summ, summ, lines)) else slow + 1
@@ -1836,6 +1891,7 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
                 break
         else:
             rec["stopped"] = rec["stopped"] or f"{PASS_MAX} passes"
+        PROG.quality_end()                  # (the last kept pass, said when it was held back)
         rec["cad_s"] = round(sw.cad_s, 2)
         rec["paired"] = sw.paired
         rec.setdefault("remeshed", 0)
@@ -1879,12 +1935,16 @@ def run(mesh: ShellMesh, applied: Mapping, requirements: Mapping | None, *, dead
                 rec["census"] = {"failed": f"{type(exc).__name__}: {str(exc)[:200]}"}
     after = _summary(state, lines)
     rec["lines"] = []
-    for ln, a, b in zip(lines, before, after, strict=True):
-        if not a["past"]:
+    for ln, a0, b0 in zip(lines, before, after, strict=True):
+        if not a0["past"]:
             continue
-        rec["lines"].append({"kind": ln["kind"], "id": ln["id"], "name": ln["name"], "deg": ln["deg"],
+        # (VER-new1: the guard's line is told by the Jacobian the verdict reports, before and after)
+        a, b = _told(first_state, ln, a0), _told(state, ln, b0)
+        rec["lines"].append({"kind": ln["kind"], "id": ln.get("told") or ln["id"], "name": ln["name"],
+                             "deg": ln["deg"],
                              "before": a["worst"], "after": b["worst"], "n_before": a["n"], "n_after": b["n"],
                              "still_past": b["past"],
+                             "worst_better": _better(b["worst"], a["worst"], ln["op"]),
                              "improved": bool(rec["kept"]) and (_better(b["worst"], a["worst"], ln["op"])
                                                                 or b["n"] < a["n"])})
     rec["seconds"] = round(clock() - t0, 2)

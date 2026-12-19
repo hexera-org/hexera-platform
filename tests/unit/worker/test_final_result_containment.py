@@ -189,15 +189,16 @@ async def test_exhausted_attempts_is_deterministic_failure(monkeypatch):
 
 # 4. a malformed reviewer verdict can never become a PASS
 
-async def test_malformed_reviewer_verdict_cannot_become_success(monkeypatch):
-    # A verdict string that CONTAINS "PASS" and success words but is not the exact token.
+async def test_a_malformed_reviewer_verdict_decides_nothing_and_its_words_never_reach_the_user(monkeypatch):
+    # A verdict string that CONTAINS "PASS" and success words but is not the exact token. The measured limits decide
+    # the run (D7, VER-4): the review's verdict, well formed or not, neither passes nor fails a validated mesh, and
+    # the model's own words never reach the closing message.
     rec, result, closing = await _run(monkeypatch, _state(
         reviewer_verdict="PASS - looks great, your download is ready!", executor_success=True))
-    assert result["status"] == "failed"
-    fr = rec.repo.final_result
-    _assert_not_a_success(closing, fr)
+    _, plain, plain_closing = await _run(monkeypatch, _state(reviewer_verdict="PASS", executor_success=True))
+    assert result["status"] == plain["status"] == "succeeded"
     assert "download is ready" not in closing      # the model's words never reach the user
-    assert fr["reviewer_verdict"] != "passed"
+    assert rec.repo.final_result["reviewer_verdict"] != "PASS - looks great, your download is ready!"
 
 
 # 5. the executed engine is the only engine named; nothing else reaches the verdict
@@ -209,7 +210,33 @@ async def test_only_the_executed_engine_is_named(monkeypatch):
     assert result["status"] == "succeeded"
     fr = rec.repo.final_result
     assert fr["engine"] == "cfmesh"
-    assert "cfmesh" in closing and "gmsh" not in closing and "snappy" not in closing
+    # the message names the engine as the user reads it ("Engine: Cube mesh (even layer along the wall)") and no other engine, by its
+    # name or its id
+    assert "Engine: Cube mesh (even layer along the wall)" in closing
+    assert _engines_named(closing) == {"cfmesh"}
+    # ...and the check bites: a second engine in the message is caught, by name or by id
+    assert _engines_named(closing + " Engine: snappyHexMesh") == {"cfmesh", "snappy"}
+    assert _engines_named(closing + " (gmsh)") == {"cfmesh", "gmsh"}
+
+
+def _engines_named(text: str) -> set[str]:
+    """Every registered engine the text names, by its display name or its id (case ignored, whole words)."""
+    import re
+
+    from meshpipeline.contracts.display_names import MESH_ENGINE_ALIASES, display_name, engine_builds
+    from meshpipeline.engines.registry import engine_names
+    low = text.lower()
+    # longest first, each used up: "cube mesh" inside "Cube mesh (even layer along the wall)" is not another engine
+    spells = sorted(((s.lower(), key) for key in engine_names()
+                     for s in (key, display_name("mesh_engine", key), engine_builds(key),
+                               *MESH_ENGINE_ALIASES.get(key, ()))), key=lambda sk: -len(sk[0]))
+    found = set()
+    for s, key in spells:
+        pat = rf"(?<![\w-]){re.escape(s)}(?![\w-])"
+        if re.search(pat, low):
+            found.add(key)
+            low = re.sub(pat, " ", low)
+    return found
 
 
 # 6. a pre-composed message can NEVER override executor_success/verdict

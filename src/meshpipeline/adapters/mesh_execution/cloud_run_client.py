@@ -12,7 +12,7 @@ import tarfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Final
+from typing import Any
 
 import meshpipeline.settings.providers as provcfg
 from meshpipeline.adapters.mesh_execution.exchange_coordinates import (
@@ -179,6 +179,18 @@ def _relay_progress(bucket, progress_key: str, seen: dict) -> bool:
             seen["alive_at"] = working
         seen["stage"] = str(doc.get("key") or "")
         from meshpipeline.contracts.mesh_progress import report
+        steps = doc.pop("steps", None)
+        if isinstance(steps, list):
+            # EVERY STEP THE MESHER NOTED (a shell run's, runtime/mesh_runner), each said once by its number, a run
+            # of counts inside one step as its newest; the stage beside them is the newest of them, said already
+            from meshpipeline.engines.shell_progress import coalesced
+            new = [s for s in steps if isinstance(s, dict) and int(s.get("seq") or 0) > int(seen.get("seq") or 0)]
+            for st in coalesced(new):
+                report(st)
+            if new:
+                seen["seq"] = max(int(s.get("seq") or 0) for s in new)
+            if doc.get("tool") == "noted":
+                return alive        # the stage beside them is the newest step, said already
         report(doc)
     except Exception as exc:  # noqa: BLE001 - the live line is a courtesy, never the run's
         logger.debug("mesh progress: unreadable (%s)", type(exc).__name__)
@@ -215,6 +227,12 @@ def _poll_gcs_json(bucket, key: str, deadline_s: float, progress_key: str | None
         mesh_progress.report({"key": "starting", "label": "getting the mesher ready"})
     while True:
         if blob.exists():
+            if progress_key:
+                # THE LAST BEACON FIRST: the steps the mesher noted since the last look (a 23-second shell run noted
+                # three between two looks, dev-areen job 735f7acb, and only the first was ever said) are said, and on
+                # the stream, before the mesh is said built
+                _relay_progress(bucket, progress_key, seen)
+                mesh_progress.settle()
             return json.loads(blob.download_as_bytes())
         if progress_key and _relay_progress(bucket, progress_key, seen):
             heard_at = time.time()
@@ -360,38 +378,14 @@ def _operation_reference(response, *, engine: str) -> CloudRunOperationReference
     return reference
 
 
-#: The engines whose runner can publish a mid-run frame. snappy writes a complete polyMesh per
-#: phase when it is not run with `-overwrite`; nothing else in the roster writes anything usable
-#: mid-run (cfMesh builds in memory, gmsh's fill is one blocking call, vmtk emits whole artifacts).
-#: Used to decide whether a finished run may have left a frame behind - a question about the RUN,
-#: which a setting read at collection time cannot answer.
-_FRAME_ENGINES: Final = ("snappy",)
-
-
-def _can_publish_frames(engine: str) -> bool:
-    """Whether `engine`'s runner could have written a mid-run frame for this run."""
-    name = str(engine or "").strip().lower()
-    return any(name == e or name.startswith(e + "_") for e in _FRAME_ENGINES)
-
-
 def _snappy_ranks_pin() -> str:
     """The rank pin this deployment states, or "" for "not pinned, size it yourself". Read at
-    dispatch like the frame switch beside it, and never allowed to fail a dispatch."""
+    dispatch, and never allowed to fail a dispatch."""
     try:
         import meshpipeline.engines.determinism as dcfg
         return str(dcfg.MESH_SNAPPY_RANKS or "")
     except Exception:  # noqa: BLE001 - a sizing hint never stops a mesh being submitted
         return ""
-
-
-def _snapshots_enabled() -> bool:
-    """Whether this deployment lets a running mesh publish a frame of itself. Read at dispatch, so
-    the answer is the one in force now; never allowed to fail a dispatch."""
-    try:
-        import meshpipeline.settings.mesh_snapshot as mscfg
-        return bool(mscfg.MESH_PROGRESSIVE_SNAPSHOT_ENABLED)
-    except Exception:  # noqa: BLE001 - a progress nicety never stops a mesh from being submitted
-        return False
 
 
 def _trigger_job(*, input_uri: str, output_uri: str, engine: str,
@@ -406,20 +400,8 @@ def _trigger_job(*, input_uri: str, output_uri: str, engine: str,
         # the exchange contract this worker speaks: a mesh job on another answers "platform
         # updating" instead of misreading the workspace (contracts/mesh_execution)
         {"name": MESH_CONTRACT_ENV, "value": str(MESH_EXCHANGE_VERSION)},
-        # WHETHER THIS RUN MAY PUBLISH A MESH WHILE IT BUILDS. The job's own definition carries no
-        # env at all, by design, so a setting the mesher reads can only arrive as a per-execution
-        # override - and without this line the snapshot path is unreachable in every deployment,
-        # however the environment is configured. The WORKER decides and the job obeys: the flag is
-        # read here, where the dispatch is, rather than in the mesh image, so turning it off takes
-        # effect on the next run instead of the next mesh deploy.
-        {"name": "MESH_PROGRESSIVE_SNAPSHOT_ENABLED",
-         "value": "true" if _snapshots_enabled() else "false"},
-        # THE RANK PIN TRAVELS WITH IT, and must, because the two are one decision. The frame is
-        # only ever read from a SERIAL snappy run, and `engines/determinism.snappy_ranks` - which
-        # answers that question - runs in the mesh container, reading this name. Left behind, the
-        # worker could hold both settings and the mesher would still take its 8 ranks and skip
-        # every frame, which is the failure the flag's own documentation warns about. Blank is
-        # sent as blank: it means "not pinned", and the mesher's own sizing decides.
+        # THE RANK PIN: `engines/determinism.snappy_ranks` runs in the mesh container, reading this name, and the
+        # job's own definition carries no env. Blank is sent as blank: "not pinned", the mesher sizes itself.
         {"name": "MESH_SNAPPY_RANKS", "value": _snappy_ranks_pin()},
     ]}]}}
     try:
@@ -482,6 +464,25 @@ RESULT_TIMEOUT_MARKER = "[CLOUD_RUN_TIMEOUT]"
 NEVER_HEARD_MARKER = "never-heard:"
 #: ...and a run heard from, then silent past WAIT_STALL_S (its machine went away).
 GONE_MARKER = "gone:"
+
+
+def _vm_ended(engine: str, ended: dict, machine: dict | None) -> dict:
+    """RUN-4: the run's VM said how its mesh container ended when the container wrote no result (gce_vm.report_end):
+    out of memory (`out_of_memory`, so the same case runs one machine up: contracts/native_time.run_off_the_wall),
+    stopped at the machine's wall, or ended with an exit code - a run that RAN and stopped part way (GONE_MARKER),
+    read at once instead of after WAIT_STALL_S of silence, and never told as a run that was not taken."""
+    from meshpipeline.adapters.mesh_execution import gce_vm as G
+    why = str(ended.get("why") or "")
+    code = str(ended.get("exit_code") or "unknown")
+    where = f"a {machine.get('machine')} VM" if machine and machine.get("machine") else "the mesh VM"
+    if why == G.END_OUT_OF_MEMORY:
+        return {**_fail(engine, f"{GONE_MARKER} {where} ran out of memory part way through the mesh"),
+                "out_of_memory": True, "vm_ended": dict(ended)}
+    if why == G.END_DEADLINE:
+        detail = f"{where} stopped the mesher at the machine's wall while it was still working"
+    else:
+        detail = f"the mesher on {where} ended part way through the mesh without a result (exit code {code})"
+    return {**_fail(engine, f"{GONE_MARKER} {detail}"), "vm_ended": dict(ended)}
 
 
 def _timed_out(engine: str, deadline_s: float, operation) -> dict:
@@ -614,13 +615,6 @@ WORKER_DISK_SHARE = 0.85
 #: itself while it is extracted, and the delivery bundle built from the extracted files afterwards.
 COLLECTION_ARCHIVE_COPIES = 2
 TOO_BIG_MARKER = "[CLOUD_RUN_RESULT_TOO_BIG_FOR_WORKER]"
-
-
-def _is_fea_result(result: dict | None) -> bool:
-    measured = (result or {}).get("returned_bytes") if isinstance(result, dict) else None
-    q = (result or {}).get("quality") if isinstance(result, dict) else None
-    return (isinstance(measured, dict) and bool(measured.get("fea"))) or (
-        isinstance(q, dict) and (str(q.get("quality_bar") or "") == "fea" or isinstance(q.get("fea"), dict)))
 
 
 def collection_need(archive_bytes: int, result: dict | None) -> int:
@@ -890,6 +884,9 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         # safe reading of that is "not collected", so the objects stay for someone who can.
         if not isinstance(result, dict) or "rc" not in result:
             return _fail(engine, "the result document is not a recognised mesh result")
+        if isinstance(result.get("vm_ended"), dict):
+            # RUN-4: the VM's container ended with no result of its own, and the VM said how: nothing to collect
+            return {**_vm_ended(engine, result["vm_ended"], machine if on_vm else None), "ran_on": ran_on}
 
         # bounded, fail-closed extraction of the returned workspace tar (size/entry/ratio/type
         # limits) - never unbounded extractall, even for our own tar. Streamed to a file beside
@@ -971,6 +968,14 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
     except Exception as exc:  # noqa: BLE001 - any failure is a LOUD mesh failure, not a local run
         if isinstance(result, dict) and "rc" in result:
             return {**_uncollected(engine, result, exc), "ran_on": ran_on}
+        from meshpipeline.adapters.mesh_execution.gce_vm import RULE_REFUSED, MachineRefused
+        if isinstance(exc, MachineRefused):
+            # RUN-16: Compute Engine refused the machine this plan needs, and no rung below it holds the plan
+            # (mesh_machine.fallback): said in seconds, as never started - the engine's passes stop on it
+            # (snappy drivers._stop_on_launch_failure) instead of waiting VM_START_S on each
+            return {**_fail(engine, f"{type(exc).__name__}: {exc}"), "machine_refused": RULE_REFUSED,
+                    "launch_failed": ("the larger machine this mesh needs is not available right now "
+                                      f"({str(exc)[:200]})")}
         return _fail(engine, f"{type(exc).__name__}: {exc}")
     finally:
         if on_vm and vm_holder() and (collection_complete or isinstance(result, dict)):
@@ -1008,37 +1013,6 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
             # EXACTLY the keys this operation owns, each deleted by name. Never a prefix delete:
             # the coordinates are derived per operation key, and a prefix sweep here could take
             # another job's or another generation's exchange with it.
-            #
-            # The mid-run frames go with them, ON A DEPLOYMENT THAT PUBLISHES THEM. The bucket's
-            # lifecycle rule would reclaim them in two days, but that rule is only applied to a
-            # bucket this tooling CREATED: a reused exchange bucket has no lifecycle at all, and a
-            # frame per run would accumulate there for ever. They are also worthless the moment
-            # the real mesh is collected.
-            #
-            # GATED ON THE RUN, NOT ON THIS PROCESS'S CONFIG. It used to read the switch here,
-            # which is wrong in a way that only shows up later: the worker that COLLECTS a result
-            # need not be the one that dispatched it, and a flag turned off in between - or a
-            # replacement worker on an older revision - would skip deleting a frame an earlier
-            # worker had already published. The object then outlives the run, and on a supplied
-            # exchange bucket (no lifecycle rule) it outlives everything.
-            #
-            # The engine is the stable property: only the snappy family can publish a frame at
-            # all, it is fixed for the life of the run, and it travels with the result rather than
-            # with whoever picks it up. So every snappy run pays one tolerated NotFound delete and
-            # no other engine pays anything.
-            if _can_publish_frames(engine):
-                from google.api_core.exceptions import NotFound as _NotFound
-
-                from meshpipeline.artifact_keys import PARTIAL_STAGES, partial_key_beside
-                for _k in (partial_key_beside(out_key, _s) for _s in PARTIAL_STAGES):
-                    try:
-                        bucket.blob(_k).delete()
-                    except _NotFound:
-                        pass
-                    except Exception as _exc:  # noqa: BLE001 - best-effort; the run succeeded
-                        logger.warning("exchange cleanup failed for a mid-run frame of %s (%s) - "
-                                       "the object remains and the bucket lifecycle reclaims it",
-                                       engine, type(_exc).__name__)
             for _k in (in_key, out_key, res_key):
                 try:
                     bucket.blob(_k).delete()

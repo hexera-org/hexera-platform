@@ -11,16 +11,20 @@ A user pastes a screenshot ("I want this cell size on the bearing bore") or atta
 * a picture is decoded under a pixel cap, turned upright, downscaled to LONG_SIDE and RE-ENCODED (PNG when it has
   transparency, else JPEG): only the re-encoding is kept, so no metadata (EXIF, GPS, text chunks) survives;
 * a PDF's text is read with page, character and time caps (an encrypted PDF, or one with no text - a scan - is told);
+* a Word file's (DOCX) body text is read by matching its XML, never parsing it; a saved email (.eml) is read as its
+  sender, subject, date and plain-text body;
 * is kept under sessions/<sid>/attachments/<id>/ and indexed on the session, so erasure finds every key by name.
 """
 from __future__ import annotations
 
 import hashlib
+import html
 import io
 import logging
 import re
 import secrets
 import time
+import zipfile
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -53,7 +57,12 @@ IMAGE_MIMES = {"PNG": "image/png", "JPEG": "image/jpeg", "WEBP": "image/webp"}
 # the same lines the browser says before it sends (ui/js/shell/attach.js)
 TOO_BIG_IMAGE = "That picture is too large: 10 MB is the most."
 TOO_BIG_FILE = "That file is too large: 20 MB is the most."
-NOT_ACCEPTED = "That kind of file cannot be attached. Pictures, PDF and text files can."
+NOT_ACCEPTED = "That kind of file cannot be attached. Pictures, PDF, Word, email and text files can."
+BAD_DOCX = "That Word file could not be read."
+#: A Word file: where its text is, how large that part may be, and its type.
+DOCX_BODY = "word/document.xml"
+DOCX_XML_MAX_BYTES = 30 * 1024 * 1024
+DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 EMPTY = "That file is empty."
 TOO_MANY_PIXELS = "That picture is too large to read. Attach a smaller screenshot."
 BAD_IMAGE = "That picture could not be read. Attach it again as a PNG or JPG."
@@ -64,6 +73,34 @@ SLOW_PDF = "That PDF took too long to read. Attach the pages you need, or a scre
 TOO_MANY_HERE = f"This conversation already holds {MAX_PER_SESSION} files, the most it can hold."
 RUN_STARTED = ("The run has already started, so a new file cannot reach it. "
                "Attach it before you approve the next run.")
+
+
+async def run_takes_files(session: Any, db_factory) -> bool:
+    """Whether a file may be attached to a session that has a run (addendum 2: pictures go in at any time, as with
+    Claude). Yes once the run has ENDED - the file goes with the next message, to the AI mesh engineer or into the next
+    run - and yes WHILE the AI mesh engineer's run is going: a message sent then is kept for that run with its pictures
+    (engineer_chat.run_talk). Only another route's running job, which nothing sent now can reach, is refused. A
+    session with no run takes files as always. Areen's propeller run, 15 Dec: after the run every file was refused."""
+    import asyncio
+    import uuid
+
+    job = getattr(session, "job_id", None)
+    if not job:
+        return True
+    try:
+        from meshpipeline.application import engineer_chat as EC
+        if await asyncio.to_thread(EC.applies, session):
+            return True
+    except Exception:  # noqa: BLE001 - unknown is the other routes' answer: the run's state decides
+        logger.warning("attachments: the engineer's path could not be read - session=%s", getattr(session, "id", ""))
+    try:
+        from meshpipeline.persistence.job_state import TERMINAL_STATES
+        from meshpipeline.persistence.models import SimulationJob
+        async with db_factory() as db:
+            row = await db.get(SimulationJob, uuid.UUID(str(job)))
+    except Exception:  # noqa: BLE001 - a run whose state cannot be read is treated as going
+        return False
+    return row is not None and getattr(row.status, "value", row.status) in {s.value for s in TERMINAL_STATES}
 
 
 class Refused(Exception):
@@ -96,8 +133,20 @@ _CONTROL = re.compile(r"[\x00-\x08\x0b\x0e-\x1f\x7f]")
 _MARKUP = re.compile(rb"^\s*<(?:!doctype|html|svg|\?xml|script|head|body|iframe)", re.IGNORECASE)
 
 
+def _is_docx(data: bytes) -> bool:
+    if not data.startswith(b"PK\x03\x04"):
+        return False
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            return DOCX_BODY in z.namelist()
+    except (zipfile.BadZipFile, OSError, ValueError):
+        return False
+
+
 def sniff(data: bytes) -> str | None:
-    """What the bytes are - "png" / "jpeg" / "webp" / "pdf" / "text" - or None. Never the name."""
+    """What the bytes are - "png" / "jpeg" / "webp" / "pdf" / "docx" / "text" - or None. Never the name."""
+    if _is_docx(data):
+        return "docx"
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
         return "png"
     if data.startswith(b"\xff\xd8\xff"):
@@ -201,12 +250,71 @@ def read_pdf(data: bytes, *, seconds: float = PDF_SECONDS) -> Read:
     return Read(kind=KIND_TEXT, mime="application/pdf", data=data, text=text, pages=pages, cut=cut)
 
 
+_DOCX_PARA = re.compile(rb"<w:p[ >].*?</w:p>|<w:p/>", re.DOTALL)
+_DOCX_RUN = re.compile(rb"<w:t(?: [^>]*)?>(.*?)</w:t>|<w:tab/>|<w:br/>", re.DOTALL)
+
+
+def read_docx(data: bytes) -> Read:
+    """A Word document's text, paragraph by paragraph (tables' cells too). Only the body's text runs are read - never
+    its macros, links or embedded files; the XML is matched, never parsed, so no entity in it is expanded."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            info = z.getinfo(DOCX_BODY)
+            if info.file_size > DOCX_XML_MAX_BYTES:
+                raise Refused(TOO_BIG_FILE, 413)
+            xml = z.read(DOCX_BODY)
+    except Refused:
+        raise
+    except (zipfile.BadZipFile, KeyError, OSError, ValueError, RuntimeError) as exc:
+        raise Refused(BAD_DOCX, 422) from exc
+    paras = []
+    for p in _DOCX_PARA.findall(xml):
+        bits = []
+        for m in _DOCX_RUN.finditer(p):
+            tag = m.group(0)
+            bits.append("\t" if tag == b"<w:tab/>" else "\n" if tag == b"<w:br/>" else
+                        html.unescape(m.group(1).decode("utf-8", "replace")))
+        line = "".join(bits).strip()
+        if line:
+            paras.append(line)
+    text = "\n".join(paras)
+    if not text.strip():
+        raise Refused(EMPTY, 422)
+    cut = len(text) > MAX_CHARS
+    return Read(kind=KIND_TEXT, mime=DOCX_MIME, data=data, text=text[:MAX_CHARS], cut=cut)
+
+
+_HEADERS = re.compile(r"\A(?:[A-Za-z][A-Za-z0-9-]*:[^\n]*\n(?:[ \t][^\n]*\n)*){2,}\r?\n", re.DOTALL)
+_EMAIL_KEYS = re.compile(r"^(?:from|to|subject|date|cc|message-id|mime-version|received|return-path):", re.I | re.M)
+
+
+def email_text(text: str) -> str | None:
+    """A saved email (.eml) as its sender, subject, date and plain-text body; None when the text is not one."""
+    head = _HEADERS.match(text.replace("\r\n", "\n"))
+    if not head or len(_EMAIL_KEYS.findall(head.group(0))) < 2:
+        return None
+    import email
+    from email import policy
+
+    msg = email.message_from_string(text, policy=policy.default)
+    body = msg.get_body(preferencelist=("plain", "html"))
+    words = body.get_content() if body is not None else ""
+    if body is not None and body.get_content_type() == "text/html":
+        words = html.unescape(re.sub(r"<[^>]+>", " ", re.sub(r"(?is)<(script|style).*?</\1>", " ", words)))
+    lines = [f"{k}: {msg[k]}" for k in ("From", "Subject", "Date") if msg[k]]
+    return "\n".join([*lines, "", str(words).strip()])
+
+
 def read_text(data: bytes) -> Read:
     text = data.decode("utf-8-sig")
     if not text.strip():
         raise Refused(EMPTY, 422)
+    mail = email_text(text)
+    if mail is not None:
+        text = mail
     cut = len(text) > MAX_CHARS
-    return Read(kind=KIND_TEXT, mime="text/plain", data=data, text=text[:MAX_CHARS], cut=cut)
+    return Read(kind=KIND_TEXT, mime="message/rfc822" if mail is not None else "text/plain", data=data,
+                text=text[:MAX_CHARS], cut=cut)
 
 
 def read(data: bytes) -> Read:
@@ -222,6 +330,8 @@ def read(data: bytes) -> Read:
         raise Refused(TOO_BIG_FILE, 413)
     if what == "pdf":
         return read_pdf(data)
+    if what == "docx":
+        return read_docx(data)
     if what == "text":
         return read_text(data)
     raise Refused(NOT_ACCEPTED, 415)
@@ -393,7 +503,8 @@ async def accept(session_id: Any, owner_id: str, *, name: Any, data: bytes, sess
         session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
     if session is None:
         raise LookupError("session not found")
-    if getattr(session, "job_id", None):
+    with_run = bool(getattr(session, "job_id", None))
+    if with_run and not await run_takes_files(session, db_factory):
         raise Refused(RUN_STARTED, 409)
     if len(index_of(session)) >= MAX_PER_SESSION:
         raise Refused(TOO_MANY_HERE, 422)
@@ -409,7 +520,8 @@ async def accept(session_id: Any, owner_id: str, *, name: Any, data: bytes, sess
     # the index entry under the session row lock, in the repository: the run may have started, or another file
     # filled the session, while this one was read - then its bytes are dropped
     async with db_factory() as db:
-        status = await session_repo.add_attachment(db, session_id, owner_id, aid, entry, most=MAX_PER_SESSION)
+        status = await session_repo.add_attachment(db, session_id, owner_id, aid, entry, most=MAX_PER_SESSION,
+                                                   **({"with_run": True} if with_run else {}))
         if status == "added":
             await db.commit()
     if status != "added":
@@ -461,4 +573,4 @@ async def open_for_owner(session_id: Any, attachment_id: str, owner_id: str, *, 
 __all__ = ["IMAGE_MAX_BYTES", "KIND_IMAGE", "KIND_TEXT", "MAX_CHARS", "MAX_PER_MESSAGE", "MAX_PER_SESSION",
            "PDF_MAX_PAGES", "Read", "Refused", "TEXT_MAX_BYTES", "accept", "clean_name", "entry_for",
            "index_of", "object_key", "object_keys", "open_for_owner", "public", "read", "read_image", "read_pdf",
-           "read_text", "resolve", "served_headers", "served_type", "sniff", "stored"]
+           "read_text", "resolve", "run_takes_files", "served_headers", "served_type", "sniff", "stored"]

@@ -105,7 +105,7 @@ class TestEachCauseHasItsOwnSentence:
 
     def test_an_engine_that_stopped_is_named(self):
         what, _ = _say(FailureCause.ENGINE_CRASHED)
-        assert "snappyHexMesh" in what and "on our side" in what
+        assert "The mesher (snapped cube mesh) stopped" in what and "on our side" in what
 
     def test_a_refused_geometry_is_worded_once_by_the_domain_class(self):
         # one vocabulary: the cause says what errors.DOMAIN_REJECTED says, nothing of its own
@@ -126,13 +126,13 @@ class TestEachCauseHasItsOwnSentence:
 
 class TestWhatARetryCanChange:
     @pytest.mark.parametrize("cause", [FailureCause.CONTRACT_MISMATCH,
-                                       FailureCause.GEOMETRY_REJECTED])
+                                       FailureCause.GEOMETRY_REJECTED, FailureCause.TRUE_SIZE])
     def test_a_deterministic_cause_is_not_retried(self, cause):
         assert retry_can_help(cause) is False
 
     @pytest.mark.parametrize("cause", [c for c in FailureCause
                                        if c not in (FailureCause.CONTRACT_MISMATCH,
-                                                    FailureCause.GEOMETRY_REJECTED)])
+                                                    FailureCause.GEOMETRY_REJECTED, FailureCause.TRUE_SIZE)])
     def test_a_meshing_cause_keeps_its_retries(self, cause):
         assert retry_can_help(cause) is True
 
@@ -148,7 +148,7 @@ class TestWhatARetryCanChange:
         assert "did not try again" in RETRY_SKIPPED_NOTE
 
     def test_every_executor_seam_has_a_cause(self):
-        assert set(SEAM_CAUSES) == {"finalize", "domain_extent", "solvability", "geometry"}
+        assert set(SEAM_CAUSES) == {"finalize", "domain_extent", "solvability", "geometry", "true_size"}
 
 
 class TestAnFeaLadderThatRanOut:

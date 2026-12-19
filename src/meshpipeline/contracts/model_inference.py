@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Awaitable, Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
 # the neutral conversation vocabulary
@@ -29,6 +29,10 @@ Message = dict[str, Any]
                   "function": {"name", "arguments"}}
     tool_call_id: (tool) which call this result answers
     name:         (tool) the tool that produced it
+    provider_replay: (assistant, optional) the reply exactly as the provider returned it, OPAQUE to
+                  everything but the protocol that wrote it (ModelRoundResult.provider_replay).
+                  Present only when the serving protocol needs its own reply sent back verbatim
+                  on later turns; every other protocol ignores and never sends it.
 
 A dict rather than a frozen TypedDict on purpose: it is a wire record that agents compose
 incrementally and the capture layer serialises verbatim.
@@ -36,6 +40,20 @@ incrementally and the capture layer serialises verbatim.
 
 Conversation = list[Message]
 """A full exchange, oldest turn first - what every call_* function takes."""
+
+#: A PER-MESSAGE EFFORT MARK (live run 4, 16 Dec): {"role": "system", "content": "", "effort_mark": "medium"} placed
+#: right after a user turn sets how hard the model thinks from that reply on, WITHOUT changing anything already sent -
+#: so a conversation can talk at a lower effort and build at a higher one and keep its prompt cache. A protocol whose
+#: model takes per-message effort sends it in its own form; every other protocol leaves it out.
+EFFORT_MARK = "effort_mark"
+
+
+def effort_mark(effort: str) -> Message:
+    return {"role": "system", "content": "", EFFORT_MARK: str(effort)}
+
+
+def is_effort_mark(msg: Message) -> bool:
+    return bool(msg.get(EFFORT_MARK)) and msg.get("role") == "system" and not msg.get("content")
 
 
 class ModelInferenceError(RuntimeError):
@@ -115,6 +133,16 @@ class ModelRoundResult:
     """Of cache_write_tokens, those written at the 30-minute TTL; the remainder is priced at the 12-hour rate."""
     provider: ProviderAttemptInfo = ProviderAttemptInfo()
     failure_marker: str = ""
+    provider_replay: dict[str, Any] | None = field(default=None, compare=False, hash=False)
+    """The reply as the provider returned it, for the protocol that produced it to send back
+    VERBATIM on the next turn of the same conversation. OPAQUE: nothing outside that protocol reads
+    it, and it is None for every protocol that does not need it (chat completions, Responses).
+
+    Anthropic needs it because Claude's thinking blocks are signed and bound to the conversation:
+    they must be replayed unchanged, so an assistant turn rebuilt from `assistant_text` and
+    `tool_calls` alone would lose them. assistant_turn() carries it onto the conversation as
+    `provider_replay`. Additive and excluded from equality, so no existing comparison changes; like
+    `reasoning_text` it is transport only and the decision cache never keeps it."""
 
     @property
     def ok(self) -> bool:
@@ -160,6 +188,8 @@ def assistant_turn(reply: ModelReply) -> Message:
         turn["tool_calls"] = [{"id": c.id, "type": "function",
                                "function": {"name": c.name, "arguments": c.arguments}}
                               for c in reply.tool_calls]
+    if reply.provider_replay:
+        turn["provider_replay"] = reply.provider_replay
     return turn
 
 
@@ -183,7 +213,7 @@ class ModelRouter(Protocol):
         self, messages: Conversation, tools: list[ToolDefinition] | None = None,
         tool_choice: ToolChoice = "auto", job_id: str = "", user_id: str = "",
         parallel_tool_calls: ParallelToolCalls = None,
-        on_reasoning: ReasoningSink = None,
+        on_reasoning: ReasoningSink = None, effort: str = "",
     ) -> ModelRoundResult: ...
 
     async def call_intake_model(
@@ -260,6 +290,11 @@ def set_model_router(router: ModelRouter) -> None:
     _router = router
 
 
+def router_installed() -> bool:
+    """Whether this process has a model router (a run's own process may have none: it then asks no model)."""
+    return _router is not None
+
+
 def _r() -> ModelRouter:
     if _router is None:
         raise ModelInferenceError(
@@ -282,18 +317,52 @@ async def call_planner_model(
     messages: Conversation, tools: list[ToolDefinition] | None = None,
     tool_choice: ToolChoice = "auto", job_id: str = "", user_id: str = "",
     parallel_tool_calls: ParallelToolCalls = None, on_reasoning: ReasoningSink = None,
+    effort: str = "",
 ) -> ModelRoundResult:
-    return await _r().call_planner_model(
+    """`effort`: this call's thinking depth in place of the route's own ("" = the route's; only a provider that takes
+    an effort level reads it). A router that takes none is asked the way it always was."""
+    router = _r()
+    extra: dict[str, Any] = {}
+    if effort:
+        try:
+            if "effort" in inspect.signature(router.call_planner_model).parameters:
+                extra["effort"] = str(effort)
+        except (TypeError, ValueError):
+            pass
+    return await router.call_planner_model(
         messages=messages, tools=tools, tool_choice=tool_choice, job_id=job_id,
-        user_id=user_id, parallel_tool_calls=parallel_tool_calls, on_reasoning=on_reasoning)
+        user_id=user_id, parallel_tool_calls=parallel_tool_calls, on_reasoning=on_reasoning, **extra)
 
 
 async def call_intake_model(
     messages: Conversation, job_id: str = "", user_id: str = "", name: str = "Intake",
-    tools: list[ToolDefinition] | None = None,
+    tools: list[ToolDefinition] | None = None, max_tokens: int | None = None,
 ) -> ModelRoundResult:
-    return await _r().call_intake_model(
-        messages=messages, job_id=job_id, user_id=user_id, name=name, tools=tools)
+    """`max_tokens`: an answer allowance above the intake's short default, for a caller whose answer is known to
+    be long (the brief reader). A router that takes no allowance is asked the way it always was."""
+    router = _r()
+    extra: dict[str, Any] = {}
+    if max_tokens:
+        try:
+            if "max_tokens" in inspect.signature(router.call_intake_model).parameters:
+                extra["max_tokens"] = int(max_tokens)
+        except (TypeError, ValueError):
+            pass
+    return await router.call_intake_model(
+        messages=messages, job_id=job_id, user_id=user_id, name=name, tools=tools, **extra)
+
+
+async def call_chat_model(messages: Conversation, job_id: str = "", user_id: str = "",
+                          name: str = "ChatReply", tools: Sequence[ToolSchema] | None = None) -> ModelRoundResult:
+    """CHAT-llm7: the chat writer's own role (the words the user reads). A router with no chat role asks the intake's,
+    which is what the chat role is by default. `tools` (CHAT-llm13): offered only to a call that takes them."""
+    router = _r()
+    call = getattr(router, "call_chat_model", None)
+    if call is None:
+        call = router.call_intake_model
+    if tools and accepts_tools(call):
+        return await call(messages=messages, job_id=job_id, user_id=user_id, name=name, tools=list(tools))
+    return await call(messages=messages, job_id=job_id, user_id=user_id, name=name)
 
 
 def accepts_tools(call: Callable[..., Any]) -> bool:
@@ -336,6 +405,19 @@ async def call_reviewer_with_tools(
 
 async def call_summarizer_model(messages: Conversation, job_id: str = "") -> ModelRoundResult:
     return await _r().call_summarizer_model(messages=messages, job_id=job_id)
+
+
+async def call_shell_fixer(
+    messages: Conversation, tools: list[ToolDefinition], job_id: str = "", user_id: str = "",
+) -> ModelRoundResult:
+    """AILOOP-11: one round of the shell AI fix loop on its own route (ROUTE_MATRIX "shell_fixer"). Optional for a
+    router, as call_repair_v4_propose is: one written before it raises ToolsUnsupported (the loop then stops and
+    the mesh is delivered as it stands)."""
+    call = getattr(_r(), "call_shell_fixer", None)
+    if call is None:
+        raise ToolsUnsupported("the installed router has no shell_fixer call kind")
+    result: ModelRoundResult = await call(messages=messages, tools=tools, job_id=job_id, user_id=user_id)
+    return result
 
 
 async def call_repair_v4_propose(

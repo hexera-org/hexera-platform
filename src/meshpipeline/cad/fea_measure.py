@@ -42,7 +42,14 @@ logger = logging.getLogger(__name__)
 #: 2 (21 Oct): a wall is read inside one body, past the model's floor, never across a taper,
 #: and only where a face's rays agree (cad/fea_features.wall_reach); 1 read the first
 #: surface any ray met.
-VERSION = 5
+VERSION = 8
+#: 8 (15 Dec, live run 3): `thickness.tapered`, the faces the taper rule leaves unread (a blade) by their median wall -
+#: the part's thinnest wall when it is under the read one. 7 did not have it, and a measurement kept under 7 was reused
+#: for the same file, so a propeller re-uploaded after the change still said the hub's 3.17 mm.
+#: 7 (10 Dec): thin spots are local pieces, every face's rays its own stream, and the junctions are listed
+#: (cad/fea_features.THIN_PIECE, SAME_FACE_SAME_RAYS, junctions: PLAN-fea-37/37).
+#: 6 (6 Dec): a ray leaving through its own face under that face's tessellation error reads no wall
+#: (cad/fea_features.SELF_BAND).
 #: 3 (21 Oct): the record lists the CAD's cusps (cad_cusps, PLAN-fea-10).
 #: 4 (6 Nov): the record keeps the parts and the areas inside them for the parts checklist (NOTE-5/6); a
 #: measurement stored before it has none, and reusing it left the card with no Finalize notes.
@@ -52,15 +59,35 @@ FACT_KEY = "fea_measure"
 #: The CAD surface is tessellated for the measurement at a chord of this fraction of the part's
 #: diagonal and this angle (radians, about 9 degrees): a 20 mm hole gets about 40 sides.
 CHORD_FRACTION = 1.0 / 3000.0
+#: SURF-19: what the record says of a sheet's walls (measure_cad_surface(walls=False))
+SHEET_NO_WALLS = ("No wall was measured through: the file has no closed solid, so it is a surface meshed as a "
+                  "shell, whose thickness is the shell's own.")
 ANGULAR_DEFLECTION = 0.15
 #: Past this many triangles the walls are not ray-traced (the record says so); hot spots still are.
 MAX_RAY_TRIANGLES = 600_000
 #: The words a hot spot's shape is said in.
 SHAPE_WORDS = {"hole": "hole", "fillet": "fillet", "notch": "notch", "groove": "groove",
-               ff.SHARP_CORNER: "inside corner"}
+               ff.SHARP_CORNER: "inside corner",
+               # a hole of another shape than round (ff.SLOT_*, ff.COLLAR_*)
+               "slot": "slot", "flanged": "flanged hole"}
 _TYPE_ORDER = {ff.SHARP_CORNER: 0, ff.NOTCH: 1, ff.FILLET: 2, ff.HOLE: 3}
 #: At most this many contacts are listed (the longest); `contact_count` says how many there are.
 MAX_CONTACTS = 200
+#: PLAN-fea-38: at most this many junctions are listed (the longest)
+MAX_JUNCTIONS = 200
+
+
+def listed(shapes) -> list:
+    """An OpenCASCADE list of shapes as a Python list, in its order. Read from Python, every walk through such a
+    list costs a quarter of a millisecond however short it is (pybind's iterator), and the walks over a shape's
+    edge-to-face map - one per edge - were most of the time of several steps; a list of one or two (an edge's
+    faces) is read by its ends instead."""
+    n = shapes.Size()
+    if n == 2:
+        return [shapes.First(), shapes.Last()]
+    if n == 1:
+        return [shapes.First()]
+    return list(shapes) if n else []
 
 
 def _r(v: float) -> float:
@@ -88,11 +115,12 @@ def measure_cad(shape, *, mm_per_unit: float) -> dict:
 
 
 def measure_cad_surface(shape, *, mm_per_unit: float,
-                        max_ray_triangles: int = MAX_RAY_TRIANGLES) -> tuple[dict, ff.Surface]:
+                        max_ray_triangles: int = MAX_RAY_TRIANGLES, walls: bool = True) -> tuple[dict, ff.Surface]:
     """measure_cad, and the labelled triangle surface it measured (millimetres, label k is
     Face_{k+1}): the FEA plan (engines/fea_*.py) sizes its zones on the same triangles. The plan
     measures the walls of a larger surface than the geometry check does (`max_ray_triangles`): it
-    cannot hold walls to a rule it did not measure."""
+    cannot hold walls to a rule it did not measure. `walls=False` (SURF-19: a file with no closed solid, read as a
+    sheet to mesh as a shell) measures no wall through it - a shell's thickness is its own - and says so."""
     started = time.time()
     surface, faces, kinds = _brep_surface(shape, float(mm_per_unit))
     arcs = []
@@ -115,7 +143,7 @@ def measure_cad_surface(shape, *, mm_per_unit: float,
         if groups is not None:
             sewn = groups[1]
     record = _record(surface, arcs, bodies=bodies, basis="cad", kinds=kinds, started=started,
-                     max_ray_triangles=max_ray_triangles, curvature=curvature)
+                     max_ray_triangles=max_ray_triangles, curvature=curvature, walls=walls)
     if sewn is not None:
         record["bodies_sewn"] = int(sewn)
     record["cusps"] = cad_cusps(shape, float(mm_per_unit))
@@ -181,7 +209,7 @@ def cad_micro(shape, mm: float, *, diag_mm: float) -> list[dict]:
             continue
         L = length(e)
         if L < limit:
-            faces = sorted({fmap.FindIndex(f) for f in e2f.FindFromIndex(i)} - {0})
+            faces = sorted({fmap.FindIndex(f) for f in listed(e2f.FindFromIndex(i))} - {0})
             out.append({"kind": "edge", "size_mm": _r(L * mm), "faces": [f"Face_{k}" for k in faces],
                         "points_mm": along(e)})
     for k in range(1, fmap.Extent() + 1):
@@ -239,7 +267,7 @@ def cad_cusps(shape, mm: float) -> list[dict]:
         p = BRep_Tool.Pnt_s(v)
         legs = []
         seen: list = []
-        for e_shape in v2e.FindFromIndex(i):
+        for e_shape in listed(v2e.FindFromIndex(i)):
             e = TopoDS.Edge_s(e_shape)
             if BRep_Tool.Degenerated_s(e) or any(e.IsSame(s) for s in seen):
                 continue
@@ -257,7 +285,7 @@ def cad_cusps(shape, mm: float) -> list[dict]:
             first = abs(u - c.FirstParameter()) <= abs(u - c.LastParameter())
             t = np.array([d.X(), d.Y(), d.Z()]) / d.Magnitude() * (1.0 if first else -1.0)
             k = e2f.FindIndex(e)
-            faces = {fmap.FindIndex(f) for f in e2f.FindFromIndex(k)} if k else set()
+            faces = {fmap.FindIndex(f) for f in listed(e2f.FindFromIndex(k))} if k else set()
             legs.append((t, faces))
         for a in range(len(legs)):
             for b in range(a + 1, len(legs)):
@@ -416,11 +444,14 @@ def _brep_tapers(shape, fmap) -> list[tuple[int, int]]:
 
     out: set[tuple[int, int]] = set()
     limit = math.cos(math.radians(180.0 - ff.TAPER_DEG))
+    # one adaptor per face: making one reads the bounds of all the face's edges, so made per edge a plate face with
+    # 2,000 edges was read 2,000 times over (20 s of a milled plate's 42 s reading)
+    adaptors: dict[int, BRepAdaptor_Surface] = {}
     try:
         e2f = TopTools_IndexedDataMapOfShapeListOfShape()
         TopExp.MapShapesAndAncestors_s(shape, TopAbs_EDGE, TopAbs_FACE, e2f)
         for i in range(1, e2f.Extent() + 1):
-            faces = list(e2f.FindFromIndex(i))
+            faces = listed(e2f.FindFromIndex(i))
             ks = sorted({fmap.FindIndex(f) - 1 for f in faces})
             if len(ks) != 2 or min(ks) < 0:
                 continue
@@ -433,7 +464,9 @@ def _brep_tapers(shape, fmap) -> list[tuple[int, int]]:
             for k in ks:
                 f = TopoDS.Face_s(fmap.FindKey(k + 1))
                 uv = ShapeAnalysis_Surface(BRep_Tool.Surface_s(f)).ValueOfUV(p, 1e-9)
-                pr = BRepLProp_SLProps(BRepAdaptor_Surface(f), uv.X(), uv.Y(), 1, 1e-9)
+                if k not in adaptors:
+                    adaptors[k] = BRepAdaptor_Surface(f)
+                pr = BRepLProp_SLProps(adaptors[k], uv.X(), uv.Y(), 1, 1e-9)
                 if not pr.IsNormalDefined():
                     break
                 n = pr.Normal()
@@ -458,7 +491,7 @@ def _brep_adjacency(shape, fmap) -> list[tuple[int, int]] | None:
         e2f = TopTools_IndexedDataMapOfShapeListOfShape()
         TopExp.MapShapesAndAncestors_s(shape, TopAbs_EDGE, TopAbs_FACE, e2f)
         for i in range(1, e2f.Extent() + 1):
-            ks = sorted({fmap.FindIndex(f) - 1 for f in e2f.FindFromIndex(i)})
+            ks = sorted({fmap.FindIndex(f) - 1 for f in listed(e2f.FindFromIndex(i))})
             ks = [k for k in ks if k >= 0]
             for x in range(len(ks)):
                 for y in range(x + 1, len(ks)):
@@ -659,7 +692,7 @@ def sewn_bodies(shape, surface: ff.Surface, mm: float) -> tuple[np.ndarray, int]
         TopExp.MapShapesAndAncestors_s(sewn, TopAbs_EDGE, TopAbs_FACE, e2f)
         back_to_back = -math.cos(math.radians(ff.CONTACT_DEG))
         for i in range(1, e2f.Extent() + 1):
-            ks = sorted({sewn_faces.FindIndex(f) for f in e2f.FindFromIndex(i)} - {0})
+            ks = sorted({sewn_faces.FindIndex(f) for f in listed(e2f.FindFromIndex(i))} - {0})
             if len(ks) != 2:
                 continue                                  # a free edge, or several parts meeting at one
             if root(ks[0]) == root(ks[1]):
@@ -779,12 +812,17 @@ def triangle_regions(tris_mm) -> tuple[ff.Surface, ff.EdgePairs, np.ndarray, np.
 # --------------------------------------------------------------------------------- record ----
 def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds: list[str] | None,
             started: float, pairs: ff.EdgePairs | None = None,
-            max_ray_triangles: int = MAX_RAY_TRIANGLES, curvature: dict[int, float] | None = None) -> dict:
+            max_ray_triangles: int = MAX_RAY_TRIANGLES, curvature: dict[int, float] | None = None,
+            walls: bool = True) -> dict:
     notes: list[str] = []
     pairs = pairs if pairs is not None else ff.edge_pairs(s)
     complete = True
-    if len(s.tris) <= max_ray_triangles:
-        thick = ff.wall_thickness(s)
+    if not walls:
+        # SURF-19: a sheet has no wall to measure through (a shell's thickness is the shell's own): no rays are cast
+        thick = {"per_label": {}, "min": None, "rays": 0}
+        notes.append(SHEET_NO_WALLS)
+    elif len(s.tris) <= max_ray_triangles:
+        thick = ff.wall_thickness(s, pairs=pairs)
     else:
         thick = {"per_label": {}, "min": None, "rays": 0}
         complete = False
@@ -836,6 +874,27 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
                 row["thin_spots"] = [{"at_mm": _pt(sp["at"]), "radius_mm": _r(sp["radius"]),
                                       "thickness_mm": _r(sp["thickness"])}
                                      for i, sp in enumerate(thin[k]["spots"]) if (k, i) in kept_set]
+                # PLAN-fea-42: the thin readings that run along an edge of the face - bands by the distance from it
+                if thin[k].get("tapers"):
+                    row["tapers"] = [{"edge": [name, s.names[tp["other"]]], "length_mm": _r(tp["length"]),
+                                      "readings": int(tp["readings"]),
+                                      **({"within_mm": [*_pt(tp["within"][0]), _r(tp["within"][1])]}
+                                         if tp.get("within") else {}),
+                                      "bands": [{"reach_mm": _r(b["reach"]), "thickness_mm": _r(b["thickness"])}
+                                                for b in tp["bands"]]} for tp in thin[k]["tapers"]]
+                # PLAN-fea-43: the thin runs with no edge along them - bands round each one's thinnest part
+                if thin[k].get("runs"):
+                    row["thin_runs"] = [{"readings": int(rn["readings"]),
+                                         "bands": [{"thickness_mm": _r(b["thickness"]), "reach_mm": _r(b["reach"]),
+                                                    "radius_mm": _r(b["radius"]),
+                                                    "at_mm": [_pt(c) for c in b["at"]]} for b in rn["bands"]]}
+                                        for rn in thin[k]["runs"]]
+                # ...and the thinnest spot the two caps left out, if any (the plan holds the face's own wall to it)
+                out_of = [sp["thickness"] for i, sp in enumerate(thin[k]["spots"]) if (k, i) not in kept_set]
+                if thin[k].get("dropped") is not None:
+                    out_of.append(thin[k]["dropped"])
+                if out_of:
+                    row["thin_dropped_mm"] = _r(min(out_of))
         faces[name] = row
 
     def face_wall(k: int) -> float:
@@ -847,25 +906,56 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
         return _r(min(vals)) if vals else None
 
     body_tri: np.ndarray | None = None
+    tri_order: np.ndarray | None = None
+    label_start: np.ndarray | None = None
+    body_verts: dict[tuple[int, ...], np.ndarray] = {}
 
     def body_of(labels, axis) -> tuple[float, float]:
         # the extents of the body the face belongs to, along and across: the CAD's own solid, or for a triangle
-        # file the welded triangles' connected piece
-        nonlocal body_tri
+        # file the welded triangles' connected piece. SURF-19: the triangles by face and the bodies' vertices are
+        # worked out once (a sheet of 250 000 triangles spent 20 s here, one whole-surface pass per round)
+        nonlocal body_tri, tri_order, label_start
         if body_tri is None:
             fb = getattr(s, "body", None)
             body_tri = (np.asarray(fb)[s.label] if fb is not None and len(fb) == len(s.names)
                         else ff.components(len(s.tris), pairs.tri_a, pairs.tri_b))
-        mine = np.isin(s.label, sorted(labels))
-        if not mine.any():
+            tri_order = np.argsort(s.label, kind="stable")
+            label_start = np.searchsorted(s.label[tri_order], np.arange(len(s.names) + 1))
+        mine = np.concatenate([tri_order[label_start[k]:label_start[k + 1]] for k in sorted(labels)
+                               if 0 <= int(k) < len(s.names)] or [np.zeros(0, dtype=np.int64)])
+        if not len(mine):
             return 0.0, 0.0
-        verts = np.unique(s.tris[np.isin(body_tri, np.unique(body_tri[mine]))])
+        key = tuple(int(b) for b in np.unique(body_tri[mine]))
+        verts = body_verts.get(key)
+        if verts is None:
+            verts = body_verts[key] = np.unique(s.tris[np.isin(body_tri, key)])
         return ff.body_extent(s.xyz[verts], axis)
 
     spots: list[dict] = []
     bores: list[dict] = []
     merged = ff.merge_coaxial(arcs)
+    # A SLOT IS ONE HOLE (ff.SLOT_*): its two half-round ends are one hot spot, a hole of the ends' radius, at the
+    # slot's middle - the same faces refined as the two notches were, so the plan's zones are those of before
+    slot_of: dict[int, tuple[ff.Arc, ff.Arc]] = {}
+    for a, b in ff.slot_pairs([x for x in merged if not (x.labels and x.labels <= in_relief)
+                               and x.radius >= floor_mm]):
+        slot_of[id(a)] = slot_of[id(b)] = (a, b)
+    slots_said: set[int] = set()
     for arc in merged:
+        pair = slot_of.get(id(arc))
+        if pair is not None:
+            if id(pair[0]) in slots_said:
+                continue
+            slots_said.add(id(pair[0]))
+            a, b = pair
+            labels = a.labels | b.labels
+            gap = float(np.linalg.norm((b.centre - a.centre) - ((b.centre - a.centre) @ a.axis) * a.axis))
+            spots.append({"type": ff.HOLE, "shape": SHAPE_WORDS["slot"], "radius_mm": _r(min(a.radius, b.radius)),
+                          "span_deg": 360.0, "faces": [s.names[k] for k in sorted(labels)], "axis": _pt(a.axis),
+                          "basis": "fit" if "fit" in (a.basis, b.basis) else a.basis, "capped": False,
+                          "at_mm": _pt(0.5 * (a.centre + b.centre)), "depth_mm": _r(max(a.length, b.length)),
+                          "length_mm": _r(gap + a.radius + b.radius), "local_thickness_mm": wall(labels)})
+            continue
         kind = ff.kind_of(arc, s.diag)
         if kind is None:
             continue
@@ -880,6 +970,10 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
             sub_floor.append({"kind": t, "size_mm": _r(arc.radius), "faces": [s.names[k] for k in sorted(arc.labels)]})
             continue
         outer = ff.is_bore(arc, merged) if t == ff.HOLE else None
+        collar = outer is not None and ff.is_collar(arc, outer, body_of(arc.labels, arc.axis)[1])
+        if collar:
+            # A COLLAR IS A HOLE, NOT A BORE (ff.COLLAR_*): a flanged hole through a wider wall
+            outer, shape = None, "flanged"
         if outer is not None:
             # PLAN-fea-4: A BORE IS THE PART'S MAIN WALL, NOT A HOLE (ff.BORE_*): no hot spot - the wall rule
             # sizes it - and it is named
@@ -944,6 +1038,12 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
                  "rays": int(thick["rays"])}
     if m is not None:
         thickness.update(min_mm=_r(m[0]), face=s.names[m[1]], at_mm=_pt(m[2]))
+    tapered = [(v, k, at) for k, (v, at) in (thick.get("tapered") or {}).items() if k not in in_relief]
+    if tapered:
+        # the thinnest face the taper rule left unread (a blade, a knife edge's faces), its median wall: what the part
+        # shows as its thinnest wall when it is under the read one (fea_check.measure_view)
+        v, k, at = min(tapered, key=lambda t: t[0])
+        thickness["tapered"] = {"min_mm": _r(v), "face": s.names[k], "at_mm": _pt(at)}
     if basis == "triangles":
         notes.append("A triangle file has no CAD faces: its smooth regions (Region_k) are measured, "
                      "and its radii are fitted to the triangles.")
@@ -960,6 +1060,13 @@ def _record(s: ff.Surface, arcs: list[ff.Arc], *, bodies: int, basis: str, kinds
            "notes": notes, "seconds": round(time.time() - started, 2)}
     if bores:
         out["bores"] = bores
+    # PLAN-fea-38: where a thin member runs into a much thicker one (the faces of a relief detail are no member)
+    joins = [j for j in ff.junctions(s, pairs, {k: (face_wall(k), per[k][1]) for k in per})
+             if j["thin"] not in in_relief and j["thick"] not in in_relief]
+    if joins:
+        out["junctions"] = [{"faces": [s.names[j["thin"]], s.names[j["thick"]]], "wall_mm": _r(j["wall"]),
+                             "median_mm": _r(j["median"]), "thick_median_mm": _r(j["thick_median"]),
+                             "length_mm": _r(j["length"])} for j in joins[:MAX_JUNCTIONS]]
     if relief:
         out["relief"] = [{"faces": [s.names[k] for k in sorted(g["labels"])], "parent": s.names[g["parent"]],
                           "height_mm": _r(g["height"]), "raised": bool(g["raised"])} for g in relief]

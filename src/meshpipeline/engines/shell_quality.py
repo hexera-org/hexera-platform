@@ -10,7 +10,13 @@
 
 * corner Jacobian: at each corner, the cross product of its two edges, along the element's mean normal,
   over the two edge lengths (1 for a right angle, 0 for a straight one, negative when folded). VALID: every
-  corner positive. The Jacobian RATIO is the smallest corner value over the largest (1 for a parallelogram).
+  corner positive.
+* Jacobian (THE one the user is told, its limit and their own limit alike: JACOBIAN): the smallest over the
+  largest determinant of the Jacobian at the 2 x 2 Gauss points, in the element's mean plane (1 for a
+  parallelogram; a 3-node triangle has one Jacobian, so 1). HyperMesh's Jacobian, evaluated at the Gauss points.
+* corner sine ratio (CORNER_GUARD, never told): the smallest corner Jacobian over the largest (1 for a
+  parallelogram, a symmetric trapezoid too). Only the extra quality passes read it, as the line they steer by
+  while the user set no limit, so their meshes stay as they were.
 * aspect ratio: longest edge over shortest.
 * warp (degrees): the larger of the angles between the normals of the two triangles each diagonal cuts the
   quad into (0 for a flat quad).
@@ -26,11 +32,17 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
+from meshpipeline.contracts.solver_limits import nastran_geomcheck
 from meshpipeline.engines.shell_mesh import ShellMesh
+
+#: SHMESH-21j: the clean-up steps' work, counted as it is done (a pass of the relaxing, a triangle walked, a cap tried,
+#: a mend candidate judged). The shell mesh's beat reads it: a step that stops counting has stalled, one counting far
+#: slower than it did before is crawling - either is stopped and named, and the mesh goes on without it
+TICK = [0]
 
 
 def _cross(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -53,8 +65,17 @@ LIMITS = (
     ("max_angle_quad", "<=", 135.0, "industry target (GEOMCHECK Q4_IAMAX 150)"),
     ("min_angle_tria", ">=", 20.0, "industry target"),
     ("max_angle_tria", "<=", 120.0, "industry target (GEOMCHECK T3_IAMAX 160)"),
-    ("jacobian_ratio", ">=", 0.6, "industry target"),
+    ("jacobian", ">=", 0.6, "industry target (HyperMesh's Jacobian, at the 2 x 2 Gauss points)"),
 )
+#: THE ONE SHELL JACOBIAN (VER-new1): the figure LIMITS holds, the verdict row, the result panel and the user's own
+#: Jacobian limit all read - the smallest over the largest determinant at the 2 x 2 Gauss points. Before, the verdict
+#: and the panel read the corner sine ratio while a typed limit read this one: on 92 lab shells (442,795 quads) the
+#: two put 9,841 quads on opposite sides of 0.6 (1,305 under it by the sine ratio, 9,946 by the Gauss points)
+JACOBIAN = "jacobian"
+#: THE EXTRA QUALITY PASSES' OWN GUARD (engines/gmsh/shell_quality_passes, never told): while the user set no limit,
+#: the passes steer by the corner sine ratio held at 0.6, as they always did (steered by the Gauss Jacobian they would
+#: work on other elements and change meshes nobody asked to change). (figure of quad_measures, op, limit)
+CORNER_GUARD = ("corner_sine_ratio", ">=", 0.6)
 #: the triangle share a quad-dominant mesh should keep under (a note past it)
 TRIA_SHARE = 0.05
 def lay_on(project, nodes: np.ndarray, pts: np.ndarray, here: np.ndarray) -> np.ndarray:
@@ -72,16 +93,14 @@ RELAX_PARALLELOGRAM = True
 #: Nastran Quick Reference Guide, GEOMCHECK). Every delivered element is held inside these; the tighter Femap /
 #: industry targets above are notes. Q4_WARP is Nastran's warping coefficient 2H / (D1 + D2) held at 0.05, as
 #: Nastran computes it (Altair's "element quality calculations, Nastran"), not an angle: the 5-degree angle held
-#: here before was 4.5 times stricter than the solver. (shape, figure, op, limit, GEOMCHECK name)
-NASTRAN_LIMITS = (
-    ("quad", "skew_deg", ">=", 30.0, "Q4_SKEW"),
-    ("quad", "taper", "<=", 0.5, "Q4_TAPER"),
-    ("quad", "warp_coef", "<=", 0.05, "Q4_WARP"),
-    ("quad", "min_angle_quad", ">=", 30.0, "Q4_IAMIN"),
-    ("quad", "max_angle_quad", "<=", 150.0, "Q4_IAMAX"),
-    ("tria", "skew_deg", ">=", 10.0, "T3_SKEW"),
-    ("tria", "max_angle_tria", "<=", 160.0, "T3_IAMAX"),
-)
+#: here before was 4.5 times stricter than the solver. (shape, figure, op, limit, GEOMCHECK name) - op the side that
+#: is WITHIN. THE ONE NASTRAN TABLE (contracts/solver_limits.nastran_geomcheck): the same rows the solids' row and the
+#: "Check against: Nastran" view read.
+_WITHIN = {">": "<=", "<": ">="}
+_FIG = {("quad", "min_angle"): "min_angle_quad", ("quad", "max_angle"): "max_angle_quad",
+        ("tria", "min_angle"): "min_angle_tria", ("tria", "max_angle"): "max_angle_tria"}
+NASTRAN_LIMITS = tuple((el, _FIG.get((el, fig), fig), _WITHIN[op], lim, name)
+                       for el, fig, op, lim, name, _src in nastran_geomcheck() if el in ("quad", "tria"))
 
 
 #: SHMESH-24: THE LIMITS IN FORCE while a shell mesh is tidied. `hard` is the solver's own (Nastran's, above): no
@@ -105,6 +124,10 @@ class InForce:
     protect: frozenset = frozenset()
     #: SHMESH-86b: the nodes of those faces' elements (the relaxing has no faces)
     protect_nodes: frozenset = frozenset()
+    #: SHMESH-87c: quads are PREFERRED, not required (the user gave quality aims and did not hold the mesh to quads):
+    #: a triangle may take a quad's place where that brings an element inside the user's targets (split_aimed_quads,
+    #: the per-line rule's triangle line). False (no aims, or quads asked strictly): every step as before
+    tria_free: bool = False
 
     @property
     def extra(self) -> bool:
@@ -120,8 +143,7 @@ def with_edges(limits: InForce, edges: tuple) -> InForce:
     user named no limit and no edge."""
     if not limits.aims or not any(e is not None for e in edges):
         return limits
-    return InForce(hard=limits.hard, aims=limits.aims, edges=tuple(edges), protect=limits.protect,
-                   protect_nodes=limits.protect_nodes)
+    return replace(limits, edges=tuple(edges))
 
 
 def with_protect(limits: InForce, faces, nodes=()) -> InForce:
@@ -129,8 +151,7 @@ def with_protect(limits: InForce, faces, nodes=()) -> InForce:
     allowance on; unchanged with no user limit."""
     if not limits.aims:
         return limits
-    return InForce(hard=limits.hard, aims=limits.aims, edges=limits.edges, protect=frozenset(int(f) for f in faces),
-                   protect_nodes=frozenset(int(v) for v in nodes))
+    return replace(limits, protect=frozenset(int(f) for f in faces), protect_nodes=frozenset(int(v) for v in nodes))
 
 
 def _band_rows(xyz: np.ndarray, els: np.ndarray, limits: InForce, m: dict | None = None) -> np.ndarray:
@@ -333,6 +354,24 @@ def line_rule_ok(rise: np.ndarray, slack: np.ndarray, limits: InForce, rule: str
     return ok if first is None else (ok | first)
 
 
+#: SHMESH-87c: with quads preferred (InForce.tria_free) the triangle count is no line a change must hold where the change
+#: takes an element back inside one of the user's targets and puts none outside one (no band count rises, one falls):
+#: a triangle there fits better than the quad it replaces. Off, or with quads asked strictly: the line as before
+TRIA_FOR_TARGET = True
+
+
+def _tria_paid(rise: np.ndarray, limits: InForce) -> np.ndarray | None:
+    """(changes,) bool: SHMESH-87c - the changes whose rise in triangles is paid for by an element back inside a user
+    target (a band count falls, none rises); None when the triangle line holds as before."""
+    if not (TRIA_FOR_TARGET and limits.tria_free and limits.aims):
+        return None
+    band = line_groups(limits)["band"]
+    if not len(band):
+        return None
+    b = rise[:, band]
+    return (b < 0).any(axis=1) & ~(b > 0).any(axis=1)
+
+
 def _line_rule_ok(rise: np.ndarray, slack: np.ndarray, limits: InForce, rule: str | None,
                   missed: np.ndarray | None, near: np.ndarray | None) -> np.ndarray:
     """line_rule_ok without SHMESH-89."""
@@ -348,8 +387,11 @@ def _line_rule_ok(rise: np.ndarray, slack: np.ndarray, limits: InForce, rule: st
         if near is not None and len(band):
             soft = ((rise[:, band] < 0) & (np.atleast_2d(np.asarray(near)) < 0)).any(axis=1)
         hard_edge = edge[[1, 3]]                                  # (the tolerance lines)
+    tri_paid = _tria_paid(rise, limits)
     if rule == "strict":
         over = rise > slack[None, :]
+        if tri_paid is not None:
+            over[:, g["triangles"][0]] &= ~tri_paid
         ok = ~over.any(axis=1)
         if len(edge):
             tol_up = over[:, hard_edge].any(axis=1)
@@ -357,6 +399,9 @@ def _line_rule_ok(rise: np.ndarray, slack: np.ndarray, limits: InForce, rule: st
             ok |= ~over.any(axis=1) & (reason | (soft & ~tol_up))
         return ok
     rest, tri = g["rest"], g["triangles"]
+    if tri_paid is not None:
+        rise = rise.copy()
+        rise[tri_paid, tri[0]] = np.minimum(rise[tri_paid, tri[0]], 0)
     ok = ~(rise[:, sev] > 0).any(axis=1)                          # (a)
     if len(edge):
         rest_ne = np.setdiff1d(rest, edge)
@@ -558,6 +603,17 @@ def _tria_aim(xyz: np.ndarray, trias: np.ndarray, limits: InForce) -> np.ndarray
 #: the element count). Cut line by line, a quad over 135 degrees, under 45 and under 0.6 was counted three times
 AIMED_COVER = True
 AIMED_MARGIN = 0.8
+#: SHMESH-87c: with quads preferred (InForce.tria_free) the aimed cut aims at the user's targets, not their allowance,
+#: and the triangle pairing and walking keep no margin. OFF, measured: every quad in the band cut gave a gridded web
+#: triangles, and the structured steps (which count triangles as a grid's cost, SHMESH-77) freed the grid - 36 bolt
+#: holes in boxes became rings in a free face, 5022 quads became 6076. The allowance is the user's own: inside it a
+#: quad stays a quad
+AIM_TO_TARGET = False
+#: SHMESH-164: a quad between a user's target and its outer limit stays a quad - the list is an aim across the mesh
+#: (a few past a target is no bad mesh), and the cut scattered single triangles round holes and bends where the eye
+#: reads them as faults (a stamped hat section: 30 of its 48 triangles came from this cut). Only a quad past an outer
+#: limit (or Nastran's own) is still cut. False brings back the band cut (SHMESH-86/87c).
+AIMED_BAND_KEPT = True
 
 
 def _clean_cut(xyz: np.ndarray, quads: np.ndarray, limits: InForce) -> np.ndarray:
@@ -570,6 +626,10 @@ def _clean_cut(xyz: np.ndarray, quads: np.ndarray, limits: InForce) -> np.ndarra
         bad = _tria_past(tm, limits) | (aim_score(tm, "tria", limits, len(t)) > 0)
         out |= ~bad.reshape(-1, 2).any(axis=1)
     return out
+
+
+#: (the report's reading of it: engines/shell_requirements, SHMESH-87c)
+clean_cut = _clean_cut
 
 
 def _cover(xyz: np.ndarray, quads: np.ndarray, limits: InForce, want: np.ndarray,
@@ -627,8 +687,14 @@ def split_aimed_quads(xyz: np.ndarray, quads: np.ndarray, n_elements: int, limit
             want |= beyond
             over &= ~beyond
         far = (target - v) if op == ">=" else (v - target)
+        if AIMED_BAND_KEPT and outer is not None:
+            continue                    # (SHMESH-164: in the band a quad stays a quad)
         if AIMED_COVER:
-            spare = int(math.floor(float(share) * AIMED_MARGIN * n_elements + 1e-9))
+            # SHMESH-87c: with quads preferred, every quad the relaxing left outside a target is cut where its two
+            # triangles are inside every target (_cover takes only such quads): the allowance is for what the shape
+            # allows no better, not a share to fill with quads
+            spare = 0 if (AIM_TO_TARGET and limits.tria_free) else \
+                int(math.floor(float(share) * AIMED_MARGIN * n_elements + 1e-9))
             bands.append((over, spare, far))
             continue
         spare = int(math.floor(float(share) * n_elements + 1e-9))
@@ -690,13 +756,6 @@ def split_past_quads(xyz: np.ndarray, quads: np.ndarray, limits: InForce = IN_FO
     second = (score[1][0] < score[0][0]) | ((score[1][0] == score[0][0]) & (score[1][1] > score[0][1]))
     tri = np.where(second[:, None, None], cuts[1], cuts[0]).reshape(-1, 3)
     return keep, tri.astype(np.int64), np.repeat(bad, 2)
-
-
-def _past_count(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(quads past a limit or not valid, triangles past a limit or not valid), as bool arrays."""
-    q = _quad_past(quad_measures(xyz, quads)) if len(quads) else np.zeros(0, dtype=bool)
-    t = _tria_past(tria_measures(xyz, trias)) if len(trias) else np.zeros(0, dtype=bool)
-    return q, t
 
 
 def relax_past(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, movable: np.ndarray, *,
@@ -859,6 +918,7 @@ def relax_past(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, movable: n
         changed = 0
         todo = cand.tolist()
         while todo:
+            TICK[0] += 1
             taken: list[int] = []
             used: set[int] = set()
             rest: list[int] = []
@@ -1050,6 +1110,7 @@ def flip_past_trias(xyz: np.ndarray, trias: np.ndarray, t_face: list[int], *, ro
     # SHMESH-89c: under the user's lines (the per-line rule on), a swap is held to SHMESH-89's order line by line
     sev = line_groups(limits)["severe"] if FLIP_SEVERE and PER_LINE and limits.aims else None
     for _ in range(rounds):
+        TICK[0] += 1
         if len(T) and limits.aims:
             # SHMESH-25: and a triangle past one of the user's limits in force
             tm = tria_measures(xyz, T, extra=True)
@@ -1300,7 +1361,8 @@ def walk_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: li
     # takes out count as its gain
     held = WALK_LINES and PER_LINE and bool(limits.aims)
     if held:
-        slack_w = line_slack(xyz, quads, trias, limits)
+        # SHMESH-87c: with quads preferred no walk puts an element outside a target to take triangles out
+        slack_w = line_slack(xyz, quads, trias, limits, margin=0.0 if (AIM_TO_TARGET and limits.tria_free) else None)
         missed_w = line_missed(xyz, quads, trias, limits) if EDGE_REASON else None
         e_cols = edge_cols(limits) if EDGE_REASON else np.zeros(0, dtype=np.int64)
 
@@ -1320,6 +1382,7 @@ def walk_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: li
                     out_n += near_outer(xyz, np.array(rows_, dtype=np.int64), limits).sum(axis=0)
             return out_n
     for start in range(base, base + len(trias)):
+        TICK[0] += 1
         if start not in elems:
             continue
         f0 = face[start]
@@ -1442,10 +1505,11 @@ def pair_trias(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, t_face: li
     if held:
         lq = line_matrix(xyz, Q, limits, m=m if limits.extra else None).astype(np.int64)
         lt = line_matrix(xyz, trias, limits).astype(np.int64)
-        slack_p = line_slack(xyz, quads, trias, limits)
+        slack_p = line_slack(xyz, quads, trias, limits, margin=0.0 if (AIM_TO_TARGET and limits.tria_free) else None)
         missed_p = line_missed(xyz, quads, trias, limits) if EDGE_REASON else None
         e_cols = edge_cols(limits) if EDGE_REASON else np.zeros(0, dtype=np.int64)
     for r in order:
+        TICK[0] += 1
         i, j = cand_t[r]
         if i in used or j in used:
             continue
@@ -1555,6 +1619,7 @@ def absorb_caps(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: l
         # 334-part board a bent bracket's deck was invalid for one duplicated element, made here)
         have = {tuple(sorted(x)) for x in conn}
         for i in caps:
+            TICK[0] += 1
             ki = len(Q) + i
             if ki in dead:
                 continue
@@ -1598,7 +1663,10 @@ def absorb_caps(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: l
                     continue
                 if limits.aims and sum(_aim_one(xyz, el, limits) for el in cut) > before_aim:
                     continue
-                if any(len(set(el)) != len(el) or tuple(sorted(el)) in have - {tuple(sorted(c)), tuple(sorted(e))}
+                # (asked of `have` itself: `have - {...}` copied the whole set for every element tried - on a
+                # 116k-element assembly this step ran for many minutes)
+                pair_k = (tuple(sorted(c)), tuple(sorted(e)))
+                if any(len(set(el)) != len(el) or (tuple(sorted(el)) in have and tuple(sorted(el)) not in pair_k)
                        for el in cut):
                     continue        # (SHMESH-51o54: a corner twice, or the corners of an element already there)
                 key = (len(cut), -min(_least_angle(xyz, el) for el in cut))
@@ -1920,6 +1988,7 @@ def mend(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, q_face: list[int
     done = {"merged": 0, "recut": 0, "moved": 0}
     X = xyz.copy()
     for _round in range(rounds):
+        TICK[0] += 1
         got = _mend_round(X, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, quads_too, triangles_too,
                           done, edges, suppress, movable, project, hard_long, short_gate)
         if got is None:
@@ -1965,8 +2034,7 @@ def within_allowance(xyz: np.ndarray, quads: np.ndarray, trias: np.ndarray, limi
                 at = float(outer) + (float(target) - float(outer)) * NEAR_OUTER if NEAR_MEND else outer
                 row = (shape, key, op, at, outer, share)
         aims.append(row)
-    return InForce(hard=limits.hard, aims=tuple(aims), edges=limits.edges, protect=limits.protect,
-                   protect_nodes=limits.protect_nodes)
+    return replace(limits, aims=tuple(aims))
 
 
 #: SHMESH-28c: the mend judges a round's candidates in one batch (sums, maxima and minima over their new elements
@@ -2084,6 +2152,10 @@ def _judge_batch(xyz, cands, conn, face, cost, worst_now, lines_now, near_now, b
     return ok, rise, near_rise, worst_ok, after - before, least
 
 
+#: SHMESH-172: the small-edge merge (SHMESH-29) takes a CAD vertex only into the other end of a CAD edge they share
+SUPPRESS_WHOLE_EDGE = True
+
+
 def _mend_round(xyz, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, quads_too, triangles_too, done,
                 edges=(None, None), suppress=None, movable=None, project=None, hard_long=None, short_gate=None):
     """One pass of mend: (quads, their faces, triangles, their faces) as lists, or None when nothing changed. A
@@ -2187,6 +2259,12 @@ def _mend_round(xyz, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, q
             # only when the user asked for small edges to be ignored (SHMESH-29): into its neighbour along a CAD edge
             # shorter than the length they gave
             if suppress is None or not along(x, y) or not any(on_edge(y, c) for c in vertex_edges.get(x, ())):
+                return False
+            if SUPPRESS_WHOLE_EDGE and not (int(node_kind[y]) == AT_VERTEX
+                                            and set(vertex_edges.get(x, ())) & set(vertex_edges.get(y, ()))):
+                # SHMESH-172: only a whole CAD edge shorter than the length goes (its two ends become one) - a mesh
+                # edge under it along a longer CAD edge is no small edge: on lv_boss the top of a hole was merged
+                # 2.25 mm up a cylinder's seam, and the hole lost its shape
                 return False
             if float(np.linalg.norm(xyz[x] - xyz[y])) >= suppress:
                 return False
@@ -2367,7 +2445,9 @@ def _mend_round(xyz, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, q
         batch = _judge_batch(xyz, cands, conn, face, cost, worst_now, lines_now, near_now, band_now, protect, band,
                              nq_c, nt_c, na_q, na_t, held_new, lines_new_q, lines_new_t, near_new_q, near_new_t,
                              band_new_q, band_new_t, nrm_new_q, nrm_new_t, long_reason)
+    TICK[0] += 1
     for ci, (e, touched, new, _kind, _block, _move) in enumerate(cands if batch is None else ()):
+        TICK[0] += 1
         before = int(cost[list(touched)].sum())
         after, least, ok = 0, 180.0, True
         worst_after = np.zeros(worst_now.shape[1])
@@ -2550,6 +2630,7 @@ def _mend_round(xyz, Q, T, qf, tf, node_kind, node_edge, vertex_edges, limits, q
         return delta
 
     for _gain, _n, _least, _e, ci in sorted(ranked):
+        TICK[0] += 1
         _e2, touched, new, kind, block, move = cands[ci]
         if block & used:
             continue
@@ -2600,10 +2681,24 @@ def _angles(p: np.ndarray) -> np.ndarray:
 _GAUSS = 1.0 / math.sqrt(3.0)
 
 
+def gauss_jacobian(p: np.ndarray, n: np.ndarray) -> np.ndarray:
+    """(m,) THE shell Jacobian (JACOBIAN) of quads p (m, 4, 3) with mean normals n (m, 3): the smallest over the
+    largest determinant of the Jacobian at the 2 x 2 Gauss points, in the element's mean plane."""
+    dets = []
+    for xi in (-_GAUSS, _GAUSS):
+        for eta in (-_GAUSS, _GAUSS):
+            d_xi = 0.25 * ((1 - eta) * (p[:, 1] - p[:, 0]) + (1 + eta) * (p[:, 2] - p[:, 3]))
+            d_eta = 0.25 * ((1 - xi) * (p[:, 3] - p[:, 0]) + (1 + xi) * (p[:, 2] - p[:, 1]))
+            dets.append(np.einsum("mi,mi->m", _cross(d_xi, d_eta), n))
+    det = np.stack(dets, axis=1)
+    dmax = det.max(axis=1)
+    return det.min(axis=1) / np.where(dmax > 0, dmax, 1.0)
+
+
 def quad_measures(xyz: np.ndarray, quads: np.ndarray, *, extra: bool = False) -> dict[str, np.ndarray]:
-    """The quads' figures. `extra` adds the figures only a user's limits read (engines/shell_requirements):
-    "jacobian" (the smallest over the largest determinant of the Jacobian at the 2 x 2 Gauss points, in the
-    element's mean plane), "min_edge" and "max_edge" (mm), and "skew_pre" (90 minus skew_deg: 0 is ideal)."""
+    """The quads' figures. `extra` adds "jacobian" (THE shell Jacobian, gauss_jacobian: the verdict's and the user's
+    limits read it), "min_edge" and "max_edge" (mm), and "skew_pre" (90 minus skew_deg: 0 is ideal).
+    "corner_sine_ratio" is the passes' guard alone (CORNER_GUARD)."""
     p = xyz[quads]                                         # (m, 4, 3)
     n = _unit(_cross(p[:, 2] - p[:, 0], p[:, 3] - p[:, 1]))
     e_next = p[:, [1, 2, 3, 0]] - p
@@ -2631,21 +2726,13 @@ def quad_measures(xyz: np.ndarray, quads: np.ndarray, *, extra: bool = False) ->
     taper = np.max(np.abs(corner - mean[:, None]), axis=1) / np.maximum(mean, 1e-300)
     angles = _angles(p)
     jmax = jac.max(axis=1)
-    out = {"min_jacobian": jac.min(axis=1), "jacobian_ratio": jac.min(axis=1) / np.where(jmax > 0, jmax, 1.0),
+    out = {"min_jacobian": jac.min(axis=1), "corner_sine_ratio": jac.min(axis=1) / np.where(jmax > 0, jmax, 1.0),
            "aspect": lengths.max(axis=1) / np.maximum(lengths.min(axis=1), 1e-300), "warp_deg": warp,
            "warp_coef": warp_coef,
            "skew_deg": ang, "taper": taper, "min_angle_quad": angles.min(axis=1),
            "max_angle_quad": angles.max(axis=1)}
     if extra:
-        dets = []
-        for xi in (-_GAUSS, _GAUSS):
-            for eta in (-_GAUSS, _GAUSS):
-                d_xi = 0.25 * ((1 - eta) * (p[:, 1] - p[:, 0]) + (1 + eta) * (p[:, 2] - p[:, 3]))
-                d_eta = 0.25 * ((1 - xi) * (p[:, 3] - p[:, 0]) + (1 + xi) * (p[:, 2] - p[:, 1]))
-                dets.append(np.einsum("mi,mi->m", _cross(d_xi, d_eta), n))
-        det = np.stack(dets, axis=1)
-        dmax = det.max(axis=1)
-        out.update(jacobian=det.min(axis=1) / np.where(dmax > 0, dmax, 1.0), min_edge=lengths.min(axis=1),
+        out.update(jacobian=gauss_jacobian(p, n), min_edge=lengths.min(axis=1),
                    max_edge=lengths.max(axis=1), skew_pre=90.0 - ang)
     return out
 
@@ -2681,9 +2768,11 @@ def _stat(v: np.ndarray, worst: str) -> dict:
             "median": float(f"{float(np.median(v)):.6g}")}
 
 
-def measure(mesh: ShellMesh) -> dict:
-    """The figures, their worst and median, how many elements are past each limit, validity and the notes."""
-    q = quad_measures(mesh.xyz, mesh.quads) if len(mesh.quads) else {}
+def measure(mesh: ShellMesh, *, aims: bool = False) -> dict:
+    """The figures, their worst and median, how many elements are past each limit, validity and the notes. `aims`: the
+    user gave quality aims (SHMESH-87c) - the share of triangles is whatever meets them best, so no note on it.
+    The Jacobian (JACOBIAN) is the quads' (a 3-node triangle's is always 1), as the result panel maps it."""
+    q = quad_measures(mesh.xyz, mesh.quads, extra=True) if len(mesh.quads) else {}
     t = tria_measures(mesh.xyz, mesh.trias) if len(mesh.trias) else {}
     n = mesh.n_elements
     folded = np.concatenate([q.get("min_jacobian", np.ones(0)) <= 0, t.get("min_jacobian", np.ones(0)) <= 0])
@@ -2710,17 +2799,23 @@ def measure(mesh: ShellMesh) -> dict:
         if past:
             out["notes"].append(f"{past} of {len(vals)} elements are past the {key} limit ({op} {limit}; {source}).")
     out["nastran_past"] = {}
+    each = {"quad": np.zeros(len(mesh.quads), bool), "tria": np.zeros(len(mesh.trias), bool)}
     for shape, key, op, limit, card in NASTRAN_LIMITS:
         d = q if shape == "quad" else t
         if key in d:
-            past = int(solver_past(d[key], op, limit).sum())       # (SHMESH-89e: the steps' own margin)
+            gone = solver_past(d[key], op, limit)                  # (SHMESH-89e: the steps' own margin)
+            each[shape] |= gone
+            past = int(gone.sum())
             if past:
                 out["nastran_past"][card] = past
+    # RESULT-7: the ELEMENTS past any of Nastran's checks, each once - the count the row and "Check against: Nastran"
+    # both say (the row added the checks' counts: a plate past two was counted twice)
+    out["nastran_elements"] = int(each["quad"].sum() + each["tria"].sum())
     out["within_nastran"] = bool(out["valid"]) and not out["nastran_past"]
     if out["nastran_past"]:
         out["notes"].insert(0, "Past Nastran's own GEOMCHECK limits: " + ", ".join(
             f"{v} elements by {k}" for k, v in out["nastran_past"].items()) + ".")
-    if n and len(mesh.trias) / n > TRIA_SHARE:
+    if n and len(mesh.trias) / n > TRIA_SHARE and not aims:
         out["notes"].append(f"{100 * len(mesh.trias) / n:.1f}% of elements are triangles (target under "
                             f"{100 * TRIA_SHARE:.0f}%).")
     if bad and not VALID_TWINS:
@@ -2732,6 +2827,17 @@ def measure(mesh: ShellMesh) -> dict:
                                        ("with no area", out["zero_area"])) if v]
         out["notes"].insert(0, f"{bad} elements are not valid ({'; '.join(why)}): the mesh is not valid.")
     return out
+
+
+def guard_figures(mesh: ShellMesh) -> dict:
+    """CORNER_GUARD on the mesh's quads, in measure's own form ({figure: {"worst", "median", "past"}}; {} with no
+    quad): what the extra quality passes steer by. Never part of the record or of anything told."""
+    key, op, limit = CORNER_GUARD
+    if not len(mesh.quads):
+        return {}
+    v = quad_measures(mesh.xyz, mesh.quads)[key]
+    worst = "min" if op == ">=" else "max"
+    return {key: {**_stat(v, worst), "past": int((v < limit).sum() if op == ">=" else (v > limit).sum())}}
 
 
 #: SHMESH-81: the validity counts elements written twice and elements with no area (as the deck reader does)
@@ -2846,7 +2952,7 @@ def per_face(mesh: ShellMesh, low_mm: float | None = None, high_mm: float | None
              aims: tuple = ()) -> dict[str, dict[str, int]]:
     """SHMESH-51o12: per mid-face, its triangles and its elements past each limit (LIMITS) - only the faces with any,
     so a run's record says where its triangles and past elements sit."""
-    q = quad_measures(mesh.xyz, mesh.quads) if len(mesh.quads) else {}
+    q = quad_measures(mesh.xyz, mesh.quads, extra=True) if len(mesh.quads) else {}
     t = tria_measures(mesh.xyz, mesh.trias) if len(mesh.trias) else {}
     nq = len(mesh.quads)
     mids = np.asarray([str(m) for m in mesh.mid], dtype=object)
@@ -2887,11 +2993,6 @@ def per_face(mesh: ShellMesh, low_mm: float | None = None, high_mm: float | None
     return {k: out[k] for k in sorted(out)}
 
 
-def element_angle_deg(radius: float, size: float) -> float:
-    """The angle one element of `size` turns through on a curve of `radius` (degrees): the curvature check."""
-    return math.degrees(size / radius) if radius > 0 else 0.0
-
-
 __all__ = ["AIM_BAND", "AIM_OUTER", "IN_FORCE", "InForce", "LIMITS", "NASTRAN_LIMITS", "TRIA_SHARE", "aim_score",
            "measure", "nastran_past", "quad_measures", "absorb_caps", "flip_past_trias", "split_aimed_quads",
-           "split_past_quads", "tria_measures"]
+           "split_past_quads", "tria_measures", "clean_cut"]

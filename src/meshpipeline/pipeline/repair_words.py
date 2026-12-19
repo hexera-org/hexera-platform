@@ -139,8 +139,8 @@ def clean_with_details(state: Mapping, report: Mapping) -> str:
     details = _small_details(report)
     if not total or sum(details.values()) != total:
         return ""
-    return (f"The repair check found nothing to fix; the part has {_details_words(details)}, "
-            f"which may need small cells there - {_ORIGINAL}")
+    # one short fact for the run box's "Choosing the engine" (owner, 6 Dec): what was found, and that it is meshed as is
+    return f"The repair check found nothing to fix; {_details_words(details)}, meshed as they are"
 
 
 def _judgement_count(report: Mapping) -> int:
@@ -242,9 +242,14 @@ def repair_check_words(state: Mapping, out: Mapping) -> str | None:
     if outcome == "format":
         kind = suffix.lstrip(".").upper() or "These"
         return _with_review(f"{kind} files are not repaired yet; {_ORIGINAL}")
-    if outcome in ("off", "not_autonomous"):
-        return _with_review(f"Found {_defects(found)}; repair is off here, so {_ORIGINAL}"
-                            if found else f"Repair is off here; {_ORIGINAL}")
+    if outcome == "off":
+        # NODE-5: said only where a person switched repair off for this deployment (the deploy states the flag)
+        return _with_review(f"Found {_defects(found)}; CAD repair is off here, so {_ORIGINAL}"
+                            if found else f"CAD repair is off here; {_ORIGINAL}")
+    if outcome == "not_autonomous":
+        # repair is ON here, but waits for an engineer to approve each fix: never "off"
+        return _with_review(f"Found {_defects(found)}; repair awaits an engineer, so {_ORIGINAL}"
+                            if found else f"Repair awaits an engineer's approval; {_ORIGINAL}")
     if outcome == "triage":
         if route == "manual_cleanup":
             n = review or _judgement_count(report) or found

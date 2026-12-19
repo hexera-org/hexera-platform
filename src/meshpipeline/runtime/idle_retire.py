@@ -36,7 +36,7 @@ THE ORDER IS THE SAFETY PROPERTY - a clean drain first:
   3. stop taking work (cancel the consumer on the sizing queue) and confirm the consumer stopped;
   4. wait a moment, then check again that this worker holds nothing - a job that arrived between
      the idle check and the cancel is kept and run here, and the retire is called off - and that
-     the geometry-check worker on the same VM is running nothing either;
+     the geometry-check, chat and study workers on the same VM are running nothing either;
   5. read the group again under the lock, and only then remove or recycle this VM.
 Any failure after step 3 resumes taking work. A VM whose removal was accepted but which is still
 running ten minutes later also resumes, so a worker can never sit alive and deaf.
@@ -180,7 +180,9 @@ class WorkerTap(Protocol):
     def taking(self) -> bool: ...        # is it consuming that queue right now?
     def stop_taking(self) -> None: ...
     def resume_taking(self) -> None: ...
-    def neighbour_holding(self) -> int | None: ...  # checks the geometry worker on this VM is running
+    def neighbour_holding(self) -> int | None: ...  # tasks the geometry, chat + study workers on this VM hold
+    def neighbour_stop_taking(self) -> None: ...    # the geometry, chat + study workers on this VM take no new task
+    def neighbour_resume_taking(self) -> None: ...
 
 
 class Group(Protocol):
@@ -462,8 +464,14 @@ class IdleRetirer:
             return Action.STAY
         stopped = acted = False
         try:
+            # BOTH WORKERS STOP TAKING WORK FIRST, then both are asked what they hold, then the VM goes. The
+            # geometry worker beside this one used to go on taking checks for the ~50 s the VM took to die:
+            # dev-areen 2026-12-01 05:51, a tail plane's naming taken at 05:51:27 on a VM whose deletion began at
+            # 05:51:08 - lost with it, reported failed five minutes later (BEAT_STALE_S). Stopped before it is
+            # asked, a check it took a moment earlier is in its answer, and the VM stays for it.
             self._tap.stop_taking()
             stopped = True
+            self._tap.neighbour_stop_taking()
             deadline = self._clock() + DRAIN_CONFIRM_SECONDS
             while self._tap.taking() and self._clock() < deadline:
                 self._sleep(0.5)
@@ -484,13 +492,13 @@ class IdleRetirer:
                 logger.info("idle self-retire: a job arrived while draining - keeping it, staying")
                 self._idle_since = self._clock()
                 return Action.STAY
-            # The geometry worker beside this one goes down with the VM, and a check it has
-            # already taken would be lost with it. Nobody answering is not a reason to stay: a VM
-            # with no geometry worker, or one too broken to answer, has nothing it could finish.
+            # The geometry, chat and study workers beside this one go down with the VM, and a check, a chat turn or a
+            # study build they have already taken would be lost with it. Nobody answering is not a
+            # reason to stay: a VM with neither, or both too broken to answer, has nothing to finish.
             checks = self._tap.neighbour_holding()
             if checks:
-                logger.info("idle self-retire: the geometry worker on this VM is running %d "
-                            "check(s) - staying", checks)
+                logger.info("idle self-retire: the geometry, chat and study workers on this VM hold %d "
+                            "task(s) - staying", checks)
                 self._backoff(GROUP_RECHECK_SECONDS)
                 return Action.STAY
             group = self._group.state()          # fresh, under the lock
@@ -522,6 +530,7 @@ class IdleRetirer:
         finally:
             if stopped and not acted:
                 self._tap.resume_taking()
+                self._tap.neighbour_resume_taking()
             if not acted:
                 self._lock.release()
 

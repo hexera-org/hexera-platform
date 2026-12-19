@@ -203,6 +203,15 @@ MAX_HOPS = 4
 #: and a 961 GiB machine (job bf863215, 26 Oct). Faces with no measured deflection (a triangle file)
 #: keep the floor alone. The band is THIS PAIR's, so a thin wall anywhere else is read as before.
 COINCIDENT_BAND = 1.0
+#: A FACE'S OWN TESSELLATION FOLDED ON ITSELF: a ray that leaves the material through the SAME face it started from,
+#: closer than that face's own tessellation error (its triangulation's measured deflection, times this), is the
+#: triangles folding over where the mesher could not follow the CAD surface - not a wall - and it goes on through,
+#: as the floor does. A clean 77 mm drill-like part (abc_00018066_015, 6 Dec) has two ruled C0 B-spline flutes
+#: OpenCASCADE tessellates 1.8 mm off their CAD (every other face 0.005 mm; 1.6% of their triangles flipped): their
+#: rays met their own folded triangles 0.0008 mm away, a "thin spot" that asked for 0.0004 mm elements and a plan
+#: of 622M elements. A face that is tessellated well has a deflection of about the chord asked (a 3000th of the
+#: part), so only readings under that are passed through there.
+SELF_BAND = 1.0
 #: A ray that ends on a face meeting its own at an ACUTE CONVEX EDGE (the material between them
 #: narrower than TAPER_DEG) is reading a TAPER: the wedge's thickness runs to nothing at that edge
 #: however fine the mesh, so it is a sharp edge, not a wall. A flat strip beside a round read 0.08
@@ -224,9 +233,40 @@ AGREE_RATIO = 1.25
 #: and the rest of the face keeps the wall its other readings agree on.
 VARY_SHARE = 0.5
 THIN_LINK = 2.0
+#: PLAN-fea-37, A THIN SPOT IS LOCAL: a group of thin readings is cut into pieces no wider than this many sample
+#: spacings from their centre (halves along the group's own longest direction, so a copy of the face turned any
+#: way is cut the same), each with its own thinnest reading and a ball of THIN_PAD spacings past its last reading.
+#: One ball round a whole group was a 357 mm ball round a blade's 700 mm trailing edge: its 1.1 mm reading set
+#: 0.56 mm elements over most of the blade (14M elements where 1-2M do)
+THIN_PIECE = 0.5
+THIN_PIECE_RULE = "PLAN-fea-37"
+THIN_PAD = 0.5
 #: at most this many thin spots on one face, and on the whole part (the thinnest kept)
-MAX_THIN_SPOTS = 24
+MAX_THIN_SPOTS = 96
 MAX_THIN_SPOTS_PART = 400
+#: PLAN-fea-42, A WALL THAT THINS TOWARDS AN EDGE IS SIZED IN BANDS ALONG THAT EDGE (10 Dec). A blade's 125 mm
+#: trailing edge: 286 thin readings on one side, the wall growing from 0.57 mm at the edge to 1.2 mm 3.8 mm in. As
+#: thin spots only the MAX_THIN_SPOTS thinnest were kept, so 129 readings 0.97-1.2 mm thick stayed at the face's
+#: 0.6 mm elements (1.6 through, 2 needed) and the kept ones made a scalloped row of balls. The thin readings that lie
+#: along one edge of the face - at least TAPER_MIN_READINGS of them nearest that edge, starting within TAPER_START
+#: sample spacings of it and running TAPER_LONG times farther along it than away from it, with no break of TAPER_GAP
+#: spacings along the edge nor of THIN_LINK spacings going in from it - are one TAPER (a run over
+#: less than TAPER_EDGE_SHARE of the edge is held to its own stretch of it, inside a ball round that stretch):
+#: bands by the distance from the edge, each with the thinnest wall read at its
+#: distance or farther (so no reading in a band is thinner than the band's wall), a new band where that wall has grown
+#: by TAPER_BAND_RATIO, at most TAPER_MAX_BANDS (the nearest two in wall joined). Every reading of the run is in a
+#: band: none is dropped. Thin readings that follow no edge stay thin spots (a counterbore near a bore).
+TAPER_RULE = "PLAN-fea-42"
+TAPER_MIN_READINGS = 8
+TAPER_START = 1.5
+TAPER_EDGE_SHARE = 0.5
+TAPER_LONG = 3.0
+TAPER_GAP = 4.0
+TAPER_BAND_RATIO = 1.25
+TAPER_MAX_BANDS = 6
+#: PLAN-fea-37: every face's rays are drawn from a stream of its own, seeded by the face's triangle count and
+#: area - two copies of one body read the same walls (three like blades were planned 30% apart in elements)
+SAME_FACE_SAME_RAYS = True
 
 
 def _numpy_hits(s: Surface, origins: np.ndarray, dirs: np.ndarray, reach: float) -> tuple[np.ndarray, np.ndarray]:
@@ -322,6 +362,7 @@ def _walk(s: Surface, rays: _Rays, origins: np.ndarray, dirs: np.ndarray, labels
     floor0 = FLOOR_FRACTION * s.diag
     no_tol = np.zeros(len(s.names))
     tol = s.tol_mm if s.tol_mm is not None else no_tol
+    defl = np.asarray(s.defl_mm, dtype=float) if s.defl_mm is not None else None
     travelled = np.zeros(n)
     out = np.full(n, np.nan)
     if exit_label is not None:
@@ -345,6 +386,9 @@ def _walk(s: Surface, rays: _Rays, origins: np.ndarray, dirs: np.ndarray, labels
         if band is not None and len(band[0]):
             at = np.clip(np.searchsorted(band[0], key), 0, len(band[0]) - 1)
             floor = np.where(band[0][at] == key, np.maximum(floor, band[1][at]), floor)
+        if defl is not None:
+            # SELF_BAND: a ray that leaves through its OWN face closer than that face's tessellation error
+            floor = np.where(hit == labels[live], np.maximum(floor, SELF_BAND * defl[hit]), floor)
         through = foreign | (total < floor)
         cos = np.einsum("ij,ij->i", dirs[live], s.normals[cell])
         taper = np.isin(key, wedges)
@@ -369,11 +413,12 @@ def agreed_wall(readings) -> int | None:
     return int(np.argmax(backed)) if backed.any() else None
 
 
-def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0) -> dict:
+def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0, pairs: EdgePairs | None = None) -> dict:
     """The wall under every face: points spread over each face by area (a fixed seed, so a part
     reads the same twice), each with a ray along the inward normal until it leaves the material
     (wall_reach). A face's wall is the thinnest reading AGREEING_RAYS of its rays agree on.
-    {"per_label": {label: (wall, median, point of the wall)}, "min": (value, label, point), "rays"}"""
+    {"per_label": {label: (wall, median, point of the wall)}, "min": (value, label, point), "rays"}.
+    `pairs`: the surface's edge pairs when the caller has them (PLAN-fea-42 reads a face's edges from them)."""
     rng = np.random.default_rng(seed)
     total = float(s.areas.sum()) or 1.0
     eps = 1e-6 * s.diag
@@ -384,6 +429,8 @@ def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0) -> 
             continue
         area = float(s.areas[idx].sum())
         n = max(MIN_FACE_RAYS, int(round(rays * area / total)))
+        if SAME_FACE_SAME_RAYS:
+            rng = np.random.default_rng([int(seed), int(len(idx)), int(round(area / max(total, 1e-300) * 1e6))])
         pick = idx[rng.choice(len(idx), size=n, p=s.areas[idx] / area)]
         r1, r2 = rng.random(n), rng.random(n)
         root = np.sqrt(r1)
@@ -415,24 +462,309 @@ def wall_thickness(s: Surface, *, rays: int = THICKNESS_RAYS, seed: int = 0) -> 
             best = (float(dist[j]), int(lab), P[j])
         if dist[j] < VARY_SHARE * median:
             area = float(s.areas[s.label == lab].sum())
-            found = thin_spots(P[k], dist[k], median, spacing=math.sqrt(area / max(len(k), 1)))
+            if pairs is None:
+                pairs = edge_pairs(s)
+            found = thin_spots(P[k], dist[k], median, spacing=math.sqrt(area / max(len(k), 1)),
+                               edges=face_edges(s, pairs, int(lab)))
             if found is not None:
                 spots[int(lab)] = found
-    return {"per_label": per, "min": best, "rays": int(len(O)), "thin": spots, "lying": sorted(set(lying))}
+    # FACES THE TAPER RULE LEFT UNREAD (live run 2, 15 Dec: every blade face of a propeller meets the other at its sharp
+    # edge, so none read a wall and "Thinnest wall" said the hub's 3.17 mm beside blade tips 0.12-0.27 mm thick): their
+    # rays read again with tapers allowed, each face's MEDIAN reading - the wedge right at the sharp edge does not set
+    # it. For what the part shows (`tapered`); the per-face walls the plans size from are unchanged.
+    unread = [int(lab) for lab in np.unique(L) if int(lab) not in per]
+    tapered = taper_walls(s, O, D, L, unread, eps=eps) if unread else {}
+    return {"per_label": per, "min": best, "rays": int(len(O)), "thin": spots, "lying": sorted(set(lying)),
+            "tapered": tapered}
 
 
-def thin_spots(points: np.ndarray, readings: np.ndarray, median: float, *, spacing: float) -> dict | None:
+def taper_walls(s: Surface, origins: np.ndarray, dirs: np.ndarray, labels: np.ndarray, faces: list[int], *,
+                eps: float) -> dict[int, tuple[float, np.ndarray]]:
+    """The faces' walls read with the taper rule off: {label: (median reading, the point nearest it)} for each face
+    with at least AGREEING_RAYS readings."""
+    sel = np.isin(labels, np.asarray(faces, dtype=labels.dtype))
+    if not sel.any():
+        return {}
+    O, D, L = origins[sel], dirs[sel], labels[sel]
+    out, _ = _walk(s, _Rays(s, 0.0), O, D, L, eps=eps, wedges=np.zeros(0, dtype=np.int64), m=len(s.names))
+    got: dict[int, tuple[float, np.ndarray]] = {}
+    for lab in faces:
+        k = np.flatnonzero((L == lab) & np.isfinite(out))
+        if len(k) < AGREEING_RAYS:
+            continue
+        med = float(np.median(out[k]))
+        j = k[int(np.argmin(np.abs(out[k] - med)))]
+        got[int(lab)] = (med, O[j] - D[j] * eps)
+    return got
+
+
+def face_edges(s: Surface, pairs: EdgePairs, lab: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The edges face `lab` shares with its neighbours, as segments: (their one ends, their other ends, the
+    neighbour's label of each)."""
+    la, lb = s.label[pairs.tri_a], s.label[pairs.tri_b]
+    on = (la == lab) ^ (lb == lab)
+    other = np.where(la[on] == lab, lb[on], la[on])
+    return s.xyz[pairs.verts[on, 0]], s.xyz[pairs.verts[on, 1]], other.astype(np.int64)
+
+
+def _to_segments(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Each point's nearest of the segments a-b: (the distance, the nearest point on it, the segment's index)."""
+    ab = b - a
+    ll = np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-300)
+    dist, foot, seg = np.empty(len(p)), np.empty((len(p), 3)), np.empty(len(p), dtype=np.int64)
+    step = max(1, 2_000_000 // max(len(a), 1))
+    for i in range(0, len(p), step):
+        q = p[i:i + step]
+        u = np.clip(np.einsum("ijk,jk->ij", q[:, None, :] - a[None], ab) / ll[None], 0.0, 1.0)
+        f = a[None] + u[:, :, None] * ab[None]
+        d = np.linalg.norm(q[:, None, :] - f, axis=2)
+        k = np.argmin(d, axis=1)
+        rows = np.arange(len(q))
+        dist[i:i + step], foot[i:i + step], seg[i:i + step] = d[rows, k], f[rows, k], k
+    return dist, foot, seg
+
+
+def _span(p: np.ndarray) -> float:
+    """How far apart the farthest of the points are (from the one farthest from their middle: only distances decide,
+    so a part turned any way reads the same)."""
+    if len(p) < 2:
+        return 0.0
+    far = p[int(np.argmax(np.linalg.norm(p - p.mean(axis=0), axis=1)))]
+    return float(np.linalg.norm(p - far, axis=1).max())
+
+
+def _along(feet: np.ndarray, a: np.ndarray, b: np.ndarray, link: float) -> float:
+    """How much of the edge a-b (its segments) lies beside the points `feet` on it: the length of the edge's pieces
+    (each no longer than `link`) whose middle is within `link` of a foot. Measured ALONG the edge, so a run round a
+    whole rim reads the rim's length, not its diameter."""
+    if not len(feet) or not len(a):
+        return 0.0
+    from scipy.spatial import cKDTree
+
+    ll = np.linalg.norm(b - a, axis=1)
+    n = np.maximum(1, np.ceil(ll / max(link, 1e-300))).astype(np.int64)
+    seg = np.repeat(np.arange(len(a)), n)
+    k = np.arange(int(n.sum())) - np.repeat(np.cumsum(n) - n, n)
+    mid = a[seg] + ((k + 0.5) / n[seg])[:, None] * (b - a)[seg]
+    d, _ = cKDTree(feet).query(mid)
+    return float((ll[seg] / n[seg])[d <= link].sum())
+
+
+def _stretches(p: np.ndarray, link: float) -> list[np.ndarray]:
+    """The points in groups no more than `link` apart from one to the next (which points, group by group, in the
+    order of each group's first point)."""
+    if len(p) < 2:
+        return [np.arange(len(p))]
+    from scipy.spatial import cKDTree
+
+    near = cKDTree(p).query_pairs(link, output_type="ndarray")
+    comp = components(len(p), near[:, 0], near[:, 1])
+    return [np.flatnonzero(comp == c) for c in range(int(comp.max()) + 1)]
+
+
+def taper_bands(d: np.ndarray, t: np.ndarray, spacing: float) -> list[dict]:
+    """PLAN-fea-42: a taper's bands from its readings (distance from the edge `d`, wall `t`), nearest the edge first:
+    [{"reach": how far from the edge the band holds, "thickness": the thinnest wall read at the band's distance or
+    farther}]. The walls only grow outward, the last band reaches THIN_PAD spacings past the last reading."""
+    order = np.argsort(d, kind="stable")
+    d, t = np.asarray(d, float)[order], np.asarray(t, float)[order]
+    farther = np.minimum.accumulate(t[::-1])[::-1]
+    bands: list[list[float]] = []
+    wall = float(farther[0])
+    for i in range(1, len(d)):
+        if farther[i] >= TAPER_BAND_RATIO * wall:
+            bands.append([float(d[i]), wall])
+            wall = float(farther[i])
+    bands.append([float(d[-1]) + THIN_PAD * spacing, wall])
+    while len(bands) > TAPER_MAX_BANDS:
+        k = int(np.argmin([bands[i + 1][1] / bands[i][1] for i in range(len(bands) - 1)]))
+        bands[k][0] = bands[k + 1][0]           # the thinner wall, held out to the farther reach
+        del bands[k + 1]
+    return [{"reach": r, "thickness": w} for r, w in bands]
+
+
+#: THE WALL MUST THIN TOWARDS WHAT THE BANDS RUN ALONG: FIT_PCT % of a run's readings stand in a band whose wall is
+#: within this many times of their own - TAPER_FIT for a taper along an edge (a strip that only CROSSES an edge is no
+#: taper along it: a bore 0.5 mm under a plate's face put that face at 0.25 mm elements 5 mm in from both its end
+#: edges, where the wall was up to 10 mm, 10 Dec), RUN_FIT for a run with no edge, whose balls reach where its
+#: readings do not. Or the wall grows steadily with the distance (their rank correlation at least FIT_FOLLOWS): a
+#: wall that thins steeply fits however few bands it is cut into. One that does neither is left to the next reading
+#: of it: a taper as a run, a run as spots
+TAPER_FIT, RUN_FIT, FIT_PCT, FIT_FOLLOWS = 3.0, 1.6, 75.0, 0.5
+
+
+def bands_fit(d: np.ndarray, t: np.ndarray, bands: list[dict], limit: float) -> bool:
+    """Whether the bands tell the walls: each reading (distance `d`, wall `t`) against the wall its band holds, or
+    the wall against the distance."""
+    d, t = np.asarray(d, float), np.asarray(t, float)
+    held = np.array([b["thickness"] for b in bands])[
+        np.minimum(np.searchsorted([b["reach"] for b in bands], d), len(bands) - 1)]
+    if float(np.percentile(t / np.maximum(held, 1e-300), FIT_PCT)) <= limit:
+        return True
+    if np.ptp(d) <= 0.0 or np.ptp(t) <= 0.0:
+        return False
+    from scipy.stats import spearmanr
+    follows = float(spearmanr(d, t)[0])
+    return bool(np.isfinite(follows) and follows >= FIT_FOLLOWS)
+
+
+def taper_runs(pts: np.ndarray, vals: np.ndarray, edges: tuple[np.ndarray, np.ndarray, np.ndarray] | None,
+               spacing: float) -> tuple[list[dict], np.ndarray]:
+    """PLAN-fea-42: the thin readings (`pts`, walls `vals`) that run along an edge of their face, as tapers:
+    ([{"other": the label of the face across the edge, "length": the run's length along it, "readings": how many,
+    "bands": taper_bands}], which readings they hold)."""
+    used = np.zeros(len(pts), dtype=bool)
+    if edges is None or not len(edges[0]) or len(pts) < TAPER_MIN_READINGS:
+        return [], used
+    a, b, other = edges
+    dist, foot, seg = _to_segments(pts, a, b)
+    near = other[seg]
+    runs: list[list] = []               # [the neighbour, its readings, their distances from the edge, their feet on it]
+    for o in np.unique(near):
+        of_edge = np.flatnonzero(near == o)
+        # ONE RUN IS UNBROKEN: along the edge (its readings' places on the edge no more than TAPER_GAP spacings
+        # apart - two thin ends of one edge are two runs, the sound middle between them keeps its size) and away
+        # from it (from the edge inward as far as the readings go on without a break of THIN_LINK spacings - a thin
+        # spot farther into the face is no part of the run, or one band would reach out to it)
+        for part in _stretches(foot[of_edge], TAPER_GAP * spacing):
+            m = of_edge[part]
+            m = m[np.argsort(dist[m], kind="stable")]
+            if len(m) < TAPER_MIN_READINGS or float(dist[m[0]]) > TAPER_START * spacing:
+                continue
+            gap = np.flatnonzero(np.diff(dist[m]) > THIN_LINK * spacing)
+            if len(gap):
+                m = m[:int(gap[0]) + 1]
+            sel = other == o
+            if len(m) < TAPER_MIN_READINGS or \
+                    _along(foot[m], a[sel], b[sel], THIN_LINK * spacing) < TAPER_LONG * float(dist[m].max()):
+                continue                # as wide as it is long: a thin spot beside the edge, not a run along it
+            runs.append([int(o), m, dist[m], foot[m]])
+            used[m] = True
+    # THE RUN'S ENDS: a thin reading beside a run but nearer another edge of the face (the face's corner, where the
+    # run's edge meets the next one) is part of that run - no farther from the run's edge than its farthest reading
+    # and a sample spacing, its place on that edge within THIN_LINK spacings of the run's own. Left out, each end of
+    # a taper kept a ball of its own
+    for run in runs:
+        left = np.flatnonzero(~used)
+        if not len(left):
+            break
+        sel = other == run[0]
+        d2, f2, _ = _to_segments(pts[left], a[sel], b[sel])
+        beside = d2 <= float(run[2].max()) + spacing
+        left, d2, f2 = left[beside], d2[beside], f2[beside]
+        while len(left):                # (one joins, and the next is then beside it: until none joins)
+            gap = np.linalg.norm(f2[:, None, :] - run[3][None], axis=2).min(axis=1)
+            join = gap <= THIN_LINK * spacing
+            if not join.any():
+                break
+            run[1], run[2], run[3] = np.r_[run[1], left[join]], np.r_[run[2], d2[join]], np.vstack([run[3], f2[join]])
+            used[left[join]] = True
+            left, d2, f2 = left[~join], d2[~join], f2[~join]
+    out: list[dict] = []
+    for o, m, d, f in runs:
+        whole = float(np.linalg.norm(b[other == o] - a[other == o], axis=1).sum())
+        along = min(_along(f, a[other == o], b[other == o], THIN_LINK * spacing), whole)
+        bands = taper_bands(d, vals[m], spacing)
+        if not bands_fit(d, vals[m], bands, TAPER_FIT):
+            used[m] = False             # the wall does not thin towards this edge: no taper along it
+            continue
+        one = {"other": o, "length": along, "readings": int(len(m)), "bands": bands}
+        if along < TAPER_EDGE_SHARE * whole:
+            # a STRETCH of the edge only: the bands hold inside a ball round the stretch (its middle, out to its
+            # farthest reading's place on the edge and a sample spacing more), never along the rest of the edge
+            mid = 0.5 * (f.min(axis=0) + f.max(axis=0))
+            one["within"] = (mid, float(np.linalg.norm(f - mid, axis=1).max()) + spacing)
+        out.append(one)
+    return out, used
+
+
+#: PLAN-fea-43 (10 Dec): A THIN RUN WITH NO EDGE ALONG IT (a strip left between two holes, a blade's rounded end
+#: with no edge on it, a groove's floor) is sized in BANDS ROUND ITS THINNEST PART, the same way a taper is sized in
+#: bands along its edge: the readings within one band (TAPER_BAND_RATIO) of the run's thinnest are its core, every
+#: other reading is as far from the core as it stands, and the bands are taper_bands on that distance - so the sizes
+#: follow the lines of equal wall whatever the shape, never a ball per piece with a size of its own (a strip between
+#: two holes came as 27 balls, 10 Dec). Each band is held inside balls round the core's points, RUN_PITCH of them to
+#: a radius, so their edge reads as one line; a run of more than MAX_RUN_BALLS spaces them wider, never drops one
+RUN_RULE = "PLAN-fea-43"
+RUN_PITCH = 3.0
+MAX_RUN_BALLS = 120
+
+
+def _spread(p: np.ndarray, pitch: float) -> np.ndarray:
+    """The points thinned out until none is within `pitch` of another (every point dropped is within `pitch` of one
+    kept); in the order given."""
+    keep: list[int] = []
+    left = np.ones(len(p), dtype=bool)
+    for i in range(len(p)):
+        if left[i]:
+            keep.append(i)
+            left &= np.linalg.norm(p - p[i], axis=1) > pitch
+    return p[keep]
+
+
+def thin_run(p: np.ndarray, v: np.ndarray, spacing: float,
+             face: tuple[np.ndarray, np.ndarray] | None = None) -> dict | None:
+    """PLAN-fea-43: one group of thin readings (`p`, walls `v`) as bands round its thinnest part: {"readings": how
+    many, "bands": [{"thickness": the thinnest wall read in the band or farther out, "reach": how far from the core
+    the band holds, "radius": its balls' radius, "at": their centres}]}, thinnest first. None for a group of fewer
+    than TAPER_MIN_READINGS readings (a spot), or one whose bands do not tell the walls (bands_fit) - read on every
+    reading of the `face` (points, walls) the bands reach, thin or not, when it is given: the balls hold them all."""
+    if len(p) < TAPER_MIN_READINGS:
+        return None
+    from scipy.spatial import cKDTree
+
+    core = p[v <= TAPER_BAND_RATIO * float(v.min())]
+    core = core[np.lexsort(core.T[::-1])]       # (an order of their own: the same balls however the readings came)
+    d, _ = cKDTree(core).query(p)
+    bands = taper_bands(d, v, spacing)
+    # THE WALL MUST THIN TOWARDS THAT PART: each reading against the wall its band holds. Where the distance from
+    # the thinnest part does not tell the wall (a long strip thin by different amounts along it), a band would hold
+    # the thinnest wall far along the strip - these stay local spots, each at its own wall
+    fd, fv = d, v
+    if face is not None and len(face[0]):
+        every, _ = cKDTree(core).query(face[0])
+        inside = every <= float(bands[-1]["reach"])
+        if int(inside.sum()) >= len(p):
+            fd, fv = every[inside], np.asarray(face[1], float)[inside]
+    if not bands_fit(fd, fv, bands, RUN_FIT):
+        return None
+    widen = 1.0
+    for _ in range(40):
+        out: list[dict] = []
+        balls = 0
+        for b in bands:
+            reach = max(float(b["reach"]), spacing)
+            pitch = widen * reach / RUN_PITCH
+            # (the core's own points while they stand closer than the pitch asked; else spread out, and each ball
+            # the pitch wider so every point within the band's reach of the core is still inside one)
+            at = core if pitch <= spacing else _spread(core, pitch)
+            out.append({"thickness": float(b["thickness"]), "reach": reach,
+                        "radius": reach + (0.0 if pitch <= spacing else pitch), "at": at})
+            balls += len(at)
+        if balls <= MAX_RUN_BALLS:
+            break
+        widen *= 1.5
+    return {"readings": int(len(p)), "bands": out}
+
+
+def thin_spots(points: np.ndarray, readings: np.ndarray, median: float, *, spacing: float,
+               edges: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None) -> dict | None:
     """A face thin only in places: {"wall": the wall the rest of the face agrees on, "spots": [{"at",
-    "radius", "thickness"}]} - the readings under VARY_SHARE of the median grouped into spots, each
-    with the centre and the radius that covers its readings (plus one sample spacing, the most the
-    thin region can run past the last reading that saw it), and the thinnest reading in it. None
-    when the rest of the face reads no agreed wall (then the whole face keeps its thinnest)."""
+    "radius", "thickness"}], "tapers": taper_runs, "runs": [thin_run], "dropped": the thinnest spot past
+    MAX_THIN_SPOTS or None} - the
+    readings under VARY_SHARE of the median that run along an edge of the face (`edges`: face_edges) are tapers
+    (PLAN-fea-42); the others are grouped, a group of TAPER_MIN_READINGS or more a run sized in bands round its
+    thinnest part (PLAN-fea-43), a smaller one into spots, each with the centre and the radius that covers its readings
+    (plus one sample spacing, the most the thin region can run past the last reading that saw it), and the thinnest
+    reading in it. None when the rest of the face reads no agreed wall (then the whole face keeps its thinnest)."""
     thin = readings < VARY_SHARE * median
     rest = np.sort(readings[~thin])
     at = agreed_wall(rest)
     if at is None or not thin.any():
         return None
     pts, vals = points[thin], readings[thin]
+    tapers, in_taper = taper_runs(pts, vals, edges, spacing)
+    pts, vals = pts[~in_taper], vals[~in_taper]
     # single-link groups: readings within THIN_LINK sample spacings of each other
     parent = list(range(len(pts)))
 
@@ -453,13 +785,86 @@ def thin_spots(points: np.ndarray, readings: np.ndarray, median: float, *, spaci
     for i in range(len(pts)):
         groups.setdefault(root(i), []).append(i)
     out = []
+    runs = []
     for members in groups.values():
-        p, v = pts[members], vals[members]
-        centre = p.mean(axis=0)
-        radius = float(np.max(np.linalg.norm(p - centre, axis=1))) + spacing
-        out.append({"at": centre, "radius": radius, "thickness": float(v.min())})
+        run = thin_run(pts[members], vals[members], spacing, face=(points, readings))
+        if run is not None:
+            runs.append(run)            # PLAN-fea-43: bands round its thinnest part, no ball per piece
+            continue
+        for piece in _pieces(pts[members], THIN_PIECE * spacing):
+            p, v = pts[members][piece], vals[members][piece]
+            centre = p.mean(axis=0)
+            radius = float(np.max(np.linalg.norm(p - centre, axis=1))) + THIN_PAD * spacing
+            out.append({"at": centre, "radius": radius, "thickness": float(v.min())})
     out.sort(key=lambda r: (r["thickness"], tuple(r["at"])))
-    return {"wall": float(rest[at]), "spots": out[:MAX_THIN_SPOTS]}
+    # (a spot past the cap is never left unsaid: the thinnest of them goes with the record, and the plan holds the
+    # face's own wall to it - PLAN-fea-42)
+    dropped = float(out[MAX_THIN_SPOTS]["thickness"]) if len(out) > MAX_THIN_SPOTS else None
+    runs.sort(key=lambda r: (r["bands"][0]["thickness"], tuple(r["bands"][0]["at"][0])))
+    return {"wall": float(rest[at]), "spots": out[:MAX_THIN_SPOTS], "tapers": tapers, "runs": runs,
+            "dropped": dropped}
+
+
+#: PLAN-fea-38: A JUNCTION is where a thin member runs into a much thicker one - a blade into its shank, a web into a
+#: boss, a rib into a block: two faces sharing an edge whose median walls differ by at least this ratio, the edge
+#: smooth or a valley over most of its length (an outside corner is no load path turning). The load turns there, so
+#: the stress peaks there; the plan refines it as it does a fillet
+JUNCTION_RATIO = 2.0
+#: ...an edge counts as an outside corner when more than this share of its length turns convex by SHARP_TURN_DEG
+JUNCTION_CONVEX_SHARE = 0.5
+
+
+def junctions(s: Surface, pairs: EdgePairs, walls: dict[int, tuple[float, float]]) -> list[dict]:
+    """PLAN-fea-38: the junctions of the part - [{"thin": label, "thick": label, "wall": the thin face's wall,
+    "median": its median wall, "thick_median": the thick face's, "length": the shared edge's length}], longest first.
+    `walls`: label -> (wall, median wall) of every face with a wall reading."""
+    la, lb = s.label[pairs.tri_a], s.label[pairs.tri_b]
+    cross = la != lb
+    if not cross.any():
+        return []
+    m = max(len(s.names), 1)
+    lo, hi = np.minimum(la, lb)[cross], np.maximum(la, lb)[cross]
+    key = lo.astype(np.int64) * m + hi
+    seg = np.linalg.norm(s.xyz[pairs.verts[cross, 0]] - s.xyz[pairs.verts[cross, 1]], axis=1)
+    convex = ~pairs.concave[cross] & (pairs.turn_deg[cross] > SHARP_TURN_DEG)
+    out = []
+    for k in np.unique(key):
+        sel = key == k
+        a, b = int(k // m), int(k % m)
+        if a not in walls or b not in walls:
+            continue
+        length = float(seg[sel].sum())
+        if length <= 0 or float(seg[sel][convex[sel]].sum()) > JUNCTION_CONVEX_SHARE * length:
+            continue
+        thin, thick = (a, b) if walls[a][1] <= walls[b][1] else (b, a)
+        if walls[thick][1] < JUNCTION_RATIO * walls[thin][1]:
+            continue
+        out.append({"thin": thin, "thick": thick, "wall": float(walls[thin][0]), "median": float(walls[thin][1]),
+                    "thick_median": float(walls[thick][1]), "length": length})
+    out.sort(key=lambda j: (-j["length"], j["thin"], j["thick"]))
+    return out
+
+
+def _pieces(p: np.ndarray, limit: float) -> list[np.ndarray]:
+    """PLAN-fea-37: the readings `p` cut into pieces whose readings all lie within `limit` of the piece's centre: split
+    round its two farthest readings (the one farthest from the centre, and the one farthest from that), each reading
+    to the nearer, until each piece is within it. Only distances decide, so the cut does not depend on how the part
+    is turned or placed. Indices into `p`."""
+    todo, out = [np.arange(len(p))], []
+    while todo:
+        idx = todo.pop()
+        q = p[idx] - p[idx].mean(axis=0)
+        far = np.linalg.norm(q, axis=1)
+        if len(idx) <= 1 or float(far.max()) <= limit:
+            out.append(idx)
+            continue
+        a = q[int(np.argmax(far))]
+        b = q[int(np.argmax(np.linalg.norm(q - a, axis=1)))]
+        low = np.linalg.norm(q - a, axis=1) <= np.linalg.norm(q - b, axis=1)
+        if low.all() or not low.any():
+            low = np.arange(len(idx)) < len(idx) // 2
+        todo += [idx[~low], idx[low]]
+    return out
 
 
 # ---------------------------------------------------------------------- sharp inside corners ----
@@ -833,6 +1238,89 @@ def is_bore(hole: Arc, arcs: list[Arc]) -> Arc | None:
     return None
 
 
+#: A COLLAR IS A HOLE, NOT A BORE (PLAN-fea-n, collar): a "bore" shorter than COLLAR_LENGTH_RADII of its own radius, in a body
+#: reaching at least COLLAR_BODY_DIAMETERS of its outer cylinder's diameter across its axis, is the turned-up or
+#: turned-down collar of a hole through a wider wall (a flanged hole in a pressed pan) - a stress raiser like any hole
+#: through the sheet, never the part's main wall. A tube, a sleeve or a ring is as wide as its outer cylinder, and a
+#: tube's bore is long against its radius: both stay bores. A pressed pan's three 80 mm flanged holes (8.25 mm collars
+#: of a 1.5 mm sheet, the pan 530 mm across) read as bores and the card said "Holes 4" (s05, 3 Dec).
+COLLAR_LENGTH_RADII = 1.0
+COLLAR_BODY_DIAMETERS = 2.0
+
+
+def is_collar(hole: Arc, outer: Arc, across: float) -> bool:
+    """Whether the bore `hole` (with its outer cylinder `outer`, is_bore) is a hole's collar (see COLLAR_*): `across`
+    is its body's extent across the hole's axis (body_extent)."""
+    if hole.length <= 0 or outer.radius <= 0:
+        return False
+    return (hole.length < COLLAR_LENGTH_RADII * hole.radius
+            and float(across) >= COLLAR_BODY_DIAMETERS * 2.0 * outer.radius)
+
+
+#: A SLOT IS ONE HOLE (PLAN-fea-n, slot): a hole is any closed loop through a wall, whatever its shape. A slot (an obround)
+#: is drawn as two half-cylinder ends joined by flat sides, so each end reads as a NOTCH (a concave arc of 150 to 355
+#: degrees). Two such ends of one radius (within SLOT_RADIUS_SHARE), on parallel axes (SLOT_AXIS_COS) at the same
+#: place along them, each OPEN TOWARD THE OTHER - the middle of each arc's points lies on its far side from the other
+#: end's axis (SLOT_FACING_COS) - are the two ends of one slot: one hole. Two notches bitten into a part's opposite
+#: edges face each other with their arcs (their points lie toward each other), and notches side by side along one edge
+#: open the same way: neither is a slot. An L bracket's three slots read as six notches and its holes as 2, not 5 (s06).
+SLOT_RADIUS_SHARE = 0.01
+SLOT_AXIS_COS = 0.999
+SLOT_FACING_COS = 0.9
+SLOT_END_SPAN_DEG = (150.0, 210.0)
+
+
+def _open_side(arc: Arc) -> np.ndarray | None:
+    """The unit direction from an arc's axis to the middle of its points, square to the axis; None without points."""
+    if arc.points is None or not len(arc.points):
+        return None
+    rel = np.asarray(arc.points, dtype=float) - arc.centre
+    rel = rel - np.outer(rel @ arc.axis, arc.axis)
+    m = rel.mean(axis=0)
+    n = float(np.linalg.norm(m))
+    return m / n if n > 1e-12 else None
+
+
+def slot_pairs(arcs: list[Arc]) -> list[tuple[Arc, Arc]]:
+    """The pairs of concave arcs that are the two ends of one slot (see SLOT_*), nearest pairs first, each arc in at
+    most one pair. Deterministic."""
+    ends = [a for a in arcs if a.kind == "cylinder" and a.concave and a.length > 0
+            and SLOT_END_SPAN_DEG[0] <= a.span_deg <= SLOT_END_SPAN_DEG[1]]
+    sides = {id(a): _open_side(a) for a in ends}
+    cands: list[tuple[float, int, int]] = []
+    for i, a in enumerate(ends):
+        for j in range(i + 1, len(ends)):
+            b = ends[j]
+            if abs(a.radius - b.radius) > SLOT_RADIUS_SHARE * max(a.radius, b.radius):
+                continue
+            if abs(float(a.axis @ b.axis)) < SLOT_AXIS_COS:
+                continue
+            d = b.centre - a.centre
+            along = float(d @ a.axis)
+            if abs(along) > 0.5 * max(a.length, b.length) + SLOT_RADIUS_SHARE * a.radius:
+                continue                    # not at the same place along their axes
+            across = d - along * a.axis
+            gap = float(np.linalg.norm(across))
+            if gap <= SLOT_RADIUS_SHARE * a.radius:
+                continue                    # one axis: a hole drawn in halves (merge_coaxial's)
+            u = across / gap
+            sa, sb = sides[id(a)], sides[id(b)]
+            if sa is None or sb is None:
+                continue
+            # each end's arc lies on its far side from the other end: a's points away from b, b's away from a
+            if float(sa @ -u) < SLOT_FACING_COS or float(sb @ u) < SLOT_FACING_COS:
+                continue
+            cands.append((gap, i, j))
+    used: set[int] = set()
+    out: list[tuple[Arc, Arc]] = []
+    for _gap, i, j in sorted(cands):
+        if i in used or j in used:
+            continue
+        used.update((i, j))
+        out.append((ends[i], ends[j]))
+    return out
+
+
 #: A CHANNEL, NOT A HOLE (PLAN-fea-4): a concave cylinder that runs at least CHANNEL_RUN of its body's whole
 #: length along its own axis, in a body at least CHANNEL_ELONGATION times as long along that axis as it is
 #: across it, is part of the section of a bar, an extrusion or a drilled shaft - every cross-section along the
@@ -1136,15 +1624,8 @@ def nesting_depth(xyz: np.ndarray, tris: np.ndarray, comp: np.ndarray) -> np.nda
     return depth
 
 
-def bodies_of(tris: np.ndarray, pairs: EdgePairs) -> int:
-    """How many separate pieces the triangles make (joined across shared edges)."""
-    if not len(tris):
-        return 0
-    return int(components(len(tris), pairs.tri_a, pairs.tri_b).max() + 1)
-
-
 __all__ = ["BORE_AXIS_COS", "BORE_AXIS_SHARE", "BORE_LENGTH_WALLS", "BORE_OUTER_SPAN_DEG", "BORE_OVERLAP", "is_bore",
            "FILLET", "HOLE", "HOLE_SPAN_DEG", "MAX_HOT_SPOTS", "NOTCH", "NOTCH_SPAN_DEG", "SHARP_CORNER",
            "SHARP_TURN_DEG", "SMOOTH_TURN_DEG", "THICKNESS_RAYS", "VARY_SHARE", "thin_spots", "Arc", "EdgePairs", "Surface",
-           "agreed_wall", "bodies_of", "components", "wall_reach", "curved_patches", "edge_pairs", "face_samples", "fit_round", "kind_of", "merge_coaxial", "nesting_depth", "patch_samples",
+           "agreed_wall", "components", "wall_reach", "curved_patches", "edge_pairs", "face_samples", "fit_round", "kind_of", "merge_coaxial", "nesting_depth", "patch_samples",
            "sharp_corners", "smooth_regions", "wall_thickness"]

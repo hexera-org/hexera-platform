@@ -1,7 +1,7 @@
 /* Responsibility: Style the mesh viewer - its frame, toolbar, flag pins and modals. */
 /* Boundaries: the chrome around the canvas; what is drawn inside it is vtk.js output, not CSS. */
 
-.viewer{margin:14px 0;border:1px solid var(--border);border-radius:14px;background:var(--viewer-frame);overflow:hidden;box-shadow:0 10px 30px rgba(5,5,5,.28)}
+.viewer{margin:14px 0;border:1px solid var(--border);border-radius:14px;background:var(--viewer-frame);overflow:hidden;box-shadow:0 10px 30px rgba(var(--glass-rgb),.28)}
 .v-bar{display:flex;flex-direction:column;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--text-faint);background:var(--background)}
 .v-bar b{font-weight:650;color:var(--text);font-size:13px;letter-spacing:.2px}
 .v-row{display:flex;align-items:center;gap:8px;width:100%;flex-wrap:wrap}
@@ -42,24 +42,11 @@
 .v-btn:disabled{opacity:.38;cursor:default}
 .v-canvas{position:relative;height:min(68vh,760px);min-height:420px;background:var(--viewer-canvas);overflow:hidden}
 .v-canvas canvas{display:block}
-.v-hint{position:absolute;left:10px;bottom:8px;font-size:11.5px;color:var(--text-muted);background:rgba(5,5,5,.62);padding:4px 10px;border-radius:7px;pointer-events:none;z-index:5}
-.v-count{position:absolute;right:10px;bottom:8px;font-size:11.5px;color:var(--text-muted);background:rgba(5,5,5,.62);padding:4px 10px;border-radius:7px;pointer-events:none;z-index:5}
-.v-brush{display:inline-flex;align-items:center;gap:6px;color:var(--text-faint);font-size:11.5px}
-.v-brush input[type=range]{width:84px;accent-color:var(--stone)}
+.v-hint{position:absolute;left:10px;bottom:8px;font-size:11.5px;color:var(--text-muted);background:rgba(var(--glass-rgb),.62);padding:4px 10px;border-radius:7px;pointer-events:none;z-index:5}
+.v-count{position:absolute;right:10px;bottom:8px;font-size:11.5px;color:var(--text-muted);background:rgba(var(--glass-rgb),.62);padding:4px 10px;border-radius:7px;pointer-events:none;z-index:5}
+
 .v-chip{width:17px;height:17px;border-radius:50%;display:inline-block;flex:none;position:relative;top:2px;color:#fff;font-weight:600;font-size:10px;line-height:17px;text-align:center}
-.v-flags{padding:12px 14px;border-top:1px solid var(--border);font-size:13px;background:var(--viewer-frame);color:var(--text-muted)}
-.v-flags b{color:var(--text)}
-.v-flags .v-fhint{font-size:12px;color:var(--text-faint);margin:2px 0 4px}
-.v-flag{display:flex;gap:11px;align-items:flex-start;padding:9px 12px;margin:7px 0;background:var(--surface-1);border:1px solid var(--border);border-radius:10px;color:var(--text-muted)}
-.v-flag b{color:var(--text)}
-.v-flag .f-body{flex:1;min-width:0}
-.v-flag .f-title{font-weight:600;color:var(--text);font-size:13px}
-.v-flag .f-meta{font-size:11.5px;color:var(--text-faint);margin-top:1px}
-.v-flag .f-note{margin-top:5px;font-size:12.5px;color:var(--text)}
-.v-flag .f-note.empty{color:var(--text-faint);font-style:italic;cursor:pointer}
-.v-flag .f-note.empty:hover{color:var(--text-muted)}
-.v-flag .fx{color:var(--danger);cursor:pointer;font-size:14px;padding:2px 5px;border-radius:6px}
-.v-flag .fx:hover{background:var(--hover)}
+
 .v-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:60}
 .v-modal .box{background:#fff;border-radius:12px;max-width:460px;padding:20px 22px;font-size:13.5px;color:#16171b}
 .v-modal .box h3{margin:0 0 8px;font-size:15px}
@@ -69,34 +56,27 @@
 /* a pin whose surface faces away from the camera is on the FAR side of the mesh */
 .v-pin.back{opacity:.42;transform:translate(-50%,-50%) scale(.78);border-color:rgba(255,255,255,.5)}
 .v-pin.back:hover{opacity:.85}
-/* ONE primary action + an honest note about what it costs */
-.v-act{gap:12px}
-.v-cost{font-size:11.5px;color:var(--text-faint)}
-/* notes are edited in place - no browser prompt() */
-.f-edit{width:100%;margin-top:5px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;
-  background:var(--canvas);color:var(--text);font:inherit;font-size:12.5px;line-height:1.5;resize:vertical}
-.f-edit:focus{outline:none;border-color:var(--focus-edge)}
 
 /* QUALITY HEATMAP - the figures are the controls; the legend and the probe live on the canvas.
    The interface stays grey: the only colour on screen is the data on the mesh. The figure rows,
    the scale and the readout are dressed in theme.css. */
-.v-heatctl{position:absolute;left:10px;top:10px;font-size:11.5px;color:var(--text-muted);background:rgba(5,5,5,.62);padding:4px 10px;border-radius:7px;z-index:5}
+.v-heatctl{position:absolute;left:10px;top:10px;font-size:11.5px;color:var(--text-muted);background:rgba(var(--glass-rgb),.62);padding:4px 10px;border-radius:7px;z-index:5}
 .v-heatctl a{cursor:pointer;color:var(--text);text-decoration:underline dotted var(--border-strong)}
-.v-heatctl a.on{color:#fff;text-decoration:underline solid var(--text-muted)}
+.v-heatctl a.on{color:var(--glass-bright);text-decoration:underline solid var(--text-muted)}
 .v-legend{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);display:flex;align-items:center;gap:9px;
-  font-size:11.5px;color:var(--text-muted);background:rgba(5,5,5,.74);padding:6px 12px;border-radius:9px;z-index:6;white-space:nowrap}
-.v-legend b{color:#fff;font-weight:600}
+  font-size:11.5px;color:var(--text-muted);background:rgba(var(--glass-rgb),.74);padding:6px 12px;border-radius:9px;z-index:6;white-space:nowrap}
+.v-legend b{color:var(--glass-bright);font-weight:600}
 .v-legend .bar{position:relative;width:150px;height:8px;border-radius:4px;flex:none}
 .v-legend .bar i{position:absolute;top:-3px;width:2px;height:14px;background:#fff;border-radius:1px}
 .v-legend .sep{color:var(--border-strong)}
 .v-legend .over{color:var(--danger)}
 .v-legend .ok{color:var(--ok)}
 .v-legend .x{cursor:pointer;color:var(--text-faint);padding:0 2px}
-.v-legend .x:hover{color:#fff}
-.v-probe{position:absolute;right:10px;top:10px;max-width:310px;background:rgba(5,5,5,.88);color:var(--text);
+.v-legend .x:hover{color:var(--glass-bright)}
+.v-probe{position:absolute;right:10px;top:10px;max-width:310px;background:rgba(var(--glass-rgb),.88);color:var(--text);
   font-size:12px;line-height:1.55;padding:10px 12px;border-radius:10px;z-index:7;border:1px solid var(--border)}
 .v-probe .pk{color:var(--text-faint);font-family:var(--mono);font-size:11px;margin-bottom:3px}
-.v-probe b{color:#fff;font-weight:600}
+.v-probe b{color:var(--glass-bright);font-weight:600}
 .v-probe .over{color:var(--danger);font-weight:600}
 .v-probe .ok{color:var(--ok)}
 .v-probe .why{margin-top:6px;color:var(--text-muted)}
@@ -131,11 +111,105 @@
 .gc-axes .ax{stroke:var(--text-muted);stroke-width:1.3;stroke-linecap:round}
 .gc-axes .ax-l{fill:var(--text-muted);font:11px/1 Geist,Arial,sans-serif;text-anchor:middle;dominant-baseline:middle}
 .gc-axes .back{opacity:.38}
-/* the mid-surface's one quiet line once the panel has gone: its wall legend, or that it is still being made */
-.iv-shell-note{position:absolute;left:14px;bottom:14px;z-index:6;padding:5px 10px;border:1px solid var(--border);
-  border-radius:var(--r-md);background:var(--toolbar-bg);color:var(--text-faint);font-size:var(--fs-sm);pointer-events:none}
-.iv-shell-note[hidden]{display:none}
-.iv-shell-note .fea-shell-legend{margin:0}
+/* VIEW-1 / VIEW-2: a view that is simply on or off has a switch on the bar (pressed while on) and one small
+   legend in the corner: what each colour means, a row a button that frames what it names */
+.vt-switch[aria-pressed="true"]{background:var(--overlay-bg);color:var(--text)}
+.gs-legend{position:absolute;left:14px;bottom:14px;z-index:6;display:flex;flex-direction:column;gap:1px;
+  max-width:min(340px,calc(100% - 130px));padding:4px;border:1px solid var(--border);border-radius:var(--r-md);
+  background:var(--toolbar-bg);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  font-size:var(--fs-sm);color:var(--text-muted)}
+.gs-legend[hidden]{display:none}
+.gs-lg-row{display:flex;align-items:center;gap:8px;padding:3px 6px;border:0;border-radius:var(--r-sm);background:none;
+  color:inherit;font:inherit;text-align:left;cursor:pointer}
+.gs-lg-row:hover,.gs-lg-row:focus-visible{background:var(--hover);color:var(--text)}
+.gs-lg-clean{display:flex;align-items:center;gap:8px;margin:0;padding:3px 6px}
+/* a clean part's Health: one calm tick, the stone of the page warmed a little (never a loud green) */
+.gs-ok{flex:none;width:6px;height:10px;margin:0 3px 3px 4px;border:solid var(--text-muted);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.gs-sw{flex:none;display:inline-block;width:14px}
+.gs-sw-line{height:2px;border-radius:1px}
+.gs-sw-fill{height:10px;border-radius:2px}
+.gs-sw-dot{width:7px;height:7px;border-radius:50%;margin:0 3.5px}
+/* VIEW-2: the planned-size ramp, its range, and the one line under the pointer */
+.gs-lg-ramp{display:flex;align-items:center;gap:8px;padding:3px 6px}
+/* the range never wraps ("1.05 mm – 13 mm" on one line): in a narrow pane the label gives way first, then the ramp */
+.gs-lg-ramp>span:first-child{flex:0 100 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gs-ramp{flex:0 1 96px;width:96px;min-width:32px;height:8px;border-radius:2px}   /* width: its whole size when there is room */
+.gs-lg-v{flex:none;white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}
+.gs-lg-note{display:flex;align-items:center;gap:8px;margin:0;padding:1px 6px 3px}
+.gs-sw-mark{background:#ece9e0}
+.gs-tip{position:absolute;z-index:9;pointer-events:none;padding:3px 8px;border:1px solid var(--border);
+  border-radius:var(--r-sm);background:var(--toolbar-bg);color:var(--text);font-size:var(--fs-sm);white-space:nowrap}
+.gs-tip[hidden]{display:none}
+/* NOTE-spec1 "Your model": what each body will be and what the deck carries, on the part's right, editable */
+.ms-card{position:absolute;top:52px;right:14px;z-index:7;width:316px;max-height:calc(100% - 160px);overflow:auto;
+  padding:10px 12px 8px;border:1px solid var(--border);border-radius:var(--r-md);background:var(--toolbar-bg);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:var(--fs-sm);color:var(--text)}
+.ms-card[hidden]{display:none}
+.ms-head{display:flex;align-items:baseline;gap:8px}
+.ms-title{font-size:var(--fs-md);font-weight:600}
+.ms-busy{margin-left:auto;color:var(--text-faint)}
+.ms-sub{margin:2px 0 8px;color:var(--text-faint)}
+.ms-simple{margin:4px 0 2px;padding:4px 8px;border-left:2px solid var(--accent, #b33);color:var(--text)}
+.ms-bodies{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--divider)}
+.ms-body{padding:4px 6px;border-radius:var(--r-sm);border-left:2px solid transparent}
+.ms-body.lit{border-left-color:var(--accent);background:var(--hover)}
+.ms-name{margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)}
+.ms-ctrls{display:flex;flex-wrap:nowrap;gap:4px;align-items:center}
+.ms-card .gc-sel,.ms-card .gc-num{width:auto;flex:0 0 auto;height:26px;font-size:var(--fs-sm)}
+.ms-card .gc-sel{padding:0 20px 0 7px;background-position:right 6px center}
+.ms-wall{display:inline-flex;align-items:center;gap:3px;color:var(--text-faint)}
+.ms-wall .gc-num{width:58px;padding:0 6px}
+.ms-card{width:372px;overflow-x:hidden}
+.ms-row{display:grid;grid-template-columns:70px minmax(0,1fr);gap:8px;padding:6px 0 0;align-items:start}
+.ms-k{color:var(--text-faint)}
+.ms-v{min-width:0}
+.ms-list{margin:0;padding:0;list-style:none}
+.ms-item{display:flex;align-items:baseline;gap:6px;line-height:1.4}
+.ms-x{margin-left:auto;padding:0 4px;border:0;background:none;color:var(--text-faint);cursor:pointer;font:inherit}
+.ms-x:hover{color:var(--text)}
+.ms-seg{display:inline-flex;margin-top:4px;border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden}
+.ms-seg button{padding:2px 8px;border:0;background:none;color:var(--text-muted);font:inherit;cursor:pointer}
+.ms-seg button+button{border-left:1px solid var(--border)}
+.ms-seg button{color:var(--text-faint)}
+.ms-seg button.on{background:var(--overlay-bg);color:var(--text-bright);box-shadow:inset 0 -2px 0 var(--accent)}
+.ms-fold{margin-top:8px;color:var(--text-muted)}
+.ms-fold summary{cursor:pointer;color:var(--text-faint)}
+.ms-fold .ms-list{margin-top:4px}
+.ms-deck li{font-family:var(--mono, monospace);font-size:var(--fs-xs);line-height:1.5}
+.ms-said li{padding:3px 0;border-top:1px solid var(--divider)}
+.ms-said .ms-q{display:block;color:var(--text-faint)}
+.ms-said .ms-a{display:block}
+.ms-said .ms-s-next_best .ms-a,.ms-said .ms-s-not_possible .ms-a{color:var(--warn)}
+.ms-err{margin-top:6px;color:var(--warn)}
+.ms-err[hidden]{display:none}
+/* NOTE-spec5: the requirement rows, grouped by what they are about */
+.ms-group{padding:6px 0;border-top:1px solid var(--divider)}
+.ms-gname{margin-bottom:3px;color:var(--text-faint);font-size:var(--fs-xs);letter-spacing:.02em;text-transform:uppercase}
+.ms-req{padding:3px 6px;border-left:2px solid transparent;border-radius:var(--r-sm)}
+.ms-req:hover,.ms-req.lit{background:var(--hover)}
+.ms-req.lit{border-left-color:var(--accent)}
+.ms-line{display:flex;align-items:center;gap:6px;line-height:1.4;min-height:26px}
+.ms-what{min-width:0}
+.ms-tag{flex:none;margin-left:auto;color:var(--text-faint);font-size:var(--fs-xs)}
+.ms-line .ms-x{margin-left:0}
+.ms-ctls{display:flex;gap:4px;margin:3px 0 1px}
+.ms-num{width:64px;padding:0 6px}
+.ms-line .ms-num,.ms-line .ms-num.gc-num{flex:none;width:64px}
+.ms-src-said .ms-line>.gc-sel{flex:none;max-width:132px}
+.ms-why{margin-top:2px;color:var(--text-faint);font-size:var(--fs-xs);line-height:1.4}
+.ms-st-next_best .ms-why b{color:var(--warn);font-weight:500}
+.ms-st-not_possible .ms-why b{color:var(--text-muted);font-weight:500}
+.ms-st-not_possible .ms-what{color:var(--text-muted)}
+.ms-src-proposed .ms-what{color:var(--text-muted)}
+.ms-sub2{margin:8px 0 2px;color:var(--text-faint);font-size:var(--fs-xs);letter-spacing:.02em;text-transform:uppercase}
+.ms-more>summary{margin-top:4px}
+.ms-noted+.ms-tag{margin-left:0}
+.ms-noted{flex:none;margin-left:auto;color:var(--text-faint);font-size:var(--fs-xs);font-style:italic}
+.ms-quote{display:none;margin-top:3px;padding-left:8px;border-left:2px solid var(--border-strong);color:var(--text-muted);
+  font-size:var(--fs-xs);line-height:1.4;font-style:italic}
+.ms-quote span{font-style:normal;color:var(--text-faint)}
+.ms-req:hover .ms-quote,.ms-req:focus-within .ms-quote,.ms-req.lit .ms-quote{display:block}
+.fea-spot.ms-here .vm-l{display:block;border-color:var(--accent);background:var(--accent);color:#fff;font-weight:600}
 .gc-banner{display:flex;align-items:center}
 .gc-banner[hidden]{display:none}
 .gc-spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--border-strong);border-top-color:var(--live);animation:vspin .9s linear infinite;flex:none}
@@ -151,9 +225,8 @@
 .gc-tools .gc-add,.gc-tools .gc-measure{padding:5px 10px;font-size:12px}
 .gc-tools .gc-add.armed,.gc-tools .gc-measure.armed{background:var(--selected);border-color:var(--border-bright);color:var(--text-bright)}
 .gc-mlabel{position:absolute;transform:translate(-50%,-140%);padding:2px 7px;border-radius:5px;pointer-events:none;
-  background:rgba(5,5,5,.85);border:1px solid var(--accent-line);color:var(--text-bright);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  background:rgba(var(--glass-rgb),.85);border:1px solid var(--accent-line);color:var(--text-bright);font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .gc-tools-hint{font-size:11.5px;color:var(--text-faint)}
-.gc-card .gc-tools{display:none}
 .gc-del{width:22px;text-align:center}
 .gc-x{font:inherit;font-size:14px;line-height:1;color:var(--text-faint);background:none;border:0;cursor:pointer;padding:2px 5px;border-radius:5px}
 .gc-x:hover{color:var(--danger);background:var(--hover)}

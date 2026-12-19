@@ -57,7 +57,17 @@ export function bindToolbar(host, { onOpen, onClose } = {}) {
     if (!b || !o) return;
     const hr = host.getBoundingClientRect(), br = b.getBoundingClientRect();
     const w = o.offsetWidth || 300;
-    const left = Math.max(8, Math.min(br.left - hr.left, hr.width - w - 8));
+    // kept inside the part of the canvas no column covers (the chat on the left, the result panel on the right:
+    // --rf-l / --rf-r, css/refit.css), so a menu never runs under the panel
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;visibility:hidden;pointer-events:none;top:0;height:0;"
+      + "left:var(--rf-l,0px);right:var(--rf-r,0px)";
+    host.appendChild(probe);
+    const pr = probe.getBoundingClientRect();
+    probe.remove();
+    const lo = Math.max(0, pr.left - hr.left) + 8;
+    const hi = (pr.width > 0 ? pr.right - hr.left : hr.width) - w - 8;
+    const left = Math.max(lo, Math.min(br.left - hr.left, hi));
     o.style.left = left + "px";
     o.style.top = (br.bottom - hr.top + 8) + "px";
   }
@@ -116,6 +126,30 @@ export function bindToolbar(host, { onOpen, onClose } = {}) {
   document.addEventListener("pointerup", onUp, true);
   new ResizeObserver(() => { if (current) place(current); }).observe(host);
   return { open: (k) => open(k, false), close: () => close(false), current: () => current };
+}
+
+/* A SWITCH ON THE BAR (VIEW-1, VIEW-2): a way of looking that is simply on or off - the part's Health, its
+   planned Sizes - needs no overlay. One button after a hairline, pressed while on; added only once a view has
+   something to show, so a part without it has the bar it always had. `onPress(on)` gets the new state. Returns the
+   button (its `aria-pressed` is the state; `set(on)` changes it without a press). */
+const SWITCH_ICONS = {
+  health: `<svg viewBox="0 0 16 16" ${S} aria-hidden="true"><path d="M1.5 8.5h3l1.6-4 2.6 8 1.8-5.5 1 1.5h3"/></svg>`,
+  sizes: `<svg viewBox="0 0 16 16" ${S} aria-hidden="true"><path d="M2.5 13V9.5M6.2 13V7M9.8 13V4.8M13.5 13V2.8"/></svg>`,
+  thickness: `<svg viewBox="0 0 16 16" ${S} aria-hidden="true"><path d="M2 5.5h12M2 10.5h12M8 1.8v3.2M8 14.2v-3.2"/></svg>`,
+};
+export function addSwitch(host, key, label, onPress) {
+  const bar = host && host.querySelector(".vt");
+  if (!bar) return null;
+  let b = bar.querySelector(`.vt-switch[data-switch="${key}"]`);
+  if (!b) {
+    if (!bar.querySelector(".vt-switch")) bar.insertAdjacentHTML("beforeend", '<span class="vt-sep" aria-hidden="true"></span>');
+    bar.insertAdjacentHTML("beforeend", `<button type="button" class="vt-btn vt-switch" data-switch="${key}" `
+      + `aria-pressed="false" title="${label}">${SWITCH_ICONS[key] || ""}<span>${label}</span></button>`);
+    b = bar.querySelector(`.vt-switch[data-switch="${key}"]`);
+  }
+  b.set = (on) => b.setAttribute("aria-pressed", String(!!on));
+  b.onclick = () => { const on = b.getAttribute("aria-pressed") !== "true"; b.set(on); onPress(on); };
+  return b;
 }
 
 /* SMALL CONTROLS used inside the overlays */
@@ -198,17 +232,28 @@ export function themeRgb(name, fallback) {
     return parseColour(v) || fallback;
   } catch { return fallback; }
 }
+/* THE SETTINGS MENU (shell/appearance.js) can switch Dark / Light or the viewport's backdrop while a view is open, and
+   says so with "hexera:theme" on document. A view hands its re-read here: `fn` runs on each change while `host` is on
+   the page, and the listener goes with the view. Returns the unhook. */
+export function onTheme(host, fn) {
+  const h = () => {
+    if (!host.isConnected) { document.removeEventListener("hexera:theme", h); return; }
+    try { fn(); } catch (e) { console.warn("theme change", e); }
+  };
+  document.addEventListener("hexera:theme", h);
+  return () => document.removeEventListener("hexera:theme", h);
+}
 /** A colour as the CSS a swatch is painted with. */
 export const cssRgb = (c) => `rgb(${c.map((v) => Math.round(v * 255)).join(",")})`;
 
 /* THE SNAPSHOT. The render window draws one frame at the chosen size (1x, 2x or 4x the canvas)
    onto the chosen background - the scene's own, transparent, or white - and the colour bar can be
    drawn in beside the part. Nothing on the page is changed by it. */
-export async function snapshotPng({ ren, rw, apiRW, background, scale, sceneBg, bar }) {
+export async function snapshotPng({ ren, rw, apiRW, background, scale, sceneBg, sceneTop, bar }) {
   const old = ren.getBackground().slice();
   const white = background === "white", clear = background === "transparent";
   if (white) ren.setBackground(1, 1, 1, 1);
-  else if (clear) ren.setBackground(sceneBg[0], sceneBg[1], sceneBg[2], 0);
+  else if (clear) ren.setBackground(0, 0, 0, 0);
   let url;
   try {
     const p = apiRW.captureNextImage("image/png", { scale: scale || 1 });
@@ -222,6 +267,12 @@ export async function snapshotPng({ ren, rw, apiRW, background, scale, sceneBg, 
   const cv = document.createElement("canvas");
   cv.width = img.naturalWidth; cv.height = img.naturalHeight;
   const g = cv.getContext("2d");
+  // the scene's own background, when it is a gradient the page draws behind a clear scene: painted in under the part
+  if (!white && !clear && sceneTop && old.length === 4 && old[3] === 0) {
+    const gr = g.createLinearGradient(0, 0, 0, cv.height);
+    gr.addColorStop(0, cssRgb(sceneTop)); gr.addColorStop(1, cssRgb(sceneBg));
+    g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
+  }
   g.drawImage(img, 0, 0);
   if (bar) drawBar(g, cv.width, cv.height, (scale || 1) * Math.min(window.devicePixelRatio || 1, 2), bar, white);
   const blob = await new Promise((res) => cv.toBlob(res, "image/png"));

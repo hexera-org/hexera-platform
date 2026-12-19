@@ -47,7 +47,8 @@ class UploadVerdict:
 
 
 def check_upload(path, suffix: str) -> UploadVerdict:
-    """The verdict on staged upload bytes named `suffix` (already one the registry accepts)."""
+    """The verdict on staged upload bytes named `suffix`: one the registry accepts, or none or an unknown one
+    (api/v1/upload.name_gate lets those through), which the bytes then name - or the upload is refused."""
     from meshpipeline.cad.ingest.sniff import native_suffix, sniff_format
 
     p = Path(path)
@@ -60,6 +61,9 @@ def check_upload(path, suffix: str) -> UploadVerdict:
         return UploadVerdict(suffix, said)
     fmt = format_for_key(sniffed) if sniffed else None
     if fmt is None:
+        if declared is None:
+            # no extension, or one no format has, and bytes that name no format either
+            return UploadVerdict(suffix, unsupported_message(suffix))
         if declared is not None and declared.key == "step":
             # today's wording and status, unchanged
             return UploadVerdict(suffix, STEP_HEADER_REFUSAL, status=400)
@@ -129,13 +133,18 @@ def _glb_head(path: Path) -> bytes:
 
 
 def _3dm_refusal(path: Path) -> str:
-    from meshpipeline.cad.ingest.readers import read_3dm
-    from meshpipeline.cad.ingest.surface import SurfaceError
+    """A Rhino model is read as CAD (cad/ingest/rhino_cad), surfaces and meshes alike; only a file
+    rhino3dm cannot open, or one holding nothing to mesh (curves, points, text), is refused here.
+    Whether each object reads exactly is the geometry check's to say, object by object."""
+    from meshpipeline.cad.ingest.rhino_cad import SUBD_ONLY, surface_object_count
 
     try:
-        read_3dm(path)
-    except SurfaceError as exc:
-        return _sentence(str(exc))
+        n, subd = surface_object_count(path)
     except Exception as exc:  # noqa: BLE001 - an unreadable model is the user's to re-export
         return f"This Rhino file could not be read ({str(exc)[:80]})."
+    if n == 0 and subd:
+        return SUBD_ONLY
+    if n == 0:
+        return ("This Rhino file holds no surfaces, solids or meshes - only curves, points or "
+                "text. Save the part itself in it, or export it as STEP.")
     return ""

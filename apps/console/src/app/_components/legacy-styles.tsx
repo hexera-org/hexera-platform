@@ -1,3 +1,5 @@
+import React from "react";
+
 // The same web fonts ui/index.html requests. They are a <link> rather than next/font because the
 // legacy stylesheets name the families directly, and next/font would give them generated names.
 const legacyFontLinks = [
@@ -15,7 +17,10 @@ const legacyFontLinks = [
 // <link rel="stylesheet"> renders where it sits, in <body>, and the browser paints the page
 // unstyled until it arrives. Resources are also never removed, so the three groups keep every
 // sheet in the same cascade order whichever route group added it first.
-const OVERLAYS = new Set(["/static/css/a11y.css", "/static/css/theme.css"]);
+// clean.css is the console's last word (14 Dec clean screen): it lays out the result panel, the top bar and the run
+// box over theme.css, so it sits in the overlay group after it.
+const OVERLAYS = new Set(["/static/css/a11y.css", "/static/css/theme.css", "/static/css/clean.css", "/static/css/refit.css",
+  "/static/css/workspace.css", "/static/css/chat_look.css", "/static/css/ws_chat.css", "/static/css/press.css"]);
 
 function precedenceOf(href: string): string {
   if (TOKENS.includes(href)) return "base";
@@ -37,7 +42,8 @@ function Sheets({ hrefs }: { hrefs: readonly string[] }) {
 
 const TOKENS = ["/static/css/tokens.css", "/static/css/chrome.css"];
 
-const AUTH_SHEETS = [...TOKENS, "/static/css/auth.css", "/static/css/a11y.css"];
+// THE PRESS (press.css) last on every route: every button shows the click landed, signed in or not
+const AUTH_SHEETS = [...TOKENS, "/static/css/auth.css", "/static/css/a11y.css", "/static/css/press.css"];
 
 // The workbench routes need the whole legacy tree: main.js, stage.js and viewer.js select on
 // class names these sheets own. theme.css stays LAST -- it is the overlay that restyles the
@@ -50,6 +56,8 @@ const DASHBOARD_SHEETS = [
   // box in the middle of the dashboard.
   "/static/css/auth.css",
   "/static/css/dashboard.css",
+  // the Projects lists (static/js/projects/elements.js): the search, the runs button and its menu
+  "/static/css/projects.css",
   "/static/css/shell.css",
   "/static/css/chat.css",
   "/static/css/timeline.css",
@@ -59,6 +67,17 @@ const DASHBOARD_SHEETS = [
   "/static/css/review.css",
   "/static/css/a11y.css",
   "/static/css/theme.css",
+  "/static/css/clean.css",
+  // the 16 Dec refit (glass work area, folds, hexagon send, one colour per part): after clean.css, the last word
+  "/static/css/refit.css",
+  // the workspace frame's own sheets and the chat's, in the page from the first paint (18 Dec): workbench.tsx draws the frame itself, so
+  // nothing waits for the packages' scripts to lay it out. The packages' sheets still come after these.
+  "/static/css/workspace.css",
+  "/static/css/chat_look.css",
+  // (how a message reads: one that comes before the packages looked like the old chat, then changed)
+  "/static/css/ws_chat.css",
+  // THE PRESS, last: every pressable thing shows the click landed (static/js/core/press.js is its other half)
+  "/static/css/press.css",
 ];
 
 export function AuthStyles() {

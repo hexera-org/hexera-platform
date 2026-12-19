@@ -98,10 +98,12 @@ function storageRefusal(status) {
 
 /* WHAT A MESSAGE OR NOTE CARRIES BESIDE ITS WORDS (shell/chips.js payload): the ids of the files attached and the
    faces picked on the model, {id, label}. Sent only when there are some, so a plain message is as before. */
-function carried({ attachments = [], faces = [] } = {}) {
+function carried({ attachments = [], faces = [], context = null } = {}) {
   const out = {};
   if (attachments.length) out.attachments = attachments;
   if (faces.length) out.faces = faces.map((f) => ({ id: f.id, label: f.label || "" }));
+  // what the message is about ("About #7": contract workspace-v1 Context), sent only when the chip is set
+  if (context && Object.keys(context).length) out.context = context;
   return out;
 }
 
@@ -113,6 +115,60 @@ export async function sendMessage(sessionId, content, extra = {}) {
   return r.json();
 }
 
+/** THE AI MESH ENGINEER'S ANSWER to one message of an FEA solid conversation: {status: "thinking"} while it works,
+ *  then {status: "done", reply, brief, awaiting_confirmation} ("failed": its plain line, the plan still offered). */
+export async function getEngineerReply(sessionId, key) {
+  const r = await apiFetch(`/api/v1/chat/engineer/${sessionId}/${encodeURIComponent(key)}`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** THE PART'S ONE LIVE CARD (contracts/workspace.LiveCard): {id, revision, kind, ref, title, rows, state, can_approve,
+ *  missing, button, started}, or null when nothing has been put up. */
+export async function getLiveCard(sessionId) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return (await r.json()).card || null;
+}
+
+/** THE SLOT ABOVE THE CHAT BOX in one read: {card, part_reading} - the live card (or null) and how the part's reading
+ *  goes ({state: "running" | "done" | "failed", why, seconds} or null). */
+export async function getCardState(sessionId) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  const d = await r.json();
+  return { card: d.card || null, part_reading: d.part_reading || null };
+}
+
+/** THE CARD'S REPAIR CHOICE ("direct" | "repair"), saved at once. Resolves to {card}. Refused (an older revision, a
+ *  locked choice): throws with the server's line, and the card as it now stands on `card`. */
+export async function setCardRepair(sessionId, id, revision, choice) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/repair`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision, choice }) });
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => ({}));
+  const d = body && body.detail;
+  const err = new Error((d && d.message) || (typeof d === "string" ? d : "") || r.statusText);
+  if (d && typeof d === "object" && "card" in d) err.card = d.card;
+  err.status = r.status;
+  throw err;
+}
+
+/** THE CARD'S PROCEED, the only request that starts anything (Areen, 18 Dec): the card's id and the revision on screen.
+ *  Resolves to {card, reply, job_id, study_id, change_of}. Refused (an older revision, something missing): throws with
+ *  the server's line, and the card as it now stands on `card`. */
+export async function approveCard(sessionId, id, revision) {
+  const r = await apiFetch(`/api/v1/chat/card/${sessionId}/approve`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ id, revision }) });
+  if (r.ok) return r.json();
+  const body = await r.json().catch(() => ({}));
+  const d = body && body.detail;
+  const err = new Error((d && d.message) || (typeof d === "string" ? d : "") || r.statusText);
+  if (d && typeof d === "object" && "card" in d) err.card = d.card;
+  err.status = r.status;
+  throw err;
+}
+
 /** The console's notes box: the user's own text, kept word for word beside the session's other
  *  notes, with the files attached and faces picked ({attachments, faces}). Resolves to {session_id, brief} - the
  *  card as it now stands. */
@@ -120,6 +176,15 @@ export async function addNote(sessionId, text, extra = {}) {
   const r = await apiFetch("/api/v1/chat/notes",
     { method: "POST", headers: headers(),
       body: JSON.stringify({ session_id: sessionId, text, ...carried(extra) }) });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** PLAN-fea-46: take one of the user's notes back before the run (the stage's Undo of an offer they pressed), by
+ *  the id the stage was served with it. Resolves to {user_notes, brief}. */
+export async function removeNote(sessionId, noteId) {
+  const r = await apiFetch(`/api/v1/chat/notes/${sessionId}/${encodeURIComponent(noteId)}`,
+    { method: "DELETE", headers: headers() });
   if (!r.ok) throw await readError(r);
   return r.json();
 }
@@ -150,6 +215,31 @@ export async function faceAt(sessionId, point, normal) {
   const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/faces/at`,
     { method: "POST", headers: headers(), body: JSON.stringify({ point_m: point, normal }) });
   if (r.status === 404) return null;
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** NOTE-spec1: the "Your model" card - what each body will be, the joints, supports, loads and analysis read from the
+ *  user's words and edits ({status: "none" | "waiting" | "stale" | "ready", bodies, connections, ...}). */
+export async function getModelSpec(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/model`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** Read the user's words as they stand into the model (after a message, after Proceed); `ask` is the one question,
+ *  the first time it comes up. */
+export async function readModelSpec(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/model/read`, { method: "POST", headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** NOTE-spec3: the user's edits on the card ([{path: "bodies.Part_1.treatment", value: "solid"}]); resolves to the
+ *  card as it now stands. */
+export async function editModelSpec(sessionId, edits) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/model`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ edits }) });
   if (!r.ok) throw await readError(r);
   return r.json();
 }
@@ -238,18 +328,38 @@ export async function wsTicket(jobId) {
   }
 }
 
-/** SEND CHANGE: the marks on a delivered mesh and the words typed beside them, on the dispute
- *  route in rebuild mode (the server decides from the words whether it is a change or a doubt).
- *  Answers `kind` ("change" | "review" | "ask"), Hexera's `reply` in words, the new run's `job_id`
- *  (null for "ask": nothing started) and the conversation it belongs to (`session_id`). */
-export async function requestChange(jobId, { flags = [], comment = "" } = {}) {
-  const r = await apiFetch(`/api/v1/simulation/${jobId}/dispute`,
-    { method: "POST", headers: headers(),
-      body: JSON.stringify({ flags, comment: String(comment).slice(0, 2000), mode: "rebuild" }) });
+/** A ticket for one conversation's chat pushes (api/v1/ws chat_stream): the engineer's status lines and "reply
+ *  ready" the moment they happen. null when live pushes are not offered here: the page polls instead. */
+export async function chatTicket(sessionId) {
+  try {
+    const r = await apiFetch("/api/v1/ws/chat-ticket",
+      { method: "POST", headers: headers(), body: JSON.stringify({ session_id: sessionId }) });
+    if (!r || !r.ok) return null;
+    const d = await r.json();
+    return (d && d.ticket) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function chatStreamUrl(sessionId, ticket) {
+  const apiBase = globalThis.__HEXERA_API_WS_BASE_URL__;
+  const urlBase = apiBase ? new URL(apiBase) : location;
+  const proto = urlBase.protocol === "https:" ? "wss" : "ws";
+  return `${proto}://${urlBase.host}/api/v1/ws/chat/${sessionId}/stream?${new URLSearchParams({ ticket })}`;
+}
+
+/** The CAD face under a click on a FINISHED run's mesh: {id, label, sig, highlight} as the intake's face finder
+ *  answers, null when the click is on no face, or {unavailable: true} when the part has no face map (404: an ECXML
+ *  model, say) - there only a round mark can say where. `point` and `normal` are the hit in metres. */
+export async function faceOnMesh(jobId, point, normal, patch = "") {
+  // `patch`: the drawn patch the click hit - a shell's mid-surface (Mid_k) is resolved by it, not by distance (CHAT-llm13)
+  const r = await apiFetch(`/api/v1/simulation/${jobId}/faces/at`,
+    { method: "POST", headers: headers(), body: JSON.stringify({ point_m: point, normal: normal || null, ...(patch ? { patch } : {}) }) });
+  if (r.status === 404) return { unavailable: true };
   if (!r.ok) throw await readError(r);
   const d = await r.json();
-  return { kind: String(d.kind || ""), reply: String(d.reply || ""), job_id: d.job_id || null,
-           session_id: d.session_id || null };
+  return d && d.id ? d : null;
 }
 
 /** Flag findings, or accept an unreviewed mesh against a stated bar. `mode` distinguishes
@@ -293,6 +403,13 @@ export async function confirmGeometryCheck(sessionId, body) {
   return r.json();
 }
 
+/** A change on the picture AFTER it was confirmed (the information tab, Areen 11 Dec): the same answer sent again
+ *  with `amend`, so the server replaces what it holds in place and runs no chat turn. Refused (409) once the run
+ *  has started. */
+export async function amendGeometryCheck(sessionId, body) {
+  return confirmGeometryCheck(sessionId, { ...body, amend: true });
+}
+
 /** Run a step of the geometry check again - the scout when the part was never measured, the
  *  naming when it was; `step` left out runs the one the check reports. Resolves to the check as
  *  it then stands, the same shape getGeometryCheck returns. */
@@ -307,6 +424,31 @@ export async function retryGeometryCheck(sessionId, step) {
  *  when the check stored none, which the stage treats as "show the card instead". */
 export async function getGeometrySkin(sessionId) {
   const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/skin`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** VIEW-1: the part's open and branching edges, its loose faces and the clean check's places, as the scout
+ *  stored them (cad/edge_health) - the stage's Health view. Rejects (404) when none was stored. */
+export async function getEdgeHealth(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/edge-health`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** VIEW-3: the wall the check measured under every face, and the thin spots (application/wall_map) - the
+ *  stage's Thickness view. Rejects (404) when no wall was measured. */
+export async function getThickness(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/thickness`, { headers: headers() });
+  if (!r.ok) throw await readError(r);
+  return r.json();
+}
+
+/** VIEW-2: every face's planned element size and why, from the plan the next run would make
+ *  (application/plan_sizes) - the stage's Sizes view. {pending: true} while the plan with the user's notes is being
+ *  worked out (ask again). Rejects (404) when the part has no plan face by face. */
+export async function getPlanSizes(sessionId) {
+  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/plan-sizes`, { headers: headers() });
   if (!r.ok) throw await readError(r);
   return r.json();
 }
@@ -326,19 +468,6 @@ export async function getSurface(jobId) {
   return r.json();
 }
 
-/** The boundary of the mesh as it is BEING built - the newest frame this run published, in the
- *  same structure a delivered surface has but marked `partial: true, is_mesh: false`. The key is
- *  never passed: the route resolves it from the run's own event log.
- *
- *  Answers null instead of throwing when the server has none - 404 (this deployment publishes no
- *  frames, nothing is published yet, or the exchange was tidied) and 503 (the exchange could not
- *  be read) both mean "show what you have". It is a progress nicety and may never fail a run. */
-export async function getMeshPartial(jobId) {
-  const r = await apiFetch(`/api/v1/simulation/${jobId}/mesh/partial`, { headers: headers() });
-  if (!r.ok) return null;
-  return r.json();
-}
-
 /** Build the stream URL. Only the ticket and the cursor go in the query string. */
 export function streamUrl(jobId, ticket, since) {
   const apiBase = globalThis.__HEXERA_API_WS_BASE_URL__;
@@ -350,8 +479,8 @@ export function streamUrl(jobId, ticket, since) {
   return `${proto}://${urlBase.host}/api/v1/ws/${jobId}/stream?${qs}`;
 }
 
-/** A parked repair run's unsure defects, grouped and sampled: {status: open|offered|closed,
- *  geometry_session_id, groups, decided, open}. Throws on failure (409: nothing to review). */
+/** A parked repair run's unsure defects, grouped and sampled: {status: open|offered|closed|none,
+ *  geometry_session_id, groups, decided, open}; status none: nothing to review. Throws on failure. */
 export async function getReview(jobId) {
   const r = await apiFetch(`/api/v1/simulation/${jobId}/review`, { headers: headers() });
   if (!r.ok) throw await readError(r);

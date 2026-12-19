@@ -73,7 +73,7 @@ def test_the_counts_are_the_results_own_and_a_typed_limit_is_the_line():
     np.testing.assert_allclose(_f32(f["patches"]["Face_2"]["aspect_ratio_b64"]), edge[1], rtol=1e-6)
 
 
-def test_quadratic_tetrahedra_read_their_curved_figures_and_the_curved_limit():
+def test_quadratic_tetrahedra_read_their_corner_shape_and_the_one_limit():
     mids = [(0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3)]
     pts = list(POINTS)
     t10 = []
@@ -85,7 +85,7 @@ def test_quadratic_tetrahedra_read_their_curved_figures_and_the_curved_limit():
         t10.append(row)
     P, T = np.array(pts), np.array(t10)
     f = FV.solid_fields(P, T, [("Face_1", GOOD_SIDE), ("Face_2", BAD_SIDE)], {})
-    assert f["metrics"]["scaled_jacobian"]["limit"] == 0.01
+    assert f["metrics"]["scaled_jacobian"]["limit"] == 0.1      # #1130: one limit for both orders
     np.testing.assert_allclose(_f32(f["patches"]["Face_1"]["scaled_jacobian_b64"]),
                                element_measures(P[T])["scaled_jacobian"][0], rtol=1e-5)
 
@@ -99,7 +99,7 @@ TRIA = [[4, 6, 5]]
 def test_a_shell_element_carries_its_own_figures_and_the_warped_quad_is_the_reddest():
     sq = {"past_limits": {"warp_deg": 1, "aspect": 0}}
     f = FV.shell_fields(SHELL_P, [("Face_1", QUADS), ("Face_2", TRIA)], {"shell_quality": sq})
-    qm = quad_measures(SHELL_P, np.array(QUADS))
+    qm = quad_measures(SHELL_P, np.array(QUADS), extra=True)
     tm = tria_measures(SHELL_P, np.array(TRIA))
     warp = _f32(f["patches"]["Face_1"]["warp_b64"])
     np.testing.assert_allclose(warp, qm["warp_deg"], rtol=1e-5, atol=1e-6)
@@ -107,7 +107,8 @@ def test_a_shell_element_carries_its_own_figures_and_the_warped_quad_is_the_redd
     # a triangle has no warp: no figure, left calm
     assert np.isnan(_f32(f["patches"]["Face_2"]["warp_b64"])).all()
     np.testing.assert_allclose(_f32(f["patches"]["Face_2"]["aspect_ratio_b64"]), tm["aspect"], rtol=1e-5)
-    np.testing.assert_allclose(_f32(f["patches"]["Face_1"]["jacobian_b64"]), qm["jacobian_ratio"], rtol=1e-5)
+    # the map's Jacobian is the verdict's one (shell_quality.JACOBIAN: the 2 x 2 Gauss points)
+    np.testing.assert_allclose(_f32(f["patches"]["Face_1"]["jacobian_b64"]), qm["jacobian"], rtol=1e-5)
     md = f["metrics"]
     assert set(md) == {"aspect_ratio", "warp", "skew", "min_angle", "max_angle", "jacobian", "taper"}
     assert md["warp"]["n_over"] == 1 and md["aspect_ratio"]["n_over"] == 0
@@ -125,6 +126,29 @@ def test_a_shell_limit_the_user_typed_is_the_line_for_both_shapes():
     assert (a["limit"], a["n_over"], a["from"]) == (50.0, 2, FV.FROM_YOU)
     np.testing.assert_allclose(_f32(f["patches"]["Face_2"]["min_angle_b64"]),
                                tria_measures(SHELL_P, np.array(TRIA))["min_angle_tria"], rtol=1e-5)
+
+
+def test_a_solid_counts_every_element_for_the_plot_view():
+    # render/plot_spreads: counted where they are measured, sizes in mm (the mesh is in metres)
+    sp = _solid()["spreads"]
+    m = element_measures(POINTS[TETS])
+    assert {"scaled_jacobian", "aspect_ratio", "min_dihedral", "max_dihedral", "size", "size_step"} <= set(sp)
+    assert all(sum(r["counts"]) == r["n"] == 2 for r in sp.values())
+    assert sp["scaled_jacobian"]["limit"] == 0.1 and sp["scaled_jacobian"]["past"] == 1     # the sliver
+    assert sp["max_dihedral"]["past"] == int((m["max_dihedral"] > sp["max_dihedral"]["limit"]).sum())
+    assert all(r["seen_counts"] == r["counts"] for r in sp.values())                        # both are on the surface
+    assert sp["size"]["edges"][0] > 100.0                           # about a metre an edge: hundreds of mm, never 1
+
+
+def test_a_shell_counts_its_elements_and_their_sizes_for_the_plot_view():
+    f = FV.shell_fields(SHELL_P, [("Face_1", QUADS), ("Face_2", TRIA)], {})
+    sp = f["spreads"]
+    assert sp["warp"]["n"] == 2 and sp["warp"]["past"] == 1         # (a triangle has no warp)
+    assert sp["size"]["n"] == 3 and sp["size_step"]["n"] == 3       # the three stand in a row: all have a neighbour
+    assert sp["size"]["edges"][-1] > 1000.0
+    # the drawn skin of a model with solids never passes for its elements' sizes
+    skin = FV.shell_fields(SHELL_P, [("Face_1", QUADS)], {}, skin=True)["spreads"]
+    assert "size" not in skin and skin["warp"]["where"] == "surface"
 
 
 def test_nothing_that_goes_wrong_costs_the_view(tmp_path):

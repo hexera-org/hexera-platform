@@ -31,7 +31,6 @@ MESHED:     Final = "meshed"      # the mesher finished, with the cell count
 PLAN:       Final = "plan"        # the mesh the run will build: cells, wall layers, refinement
 MESH_STAGE: Final = "mesh_stage"  # what the running mesher is doing now, as it reports it
 NARRATE:    Final = "narrate"     # a step row or a commentary line, in plain words (contracts/narration)
-MESH_PARTIAL: Final = "mesh_partial"  # a boundary surface of the mesh-so-far exists: where it is, and of which phase
 REPAIR_PROGRESS: Final = "repair_progress"  # where the CAD repair is, in plain words (pipeline/repair_progress)
 RECEIPT:   Final = "receipt"     # what a stage did, as rows of measured fact - including what it refused
 VERDICT:    Final = "verdict"     # the reviewer's decision
@@ -41,7 +40,7 @@ EVENT_TYPES: Final[frozenset[str]] = frozenset({
     STAGE, ATTEMPT, NOTE, CHECK, ACTION, SEARCH, FILE,
     SCREENSHOT, MESHING, MESHED, VERDICT, CLOSING,
     REASONING, RATIONALE, TOOL_CALL, TOOL_RESULT, PLAN, MESH_STAGE, NARRATE, RECEIPT,
-    MESH_PARTIAL, REPAIR_PROGRESS,
+    REPAIR_PROGRESS,
 })
 
 #: Where a repair is, as `repair_progress` says it (CRS v5 beta spec "Contract").
@@ -116,8 +115,13 @@ def note(stage_: str, text: str, tone: str = "info") -> UiEvent:
     return UiEvent(NOTE, stage_, {"text": str(text), "tone": tone})
 
 
-def check(stage_: str, statement: str, *, ok: bool) -> UiEvent:
-    return UiEvent(CHECK, stage_, {"statement": str(statement), "ok": bool(ok)})
+def check(stage_: str, statement: str, *, ok: bool, detail: str = "") -> UiEvent:
+    # `detail`: what a check that did not pass measured, in the user's words with its number ("The 10-layer
+    # stack stands on 26% of the wall ..."). Only sent when there is one.
+    data: dict[str, Any] = {"statement": str(statement), "ok": bool(ok)}
+    if detail:
+        data["detail"] = str(detail)
+    return UiEvent(CHECK, stage_, data)
 
 
 def action(stage_: str, actions: list[str]) -> UiEvent:
@@ -128,8 +132,15 @@ def search(stage_: str, query: str) -> UiEvent:
     return UiEvent(SEARCH, stage_, {"query": str(query)})
 
 
-def screenshot(stage_: str, image_b64: str) -> UiEvent:
-    return UiEvent(SCREENSHOT, stage_, {"image": image_b64})
+def screenshot(stage_: str, image_b64: str, caption: str = "", look: str = "") -> UiEvent:
+    # `caption`: what the picture shows, in two to five plain words ("Wall, front", "Middle slice, x")
+    # `look` (PIC-look1): "viewport" on a user's copy - see-through; the page paints the viewport's gradient behind it
+    data: dict[str, Any] = {"image": image_b64}
+    if caption:
+        data["caption"] = str(caption)
+    if look:
+        data["look"] = str(look)
+    return UiEvent(SCREENSHOT, stage_, data)
 
 
 def file(stage_: str, display_path: str, byte_count: int,
@@ -204,14 +215,22 @@ def _mode() -> str:
 
 
 def meshing(stage_: str, engine: str, budget_s: int, history: dict | None = None) -> UiEvent:
-    data: dict = {"engine": str(engine), "budget_s": int(budget_s)}
+    # the browser shows `engine` as it is ("Engine: Cube mesh (snappyHexMesh)"), so it carries the words the user
+    # reads - what the engine builds (WORD-tmp5, contracts/display_names.engine_builds) - never the key
+    from meshpipeline.contracts.display_names import engine_builds
+    data: dict = {"engine": engine_builds(str(engine)), "budget_s": int(budget_s)}
     if history:
         data["history"] = history
     return UiEvent(MESHING, stage_, data)
 
 
-def meshed(stage_: str, cells: int | None = None) -> UiEvent:
-    return UiEvent(MESHED, stage_, {"cells": int(cells) if cells else None})
+def meshed(stage_: str, cells: int | None = None, unit: str = "") -> UiEvent:
+    # `unit`: what the count counts, in the user's word ("cells", "elements", "shell elements" -
+    # contracts/narration.count_noun); absent, the browser says cells
+    data: dict = {"cells": int(cells) if cells else None}
+    if unit:
+        data["unit"] = str(unit)
+    return UiEvent(MESHED, stage_, data)
 
 
 def cells_words(cells: int | float | None) -> str:
@@ -250,23 +269,6 @@ def mesh_stage(stage_: str, key: str, label: str) -> UiEvent:
     from meshpipeline.trace.sanitizer import scrub_text
     return UiEvent(MESH_STAGE, stage_, {"key": scrub_text(str(key), limit=40),
                                         "label": scrub_text(str(label), limit=120)})
-
-
-def mesh_partial(stage_: str, phase: str, object_key: str) -> UiEvent:
-    """A boundary surface of the mesh-so-far has been stored: which phase it is a frame of, and
-    the object it is stored as.
-
-    A POINTER, never the payload. A decimated boundary of a 2M-cell mesh is megabytes; the durable
-    log is a replayed Redis list, and this codebase already refuses to put an image over 4 MB on
-    the stream at all (trace/policy). The browser asks the API for the bytes, which is also what
-    keeps a bucket URL - and therefore a bucket CORS rule - out of the page.
-
-    `object_key` is scrubbed and length-bounded like every other string, and the route that serves
-    it does not trust it: it matches it against what this job itself published.
-    """
-    from meshpipeline.trace.sanitizer import scrub_text
-    return UiEvent(MESH_PARTIAL, stage_, {"phase": scrub_text(str(phase), limit=40),
-                                          "object_key": scrub_text(str(object_key), limit=200)})
 
 
 def narrate(stage_: str, kind: str, text: str, n: int | None = None, of: int | None = None,
@@ -376,8 +378,13 @@ def receipt(stage_: str, title: str, rows: list[dict]) -> UiEvent:
                                      "rows": out})
 
 
-def verdict(stage_: str, verdict_: str, summary: str = "") -> UiEvent:
-    return UiEvent(VERDICT, stage_, {"verdict": str(verdict_), "summary": str(summary)})
+def verdict(stage_: str, verdict_: str, summary: str = "", rebuild: bool = False) -> UiEvent:
+    # `rebuild`: the review asked for one more pass (a change the mesh can take). Whether one ran is the
+    # run's to say: the page reads it from the attempts that follow.
+    data: dict[str, Any] = {"verdict": str(verdict_), "summary": str(summary)}
+    if rebuild:
+        data["rebuild"] = True
+    return UiEvent(VERDICT, stage_, data)
 
 
 def closing(text: str, event_id: str = "") -> UiEvent:

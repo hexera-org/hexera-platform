@@ -50,11 +50,11 @@ PENDING_MEASURING = "This can take a few minutes."
 #: ... and when the measurement ended with no reading, what stopped it and the way on
 UNREAD_KIND = "surface_unread"
 UNREAD_WORDS = "This file has no closed solid, and it could not be read as a surface to mesh as a shell: {why}."
-UNREAD_WAY_OUT = ("To go on, upload it again to read it once more, or upload the part as one closed solid (a STEP from "
-                  "your CAD). If you meant a fluid flowing around or through it (CFD), upload it again and say so.")
+UNREAD_WAY_OUT = ("To go on, upload the part as one closed solid (a STEP from your CAD). If you meant a fluid "
+                  "flowing around or through it (CFD), say so here.")
 UNREAD_STOPPED = "the check stopped before the surface was read"
 UNREAD_FACES = "its faces could not be read as one surface"
-_BREP_FORMATS = ("step", "stp", "iges", "igs", "brep")
+_BREP_FORMATS = ("step", "stp", "iges", "igs", "brep", "3dm")  # a Rhino model is read as CAD
 
 
 def summarise(reading: dict | None) -> dict | None:
@@ -77,11 +77,21 @@ def measure(shape, *, mm_per_unit: float) -> dict | None:
     try:
         from meshpipeline.cad import surface_model as sm
 
-        return summarise(sm.read(shape, mm_per_unit=mm_per_unit)[0])
+        got = summarise(sm.read(shape, mm_per_unit=mm_per_unit)[0])
     except Exception as exc:  # noqa: BLE001 - no reading: the stage is the one from before surfaces
         logger.warning("surface check: the file could not be read as a surface (%s: %s)", type(exc).__name__,
                        str(exc)[:200])
         return None
+    if got is not None and got.get("kind") in (SURFACE, GAP):
+        # SURF-20: both sides of a sheet - found here so the stage says so before the run (no mid-faces made yet)
+        from meshpipeline.cad import two_skins as ts
+
+        skins = ts.read(shape, mm_per_unit=mm_per_unit, mids=False)
+        if skins is not None:
+            s = skins.summary()
+            got["two_skins"] = {k: s[k] for k in ("thickness_mm", "thickness_lo_mm", "thickness_hi_mm", "pairs",
+                                                  "paired_share", "left_area_mm2")}
+    return got
 
 
 def reading_of(facts: dict | None) -> dict | None:
@@ -170,10 +180,19 @@ def view(facts: dict | None, messages=None, *, live: bool = True) -> dict | None
 
     r = reading_of(facts) or {}
     got = thickness_of(messages)
-    said = PENDING_LABEL if pending else line(got.mm)
+    two = r.get("two_skins") if isinstance(r.get("two_skins"), dict) else None
+    if pending:
+        said = PENDING_LABEL
+    elif two:
+        # SURF-20: both sides of a sheet - its mid-surface is meshed at the measured thickness (or the user's)
+        from meshpipeline.engines.surface_run import skins_line
+
+        said = skins_line({"two_skins": {**two, "user_mm": got.mm if got.given else None}})
+    else:
+        said = line(got.mm)
     return {"question": "Mesh as", "state": "measuring" if pending else "ready", "said": pm.MESH_SHELL,
             "said_words": "", "mesh_as": pm.MESH_SHELL, "label": said,
-            "reason": "" if got.given or pending else NO_THICKNESS_YET,
+            "reason": "" if got.given or pending or two else NO_THICKNESS_YET,
             "measuring_words": PENDING_MEASURING if pending else "",
             "surface": True, "by": "surface file", "settle_why": said,
             "thickness_mm": got.mm, "thickness_quote": got.quote, "sheets": r.get("sheets"),
@@ -218,7 +237,100 @@ def confirmed_thickness(session_id: str) -> float | None:
     return t if st.MIN_MM <= t <= st.MAX_MM else None
 
 
-__all__ = ["CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
-           "PENDING_WORDS", "READING_RULE", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
+#: SURF-20: WHAT THE CHAT IS TOLD OF A FILE WITH NO CLOSED SOLID (dev, 11 Dec, sample_hard_top.3dm: "FEA on this" was
+#: answered "Okay, an FEA mesh" while the part panel said "No closed solid - reading it as a surface"; asked "why is
+#: this saying it's doing shell when I said FEA"). Facts for the model's own words, never a sentence to say
+CHAT_RULE = "SURF-20"
+CHAT_MEANS = ("the file holds surfaces only - no closed solid - so there is no volume to fill with solid elements: its "
+              "FEA mesh can only be a shell mesh, 2-D plate elements on that surface (a shell mesh IS an FEA mesh, the "
+              "usual one for thin sheet parts). A solid mesh needs the part as one closed solid")
+_CHAT_READING = {SURFACE: "read as a surface: it is meshed as a shell",
+                 GAP: "its faces nearly close into one but leave small gaps, so it is read neither as a solid nor as "
+                      "a sheet until the gaps are closed or a shell is asked for",
+                 "closed": "its faces close into one: it is meshed as a solid"}
+
+
+def chat_fact(facts: dict | None, messages=None, *, live: bool = True) -> dict | None:
+    """SURF-20: the part check's own reading of a B-rep file with no closed solid (`cad_without_solid`: the field the
+    part panel's "No closed solid" line is built from), as facts for the chat - what the file holds, what that means
+    for an FEA mesh, where the surface reading stands and the shell thickness said. None for every other file. Pure,
+    but for nothing."""
+    try:
+        if not cad_without_solid(facts):
+            return None
+        r = reading_of(facts)
+        kind = str((r or {}).get("kind") or "")
+        from meshpipeline.application.fea_check import has_solid
+        if kind == "closed" or (kind != SURFACE and has_solid(facts)):
+            # faces that close are a solid's mesh: nothing to tell - by the surface reading, or, before it is made (no
+            # analysis chosen yet), by the clean check the FEA stage itself goes by (dev, 18 Dec: one IGES was told
+            # "not one closed solid, re-export a STEP" before a route and planned as a solid mesh after it)
+            return None
+        out: dict = {"rule": CHAT_RULE, "no_closed_solid": True, "what_that_means": CHAT_MEANS}
+        if kind in _CHAT_READING:
+            out["surface_reading"] = _CHAT_READING[kind]
+            if kind == SURFACE or (kind == GAP and said_shell(facts, messages)):
+                out["meshed_as"] = "shell"
+        elif reading_pending(facts, live=live):
+            out["surface_reading"] = "still being read as a surface, to mesh as a shell (it takes a few minutes)"
+            out["meshed_as"] = "shell"
+        else:
+            why = unread_why(facts, live=live)
+            if why:
+                out["surface_reading"] = f"it could not be read as a surface: {why}"
+        t = thickness_of(messages) if messages else None
+        mm = getattr(t, "mm", None) if t is not None else None
+        out["shell_thickness"] = (f"{mm:g} mm, as they said" if isinstance(mm, (int, float)) and mm > 0 else
+                                  "not given yet - a shell needs one, which they can say in words")
+        return out
+    except Exception:  # noqa: BLE001 - no fact: the chat goes on without it
+        logger.info("surface check: no chat fact (%s)", CHAT_RULE)
+        return None
+
+
+#: where a file goes on as a solid FEA mesh, in the chat's facts
+AS_SOLID = "solid"
+
+
+def routes_for_chat(facts: dict | None, messages=None, *, live: bool = True) -> dict:
+    """WHAT EACH ANALYSIS WILL REALLY DO WITH THIS FILE, for a reply before one is chosen (dev, 18 Dec, session
+    f6682737): read from the functions the FEA stage itself goes by (fea_check.blocker, clean_line), so the chat can
+    never turn away a file the stage then takes. {} before the part is measured. Never raises."""
+    try:
+        from meshpipeline.application import fea_check
+
+        f = facts or {}
+        if not f.get("source_format") and not f.get("validity"):
+            return {}
+        stop, kind, way_out = fea_check.blocker(f, messages, live=live)
+        if is_surface(f, messages) or kind == PENDING_KIND:
+            fea = {"goes_ahead": True, "meshed_as": "shell", "how": "the file is a surface: FEA meshes it as a shell"}
+        elif stop:
+            fea = {"goes_ahead": False, "why": stop, "way_on": way_out}
+        else:
+            clean = (f.get("validity") or {}).get("clean")
+            loose = cad_without_solid(f)
+            fea = {"goes_ahead": True, "meshed_as": AS_SOLID,
+                   "how": ("the file is loose faces, which are sewn into a solid first; then the solid is meshed"
+                           if loose else "the solid is meshed as it is"),
+                   "the_part_panel_will_say": fea_check.clean_line(f, clean if isinstance(clean, bool) else None, "")}
+        from meshpipeline.application.geometry_confirmation import flow_question
+
+        # (the stage's own question about flow through a part on which fewer than two openings are found or marked)
+        asks = flow_question(f.get("inside"), (), f.get("surface"))
+        return {"FEA": fea,
+                "CFD, flow around the part": {"goes_ahead": True, "how": "the flow mesh is made from the file's surface"},
+                "CFD, flow through the part": (
+                    {"goes_ahead": False, "why": asks, "unless": "an inlet and an outlet are marked on the part"} if asks
+                    else {"goes_ahead": True, "how": "the flow mesh is made from the file's surface, between its openings"}),
+                "say": ("where goes_ahead is true the file is taken as it is: never say it cannot be meshed that way, and "
+                        "never ask for a repair, a re-export or another file for it")}
+    except Exception:  # noqa: BLE001 - no fact: the chat goes on without it
+        logger.info("surface check: what each route does was not read", exc_info=True)
+        return {}
+
+
+__all__ = ["AS_SOLID", "routes_for_chat", "CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
+           "PENDING_WORDS", "READING_RULE", "CHAT_MEANS", "CHAT_RULE", "chat_fact", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
            "cad_without_solid", "clean_view", "confirmed_thickness", "is_gap", "is_surface", "measure", "reading_of",
            "reading_pending", "said_shell", "summarise", "thickness_of", "unread_why", "view"]

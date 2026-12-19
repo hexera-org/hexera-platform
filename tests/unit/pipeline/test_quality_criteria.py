@@ -29,7 +29,8 @@ def test_historical_thresholds_are_preserved():
     assert snappy["rc"].threshold == 0 and snappy["rc"].gating
     assert snappy["wall_faces"].op == ">" and snappy["wall_faces"].threshold == 0
     assert snappy["fatal"].op == "empty" and snappy["fatal"].gating
-    assert snappy["max_non_ortho"].threshold == 65.0 and not snappy["max_non_ortho"].gating
+    # (VER-new2: the advisory row reads the verdict's own 70, not snappyHexMesh's maxNonOrtho 65)
+    assert snappy["max_non_ortho"].threshold == 70.0 and not snappy["max_non_ortho"].gating
     cf = {c.key: c for c in criteria_for("cfmesh")}
     assert "fatal" in cf and "rc" in cf
     assert "skew_fraction" not in cf     # localization bar is snappy's (hex+prism) bar
@@ -77,7 +78,7 @@ def test_render_report_carries_measured_values_and_links():
 
 def test_render_defaults_block_covers_both_engines_with_links():
     block = render_defaults_block()
-    assert "[snappyHexMesh]" in block and "[cfMesh]" in block
+    assert "[snapped cube mesh]" in block and "[even-layer cube mesh]" in block
     assert block.count("https://") >= 8
 
 

@@ -38,7 +38,8 @@ def _resolve(dotted: str) -> Callable:
     return getattr(importlib.import_module(mod), name)
 
 
-def apply(lane: str, req: Mapping | None, target: dict) -> dict[str, dict]:
+def apply(lane: str, req: Mapping | None, target: dict, *, placed: Mapping[str, str] | None = None
+          ) -> dict[str, dict]:
     """THE ONE LOOP a plan seam calls: each control the set asks for, applied on `target` by its applier for `lane`,
     or "not applied" with the registry's reason. A control the lane's own older code applies (Legacy) is left to it.
     key -> {"id", "status": "applied" | "nearest" | "not_applied", "built"}."""
@@ -49,6 +50,11 @@ def apply(lane: str, req: Mapping | None, target: dict) -> dict[str, dict]:
             continue
         if isinstance(how, MC.NotHere):
             out[key] = {"id": entry.get("id"), "status": "not_applied", "built": how.why}
+            continue
+        if entry.get("place") and placed and key in placed:
+            # AI-fea-12: asked for ONE place and already set there (`placed`: what was built, in words) - never
+            # also on the whole mesh. No "value": the report holds the rest of the mesh to our own rule's number
+            out[key] = {"id": entry.get("id"), "status": "applied", "built": str(placed[key]), "placed": True}
             continue
         try:
             status, built = _resolve(how)(target, entry.get("choice") or entry.get("value"))
@@ -129,7 +135,8 @@ def fea_wall_elements(target: dict, value) -> tuple[str, str]:
     """FEA solid: N elements through every wall (PLAN-fea-3's 2; a hot spot's wall keeps its own 3 when that is more).
     Each wall zone is sized thickness / N - also where a size range the user set (their notes or their saved
     meshing standard: fea_plan.user_sized, applied before this) would hold it coarser: the count is the more exact
-    ask and wins there, and the words say how many walls that made finer than the shortest size asked."""
+    ask and wins there, and the words say how many walls that made finer than the shortest size asked. A wall the
+    size typed already holds finer than thickness / N keeps that size: both asks are met (PLAN-fea-45)."""
     n = int(value)
     walls = 0
     under_min: list[float] = []          # the shortest size asked, on each wall the count made finer than it
@@ -138,8 +145,11 @@ def fea_wall_elements(target: dict, value) -> tuple[str, str]:
         if not t:
             continue
         before = float(z["size_m"])
-        if z.get("kind") in ("wall", "wall_spot"):
-            z["size_m"] = float(t) / n
+        if z.get("kind") in ("wall", "wall_spot", "taper"):
+            # PLAN-fea-45: the count and a size the user typed are both asks - a wall the typed size already holds
+            # finer than thickness / N keeps it (dev lab, 12 Dec: "2 mm on the whole part, 2 elements through the thin
+            # walls" set the 6.5 mm walls to 3.25 mm, coarser than the 2 mm asked)
+            z["size_m"] = min(before, float(t) / n) if z.get("user") else float(t) / n
             z["wall_elements"] = n
             z["why"] = f"{z.get('why', '').split(':')[0]}: {n} elements through it, as your notes ask"
             walls += 1
@@ -154,7 +164,7 @@ def fea_wall_elements(target: dict, value) -> tuple[str, str]:
         lo = z.get("user_min_m")
         if lo is not None and float(z["size_m"]) < float(lo) * (1 - 1e-6):
             z["count_wins"] = n          # fea_plan.user_words says why it is finer than the range
-            if z.get("kind") in ("wall", "wall_spot"):
+            if z.get("kind") in ("wall", "wall_spot", "taper"):
                 under_min.append(float(lo))
     if not walls:
         return "applied", "no wall of this part is thin enough to set the element size; its own size gives more"

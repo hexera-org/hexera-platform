@@ -30,6 +30,72 @@ DEEPINFRA_BASE_URL: str = optional_env("DEEPINFRA_BASE_URL", "https://api.deepin
 OPENAI_API_KEY: str  = optional_env("OPENAI_API_KEY", "").strip()
 OPENAI_BASE_URL: str = optional_env("OPENAI_BASE_URL", "https://api.openai.com/v1")
 
+# Anthropic (Claude, Messages API). Selectable per role by pointing <ROLE>_PROVIDER at anthropic;
+# no shipped route uses it until the ROUTE_MATRIX defaults say so. Read only by
+# adapters/model_inference/anthropic_api.py and protocols/anthropic*.py.
+ANTHROPIC_API_KEY: str  = optional_env("ANTHROPIC_API_KEY", "").strip()
+ANTHROPIC_BASE_URL: str = optional_env("ANTHROPIC_BASE_URL", "https://api.anthropic.com")
+#: Server-side refusal fallback: "default" lets the API re-run a policy-declined request on the
+#: model Anthropic recommends for that refusal category, inside the same call; "off" returns the
+#: refusal as it is. Anything else is a configuration error, not a model name.
+ANTHROPIC_FALLBACKS: str = optional_env("ANTHROPIC_FALLBACKS", "default").strip().lower()
+if ANTHROPIC_FALLBACKS not in ("default", "off"):
+    raise ConfigurationError(
+        f"ANTHROPIC_FALLBACKS must be 'default' or 'off', got {ANTHROPIC_FALLBACKS!r}")
+#: Whether Claude's thinking comes back as readable summaries ("summarized") or empty
+#: ("omitted", the API default). Summaries feed the live reasoning trace, but they also ride in the
+#: conversation the agents keep (thinking blocks must be replayed unchanged), so they are opt-in.
+ANTHROPIC_THINKING_DISPLAY: str = optional_env("ANTHROPIC_THINKING_DISPLAY", "omitted").strip().lower()
+if ANTHROPIC_THINKING_DISPLAY not in ("omitted", "summarized"):
+    raise ConfigurationError(
+        "ANTHROPIC_THINKING_DISPLAY must be 'omitted' or 'summarized', got "
+        f"{ANTHROPIC_THINKING_DISPLAY!r}")
+#: Thinking cannot be turned off on claude-opus-5-5 and it counts against max_tokens, so a role's
+#: own output ceiling (sized for the reply alone) gets this much added on an anthropic call.
+ANTHROPIC_THINKING_HEADROOM_TOKENS: int = int(optional_env("ANTHROPIC_THINKING_HEADROOM_TOKENS", "16000"))
+
+#: How hard Claude thinks, per role (output_config.effort). The API default on claude-opus-5-5 is
+#: `medium`, so each role states its own. Read only when the role is served by anthropic; the
+#: openai route keeps its API default. Roles that ask for no thinking elsewhere (intake and the
+#: summarizer carry `thinking_off`) start at `low`.
+ANTHROPIC_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def _effort(name: str, raw: str) -> str:
+    value = raw.strip().lower()
+    if value not in ANTHROPIC_EFFORTS:
+        raise ConfigurationError(f"{name} must be one of {ANTHROPIC_EFFORTS}, got {value!r}")
+    return value
+
+
+INTAKE_EFFORT: str = _effort("INTAKE_EFFORT", optional_env("INTAKE_EFFORT", "low"))
+#: CHAT-llm7: how hard the chat writer thinks; blank is the intake's own
+CHAT_EFFORT: str = _effort("CHAT_EFFORT", optional_env("CHAT_EFFORT", "").strip() or INTAKE_EFFORT)
+BUILDER_EFFORT: str = _effort("BUILDER_EFFORT", optional_env("BUILDER_EFFORT", "high"))
+VISUAL_REVIEWER_EFFORT: str = _effort(
+    "VISUAL_REVIEWER_EFFORT", optional_env("VISUAL_REVIEWER_EFFORT", "medium"))
+SEARCH_SUMMARIZER_EFFORT: str = _effort(
+    "SEARCH_SUMMARIZER_EFFORT", optional_env("SEARCH_SUMMARIZER_EFFORT", "low"))
+PLANNER_EFFORT: str = _effort("PLANNER_EFFORT", optional_env("PLANNER_EFFORT", "high"))
+#: how long the planner route's prompt cache is kept ("1h", or "" for the provider's 5 minutes): the mesh engineer runs on
+#: this route, and its user looks at a mesh for minutes between replies (live run 3, 15 Dec). Read by anthropic only.
+_PLANNER_CACHE_TTL = optional_env("PLANNER_CACHE_TTL", "1h").strip()
+PLANNER_CACHE_TTL: str = _PLANNER_CACHE_TTL if _PLANNER_CACHE_TTL in ("1h", "5m", "") else "1h"
+#: THE ENGINEER'S THINKING, SHOWN AS IT GOES (Areen, 17 Dec: the chat should feel like Claude): the planner route (the AI
+#: mesh engineer) gets its thinking back as readable summaries, which the chat shows as live grey lines. "omitted"
+#: turns that off. Display changes only what comes back, never what is thought or billed.
+ENGINEER_THINKING_DISPLAY: str = optional_env("ENGINEER_THINKING_DISPLAY", "summarized").strip().lower()
+if ENGINEER_THINKING_DISPLAY not in ("omitted", "summarized"):
+    raise ConfigurationError(
+        "ENGINEER_THINKING_DISPLAY must be 'omitted' or 'summarized', got "
+        f"{ENGINEER_THINKING_DISPLAY!r}")
+#: THE ENGINEER'S TALK EFFORT (Areen, 15 Dec: replies took 1-3 min): a session starts here; the moment the engineer
+#: calls a planning, building or judging tool (engineer/session.HEAVY_TOOLS) the rest of the SESSION runs at its route's
+#: own effort (PLANNER_EFFORT) - never lowered again, since an effort change empties the prompt cache (live run 3).
+#: Read only when the route is served by anthropic.
+ENGINEER_TALK_EFFORT: str = _effort("ENGINEER_TALK_EFFORT", optional_env("ENGINEER_TALK_EFFORT", "medium"))
+SHELL_FIXER_EFFORT: str = _effort("SHELL_FIXER_EFFORT", optional_env("SHELL_FIXER_EFFORT", "medium"))
+
 DEEPINFRA_CALL_TIMEOUT: int      = int(optional_env("DEEPINFRA_CALL_TIMEOUT",      "1800"))
 DEEPINFRA_CONNECT_TIMEOUT: float = float(optional_env("DEEPINFRA_CONNECT_TIMEOUT", "15"))
 DEEPINFRA_READ_TIMEOUT: float    = float(optional_env("DEEPINFRA_READ_TIMEOUT",    "60"))
@@ -181,4 +247,5 @@ LLM_PROVIDER_KEY_ENV: dict[str, str] = {
     "deepinfra": "DEEPINFRA_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
     "openai": "OPENAI_API_KEY",
+    "anthropic": "ANTHROPIC_API_KEY",
 }
