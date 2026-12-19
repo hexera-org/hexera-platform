@@ -182,6 +182,28 @@ async def test_proceed_is_off_while_the_part_is_read(live, monkeypatch):
     assert (await live.card())["can_approve"] is True
 
 
+# --------------------------------------------------------------------- Opus's card stays up before the plan step
+async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(live, monkeypatch):
+    # 19 Dec, dev and dev-areen: before the intake's plan step the page's GET /chat/card ran the older routes' sync,
+    # which found no plan waiting and withdrew Opus's card - so no card ever showed. Opus keeps the card from the upload on.
+    live.repo.row.intake_gate = {}          # (no intake plan waiting: the plan step is not reached)
+    monkeypatch.setattr(EC, "applies", lambda s: False)
+    monkeypatch.setattr(EC, "early_route", lambda s: EC.EARLY_FEA)
+    monkeypatch.setattr(CP, "_reading_marker", lambda sid: {"state": "done", "since": 1.0, "seconds": 9})
+    await _up(live, "plan")
+    for _ in range(3):
+        card = await live.card()
+        assert card is not None and card["kind"] == "plan" and card["can_approve"] is True, card
+
+
+async def test_off_opus_s_route_the_older_sync_still_takes_a_stale_plan_card_back(live, monkeypatch):
+    live.repo.row.intake_gate = {}
+    monkeypatch.setattr(EC, "applies", lambda s: False)
+    monkeypatch.setattr(EC, "early_route", lambda s: None)
+    await _up(live, "plan")
+    assert await live.card() is None
+
+
 # ------------------------------------------------------------------------------- the approval record at the press
 @pytest.mark.parametrize("route", [EC.EARLY_FEA, EC.EARLY_CFD])
 def test_the_record_made_at_the_press_is_one_the_authority_accepts(route):
