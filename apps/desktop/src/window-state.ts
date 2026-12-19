@@ -7,6 +7,7 @@ export type WindowState = {
   x?: number;
   y?: number;
   isMaximized: boolean;
+  zoomFactor?: number;
 };
 
 export const DEFAULT_WINDOW_STATE: WindowState = {
@@ -17,12 +18,35 @@ export const DEFAULT_WINDOW_STATE: WindowState = {
 
 export const MIN_WINDOW_WIDTH = 1024;
 export const MIN_WINDOW_HEIGHT = 680;
+export const MIN_ZOOM_FACTOR = 0.75;
+export const MAX_ZOOM_FACTOR = 2.0;
 
 function finiteInt(value: unknown): number | undefined {
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return undefined;
   }
   return Math.round(value);
+}
+
+function sanitizeZoomFactor(value: unknown): number | undefined {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return undefined;
+  }
+  const clamped = Math.min(MAX_ZOOM_FACTOR, Math.max(MIN_ZOOM_FACTOR, value));
+  return Math.round(clamped * 100) / 100;
+}
+
+export function defaultZoomFactorForDisplay(logicalWidth: number): number {
+  if (!Number.isFinite(logicalWidth)) {
+    return 1.0;
+  }
+  if (logicalWidth >= 2200) {
+    return 1.25;
+  }
+  if (logicalWidth >= 1750) {
+    return 1.15;
+  }
+  return 1.0;
 }
 
 export function sanitizeWindowState(raw: unknown): WindowState {
@@ -34,6 +58,7 @@ export function sanitizeWindowState(raw: unknown): WindowState {
   const height = Math.max(MIN_WINDOW_HEIGHT, finiteInt(obj.height) ?? DEFAULT_WINDOW_STATE.height);
   const x = finiteInt(obj.x);
   const y = finiteInt(obj.y);
+  const zoomFactor = sanitizeZoomFactor(obj.zoomFactor);
   const state: WindowState = {
     width,
     height,
@@ -42,6 +67,9 @@ export function sanitizeWindowState(raw: unknown): WindowState {
   if (x !== undefined && y !== undefined) {
     state.x = x;
     state.y = y;
+  }
+  if (zoomFactor !== undefined) {
+    state.zoomFactor = zoomFactor;
   }
   return state;
 }

@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { app, BrowserWindow, Notification, session, shell } from "electron";
+import { app, BrowserWindow, Notification, screen, session, shell } from "electron";
 
 import {
   APP_USER_MODEL_ID,
@@ -22,6 +22,7 @@ import {
 import {
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
+  defaultZoomFactorForDisplay,
   loadWindowState,
   saveWindowState,
 } from "./window-state.ts";
@@ -139,6 +140,10 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
     event.preventDefault();
   });
 
+  const display = screen.getDisplayMatching(win.getBounds());
+  const initialZoom = saved.zoomFactor ?? defaultZoomFactorForDisplay(display.workAreaSize.width);
+  let zoomApplied = false;
+
   const persistBounds = () => {
     if (win.isDestroyed()) {
       return;
@@ -150,6 +155,7 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
       x: bounds.x,
       y: bounds.y,
       isMaximized: win.isMaximized(),
+      zoomFactor: win.webContents.isDestroyed() ? initialZoom : win.webContents.getZoomFactor(),
     });
   };
 
@@ -170,7 +176,13 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
     }
   };
 
-  win.webContents.on("dom-ready", injectDesktopPolish);
+  win.webContents.on("dom-ready", () => {
+    if (!zoomApplied) {
+      zoomApplied = true;
+      win.webContents.setZoomFactor(initialZoom);
+    }
+    injectDesktopPolish();
+  });
   win.webContents.on("did-navigate", injectDesktopPolish);
   win.webContents.on("did-navigate-in-page", injectDesktopPolish);
 
