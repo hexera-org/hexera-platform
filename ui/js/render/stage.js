@@ -245,8 +245,6 @@ export const Stage = {
     const sig=JSON.stringify(b);
     if(this._briefSig===sig)return;
     this._briefSig=sig;
-    // A PLAN REPLACED (the one-card rule, mesh_plan.state): the same card, said as out of date, with nothing to press
-    const replaced=!!(b.mesh_plan&&b.mesh_plan.state==='replaced');
     // THE AI MESH ENGINEER'S SESSION (an FEA solid, addendum 1 section 2): no old "Mesh plan" card - no engine, input or
     // check rows the engineer did not decide (live run 1, 15 Dec: "Engine: tetrahedral or shell mesh", and on a reload
     // the card sat under the latest result). Its plan is its own chat message, and the one live card above the chat box
@@ -330,8 +328,7 @@ export const Stage = {
       const at=line&&line.closest('.im');
       if(at)at.after(g);else this.col().appendChild(g);
       this._briefEl=g;}
-    if(replaced)this._briefEl.dataset.cardState='replaced';else delete this._briefEl.dataset.cardState;
-    this._notesHost(live&&!replaced);
+    this._notesHost(live);
     this._partMatches(b.part_matches,parts,'');
     this.scrollBottom();},
 
