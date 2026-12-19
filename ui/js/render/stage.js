@@ -909,8 +909,8 @@ export const Stage = {
     row.ct.textContent=row.state==='done'&&t!=null&&f!=null?`${f} of ${t} fixed`
       :t?`${Math.min(i||0,t)} of ${t}`:'';},
   /* THE LANE AGREES WITH THE RESULT once the run ends: the problems the result lists are the count, the ones it
-     fixed are the fixed, a repair that left problems or a part some meshers refuse marks the lane with a warning,
-     and a part that may still not mesh is said so. Returns the result's headline (its class says the tone). */
+     fixed are the fixed, a repair that left problems or a part that didn't mesh with Hexera marks the lane with a
+     warning, and whether the part meshes with Hexera is said. Returns the result's headline (its class says the tone). */
   _repairEnded(r,meshed=false){const row=this._rr;if(!r)return null;
     const v=headlineOf(r,{meshed});if(!row)return v;
     const probs=r.problems||[];
@@ -1508,8 +1508,8 @@ export const Stage = {
     const rows=this.rows?ROW_KEYS.map(k=>this.rows[k]):[];
     const open=rows.filter(n=>n.state==='active');
     if(data.repair&&data.repair.choice==='standalone')this.repairOnly();
-    // a mesh was built from the repaired part when a repair-and-mesh run passed: its lane then says only how many
-    // meshing tools accept the part, never "may still fail to mesh" under a mesh that is ready
+    // a mesh was built from the repaired part when a repair-and-mesh run passed: its lane then says it meshes with
+    // Hexera, never "didn't mesh" under a mesh that is ready
     const repairSaid=data.repair?this._repairEnded(data.repair,!!data.pass&&data.repair.choice!=='standalone'):null;
     if(cancelled)open.forEach(n=>{n.mark='ended';});
     else if(failed&&!rows.some(n=>n.state!=='todo'&&this.markOf(n)==='bad'))open.forEach(n=>{n.mark='bad';});
