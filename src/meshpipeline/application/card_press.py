@@ -284,8 +284,20 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
             "reply_key": key}
 
 
+def _opus_keeps_card(session: Any) -> bool:
+    """Whether Opus keeps this part's plan card: at the plan step or after (engineer_chat.applies), and before it on the
+    Opus route too (engineer_chat.early_route, from the upload on). Then the older routes' sync never touches the card:
+    with no intake plan waiting yet it would take Opus's card back on every read (19 Dec, dev and dev-areen: the card
+    Opus put up was withdrawn by the page's next GET /chat/card, so no card ever showed)."""
+    from meshpipeline.application import engineer_chat as EC
+    try:
+        return bool(EC.applies(session)) or EC.early_route(session) is not None
+    except Exception:  # noqa: BLE001 - unknown is the older route
+        return False
+
+
 async def _row(session: Any) -> dict[str, Any] | None:
-    if not await asyncio.to_thread(_engineer, session):
+    if not await asyncio.to_thread(_opus_keeps_card, session):
         await asyncio.to_thread(sync_plan, session)
     return await asyncio.to_thread(CR.front, str(session.id))
 
