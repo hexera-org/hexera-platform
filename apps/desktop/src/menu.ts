@@ -1,15 +1,13 @@
-import { Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
 
 import { HEXERA_WEBSITE_URL } from "./config.ts";
 
 export function installApplicationMenu({
   consoleUrl,
   createWindow,
-  onCommand,
 }: {
   consoleUrl: URL;
   createWindow: () => BrowserWindow;
-  onCommand: (command: string) => void;
 }): void {
   const isMac = process.platform === "darwin";
 
@@ -25,9 +23,17 @@ export function installApplicationMenu({
       label: "File",
       submenu: [
         {
-          label: "New Run Tab",
+          label: "New Run",
           accelerator: "CmdOrCtrl+T",
-          click: () => onCommand("new-run"),
+          click: () => {
+            const focused = BrowserWindow.getFocusedWindow();
+            const targetUrl = new URL("/runs/new", consoleUrl.origin).toString();
+            if (focused) {
+              void focused.loadURL(targetUrl);
+            } else {
+              createWindow();
+            }
+          },
         },
         {
           label: "New Window",
@@ -37,12 +43,7 @@ export function installApplicationMenu({
           },
         },
         { type: "separator" },
-        {
-          label: "Close Tab",
-          accelerator: "CmdOrCtrl+W",
-          click: () => onCommand("close-tab"),
-        },
-        ...(isMac ? [] : [{ type: "separator" as const }, { role: "quit" as const }]),
+        isMac ? { role: "close" } : { role: "quit" },
       ],
     },
     {
@@ -52,29 +53,36 @@ export function installApplicationMenu({
       label: "View",
       submenu: [
         {
-          label: "Command Palette",
-          accelerator: "CmdOrCtrl+K",
-          click: () => onCommand("toggle-palette"),
+          label: "Back",
+          accelerator: "CmdOrCtrl+[",
+          click: () => {
+            const wc = BrowserWindow.getFocusedWindow()?.webContents;
+            if (wc?.navigationHistory.canGoBack()) {
+              wc.navigationHistory.goBack();
+            }
+          },
         },
         {
-          label: "Toggle Ops Sidebar",
-          accelerator: "CmdOrCtrl+\\",
-          click: () => onCommand("toggle-sidebar"),
+          label: "Forward",
+          accelerator: "CmdOrCtrl+]",
+          click: () => {
+            const wc = BrowserWindow.getFocusedWindow()?.webContents;
+            if (wc?.navigationHistory.canGoForward()) {
+              wc.navigationHistory.goForward();
+            }
+          },
         },
         { type: "separator" },
-        {
-          label: "Reload Active Tab",
-          accelerator: "CmdOrCtrl+R",
-          click: () => onCommand("reload-tab"),
-        },
+        { role: "reload" },
+        { role: "forceReload" },
+        { type: "separator" },
+        { role: "resetZoom" },
+        { role: "zoomIn" },
+        { role: "zoomOut" },
         { type: "separator" },
         { role: "togglefullscreen" },
         { type: "separator" },
-        {
-          label: "Toggle Active Tab DevTools",
-          accelerator: isMac ? "Alt+Cmd+I" : "Ctrl+Shift+I",
-          click: () => onCommand("toggle-devtools"),
-        },
+        { role: "toggleDevTools" },
       ],
     },
     {
