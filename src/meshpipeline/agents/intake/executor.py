@@ -32,13 +32,6 @@ INTAKE_CATEGORIES = {
     "send_back_change": "change",
 }
 
-# Tools that can change authorization-relevant state. A call from this set AFTER an approval has
-# been established may invalidate it; anything else is read-only for authorization purposes.
-MUTATING_TOOLS = frozenset({
-    "propose_engine_selection", "confirm_engine_selection",
-    "preview_selected_admission", "submit_requirements",
-})
-
 MAX_SEARCH_CALLS = 2   # web_search budget per intake turn (RAG was removed)
 MAX_LOOKUPS = 4        # look_up_mesh calls per intake turn (CHAT-llm13)
 
@@ -59,13 +52,6 @@ REFUSAL_GUIDANCE = (
     "what_would_pass) and ask whether to apply it, so that 'ok' is a complete answer. If another "
     "engine meshes the setup as the user declared it, name it as the other way on."
 )
-
-
-#: Said under the summary when the user's own notes were captured with it, before the plan step had
-#: one line (agents/intake/flow PLAN). Kept so a conversation stored then still reads; never said now -
-#: the plan card lists the notes themselves.
-NOTES_KEPT = ("Your notes are kept word for word, and every step that builds the mesh reads them "
-              "as guidance.")
 
 
 #: The cell-limit question's opening, as conversations from before its removal carry it (Areen, 14 Nov: the cell
@@ -1340,5 +1326,5 @@ class IntakeToolExecutor:
             "do not paraphrase it. Await their explicit approval." + _not_kept))
 
 
-__all__ = ["INTAKE_CATEGORIES", "MAX_LOOKUPS", "MAX_SEARCH_CALLS", "MUTATING_TOOLS", "REFUSAL_GUIDANCE",
+__all__ = ["INTAKE_CATEGORIES", "MAX_LOOKUPS", "MAX_SEARCH_CALLS", "REFUSAL_GUIDANCE",
            "IntakeExecutionState", "IntakeToolExecutor", "IntakeToolResult", "category_of"]

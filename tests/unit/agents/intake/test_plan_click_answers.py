@@ -49,7 +49,7 @@ def _click(face, text=""):
 
 
 def test_the_rule_id_is_cited():
-    assert PT.CLICK_RULE == UN.RULE_CLICK_ANSWERS == "NOTE-22"
+    assert PT.CLICK_RULE == "NOTE-22"
 
 
 @pytest.mark.parametrize("text", ["", "this one", "here", "that hole", "these", "this one please", "That's the one",
@@ -156,10 +156,10 @@ def test_the_which_one_reply_stores_the_ask_with_the_plan_step_state(monkeypatch
     repo.append_message = AsyncMock()
     repo.set_intake_gate = AsyncMock()
 
-    async def _w(note, view, **_k):
+    async def _w(session, note, view, **_k):
         return PT.reply_for(note, view, note_id="n1"), PR.SOURCE_FALLBACK
-    said = asyncio.run(PR.answer_owed(s, _card([ASKED]), owner_id="alice", session_repo=repo, db_factory=_db,
-                                      write_fn=_w))
+    monkeypatch.setattr(PR, "requirement_said", _w)
+    said = asyncio.run(PR.answer_owed(s, _card([ASKED]), owner_id="alice", session_repo=repo, db_factory=_db))
     assert "11 holes" in said
     gate = repo.set_intake_gate.await_args.args[2]
     assert gate[PT.WAITING] == WAITING and gate["approval"] == s.intake_gate["approval"]

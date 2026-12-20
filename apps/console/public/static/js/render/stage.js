@@ -27,7 +27,7 @@ import { displayText } from "./geometry_form.js";
 import { createRunProgress } from "./run_progress.js";
 // THE ONE FORMAT: the five build steps, the one caption under the one bar, each section's fixed facts
 import { BUILD_KEYS, RUNNING, attemptHeading, caption, designFacts, elapsedWords, engineFacts, engineLabel, isMended, isNewTry, stepOf,
-  stepTitle, verdictWords, cadWords } from "../core/run_format.js";
+  stepTitle, verdictWords, cadWords, notReviewed } from "../core/run_format.js";
 // the repair lane's words: every line it shows is built there, from the typed event
 import { foundWords, headlineOf, meshersLine, progressLine, statusOf } from "../core/repair_words.js";
 // the lane's last line for a repair parked for a person: the API's own words (pipeline/repair_attempt._WAITING_LINE)
@@ -40,7 +40,7 @@ import { NUMBERS_ONLY, pictureSrc, reviewEnd, reviewHtml, reviewMark } from "./r
 // the empty stage seats the upload button in its drop zone, and hands it back when it fills
 // the plan card's mesh rows in plain words, and the checks a user can act on
 import { cardChecks, planRows } from "./plan_card.js";
-import { runThinking, thinkingHtml } from "./thinking.js";
+import { STOPPED_HTML, markHtml } from "./thinking.js";
 const Run = createRunProgress();
 /* the progress box's header while a change to a delivered mesh is applied (Stage.changeRun) */
 export const CHANGE_TITLE = "Applying your change";
@@ -80,13 +80,6 @@ const DESIGN_SHOWN = 4;
 /* how many of the mesher's steps the build row shows folded: the NEWEST, the older ones open with the row (a shell
    run says a line per quality pass, and a long run says many) */
 const BUILD_SHOWN = 4;
-/* WORD-tmp3: what a numbered step is a step OF: "Quality pass 4: worst warpage ..." -> "Quality pass #", "Mesh 3 is the
-   best so far: ..." -> "Mesh # is the best so far"; null for a step with no number before its colon ("First mesh done:
-   9,412 elements") */
-export const stepKind = (t) => {
-  const m = String(t || "").match(/^([A-Za-z][^:]{0,60}?):/);
-  return m && /\d/.test(m[1]) ? m[1].replace(/\d[\d,.]*/g, "#") : null;
-};
 
 const MARKS = {
   done: "finished", bad: "did not pass", back: "sent back for a rebuild",
@@ -194,12 +187,19 @@ export const Stage = {
   // \(y^+=30\text{–}300\) an older stored reply may carry, and 40 m/s never split across a line.
   // The user's own words are shown exactly as they typed them.
   // `extra`: what a user's message carried ({attachments, faces, sid}) - drawn above their words, or alone
-  chat(role,text,who,extra){this.clearEmpty();const g=document.createElement('div');g.className='im '+(role==='user'?'user':'assistant');
+  // A message that reads as nothing (the part check's confirmation, said by no one: DESIGN "Chat content") is not drawn:
+  // null. A stopped reply keeps what was written and a small "Stopped" mark (msg.stopped).
+  chat(role,text,who,extra){const msg=extra&&extra.msg;
+    const shown=role==='user'?'':displayText(text,msg&&msg.check_mark);
+    if(role!=='user'&&!shown.trim()&&String(text||'').trim())return null;
+    this.clearEmpty();const g=document.createElement('div');g.className='im '+(role==='user'?'user':'assistant');
     if(role==='user'){const att=extra?attHtml(extra.attachments,extra.faces,extra.sid):'';
       g.innerHTML=`<div class="who">${esc(who||'You')}</div>${att}${String(text||'').trim()||!att?`<div class="bub">${mdBlock(text)}</div>`:''}`;}
     // A REPLY AS FORMATTED TEXT (core/format.mdChat): paragraphs, lists, bold and tables, never raw HTML
-    else g.innerHTML=`<div class="who">${esc(who||'Hexera')}</div><div class="txt md">${mdChat(prettyText(displayText(text,extra&&extra.msg&&extra.msg.check_mark)))}</div>`;
-    this.col().appendChild(g);this.scrollBottom(role==='user');
+    else g.innerHTML=`<div class="who">${esc(who||'Hexera')}</div><div class="txt md">${mdChat(prettyText(shown))}</div>${msg&&msg.stopped?STOPPED_HTML:''}`;
+    // (`extra.at`: the place this reply takes - its turn's, under the message it answers)
+    if(extra&&extra.at&&extra.at.isConnected)extra.at.replaceWith(g);else this.col().appendChild(g);
+    this.scrollBottom(role==='user');
     // a reply that just arrived, whole and checked, is typed out quickly (render/reveal.js); a reopened one shows whole
     if(role!=='user'&&extra&&extra.typed)typeOut(g.querySelector('.txt'));
     // THE WORKSPACE'S SHARE OF AN OPUS MESSAGE (contract 8.8): the packages hear it (steps), its cards are drawn under
@@ -228,11 +228,11 @@ export const Stage = {
     const was=wsReg.replacedCardEl(card,this.col());const c=this._cardEl(card);
     if(was){was.replaceWith(c);return c;}
     this.col().appendChild(c);this.scrollBottom();return c;},
-  // A REPLY ON ITS WAY (NOTE-18): the working mark where it will be (render/thinking.js); the composer removes it
-  // when the reply comes
+  // A REPLY ON ITS WAY: its place in the conversation, with the one still mark (render/thinking.js); the composer
+  // turns it into Opus's turn (createTurn) or removes it when the reply comes
   pending(){this.clearEmpty();const g=document.createElement('div');g.className='im assistant im-pending';
-    g.innerHTML=`<div class="who">Hexera</div><div class="txt" role="status">${thinkingHtml()}</div>`;
-    this.col().appendChild(g);runThinking(g);this.scrollBottom(true);return g;},
+    g.innerHTML=markHtml();
+    this.col().appendChild(g);this.scrollBottom(true);return g;},
   // THE CLOSING ACCOUNT of a finished run, in the same voice as every other turn (render/outcome.js)
   outcome(text,opts){this.clearEmpty();const g=document.createElement('div');g.className='im assistant';
     g.innerHTML=`<div class="who">Hexera</div><div class="txt">${outcomeHtml(displayText(text),opts)}</div>`;
@@ -245,8 +245,6 @@ export const Stage = {
     const sig=JSON.stringify(b);
     if(this._briefSig===sig)return;
     this._briefSig=sig;
-    // A PLAN REPLACED (the one-card rule, mesh_plan.state): the same card, said as out of date, with nothing to press
-    const replaced=!!(b.mesh_plan&&b.mesh_plan.state==='replaced');
     // THE AI MESH ENGINEER'S SESSION (an FEA solid, addendum 1 section 2): no old "Mesh plan" card - no engine, input or
     // check rows the engineer did not decide (live run 1, 15 Dec: "Engine: tetrahedral or shell mesh", and on a reload
     // the card sat under the latest result). Its plan is its own chat message, and the one live card above the chat box
@@ -330,8 +328,7 @@ export const Stage = {
       const at=line&&line.closest('.im');
       if(at)at.after(g);else this.col().appendChild(g);
       this._briefEl=g;}
-    if(replaced)this._briefEl.dataset.cardState='replaced';else delete this._briefEl.dataset.cardState;
-    this._notesHost(live&&!replaced);
+    this._notesHost(live);
     this._partMatches(b.part_matches,parts,'');
     this.scrollBottom();},
 
@@ -684,11 +681,10 @@ export const Stage = {
     cv.onmousemove=(e)=>{const id=at(e);cv.title=id?name(id):'';cv.style.cursor=id&&this._pmOpen!=null?'pointer':'';};
     cv.onclick=(e)=>{e.stopPropagation();this._pmClick(at(e));};},
 
-  /* THE BUTTONS UNDER AN APPLICATION QUESTION (application/purpose_map): what the mesh is for when
-     the words did not say, and an FEA part's analysis type. A click sends the button's words as the
-     user's own answer. A "coming soon" choice is greyed but still clickable: the part is then
-     meshed as for static stress, and the chat says so. One row per open question; the next reply
-     retires it. */
+  /* THE BUTTONS UNDER AN APPLICATION QUESTION (application/purpose_map), on the routes with no Opus path only (on
+     Opus's parts the composer hands none: Opus asks in its own words). A click sends the button's words as the
+     user's own answer. A "coming soon" choice (its label says so) is greyed but still clickable. One row per open
+     question; the next reply retires it. */
   choices(list,pick){
     const old=this._qcEl;
     if(old){old.querySelectorAll('button').forEach(b=>{b.disabled=true;});old.classList.add('done');this._qcEl=null;}
@@ -696,7 +692,7 @@ export const Stage = {
     this.clearEmpty();
     const g=document.createElement('div');g.className='im assistant qc';
     g.innerHTML=`<div class="qc-row" role="group" aria-label="Pick an answer">${list.map((c,i)=>
-      `<button type="button" class="qc-btn${c.soon?' soon':''}" data-i="${i}"${c.soon?' title="Coming soon: meshed as for static stress for now"':''}>${esc(c.label)}</button>`).join('')}</div>`;
+      `<button type="button" class="qc-btn${c.soon?' soon':''}" data-i="${i}">${esc(c.label)}</button>`).join('')}</div>`;
     g.querySelectorAll('.qc-btn').forEach(b=>b.addEventListener('click',()=>{
       const c=list[Number(b.dataset.i)]||{};
       g.querySelectorAll('.qc-btn').forEach(x=>{x.disabled=true;});
@@ -1500,8 +1496,10 @@ export const Stage = {
     // WORD-tmp1: a typed ask the mesh did not meet - never a pass with notes: the warning mark and the count in words
     const asks=data.pass&&data.reviewOutcome==='asks_not_met'?(data.asks||{missed:1,total:0}):null;
     const missed=asks?(asksWords(asks)||'something you asked for was not met'):'';
+    // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: a mesh delivered that no review passed wears the warning mark
+    const unreviewed=data.pass&&notReviewed(data.reviewOutcome);
     const failed=!data.pass&&!cancelled;
-    const outcome=concerns||asks?'concerns':notes?'notes':data.pass?'pass':cancelled?'cancelled':'fail';
+    const outcome=concerns||asks||unreviewed?'concerns':notes?'notes':data.pass?'pass':cancelled?'cancelled':'fail';
     // THE MARKS FOLLOW HOW THE RUN ENDED (see markOf). A cancelled run's open row stopped; a failed
     // run shows its failure where it stopped, unless a row already shows it; a delivered mesh whose
     // review left points open is a warning on that review, not a failure.
@@ -1531,7 +1529,7 @@ export const Stage = {
     this.at(data.endedAt);
     if(this.rows)this._endBuildSteps(this.rows.build);
     {const t0=Date.parse(data.createdAt||''),t1=Date.parse(data.endedAt||'');
-     Run.final({...data,concerns,notes,asks,totalMs:t0>0&&t1>0?t1-t0:(this.t0?this.now()-this.t0:null)},this.now());}
+     Run.final({...data,concerns,notes,asks,unreviewed,totalMs:t0>0&&t1>0?t1-t0:(this.t0?this.now()-this.t0:null)},this.now());}
     open.forEach(n=>this._close(n));
     this._repairClose();
     this.clock(data.createdAt,data.endedAt);

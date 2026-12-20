@@ -11,10 +11,6 @@ from meshpipeline.agents.builder.tools import geometry, meshing, research, works
 
 logger = workspace.logger
 
-#: The staged surface every engine meshes from. Re-exported: several engines and tests import it
-#: from this path.
-STAGED_SURFACE = workspace.STAGED_SURFACE
-
 # THE REGISTRY. Order is the order the model has always seen; the manifest test compares it
 # position by position, because a reordered registry is a changed prompt.
 TOOLS: list[dict] = [
@@ -28,18 +24,6 @@ TOOLS: list[dict] = [
     meshing.SCHEMAS[1],       # run_mesh
     research.SCHEMAS[1],      # run_python
 ]
-
-# What each tool means to the PERSON watching. Tool names are the LLM's vocabulary; the user is
-# owed the action, not the API. Each family declares its own words, so a new tool cannot ship
-# without one (test-enforced).
-ACTIONS: dict[str, str] = {
-    **geometry.ACTIONS, **meshing.ACTIONS, **workspace.ACTIONS, **research.ACTIONS,
-}
-
-
-def action_for(tool_name: str) -> str:
-    return ACTIONS.get(tool_name, "Working")
-
 
 # ROUTING AS DATA. Each entry says which family owns the tool and how its arguments are drawn from
 # the call. Replacing the former `elif` chain matters beyond tidiness: a family can no longer be
@@ -153,28 +137,8 @@ def _active_tools(engine: str = "", user_dispute=None, user_notes=None) -> list[
     return tools
 
 
-# The names production and the test suite import from `agents.builder.tools`. Re-exported from
-# their owning family so this module stays an assembly point rather than a second implementation.
-_PROTECTED_PATHS = workspace._PROTECTED_PATHS
-_confined = workspace._confined
-_restore_protected = workspace._restore_protected
-_tool_write_file = workspace.write_file
-_tool_read_file = workspace.read_file
-_tool_list_directory = workspace.list_directory
-_tool_web_search = research.web_search
-_tool_run_python = research.run_python
-_tool_geometry_report = geometry.geometry_report
-_tool_measure_scales = geometry.measure_scales
-_tool_configure_mesh = meshing.configure_mesh
-_tool_run_mesh = meshing.run_mesh
-_tool_submit_mesh = meshing.submit_mesh
-_RUN_MESH_FEEDBACK_RESERVE = meshing._RUN_MESH_FEEDBACK_RESERVE
-_RUN_MESH_MIN_ATTEMPT = meshing._RUN_MESH_MIN_ATTEMPT
-_contract_patches = meshing._contract_patches
-_contract_wall_patch = meshing._contract_wall_patch
+# (the builder's attempt, context, executor, loop policy and no-op check read it from this package)
 get_spec_run_files = meshing.get_spec_run_files
-input_contract_rejection = meshing.input_contract_rejection
 
-__all__ = ["ACTIONS", "STAGED_SURFACE", "TOOLS", "action_for", "get_spec_run_files",
-           "input_contract_rejection"]
+__all__ = ["TOOLS", "get_spec_run_files"]
 

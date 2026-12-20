@@ -615,16 +615,6 @@ def _fork(fn) -> dict:
     return {"p": p, "rx": rx, "t0": t0, "done_s": None, "done_cpu_s": None, "by_cpu": by_cpu, "start": kind}
 
 
-def _guarded(fn, budget_s: float, ws: Path, grow_s: float | None = None):
-    """fn() in a forked child, stopped past `budget_s`: its result, or its exception raised here (a _Stop with
-    KEPT_SLOW when the guard trips). `grow_s`: MIXED-25, one core's growth is stopped past it (KEPT_GROW)."""
-    from meshpipeline.engines import mixed_run as mr
-
-    if budget_s <= 0:
-        raise mr._Stop(KEPT_SLOW.format(s=0.0))
-    return _wait(_fork(fn), budget_s, ws, grow_s=grow_s)
-
-
 def _wait(h: dict, budget_s: float, ws: Path, grow_s: float | None = None, clock_s: float | None = None):
     """The forked attempt `h`'s result, or its exception raised here; stopped past `budget_s` (MIXED-12, KEPT_SLOW),
     past `clock_s` (MIXED-26, KEPT_CLOCK), or a growth past `grow_s` (MIXED-25, KEPT_GROW) - all counted from its

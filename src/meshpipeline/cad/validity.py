@@ -12,7 +12,6 @@
 from __future__ import annotations
 
 import logging
-import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -142,35 +141,6 @@ def verdict(kind: str, findings: list[Finding], measured: dict, *, complete: boo
 
 
 # ------------------------------------------------------------------------------ entry points ---
-def check_file(path, *, source_format: str | None = None) -> ValidityReport:
-    """The verdict on one uploaded file, whatever its format. Never raises for a bad file: a file
-    that cannot be read is a reason ("unreadable"), not an exception."""
-    from meshpipeline.cad.ingest import IngestError
-    from meshpipeline.cad.ingest.canonical import canonicalise, resolve_format
-    from meshpipeline.contracts.intake_formats import GeometryKind, format_for_key
-
-    t0 = time.time()
-    p = Path(path)
-    try:
-        key = source_format or resolve_format(p)
-    except IngestError as exc:
-        return _unreadable(str(exc), t0)
-    fmt = format_for_key(key)
-    if key == "ecxml":
-        return unchecked("an ECXML thermal model states its parts and is read by its own builder; "
-                         "the clean check judges CAD and triangle files", t0)
-    if fmt is not None and fmt.kind is GeometryKind.surface:
-        return check_surface_file(p, key)
-    with tempfile.TemporaryDirectory(prefix="clean_check_") as tmp:
-        try:
-            canonical = canonicalise(p, Path(tmp), stem="geometry")
-        except IngestError as exc:
-            return _unreadable(str(exc), t0)
-        except Exception as exc:  # noqa: BLE001 - a reader crash is a fact about the file
-            return _unreadable(f"{type(exc).__name__}: {exc}", t0)
-        if canonical.kind is GeometryKind.surface:      # a STEP made of triangles
-            return check_faceted_step(p)
-        return check_cad_file(canonical.path)
 
 
 def check_canonical(uploaded, canonical) -> ValidityReport:

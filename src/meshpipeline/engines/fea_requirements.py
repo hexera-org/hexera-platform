@@ -19,8 +19,6 @@ import numpy as np
 
 from meshpipeline.engines import mesh_requirements as MR
 
-RULE_SIZES = "PLAN-fea-33"
-RULE_REPORT = "PLAN-fea-34"
 #: what a whole-mesh entry is called in the plan's words
 WHOLE = "the whole mesh"
 #: PLAN-fea-33: with a global size G and no shortest edge given, no zone is held finer than BAND_LOW x G - the size
@@ -45,10 +43,6 @@ SET_PER_BUILT = 0.8
 #: size set (the same parts and a beam, 3 Dec: 1.84-2.59, the longest in thin plates; one element in a thousand over
 #: 2.28), so the size handed to the mesher is the cap over this, with a margin; a pass still over it is rebuilt.
 CAP_RATIO = 2.7
-#: FEAREQ-new1: a valid pass that still built an edge over the cap (the cast bracket at 3 mm with the cap over 2.4: 35
-#: of 291,039 elements, the longest 3.23 mm) is built ONCE more with the cap's sizes times the cap over the longest
-#: built, times this
-CAP_REFIT_MARGIN = 0.95
 #: NOTE-new4's rule for the solid: under this share of the elements away from the refined zones (a thin-walled part
 #: whose every wall is refined), the median is over every element
 AWAY_MIN_SHARE = 0.25
@@ -142,27 +136,6 @@ def plan_cap_m(sizes: Mapping[str, Mapping] | None) -> float | None:
     """FEAREQ-new1: the cap the whole mesh's sizes carry (whole_sizes' "cap_m"); None with none."""
     caps = [float(v["cap_m"]) for v in (sizes or {}).values() if v.get("whole") and v.get("cap_m")]
     return min(caps) if caps else None
-
-
-def refit_cap(sizes: Mapping[str, Mapping] | None, longest_mm: float | None) -> dict[str, dict] | None:
-    """FEAREQ-new1: the sizes for the one rebuild after a pass built an edge over the cap - every whole-mesh entry's
-    cap and set size times (cap / longest built) times CAP_REFIT_MARGIN; None with no cap, or nothing over it."""
-    if not sizes or not longest_mm:
-        return None
-    out: dict[str, dict] = {}
-    moved = False
-    for k, v in sizes.items():
-        v = dict(v)
-        cap_mm = float(v.get("cap_mm") or 0.0)
-        if v.get("whole") and v.get("cap_m") and cap_mm and float(longest_mm) > cap_mm:
-            k_fit = cap_mm / float(longest_mm) * CAP_REFIT_MARGIN
-            v["cap_m"] = float(f"{float(v['cap_m']) * k_fit:.6g}")
-            if v.get("set_m"):
-                v["set_m"] = min(float(v["set_m"]), v["cap_m"])
-            v["refit"] = float(f"{k_fit:.4g}")
-            moved = True
-        out[k] = v
-    return out if moved else None
 
 
 def capped(zone_list: list[dict], base_m: float, cap_m: float | None) -> tuple[list[dict], float]:
@@ -515,17 +488,6 @@ def _finer_row(row: Mapping, req: Mapping, finer: list, mesh, *, face_tags, mm_p
             **({"measured": float(f"{built:.4g}")} if built else {}), "area": hit.get("id")}
 
 
-def typical_size(mesh, *, mm_per_unit: float = 1000.0, measures: Mapping | None = None,
-                 plan: Mapping | None = None, face_tags: Mapping[str, Iterable[int]] | None = None) -> float:
-    """NOTE-new5: THE SOLID MESH'S ELEMENT SIZE (mm) - the one number the global-size row is judged on and the result
-    shows ("about 2.5 mm"), so the two never disagree: the median over the surface's triangles of each one's mean
-    corner edge (NOTE-41: what the user measures; the elements' recorded edges only for a mesh with no tetrahedra).
-    FEAREQ-new2: with the plan, only the elements AWAY FROM ITS REFINED ZONES count (`away_from_refined`): holes,
-    fillets, corners and thin walls are finer by design, and they are many small elements - over every element a 2 mm
-    ask read 1.6 mm with 2 mm flats. 0.0 for an empty mesh. `measures`: _measures(mesh), when already read."""
-    return _typical(mesh, measures if measures is not None else _measures(mesh), plan, face_tags, mm_per_unit)[0]
-
-
 def _typical(mesh, m: Mapping, plan: Mapping | None, face_tags, mm_per_unit: float) -> tuple[float, bool]:
     """(typical_size, whether it was read away from the refined zones). Too few elements away from them (a
     thin-walled part, every wall a zone): the median away from the user's OWN finer places at least (the faces they
@@ -548,12 +510,6 @@ def _typical(mesh, m: Mapping, plan: Mapping | None, face_tags, mm_per_unit: flo
         if own is not None and len(own) == len(size) and 0 < int(own.sum()) < len(size):
             size = size[own]
     return float(np.median(size)) * float(mm_per_unit), used
-
-
-#: NOTE-41 (11 Dec, F01): A SIZE FOR THE WHOLE MESH IS JUDGED ON WHAT THE USER MEASURES - the edges of the elements
-#: on the part's surface (each boundary triangle's corners), away from the user's finer places and the rules' refined
-#: ones. The tetrahedra inside a quadratic mesh grow past the size by design and are no measure of it.
-RULE_SURFACE_SIZE = "NOTE-41"
 
 
 def _surface_size(mesh) -> tuple[np.ndarray, np.ndarray] | None:
@@ -704,8 +660,7 @@ def away_from_refined(mesh, plan: Mapping | None, *, face_tags: Mapping[str, Ite
 def report(mesh, req: Mapping | None, *, mm_per_unit: float = 1000.0, order: int = 2,
            applied: Mapping | None = None, through_wall: float | None = None,
            places: Mapping | None = None, face_tags: Mapping[str, Iterable[int]] | None = None,
-           finer: Iterable[Mapping] | None = None, plan: Mapping | None = None,
-           promises: Mapping | None = None) -> dict | None:
+           finer: Iterable[Mapping] | None = None, plan: Mapping | None = None) -> dict | None:
     """PLAN-fea-34: for every requirement read from the notes, what was asked and what the built solid mesh
     delivers (the shape of engines/shell_requirements.report). None with no requirement. `mm_per_unit`: the
     mesh's coordinates in millimetres each (the solid is meshed in metres). `applied`: what the plan's seam did with
@@ -844,11 +799,6 @@ def report(mesh, req: Mapping | None, *, mm_per_unit: float = 1000.0, order: int
                    "delivered": f"not applied - {never_here(row, req) or 'a solid is meshed with tetrahedra'}"}
         rows.append({"id": row["id"], "field": field, "asked": row["asked"], **got,
                      **({"from": row["from"]} if row.get("from") else {}), **MR.carried(row)})
-    if promises:
-        # NOTE-36: each promise checked before meshing settles its row (not met / met differently), and one with no row
-        # of its own gets one - every promise ends in one of three
-        from meshpipeline.engines.promises import settle
-        rows = settle(rows, promises)
     return MR.finish_report(rows, n, DEFINITIONS)
 
 
@@ -905,11 +855,6 @@ def never_here(row: Mapping, req: Mapping | None) -> str:
     return _NEVER_HERE.get(field, "")
 
 
-def summary(rep: Mapping | None, not_applied: int | list = 0) -> str:
-    return MR.summary(rep, kind="solid", not_applied=not_applied)
-
-
-__all__ = ["typical_size", "AWAY_MIN_SHARE", "BAND_LOW", "CAP_RATIO", "CAP_REFIT_MARGIN", "DEFINITIONS", "FIGURES",
-           "LINEAR_WARNING", "REFINED_WORDS", "RULE_REPORT", "RULE_SIZES", "SET_PER_BUILT", "WHOLE", "away_from_refined",
-           "cap_set_m", "capped", "never_here", "part_ids", "plan_cap_m", "refit_cap", "report", "summary",
-           "whole_sizes"]
+__all__ = ["AWAY_MIN_SHARE", "BAND_LOW", "CAP_RATIO", "DEFINITIONS", "FIGURES",
+           "LINEAR_WARNING", "REFINED_WORDS", "SET_PER_BUILT", "WHOLE", "away_from_refined",
+           "cap_set_m", "capped", "never_here", "part_ids", "plan_cap_m", "report", "whole_sizes"]

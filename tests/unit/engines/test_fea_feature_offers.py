@@ -203,7 +203,6 @@ def test_the_stage_sees_each_offer_and_whether_a_note_took_it():
     assert "meshed at the size around them" in facts["what_it_does"] and "nothing is removed" in facts["what_it_does"]
     # what the user gives up is said with every offer (the stage's clause, the chat's sentence)
     assert facts["trade_off"] == FO.TRADE_OFF_CHAT and "less exact" in facts["trade_off"]
-    assert FO.TRADE_OFF == "Stress at them will read less exact."
 
 
 def test_a_note_taken_back_goes_and_every_other_stays_word_for_word():
@@ -220,10 +219,10 @@ def test_a_note_taken_back_goes_and_every_other_stays_word_for_word():
 
 
 def _typed(record, surface, part_id: str, mm: float):
-    from meshpipeline.engines import fea_part_sizes as PS
-    return PS.section("used", entries=[{"parts": [part_id], "everything_else": False, "min_mm": mm, "max_mm": mm,
+    from meshpipeline.cad import part_words as PW
+    return PW.section("used", entries=[{"parts": [part_id], "everything_else": False, "min_mm": mm, "max_mm": mm,
                                         "quote": f"{mm:g} mm there", "why": "typed", "confidence": 1.0}],
-                      table=PS.part_table(record, surface), source="typed")
+                      table=PW.part_table(record, surface), source="typed")
 
 
 def test_the_offers_are_of_the_plan_the_run_will_mesh_with_the_users_typed_sizes(part, monkeypatch):
@@ -238,11 +237,14 @@ def test_the_offers_are_of_the_plan_the_run_will_mesh_with_the_users_typed_sizes
     from meshpipeline.engines import fea_ai as FA
     from meshpipeline.engines import fea_plan_options as PO
     from meshpipeline.engines import mesh_requirements as MR
-    monkeypatch.setattr(FA, "FEA_AI", False)
+    # (no AI step in a unit test: its section as when it gives no decision)
+    async def _no_ai(*a, **k):
+        return FA.section(None, [], status="off", note="")
+    monkeypatch.setattr(FA, "decide", _no_ai)
     record, surface, diag, full = part
     table, _faces, _shown = PW.table_of(record, surface)
     walls = next(r["id"] for r in table if r.get("kind") == "thin wall")
-    common = {"asked": MR.section("none"), "user_notes": [], "ai_state": {}, "state": {"fea_plan_choice": ""},
+    common = {"asked": MR.section("none"), "user_notes": [], "ai_state": {}, "state": {},
               "kept": {}, "key": "", "offers_unit_mm": 1.0}
 
     # the walls typed at 1 mm: the plan the run meshes is bigger than the check's, and the offers are of it
@@ -256,7 +258,7 @@ def test_the_offers_are_of_the_plan_the_run_will_mesh_with_the_users_typed_sizes
         # "without": those same typed sizes with the offer's ask added, planned by the run's own steps
         again = PO.requirements_plan(copy.deepcopy(record), surface, diag, asked=MR.section("none"),
                                      part_sizes=FO.with_ask(used, o["ask"], o["faces"], o["size_mm"], surface),
-                                     ai={"status": "off"}, state={"fea_plan_choice": "", "user_notes": []},
+                                     ai={"status": "off"}, state={"user_notes": []},
                                      kept={}, key="")[1]
         assert o["elements_without"] == again["estimate"]["elements"], o
     fillet = next(o for o in offers if o["kind"] == "fillet")

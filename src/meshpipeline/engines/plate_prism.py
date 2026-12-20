@@ -329,16 +329,6 @@ def inside(face, p: np.ndarray, tol: float) -> bool:
 
 # ------------------------------------------------------------------------------------------------------- reading
 
-#: PLAN-hex1, THE SWEEP NEVER LOSES A HOLE THAT GOES RIGHT THROUGH (11 Dec). A plate with two bores along its length
-#: (dia 14.3, a customer-like part and a generated 150 x 100 x 20 plate) was swept through its thickness with both
-#: bores filled: 19% more material than the part has, and no bore in the mesh. Now (1) a hole across the sweep axis
-#: is filled only when it is BLIND (material past one of its ends) AND SMALL (FILL_MAX_SHARE of the body's volume
-#: or less: a tapped hole in a plate's edge); (2) when the
-#: largest flat face's normal cannot sweep the body with nothing filled, the other flat faces' normals and the
-#: holes' own axes are tried, at most AXIS_TRIES, and the first that sweeps the whole body (its through holes
-#: kept) is the axis; (3) none does: the first reading stands, its through holes not filled, so the body is not a prism stack
-#: there and the route's bricks-and-tetrahedra mesh (engines/plate_fallback) keeps the part as it is.
-RULE_AXIS = "PLAN-hex1"
 AXIS_TRIES = 6
 #: a hole is blind when a point this many radii past one of its ends is inside the body (past a drill's cone tip)
 BLIND_PAST = 1.2

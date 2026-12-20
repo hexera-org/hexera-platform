@@ -234,7 +234,7 @@ class SessionRepository:
         if s:
             s.job_id = job_id
             # WHERE THE RUN STARTED in the conversation: the last message so far carries the run's id, so the
-            # console draws the run's box right after it on a reload, as it did live (ui/js/core/conversation.js).
+            # console draws the run's box right after it on a reload, as it did live (apps/console/public/static/js/core/conversation.js).
             # The model never sees the mark - its messages are rebuilt from role and words alone.
             msgs = list(s.messages or [])
             if msgs and isinstance(msgs[-1], dict):

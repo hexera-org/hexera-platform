@@ -13,36 +13,11 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Protocol
+from typing import Any
 
 from meshpipeline.contracts.workspace import Build, Check
 
 _log = logging.getLogger(__name__)
-
-
-class LedgerBackend(Protocol):
-    """Where the ledger's rows live: the database (A1) or an in-memory ledger (tests)."""
-
-    def list_builds(self, session_id: str, *, study_id: str | None = None) -> list[Build]: ...
-
-    def get_build(self, session_id: str, number: int) -> Build | None: ...
-
-    def reserve_build(self, session_id: str, *, parent: int | None, study_id: str | None, round: int | None,
-                      started_by: str, worker_mode: str | None, engine: str | None) -> int: ...
-
-    def attach_job(self, session_id: str, number: int, job_id: str) -> None: ...
-
-    def finish_build(self, session_id: str, number: int, **fields: Any) -> None: ...
-
-    def add_facts(self, session_id: str, number: int, facts: dict) -> None: ...
-
-    def set_checks(self, session_id: str, number: int, checks: list[Check]) -> None: ...
-
-    def set_version(self, session_id: str, number: int, label: str | None) -> None: ...
-
-    def part_checks(self, session_id: str) -> list[dict]: ...
-
-    def set_part_checks(self, session_id: str, checks: list[dict]) -> None: ...
 
 
 _backend: Any = None
@@ -179,6 +154,6 @@ def read_builds(session_id: str) -> list[Build]:
         return []
 
 
-__all__ = ["LedgerBackend", "aadd_facts", "aattach_job", "afinish_build", "aget_build", "alist_builds",
+__all__ = ["aadd_facts", "aattach_job", "afinish_build", "aget_build", "alist_builds",
            "apart_checks", "areserve_build", "aset_checks", "aset_part_checks", "aset_version", "add_facts", "attach_job", "backend", "finish_build", "get_build", "list_builds",
            "part_checks", "read_builds", "reserve_build", "set_checks", "set_part_checks", "set_version", "use"]

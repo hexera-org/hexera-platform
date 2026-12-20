@@ -73,11 +73,12 @@ def _box_model(gmsh, size=0.4):
     gmsh.model.mesh.generate(3)
 
 
-def test_off_or_missing_binary_leaves_the_mesh_alone():
+def test_a_missing_binary_leaves_the_mesh_alone(monkeypatch):
     gmsh = pytest.importorskip("gmsh")
     _box_model(gmsh)
+    monkeypatch.setattr(M, "binary", lambda: None)
     try:
-        assert M.improve(gmsh, [1], enabled=False) == {"rule": M.RULE, "ran": False, "why": "off (FEA_MMG=off)"}
+        assert M.improve(gmsh, [1]) == {"rule": M.RULE, "ran": False, "why": "mmg3d is not installed in this image"}
     finally:
         gmsh.finalize()
 
@@ -103,7 +104,7 @@ def test_the_same_mesh_back_is_not_kept_and_the_model_is_untouched(tmp_path):
         old = M.TRIGGER_SJ
         M.TRIGGER_SJ = 2.0
         try:
-            rec = M.improve(gmsh, [1], enabled=True, exe=exe)
+            rec = M.improve(gmsh, [1], exe=exe)
         finally:
             M.TRIGGER_SJ = old
         assert rec["ran"] and rec["tried"] == 1 and rec["kept"] == 0
@@ -126,7 +127,7 @@ def test_elements_pinned_by_the_frozen_surface_are_not_sent_to_mmg(tmp_path, mon
                np.array([[0, 1, 2], [0, 1, 3], [1, 2, 3], [0, 2, 3]]), np.ones(4, dtype=np.int64))
         monkeypatch.setattr(M, "_volume_arrays", lambda _g, _v: one)
         monkeypatch.setattr(M, "TRIGGER_SJ", 2.0)
-        rec = M.improve(gmsh, [1], enabled=True, exe=exe)
+        rec = M.improve(gmsh, [1], exe=exe)
         assert rec["tried"] == 0 and rec["kept"] == 0
         assert "corners on the surface" in rec["volumes"][0]["why"]
         assert rec["volumes"][0]["before"]["triggered_pinned"] == rec["volumes"][0]["before"]["triggered"] == 1
@@ -168,7 +169,7 @@ def test_the_real_mmg3d_improves_a_sliver_mesh_with_the_boundary_frozen(tmp_path
         inside = np.setdiff1d(np.arange(len(ntags)), np.unique(tris))
         if not len(inside):
             pytest.skip("no inside node at this size")
-        rec = M.improve(gmsh, [1], enabled=True)
+        rec = M.improve(gmsh, [1])
         assert rec["ran"]
         for row in rec["volumes"]:
             if row.get("kept"):
@@ -286,9 +287,9 @@ def test_with_no_targets_the_pass_records_exactly_what_it_did_before(tmp_path):
         old = M.TRIGGER_SJ
         M.TRIGGER_SJ = 2.0
         try:
-            a = M.improve(gmsh, [1], enabled=True, exe=exe)
-            b = M.improve(gmsh, [1], enabled=True, exe=exe, targets=[])
-            c = M.improve(gmsh, [1], enabled=True, exe=exe, targets=None)
+            a = M.improve(gmsh, [1], exe=exe)
+            b = M.improve(gmsh, [1], exe=exe, targets=[])
+            c = M.improve(gmsh, [1], exe=exe, targets=None)
         finally:
             M.TRIGGER_SJ = old
         for rec in (a, b, c):
@@ -296,8 +297,6 @@ def test_with_no_targets_the_pass_records_exactly_what_it_did_before(tmp_path):
             for row in rec["volumes"]:
                 row.pop("seconds", None)
         assert a == b == c and "targets" not in a
-        assert M.improve(gmsh, [1], enabled=False, targets=None) == {"rule": M.RULE, "ran": False,
-                                                                     "why": "off (FEA_MMG=off)"}
     finally:
         gmsh.finalize()
 
@@ -307,9 +306,9 @@ def test_a_users_limit_sends_a_volume_no_production_limit_would_to_the_pass(tmp_
     exe = _fake_mmg(tmp_path, "shutil.copy(src, dst)")
     _box_model(gmsh)
     try:
-        assert M.improve(gmsh, [1], enabled=True, exe=exe)["volumes"] == []      # nothing a limit would note
+        assert M.improve(gmsh, [1], exe=exe)["volumes"] == []      # nothing a limit would note
         strict = [{"id": "L1", "figure": "edge_ratio", "op": "<=", "target": 1.05}]
-        rec = M.improve(gmsh, [1], enabled=True, exe=exe, targets=strict)
+        rec = M.improve(gmsh, [1], exe=exe, targets=strict)
         assert rec["targets"] == strict and rec["tried"] == 1 and rec["kept"] == 0
         row = rec["volumes"][0]
         assert row["before"]["user_past"] > 0 and row["why"] == "no cavity came back better"
@@ -348,7 +347,7 @@ def test_the_real_mmg3d_aims_at_a_users_limit_and_never_leaves_more_past_it(tmp_
         surf_before = sorted(tuple(sorted(t)) for t in
                              np.asarray(gmsh.model.mesh.getElementsByType(2)[1]).reshape(-1, 3).tolist())
         t = [{"id": "L1", "figure": "min_face_angle", "op": ">=", "target": 35.0}]
-        rec = M.improve(gmsh, [1], enabled=True, targets=t)
+        rec = M.improve(gmsh, [1], targets=t)
         assert rec["ran"] and rec["targets"] == t
         b, a, _tried = M.user_counts(rec)["L1"]
         assert a <= b

@@ -107,7 +107,6 @@ async def test_a_unit_the_cfd_user_names_is_still_recorded_with_a_stage(monkeypa
 
 
 def test_the_stage_settles_the_unit_only_while_a_check_is_open(monkeypatch):
-    import meshpipeline.settings.geometry_check as gcfg
     from meshpipeline.application import geometry_check as gc
     from meshpipeline.contracts import object_storage as osto
 
@@ -120,7 +119,6 @@ def test_the_stage_settles_the_unit_only_while_a_check_is_open(monkeypatch):
                 return b"{}"
             raise osto.ObjectNotFound(object_key)
 
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     monkeypatch.setattr(gc, "naming_requested", lambda sid: None)
     monkeypatch.setattr(gc, "time_boxed", lambda stored, requested, progress=None: stored)
     from meshpipeline.application import geometry_progress as gp
@@ -131,8 +129,6 @@ def test_the_stage_settles_the_unit_only_while_a_check_is_open(monkeypatch):
         monkeypatch.setattr(osto, "get_object_store", lambda c=confirmed: _Store(c))
         monkeypatch.setattr(gc, "read_check", lambda sid, s=status: {"status": s})
         assert gh.stage_settles_unit("s") is want, (status, confirmed)
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", False)
-    assert gh.stage_settles_unit("s") is False
 
 
 @pytest.mark.asyncio

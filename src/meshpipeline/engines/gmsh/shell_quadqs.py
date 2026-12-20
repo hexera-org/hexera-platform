@@ -82,8 +82,6 @@ QQS_TOPO: int | None = 110
 #: each face one size, its first mesh's mean; None: the sizes come in from its edges (the mesher halves what it is
 #: given, and its edges are given half their counts) under the face's own size
 QQS_FIELD: str | None = "local"
-#: gmsh's Mesh.QuadqsSizemapMethod (None: gmsh's own, which reads the sizes off the first triangulation)
-QQS_SIZEMAP: int | None = None
 #: at most this many faces a mesh (the rest keep their first mesh, said)
 MAX_FACES = 400
 
@@ -2253,15 +2251,10 @@ IN_MODEL_TOPO: int | None = None
 IN_MODEL_TOPO_LIGHT: int | None = 110
 IN_MODEL_TOPO_BIG = 15000
 _TOPO_OFF = 100
-#: a new mesh with more than IN_MODEL_FOLD_SHARE of its quads (and more than the first mesh had) at a scaled Jacobian
-#: under IN_MODEL_MIN_JAC (folded or flat) is not kept; fewer are left to the steps after it (the mend, the split of a
-#: quad past Nastran's limits), and the mesh they deliver is checked whole (shell_adapter: a whole route that delivers
-#: an invalid mesh, or one past Nastran's limits, is refused)
+#: a quad at a scaled Jacobian under IN_MODEL_MIN_JAC is folded or flat: it is counted per face and left to the steps
+#: after the mesh (the mend, the split of a quad past Nastran's limits), and the mesh they deliver is checked whole
+#: (shell_adapter: a whole route that delivers an invalid mesh, or one past Nastran's limits, is refused)
 IN_MODEL_MIN_JAC = 0.05
-IN_MODEL_FOLD_SHARE = 0.01
-#: ... and with more quads under POOR_JACOBIAN than the first mesh had, give or take this share of its elements
-IN_MODEL_POOR_SHARE = 0.03
-
 
 def _first_sizes(gmsh, faces: list[int], ceiling: float | None, floor: float | None = None,
                  cap: dict[int, float] | None = None, tiny: tuple[np.ndarray, float, float] | None = None

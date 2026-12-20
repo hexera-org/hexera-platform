@@ -102,7 +102,7 @@ BOXES = """(() => { const b = (q) => { const e = document.querySelector(q); if (
 
 def _same_view(was: dict, now: dict) -> None:
     """The box, the top row and the fold never move. The conversation keeps its place, and gives way at its foot only
-    to the one slot above the chat box ("Reading your part…" from the upload on): it ends above the slot."""
+    to the one slot above the chat box (a missing answer, the card): it ends above the slot."""
     assert {k: now[k] for k in ("box", "top", "fold")} == {k: was[k] for k in ("box", "top", "fold")}, (was, now)
     assert now["stage"][:3] == was["stage"][:3], (was, now)
     if now["slot"]:
@@ -469,7 +469,7 @@ def test_a_package_that_does_not_load_is_said_and_the_page_still_works(page, bas
 
 def test_the_console_page_is_the_same_first_paint():
     # the console draws the same markup itself (apps/console): same script, same classes and ids in the frame
-    page_html = (REPO / "ui" / "index.html").read_text(encoding="utf-8")
+    page_html = (REPO / "apps" / "console" / "public" / "static" / "index.html").read_text(encoding="utf-8")
     here = REPO / "apps" / "console" / "src" / "app" / "_components"
     script = re.search(r"String\.raw`(.*?)`", (here / "first-paint.ts").read_text(encoding="utf-8"), re.S).group(1)
     assert f"<script>{script}</script>" in page_html

@@ -21,7 +21,7 @@ from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallReq
 from meshpipeline.trace.policy import RAW, SAFE, project
 from meshpipeline.trace.sanitizer import MODEL_MARK, sanitize_payload, scrub_text
 
-UI = Path(__file__).parent.parent.parent.parent / "ui"
+UI = Path(__file__).parent.parent.parent.parent / "apps" / "console" / "public" / "static"
 
 
 # F1  tool lifecycle

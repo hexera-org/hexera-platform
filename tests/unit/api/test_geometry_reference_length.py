@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application.geometry_confirmation import reference_length_along_the_flow, stored_lengths
@@ -131,7 +130,6 @@ def confirming(monkeypatch):
     from meshpipeline.persistence import session as dbmod
     from meshpipeline.persistence.repositories import session_repository as srmod
 
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=uuid.uuid4(), messages=[], intake_gate={})
 

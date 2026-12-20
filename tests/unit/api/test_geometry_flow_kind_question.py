@@ -9,7 +9,6 @@ from types import SimpleNamespace
 
 import pytest
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.agents.intake import flow
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import flow_kind as fk
@@ -54,7 +53,6 @@ def _named(facts: dict) -> dict:
 
 @pytest.fixture
 def served(monkeypatch):
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
     session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=uuid.uuid4(),

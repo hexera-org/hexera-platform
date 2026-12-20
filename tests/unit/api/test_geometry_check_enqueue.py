@@ -4,7 +4,6 @@
 # Boundaries: the enqueue helper alone, with the store and the queue seam faked.
 from __future__ import annotations
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import upload
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.contracts import geometry_check as seam
@@ -12,7 +11,6 @@ from meshpipeline.contracts import geometry_check as seam
 
 def _run(monkeypatch, *, enqueuer):
     calls: list[tuple] = []
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     monkeypatch.setattr(gc, "write_status",
                         lambda sid, status, **f: calls.append(("status", status, f.get("reason"))))
 

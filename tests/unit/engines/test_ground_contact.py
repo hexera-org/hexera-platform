@@ -197,13 +197,6 @@ class TestThePenetrationIsBounded:
 
 
 class TestTheContactLine:
-    def test_the_line_is_the_bodys_section_at_the_floor(self):
-        segments, angles = G.contact_line(_box(), 0.1)
-        length = float(np.linalg.norm(segments[:, 1] - segments[:, 0], axis=1).sum())
-        assert length == pytest.approx(2 * (1.0 + 0.4))
-        assert np.allclose(angles, 90.0)
-        assert np.allclose(segments[..., 2], 0.1)
-
     def test_the_footprint_is_where_the_body_meets_the_floor(self):
         c = G.measure_contact(_wheel(0.3, width=0.2))
         (x0, y0), (x1, y1) = c.footprint
@@ -225,19 +218,3 @@ class TestTheNoteSaysWhereTheFloorIs:
         said = G.describe(c)
         assert f"{1000 * c.penetration_m:.3g} mm above its lowest point" in said
         assert "contact patch" in said
-
-
-class TestTheRunnerMeasuresTheStagedBody:
-    def test_it_reads_the_surface_staged_in_the_workspace(self, tmp_path):
-        from meshpipeline.cad.stl_io import write_stl_binary
-        from meshpipeline.engines.snappy import snappy_runner as R
-        nose = _rounded_nose()
-        write_stl_binary(tmp_path / "input.stl", [tuple(map(tuple, t)) for t in nose])
-        c = R.measure_ground_contact(tmp_path)
-        assert c == G.measure_contact(nose.astype(np.float32).astype(float))
-        # the Ahmed variant's numbers: a 288 mm body with a 100 mm nose radius, cut until the
-        # nose meets the floor at 25 degrees - 100 (1 - cos 25) = 9.4 mm on the true circle,
-        # within a facet on a tessellated one (the real file measures 8.05 mm)
-        assert c.kind == G.GRAZING and not c.capped
-        assert c.penetration_m == pytest.approx(0.0094, rel=0.2)
-        assert c.contact_angle_deg >= G.MIN_CONTACT_ANGLE_DEG

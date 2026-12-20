@@ -154,30 +154,10 @@ def prepare_surface(workspace, *, geometry_file: str,
             "surface_regions": list(regions)}
 
 
-#: LAD-cfd-10: the rule that meshes a wrapped skin on cfMesh with no feature edges but its patch borders.
-LAD_WRAP_NO_FEATURES = "LAD-cfd-10"
-
-
-def wrapped_skin(ws: Path) -> bool:
-    """Whether this case meshes the wrap rung's skin (the run's wrap request beside it: pipeline/cfd_wrap)."""
-    from meshpipeline.cad.surface_wrap import WRAP_REQUEST_FILE
-    return (Path(ws) / WRAP_REQUEST_FILE).exists()
-
-
 def _to_fms(ws: Path, feature_angle: float, bashrc: str) -> str:
     reason = scan_case_dicts(ws)
     if reason:
         raise ValueError(f"case dicts rejected: {reason}")
-    if wrapped_skin(ws):
-        # LAD-cfd-10: A WRAPPED SKIN HAS NO CAD EDGES. Its folds are the wrap's own creases (61 to 120 degrees at
-        # every zero-area face cfMesh left on the cooling pipe, the manifold and abc 00063643); feature edges at
-        # 30 degrees pin cfMesh's snapping to them and it collapses faces there. The named STL keeps each patch
-        # border (cfMesh keeps the edges between solids), so the openings are kept: on the pipe's skin no feature
-        # file gave the same patches, checkMesh OK, non-ortho 65.9 where 30 degrees gave 5 zero-area faces.
-        logger.info("cfMesh: the wrapped skin is meshed from its named STL with no feature edges but its "
-                    "patch borders (%s)", LAD_WRAP_NO_FEATURES)
-        (ws / "geom.fms").unlink(missing_ok=True)
-        return "geom.stl"
     fms = ws / "geom.fms"
     from meshpipeline.engines.cfmesh import features as F
     (ws / F.FEATURES_FILE).unlink(missing_ok=True)
@@ -346,6 +326,8 @@ EXTERNAL_SHELL_DEPTH = 4.0
 #: how many halvings below the background cell the wall may sit, external flow (2^8: a far field
 #: tens of body lengths across still reaches a wall cell sized for the body)
 EXTERNAL_MAX_HALVINGS = 8
+#: the growth of a layer stack when none is set (cfMesh's thicknessRatio)
+DEFAULT_LAYER_GROWTH = 1.2
 
 #: THE RUN IS PLANNED IN TIME AS WELL AS IN CELLS. The external wall is sized to spend half the
 #: 8M-cell budget, which at cfMesh's slower rates is more than its old fixed 20-minute cap could
@@ -578,6 +560,26 @@ def external_size_floor(ask, strategy: dict, *, rule_wall: float, largest_extent
                    RULE_SIZE_FLOOR, EXTERNAL_SIZE_FLOOR_MULTIPLE, float(rule_wall), "; ".join(said))
     text = " and ".join(said) + ": that is the coarsest our sizing rule allows for a model this size"
     return out, text[0].upper() + text[1:]
+
+
+def external_defaults() -> dict:
+    """What cfMesh does round a body when the engineer sets nothing, and what it adds by itself - the numbers
+    _configure_external_3d and render_cfmesh_case use, read from here (never copied into the route)."""
+    from meshpipeline.engines.cell_need import build_without_asking
+    from meshpipeline.engines.cfmesh.count_drive import FACTOR_MAX, FACTOR_MIN
+    return {"sizes": ("cfMesh: hexahedra inside, polyhedra at the wall. With no wall size, the wall cell that spends "
+                      f"{EXTERNAL_WALL_BUDGET_SHARE:g} of the cells on the wall from its wetted area (never coarser than "
+                      f"a twentieth of the body), the background the box's largest side over {BACKGROUND_FACTOR:g}; "
+                      f"a wall size set is held to at most {EXTERNAL_SIZE_FLOOR_MULTIPLE:g} times that rule's and to at "
+                      f"most {EXTERNAL_MAX_HALVINGS} halvings of the background cell"),
+            "layers": f"no boundary layers unless set; set layers grow {DEFAULT_LAYER_GROWTH:g} unless a growth is set",
+            "cells": {"most_without_asking": int(build_without_asking())},
+            "added_by_the_mesher": ("a graded wake behind the body, bands round thin parts and boxes in narrow gaps "
+                                    "(each priced into the plan); with no size set, the wall made a level coarser at a "
+                                    "time until the run fits one cfMesh run, and the count driven to the plan once the "
+                                    f"mesher's first count is read (every cell size scaled once, by {FACTOR_MIN:g} to "
+                                    f"{FACTOR_MAX:g}); a mesh at its quality limit gets the mesher's own second tries, the best "
+                                    "measured kept. Each is said in the build's notes")}
 
 
 def _mm_words(m: float) -> str:
@@ -826,10 +828,14 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
     import meshpipeline.settings.policy as _pol_n
     from meshpipeline.engines import cell_need as _CN
     # TIME-tmp1: the base plan fits what is left of the attempt's share of the run's time (engines/cell_need.time_fit)
+    #: what the mesher decided by itself on this case, said to the engineer with the build (never silent)
+    _told: list[str] = []
     _fit = _CN.time_fit()
     if _fit is not None and int(cell_budget or _pol_n.CELL_HARD_LIMIT) > _fit:
         logger.info("cfMesh: budget %s -> %d cells to fit this attempt's share of the run's time (%s)",
                     cell_budget, _fit, _CN.RULE_FIT)
+        _told.append(f"the cell budget was cut from {int(cell_budget or _pol_n.CELL_HARD_LIMIT):,} to {int(_fit):,} "
+                     "to fit what is left of this attempt's share of the run's time")
         cell_budget = int(_fit)
     _theirs = _ask is not None and (_ask.user_budget() or _ask.floor is not None)
     _grow_lim = (int(cell_budget) if cell_budget and (_theirs or int(cell_budget) < int(_pol_n.CELL_HARD_LIMIT))
@@ -898,10 +904,15 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
             # 00134075); never coarsened (the gap plan refines a coarser wall back: 00185618 102k -> 503k cells)
             _one = CR.cfmesh_one_layer_cells(
                 _ask, bore_D=_bore, max_cell=max_cell, wall_cell=wall_cell,
-                growth=float(strategy.get("thickness_ratio", 1.2)), min_background=((vol / (0.4 * cell_budget)) ** (1.0 / 3.0) if cell_budget else 0.0))
+                growth=float(strategy.get("thickness_ratio", DEFAULT_LAYER_GROWTH)), min_background=((vol / (0.4 * cell_budget)) ** (1.0 / 3.0) if cell_budget else 0.0))
             if _one is not None:
                 wall_cell, max_cell, _band_r = _one[0], _one[1], 0.0
+    _wall_asked = wall_cell
     wall_cell = max(wall_cell, max_cell / float(2 ** max(1, int(max_halvings))))
+    if wall_cell > _wall_asked * (1.0 + 1e-6) and strategy.get("wall_cell") is not None:
+        _told.append(f"the wall cells were held at {wall_cell * 1e3:.4g} mm, not the {_wall_asked * 1e3:.4g} mm set: "
+                     f"cfMesh reaches at most {int(max_halvings)} halvings of its {max_cell * 1e3:.4g} mm background "
+                     "cell")
     if snap_wall:
         # a wall size the engine chose from the budget: the octree level at or above it
         wall_cell = snap_to_octree(max_cell, wall_cell)
@@ -1193,6 +1204,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                         "lengthZ": t.box_max[2] - t.box_min[2]} for i, t in enumerate(_wp.tiers)]
         _blocks += _object_refinement_blocks(_wake_boxes)
         logger.warning("cfMesh external wake (PLAN-cfd-7): %s", _wp.summary())
+        _told.append(_wp.summary())
         # the wake's boxes are in the cells the run is planned at, so the machine is chosen for them and the size
         # brake measures the octree against what the case really makes (a protected near wake can cost past the body)
         _add_to_plan(plan, _wp.cells)
@@ -1318,7 +1330,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         else:
             _LH.tell_unsplit(_ask, ws)
     if n_layers > 0 or any(int(v) > 0 for v in _lh_n.values()):
-        ratio = float(strategy.get("thickness_ratio", 1.2))
+        ratio = float(strategy.get("thickness_ratio", DEFAULT_LAYER_GROWTH))
         first = strategy.get("first_layer_thickness")
         first_line = (f" maxFirstLayerThickness {float(first):.6g};" if first else "")
         # cfMesh's keyword is allowedDiscontinuity: the old "allowDiscontinuity" was silently
@@ -1404,7 +1416,11 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         _plan_path.unlink(missing_ok=True)
 
     est_bg = int(vol / max(max_cell, 1e-30) ** 3)
+    if plan is not None and plan.get("coarsened_levels") and plan.get("priced") != "internal" and plan.get("note"):
+        _told.append(str(plan["note"]))
+    _told += [n for n in (_narrow_note, _budget_note, _thin_note) if n]
     return {"max_cell_size": round(max_cell, 6), "wall_cell_size": round(wall_cell, 6),
+            **({"told": [t[0].upper() + t[1:] for t in _told]} if _told else {}),
             "n_layers": n_layers, "features": len(strategy.get("features") or []),
             "est_background_cells": est_bg,
             **({"wake_refinement": _wake_rec} if _wake_rec is not None else {}),
@@ -1993,6 +2009,19 @@ def _configure_internal(workspace, *, strategy: dict, wall_patch: str,
     if t.get("folded_stls"):
         # blind plugs are wall, physically: their triangles join the wall surface
         _srcs[_wall_key] = [_srcs[_wall_key], *t["folded_stls"].values()]
+    return configure_staged(workspace, t=t, srcs=_srcs, wall_key=str(_wall_key), declaration=_decl,
+                            sizing_declaration=_sizing_decl, strategy=strategy, wall_patch=wall_patch,
+                            contract_patches=contract_patches, args=args, cell_budget=cell_budget)
+
+
+def configure_staged(workspace, *, t: dict, srcs: dict, wall_key: str, declaration: list, sizing_declaration: list,
+                     strategy: dict, wall_patch: str, contract_patches: list, args: dict, cell_budget: int) -> dict:
+    """The internal case written from a fluid already staged and bound to the declaration (`t`: the staging record,
+    `srcs`: each patch's triangle file(s), the wall under `wall_key`) - the tail of _configure_internal, and the
+    engineer's cfMesh route through a part (engineer/routes/foam_cfd), which stages the fluid once with the hex core's
+    staging (engines/bodyfit/internal.stage_fluid)."""
+    ws = Path(workspace)
+    _srcs, _wall_key, _decl, _sizing_decl = dict(srcs), wall_key, declaration, sizing_declaration
     from meshpipeline.engines.workspace_facts import read_input_kind
     _fluid_declared = read_input_kind(workspace) == "fluid-domain"
     if not t.get("wall_bounds_fluid") and not _fluid_declared and t.get("source") != "surface":
@@ -2292,6 +2321,10 @@ def _configure_external_3d(workspace, *, geometry_file: str, strategy: dict, wal
                             "configure_mesh again." if not _sized_here else
                             "No setting of this engine makes it fit - STOP and end your turn."))}
     _clear_run_too_long(workspace)
+    if not _sized_here or strategy.get("features"):
+        # PLAN-cfd-11: a size the caller set (the engineer's wall cell or regions) is built as set, never driven
+        from meshpipeline.engines.cfmesh.count_drive import mark_sizes_given
+        mark_sizes_given(workspace)
     _thin_said = summary.get("thin_note")
     if _floor_said:
         summary["size_floor_note"] = _floor_said

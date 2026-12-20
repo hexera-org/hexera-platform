@@ -19,10 +19,10 @@ RULE = "WS-A1"
 #: the contract's status words (contracts/workspace.BuildStatus)
 STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
                 "not_delivered": "Not delivered", "stopped": "Stopped"}
-#: the five steps of "Creating the mesh" (ui/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
+#: the five steps of "Creating the mesh" (apps/console/public/static/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
 STEP_NAMES = (("ready", "Getting the machine ready"), ("surface", "Meshing the surface"),
               ("volume", "Filling the volume"), ("layers", "Boundary layers"), ("improve", "Improving the elements"))
-#: which step a narration kind is part of (the same table as ui/js/core/run_format.KIND_STEP)
+#: which step a narration kind is part of (the same table as apps/console/public/static/js/core/run_format.KIND_STEP)
 KIND_STEP = {"machine": "ready", "read": "surface", "measure": "surface", "refine": "surface", "fill": "volume",
              "layer": "layers", "check": "improve", "export": "improve"}
 #: the FEA run's own step keys (engines/fea_times.NAMES) that narration.STAGES does not name, by their step
@@ -76,12 +76,6 @@ def study_of(payload: Mapping | None) -> dict[str, Any]:
     if st.get("worker_mode") in ("as_set", "fix", "free"):
         out["worker_mode"] = str(st["worker_mode"])
     return out
-
-
-def number_new(existing: Iterable[int], count: int) -> list[int]:
-    """The numbers the next `count` builds of a part get: after the highest ever given."""
-    top = max([int(n) for n in existing] or [0])
-    return list(range(top + 1, top + 1 + max(0, int(count))))
 
 
 # ------------------------------------------------------------------------------------------------------------- facts
@@ -307,5 +301,5 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
 
 
 __all__ = ["ENGINEER_FILE", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
-           "measured_of", "num", "number_new", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
+           "measured_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

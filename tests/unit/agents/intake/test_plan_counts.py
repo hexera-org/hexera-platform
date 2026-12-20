@@ -4,15 +4,12 @@
 #       question stays a question and a size stays a size.
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import plan_talk as PT
 from meshpipeline.application import part_matches as PM
 from meshpipeline.contracts import user_notes as UN
-from meshpipeline.engines import fea_ai
 
 #: (as typed, the bound, the whole number, the number as typed)
 PHRASES = [
@@ -58,7 +55,6 @@ def _view(notes, *, flow, rows=()):
 @pytest.mark.parametrize("route,flow,noun", ROUTES)
 @pytest.mark.parametrize("text,what,value,typed", PHRASES)
 def test_a_count_is_a_checklist_row_and_the_reply_says_it(monkeypatch, route, flow, noun, text, what, value, typed):
-    monkeypatch.setattr(fea_ai, "FEA_AI", True)
     notes = _notes(text)
     view = _view(notes, flow=flow)
     nid = str(UN.own_notes(notes)[-1]["id"])
@@ -72,18 +68,8 @@ def test_a_count_is_a_checklist_row_and_the_reply_says_it(monkeypatch, route, fl
 
 
 def test_the_newest_note_that_states_a_count_gives_the_row(monkeypatch):
-    monkeypatch.setattr(fea_ai, "FEA_AI", True)
     view = _view(_notes("about 800k elements", "finer at the holes", "max 500,000 elements"), flow=False)
     assert [r["size"] for r in view["rows"]] == ["at most 500,000 elements"]
-
-
-def test_with_the_fea_ai_step_off_the_count_row_is_still_shown_the_run_reads_it_in_code(monkeypatch):
-    # NOTE-xx: the run plans the count it reads in code from the same words (engines/fea_driver.typed_count), so the
-    # row shows with the AI step off too - before, it was hidden because only the AI step applied a count
-    monkeypatch.setattr(fea_ai, "FEA_AI", False)
-    notes = _notes("keep it under 1.5 million elements")
-    assert len(_view(notes, flow=False)["rows"]) == 1
-    assert len(_view(notes, flow=True)["rows"]) == 1            # the flow reader applies it on every flow mesh
 
 
 def _sized(nid="n0"):
@@ -93,7 +79,6 @@ def _sized(nid="n0"):
 
 @pytest.mark.parametrize("flow,wins", [(False, "your sizes win"), (True, "the count comes first")])
 def test_a_count_beside_a_typed_size_is_told_which_wins_and_never_promised(monkeypatch, flow, wins):
-    monkeypatch.setattr(fea_ai, "FEA_AI", True)
     notes = _notes("use 3 mm everywhere", "keep it under 1.5 million elements")
     nid = str(UN.own_notes(notes)[-1]["id"])
     view = _view(notes, flow=flow, rows=[_sized(str(UN.own_notes(notes)[0]["id"]))])
@@ -117,7 +102,6 @@ def _count_facts(text="keep it under 1.5 million elements"):
 
 
 def test_the_guard_takes_a_natural_count_reply_and_refuses_a_wrong_one(monkeypatch):
-    monkeypatch.setattr(fea_ai, "FEA_AI", True)
     _note, _view_, _nid, f = _count_facts()
     assert f["applied"][0]["count"] == {"bound": "at most", "number_as_typed": "1.5 million", "noun": "elements"}
     assert PR.check("Will do, I'll keep the mesh under 1.5 million elements.", f) == ""
@@ -126,19 +110,3 @@ def test_the_guard_takes_a_natural_count_reply_and_refuses_a_wrong_one(monkeypat
     assert PR.check("Will do, I'll keep it under 2 million elements.", f).startswith("a number not in the facts")
 
 
-def test_the_reply_is_the_models_when_the_guard_takes_it_and_the_plain_line_when_not(monkeypatch):
-    monkeypatch.setattr(fea_ai, "FEA_AI", True)
-    note, view, nid, _f = _count_facts()
-
-    def run(reply):
-        async def model(messages, *, job_id, user_id):
-            assert "count" in messages[0]["content"]
-            return reply
-        monkeypatch.setattr(PR, "_ask", model)
-        return asyncio.run(PR.written(note, view, note_id=nid))
-    good = run("Will do, I'll keep it under 1.5 million elements.")
-    assert good["source"] == PR.SOURCE_MODEL and good["text"].endswith("under 1.5 million elements.")
-    bad = run("I couldn't find a mesh setting in that.")
-    assert bad["source"] == PR.SOURCE_FALLBACK and bad["text"] == "I'll keep it under 1.5 million elements."
-    # CHAT-new2: filler in front of a true line is refused too
-    assert run("Sounds good, I'll keep it under 1.5 million elements.")["source"] == PR.SOURCE_FALLBACK

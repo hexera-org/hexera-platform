@@ -15,7 +15,7 @@ import pytest
 
 from meshpipeline.contracts import decision_record as dr
 from meshpipeline.contracts import mesh_design as MD
-from meshpipeline.contracts.user_notes import read_remarks, record_remark
+from meshpipeline.contracts.user_notes import record_remark
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import mesh_requirements as MR
 from meshpipeline.events import MAX_RECEIPT_WHY, receipt
@@ -108,21 +108,6 @@ def test_the_staged_files_name_is_never_a_design_line():
 
     assert FD.staged_words("geometry.brep", healed=False) == ""
     assert FD.staged_words("geometry.brep", healed=True) == "The part was healed before it was measured."
-
-
-def test_the_count_line_replaces_the_models_own_remark_on_the_notes(tmp_path):
-    from meshpipeline.engines import fea_driver as FD
-
-    record_remark(tmp_path, "Used the requested target of about 800k elements; the geometry remains intact.",
-                  by="fea_ai")
-    FD.tell_count(tmp_path, "you asked for about 800k elements; planned about 1.51M.")
-    assert read_remarks(tmp_path) == ["you asked for about 800k elements; planned about 1.51M."]
-    # no count line: the model's remark is the only word on the notes, and it stays
-    other = tmp_path / "other"
-    other.mkdir()
-    record_remark(other, "Refined the fillets as asked.", by="fea_ai")
-    FD.tell_count(other, "")
-    assert read_remarks(other) == ["Refined the fillets as asked."]
 
 
 # ----------------------------------------------------- the walls line ---------------------------------------

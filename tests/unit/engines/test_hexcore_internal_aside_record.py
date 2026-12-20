@@ -11,7 +11,7 @@ WHY = "inlet does not reach outlet: the inside of your part is 2 separate spaces
 
 
 def test_the_step_aside_is_written_as_the_runs_refusal_with_its_own_words(tmp_path):
-    words = f"{FS.ASIDE_LEAD}{WHY}. {FS.ASIDE_TAIL}"
+    words = f"{FS.ASIDE_LEAD}{WHY}."
     I.write_aside_record(tmp_path, "two_fluids", words)
     r = read_refusal(tmp_path)
     assert r is not None and r.cause == FailureCause.NOT_BUILT.value
@@ -21,9 +21,10 @@ def test_the_step_aside_is_written_as_the_runs_refusal_with_its_own_words(tmp_pa
 
 
 def test_a_stop_on_the_engineers_route_never_promises_another_mesher():
-    words = f"{FS.ASIDE_LEAD}{WHY}. {FS.ASIDE_TAIL}"
+    words = f"{FS.ASIDE_LEAD}{WHY}."
     said = I.plain_stop_words(words)
-    assert FS.ASIDE_LEAD not in said and "standard mesher" not in said and FS.PINNED_TAIL not in said
-    assert WHY[1:] in said and said.endswith("Nothing was meshed.")
-    wrap = f"{FS.ASIDE_LEAD}{WHY}. The standard mesher tries the part as it was staged."
-    assert I.plain_stop_words(wrap) == f"{WHY[:1].upper()}{WHY[1:]}. Nothing was meshed."
+    assert FS.ASIDE_LEAD not in said and "standard mesher" not in said
+    assert said == f"{WHY[:1].upper()}{WHY[1:]}. Nothing was meshed."
+    # the step-aside's own sentence closes on its reason: it promises no other mesher
+    assert FS.aside_words("too_few_ports").endswith(".") and "mesher" not in FS.aside_words("too_few_ports").lower()
+    assert not hasattr(FS, "ASIDE_TAIL") and not hasattr(FS, "PINNED_TAIL")

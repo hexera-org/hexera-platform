@@ -20,7 +20,6 @@ from unittest.mock import AsyncMock
 import pytest
 from tests.unit.cad.ecxml_models import Ecxml, ducted_board, set_top_box, standard_materials, tiny_board
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import geometry_hold as gh
@@ -381,7 +380,6 @@ def served(scouted, monkeypatch):
     from meshpipeline.persistence.repositories import geometry_source_repository as gsr
 
     monkeypatch.setattr(gsr, "GeometrySourceRepository", _Sources)
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=uuid.uuid4(), messages=[], intake_gate={},
                               input_kind=None, intake_patches=None)

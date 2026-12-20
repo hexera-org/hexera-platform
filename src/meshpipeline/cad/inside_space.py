@@ -62,8 +62,6 @@ CURVED_LOOP = 0.03
 #: notch, back round its top and down - never the rim of one opening. An equal tee's saddle-shaped branch hole
 #: strays half its width; the notched ring adapter's band (batch 4) 1.24.
 BAND_LOOP = 1.0
-#: docs/RULES.md id of that reading
-BAND_LOOP_RULE = "INS-24"
 #: A pocket counts as a passage of the part when it holds at least this share of the largest
 #: pocket's space; a smaller one (a bolt hole beside a flange's bore, a blind dimple) is a side
 #: pocket: its mouths are kept, proposed as not an opening.
@@ -1652,8 +1650,6 @@ MOUTH_MATERIAL = 0.5
 #: cup with four stubs); a step in a venturi's bore, its cap a third bore and two thirds wall: 66 - a cap
 #: that still opens onto the bore, kept as before.
 MOUTH_FACES_MATERIAL = 0.9
-#: docs/RULES.md id of the reading that a mouth opens straight onto both its spaces, never through material
-THROUGH_MATERIAL_RULE = "INS-15"
 
 
 def _through_material(lp: _Loop, flat_lab: np.ndarray, grid: Grid, sgn: float, target: int,
@@ -1786,67 +1782,6 @@ def leak_test(V: np.ndarray, F: np.ndarray, seed, *, cells: int = GRID_CELLS, li
     if got.point is None:
         return None, got.facts
     return Leak(point=np.asarray(got.point, float), width=float(got.width), passage=float(got.passage)), got.facts
-
-
-def _leak_test_cubes(V: np.ndarray, F: np.ndarray, seed, *, cells: int = GRID_CELLS) -> tuple[Leak | None, dict]:
-    """The leak test before INT-tmp12 (one grid, the wall thickened a cube at a time): kept for comparison only."""
-    from scipy import ndimage
-    grid = Grid.around(V.min(axis=0), V.max(axis=0), cells=cells)
-    shape = grid.shape
-    wall = np.zeros(grid.n, dtype=bool)
-    wall[raster(V[F], grid)] = True
-    s = grid.index(seed)
-    facts: dict = {"cell_m": round(grid.h, 9), "grid": list(shape)}
-    W = wall.reshape(shape)
-    if W[s]:
-        facts["seed_in_wall"] = True
-        # the nearest free cube to the seed stands in for it
-        free = np.argwhere(~W)
-        if not len(free):
-            return None, facts
-        f_ = free[np.argmin(np.linalg.norm(free - np.asarray(s), axis=1))]
-        s = (int(f_[0]), int(f_[1]), int(f_[2]))
-    lab, _n = _label(~W)
-    me = int(lab[s])
-    border = _border_labels(lab)
-    facts["flood_cells"] = int(np.sum(lab == me))
-    if me not in border:
-        facts["sealed"] = True
-        return None, facts
-    facts["sealed"] = False
-    reached = lab == me
-    st = ndimage.generate_binary_structure(3, 1)
-    thick = W.copy()
-    for r in range(1, 5):
-        thick = ndimage.binary_dilation(thick, structure=st)
-        if thick[s]:
-            break
-        lab_r, _ = _label(~thick)
-        mr = int(lab_r[s])
-        if mr not in _border_labels(lab_r):
-            inside = ndimage.binary_dilation(lab_r == mr, structure=st, iterations=r + 1)
-            gap = reached & ~inside & ndimage.binary_dilation(inside, structure=st)
-            pts = np.argwhere(gap)
-            if len(pts):
-                p = grid.centre(pts.mean(axis=0))
-                return Leak(point=p, width=(2 * r - 1) * grid.h), facts
-            break
-    # a wide way out: where the flood leaves the seed's own region, about - the reached cube nearest
-    # the seed that touches the grid's border region is no help, so the farthest-reaching cube of
-    # the flood inside the boundary's box is named instead
-    lo, hi = V.min(axis=0), V.max(axis=0)
-    pts = np.argwhere(reached)
-    cen = grid.centre(pts)
-    # a wide way out: the flood's cubes on the boundary's own box, inside it - where the space
-    # inside crosses out of the part's extent - the one nearest the seed
-    inb = np.all((cen >= lo - 0.5 * grid.h) & (cen <= hi + 0.5 * grid.h), axis=1)
-    on_box = inb & np.any((cen <= lo + grid.h) | (cen >= hi - grid.h), axis=1)
-    if on_box.any():
-        c = cen[on_box]
-        p = c[int(np.argmin(np.linalg.norm(c - np.asarray(seed, dtype=float), axis=1)))]
-    else:
-        p = cen[0]
-    return Leak(point=p, width=math.inf), facts
 
 
 __all__ = ["GRID_CELLS", "MAP_MAX_TRIANGLES", "MIN_ACROSS", "PASSAGE_SHARE", "Grid", "InsideMap", "Leak", "PartialMap",

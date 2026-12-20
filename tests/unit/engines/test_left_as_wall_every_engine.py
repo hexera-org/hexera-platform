@@ -72,11 +72,6 @@ def _hexcore(ws, t, decl):
     return set(keep["openings"])
 
 
-def _snappy(ws, t, decl):
-    from meshpipeline.engines.snappy.drivers import _bind_declared_ports
-    return set(_bind_declared_ports(t, decl, bore=True)[0]["openings"])
-
-
 def _cfmesh(ws, t, decl):
     from meshpipeline.engines.cfmesh.cfmesh_runner import _bind_intake_shared
     return set(_bind_intake_shared(t, decl, bore=True)[0]["openings"])
@@ -96,7 +91,8 @@ def _netgen(ws, t, decl, monkeypatch=None):
     return set(got["openings"])
 
 
-@pytest.mark.parametrize("engine", [_hexcore, _snappy, _cfmesh, _netgen], ids=["hexcore", "snappy", "cfmesh", "netgen"])
+# (snappyHexMesh and cfMesh through a part on Opus's routes bind on the hex core's staging: engineer/routes/foam_cfd)
+@pytest.mark.parametrize("engine", [_hexcore, _cfmesh, _netgen], ids=["hexcore", "cfmesh", "netgen"])
 def test_one_opening_on_no_hole_is_left_as_wall_and_the_rest_meshed_on_every_engine(tmp_path, problems, engine):
     ws = tmp_path / "ws"
     t = _staged(ws)
@@ -106,7 +102,7 @@ def test_one_opening_on_no_hole_is_left_as_wall_and_the_rest_meshed_on_every_eng
     assert problems == [("an opening was left as wall", "vent")]
 
 
-@pytest.mark.parametrize("engine", [_hexcore, _snappy, _cfmesh], ids=["hexcore", "snappy", "cfmesh"])
+@pytest.mark.parametrize("engine", [_hexcore, _cfmesh], ids=["hexcore", "cfmesh"])
 def test_with_no_outlet_left_the_refusal_stands_on_every_engine(tmp_path, problems, engine):
     from meshpipeline.engines.port_binding import BindError
     ws = tmp_path / "ws"
@@ -119,17 +115,15 @@ def test_with_no_outlet_left_the_refusal_stands_on_every_engine(tmp_path, proble
 
 def test_an_opening_already_left_as_wall_is_bound_by_no_engine_and_not_staged_again(tmp_path, monkeypatch):
     from meshpipeline.cad import cad_tessellate as CT
-    from meshpipeline.cad import surface_wrap as SW
     from meshpipeline.cad.internal_surface import write_left_as_wall
     ws = tmp_path / "ws"
     t = _staged(ws)
     write_left_as_wall(ws, {"vent": "x"})
     # the binding: the full declaration given, the vent left out before binding (nothing refused)
-    assert _snappy(ws, t, _declared()) == {"feed", "exit"}
+    assert _cfmesh(ws, t, _declared()) == {"feed", "exit"}
     # the CAD tessellation is given no port for it
     seen = {}
     monkeypatch.setattr(CT, "_tessellate_internal", lambda g, o, **kw: seen.update(kw) or {"stls": {}})
-    monkeypatch.setattr(SW, "wrap_staged_if_asked", lambda rec, out: rec)
     CT.tessellate_internal("part.step", ws / "_internal_stls",
                            declared_ports=[{"name": "feed"}, {"name": "exit"}, {"name": "vent"}])
     assert [p["name"] for p in seen["declared_ports"]] == ["feed", "exit"]

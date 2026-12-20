@@ -75,7 +75,7 @@ def test_the_build_driver_receives_the_whole_typed_context(tmp_path, driver_spy,
     monkeypatch.setattr(T.meshing, "input_contract_rejection", lambda *_a, **_k: "")
     ctx = _context(tmp_path, engine="cfmesh", unit=LengthUnit.inch)
 
-    T._tool_run_mesh(ctx)
+    T.meshing.run_mesh(ctx)
 
     got = driver_spy["context"]
     assert got is ctx, "the driver received something other than the context it was given"
@@ -107,7 +107,7 @@ def test_every_engine_build_driver_accepts_the_same_context_shape(engine, tmp_pa
     monkeypatch.setattr(T.meshing, "input_contract_rejection", lambda *_a, **_k: "")
     ctx = _context(tmp_path, engine=engine)
 
-    T._tool_run_mesh(ctx)
+    T.meshing.run_mesh(ctx)
 
     assert driver_spy["context"] is ctx
 
@@ -139,7 +139,7 @@ def test_the_factor_that_arrives_is_the_one_the_unit_defines(unit, factor, tmp_p
     monkeypatch.setattr(T.meshing, "input_contract_rejection", lambda *_a, **_k: "")
     ctx = _context(tmp_path, engine="cfmesh", unit=unit)
 
-    T._tool_run_mesh(ctx)
+    T.meshing.run_mesh(ctx)
 
     got = driver_spy["context"]
     assert got.interpretation.scale_to_metres == factor
@@ -147,7 +147,7 @@ def test_the_factor_that_arrives_is_the_one_the_unit_defines(unit, factor, tmp_p
 
 
 def test_geometry_report_also_carries_the_context(tmp_path, driver_spy):
-    T._tool_geometry_report(_context(tmp_path, engine="cfmesh"))
+    T.geometry.geometry_report(_context(tmp_path, engine="cfmesh"))
 
     assert driver_spy["inspect_context"] is not None
     assert driver_spy["inspect_context"].interpretation.unit == "mm"

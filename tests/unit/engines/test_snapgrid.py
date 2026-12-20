@@ -169,19 +169,9 @@ def test_interfaces_at_block_steps_stay_under_the_regions_skewness_bar():
     assert n0 < lay.n_cells < 1.1 * n0
 
 
-def test_the_grid_holds_every_plane_the_model_states_and_grows_smoothly():
-    pl = place(read_ecxml(tiny_board().xml()))
-    grid = G.build_grid(pl, G.GridPlan(max_cells=10**6, growth=1.3))
-    for i in range(3):
-        for v in G.cluster(pl.planes[i], pl.tol.noise):
-            assert np.abs(grid.lines[i] - v).min() < 1e-12
-        w = grid.widths(i)
-        assert (w > 0).all()
-        # growth holds within ceil rounding of an interval's cell count
-        assert np.max(np.maximum(w[1:] / w[:-1], w[:-1] / w[1:])) < 1.3 * 1.5
-
-
 def test_a_model_that_cannot_keep_its_layers_within_the_budget_is_told_the_count_it_needs():
+    from meshpipeline.engines.snapgrid import blocks as B
+
     doc = Ecxml("Stack")
     doc.material("Si", 2330, 700, 0.8, ("isotropic", 150))
     doc.domain((0, 0, 0), (0.1, 0.1, 0.05))
@@ -190,7 +180,7 @@ def test_a_model_that_cannot_keep_its_layers_within_the_budget_is_told_the_count
         doc.block(f"L{k}", (0.01 + 0.002 * k, 0.01, z + 0.0001 * k), (0.03, 0.03, 2e-5), "Si")
     pl = place(read_ecxml(doc.xml()))
     with pytest.raises(G.OverBudget) as exc:
-        G.build_grid(pl, G.GridPlan(max_cells=1000))
+        B.build_layout(pl, G.GridPlan(max_cells=1000))
     assert exc.value.needed > 1000
     assert f"{exc.value.needed:,}" in str(exc.value)
 

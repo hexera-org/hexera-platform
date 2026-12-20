@@ -187,6 +187,9 @@ class _RevalidatingStatic(StaticFiles):
         return resp
 
 
+# THE /ui SHELL: the console's own static tree (apps/console/public/static, the one copy of the browser client) served
+# with its index.html. Customers reach the client through the console; this serving stays because the local stack
+# (`make dev-up`, docker-compose has no console) and the browser suite (tests/ui, release gate 3b) open the page here.
 if _os.path.isdir(rtcfg.STATIC_DIR):
     app.mount("/static", _RevalidatingStatic(directory=rtcfg.STATIC_DIR), name="static")
 

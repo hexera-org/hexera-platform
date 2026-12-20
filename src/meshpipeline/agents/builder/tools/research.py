@@ -72,10 +72,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "run_python":      "Computing sizes",
-    "web_search":      "Looking up guidance",
-}
 
 def web_search(query: str, job_id: str = "") -> dict:
     # Runs inside asyncio.to_thread (off the main loop), so a fresh event loop

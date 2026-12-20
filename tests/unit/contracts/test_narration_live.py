@@ -54,18 +54,6 @@ def test_a_count_that_moves_on_the_same_stage_is_said_again_with_the_plans_estim
     assert len({s["op_id"] for s in rec.said}) == 3
 
 
-def test_a_cfd_plan_says_what_it_decided_in_plain_words():
-    ext = N.cfd_plan_lines(internal=False, cells=2100000, layers=5, wake=True, boxes=2)
-    assert ext[0].startswith("The flow goes around your part")
-    assert "5 thin wall layers follow every wall, where the flow changes fastest." in ext
-    assert "The wake behind the part gets finer cells." in ext
-    assert ext[-1] == "I expect about 2.1M cells."
-    inner = N.cfd_plan_lines(internal=True, cells_across=3, layers=0)
-    assert inner == ["The fluid fills the inside of your part, so I'm meshing the space within it.",
-                     "At least 3 cells go across the narrowest passage, so the flow there is resolved."]
-    assert not any(N.leaks(line) for line in ext + inner)
-
-
 def test_the_review_line_counts_the_points_never_a_key_a_failure_title_or_a_promised_pass():
     # dev-areen tee, 3 Dec: "The review asked for one more pass, to fix: near wall layers generated." - a key as words,
     # and a pass that never ran; the criterion's concern is its failure title, which a milder finding contradicts

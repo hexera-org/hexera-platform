@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 import pytest
+from tests import shell_structure_measure as SSM
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer
 
 from meshpipeline.engines import mesh_requirements as MR
@@ -174,7 +175,7 @@ def _washer(n: int = 12, r: float = 1.0, R: float = 1.8, twist: float = 0.0) -> 
 
 
 def test_a_mapped_grid_is_fully_regular():
-    got = SS.measure(_grid(6, 4))
+    got = SSM.measure(_grid(6, 4))
     assert got["valence4"] == 1.0 and got["rect"] == 1.0 and got["aligned"] == 1.0 and got["holes"] == 0
 
 
@@ -284,7 +285,7 @@ def test_every_bolt_hole_gets_a_washer_and_the_field_is_mapped(web):
     assert s["washers"] == 6 and s["holes"] == 6
     assert s["washers_ogrid"] + s["washers_boxed"] == 6               # the plate was cut into a grid
     assert s["mapped_faces"] >= s["faces"] // 2
-    got = SS.measure(mesh)
+    got = SSM.measure(mesh)
     assert got["holes"] == 6 and got["holes_ringed"] == 6
     assert all(h["around"] % 4 == 0 and h["around"] >= 8 for h in got["hole_list"])
     assert got["valence4"] > 0.8 and len(mesh.trias) == 0
@@ -303,7 +304,7 @@ def test_free_mesh_in_the_notes_turns_washers_and_mapping_off(web):
     mesh, applied = _mesh(brep, rec, _criteria(pattern="free mesh"))
     s = applied["quality"]["structure"]
     assert s["washers"] == 0 and s["mapped_faces"] == 0 and s["switched_off"] == "free"
-    assert SS.measure(mesh)["holes_ringed"] == 0
+    assert SSM.measure(mesh)["holes_ringed"] == 0
     row = next(r for r in applied["requirements"]["rows"] if r["field"] == "free_mesh")
     assert row["met"] is True
 
@@ -340,7 +341,7 @@ def test_a_junction_keeps_one_node_per_point_and_a_rectangle_is_one_grid(tmp_pat
     BRepTools.Write_s(surf, str(brep))
     mesh, applied = _mesh(brep, rec)
     assert applied["quality"]["structure"]["mapped_faces"] == applied["quality"]["structure"]["faces"]
-    assert len(mesh.trias) == 0 and SS.measure(mesh)["rect"] > 0.99
+    assert len(mesh.trias) == 0 and SSM.measure(mesh)["rect"] > 0.99
     # no two nodes at one point (the junction's rows share their nodes)
     from scipy.spatial import cKDTree
 
@@ -479,7 +480,7 @@ def test_a_hole_drawn_as_several_edges_still_gets_its_washer(tmp_path):
         assert (s["holes_redrawn"] == 6) if s["washers_ogrid"] else (1 <= s["holes_redrawn"] <= 4), s
         assert s["washers"] == 6 and s["no_washer"] == {}, s
         assert all(h["edges"] == 1 for h in s["hole_list"] if h["edges_before"] != h["edges"])
-        assert SS.measure(mesh)["holes_ringed"] == 6 and applied["quality"]["valid"]
+        assert SSM.measure(mesh)["holes_ringed"] == 6 and applied["quality"]["valid"]
 
 
 def test_every_hole_has_its_line_in_the_record(web, monkeypatch):
@@ -567,7 +568,7 @@ def test_holes_in_fitted_pieces_get_their_washers(tmp_path, monkeypatch, redraw)
     if redraw:
         assert s["holes_redrawn"] == 6 and {h["edges_before"] for h in s["hole_list"]} == {3, 4}
         assert {h["edges"] for h in s["hole_list"]} == {1}
-    got = SS.measure(mesh)
+    got = SSM.measure(mesh)
     assert got["holes_ringed"] == 6 and applied["quality"]["valid"]
 
 
@@ -975,7 +976,7 @@ def test_a_round_plate_with_a_bolt_circle_gets_rings_and_spokes(tmp_path):
     q = applied["quality"]
     assert q["valid"] and q["within_nastran"]
     assert all(r["met"] is not False for r in applied["requirements"]["rows"])
-    assert SS.measure(mesh)["holes_ringed"] >= 8      # (the measure counts the rim's own loop too)
+    assert SSM.measure(mesh)["holes_ringed"] >= 8      # (the measure counts the rim's own loop too)
 
 
 def test_an_empty_curve_loop_costs_no_washer(web, monkeypatch):

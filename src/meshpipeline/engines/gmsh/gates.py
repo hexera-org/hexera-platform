@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import logging
 from pathlib import Path
 
 from meshpipeline.contracts.failure_cause import FailureCause
@@ -12,8 +11,6 @@ from meshpipeline.engines.gates import GateCtx, GateSpec, refuse
 from meshpipeline.engines.gmsh.gmsh_runner import quality_shortfalls
 from meshpipeline.engines.region_check import gate_port_areas
 from meshpipeline.engines.resolution_policy import CELL_LIMIT_PROVES, gate_cell_limit
-
-logger = logging.getLogger(__name__)
 
 #: Minimum elements that must span the NARROWEST bounding-box dimension. gmsh sizes
 #: from a factor of the part DIAGONAL, so a long thin duct (diagonal = length) can end

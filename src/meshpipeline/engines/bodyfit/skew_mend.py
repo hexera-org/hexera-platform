@@ -74,8 +74,6 @@ MAX_MOVES = 48
 CHUNK_VERTS = 400_000
 #: the most mended spots the record lists by place
 PLACES_MAX = 20
-#: [True]: mend; [False] restores the old behaviour (the skewed faces stay and the check is missed)
-ENABLED = [True]
 #: the points as built, kept beside the case (outside constant/) until the mended mesh passed its check
 BACKUP = "skew_mend_points.orig"
 
@@ -497,8 +495,6 @@ def mend(ws: Path, faces=None, *, limit: float = SKEW_LIMIT, aim: float = SKEW_A
     it was and says why. {} when there was nothing to mend."""
     from meshpipeline.engines import cfd_cell_measures as CM
     from meshpipeline.engines.bodyfit.hexcore_block import write_points
-    if not ENABLED[0]:
-        return {}
     bad = skew_set(ws) if faces is None else np.unique(np.asarray(faces, np.int64))
     if not len(bad):
         return {}

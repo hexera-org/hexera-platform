@@ -60,7 +60,7 @@ def test_the_delivery_gate_passes_a_valid_fea_mesh_on_every_route(route):
 @pytest.mark.parametrize("route", sorted(ROUTES))
 def test_no_quality_row_gates_an_fea_mesh_on_any_route(route):
     keys = {r["key"] for r in vl.gating_rows("gmsh", {"quality": ROUTES[route]})}
-    assert not keys & set(vl.FEA_NOTE_ONLY)
+    assert not keys & {"elements_under_floor", "max_non_ortho"}
     assert "fatal" in keys      # validity still gates
 
 

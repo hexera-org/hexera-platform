@@ -129,10 +129,3 @@ export function upScope(job, sessionId) {
   }
   return { scope: "session", id: sessionId };
 }
-
-/** The "Up" selector's markup: a label and a small select. */
-export function upSelectHtml(id, axis) {
-  const opts = UP_AXES.map(([v, l]) => `<option value="${v}"${v === axis ? " selected" : ""}>${l}</option>`).join("");
-  return `<label class="v-up" title="Which axis of the part points up"><span>Up</span>`
-    + `<select id="${id}" aria-label="Which axis points up">${opts}</select></label>`;
-}

@@ -18,8 +18,6 @@ from pathlib import Path
 RULE = "RUN-11"
 LOG_FILE = "fea_stage_log.jsonl"
 TIMES_FILE = "fea_times.json"
-#: one step over this share of the run is said in the closing message
-MOST_SHARE = 0.5
 #: the steps in plain words (the report's table), in the order a run takes them
 NAMES: dict[str, str] = {
     "measuring": "Measuring the part",
@@ -147,23 +145,6 @@ def load(ws) -> dict | None:
     return s if isinstance(s, dict) else None
 
 
-def _clock(seconds: float, total: float) -> str:
-    return f"{seconds / 60:.0f}" if total >= 120 else f"{seconds:.0f}"
-
-
-def most_words(s: Mapping | None) -> str:
-    """The closing message's line when one step took more than MOST_SHARE of the run, else ""."""
-    if not s or not s.get("stages"):
-        return ""
-    total = float(s.get("total_s") or 0.0)
-    top = max(s["stages"], key=lambda r: float(r["seconds"]))
-    if total <= 0 or float(top["seconds"]) <= MOST_SHARE * total:
-        return ""
-    unit = "min" if total >= 120 else "s"
-    return (f"Most of the time, {_clock(float(top['seconds']), total)} of {_clock(total, total)} {unit}, went to "
-            f"{str(top['name'])[0].lower()}{str(top['name'])[1:]}.")
-
-
 def table_rows(s: Mapping | None) -> list[list[str]]:
     """The report's rows: [step, time] - the fill with how it ran, each improving pass with what it did."""
     if not s:
@@ -188,5 +169,5 @@ def _duration(seconds: float) -> str:
     return f"{int(seconds // 60)} min {int(round(seconds % 60)):02d} s"
 
 
-__all__ = ["FILLS", "LOG_FILE", "MOST_SHARE", "NAMES", "RULE", "TIMES_FILE", "load", "log", "most_words", "read",
+__all__ = ["FILLS", "LOG_FILE", "NAMES", "RULE", "TIMES_FILE", "load", "log", "read",
            "summary", "table_rows", "write"]

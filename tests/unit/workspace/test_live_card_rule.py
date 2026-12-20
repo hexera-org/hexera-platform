@@ -9,26 +9,22 @@ from __future__ import annotations
 import time
 
 import pytest
+from fastapi import HTTPException
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import engineer_followup as FU
+from meshpipeline.application import pipeline_run as PR
+from meshpipeline.application import study_lead as LEAD
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import version_service as VS
+from meshpipeline.contracts import start_gate
+from meshpipeline.engineer.ws_tools import study_lead as T
+from meshpipeline.engineer.ws_tools import versions as V
 
-from fastapi import HTTPException  # noqa: E402
-
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import engineer_followup as FU  # noqa: E402
-from meshpipeline.application import pipeline_run as PR  # noqa: E402
-from meshpipeline.application import study_lead as LEAD  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import version_service as VS  # noqa: E402
-from meshpipeline.contracts import start_gate  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
-from meshpipeline.engineer.ws_tools import versions as V  # noqa: E402
-
-from .test_study_lead_proceed_route import JOB, POINTS, SID, _study, plan_up, route  # noqa: E402,F401
-
-START_GATE = True
+from .test_study_lead_proceed_route import JOB, POINTS, SID, _study, plan_up, route  # noqa: F401
 
 #: ten ways of saying go
 GO = ["okay go", "looks good", "yes", "start", "mesh it now", "Proceed", "go ahead and build it", "yep, do all three",
@@ -226,11 +222,16 @@ async def test_the_versions_press_saves_that_version(live, monkeypatch):
     assert made == [("Wing", 1, 2, 1)] and live.jobs == [] and got.reply == "Saved Wing v1.2. It is in the Versions window."
 
 
-async def test_the_changes_press_starts_one_change_run_with_every_message_on_the_card(live):
+async def test_an_older_change_card_pressed_on_opus_s_part_hands_every_message_to_opus(live):
+    # (re-audit #2 application R8: the press started the change run itself, with a fixed line; on Opus's part every
+    # message is Opus's to read, and only Opus's own card starts a run - the kept routes' press: test_older_routes_
+    # card_approval)
     FU._on_the_card(str(SID), PARENT, [{"id": "m1", "words": "finer holes"}, {"id": "m2", "words": "3 layers"}], True)
     got = await live.press()
-    assert live.changes == [["finer holes", "3 layers"]] and got.job_id == JOB and str(got.change_of) == PARENT
-    assert live.repo.row.job_id == JOB                              # the part's run now
+    _nothing_started(live)
+    assert got.job_id is None and got.change_of is None
+    turn = live.asked[-1]
+    assert turn["kind"] == CP.CHANGE_PRESSED_KIND and "finer holes" in turn["text"] and "3 layers" in turn["text"]
 
 
 # ------------------------------------------------------------------------------- Areen's words on a fresh part
@@ -281,17 +282,27 @@ async def test_no_second_mesh_is_started_while_one_is_being_made(live, monkeypat
 
 
 async def test_a_press_that_fails_leaves_the_card_to_press_again(live, monkeypatch):
-    await _up(live, "change")
+    await _up(live, "version")
 
-    async def no(db, parent, notes):
-        raise ValueError("your credits are used up")
-    ok = FU.start_change
-    monkeypatch.setattr(FU, "start_change", no)
+    async def no(session_id, proposal_id):
+        raise VS.VersionError("your credits are used up")
+    async def ok(session_id, proposal_id):
+        return {"name": "Wing", "number": "1.2"}
+    monkeypatch.setattr(VS, "make", no)
     with pytest.raises(HTTPException) as e:
         await live.press()
     assert "your credits are used up" in e.value.detail["message"] and e.value.detail["card"]["can_approve"] is True
-    monkeypatch.setattr(FU, "start_change", ok)
-    assert (await live.press()).job_id == JOB
+    monkeypatch.setattr(VS, "make", ok)
+    assert (await live.press()).reply == "Saved Wing v1.2. It is in the Versions window."
+
+
+async def test_opus_not_reached_on_a_change_card_leaves_it_to_press_again(live, monkeypatch):
+    await _up(live, "change")
+    monkeypatch.setattr(EC, "ask", lambda session, **kw: "")
+    with pytest.raises(HTTPException) as e:
+        await live.press()
+    assert e.value.detail["message"] == CP.CHANGE_NOT_ASKED and e.value.detail["card"]["can_approve"] is True
+    _nothing_started(live)
 
 
 # ----------------------------------------------------------------------------------------------- the real queue

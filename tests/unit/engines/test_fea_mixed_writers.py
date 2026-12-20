@@ -14,6 +14,8 @@ import pytest
 
 gmsh = pytest.importorskip("gmsh")
 
+from tests import fea_readback as FRB
+
 from meshpipeline.engines import fea_quality  # noqa: E402
 from meshpipeline.engines import fea_writers as W  # noqa: E402
 from meshpipeline.engines.gmsh.abaqus_deck import (  # noqa: E402
@@ -258,7 +260,7 @@ def test_every_file_carries_every_kind_the_right_way_out(tmp_path, case, order):
     assert _boundary_faces(inp_conn) <= inp_faces
 
     # NASTRAN
-    bdf = W.read_bdf(tmp_path / "mesh.bdf")
+    bdf = FRB.read_bdf(tmp_path / "mesh.bdf")
     card = {"hex": "CHEXA", "wedge": "CPENTA", "pyr": "CPYRAM", "tet": "CTETRA"}
     assert Counter(bdf.element_kinds.values()) == Counter({card[FAMILY[int(re.sub(r"\D", "", k))]]: c
                                                            for k, c in want.items()})
@@ -270,7 +272,7 @@ def test_every_file_carries_every_kind_the_right_way_out(tmp_path, case, order):
     assert len(bdf.face_nodes) == len(mesh.faces)   # SET3 k for the k-th face
 
     # ANSYS
-    cdb = W.read_cdb(tmp_path / "mesh.cdb")
+    cdb = FRB.read_cdb(tmp_path / "mesh.cdb")
     ansys = Counter(cdb.element_kinds.values())
     if order == 1:
         assert ansys == Counter({"SOLID185": len(els)})

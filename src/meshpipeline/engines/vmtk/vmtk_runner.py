@@ -438,15 +438,6 @@ def configure_mesh(workspace, *, strategy: dict, wall_patch: str = "",
                           "geometry: give source_points+target_points (coordinates on the "
                           "inlet and outlet ends) or source_ids+target_ids (open-profile ids "
                           "from geometry_report). Interactive seeding cannot run headless.")}
-    # CFDREQ-1: THE USER'S REQUIREMENTS from their notes (engines/cfd_requirements) - the one seam. None: the spec
-    # is exactly the one it always was
-    from meshpipeline.engines import cfd_requirements as CR
-    _ask = CR.Ask.of(ws, "vmtk")
-    if _ask is not None:
-        # CFDREQ-13: the vessel's median radius is the reference its layer stack is a share of
-        _staged = read_staging(ws) or {}
-        _r = (_staged.get("radius_m") or {}).get("median") if isinstance(_staged.get("radius_m"), dict) else None
-        s = CR.vmtk_spec(_ask, s, radius_m=float(_r) if _r else None)
     # THE RESOLUTION LADDER'S RUNG (engines/resolution_policy, LAD-cfd-1): a retry after a sound
     # fill short of the floor puts `factor` times the cells across every passage - the edge factor
     # is the local radius' share, so the fill stays local to each passage's own width (PLAN-cfd-1)
@@ -483,14 +474,6 @@ def configure_mesh(workspace, *, strategy: dict, wall_patch: str = "",
                           "wide costs the cube of its gap. snappyHexMesh or cfMesh can stretch "
                           "their cells along the passage and fit it.")}
     (ws / "vmtk_spec.json").write_text(json.dumps(s, indent=2))
-    if _ask is not None:
-        _fit = s.get("boundary_layers")
-        if _ask.n_layers is not None and isinstance(_fit, int) and _fit < int(_ask.n_layers):
-            _ask.nearest("layers:count", f"{_fit} layers: {int(_ask.n_layers)} would not fit the cell budget")
-        # NOTE-13: cells across set by the edge factor, which the budget fit may have coarsened - said with the count
-        CR.vmtk_cells_built(_ask, float(s.get("edge_length_factor") or 0.0))
-        _ask.write(ws)
-        CR.say_sync(ws, _ask.lines())
     out: dict = {"spec": s, "pype": " ".join(build_pype(s))}
     if plan:
         out["predicted_cells"] = plan.get("predicted")
@@ -615,37 +598,10 @@ def run_cartesian_mesh(workspace, *, timeout: int, context=None) -> dict:
     # tool handed a path that does not exist (the dispatch-contract test does) still dispatches
     # through the contract, which then reports the missing case itself.
     if ws.is_dir():
-        _note_way_on(ws, str(getattr(context, "broken_mesh_moves_to", "") or ""))
         members = _native_payload_members(ws)
         note_native_pass(ws, _pass_for_payload(ws, members, read_native_pass))
         note_native_payload(ws, members)
     return run_mesh(ws, engine="vmtk", timeout=timeout)
-
-
-#: THE SPEC KEY saying a layered fill whose layers will not untangle gives way to the NEXT ENGINE
-#: (the run moves on, pipeline/engine_fallback) rather than to this engine's layer-free fill: the
-#: plan asks for wall layers, and a later engine is left to build them. Absent: the layer-free fill.
-LAYERS_MOVE_ON = "layers_move_on_to"
-
-
-def _note_way_on(ws: Path, next_engine: str) -> None:
-    """Write into the spec the run ships which way a non-untangling layer goes: to `next_engine`
-    (the engine this run moves to, builder context broken_mesh_moves_to) when the plan asks for
-    wall layers and there is one; else nothing - the ladder's layer-free fill, as before. The spec is
-    rewritten only when that changes, so a run that never meets the brake ships what it always did."""
-    p = ws / "vmtk_spec.json"
-    try:
-        spec = json.loads(p.read_text())
-    except (OSError, ValueError):
-        return
-    want = next_engine if (next_engine and int(spec.get("boundary_layers") or 0) > 0) else ""
-    if str(spec.get(LAYERS_MOVE_ON) or "") == want:
-        return
-    if want:
-        spec[LAYERS_MOVE_ON] = want
-    else:
-        spec.pop(LAYERS_MOVE_ON, None)
-    p.write_text(json.dumps(spec, indent=2))
 
 
 _RUN_IDENTITY_LEDGER = "vmtk_run_identity.json"   # {digest of the payload, its pass number}
@@ -932,8 +888,6 @@ def _run_vmtk_local(workspace, *, timeout: int, **_ignored) -> dict:
                             "not started"}
     strategy = json.loads(spec_path.read_text())
     ladder = repair_ladder(strategy)
-    # read before the budget's refit, which keeps only the generator's own keys
-    move_on = str(strategy.get(LAYERS_MOVE_ON) or "")
     notes: list[str] = []
     result: dict = {}
     staged = bool(resolve_strategy(strategy).get("sizing_array"))
@@ -986,8 +940,7 @@ def _run_vmtk_local(workspace, *, timeout: int, **_ignored) -> dict:
         # Now only a step that is STUCK (no sign of life for the stall window) gives way, or the
         # machine's wall, which sends the whole run to a VM (RUN-5).
         step_budget = left()
-        result = _run_pype(ws, argv, timeout=step_budget,
-                           at_untangle=bool(move_on and layered))
+        result = _run_pype(ws, argv, timeout=step_budget)
         nxt: int | None = i + 1 if i + 1 < len(ladder) else None
         if result.get("out_of_memory"):
             notes.append(f"[vmtk] attempt {i + 1} ({_step_label(strat)}): stopped before the machine "
@@ -999,19 +952,6 @@ def _run_vmtk_local(workspace, *, timeout: int, **_ignored) -> dict:
             # run ends there
             notes.append(f"[vmtk] attempt {i + 1} ({_step_label(strat)}): still working at the "
                          f"machine's limit ({int(timeout)} s)")
-            break
-        if layered and result.get("untangle_stopped") and move_on:
-            # THE PLAN ASKS FOR WALL LAYERS and another engine is left to build them: a layer-free
-            # fill here would deliver a mesh without them, hours later (the Fluent aorta: 2.4 h,
-            # no layers, where snappy then built 99% layers in 1.2 h) - the run moves on instead
-            tripped = dict(result["untangle_stopped"] or {})
-            n = int(tripped.get("retangled") or 0)
-            words = (f"VMTK layer needed untangling - {UNTANGLE_RECORD} - next engine ({move_on})"
-                     if tripped.get("untangling") else
-                     f"VMTK layers kept re-tangling ({n} rounds) - next engine ({move_on})")
-            notes.append(f"[vmtk] attempt {i + 1} ({_step_label(strat)}): {words}")
-            logger.warning("vmtk: %s", words)
-            result["layers_not_converging"] = {"retangled": n, "next_engine": move_on, "words": words}
             break
         if layered and bare_after is not None and result.get("untangle_stopped"):
             notes.append(f"[vmtk] attempt {i + 1} ({_step_label(strat)}): "
@@ -1221,24 +1161,15 @@ def _write_gmsh_volume(grid, names: dict[int, str], path: Path) -> dict:
 #: this many times, and the ladder moves on to the layer-free fill - deterministic, the mesher's own
 #: count, no clock. A layer that converges prints one "try last".
 UNTANGLE_RETANGLES = 1
-#: ...and when the run MOVES ON (the plan asks for layers and another engine is left, LAYERS_MOVE_ON)
-#: the layered fill is stopped as soon as the layer needs untangling at all ("untangle procedure.."):
-#: nothing waits for VMTK to recover, and by the record nothing would come of it - of 706 VMTK passes
-#: whose log shows the layer stage, none ever entered the untangle rounds, and every run that did
-#: failed (lab and e2e results, 26 Oct). The rounds start about 3,250 s into the aorta's fill and run
-#: about 18 minutes each, so the run moves on at about the time main's old 3,000 s clock did.
-UNTANGLE_RECORD = "no passing layered VMTK run ever did (0 of 706)"
-_UNTANGLE_STARTS = "untangle procedure"
 _UNTANGLE_FINAL_WARP = "try last"
 
 
 class UntangleBrake:
     """The run's watch (sandbox/safe_exec.run_guarded `watch`): a reason to stop once the layer
-    generator's output shows its final warp tangled the layer again more than `limit` times - or,
-    `at_untangle` (the run moves on), as soon as the layer needs untangling at all; None until then."""
+    generator's output shows its final warp tangled the layer again more than `limit` times; None until then."""
 
-    def __init__(self, limit: int = UNTANGLE_RETANGLES, *, at_untangle: bool = False) -> None:
-        self.limit, self.at_untangle = int(limit), bool(at_untangle)
+    def __init__(self, limit: int = UNTANGLE_RETANGLES) -> None:
+        self.limit = int(limit)
         self.path: Path | None = None
         self.tripped: dict | None = None
 
@@ -1253,9 +1184,6 @@ class UntangleBrake:
         except OSError:
             return None
         final_warps = raw.count(_UNTANGLE_FINAL_WARP.encode())
-        if self.at_untangle and _UNTANGLE_STARTS.encode() in raw:
-            self.tripped = {"untangling": True, "final_warps": final_warps, "retangled": max(0, final_warps - 1)}
-            return f"the boundary layer needed untangling - {UNTANGLE_RECORD}"
         retangled = final_warps - 1
         if retangled <= self.limit:
             return None
@@ -1264,12 +1192,11 @@ class UntangleBrake:
                 f"{retangled} times")
 
 
-def _run_pype(ws: Path, argv: list[str], *, timeout: int, retangles: int = UNTANGLE_RETANGLES,
-              at_untangle: bool = False) -> dict:
+def _run_pype(ws: Path, argv: list[str], *, timeout: int, retangles: int = UNTANGLE_RETANGLES) -> dict:
     """One pype, WATCHED (contracts/native_time): stopped only after STALL_WINDOW_S with no sign of
     life - no output, no CPU, no memory change - (`stalled`), at `timeout`, the machine's wall, or by
     the untangle brake (`untangle_stopped`: a layer that is not untangling, UntangleBrake)."""
-    brake = UntangleBrake(retangles, at_untangle=at_untangle)
+    brake = UntangleBrake(retangles)
     try:
         proc = run_guarded(argv, cwd=str(ws), capture_output=True, text=True, timeout=timeout,
                            stall_s=STALL_WINDOW_S, watch=brake)

@@ -38,9 +38,12 @@ GAP_WORDS = ("This file has no solid, and its faces nearly close into one but le
              "neither as a solid nor as a sheet.")
 GAP_WAY_OUT = ("To go on, close the gaps in your CAD and upload it again. If it is a surface you want meshed as a "
                'shell, say so (for example "shell, 1.2 mm thick").')
+#: ... and ON A PART OPUS OWNS (engineer_chat.owns): no word formula for a rule to read - Opus reads what the user
+#: says, and a shell it does not mesh is its set_route (the part is then the older route's, which reads the words)
+GAP_WAY_OUT_OPUS = ("To go on, close the gaps in your CAD and upload it again, or tell the AI mesh engineer in the "
+                    "chat what this part is and how it should be meshed.")
 #: SURF-18: A CAD FILE WITH NO SOLID BEFORE ITS SURFACE READING IS MADE (the reading comes with the FEA measurement,
 #: minutes after the scout): the stage waits, it does not say the file cannot be meshed...
-READING_RULE = "SURF-18"
 PENDING_KIND = "surface_reading"
 PENDING_WORDS = ("This file has no closed solid, so it is being read as a surface to mesh as a shell. This can take "
                  "a few minutes; Proceed opens when it is done.")
@@ -330,7 +333,7 @@ def routes_for_chat(facts: dict | None, messages=None, *, live: bool = True) -> 
         return {}
 
 
-__all__ = ["AS_SOLID", "routes_for_chat", "CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
-           "PENDING_WORDS", "READING_RULE", "CHAT_MEANS", "CHAT_RULE", "chat_fact", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
+__all__ = ["AS_SOLID", "routes_for_chat", "CLEAN_SHORT", "DECLARED_CLEAN", "GAP", "GAP_WAY_OUT", "GAP_WAY_OUT_OPUS", "GAP_WORDS", "KEY", "PENDING_KIND", "PENDING_SHORT",
+           "PENDING_WORDS", "CHAT_MEANS", "CHAT_RULE", "chat_fact", "SURFACE", "UNREAD_KIND", "UNREAD_WAY_OUT", "UNREAD_WORDS",
            "cad_without_solid", "clean_view", "confirmed_thickness", "is_gap", "is_surface", "measure", "reading_of",
            "reading_pending", "said_shell", "summarise", "thickness_of", "unread_why", "view"]

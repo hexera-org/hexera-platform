@@ -648,7 +648,7 @@ def split_body(body, kept: list[tuple[object, float, float]], thick_faces: list,
     return out
 
 
-#: MIXED-25: the step a watcher may bound (engines/shell_run._guarded): STEP, when set, is called with GROW_STEP as a
+#: MIXED-25: the step a watcher may bound (engines/shell_run._wait): STEP, when set, is called with GROW_STEP as a
 #: core starts growing (OCC's offset, which cannot be stopped from inside) and with None once it has grown
 GROW_STEP = "grow"
 STEP: Callable[[str | None], None] | None = None

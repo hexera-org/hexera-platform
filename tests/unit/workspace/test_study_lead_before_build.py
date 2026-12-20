@@ -1,5 +1,6 @@
 # Responsibility: Verify how Opus's replies and Proceed behave before a build (dev, 18 Dec), with the recorded words:
-#   "Proceed" typed while Opus is on its first answer starts nothing and reaches Opus after that answer (518ad6c4); the
+#   "Proceed" typed while Opus is on its first answer starts nothing and is queued for Opus at once, answered after that
+#   answer in its own turn (518ad6c4; chat flow 20 Dec); the
 #   reply to "why do u take so long to reply" is given only true facts about the app (f6682737); a file the FEA route
 #   takes is never turned away before a route (12a82b63 and f6682737, one IGES); the file's unit is asked for when it is
 #   what the part check waits for (f7da0adf, a BREP).
@@ -14,33 +15,36 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from tests.unit.agents.intake.test_standard_questionnaire import FEA_DECL, SID, OpusChat, _run
+from tests.unit.agents.intake.test_standard_questionnaire import FEA_DECL, SID, _opus_world
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.agents.intake import reply_writer as RW  # noqa: E402
-from meshpipeline.agents.intake import unit_clarification as uc  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import fea_check  # noqa: E402
-from meshpipeline.application import geometry_hold as gh  # noqa: E402
-from meshpipeline.application import surface_check as SC  # noqa: E402
-from meshpipeline.contracts.geometry_units import LengthUnit  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.agents.intake import reply_writer as RW
+from meshpipeline.agents.intake import unit_clarification as uc
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import fea_check
+from meshpipeline.application import geometry_hold as gh
+from meshpipeline.application import surface_check as SC
+from meshpipeline.contracts.geometry_units import LengthUnit
+from meshpipeline.engineer.ws_tools import study_lead as T
 
 FAMILY = "FEA. Give me a mesh family of this bracket: coarse, medium and fine."
 WHY_SLOW = "why do u take so long to reply, what r u doing"
 
 
 async def _thinking(monkeypatch, turn=None, reply="Here is the family card.", proceed=False):
-    """The recorded chat up to the part check's confirm, Opus still on its first answer."""
-    world = await _run(monkeypatch, [("say", FAMILY)])
-    opus = OpusChat(world, monkeypatch, turn, reply=reply)
+    """The recorded chat up to the part check's confirm, Opus still on its answer to it: a real STEP upload the stage
+    settled as a solid, Opus's from the upload on (its first words are Opus's turn, as every word after them)."""
+    world = await _opus_world(monkeypatch, [("say", FAMILY)], reply="The family comes once the part is checked.",
+                              plan=False)
+    opus = world.opus
+    opus.asked.clear()                  # (that first turn is answered; what follows is the turn at the confirm)
+    opus.turn, opus.reply = turn, reply
     opus.at_once, opus.proceed = False, proceed
     out = await world.proceed_on_stage(FEA_DECL)
-    assert EC.applies(world.session) and EC.owed(str(SID))["status"] == "thinking"
+    assert EC.owns(world.session) and EC.owed(str(SID))["status"] in EC.GOING
     return world, opus, out
 
 
@@ -60,7 +64,8 @@ async def test_no_proceed_is_shown_until_a_card_is_up(monkeypatch):
     assert h["awaiting_confirmation"] is False and not h["brief"].get("proceed_ask") and h["engineer_reply"] == opus.key
     opus.finish()
     got = await opus.poll()
-    assert got["awaiting_confirmation"] is True and got["brief"]["proceed_ask"]
+    # (the card's own Proceed is the press; Opus's brief carries no Proceed line - the console reads only its flag)
+    assert got["awaiting_confirmation"] is True and got["brief"] == chat.opus_brief()
     assert got["card"]["kind"] == "plan" and got["card"]["can_approve"] is True
     await world.say("Proceed")                                            # a typed word starts nothing
     assert world.dispatched is False
@@ -70,13 +75,14 @@ async def test_no_proceed_is_shown_until_a_card_is_up(monkeypatch):
     assert world.dispatched is True
 
 
-async def test_the_recorded_proceed_waits_for_opus_and_starts_nothing(monkeypatch):
+async def test_the_recorded_proceed_is_queued_for_opus_and_starts_nothing(monkeypatch):
     world, opus, _ = await _thinking(monkeypatch)
     first = opus.key
     out = await world.say("Proceed")
-    assert world.dispatched is False and len(opus.asked) == 1             # (the old code started one plain mesh here)
+    assert world.dispatched is False and len(opus.asked) == 2             # (the old code started one plain mesh here)
     assert out.reply_later and out.engineer_reply not in ("", None, first) and not out.brief.get("proceed_ask")
-    assert (await opus.poll(out.engineer_reply)) == {"status": "thinking", "doing": EC.WAITING_WORDS}
+    assert opus.asked[1]["text"] == "Proceed" and opus.asked[1]["key"] == out.engineer_reply      # asked at once
+    assert (await opus.poll(out.engineer_reply)) == {"status": "queued"}
 
     def family(s, text):
         CR.put_up(str(SID), "family", "st_1", "Mesh family \u00b7 3 sizes")
@@ -85,8 +91,7 @@ async def test_the_recorded_proceed_waits_for_opus_and_starts_nothing(monkeypatc
     opus.turn = None
     opus.reply = "The family card is ready. Press Proceed on it to build the three meshes."
     got = await opus.poll(first)
-    assert got["reply"] == "Here is the family card." and got["next_reply"] == out.engineer_reply
-    assert [a["text"] for a in opus.asked[1:]] == ["Proceed"] and opus.asked[1]["key"] == out.engineer_reply
+    assert got["reply"] == "Here is the family card." and "next_reply" not in got
     opus.finish()
     after = await opus.poll(out.engineer_reply)
     assert after["reply"].startswith("The family card is ready") and world.dispatched is False
@@ -98,43 +103,42 @@ async def test_the_recorded_proceed_waits_for_opus_and_starts_nothing(monkeypatc
     assert (row["kind"], row["state"], row["revision"]) == ("family", CR.WAITING, 1) and world.dispatched is False
 
 
-async def test_whichever_message_the_page_polls_both_answers_come_and_it_is_sent_on_once(monkeypatch):
+async def test_whichever_message_the_page_polls_both_answers_come_in_order(monkeypatch):
     world, opus, _ = await _thinking(monkeypatch, reply="First.", proceed=True)
     first = opus.key
     second = (await world.say("go")).engineer_reply
+    assert len(opus.asked) == 2                                           # both queued at once
     opus.finish()
-    assert (await opus.poll(second))["status"] == "thinking" and len(opus.asked) == 2
+    assert (await opus.poll(second))["status"] == "queued"
     opus.reply = "Second."
     opus.finish()
     assert (await opus.poll(second))["reply"] == "Second."
     assert (await opus.poll(first))["reply"] == "First."                  # the first answer is never dropped
     await _history()
-    assert len(opus.asked) == 2 and [w for r, w in _said(world) if r == "assistant"][-2:] == ["First.", "Second."]
+    assert len(opus.asked) == 2 and {w for r, w in _said(world) if r == "assistant"} >= {"First.", "Second."}
     assert world.dispatched is False
 
 
-async def test_a_reload_sends_the_waiting_message_on(monkeypatch):
+async def test_a_reload_hands_back_the_turn_next_answered_and_keeps_an_answer_nobody_fetched(monkeypatch):
     world, opus, _ = await _thinking(monkeypatch, reply="First.", proceed=True)
     second = (await world.say("Proceed")).engineer_reply
-    assert (await _history())["engineer_reply"] == opus.key               # still the first answer
+    assert (await _history())["engineer_reply"] == opus.asked[0]["key"]   # still the first answer
     opus.finish()
     h = await _history()
     assert h["engineer_reply"] == second and h["messages"][-1]["content"] == "First."
 
 
-async def test_two_messages_that_wait_go_together_in_order(monkeypatch):
+async def test_two_quick_messages_are_two_turns_in_order(monkeypatch):
     world, opus, _ = await _thinking(monkeypatch, reply="First.", proceed=True)
-    await world.say("make the fine one 1 mm")
-    key = (await world.say("Proceed")).engineer_reply
-    opus.finish()
-    await opus.poll(key)
-    assert opus.asked[-1]["text"] == "make the fine one 1 mm\nProceed" and opus.asked[-1]["key"] == key
+    k1 = (await world.say("make the fine one 1 mm")).engineer_reply
+    k2 = (await world.say("Proceed")).engineer_reply
+    assert [a["text"] for a in opus.asked[-2:]] == ["make the fine one 1 mm", "Proceed"]
+    assert [a["key"] for a in opus.asked[-2:]] == [k1, k2]
 
 
 async def test_a_failed_first_answer_is_said_so_and_the_next_words_are_the_first_turn_again(monkeypatch):
     world, opus, _ = await _thinking(monkeypatch)
-    row = EC.owed(str(SID))
-    EC._write_owed(str(SID), {**row, "status": "failed", "reply": EC.NO_ANSWER})
+    EC._settle(str(SID), opus.key, {**EC.slot(str(SID), opus.key), "status": "failed", "reply": EC.NO_ANSWER})
     got = await opus.poll()
     assert got["reply"] == EC.NO_PLAN_YET and "press Proceed" not in got["reply"] and not got["brief"].get("proceed_ask")
     await world.say("Proceed")
@@ -152,17 +156,22 @@ async def test_an_answer_with_no_plan_leaves_nothing_to_start(monkeypatch):
     assert world.dispatched is False and opus.asked[-1]["text"] == "Proceed"
 
 
-async def test_a_turn_no_worker_took_is_failed_at_once(monkeypatch):
+async def test_a_turn_no_worker_took_is_asked_again_then_said_plainly(monkeypatch):
+    # (19 Dec, no old-intake fallback: Opus is asked once more; then one plain line - 20 Dec: nothing is held for a
+    # later read - never an older route's line)
     from meshpipeline.contracts import geometry_check as seam
     world, opus, _ = await _thinking(monkeypatch, reply="Plan.", proceed=True)
     opus.finish()
     await opus.poll()
+    tries = []
 
     def gone(**kw):
+        tries.append(kw["text"])
         raise RuntimeError("no queue")
     monkeypatch.setattr(seam, "_engineer_talk_enqueuer", gone)
     out = await world.say("why 2 mm?")
-    assert out.reply == EC.NO_ANSWER and EC.owed(str(SID))["status"] == "failed"
+    assert out.reply == EC.NO_ANSWER and EC.owed(str(SID))["status"] == "failed" and tries == ["why 2 mm?"] * 2
+    assert [w for r, w in _said(world) if r == "assistant"][-1] == EC.NO_ANSWER
 
 
 # --------------------------------------------------------------------------------- 2. true facts about itself
@@ -220,14 +229,18 @@ async def test_opus_is_given_the_same_facts(monkeypatch):
     WR.load_all()
     prompt = " ".join(WR.prompt_text("lead").split())
     assert "the part is read once in a chat" in prompt and "say plainly that you don't know" in prompt
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k", "status": "thinking", "since": time.time() - 12})
-    monkeypatch.setattr(EC, "waiting", lambda sid: None)
-    s = SimpleNamespace(session_id=str(SID), role="lead", s={}, t={"words": WHY_SLOW, "context": {}})
-    assert any("reached you 12 s after" in x for x in T.LEAD._this_message(str(SID), s))
-    # one that waited behind the first answer was sent 90 s ago, though it was handed over only now
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k", "status": "thinking", "since": time.time(), "early": True})
-    monkeypatch.setattr(EC, "waiting", lambda sid: {"key": "k", "sent": time.time(), "at": time.time() - 90})
-    told = " ".join(T.LEAD._this_message(str(SID), s))
+    from meshpipeline.application import chat_extras as CX
+    CX.begin_turn(str(SID), "k")                     # (the turn running now: its own reply slot says when it was sent)
+    try:
+        monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": key, "status": "thinking", "since": time.time() - 12})
+        s = SimpleNamespace(session_id=str(SID), role="lead", s={}, t={"words": WHY_SLOW, "context": {}})
+        assert any("reached you 12 s after" in x for x in T.LEAD._this_message(str(SID), s))
+        # one queued behind the answer before it was sent 90 s ago, before the user had seen that answer
+        monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": key, "status": "thinking", "since": time.time() - 90,
+                                                          "behind": True})
+        told = " ".join(T.LEAD._this_message(str(SID), s))
+    finally:
+        CX.end_turn(str(SID), "k")
     assert "reached you 90 s after" in told and "before they had seen it" in told
 
 
@@ -312,10 +325,17 @@ MISSILE = [1200.0, 150.0, 150.0]
 
 
 class _Settled:
-    """The message authority over a part check that is ready, on a file that states no unit (ext_missile.brep)."""
+    """The message authority over a part check that is ready, on a file that states no unit. By default on a kept route
+    the intake still asks the unit on - an FEA shell (panel.brep, the stage settled shell) - so the unit question runs
+    as it does in the product (reaudit R4: this row used to be an external-flow missile with no upload, a state the
+    product never reaches - with its upload the missile is Opus's, see the Opus twin below). opus_part=True is that
+    missile with its upload."""
 
-    def __init__(self, monkeypatch, gate=None, ready=True, size=None):
+    def __init__(self, monkeypatch, gate=None, ready=True, size=None, opus_part=False):
         self.gate, self.said, self.recorded = dict(gate or {}), [], []
+        from meshpipeline.application import shell_check
+        monkeypatch.setattr(shell_check, "confirmed_choice", lambda *a, **k: ("solid" if opus_part else "shell", ""))
+        monkeypatch.setattr(shell_check, "stage_choice", lambda *a, **k: "solid" if opus_part else "shell")
         monkeypatch.setattr(gh, "measured_size_mm", lambda sid: MISSILE if size is None else size)
         monkeypatch.setattr(gh, "measured_unit_inference", lambda sid, words="": None)
         monkeypatch.setattr(gh, "check_ready", lambda sid: ready, raising=False)
@@ -335,8 +355,15 @@ class _Settled:
 
         async def append(db, sid, role, content, extra=None):
             self.said.append((role, content))
-        self.messages = [{"role": "user", "content": "CFD, air at 200 m/s around this missile"}]
-        self.locked = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
+        name, said, purpose = (("ext_missile.brep", "CFD, air at 200 m/s around this missile", "external_cfd")
+                               if opus_part else ("panel.brep", "FEA of this sheet panel, mesh it as a shell",
+                                                  "structural"))
+        self.messages = [{"role": "user", "content": said}]
+        source_id = uuid.uuid4()
+        self.locked = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=source_id,
+                                      geometry_source=SimpleNamespace(id=source_id, owner_id="alice",
+                                                                      original_filename=name, suffix_hint=""),
+                                      purpose=purpose, dimensionality="3D", intake_patches=[], user_notes=[],
                                       geometry_interpretation_id=None, intake_gate=self.gate, messages=self.messages)
         self.repo = MagicMock(append_message=AsyncMock(side_effect=append), set_intake_gate=AsyncMock(side_effect=set_gate),
                               bind_geometry_interpretation=AsyncMock(), get_for_update=AsyncMock(return_value=self.locked))
@@ -345,8 +372,10 @@ class _Settled:
         self.locked.intake_gate = self.gate
         messages = [*self.messages, {"role": "user", "content": words}]
         inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=words, organization_id="org-1")
+        # (who reads the message, as msg.accept asks it before _settle)
+        opus = await msg.opus_reads(inbound, self.locked, gate=dict(self.gate), messages=messages)
         return await msg._settle(inbound, AsyncMock(), gate=dict(self.gate), locked=self.locked, messages=messages,
-                                 revision="r1", session_repo=self.repo, logger=MagicMock())
+                                 revision="r1", session_repo=self.repo, logger=MagicMock(), opus=opus)
 
     async def refused(self):
         from contextlib import asynccontextmanager
@@ -408,3 +437,17 @@ async def test_no_size_is_the_plain_question(monkeypatch):
     part = _Settled(monkeypatch, size=[])
     got = await part.say("Proceed")
     assert got.reply.endswith("millimetres, centimetres, metres, or inches?") and "ok" not in got.reply.split()
+
+
+@pytest.mark.parametrize("words", ["Proceed", "it's in metres", "ok", "why does that matter?"])
+async def test_on_opus_flow_part_no_unit_question_is_asked_and_no_unit_is_read_from_words(monkeypatch, words):
+    """The missile with its upload is Opus's (engineer_chat.early_route EARLY_CFD): Opus asks the unit and records it
+    with its set_unit; the intake asks no fixed question, reads no unit from the words and refuses no confirm in chat."""
+    part = _Settled(monkeypatch, opus_part=True)
+    assert EC.owns(part.locked) and EC.early_route(part.locked) == EC.EARLY_CFD
+    monkeypatch.setattr(uc, "classify", lambda *a, **k: (_ for _ in ()).throw(AssertionError("unit read from words")),
+                        raising=False)
+    got = await part.say(words)
+    assert got.status is msg.MessageStatus.opus_reads and got.reply == ""
+    assert part.recorded == [] and part.said == [] and not uc.already_asked(part.gate)
+    assert await part.refused() == ""

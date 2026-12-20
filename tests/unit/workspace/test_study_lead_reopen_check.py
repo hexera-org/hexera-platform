@@ -21,21 +21,20 @@ from tests.unit.agents.intake.test_standard_questionnaire import (
     _run,
 )
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import flow  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import fea_check  # noqa: E402
-from meshpipeline.application import geometry_hold as gh  # noqa: E402
-from meshpipeline.application import purpose_map as pm  # noqa: E402
-from meshpipeline.application.geometry_check import is_fea_purpose  # noqa: E402
-from meshpipeline.contracts.user_notes import without_lead  # noqa: E402
-from meshpipeline.engineer import ws_registry as WR  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import flow
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import fea_check
+from meshpipeline.application import geometry_hold as gh
+from meshpipeline.application import geometry_materializer as GM
+from meshpipeline.application import purpose_map as pm
+from meshpipeline.application.geometry_check import _is_fea as is_fea_purpose
+from meshpipeline.engineer import ws_registry as WR
+from meshpipeline.engineer.ws_tools import study_lead as T
 
 
 def _reopens(analysis="", said=None, why="what the mesh is for changes"):
@@ -59,29 +58,44 @@ def named(monkeypatch):
     return watch
 
 
+async def _plan_step(monkeypatch, said: str, declaration: str, early: str, job: str, turn, **kw):
+    """THE PLAN STEP AS PRODUCTION REACHES IT on a part uploaded as CAD: Opus answers from the upload on, sets the route
+    from the words (its set_route: no word pattern reads them, decision 3) and puts its plan on the card (18 Dec), and
+    the card's Proceed makes the approval record (message.arm_for_press)."""
+    from meshpipeline.contracts.geometry_source import GeometrySourceRef
+    world = await _run(monkeypatch, [("say", said)])
+    world.session.messages = pm.with_route_set(world.session.messages, "fea" if job == "fea" else "external_cfd")
+    world.session.geometry_source = SimpleNamespace(suffix_hint=".step", original_filename="part.step")
+    part = GeometrySourceRef.from_payload({
+        "source_id": "src-1", "owner_id": "alice", "object_key": "geometry/src-1/part.step", "sha256": "0" * 64,
+        "size_bytes": 10, "original_filename": "part.step", "suffix_hint": ".step", "detected_format": "step"})
+    monkeypatch.setattr(GeometrySourceRef, "from_row", classmethod(lambda cls, row: part))
+
+    async def uploaded(db, session, owner_id):
+        return part
+    monkeypatch.setattr(GM, "source_ref_for_session", uploaded)          # (the database's row of the upload)
+    opus = OpusChat(world, monkeypatch, None, reply="Here is the plan.")
+    await world.proceed_on_stage(declaration)
+    assert EC.early_route(world.session) == early and not EC.applies(world.session)
+    assert len(opus.asked) == 1 and opus.asked[0].get("purpose", "fea") == job
+    await world.press()
+    assert world.dispatched and EC.applies(world.session) and EC.purpose_of(world.session) == job
+    world.dispatched = False                                    # (that press's run: each test watches for another)
+    opus.turn, opus.reply = turn, kw.get("reply", "Opening the part check again.")
+    return world, opus
+
+
 async def _fea(monkeypatch, turn=None, **kw):
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    assert EC.applies(world.session) and EC.purpose_of(world.session) == "fea"
-    return world, OpusChat(world, monkeypatch, turn, **kw)
+    return await _plan_step(monkeypatch, "FEA", FEA_DECL, EC.EARLY_FEA, "fea", turn, **kw)
 
 
 async def _cfd(monkeypatch, turn=None):
-    from meshpipeline.contracts.geometry_source import GeometrySourceRef
-    world = await _run(monkeypatch, [("say", "CFD, air flowing around this car")])
-    world.session.geometry_source = SimpleNamespace(suffix_hint=".step", original_filename="car.step")
-    part = GeometrySourceRef.from_payload({
-        "source_id": "src-1", "owner_id": "alice", "object_key": "geometry/src-1/car.step", "sha256": "0" * 64,
-        "size_bytes": 10, "original_filename": "car.step", "suffix_hint": ".step", "detected_format": "step"})
-    monkeypatch.setattr(GeometrySourceRef, "from_row", classmethod(lambda cls, row: part))
-    opus = OpusChat(world, monkeypatch, None, reply="Here is the plan.")
-    # (this plan step is reached the intake's way: before it, Opus would answer from the upload on - 18 Dec)
-    early = EC.early_route
-    monkeypatch.setattr(EC, "early_route", lambda s: None)
-    await world.proceed_on_stage(EXTERNAL_DECL)
-    monkeypatch.setattr(EC, "early_route", early)
-    assert EC.applies(world.session) and EC.purpose_of(world.session) == "cfd"
-    opus.turn, opus.reply = turn, "Opening the part check again."
-    return world, opus
+    return await _plan_step(monkeypatch, "CFD, air flowing around this car", EXTERNAL_DECL, EC.EARLY_CFD, "cfd", turn)
+
+
+def _no_plan(brief) -> bool:
+    """Nothing to press on the brief: no plan on it, no Proceed line (an Opus part's brief keeps its empty plan)."""
+    return not ((brief or {}).get("mesh_plan") or {}).get("plan") and "proceed_ask" not in (brief or {})
 
 
 async def _history():
@@ -100,7 +114,8 @@ async def test_fea_to_cfd_lands_on_cfd_whatever_the_words(monkeypatch, named, wo
     await world.say(words)
     got = await opus.poll()
     assert got["restage"] is True and world.restaged == 1
-    assert got["reply"] == "Opening the part check again." and got["then"]["reply"] == gh.HOLD_REPLY
+    # (R6: Opus says it in its own reply; no fixed hold line of ours follows it into Opus's conversation)
+    assert got["reply"] == "Opening the part check again." and "then" not in got
     msgs = world.session.messages
     assert not flow.latest_declaration(msgs) and world.session.intake_patches == []
     reading = pm.reading_for(msgs)
@@ -108,8 +123,8 @@ async def test_fea_to_cfd_lands_on_cfd_whatever_the_words(monkeypatch, named, wo
     assert flow.route_of(msgs) == flow.ROUTE_CFD and fea_check.stage_route({}, msgs) == fea_check.STAGE_FLOW
     # the naming reads the route from the words it is queued with, its last line first
     assert len(queued) == 1 and not is_fea_purpose(queued[0])
-    # the chat keeps both lines, in the order they were said
-    assert [m["content"] for m in msgs[-2:]] == [got["reply"], got["then"]["reply"]]
+    # the chat keeps Opus's line, and nothing of ours after it
+    assert msgs[-1]["content"] == got["reply"] and gh.HOLD_REPLY not in [m.get("content") for m in msgs]
 
 
 async def test_cfd_to_fea_lands_on_fea_whatever_the_words(monkeypatch, named):
@@ -121,7 +136,7 @@ async def test_cfd_to_fea_lands_on_fea_whatever_the_words(monkeypatch, named):
     msgs = world.session.messages
     assert pm.reading_for(msgs).route == pm.ROUTE_FEA and flow.route_of(msgs) == flow.ROUTE_FEA
     assert fea_check.stage_route({}, msgs) == fea_check.STAGE_FEA
-    assert is_fea_purpose(queued[0]) and got["then"]["reply"].startswith(gh.DRAWING_MARK)
+    assert is_fea_purpose(queued[0]) and "then" not in got           # (R6: no stage line of ours)
 
 
 async def test_the_new_analysis_reaches_the_naming_after_a_long_chat(monkeypatch, named):
@@ -233,14 +248,14 @@ async def test_the_old_plan_and_a_waiting_card_are_withdrawn(monkeypatch):
     world, opus = await _fea(monkeypatch, _reopens("cfd"))
     CR.put_up(str(SID), "version", "vp_1", "Version \u00b7 Bracket v1.2")
     old = await world.card()
-    assert world.session.request_txt
+    assert ap.is_live(world.session.intake_gate["approval"])
     await world.say("actually it is CFD")
     got = await opus.poll()
     assert old.kind == "version" and await world.card() is None                # nothing is left to press
     assert CR.front(str(SID))["state"] == CR.WITHDRAWN
     approval = world.session.intake_gate["approval"]
     assert approval["status"] == ap.INVALIDATED and approval[ap.PART_REOPENED] is True
-    assert got["awaiting_confirmation"] is False and not got["brief"] and not world.session.request_txt
+    assert got["awaiting_confirmation"] is False and _no_plan(got["brief"]) and not world.session.request_txt
     # nothing offers the old plan again, whatever the record's flag says: not a second read, not a bare yes
     assert not EC.applies(world.session)
     await world.say("Proceed")
@@ -254,17 +269,20 @@ async def test_a_reload_opens_the_part_check_again_whoever_collected_the_reply(m
     # the page was reloaded before it polled: the history does it, once
     h = await _history()
     assert h["restage"] is True and h["engineer_reply"] is None and world.restaged == 1
-    assert h["brief"] is None and h["awaiting_confirmation"] is False
+    assert _no_plan(h["brief"]) and h["awaiting_confirmation"] is False
     # (the history the page reads carries no app mark: contracts/user_notes.for_browser)
-    assert [m["content"] for m in h["messages"][-2:]] == ["Opening the part check again.", without_lead(gh.HOLD_REPLY)]
+    assert h["messages"][-1]["content"] == "Opening the part check again."     # (R6: no hold line of ours after it)
     # read again, and a late poll of the same reply: the stage is open, nothing is done twice
     assert (await _history())["restage"] is True
     assert (await opus.poll())["restage"] is True
     assert world.restaged == 1
-    # confirmed on its new stage: no reload opens it again
+    # confirmed on its new stage: no reload opens it again, and Opus plans the flow through the part (its press writes
+    # the purpose, as on the first route)
+    opus.turn = None
     await world.proceed_on_stage(INTERNAL_DECL)
     assert (await _history())["restage"] is False
-    assert flow.route_of(world.session.messages) == flow.ROUTE_CFD and world.session.purpose == "internal_cfd"
+    assert flow.route_of(world.session.messages) == flow.ROUTE_CFD
+    assert EC.early_route(world.session) == EC.EARLY_CFD and EC.purpose_of(world.session) == "cfd"
 
 
 async def test_the_plan_after_the_new_check_is_opus_s_on_the_new_route(monkeypatch):
@@ -301,10 +319,9 @@ def test_each_of_the_other_words_has_a_tool_that_carries_it_out(tmp_path):
     from meshpipeline.engineer.session import EngineerSession
     WR.load_all()
     lead = {t["function"]["name"] for t in WR.tools("lead")}
-    engine = {t["function"]["name"] for t in TOOLS.TOOLS} if hasattr(TOOLS, "TOOLS") else set()
+    engine = {t["function"]["name"] for t in TOOLS.EVERY}
     assert "reopen_part_check" in lead and "start_plan" not in lead         # (nothing Opus has starts a plan)
-    if engine:
-        assert {"set_unit", "look_y_plus", "set_layers", "set_flow"} <= engine
+    assert {"set_unit", "look_y_plus", "set_layers", "set_flow"} <= engine
     prompt = WR.prompt_text("lead")
     for name in ("set_unit", "reopen_part_check", "look_y_plus", "set_layers", "set_flow"):
         assert name in prompt, name

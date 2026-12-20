@@ -78,7 +78,7 @@ def test_a_growth_past_its_bound_stops_the_attempt_and_says_so(tmp_path):
     from meshpipeline.engines.determinism import guard_trips
 
     with pytest.raises(mr._Stop) as got:
-        sr._guarded(slow, 30.0, tmp_path, grow_s=0.5)
+        sr._wait(sr._fork(slow), 30.0, tmp_path, grow_s=0.5)
     assert str(got.value) == sr.KEPT_GROW.format(s=0.5)
     # stopped by the growth's bound, long before the 5 s of work it asked for: read in the work it had done (CPU
     # seconds, MIXED-27), not in wall seconds, which a loaded machine stretches (4.2 s for 0.5 s of work, seen)
@@ -95,7 +95,7 @@ def test_a_growth_inside_its_bound_leaves_the_attempt_to_finish(tmp_path):
         _burn(0.8)                    # past the growth's bound, but no growth runs now
         return 7
 
-    assert sr._guarded(quick, 30.0, tmp_path, grow_s=0.5) == 7
+    assert sr._wait(sr._fork(quick), 30.0, tmp_path, grow_s=0.5) == 7
 
 
 def test_a_growth_waiting_for_the_core_is_not_counted_against_its_bound(tmp_path):
@@ -112,7 +112,7 @@ def test_a_growth_waiting_for_the_core_is_not_counted_against_its_bound(tmp_path
         mx._step(None)
         return 7
 
-    assert sr._guarded(waiting, 30.0, tmp_path, grow_s=0.5) == 7
+    assert sr._wait(sr._fork(waiting), 30.0, tmp_path, grow_s=0.5) == 7
 
 
 def _mixed():

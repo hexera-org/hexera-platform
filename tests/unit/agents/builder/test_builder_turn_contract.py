@@ -12,9 +12,23 @@ import meshpipeline.agents.builder.attempt as attempt_mod
 import meshpipeline.agents.builder.attempt_capture as attempt_capture
 import meshpipeline.agents.builder.invoke as invoke
 import meshpipeline.agents.builder.settings as bcfg
+import meshpipeline.agents.builder.turn_patch as turn_patch
 from meshpipeline.engines.registry import engine_names, get_spec
 
 ENGINES = sorted(engine_names())
+#: THE KEPT ROUTES THE BUILDER MODEL STILL BUILDS (lead decision 10, 20 Dec): a run Opus owns (every 3D CFD run and
+#: every FEA solid, pipeline/opus_run.owns) never reaches the builder model loop, so the node's turn is driven on real
+#: kept states - the 2D flow route (gmsh, cfMesh: the only 2D-capable engines) and the FEA shell on gmsh - never on a
+#: 3D flow with the ownership check patched off
+KEPT = {"gmsh-2d": {"engine": "gmsh", "dimensionality": "2D"},
+        "cfmesh-2d": {"engine": "cfmesh", "dimensionality": "2D"},
+        "gmsh-shell": {"engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell",
+                       "intake_patches": []},
+        "snappy_multiregion-ecxml": {"engine": "snappy_multiregion", "purpose": "conjugate_heat_transfer",
+                                     "input_kind": "solid-assembly", "dimensionality": "3D"}}
+#: a kept route whose engine has no rules plan (engines/rules_plan.ENGINES): an ECXML thermal model typed on snapgrid
+ECXML_SNAPGRID = {"engine": "snapgrid", "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly",
+                  "dimensionality": "3D"}
 
 
 @pytest.fixture(autouse=True)
@@ -39,10 +53,16 @@ def _state(tmp_path, **over):
         "job_id": "job-6f", "engine": "cfmesh", "retry_count": 0, "builder_mode": "initial",
         "geometry": {}, "request_txt": "author a mesh", "review_brief_txt": "criteria",
         "intake_patches": [{"name": "wall", "type": "wall"}], "openfoam_workspace": str(tmp_path),
-        "dimensionality": "3D", "purpose": "external_cfd", "engine_params": {},
+        "dimensionality": "2D", "purpose": "external_cfd", "engine_params": {},
     }
     st.update(over)
     return st
+
+
+def _kept(tmp_path, **over):
+    # a KEPT route the builder model still authors on (the 2D flow route; engines/cfd_engineer.applies is 3D only): the
+    # old builder's prompt is written only where a model may read it (reviewer_render R3)
+    return _state(tmp_path, **{"dimensionality": "2D", **over})
 
 
 class _Probe:
@@ -76,26 +96,32 @@ def _run(state, probe, *, driver=None, loop=None, monkeypatch=None):
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=driver),
                         raising=False)
+    # The node's contract on a KEPT route (KEPT), where the builder model still builds: the real ownership check says
+    # so. A run Opus owns takes its engine's driver, or with none its rules plan alone
+    # (tests/unit/agents/builder/test_older_routes_builder_cfd.py)
+    import meshpipeline.pipeline.opus_run as opus_run
+    assert not opus_run.owns(state), "a kept-route fixture the ownership check gives to Opus"
     return asyncio.run(agent.node_builder(state))
 
 
-# every engine, both modes
+# every kept route, both modes
 
-@pytest.mark.parametrize("engine", ENGINES)
-def test_1_an_initial_turn_runs_for_every_engine(engine, tmp_path, monkeypatch):
+@pytest.mark.parametrize("route", sorted(KEPT))
+def test_1_an_initial_turn_runs_on_every_kept_route(route, tmp_path, monkeypatch):
     probe = _Probe()
-    out = _run(_state(tmp_path, engine=engine), probe, monkeypatch=monkeypatch)
+    out = _run(_state(tmp_path, **KEPT[route]), probe, monkeypatch=monkeypatch)
     ran = probe.driver_calls + probe.loop_calls
-    assert ran == 1, f"{engine}: the turn invoked the builder {ran} times"
+    assert ran == 1, f"{route}: the turn invoked the builder {ran} times"
     assert out["retry_count"] == 1
     assert out["openfoam_workspace"], "the turn reported no workspace"
 
 
-@pytest.mark.parametrize("engine", ENGINES)
-def test_2_a_retry_continues_on_the_same_engine(engine, tmp_path, monkeypatch):
+@pytest.mark.parametrize("route", sorted(KEPT))
+def test_2_a_retry_continues_on_the_same_engine(route, tmp_path, monkeypatch):
     probe = _Probe()
-    first = _run(_state(tmp_path, engine=engine), probe, monkeypatch=monkeypatch)
-    out = _run(_state(tmp_path, engine=engine, builder_mode="retry", retry_count=1,
+    engine = KEPT[route]["engine"]
+    first = _run(_state(tmp_path, **KEPT[route]), probe, monkeypatch=monkeypatch)
+    out = _run(_state(tmp_path, **KEPT[route], builder_mode="retry", retry_count=1,
                       openfoam_workspace=first["openfoam_workspace"],
                       builder_deadline_epoch=first["builder_deadline_epoch"]),
                probe, monkeypatch=monkeypatch)
@@ -119,14 +145,23 @@ def test_the_engine_matrix_covers_every_registered_engine():
 
 # prompts and tools
 
+#: the engines a builder model authors on the kept 2D route (the others' deterministic driver takes every attempt)
+MODEL_ENGINES = [e for e in ENGINES if attempt_mod.takes_model_loop({"engine": e, "dimensionality": "2D",
+                                                                     "purpose": "external_cfd"}, e)]
+
+
 @pytest.mark.parametrize("engine", ENGINES)
 def test_3_the_opening_is_the_shared_prompt_plus_this_engines_guidance(engine, tmp_path):
-    prepared = attempt_mod.prepare(_state(tmp_path, engine=engine), job_id="j", mode="initial")
+    prepared = attempt_mod.prepare(_kept(tmp_path, engine=engine), job_id="j", mode="initial")
     system = prepared.system_snapshot
-    assert system, f"{engine}: no system prompt was composed"
     assert prepared.engine == engine
-    other = [e for e in ENGINES if e != engine]
-    prepared_others = {e: attempt_mod.prepare(_state(tmp_path / e, engine=e), job_id="j",
+    if engine not in MODEL_ENGINES:
+        # its driver builds every attempt: no model reads a prompt, so none is written
+        assert not system and not prepared.messages, f"{engine}: a prompt was written that no model reads"
+        return
+    assert system, f"{engine}: no system prompt was composed"
+    other = [e for e in MODEL_ENGINES if e != engine]
+    prepared_others = {e: attempt_mod.prepare(_kept(tmp_path / e, engine=e), job_id="j",
                                               mode="initial").system_snapshot for e in other}
     assert all(system != s for s in prepared_others.values()), (
         f"{engine}'s opening is identical to another engine's - guidance is not engine-specific")
@@ -134,9 +169,13 @@ def test_3_the_opening_is_the_shared_prompt_plus_this_engines_guidance(engine, t
 
 @pytest.mark.parametrize("engine", ENGINES)
 def test_4_an_attempt_carries_only_the_tools_its_engine_declares(engine, tmp_path):
-    prepared = attempt_mod.prepare(_state(tmp_path, engine=engine), job_id="j", mode="initial")
+    prepared = attempt_mod.prepare(_kept(tmp_path, engine=engine), job_id="j", mode="initial")
     declared = set(get_spec(engine).tool_names)
     offered = [t["function"]["name"] for t in prepared.tools]
+    if not declared or engine not in MODEL_ENGINES:
+        # an engine no builder model drives (bodyfit: every attempt is the AI mesh engineer's) is offered nothing
+        assert not offered, f"{engine} declares no builder tool but was offered {offered}"
+        return
     assert offered, f"{engine}: no tools were assembled"
     assert set(offered) <= declared, (
         f"{engine} was offered undeclared tools: {sorted(set(offered) - declared)}")
@@ -209,8 +248,11 @@ def test_5_a_turn_executes_real_tools_through_the_real_shared_loop(tmp_path, mon
     monkeypatch.setattr(builder_loop, "_provider_call", lambda *a, **k: _provider)
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=None), raising=False)
+    import meshpipeline.pipeline.opus_run as opus_run
+    state = _state(tmp_path, engine="cfmesh")                         # the 2D flow route: the builder model builds
+    assert not opus_run.owns(state)
 
-    out = asyncio.run(agent.node_builder(_state(tmp_path, engine="cfmesh")))
+    out = asyncio.run(agent.node_builder(state))
 
     assert calls["n"] >= 1, "the real loop never called the provider"
     workspace = out["openfoam_workspace"]
@@ -279,7 +321,8 @@ def test_9b_an_engine_without_a_rules_plan_still_reports_the_api_failure(tmp_pat
     async def _down(messages, workspace, **kw):
         probe.loop_calls += 1
         raise RuntimeError("[API_FAILURE] openai: 500")
-    out = _run(_state(tmp_path, engine="snappy"), probe, loop=_down, monkeypatch=monkeypatch)
+    # (an ECXML thermal model on snapgrid: a kept route whose engine has no rules plan, engines/rules_plan.ENGINES)
+    out = _run(_state(tmp_path, **ECXML_SNAPGRID), probe, loop=_down, monkeypatch=monkeypatch)
     assert probe.loop_calls == 1 and out["api_failure"] == "openai: 500"
 
 
@@ -309,10 +352,27 @@ def test_7_a_timeout_is_not_authored_but_still_reports_the_workspace(tmp_path, m
 
 # context and engine
 
+@pytest.mark.parametrize("mode", ["initial", "rebuild", "retry"])
+def test_no_builder_prompt_is_written_on_a_run_opus_owns(mode, tmp_path):
+    # reviewer_render R3: Opus's run (every 3D flow run, the FEA solid) is built by its engine's driver or, on a typed
+    # engine with no Opus route, by the rules plan - no builder model reads a prompt, so the user's notes, a review's
+    # or a dispute's words are never written into one; the context files the executor reads are still written
+    from meshpipeline.pipeline import opus_run
+    for engine in ENGINES:
+        # (a 3D flow run: _state defaults to the kept 2D route)
+        st = _state(tmp_path / engine, engine=engine, dimensionality="3D", builder_mode=mode,
+                    retry_count=1 if mode == "retry" else 0,
+                    reviewer_feedback="SECRET-FEEDBACK-TOKEN", user_notes=["SECRET-NOTE-TOKEN"])
+        assert opus_run.owns(st)
+        prepared = attempt_mod.prepare(st, job_id="j", mode=mode)
+        assert prepared.messages == [] and prepared.tools == [] and prepared.system_snapshot == "", engine
+        assert prepared.request_txt and prepared.review_brief_txt, engine
+
+
 def test_11_reviewer_feedback_reaches_the_next_turn_fenced_as_untrusted(tmp_path):
     prepared = attempt_mod.prepare(
-        _state(tmp_path, builder_mode="rebuild",
-               reviewer_feedback="the boundary layer is too coarse"), job_id="j", mode="rebuild")
+        _kept(tmp_path, builder_mode="rebuild",
+              reviewer_feedback="the boundary layer is too coarse"), job_id="j", mode="rebuild")
     opening = prepared.messages[1]["content"]
     assert "the boundary layer is too coarse" in opening
     assert "UNTRUSTED ADVISORY" in opening
@@ -321,8 +381,8 @@ def test_11_reviewer_feedback_reaches_the_next_turn_fenced_as_untrusted(tmp_path
 
 def test_12_the_failure_summary_reaches_a_retry_fenced_as_untrusted(tmp_path):
     prepared = attempt_mod.prepare(
-        _state(tmp_path, builder_mode="retry", retry_count=1,
-               classifier_result={"summary": "the mesh had 12 negative cells"}),
+        _kept(tmp_path, builder_mode="retry", retry_count=1,
+              classifier_result={"summary": "the mesh had 12 negative cells"}),
         job_id="j", mode="retry")
     opening = prepared.messages[1]["content"]
     assert "12 negative cells" in opening and "UNTRUSTED ADVISORY" in opening
@@ -330,8 +390,9 @@ def test_12_the_failure_summary_reaches_a_retry_fenced_as_untrusted(tmp_path):
 
 def test_advisory_context_never_lands_on_the_system_prompt(tmp_path):
     prepared = attempt_mod.prepare(
-        _state(tmp_path, builder_mode="rebuild", reviewer_feedback="SECRET-FEEDBACK-TOKEN"),
+        _kept(tmp_path, builder_mode="rebuild", reviewer_feedback="SECRET-FEEDBACK-TOKEN"),
         job_id="j", mode="rebuild")
+    assert prepared.system_snapshot and "SECRET-FEEDBACK-TOKEN" in prepared.messages[1]["content"]
     assert "SECRET-FEEDBACK-TOKEN" not in prepared.system_snapshot
     assert "UNTRUSTED ADVISORY" not in prepared.system_snapshot
 
@@ -341,16 +402,15 @@ def test_13_an_absent_engine_falls_back_to_the_declared_default_never_an_inferen
 
     prepared = attempt_mod.prepare(_state(tmp_path, engine="", purpose="internal_cfd"),
                                    job_id="j", mode="initial")
-    assert prepared.engine == default_engine(), "an absent engine was inferred, not defaulted"
+    assert prepared.engine == default_engine("internal_cfd"), "an absent engine was inferred, not defaulted"
 
 
-def test_purpose_never_selects_the_engine(tmp_path):
-    from meshpipeline.engines.registry import default_engine
-
-    seen = {attempt_mod.prepare(_state(tmp_path / p, engine="", purpose=p),
-                                job_id="j", mode="initial").engine
+def test_an_absent_engine_takes_the_catalog_default_for_the_purpose(tmp_path):
+    # the engineer's catalog (engineer/catalog.default_engine): hex core for flow, gmsh for structural FEA - the one
+    # default, never a word read from the notes
+    seen = {p: attempt_mod.prepare(_state(tmp_path / p, engine="", purpose=p), job_id="j", mode="initial").engine
             for p in ("internal_cfd", "external_cfd", "structural")}
-    assert seen == {default_engine()}, f"purpose changed the engine: {seen}"
+    assert seen == {"internal_cfd": "bodyfit", "external_cfd": "bodyfit", "structural": "gmsh"}
 
 
 def test_14_an_unknown_engine_is_never_silently_replaced(tmp_path):
@@ -376,11 +436,11 @@ def test_15_the_capture_transcript_drops_images_and_keeps_reasoning():
 
 def test_15b_no_system_prompt_or_secret_reaches_the_returned_patch(tmp_path, monkeypatch):
     probe = _Probe()
-    prepared = attempt_mod.prepare(_state(tmp_path), job_id="job-6f", mode="initial")
+    prepared = attempt_mod.prepare(_kept(tmp_path), job_id="job-6f", mode="initial")
     snapshot = prepared.system_snapshot
     assert snapshot and len(snapshot) > 200, "no system prompt was composed to compare against"
 
-    out = _run(_state(tmp_path), probe, monkeypatch=monkeypatch)
+    out = _run(_kept(tmp_path), probe, monkeypatch=monkeypatch)
     blob = str(out)
     assert snapshot not in blob, "the composed system prompt reached the graph patch"
     # any substantial run of it, not just the whole thing
@@ -400,13 +460,13 @@ def test_16_every_exit_carries_the_same_common_state(scenario, tmp_path, monkeyp
     elif scenario == "api_failure":
         async def _down(messages, workspace, **kw):
             raise RuntimeError("[API_FAILURE] provider down")
-        out = _run({**state, "engine": "snappy"}, probe, loop=_down, monkeypatch=monkeypatch)
+        out = _run({**state, **ECXML_SNAPGRID}, probe, loop=_down, monkeypatch=monkeypatch)
     else:
         out = _run(state, probe, monkeypatch=monkeypatch)
     for field in ("retry_count", "openfoam_workspace", "request_txt", "review_brief_txt",
                   "builder_deadline_epoch"):
         assert field in out, f"the {scenario} exit dropped {field}"
-    assert set(out) <= agent._BUILDER_RETURN_KEYS
+    assert set(out) <= turn_patch.BUILDER_RETURN_KEYS
 
 
 def test_a_budget_exhausted_turn_starts_no_attempt(tmp_path, monkeypatch):

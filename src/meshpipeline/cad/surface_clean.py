@@ -64,9 +64,6 @@ MAX_PLACES = 12
 OVERLAP_DEG = 10.0
 #: points tried along an edge to find the one nearest a place
 INTO_SAMPLES = 32
-#: SURF-8: gaps wider than the limit are looked for, and said, up to this many sew tolerances (1/100 of the part's
-#: size; at 50 a face pulled 50 tolerances off sat on the edge of the reach and 11 of 74 such files went unsaid)
-REPORT_REACH = 100.0
 #: SURF-9: a face is another face written twice when its outline, its area and points inside it lie on that face
 #: within the sew tolerance
 DUP_POINTS = ((0.5, 0.5), (0.3, 0.3), (0.7, 0.3), (0.3, 0.7), (0.7, 0.7))
@@ -759,5 +756,5 @@ def clean(sewn, *, mm_per_unit: float, limit_mm: float | None = None,
     return out, cleaned
 
 
-__all__ = ["GAP_FACE", "GAP_RULE", "REPORT_REACH", "RUNGS", "clean", "fill_pinholes", "ladder", "try_rung", "wider",
+__all__ = ["GAP_FACE", "GAP_RULE", "RUNGS", "clean", "fill_pinholes", "ladder", "try_rung", "wider",
            "without_duplicates"]

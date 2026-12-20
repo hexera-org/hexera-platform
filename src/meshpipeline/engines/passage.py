@@ -135,7 +135,7 @@ def measure_passage(points, faces, radius, *, edges=None) -> dict:
     cut to beside it). Median, 5th percentile (the narrowest wall, less a few outliers), min.
 
     `edges` are the boundary's REAL edges when the triangles are a fan of polygons (a polyMesh
-    boundary, see boundary_triangles_of_polymesh): a fan adds a diagonal inside every quad, and
+    boundary, see boundary_of_polymesh): a fan adds a diagonal inside every quad, and
     counting it as a cell edge read a hex wall 12-14% coarser than it is - three cfMesh elbows
     with 12.7, 10.8 and 20.7 cells across at the narrowest wall read 11.2, 9.5 and 18.3, and the
     first was refused as under 12 (2026-10-04). Without `edges` the triangles' own edges are
@@ -234,7 +234,6 @@ def vouched_by_ports(chord: dict, ports: dict, *, low: float = 0.3, high: float 
 
 
 #: CFDREQ-39: the ports vouch for a hollow part's reading by its TYPICAL passage (docs/RULES.md)
-TYPICAL_VOUCH_RULE = "CFDREQ-39"
 
 
 #: CFDREQ-39: a reading's narrowest 5% is a tail of narrow spots, not the wall metal, when it is at most this share of
@@ -296,30 +295,6 @@ def choose_passage_radius(chord: dict | None, ports: dict | None, *,
         med = ports.get("median")
         return {**ports, "band": med} if (fluid_boundary and med) else ports
     return None
-
-
-def declared_hydraulic_diameters(intake_patches) -> dict:
-    """{port name: hydraulic diameter in metres} of every sized declared inlet/outlet: the bore
-    of a round port, D - d of an annulus, 2wh / (w + h) of a rectangle. The intake states these
-    in millimetres. A port declared by area alone has no perimeter, so it is left out."""
-    from meshpipeline.engines.port_binding import DeclaredPatch
-    out: dict = {}
-    for p in intake_patches or []:
-        if not isinstance(p, dict) or str(p.get("type") or "") not in ("inlet", "outlet"):
-            continue
-        try:
-            dp = DeclaredPatch.from_intake(p)
-        except (KeyError, TypeError, ValueError):
-            continue
-        d, inner = dp.diameter_mm, dp.inner_diameter_mm
-        dh = None
-        if d is not None and d > 0:
-            dh = d - inner if inner is not None and 0.0 < inner < d else d
-        elif dp.width_mm and dp.height_mm and dp.width_mm > 0 and dp.height_mm > 0:
-            dh = 2.0 * dp.width_mm * dp.height_mm / (dp.width_mm + dp.height_mm)
-        if dh and dh > 0 and p.get("name"):
-            out[str(p["name"])] = float(dh) / 1000.0
-    return out
 
 
 def declared_port_half_width(intake_patches) -> float | None:
@@ -441,26 +416,6 @@ def _shut_in(tris: np.ndarray, p: np.ndarray) -> bool:
         if not np.any(ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0)):
             return False
     return True
-
-
-def _inside_solid(tris: np.ndarray, p: np.ndarray) -> bool:
-    """Whether p is inside the closed surface `tris` by ray parity (majority over the test
-    directions): odd crossings - inside."""
-    v0, e1, e2 = tris[:, 0], tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]
-    s = p - v0
-    q = np.cross(s, e1)
-    odd = 0
-    dirs = _ENCLOSURE_DIRS / np.linalg.norm(_ENCLOSURE_DIRS, axis=1, keepdims=True)
-    for d in dirs:
-        pv_ = np.cross(d, e2)
-        det = np.einsum("ij,ij->i", e1, pv_)
-        ok = np.abs(det) > 1e-30
-        inv = np.divide(1.0, det, out=np.zeros_like(det), where=ok)
-        u = np.einsum("ij,ij->i", s, pv_) * inv
-        v = (q @ d) * inv
-        t = np.einsum("ij,ij->i", e2, q) * inv
-        odd += int(np.sum(ok & (u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0))) % 2
-    return odd * 2 > len(dirs)
 
 
 class _RayCaster:
@@ -907,22 +862,15 @@ def _triangles(poly):
 WALL_PATCH_TYPES = frozenset({"wall"})
 
 
-def boundary_triangles_of_polymesh(polymesh, *, wall_only: bool = False) -> tuple[np.ndarray, np.ndarray]:
-    """The boundary of an OpenFOAM polyMesh as triangles, read straight from its `points`,
-    `faces` and `boundary` files (the boundary faces are the tail of the faces list, one run
-    per patch). Polygons are fanned from their first vertex; only the points the boundary
-    uses are kept. `wall_only` keeps the patches typed `wall` (empty when there are none).
-    Never the volume: a VTK OpenFOAM reader decomposes every polyhedron of the fill to hand
-    back a surface that is a few percent of it."""
-    pts, tri, _edges = boundary_of_polymesh(polymesh, wall_only=wall_only)
-    return pts, tri
-
-
 def boundary_of_polymesh(polymesh, *, wall_only: bool = False
                          ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(points, fan triangles, the polygons' own edges) of a polyMesh boundary, read as
-    boundary_triangles_of_polymesh reads it. The edges are what a cell-size figure is taken
-    from (measure_passage): the triangles carry the fan's diagonals as well."""
+    """(points, fan triangles, the polygons' own edges) of a polyMesh boundary, read straight
+    from its `points`, `faces` and `boundary` files (the boundary faces are the tail of the faces
+    list, one run per patch). Polygons are fanned from their first vertex; only the points the
+    boundary uses are kept. `wall_only` keeps the patches typed `wall` (empty when there are
+    none). Never the volume: a VTK OpenFOAM reader decomposes every polyhedron of the fill to
+    hand back a surface that is a few percent of it. The edges are what a cell-size figure is
+    taken from (measure_passage): the triangles carry the fan's diagonals as well."""
     from meshpipeline.engines.cfmesh.polymesh_surface import (
         read_boundary_faces,
         read_boundary_patches,
@@ -1097,16 +1045,6 @@ def passage_of_polymesh(workspace, *, budget_s: float | None = None) -> dict:
     except Exception:  # noqa: BLE001 - evidence, not a verdict
         logger.warning("passage measure of the polyMesh failed", exc_info=True)
         return {}
-
-
-def passage_of_stls(paths, *, interior_point=None, cap_paths=(), port_centroids=()) -> dict:
-    """The radius statistics of the staged WALL (open at the ports) BEFORE meshing, for sizing
-    (passage_field_of_stls says how the field is read). {} when nothing reads."""
-    field = passage_field_of_stls(paths, interior_point=interior_point, cap_paths=cap_paths,
-                                  port_centroids=port_centroids)
-    if field is None:
-        return {}
-    return radius_stats(field[2])
 
 
 #: The staged wall is read at points no farther apart than this fraction of the part's diagonal.
@@ -1337,14 +1275,6 @@ class FluidMap:
                     flip |= idx
         f[flip] = f[flip][:, [0, 2, 1]]
         return f
-
-
-def _point_normals(pts: np.ndarray, faces: np.ndarray) -> np.ndarray:
-    fn = np.cross(pts[faces[:, 1]] - pts[faces[:, 0]], pts[faces[:, 2]] - pts[faces[:, 0]])
-    pn = np.zeros_like(pts)
-    for k in range(3):
-        np.add.at(pn, faces[:, k], fn)
-    return pn / np.maximum(np.linalg.norm(pn, axis=1, keepdims=True), 1e-300)
 
 
 def _compact(pts: np.ndarray, faces: np.ndarray, keep_faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -1844,17 +1774,16 @@ def narrow_passage_regions(points, radius, *, cell_m: float, areas=None,
     return out
 
 
-__all__ = ["TYPICAL_VOUCH_RULE", "typical_passage_vouched", "MAX_MEASURE_POINTS", "PASSAGE_CEILING_CELLS", "PASSAGE_CELLS_ACROSS",
+__all__ = ["typical_passage_vouched", "MAX_MEASURE_POINTS", "PASSAGE_CEILING_CELLS", "PASSAGE_CELLS_ACROSS",
            "PASSAGE_FLOOR_CELLS", "PASSAGE_MEASURE_BUDGET_S", "PASSAGE_MEASURE_CEILING_S",
            "PASSAGE_MEASURE_FACES_PER_S", "MeasureOverdue", "NarrowRegions",
-           "boundary_of_polymesh", "boundary_triangles_of_polymesh",
+           "boundary_of_polymesh",
            "declared_port_half_width", "declared_port_widths", "field_radius_stats",
            "narrow_passage_regions", "passage_field_of_stls", "point_areas",
            "port_corrected_radius", "staged_passage_field", "weighted_percentile",
            "FIELD_MAX_POINTS", "CLEARANCE_RULE", "clearance_places", "clearance_split",
            "cavity_skin", "choose_passage_radius", "orient_fluid_boundary", "inside_point", "interior_from_ports",
            "mean_edge", "measure_deadline", "measure_guard", "measure_passage", "orient_wall_faces",
-           "passage_of_polymesh", "polygon_edges", "triangle_edges",
-           "passage_of_stls", "passage_of_surface", "plausible_radius", "port_radius_stats",
+           "passage_of_polymesh", "polygon_edges", "triangle_edges", "passage_of_surface", "plausible_radius", "port_radius_stats",
            "radius_stats", "size_caps", "under_floor_regions", "vouched_by_ports",
            "UNDER_FLOOR_MAX_REGIONS"]

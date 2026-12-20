@@ -11,7 +11,7 @@ import re
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import CHECKMESH_FATAL, fatal_defects
+from meshpipeline.engines.checkmesh_validity import fatal_defects
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -47,8 +47,6 @@ _CM = {
     # worst value is not representative. Absent pattern ⇒ zero skewed faces.
     "skew_faces": re.compile(r"(\d+)\s+highly skew faces"),
 }
-# checkMesh's validity failures: ONE reading for every OpenFOAM engine (engines/checkmesh_validity)
-_FATAL = CHECKMESH_FATAL
 
 
 def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") -> dict:

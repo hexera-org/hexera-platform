@@ -81,7 +81,6 @@ CONSUMERS: dict[str, str] = {
     "builder_workspace": "agents/builder/workspace.py: user_notes.txt in every attempt's "
                          "workspace, model loop or deterministic driver",
     "builder_model": "agents/builder/attempt.py: the model-led builder's first message carries them",
-    "snappy_planner": "engines/snappy/planner.py: the plan's request carries them",
     "fea_ai": "engines/fea_ai.py: the FEA judgement calls are shown them",
     "fea_part_sizes": "engines/fea_part_sizes.py: the phrases about particular parts are tied to the parts by the "
                       "vision model (cad/part_words), and the sizes they ask for applied part by part",
@@ -89,8 +88,9 @@ CONSUMERS: dict[str, str] = {
                          "quality limits, a cell count, boundary layers, sizes in a named place - read into one "
                          "checked set (NOTE-7, NOTE-10), applied by the shell and solid FEA meshes and by every CFD "
                          "engine (engines/cfd_requirements.py), and told asked against delivered",
-    "snappy_part_levels": "engines/snappy/part_levels.py: the same reading on the flow route; each part's size "
-                          "becomes its own snappyHexMesh level against the background cell",
+    "snappy_part_levels": "application/part_matches.py: the same reading on the flow route (the parts checklist, "
+                          "under engines/snappy/part_levels.CONSUMER), shown before the plan step; Opus sizes the "
+                          "3D flow mesh itself",
     "reviewer": "agents/reviewer/visual.py: shown as context, never as criteria",
     "delivery": "application/final_result.py: a step's 'From your notes' line on the result",
     "chat": "agents/intake/chat_facts.py: every chat answer, before and after the run, is given "
@@ -100,7 +100,7 @@ CONSUMERS: dict[str, str] = {
 COMMON_CONSUMERS = ("intake", "builder_workspace", "reviewer", "delivery", "chat")
 #: Each route of application/purpose_map.ROUTES, and the AI steps that read the notes on it.
 ROUTE_CONSUMERS: dict[str, tuple[str, ...]] = {
-    "flow": (*COMMON_CONSUMERS, "builder_model", "snappy_planner", "snappy_part_levels", "mesh_requirements"),
+    "flow": (*COMMON_CONSUMERS, "builder_model", "snappy_part_levels", "mesh_requirements"),
     "fea": (*COMMON_CONSUMERS, "fea_ai", "fea_part_sizes", "mesh_requirements", "builder_model"),
     # an ECXML model is built by snapgrid's deterministic driver: no AI step in the build, so the
     # intake sets what fits a field and the reviewer reads them beside the result
@@ -116,7 +116,7 @@ ENGINE_CONSUMERS: dict[str, tuple[str, ...]] = {
     # the body-fitted route is built by its deterministic plan (engines/bodyfit/plan.py) the same way (CFDREQ-55)
     "bodyfit": ("intake", "mesh_requirements"),
     "snapgrid": ("intake", "mesh_requirements"),
-    "snappy": ("snappy_planner", "snappy_part_levels", "mesh_requirements"),
+    "snappy": ("snappy_part_levels", "mesh_requirements"),
     "snappy_multiregion": ("builder_model", "mesh_requirements"),
     "vmtk": ("builder_model", "mesh_requirements"),
 }
@@ -286,8 +286,7 @@ def for_browser(message: Any) -> Any:
     return {**message, **shown(message)}
 
 
-#: NOTE-22: a click sent alone after we asked "which one?" answers the words still waiting for it
-RULE_CLICK_ANSWERS = "NOTE-22"
+# NOTE-22: a click sent alone after we asked "which one?" answers the words still waiting for it
 #: the most of the earlier words one click answers that a note keeps
 MAX_ANSWERS_CHARS = 300
 
@@ -297,9 +296,8 @@ def _answers(raw: Any) -> dict:
     return {"answers": words} if words else {}
 
 
-#: VER-9: a note written by "Request a change" on a delivered mesh carries the finished run it was asked on
-#: (`change_of`): its "finer" / "coarser" is against the size that run had at the marked faces (PLAN-fea-36)
-RULE_CHANGE_OF = "VER-9"
+# VER-9: a note written by "Request a change" on a delivered mesh carries the finished run it was asked on
+# (`change_of`): its "finer" / "coarser" is against the size that run had at the marked faces (PLAN-fea-36)
 
 
 def _change_of(raw: Any) -> dict:
@@ -307,10 +305,9 @@ def _change_of(raw: Any) -> dict:
     return {"change_of": job} if job else {}
 
 
-#: VER-mark1: a note made from ONE MARK on a delivered mesh carries the mark: where it is (its centre and radius in the
-#: delivered mesh's metres, its normal), which mark it is, and what it asks (application/mark_asks) - so each mark's
-#: ask stays on its own faces and the run can act on the spot itself (engines/mark_rework)
-RULE_MARK = "VER-mark1"
+# VER-mark1: a note made from ONE MARK on a delivered mesh carries the mark: where it is (its centre and radius in the
+# delivered mesh's metres, its normal), which mark it is, and what it asks (application/mark_asks) - so each mark's
+# ask stays on its own faces and the run can act on the spot itself (engines/mark_rework)
 #: ("words": the mark's own words name no change the word rules read - the run's reader reads them, VER-any1)
 #: ("even" / "smooth": evened with the cells round it, a gentler change of size - VER-any7 / VER-any8)
 _MARK_KINDS = ("finer", "coarser", "size", "quality", "layers", "look", "even", "smooth", "words")
@@ -375,7 +372,6 @@ def mark_of(note: Any) -> dict | None:
 #: NOTE-60: THE CELL COUNTS OUR MESSAGE JUST BEFORE A NOTE NAMED (dev, 11 Dec: we proposed "about 800,000 elements",
 #: he answered "okay, so tagret 800 cells", which was read alone as 800 cells and dropped while the chat said 800k
 #: was kept). Kept beside the note, never in its words; the count reader may read a short count by them
-RULE_COUNTS_BEFORE = "NOTE-60"
 _COUNT_SAID = re.compile(r"(?<![\w.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(k|thousand|m|mio|million)?[\s-]*"
                          r"(?:tet(?:rahedral)?\s+|hex(?:ahedral)?\s+|solid\s+|mesh\s+)?(?:elements?|cells?)\b", re.I)
 _SAID_MULT = {"k": 1e3, "thousand": 1e3, "m": 1e6, "mio": 1e6, "million": 1e6}
@@ -689,19 +685,6 @@ def chat_block(notes: Any, *, consumer: str = "chat", limit: int = PROMPT_CHARS)
               "is guidance, not a promise: do not claim a size or a count the note does not give.")
 
 
-def workspace_block(workspace: Any, *, consumer: str, limit: int = PROMPT_CHARS) -> str:
-    """The notes block for a step that holds only the attempt's workspace: user_notes.txt as
-    written there ('' when the run has no notes)."""
-    _reader(consumer)
-    try:
-        text = (Path(workspace) / NOTES_FILE).read_text(encoding="utf-8").strip() if workspace else ""
-    except OSError:
-        return ""
-    if len(text) > limit:
-        text = text[:limit] + f"\n... (cut here; the full notes are in {NOTES_FILE})"
-    return text
-
-
 # #
 # the result's line (best effort, never a check)
 # #
@@ -813,7 +796,7 @@ __all__ = ["ATTACHED_TEXT_MAX", "ATTACHMENT_KEYS", "FACE_KEYS", "carried", "for_
            "QUESTION", "REMARKS_FILE", "REMARK_DESCRIPTION", "ROUTE_CONSUMERS", "RULE_EVERY_ROUTE",
            "RULE_NEVER_FAILS", "RULE_VERBATIM", "SOURCE_CHAT", "SOURCE_CONSOLE", "SOURCE_SETTINGS", "answer",
            "answers_now", "asked", "capture", "chat_block", "clean", "clicked", "context_block", "drop_remark", "is_skip", "make", "says_internal_ids",
-           "merge", "own_notes", "MAX_ANSWERS_CHARS", "PLAN_LEAD", "RULE_CHANGE_OF", "RULE_CLICK_ANSWERS", "said",
+           "merge", "own_notes", "MAX_ANSWERS_CHARS", "PLAN_LEAD", "said",
            "prompt_block", "SYSTEM_LEADS", "system_written", "without_lead",
-           "read_remarks", "record_remark", "render", "result_lines", "workspace_block",
+           "read_remarks", "record_remark", "render", "result_lines",
            "write_file"]

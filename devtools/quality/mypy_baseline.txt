@@ -20,7 +20,6 @@ src/meshpipeline/api/v1/simulation.py::union-attr::Item "None" of "Deliverable |
 src/meshpipeline/application/pipeline_run.py::assignment::Incompatible types in assignment (expression has type "dict[Any, Any]", variable has type "PipelineState")
 src/meshpipeline/engines/gmsh/gates.py::arg-type::Argument "manifest_patches" to "check_contract" has incompatible type "dict[Any, Any]"; expected "list[Any]"
 src/meshpipeline/engines/runtime.py::return-value::Incompatible return value type (got "object", expected "MeshEngine")
-src/meshpipeline/engines/snappy/judge.py::index::Value of type "dict[Any, Any] | None" is not indexable
 src/meshpipeline/engines/vmtk/gates.py::arg-type::Argument "manifest_patches" to "check_contract" has incompatible type "dict[Any, Any]"; expected "list[Any]"
 src/meshpipeline/pipeline/executor.py::attr-defined::"MeshEngine" has no attribute "check_domain_extents"
 src/meshpipeline/pipeline/executor.py::attr-defined::"MeshEngine" has no attribute "check_solvability"

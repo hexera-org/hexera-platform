@@ -11,7 +11,6 @@ import meshpipeline.agents.intake.agent as intake
 import meshpipeline.agents.intake.approval as ap
 import meshpipeline.agents.intake.engine_selection as es
 from meshpipeline.agents.intake import turn
-from meshpipeline.agents.intake.executor import NOTES_KEPT
 from meshpipeline.contracts import user_notes as un
 
 _PATCHES = [{"name": "inlet", "type": "inlet", "diameter_mm": 40},
@@ -90,7 +89,7 @@ def test_the_answer_is_kept_verbatim_and_goes_straight_to_the_summary():
     assert [n["text"] for n in snap["payload"]["user_notes"]] == [SPEC]
     assert [n["text"] for n in out["user_notes"]] == [SPEC]
     # a conversation stored with the old question still reads; the plan says its one line
-    assert out["messages"][-1]["content"] == ap.PROCEED_ASK and NOTES_KEPT not in out["messages"][-1]["content"]
+    assert out["messages"][-1]["content"] == ap.PROCEED_ASK
     # the request summary stays the model's own; the words ride beside it
     assert out["request_txt"].startswith("A complete requirements summary")
     # the answer closed the question, in code, before the model ran
@@ -104,7 +103,7 @@ def test_a_no_skips_and_the_question_is_never_asked_again():
     out, _ = _submit_turn(msgs)
     snap = out["intake_gate"]["approval"]
     assert snap["status"] == ap.AWAITING and "user_notes" not in snap["payload"]
-    assert out["user_notes"] == [] and NOTES_KEPT not in out["messages"][-1]["content"]
+    assert out["user_notes"] == []
     # a later change after the summary resubmits without asking again
     later = [*msgs, {"role": "assistant", "content": snap["summary"]},
              {"role": "user", "content": "make it finer"}]

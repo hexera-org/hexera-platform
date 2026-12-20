@@ -30,7 +30,16 @@ RUNS_LOG = "chat_runs.json"
 
 FROM_MEASURED = "measured on the delivered mesh"
 FROM_ASKS = "what the user asked, and what the run measured for each"
-FROM_REVIEWER = "Opus's own review notes on this mesh"
+#: WHO LOOKED AT THE MESH names the reviewer block (application R5 / reviewer_render R1, lead decision 2): Opus's own
+#: review only when Opus built and reviewed it; the older automatic reviewer's verdict on a kept route as that; and a
+#: mesh nobody reviewed as not reviewed - its block then holds only the checks' concerns and the measured limits
+FROM_REVIEWER = "Opus's own review of this mesh, with the automatic checks' concerns and the measured limits it missed"
+FROM_OLDER_REVIEWER = ("the automatic visual reviewer's verdict and notes on this mesh (an older route - not Opus's "
+                       "review), with the automatic checks' concerns and the measured limits it missed")
+FROM_NOT_REVIEWED = ("NOBODY REVIEWED THIS MESH (not_reviewed says why): only the automatic checks' concerns and the "
+                     "measured limits it missed - never say it was reviewed")
+FROM_CHECKS = ("the automatic checks' concerns and the measured limits this mesh missed - no review of it is on "
+               "record")
 #: CHAT-N3 (dev, 12 Dec): "what changed on that face?" got "Before: about 1.77 mm, After: about 0.90 mm, Delivered
 #: measured size: about 0.91 mm" - three sizes for two meshes, the first a different measure than the 1.85 mm the same
 #: chat had said for that face. One measure (the median surface edge on the face), one before and one after.
@@ -260,6 +269,42 @@ def reviewer_of(viewer: Mapping | None, final_result: Mapping | None) -> dict:
     return compact(out)
 
 
+def reviewed_by(viewer: Mapping | None, final_result: Mapping | None) -> str:
+    """Who looked at the delivered mesh, from its own record: "nobody" (the result's not-reviewed line - a safety mesh
+    Opus never looked at, a mesh on Opus's run another mesher built), "opus" (the result's lead is Opus's own report),
+    "reviewer" (the older automatic visual reviewer's verdict in the viewer payload - kept routes), else "" (no review
+    on record). Pure; never raises."""
+    try:
+        from meshpipeline.application import final_result as FR
+        fr = dict(final_result or {})
+        measured = next((c for c in fr.get("requirement_caveats") or []
+                         if isinstance(c, Mapping) and c.get("kind") == FR.MEASURED_VERDICT), None)
+        if (measured or {}).get(FR.NOT_REVIEWED) or FR.review_outcome_of(fr) == "delivered_not_reviewed":
+            return "nobody"
+        if fr.get("lead_by") == "mesh_engineer":
+            return "opus"
+    except Exception as exc:  # noqa: BLE001 - unknown is never said as reviewed
+        logger.info("run context: who reviewed was not read (%s)", type(exc).__name__)
+        return ""
+    review = _get(viewer, "review")
+    return "reviewer" if isinstance(review, Mapping) and review.get("verdict") else ""
+
+
+def not_reviewed_of(final_result: Mapping | None) -> str:
+    """The result's plain not-reviewed line, "" when there is none. Pure; never raises."""
+    try:
+        from meshpipeline.application import final_result as FR
+        for c in dict(final_result or {}).get("requirement_caveats") or []:
+            if isinstance(c, Mapping) and c.get("kind") == FR.MEASURED_VERDICT and c.get(FR.NOT_REVIEWED):
+                return str(c[FR.NOT_REVIEWED])
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+_REVIEW_LABEL = {"opus": FROM_REVIEWER, "reviewer": FROM_OLDER_REVIEWER, "nobody": FROM_NOT_REVIEWED}
+
+
 def revision_of(final_result: Mapping | None) -> list:
     """A revision's measured before and after at the marked places (final_result.mark_results). Pure."""
     return compact([r for r in (dict(final_result or {}).get("mark_results") or []) if isinstance(r, Mapping)])
@@ -341,6 +386,11 @@ def build(*, status: str, engine: str, viewer: Mapping | None, final_result: Map
     if asks:
         out["asks"] = asks
     reviewer = reviewer_of(viewer, final_result)
+    by = reviewed_by(viewer, final_result)
+    if by == "nobody":
+        # (a verdict is never handed on for a mesh nobody reviewed; the line says why)
+        reviewer = {k: v for k, v in reviewer.items() if k not in ("verdict", "reasoning")}
+        reviewer["not_reviewed"] = compact(not_reviewed_of(final_result) or "This mesh was not reviewed.")
     if reviewer:
         out["reviewer"] = reviewer
     revision = revision_of(final_result)
@@ -352,7 +402,7 @@ def build(*, status: str, engine: str, viewer: Mapping | None, final_result: Map
     if left:
         out["left_out_of_the_mesh"] = left
     out["where_each_part_came_from"] = {k: v for k, v in (
-        ("measured", FROM_MEASURED), ("asks", FROM_ASKS), ("reviewer", FROM_REVIEWER),
+        ("measured", FROM_MEASURED), ("asks", FROM_ASKS), ("reviewer", _REVIEW_LABEL.get(by, FROM_CHECKS)),
         ("revision_before_after", FROM_REVISION), ("told_when_it_ended", FROM_TOLD),
         ("left_out_of_the_mesh", FROM_LEFT_OUT), ("earlier_runs", FROM_LOG)) if k in out or k == "earlier_runs"}
     return out

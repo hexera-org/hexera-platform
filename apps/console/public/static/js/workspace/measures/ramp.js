@@ -125,10 +125,3 @@ export function fmtCount(n) {
   if (a >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, "")} k`;
   return String(Math.round(n));
 }
-
-/** Distinct rgb triples in a colour buffer (tests and the bands check use it). */
-export function distinctColours(rgb) {
-  const seen = new Set();
-  for (let i = 0; i + 2 < rgb.length; i += 3) seen.add((rgb[i] << 16) | (rgb[i + 1] << 8) | rgb[i + 2]);
-  return seen.size;
-}

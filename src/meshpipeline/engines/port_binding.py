@@ -192,7 +192,6 @@ def _listing(openings: list[tuple]) -> str:
 
 #: INT-tmp14: a hint nearly as near two openings binds the one whose PLANE it lies on - its distance off that plane at
 #: most this share of its distance off the other's (two mouths 25 mm apart facing opposite ways never tie)
-RULE_PLANE_TIE = "INT-tmp14"
 PLANE_TIE_MARGIN = 0.5
 #: ...and the farther plane at least this share of the smaller opening's size (square root of its area) off the hint
 PLANE_TIE_MIN_SHARE = 0.05
@@ -229,7 +228,6 @@ def _plane_pick(hint_m: tuple, two: list, openings: dict) -> int | None:
 #: diameter" and "900 mm2" was refused here, and the staging fell to the inside wrap, which held every cell to the
 #: wrap's reach: the family's three levels built one mesh). The form whose area is nearest a measured opening (the one
 #: nearest its location hint, when it has one) is the one bound, and that is said.
-RULE_SIZE_FORMS = "INT-tmp49"
 _FORMS = (("diameter", "diameter"), ("area", "area"), ("wh", "width x height"))
 
 
@@ -250,7 +248,7 @@ def _form_words(p: DeclaredPatch, form: str) -> str:
 
 
 def one_size_form(p: DeclaredPatch, openings: list) -> tuple[DeclaredPatch, str, str]:
-    """(the port with one size form, that form, the words saying which was used) - RULE_SIZE_FORMS. `openings`: the
+    """(the port with one size form, that form, the words saying which was used) - INT-tmp49. `openings`: the
     measured (key, area m2, centroid m, opening) rows."""
     forms = [f for f, _w in _FORMS if _one_form(p, f).sizing_forms() == 1 and _one_form(p, f).declared_area_m2()]
     if not forms:
@@ -287,7 +285,7 @@ def bind_ports(declared: list[DeclaredPatch], t: dict) -> Binding:
     frame = _frame(t)
 
     # Rule 0: every port must be bindable by SOMETHING - one sizing form, a location, or both. A port given more
-    # than one size form is bound by the one a measured opening matches (RULE_SIZE_FORMS)
+    # than one size form is bound by the one a measured opening matches (INT-tmp49)
     size_forms: dict[str, str] = {}
     said: list[str] = []
     for i, p in enumerate(ports):
@@ -512,7 +510,7 @@ def bind_intake(t: dict, intake_patches: list, *, bore: bool = True) -> tuple[di
     b = bind_ports([DeclaredPatch.from_intake(p) for p in declared], t)
     out = apply_binding(t, b)
     if b.size_forms:
-        # RULE_SIZE_FORMS: the size each such port was bound by is the one its notes compare
+        # INT-tmp49: the size each such port was bound by is the one its notes compare
         keep = {"diameter": ("diameter_mm", "outer_diameter_mm", "inner_diameter_mm"), "area": ("area_mm2",),
                 "wh": ("width_mm", "height_mm")}
         drop = {k for ks in keep.values() for k in ks}

@@ -469,7 +469,6 @@ def _left() -> float:
 #: the re-meshers and the wrap program read their bound only with the watch off), now no planned share is even passed.
 #: STEP_CLOCKS = [True] restores the planned shares (still unread by the watched steps).
 STEP_CLOCKS = [False]
-RULE_NO_STEP_CLOCK = "WALL-join3"
 
 
 def _cap(planned_s: float, floor: float = GATE_MIN_S) -> float:

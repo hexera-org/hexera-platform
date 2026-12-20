@@ -1,4 +1,4 @@
-# Responsibility: The proof requests of the ai_drives_mesher brief, end to end with recorded model replies on synthetic parts: a camera-relative edge, a picked face, a graded wing with a fine trailing edge, a removal, loose talk judged by eye, and engines chosen by meaning with the plain-yes guard.
+# Responsibility: The proof requests of the ai_drives_mesher brief, end to end with recorded model replies on synthetic parts: a camera-relative edge, a picked face, a graded wing with a fine trailing edge, a removal, loose talk judged by eye, and an engine chosen with the plain-yes guard. (The gmsh-only CFD builds these once drove - 7 layers on a wing, a wake box, dropping layers - went with that route, 20 Dec.)
 # Boundaries: real gmsh builds in a child process; the models are recorded replies that read places and numbers back from the tool results, the way a model would.
 # Collaborates with: meshpipeline.engineer.session, tests/unit/engineer/recorded.py, tests/unit/engineer/synthetic_parts.py.
 from __future__ import annotations
@@ -206,38 +206,10 @@ def test_loose_talk_is_judged_by_eye_and_the_checker_gets_the_pictures(tmp_path)
 
 
 def _cfd_session(tmp_path, cad, eng):
-    routes = {"gmsh_cfd": GmshCfd(cad), "bodyfit": GmshCfd(cad)}
+    # GmshCfd (the CFD routes' base) stands in for them: the session under test picks one by meaning and builds nothing
+    routes = {"cfmesh": GmshCfd(cad), "bodyfit": GmshCfd(cad)}
     return EngineerSession(tmp_path / "run", purpose="cfd", routes=routes, engineer=eng, checker=checker_passes(),
                            caps=Caps())
-
-
-def test_seven_layers_on_the_whole_wing_wall_with_an_engine_chosen_by_meaning(tmp_path):
-    """'tets and prisms only, it goes into a tet solver - 7 layers on the whole wing wall' names no engine."""
-    cad = SP.wing(tmp_path, chord=100, span=200)
-    eng = Recorded([
-        reply(("look_engines", {})),
-        reply(("set_engine", {"engine": "gmsh_cfd", "as_asked": True,
-                              "meaning": "they want only tetrahedra and prisms: the all-gmsh route"}),
-              ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived(
-                  "the 100 mm chord over about 16 cells")}}),
-              ("set_layers", {"where": ["all"], "count": 7, "first_mm": 0.05, "growth": 1.2,
-                              "sources": {"count": user("7 layers"), "first_mm": derived(
-                                  "a first layer near 1% of the 6 mm wall cell"), "growth": derived(
-                                  "1.2, inside the 1.2-1.5 range")}}),
-              ("state_plan", {"message": "Tetrahedra with 7 prism layers on the whole wing wall. "
-                                         "Engine: gmsh only, as you asked.",
-                              "acceptance": [{"id": "A1", "says": "7 layers on the whole wing wall", "kind": "asked",
-                                              "measure": {"what": "layer_count", "where": ["all"]}, "at_least": 7},
-                                             {"id": "Q1", "says": "no inverted cells", "kind": "quality",
-                                              "measure": {"what": "inverted"}, "at_most": 0}]}),
-              ("build", {})),
-        reply(("look_views", {"show": ["iso"]}), decide("deliver")), reply(("report", {"message": "7 layers on the whole wall."}))])
-    s = _cfd_session(tmp_path, cad, eng)
-    out = asyncio.run(s.turn("tets and prisms only please, it goes into a tet solver. 7 layers on the whole wing "
-                             "wall"))
-    assert "Engine: gmsh only, as you asked" in out.messages[0]
-    b = s.s["builds"][out.delivered]
-    assert b["engine"] == "gmsh_cfd" and b["scores"]["A1"] == 0 and b["measured"]["A1"] >= 7
 
 
 def test_the_engineer_is_reminded_of_its_proposal_and_judges_the_yes_itself(tmp_path):
@@ -246,17 +218,17 @@ def test_the_engineer_is_reminded_of_its_proposal_and_judges_the_yes_itself(tmp_
     cad = SP.two_blocks(tmp_path)
     eng = Recorded([
         reply(("ask_user", {"question": "I'd use gmsh only here: tetrahedra with prism layers. OK?",
-                            "proposed_engine": "gmsh_cfd"})),
+                            "proposed_engine": "cfmesh"})),
         reply(("set_engine", {"engine": "bodyfit", "meaning": "the model's own idea"})),
-        reply(("set_engine", {"engine": "gmsh_cfd", "as_asked": True, "meaning": "they said yes to it"}),
+        reply(("set_engine", {"engine": "cfmesh", "as_asked": True, "meaning": "they said yes to it"}),
               ("ask_user", {"question": "Any layers?"})),
     ])
     s = _cfd_session(tmp_path, cad, eng)
     asyncio.run(s.turn("mesh the air around this"))
     asyncio.run(s.turn("yes"))
     told = [m for m in eng.requests[2][0] if m.get("role") == "tool"][-1]["content"]
-    assert "refused" not in told and "you_proposed" in told and "gmsh_cfd" in told
-    assert s.s["engine"] == "gmsh_cfd"
+    assert "refused" not in told and "you_proposed" in told and "cfmesh" in told
+    assert s.s["engine"] == "cfmesh"
 
 
 def test_a_fea_part_named_by_description_and_relative_size(tmp_path):
@@ -294,7 +266,7 @@ def test_a_fea_part_named_by_description_and_relative_size(tmp_path):
 
 def test_fea_routes_are_the_only_ones_offered_for_fea(tmp_path):
     cad = SP.two_blocks(tmp_path)
-    eng = Recorded([reply(("set_engine", {"engine": "gmsh_cfd", "meaning": "x"})),
+    eng = Recorded([reply(("set_engine", {"engine": "cfmesh", "meaning": "x"})),
                     reply(("ask_user", {"question": "?"}))])
     s = EngineerSession(tmp_path / "run", purpose="fea", routes={"gmsh": GmshFea(cad)}, engineer=eng,
                         checker=checker_passes())
@@ -369,59 +341,3 @@ def test_way_too_fine_chill_doubles_the_measured_size_and_reports_before_and_aft
     b = s.s["builds"][out.delivered]
     assert b["scores"]["A1"] == 0 and b["scores"]["A2"] == 0, b["measured"]
     assert 1.6 < b["measured"]["A1"] / b["before"]["A1"] < 2.5
-
-
-def test_drop_the_extra_layers(tmp_path):
-    cad = SP.two_blocks(tmp_path)
-
-    def plan(count, words):
-        return ("state_plan", {"message": f"{words} Engine: gmsh only.",
-                               "acceptance": [{"id": "A1", "says": words, "kind": "asked",
-                                               "measure": {"what": "kind_share", "kind": "prisms"},
-                                               **({"at_least": 10} if count else {"at_most": 0})}]})
-
-    eng = Recorded([
-        reply(("set_engine", {"engine": "gmsh_cfd", "meaning": "tetrahedra and prisms"}),
-              ("set_size", {"where": ["all"], "size_mm": 4.0, "sources": {"size_mm": user("4 mm")}}),
-              ("set_layers", {"where": ["all"], "count": 3, "first_mm": 0.2, "growth": 1.2,
-                              "sources": {"count": user("3 layers"), "first_mm": derived("5% of the 4 mm wall cell"),
-                                          "growth": derived("1.2, the usual growth")}}),
-              plan(3, "3 layers on the wall."), ("build", {})),
-        reply(("look_views", {"show": ["iso"]}), decide("deliver")), reply(("report", {"message": "Done."})),
-        reply(("set_layers", {"where": ["all"], "count": 0}), plan(0, "No layers now."), ("build", {})),
-        reply(("look_views", {"show": ["iso"]}), decide("deliver")), reply(("report", {"message": "Layers dropped."}))])
-    s = _cfd_session(tmp_path, cad, eng)
-    asyncio.run(s.turn("4 mm, 3 layers"))
-    out = asyncio.run(s.turn("drop the extra layers"))
-    b = s.s["builds"][out.delivered]
-    assert b["before"]["A1"] > 10 and b["measured"]["A1"] == 0
-
-
-def test_finer_cells_in_the_wake_behind_the_wing_with_the_flow_along_the_chord(tmp_path):
-    cad = SP.wing(tmp_path, chord=100, span=200)
-    wake = {"box": [110, 0, -15, 300, 200, 15]}
-    eng = Recorded([
-        reply(("set_engine", {"engine": "gmsh_cfd", "meaning": "the user asked for the gmsh only mesh"}),
-              ("set_flow", {"direction": "+x", "sources": {"direction": derived(
-                  "a wing's flow runs along its chord, which is x (measured 100 mm chord, 200 mm span along y)")}}),
-              ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived(
-                  "the 100 mm chord over about 16 cells")}}),
-              ("set_size", {"where": [wake], "size_mm": 8.0, "sources": {"size_mm": user("8 mm cells")}}),
-              ("state_plan", {"message": "8 mm cells in the wake behind the wing, the flow along the chord. "
-                                         "Engine: gmsh only.",
-                              "acceptance": [{"id": "A1", "says": "8 mm cells in the wake", "kind": "asked",
-                                              "measure": {"what": "element_size",
-                                                          "where": [{"box": [150, 50, -10, 280, 150, 10]}]},
-                                              "target": 8.0, "tolerance_pct": 40},
-                                             {"id": "A2", "says": "coarser away from the wake", "kind": "asked",
-                                              "measure": {"what": "size_ratio",
-                                                          "where": [{"box": [150, 50, 40, 280, 150, 60]}],
-                                                          "to": [{"box": [150, 50, -10, 280, 150, 10]}]},
-                                              "at_least": 1.5}]}),
-              ("build", {})),
-        reply(("look_views", {"show": ["iso"]}), decide("deliver")), reply(("report", {"message": "Done."}))])
-    s = _cfd_session(tmp_path, cad, eng)
-    out = asyncio.run(s.turn("gmsh only please. refine the wake behind the wing, 8 mm cells"))
-    b = s.s["builds"][out.delivered]
-    assert b["scores"]["A1"] == 0 and b["scores"]["A2"] == 0, b["measured"]
-    assert any("along +x" in n for n in b["notes"])

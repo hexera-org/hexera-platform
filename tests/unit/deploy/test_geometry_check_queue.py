@@ -238,7 +238,6 @@ def test_the_running_checks_are_counted_from_the_key_every_running_check_keeps(m
                     "fleet:geometry-running:other-env", "dev-x:fleet:consumers:geometry_checks:n1"]
             return iter([k for k in keys if fnmatch.fnmatchcase(k, match.replace("\\", ""))])
     assert mod.running_checks(_Client(), "dev-x:") == 2
-    assert gr.count_running(_Client(), "dev-x:") == 2
 
 
 def test_the_publisher_is_told_the_check_slots_the_fleet_actually_runs():

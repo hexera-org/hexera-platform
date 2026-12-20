@@ -1,6 +1,6 @@
 # Responsibility: Pin the exact chat-completions kwargs every REAL route's sampling spec
 # produces, keyed by the route's own `.role` - not a hardcoded role string.
-# Boundaries: this is a golden-value guard on the DeepInfra/DeepSeek wire shape, not a behaviour
+# Boundaries: this is a golden-value guard on the DeepInfra chat wire shape, not a behaviour
 # test; it exists to catch two failure modes together:
 #   1. a role added to ROUTE_MATRIX without a matching spec_for() branch (KeyError in prod), and
 #   2. a future edit to _openai_wire silently changing what a chat provider is sent.
@@ -36,8 +36,8 @@ from meshpipeline.engines.snappy.settings import PLANNER_ROUTE
 
 _THINKING_OFF = {"thinking": {"type": "disabled"}}
 
-#: The chat targets these goldens describe - the providers each role was served by before the
-#: OpenAI cutover, and the two a deployment can still point a role back at. Declared here rather
+#: The chat targets these goldens describe - DeepInfra, the chat provider a deployment can still
+#: point a role back at. Declared here rather
 #: than read from the catalogue: an expectation derived from the thing it checks proves nothing.
 _CHAT_TARGET = {
     "builder":         RouteTarget(provider="deepinfra", model="zai-org/GLM-5.2",
@@ -47,9 +47,9 @@ _CHAT_TARGET = {
     "visual_reviewer": RouteTarget(provider="deepinfra",
                                    model="Qwen/Qwen3-VL-235B-A22B-Thinking",
                                    account="default", circuit_group="reviewer"),
-    "intake":          RouteTarget(provider="deepseek", model="deepseek-v4-pro",
+    "intake":          RouteTarget(provider="deepinfra", model="zai-org/GLM-5.2",
                                    account="default", circuit_group="intake"),
-    "summarizer":      RouteTarget(provider="deepseek", model="deepseek-v4-flash",
+    "summarizer":      RouteTarget(provider="deepinfra", model="zai-org/GLM-4.7-Flash",
                                    account="default", circuit_group="summarizer"),
     # AILOOP-11: the shell AI fix's own role; it samples as the visual reviewer does
     "shell_fixer":     RouteTarget(provider="deepinfra",

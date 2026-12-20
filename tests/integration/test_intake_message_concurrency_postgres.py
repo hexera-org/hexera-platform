@@ -1,4 +1,7 @@
 # Responsibility: Verify a chat message and its gate are written under one row lock, so no race dispatches twice.
+# The seeded session is a kept route's (re-audit 2 tests R9): a 2D flow through a duct on gmsh, which no Opus path owns
+# (engineer_chat.owns is False on a 2D flow whatever the upload), so the message authority's word rules are the ones a
+# real session of that route gets. On a 3D flow every message is Opus's (message.opus_reads) and no word invalidates.
 from __future__ import annotations
 
 import asyncio
@@ -21,9 +24,9 @@ repo = SessionRepository()
 OWNER = "owner-1"
 
 _PATCHES = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
-            {"name": "wall", "type": "wall"}]
+            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}]
 _PAYLOAD = {"domain": "duct", "request_txt": "r" * 120, "review_brief_txt": "b" * 90,
-            "dimensionality": "3D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
+            "dimensionality": "2D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
             "mesh_engine": "gmsh", "mesh_fidelity": "standard", "engine_source": "user_direct",
             "engine_params": {"element_order": "2"}, "patches": _PATCHES}
 
@@ -61,10 +64,10 @@ def _factory(SessionLocal):
 
 
 def _snapshot(session_id: str, selection: dict, msg_count: int) -> dict:
-    canon = at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "3D", _PATCHES,
+    canon = at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "2D", _PATCHES,
                                  {"element_order": "2"})
     intent = at.approved_intent_canonical(
-        engine="gmsh", purpose="internal_cfd", input_kind="fluid-domain", dimensionality="3D",
+        engine="gmsh", purpose="internal_cfd", input_kind="fluid-domain", dimensionality="2D",
         patches=_PATCHES, engine_params={"element_order": "2"},
         requested_mesh_fidelity="standard", request_txt=_PAYLOAD["request_txt"], source_ref=None)
     return ap.create(owner_id=OWNER, session_id=session_id, selection_id=selection["id"],
@@ -79,7 +82,7 @@ async def _seed(SessionLocal, *, with_approval: bool = True, messages=None):
     async with SessionLocal() as s:
         row = ChatSession(owner_id=OWNER, messages=msgs, llm_metadata=[],
                           mesh_engine="gmsh", purpose="internal_cfd",
-                          input_kind="fluid-domain", dimensionality="3D",
+                          input_kind="fluid-domain", dimensionality="2D",
                           request_txt=_PAYLOAD["request_txt"])
         s.add(row)
         await s.commit()
@@ -181,7 +184,7 @@ async def test_2_a_requirement_changing_message_invalidates_the_approval_atomica
     sid, _, snap = await _seed(SessionLocal)
     assert ap.is_live(snap)
 
-    out = await _accept(SessionLocal, sid, "no, change the engine to snappy")
+    out = await _accept(SessionLocal, sid, "no, change the engine to cfMesh")
 
     after = await _state(SessionLocal, sid)
     assert out.status is msg.MessageStatus.approval_invalidated
@@ -207,7 +210,7 @@ async def test_3_an_approval_relevant_message_that_is_a_bare_yes_does_not_invali
 
 async def test_3b_a_message_with_no_live_approval_invalidates_nothing(SessionLocal):
     sid, _, _ = await _seed(SessionLocal, with_approval=False)
-    out = await _accept(SessionLocal, sid, "no, change the engine to snappy")
+    out = await _accept(SessionLocal, sid, "no, change the engine to cfMesh")
     after = await _state(SessionLocal, sid)
     assert out.status is msg.MessageStatus.proceed
     assert after["approval_status"] == "", "an approval was invented for a session that had none"
@@ -216,9 +219,9 @@ async def test_3b_a_message_with_no_live_approval_invalidates_nothing(SessionLoc
 # corrections and geometry
 
 @pytest.mark.parametrize("correction", [
-    "change the engine to snappy",             # engine
+    "change the engine to cfMesh",             # engine
     "actually the purpose is external flow",   # purpose
-    "make it 2D instead",                      # dimensionality
+    "make it 3D instead",                      # dimensionality
 ])
 async def test_4_5_every_kind_of_correction_invalidates(SessionLocal, correction):
     sid, _, _ = await _seed(SessionLocal)
@@ -272,8 +275,8 @@ async def test_8_two_concurrent_messages_serialize_on_the_row_lock(SessionLocal)
     sid, _, _ = await _seed(SessionLocal)
 
     results = await asyncio.gather(
-        _accept(SessionLocal, sid, "no, change the engine to snappy"),
-        _accept(SessionLocal, sid, "actually make it 2D"),
+        _accept(SessionLocal, sid, "no, change the engine to cfMesh"),
+        _accept(SessionLocal, sid, "actually make it 3D"),
     )
     after = await _state(SessionLocal, sid)
 
@@ -299,7 +302,7 @@ async def test_8b_a_second_message_blocks_on_the_row_lock_until_the_first_commit
             await db.commit()
 
     async def _second_message():
-        await _accept(SessionLocal, sid, "no, change the engine to snappy")
+        await _accept(SessionLocal, sid, "no, change the engine to cfMesh")
         second_finished.set()
 
     holder = asyncio.create_task(_hold_the_lock())
@@ -358,11 +361,11 @@ async def test_8c_the_lock_covers_the_READ_so_two_messages_cannot_classify_the_s
     monkeypatch.setattr(repo, "get_for_owner", _watched_for_owner)
     monkeypatch.setattr(repo, "append_message", _pausing_append)
 
-    task_a = asyncio.create_task(_accept(SessionLocal, sid, "no, change the engine to snappy"))
+    task_a = asyncio.create_task(_accept(SessionLocal, sid, "no, change the engine to cfMesh"))
     await asyncio.wait_for(reached_write.wait(), timeout=10)
     assert reads["n"] == 1, "the first task had not yet read the gate"
 
-    task_b = asyncio.create_task(_accept(SessionLocal, sid, "actually make it 2D"))
+    task_b = asyncio.create_task(_accept(SessionLocal, sid, "actually make it 3D"))
     locked_out = False
     try:
         await asyncio.wait_for(second_read_done.wait(), timeout=3)
@@ -391,7 +394,7 @@ async def test_9_a_correction_racing_a_confirmation_never_lets_the_stale_snapsho
     assert (await _state(SessionLocal, sid))["approval_live"] is True
 
     correction, dispatch = await asyncio.gather(
-        _accept(SessionLocal, sid, "no, change the engine to snappy"),
+        _accept(SessionLocal, sid, "no, change the engine to cfMesh"),
         _press(SessionLocal, sid),
     )
     after = await _state(SessionLocal, sid)

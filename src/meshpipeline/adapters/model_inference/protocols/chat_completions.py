@@ -38,8 +38,6 @@ def _usage_from(response) -> Usage:
     details = getattr(u, "prompt_tokens_details", None)
     if details is not None:
         cached = int(getattr(details, "cached_tokens", 0) or 0)
-    if not cached:
-        cached = int(getattr(u, "prompt_cache_hit_tokens", 0) or 0)   # direct DeepSeek's name
     return Usage(
         input_tokens=int(getattr(u, "prompt_tokens", 0) or 0),
         cached_input_tokens=cached,
@@ -57,7 +55,7 @@ def _with_tool_kwargs(call_kw: dict, tools, tool_choice, parallel_tool_calls) ->
 
 
 class ChatCompletions:
-    """The OpenAI chat-completions protocol, as DeepInfra and DeepSeek serve it."""
+    """The OpenAI chat-completions protocol, as DeepInfra serves it."""
 
     async def invoke(
         self, target: RouteTarget, conversation: Conversation, *,

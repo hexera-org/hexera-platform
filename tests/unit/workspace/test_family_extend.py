@@ -15,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests import _press as press
 
 from meshpipeline.application import card_press as CP
 from meshpipeline.application import study_lead as LEAD
@@ -71,7 +72,8 @@ async def _finished_family(env):
     """Bracket: coarse 5.6, medium 4, fine 2.86 mm; built, ended by the lead, its set saved."""
     got = await VS.propose_family(SID, ratio=1.4, commands=PLAN, name="Bracket", cells=1_000_000)
     LEAD.adopt(SID, got["study"], "family")
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     for role, cells in (("coarse", 364_000), ("medium", 1_000_000), ("fine", 2_740_000)):
         env.build(started["builds"][role], facts={**S.CAR_FACTS, "cells": cells}, files=S.CAR_FILES)
     SS.end_study(got["study"], best=None)
@@ -128,7 +130,8 @@ async def test_one_more_mesh_goes_on_one_card_that_adds_to_the_same_family(env):
 
 async def test_a_scale_and_a_role_name_and_a_running_family(env):
     got = await VS.propose_family(SID, ratio=1.4, commands=PLAN, name="Bracket", cells=1_000_000)
-    started = await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        started = await VS.start_family(SID, got["study"])
     env.build(started["builds"]["coarse"], facts={**S.CAR_FACTS, "cells": 364_000}, files=S.CAR_FILES)
     budget = SS.get_study(got["study"]).budget.builds
     out = await VS.propose_extension(SID, got["study"], members=[{"scale": 1 / 1.4 ** 2, "role": "Extra fine"}])
@@ -143,12 +146,14 @@ async def test_what_cannot_be_added_is_said(env):
     got = await VS.propose_family(SID, ratio=1.4, commands=PLAN, name="Bracket", cells=1_000_000)
     with pytest.raises(VS.VersionError, match="has not started"):
         await VS.propose_extension(SID, got["study"], members=[{"size_mm": 1.8}])
-    await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        await VS.start_family(SID, got["study"])
     with pytest.raises(VS.VersionError, match="size_mm"):
         await VS.propose_extension(SID, got["study"], members=[{}])
     counted = [{"op": "count_target", "elements": 500_000}, PLAN[1]]
     got2 = await VS.propose_family(SID, ratio=1.4, commands=counted, name="Shaft", cells=500_000)
-    await VS.start_family(SID, got2["study"])
+    with press.study(got2["study"]):
+        await VS.start_family(SID, got2["study"])
     with pytest.raises(VS.VersionError, match="give its scale"):
         await VS.propose_extension(SID, got2["study"], members=[{"size_mm": 1.8}])
 
@@ -210,14 +215,13 @@ def test_a_card_that_waits_or_comes_with_the_reply_lets_it_through():
     assert ES.EngineerSession._card_said(_talk(), plain, "") == (None, plain)
 
 
-def test_out_of_refusals_the_card_sentences_go():
+def test_out_of_refusals_the_reply_goes_as_opus_wrote_it_and_is_kept():
+    # CODE NEVER CUTS OPUS'S WORDS (clean-out R10, 20 Dec): sent back CARD_REFUSALS times, then it goes uncut
     ns = _talk()
+    ns.session_id = "s1"
     words = "Sure. A fourth, extra-fine mesh is on the card. It should be about 7.9 M cells."
     for _ in range(ES.CARD_REFUSALS):
         assert ES.EngineerSession._card_said(ns, words, "")[0]
     refused, sent = ES.EngineerSession._card_said(ns, words, "")
-    assert refused is None and sent == "Sure. It should be about 7.9 M cells."
-    ns2 = _talk()
-    ns2.t["card_refusals"] = ES.CARD_REFUSALS
-    assert ES.EngineerSession._card_said(ns2, "Press Proceed to build it.", "") == (None, ES.NO_CARD_YET)
+    assert refused is None and sent == words and ns.t["unchecked_cards"][-1]["message"] == words
     assert ES._card_claims("It\u2019s on the card now") and not ES._card_claims("The card shows the real counts.")

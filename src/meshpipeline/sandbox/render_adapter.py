@@ -49,23 +49,9 @@ _CAMERA_PRESETS = ("front", "rear", "left", "right", "top", "bottom", "iso")
 # and returns that crop), but it was routed through the generic "mutate, then screenshot" helper,
 # so the crop was written to disk and then overwritten in the evidence by an unrelated later
 # full view. The reviewer would have been handed the whole model labelled "4x magnification".
-#   OWN_IMAGE - the backend call returns the image it just made; use exactly that.
-#   THEN_SHOT - the call mutates the scene and returns None; a screenshot follows.
-# Verified against backend.py: the three OWN_IMAGE operations are the three that call
-# `_save_and_encode` themselves. A contract test re-derives this from the source, so an
-# operation that changes category fails rather than silently misreporting.
-OWN_IMAGE = "own_image"
-THEN_SHOT = "then_shot"
-
-IMAGE_SOURCE: dict[CommandKind, str] = {
-    CommandKind.SELECT_VIEW: THEN_SHOT,
-    CommandKind.CAMERA_OP: THEN_SHOT,
-    CommandKind.GO_TO_COORDINATES: THEN_SHOT,
-    CommandKind.TOGGLE_ENTITY: THEN_SHOT,
-    CommandKind.CAPTURE: THEN_SHOT,
-    CommandKind.APPLY_CLIP: OWN_IMAGE,        # zoom_to_region returns its crop
-    CommandKind.INSPECT_TARGET: OWN_IMAGE,    # inspect_region returns its slice
-}
+# `zoom_to_region` (APPLY_CLIP) and `inspect_region` (INSPECT_TARGET) return the image they just made; every other
+# operation mutates the scene and returns None, and a screenshot follows. A contract test
+# (tests/unit/engines/test_review_adapters.py) re-derives the image-producing operations from backend.py.
 
 
 def _view_specs() -> tuple[ViewSpec, ...]:

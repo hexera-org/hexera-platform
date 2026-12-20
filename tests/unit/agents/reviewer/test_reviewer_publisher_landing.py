@@ -235,9 +235,3 @@ def test_the_reviewer_rationale_counterparts_say_the_same_thing(monkeypatch):
         asyncio.run(R.areviewer_verdict(OwnershipCheckedPublisher(async_inner),
                                         passed=passed, failed_axes=("skew",)))
         assert sync_inner.calls == async_inner.calls, (sync_inner.calls, async_inner.calls)
-
-    sync_inner, async_inner = _Rationale(), _Rationale()
-    R.reviewer_evidence_incomplete(sync_inner)
-    _bind(monkeypatch, own=_Own(job_id=async_inner.job_id))
-    asyncio.run(R.areviewer_evidence_incomplete(OwnershipCheckedPublisher(async_inner)))
-    assert sync_inner.calls == async_inner.calls

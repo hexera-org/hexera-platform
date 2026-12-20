@@ -57,10 +57,6 @@ def _long_duct_small_outlet():
 def test_coarse_grid_finds_no_false_leak_at_a_small_outlets_mouth():
     V, F, lids = _long_duct_small_outlet()
     seed = np.array([5612.7, 200.0, -51.0])                         # in the outlet, 9 mm inside its lid
-    # the defect: the old test's seed cube held the lid, and the free cube nearest it by count was outside
-    old, old_facts = IS._leak_test_cubes(V, F, seed, cells=200_000)
-    assert old is not None and old_facts.get("seed_in_wall") and math.isinf(old.width)
-    assert float(np.linalg.norm(old.point - np.array([5612.7, 200.0, -60.0]))) < 60.0   # "at the outlet's mouth"
     leak, facts = IS.leak_test(V, F, seed, cells=200_000, lids=lids)
     assert leak is None and facts["sealed"] is True
     assert facts["rule"] == LG.RULE and facts["windows"] >= 1

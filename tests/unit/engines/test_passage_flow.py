@@ -103,10 +103,16 @@ def _quality(p05: float, flow: dict | None = None) -> dict:
 # the reading
 # #
 
+def _main_way(points, tris, port_of_tri, **kw):
+    """The main way of a closed boundary's fluid (FluidCopy.main_way), or None."""
+    copy = PF.fluid_copy(points, tris, port_of_tri, **kw)
+    return None if copy is None else copy.main_way()
+
+
 def test_the_main_way_is_a_lower_bound_within_a_few_voxels(monkeypatch):
     pts, quads, kind = _boundary(_duct())
     tris, port = _triangles(quads, kind)
-    way = PF.main_way_radius(pts, tris, port, narrow_width=0.03, max_voxels=400_000)
+    way = _main_way(pts, tris, port, narrow_width=0.03, max_voxels=400_000)
     radius, h = way.radius, way.voxel
     assert 0.039 - (PF.VOXEL_SLACK + 1.5) * h <= radius <= 0.039, (radius, h)
     assert way.read - radius == pytest.approx(PF.VOXEL_SLACK * h)
@@ -115,7 +121,7 @@ def test_the_main_way_is_a_lower_bound_within_a_few_voxels(monkeypatch):
 def test_the_main_way_needs_two_ports():
     pts, quads, kind = _boundary(_duct())
     tris, port = _triangles(quads, np.where(kind == 1, -1, kind))
-    assert PF.main_way_radius(pts, tris, port, narrow_width=0.03, max_voxels=200_000) is None
+    assert _main_way(pts, tris, port, narrow_width=0.03, max_voxels=200_000) is None
 
 
 def test_a_gap_beside_a_wider_way_is_a_side_passage(monkeypatch):

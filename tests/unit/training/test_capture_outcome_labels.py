@@ -9,7 +9,6 @@ from meshpipeline.capture.events import (
     _SECTION_FIELD_CHECKS,
     EXPORT_FIELD_GAPS,
     EventLog,
-    format_report,
 )
 
 CAPTURE_OWNER = "owner-training-tests"
@@ -406,22 +405,3 @@ def test_is_export_ready_false_when_any_builder_attempt_missing_fields(capture_a
     report = EventLog("job-mb", owner_id=CAPTURE_OWNER).validate_completeness()
     assert report.is_export_ready is False
     assert report.coverage["builder_attempts"] == "partial"
-
-
-
-def test_format_report_shows_all_sections_complete_for_retry_job(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr", _all_phases_retry_job("job-fr"))
-    report = EventLog("job-fr", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "final_result         complete" in text
-    assert "labels               complete" in text
-    assert "Export-ready: True"            in text
-
-
-def test_format_report_shows_zero_gaps_for_retry_job(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fz", _all_phases_retry_job("job-fz"))
-    report = EventLog("job-fz", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "0 of 31 fields" in text
-
-

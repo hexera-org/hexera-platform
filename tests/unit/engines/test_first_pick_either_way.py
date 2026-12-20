@@ -93,7 +93,3 @@ def test_the_pick_is_recorded_as_its_own_rule_and_a_users_engine_still_wins():
             "measured": True, "own_format": []}
     assert dr.engine_pick({**base, "engine_source": "suggested_confirmed"}) == ("bodyfit", "ENG-17")
     assert dr.engine_pick({**base, "engine_source": "user_direct", "approved": "snappy"}) == ("snappy", "ENG-6")
-    run = {"engine_source": "suggested_confirmed", "pinned": "snappy", "recommended": "bodyfit",
-           "recommended_rule": "ENG-17", "measured": True, "able": True, "wrap_on": False}
-    assert dr.first_pick(run) == ("bodyfit", "ENG-17")
-    assert dr.first_pick({**run, "engine_source": "user_direct"}) == ("snappy", "ENG-6")

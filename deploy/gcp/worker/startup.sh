@@ -141,8 +141,6 @@ for pair in "deployment-id:DEPLOYMENT_ID" \
             "shell-fixer-provider:SHELL_FIXER_PROVIDER" \
             "shell-fixer-model:SHELL_FIXER_MODEL" \
             "shell-fixer-effort:SHELL_FIXER_EFFORT" \
-            "deepseek-model:DEEPSEEK_MODEL" \
-            "reviewer-model:REVIEWER_MODEL" \
             "public-trace-mode:PUBLIC_TRACE_MODE" \
             "allow-public-raw-trace:ALLOW_PUBLIC_RAW_TRACE" \
             "mesh-snappy-ranks:MESH_SNAPPY_RANKS"; do
@@ -191,7 +189,6 @@ set +x
 for pair in "POSTGRES_PASSWORD:postgres-password-secret" \
             "MINIO_SECRET_KEY:minio-secret-key-secret" \
             "DEEPINFRA_API_KEY:deepinfra-api-key-secret" \
-            "DEEPSEEK_API_KEY:deepseek-api-key-secret" \
             "OPENAI_API_KEY:openai-api-key-secret" \
             "ANTHROPIC_API_KEY:anthropic-api-key-secret"; do
   var="${pair%%:*}"; key="${pair##*:}"

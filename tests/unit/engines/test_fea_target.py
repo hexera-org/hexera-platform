@@ -81,7 +81,7 @@ def _model(monkeypatch, *, fine: float, floor: float = 0.0, limit: int = 50_000_
 
 def _solve(target, *, limit):
     rules = FD.make_plan({}, None, 1.0, limit=limit)
-    return FD.target_plan({}, None, 1.0, levers=[], ai=None, target=target, limit=limit, rules=rules)
+    return FD.target_plan({}, None, 1.0, ai=None, target=target, limit=limit, rules=rules)
 
 
 @pytest.mark.parametrize("asked", [300_000, 3_000_000])
@@ -147,47 +147,6 @@ def test_a_ceiling_or_floor_the_rules_already_meet_keeps_the_rules_plan(monkeypa
     # a ceiling the rules' plan is over is scaled to, as "about" is
     plan = _solve({"elements": 500_000, "mode": "at_most"}, limit=limit)
     assert plan["target"]["scale"] > 1.0 and abs(plan["estimate"]["elements"] / 500_000 - 1) <= P.TARGET_TOLERANCE
-
-
-# ------------------------------------------------------------------ a real plan --------------------------
-def test_a_real_part_is_scaled_to_the_count_both_ways_with_its_words_and_why(tmp_path):
-    pytest.importorskip("OCP.BRepPrimAPI")
-    pytest.importorskip("gmsh")
-    from tests import fea_fixtures as fx
-    from tests.unit.engines.test_fea_driver import _stage
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "plate")
-    record, surface, diag = FD.measure_staged(ws)
-    rules = FD.choose_plan(record, surface, diag, guard=False)     # RUN-18: a typed count is never held either
-    n0 = rules["estimate"]["elements"]
-    finer = FD.choose_plan(record, surface, diag, target={"elements": 4 * n0, "mode": "about", "source": "notes",
-                                                          "quote": "x elements"})
-    assert abs(finer["estimate"]["elements"] / (4 * n0) - 1.0) <= P.TARGET_TOLERANCE
-    s = finer["target"]["scale"]
-    assert s < 1.0 and finer["base_size_m"] == pytest.approx(rules["base_size_m"] * s, rel=1e-3)
-    by_rules = {z["id"]: z for z in rules["zones"]}
-    for z in finer["zones"]:
-        if z["kind"] != "corner":
-            assert z["size_m"] == pytest.approx(by_rules[z["id"]]["size_m"] * s, rel=1e-3)
-    assert any(w.startswith("You asked for about") and f"{1 / s:.3g} times finer" in w for w in finer["words"])
-    assert any(d["rule"] == "PLAN-fea-27" for d in finer["decisions"])
-    assert finer["limit"]["elements"] == rules["limit"]["elements"]
-    # coarser past what the accuracy minimums allow: PLAN-fea-30 goes past them (said), down to the validity
-    # limits - every curve keeps 3 per quarter-turn - and a lower count never plans more
-    counts = []
-    for k in (2, 5, 20):
-        coarse = FD.choose_plan(record, surface, diag, target={"elements": n0 // k, "mode": "about",
-                                                               "source": "notes", "quote": "x elements"})
-        for z in coarse["zones"]:
-            if z["kind"] in ("hole", "fillet", "notch", "round"):
-                assert Q * z["radius_m"] / z["size_m"] >= P.VALID_PER_QUARTER * (1 - 1e-3)
-        t = coarse["target"]
-        assert t["hit"] or t["lowest"]
-        if t["lowest"]:
-            assert any("The lowest this part can go is about" in w for w in coarse["words"])
-        assert P.target_remark(coarse).startswith("you asked for about")
-        counts.append(coarse["estimate"]["elements"])
-    assert counts == sorted(counts, reverse=True)
 
 
 def test_a_range_is_aimed_at_its_middle_and_any_estimate_inside_it_is_a_hit(monkeypatch):
@@ -271,22 +230,3 @@ def test_the_driver_takes_the_count_the_ai_read():
                                            "low": 700_000, "high": 1_500_000}
     assert FD.element_target({}, {"status": "used", "decision": _answer()}) is None
 
-
-def test_with_the_ai_down_a_count_in_the_notes_is_not_applied_and_that_is_said(monkeypatch):
-    # NOTE-xx: a count the code reads ("about 1M elements") no longer waits on the AI - only words the code cannot read
-    typed = [{"id": "n1", "text": "about 1M elements please", "source": "console", "turn": None, "at": ""}]
-    down = {"status": "error", "note": "the AI did not answer", "decision": {}}
-    assert FD.element_target({"user_notes": typed}, down) == {
-        "elements": 1_000_000, "mode": "about", "quote": "about 1M elements please", "source": "notes"}
-    notes = [{"id": "n1", "text": "a dense mesh, a lakh or two of elements", "source": "console", "turn": None,
-              "at": ""}]
-    target = FD.element_target({"user_notes": notes}, down)
-    assert target == {"unread": True}
-    assert FD.element_target({}, down) is None                    # no notes: nothing to say
-    calls, limit = _model(monkeypatch, fine=1_000_000)
-    monkeypatch.setattr(FD, "element_limit", lambda _r, _c=None: (limit, "a test limit"))
-    monkeypatch.setattr(FD, "_restate", lambda record, plan: {**plan, "words": P.target_words(plan)})
-    plan = FD.choose_plan({}, None, 1.0, target=target)
-    assert calls == [1.0] and not plan.get("target")              # the rules' own plan
-    assert plan["words"] == [P.UNREAD_WORDS]
-    assert "not applied this run" in P.target_remark(plan)

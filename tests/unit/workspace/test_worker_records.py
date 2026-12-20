@@ -355,10 +355,11 @@ def test_a_worker_that_goes_straight_to_report_is_asked_once_for_its_lead_report
         reply(("look_bad_elements", {"build": "latest", "closeups": 2}), ("look_views", {"show": ["iso"]}),
               ("look_picture", {"show": "mesh"})),
         reply(decide("deliver")),
-        reply(("report", {"message": "Delivered b1."})),
+        reply(("report", {"message": "Delivered the mesh."})),
         reply(("report_to_lead", {"summary": "Built at 6 mm.", "found": ["the worst elements at the holes"],
                                   "fixed": [], "left": ["the holes' worst elements"], "pictures": ["L1"]})),
-    ], when_empty=reply(("report", {"message": "Delivered b1."})))
+        # (a report naming no build id: one with "b1" is sent back, then asked again on a thread of its own - R9)
+    ], when_empty=reply(("report", {"message": "Delivered the mesh."})))
     s = EngineerSession(tmp_path / "w", purpose="fea", routes={"gmsh": GmshFea(cad)}, engineer=eng,
                         checker=checker_passes(), role="worker",
                         brief={"study_id": "st_1", "build": 5, "round": 1, "session_id": "s1"})

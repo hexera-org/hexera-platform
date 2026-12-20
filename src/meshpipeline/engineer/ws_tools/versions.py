@@ -15,11 +15,12 @@ import logging
 import threading
 from typing import Any
 
-from meshpipeline.application import build_commands as BC
 from meshpipeline.application import gci as G
 from meshpipeline.application import version_service as VS
+from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import ws_registry as R
 from meshpipeline.engineer.tools import _tool
+from meshpipeline.engineer.ws_tools import _commands as CMD
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,9 @@ PROPOSE_VERSION = _tool(
                                "report, settings, pictures), or 'all'"},
      "key_numbers": {"type": "array", "items": {"type": "string"},
                      "description": "fact keys whose measured values the card shows, e.g. ['cells', 'worst_shape']"}},
-    ["name", "build", "number", "bundle"])
+    ["name", "build", "number", "bundle"],
+    {"name": "Wing", "build": 14, "number": "1.2", "note": "finer at the trailing edge", "bundle": ["all"],
+     "key_numbers": ["cells", "worst_shape"]})
 
 PROPOSE_FAMILY = _tool(
     "propose_family",
@@ -60,20 +63,25 @@ PROPOSE_FAMILY = _tool(
     "words. When the builds are done you are woken with the real counts, each level's bad spots and its fix.",
     {"base_build": {"type": "integer", "description": "only when a delivered build is to be one of the three"},
      "ratio": {"type": "number", "description": "refinement ratio per direction, e.g. 1.3"},
-     "commands": {"type": "array", "items": BC.ITEM,
-                  "description": "the full commands of the base_as member: on a fresh part your plan's own, with its "
-                                 "size; with base_build, that build's, as look_build shows them"},
-     "cells": {"type": "integer", "description": "on a fresh part: about how many cells the base_as member will have"},
+     "commands": {"type": "array", "items": TL.COMMAND,
+                  "description": "the full commands of the base_as member, each flat with op a plain string: on a "
+                                 "fresh part your plan's own, with its size; with base_build, that build's settings "
+                                 "as look_record lists them (look_plan: the commands set now), copied as they are"},
+     "cells": {"type": "integer", "description": "about how many cells the base_as member will have (on a fresh "
+                                                 "part; with base_build its real count is used)"},
      "keep": {"type": "array", "items": {"type": "string"},
               "description": "what stays fixed, as fact keys (e.g. 'first_layer_mm') or short words"},
-     "count": {"type": "integer", "description": "3"},
+     "count": {"type": "integer", "enum": [3], "description": "always 3"},
      "base_as": {"type": "string", "enum": list(VS.ROLES),
                  "description": "which member the commands (or the base build) are (default medium)"},
      "shell": {"type": "boolean", "description": "true for a shell mesh: the ratio then counts in 2D"},
      "name": {"type": "string", "description": "the part's name for the set, e.g. 'Wing'"},
      "as_set_said": {"type": "string", "description": "ONLY when the user asked for untouched, build-once meshes: "
                      "their own words from this message. Left out, every level is looked at and fixed"}},
-    ["ratio", "commands"])
+    ["ratio", "commands"],
+    {"ratio": 1.3, "commands": [{"op": "size", "where": ["all"], "size_mm": 2.5},
+                                {"op": "size", "where": ["F12"], "size_mm": 0.8}, {"op": "growth", "rate": 1.3}],
+     "cells": 200000, "base_as": "medium", "name": "Bracket"})
 
 FIX_FAMILY = _tool(
     "fix_family",
@@ -83,15 +91,19 @@ FIX_FAMILY = _tool(
     "approved (the builds the card said), so it needs no new card. Never ask the user to start over.",
     {"study": {"type": "string", "description": "the family's study id; left out, this part's open family"},
      "roles": {"type": "array", "items": {"type": "string", "enum": list(VS.ROLES)}},
-     "fix": {"type": "array", "items": BC.ITEM,
+     "fix": {"type": "array", "items": TL.COMMAND,
              "description": "your own commands for bad spots no level's fix cleared, written in the medium mesh's "
                             "sizes: they join the shared fix and every level gets them scaled"},
-     "remove": {"type": "array", "items": {"type": "object"},
+     "remove": {"type": "array", "items": {"type": "object", "required": ["op"], "properties": {
+                    "op": {"type": "string", "enum": list(TL.COMMAND_OPS), "description": "a plain string"},
+                    "where": TL.COMMAND["properties"]["where"]}},
                 "description": "settings to take out of the shared fix, each named as the shared fix lists it: its op "
                                "and places (e.g. {\"op\": \"size\", \"where\": [\"F3\"]}); every rebuilt level "
                                "drops it and no level's fix brings it back. Name the levels to rebuild in roles"},
      "why": {"type": "string", "description": "one line the user reads on the round"}},
-    ["roles", "why"])
+    ["roles", "why"],
+    {"roles": ["coarse", "fine"], "fix": [{"op": "size", "where": ["E7"], "size_mm": 0.4}],
+     "why": "the medium level's fix at E7 goes on the other two"})
 
 EXTEND_FAMILY = _tool(
     "extend_family",
@@ -106,17 +118,19 @@ EXTEND_FAMILY = _tool(
          "size_mm": {"type": "number", "description": "the size the user asked for, in mm"},
          "scale": {"type": "number", "description": "every size of the base mesh x this, when no size was given"},
          "role": {"type": "string", "description": "its short name on the card, e.g. 'extra fine'"}}},
-         "description": "one per mesh to add"}},
-    ["members"])
+         "description": "one per mesh to add: size_mm or scale"}},
+    ["members"], {"members": [{"size_mm": 1.8, "role": "extra fine"}]})
 
 COMPUTE_GCI = _tool(
     "compute_gci",
     "Grid convergence index (Celik et al. 2008) from the user's OWN solver numbers, one per mesh of a family (e.g. "
     "lift 812, 826, 831). Gives the observed order, the extrapolated value and the GCI of the fine and medium meshes. "
     "Hexera never makes the solver numbers. Give h (each mesh's cell size, from the family table) or the cell counts.",
-    {"values": _NUMS, "h": _NUMS, "cells": _NUMS,
-     "dims": {"type": "integer", "description": "3 for a volume mesh (default), 2 for a shell or 2D mesh"}},
-    ["values"])
+    {"values": {**_NUMS, "description": "the user's solver results, one per mesh"},
+     "h": {**_NUMS, "description": "each mesh's cell size, in the order of values"},
+     "cells": {**_NUMS, "description": "or each mesh's cell count, in the order of values"},
+     "dims": {"type": "integer", "enum": [2, 3], "description": "3 for a volume mesh (default), 2 for a shell or 2D mesh"}},
+    ["values"], {"values": [812, 826, 831], "cells": [210000, 460000, 1010000], "dims": 3})
 
 R.prompt(
     "Versions. A version is a build saved under a name and number to hand off (its mesh files, report, settings and "
@@ -171,9 +185,12 @@ async def propose_family(session: Any, args: dict) -> dict:
         refused = untouched_refused(session, untouched)
         if refused:
             return _refused(refused)
+    commands, bad = CMD.read(args.get("commands"), "commands")
+    if bad:
+        return _refused(bad)
     try:
         got = await VS.propose_family(session.session_id, base_build=int(args.get("base_build") or 0) or None,
-                                      ratio=float(args.get("ratio") or 0), commands=args.get("commands") or [],
+                                      ratio=float(args.get("ratio") or 0), commands=commands,
                                       keep=args.get("keep") or [], count=int(args.get("count") or 3),
                                       base_as=str(args.get("base_as") or "medium"), name=args.get("name"),
                                       cells=args.get("cells"), shell=bool(args.get("shell")),
@@ -211,10 +228,13 @@ async def extend_family(session: Any, args: dict) -> dict:
 async def fix_family(session: Any, args: dict) -> dict:
     from meshpipeline.application import study_lead as LEAD
     sid = str(session.session_id)
+    fix, bad = CMD.read(args.get("fix"), "fix")
+    if bad:
+        return _refused(bad)
     try:
         study = await asyncio.to_thread(LEAD.current_study, sid, args.get("study") or None, kind="family")
         test_notes: list[str] = []
-        briefs, roles = await VS.family_fix_briefs(sid, study["id"], args.get("roles") or [], args.get("fix") or [],
+        briefs, roles = await VS.family_fix_briefs(sid, study["id"], args.get("roles") or [], fix,
                                                    notes=test_notes, remove=args.get("remove") or [])
         got = await asyncio.to_thread(LEAD.start_round, session, study, briefs, str(args.get("why") or ""))
         await VS.family_fix_started(sid, study["id"], roles, got["builds"])

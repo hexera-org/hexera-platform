@@ -536,8 +536,6 @@ def group_zones(zones: list[dict]) -> list[dict]:
 #: ball half a spacing past its readings, so neighbouring pieces of one run lie within one spacing - two of the smaller
 #: radius - of each other
 LINK_GAP_RADII = 2.0
-#: the rule that links a face's thin spots into bands (engines/gmsh/fea_adapter._band builds them)
-BAND_RULE = "PLAN-fea-41"
 
 
 def spot_links(balls: list[list[float]]) -> list[list[int]]:
@@ -1239,8 +1237,6 @@ class SizeField:
         return hist
 
 
-#: the rule a field's kept counts follow (a count is never made twice, the answer the same to the bit)
-COUNTED_ONCE_RULE = "TIME-12"
 #: TIME-12: a count stopped on a cube budget of this many cubes or more is not held for a recount (nothing recounts
 #: past engines/fea_driver.MAX_CUBES_CEILING, and what it holds is the size of the count)
 HOLD_MAX_CUBES = 12_000_000

@@ -85,4 +85,4 @@ def test_the_step_aside_words_say_hex_core():
     from meshpipeline.engines.bodyfit import fluid_solid as FS
     from meshpipeline.engines.bodyfit import plan as P
     assert FS.aside_words("not_cad").startswith("Hex core stepped aside: ")
-    assert "so hex core cannot wrap it" in P.not_closed_words(1, 2, user_named=False)
+    assert "so hex core cannot wrap it" in P.not_closed_words(1, 2)

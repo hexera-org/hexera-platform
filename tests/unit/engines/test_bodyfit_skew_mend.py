@@ -259,10 +259,10 @@ def test_mend_on_a_case_reads_the_set_writes_points_and_restores(tmp_path):
     assert not (tmp_path / SM.BACKUP).exists()
 
 
-def test_mend_off_or_no_set_does_nothing(tmp_path, monkeypatch):
+def test_no_set_does_nothing(tmp_path):
+    # (the off switch, ENABLED, was folded 20 Dec: nobody turned it off; the mend is always on)
     assert SM.mend(tmp_path) == {}
-    monkeypatch.setattr(SM, "ENABLED", [False])
-    assert SM.mend(tmp_path, faces=[1, 2]) == {}
+    assert not hasattr(SM, "ENABLED")
 
 
 # #

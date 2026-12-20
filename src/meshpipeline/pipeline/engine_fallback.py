@@ -275,39 +275,29 @@ LAD_RETRY_BEARS = "LAD-cfd-8"
 THIN_RETRY_FACT = "thin_retry"
 
 #: WHAT THE NEXT ATTEMPT ON THE SAME ENGINE CHANGES, per blocking gate, for the engines whose plan is
-#: rules-made (the snappy driver, the cfMesh writer): {gate: {engine: the lever, in words}}. An engine
-#: missing from a gate's row has nothing to change for what that gate refused - its retry rebuilds
+#: rules-made on a kept route (the cfMesh writer of the 2D flow route): {gate: {engine: the lever, in words}}. An
+#: engine missing from a gate's row has nothing to change for what that gate refused - its retry rebuilds
 #: the same case (the RM3 wave absorber: a production-grade 6.7 M-cell mesh refused by cad_fidelity,
 #: rebuilt for 87 minutes with only its cell budget moved and refused again). A gate not listed, and
-#: an engine whose builder is a model reading the gate's words, keeps the ladder as it was.
+#: an engine whose builder is a model reading the gate's words, keeps the ladder as it was. (snappyHexMesh's
+#: columns went with decision 9 of the clean-out, 20 Dec: snappyHexMesh is 3D only, and every 3D flow run is Opus's,
+#: whose next attempt Opus plans - no ladder walks there.)
 GATE_LEVERS: dict[str, dict[str, str]] = {
-    # broken cells move to another engine at once (classify); folds are repaired where they were
-    # found, a broken pass is coarsened, and widespread skew turns the plan strict
-    "quality_floor": {"snappy": "the layer folds repaired where they were found, or a stricter plan",
-                      "cfmesh": "the mesher's own rescue and optimiser"},
-    # the opening that came out the wrong size is refined one level finer at the opening, read from
-    # the gate's facts (GATE_FACTS_FILE) on the next attempt
-    "port_areas": {"snappy": "the missed opening refined one level finer",
-                   "cfmesh": "the missed opening given half its cell"},
+    # broken cells move to another engine at once (classify); widespread skew is answered by cfMesh's rescue
+    "quality_floor": {"cfmesh": "the mesher's own rescue and optimiser"},
+    # the opening that came out the wrong size is refined at the opening, read from the gate's facts
+    # (GATE_FACTS_FILE) on the next attempt
+    "port_areas": {"cfmesh": "the missed opening given half its cell"},
     # no rules-made plan has a lever for a mesh that does not follow the CAD, for a trial solve that
     # did not converge, or for a boundary type the intake decides
     "cad_fidelity": {},
     "solvability": {},
     "boundary_types": {},
-    # CFDREQ-27: snappyHexMesh lays a wall-function layer on its snapped wall cells, a third of the cell at the
-    # median, and no layer-stage setting lifts them (measured: 69-81% of the wall still under a jump) - the next
-    # engine builds it
+    # CFDREQ-27: no setting lifts a wall-function layer laid under much thinner cells - the next engine builds it
     "wall_function_layer": {},
-    # CFDREQ-28: snappyHexMesh drops a layer wherever it would fold a cell, and its layer-stage levers (the band, the
-    # cap, the buffer cells) did not keep a resolved or laminar stack on real bodies - the next engine builds it
-    # (cfMesh splits its wall cell into the layers). A rebuild on the same engine lays the same stack again
-    # (CFDREQ-33 amended: one exception, a stack written in metres that may be written on each face's own cells -
-    # lever_bears, LAYER_STACK_RELATIVE_LEVER)
+    # CFDREQ-28: a layer stack kept on too little of the wall is laid the same again by a rebuild on the same engine
     "layer_stack": {},
 }
-#: CFDREQ-33 amended (rulebook 113): snappyHexMesh's one answer to a layer-stack refusal - the same plan, the stack
-#: sized on each wall face's own cells (relativeSizes true), only after the stack in metres was refused
-LAYER_STACK_RELATIVE_LEVER: dict[str, str] = {"snappy": "the same stack sized on each wall face's own cells"}
 #: A gate whose refusal its cause's words would misname (cad_fidelity shares PATCH_NOT_CAPTURED).
 _REASON_BY_GATE: dict[str, str] = {
     "cad_fidelity": "its mesh did not follow your CAD closely enough",
@@ -315,8 +305,10 @@ _REASON_BY_GATE: dict[str, str] = {
     "wall_function_layer": "its wall-function first layer sat under much thinner cells over too much of the wall",
     "layer_stack": "its boundary-layer stack was kept on too little of the wall",
 }
-#: The engines whose next attempt is planned by rules alone (GATE_LEVERS speaks for them).
-RULES_PLANNED = frozenset({"snappy", "cfmesh", "bodyfit"})
+#: The engines whose next attempt is planned by rules alone on a kept route (GATE_LEVERS speaks for them). Not the hex
+#: core, nor any 3D flow engine: every attempt there is the AI mesh engineer's (engines/cfd_engineer), which reads the
+#: refusal itself.
+RULES_PLANNED = frozenset({"cfmesh"})
 #: NODE-1 (clean-out batch 1, commit 2; rule 1 of hexera_briefs/CLEANOUT_no_dead_ends.md): A VALID MESH IS ALWAYS
 #: DELIVERED. The refusals a sound mesh may NOT be delivered on are the validity rails only; every other refusal is a
 #: concern said beside a delivered mesh. Before this, DELIVERABLE_GATES was a closed allow-list: a valid mesh refused by
@@ -336,12 +328,6 @@ VALIDITY_CHECKS = frozenset({"fatal", "inverted", "fea_inverted", "wall_faces", 
 #: Element-shape rows where a value at or under 0 is an inverted or zero-volume element (validity); above 0 it is a
 #: shape caveat. Unmeasured (None), validity is unknown, so the refusal stands.
 SIGNED_SHAPE_CHECKS = frozenset({"min_sicn", "sicn", "min_quality", "min_scaled_jacobian"})
-#: The refusals that had their own concern words before NODE-1 (every other non-validity refusal now gets plain ones).
-DELIVERABLE_GATES = frozenset({"cad_fidelity", "port_areas", "quality_floor", "solvability", "wall_function_layer",
-                               "layer_stack", "domain_extent"})
-#: G8 (LAD-cfd-8): the far-field size, the region count and an unmeasured cell-shape row refuse a sound mesh; it is kept
-#: deliverable with what was found said - a typed box size missed is the next best, told, never no mesh
-RULE_G8 = "LAD-cfd-8"
 #: A mesh that misses more than this share of the wetted CAD - or whose wall lies off the CAD on
 #: more than it - is far from the user's part: kept only as the run's last resort (LAD_FAR_FROM_CAD), ranked
 #: under every other kept mesh and delivered with that said when no engine built a closer one.
@@ -355,15 +341,13 @@ SHAPE_CHECKS = frozenset({"skew_fraction", "max_skewness", "max_non_ortho"})
 
 
 #: THE RULE for a flow mesh past the solver's hard non-orthogonality (docs/RULES.md): solver-unsafe, so it is not
-#: valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec).
+#: valid for flow - refused like a broken cell, never delivered (NODE-1's flow validity, 19 Dec). (Kept: this constant
+#: is the rule's citation tests/unit/hygiene/test_rulebook reads.)
 LAD_PAST_HARD = "LAD-cfd-11"
-#: The engines whose next attempt changes a mesh past SOLVER_HARD_NON_ORTHO: snappy repairs its layer folds where
-#: they were found or turns the plan strict; cfMesh's rescue optimises the cells. Any other engine - VMTK's tet fill
-#: (abc 00096107 at 86.6, 00160152 at 86.5: cfMesh meshed the same part at 40.5), gmsh, Netgen - rebuilds the same
-#: shape, so the run moves to the next engine at once (LAD-cfd-11).
-HARD_NON_ORTHO_LEVERS: dict[str, str] = {
-    "snappy": "the layer folds repaired where they were found, or a stricter plan",
-    "cfmesh": "the mesher's own rescue and optimiser"}
+#: The engines whose next attempt on a kept route changes a mesh past SOLVER_HARD_NON_ORTHO: cfMesh's rescue
+#: optimises the cells. Any other engine (gmsh on the 2D flow route) rebuilds the same shape, so the run moves to the
+#: next engine at once (LAD-cfd-11).
+HARD_NON_ORTHO_LEVERS: dict[str, str] = {"cfmesh": "the mesher's own rescue and optimiser"}
 
 
 def past_hard_non_ortho(facts: Mapping | None) -> float | None:
@@ -400,10 +384,6 @@ def lever_bears(gate: str, engine: str, facts: Mapping | None = None) -> bool:
     past the solver's hard non-orthogonality (LAD-cfd-11), which only HARD_NON_ORTHO_LEVERS' engines change."""
     if str(gate or "") == "quality_floor" and past_hard_non_ortho(facts) is not None:
         return str(engine or "") in HARD_NON_ORTHO_LEVERS
-    if str(gate or "") == "layer_stack" and isinstance(facts, Mapping) and facts.get("relative_next") is True:
-        # CFDREQ-33 amended (rulebook 113): a stack written in metres that may be written on each face's own cells -
-        # snappyHexMesh's next attempt writes it so (LAYER_STACK_RELATIVE_LEVER); that one's refusal moves the run on
-        return str(engine or "") in LAYER_STACK_RELATIVE_LEVER
     row = GATE_LEVERS.get(str(gate or ""))
     if row is None or str(engine or "") not in RULES_PLANNED:
         return True
@@ -413,8 +393,7 @@ def lever_bears(gate: str, engine: str, facts: Mapping | None = None) -> bool:
 def refused_as_wrong_region(state: Mapping) -> bool:
     """The attempt that just failed meshed another region than the fluid (engines/cad_fidelity.wrong_region),
     or bound its openings to other faces than the ones the user confirmed (region_check's bound_elsewhere): the
-    STAGING's reading, which every engine and the wrap rung share - no engine and no wrap rung runs on the same
-    staging after it (LAD-cfd-8)."""
+    STAGING's reading, which every engine shares - no other engine runs on the same staging after it (LAD-cfd-8)."""
     facts = state.get("executor_failure_facts")
     if state.get("executor_success") or not isinstance(facts, Mapping):
         return False
@@ -541,7 +520,7 @@ def _plain_concern(gate: str, q: Mapping, f: Mapping, proves: str) -> dict:
 
 
 def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
-    """The refusals with words of their own (DELIVERABLE_GATES and the group checks); None for any other, or when the
+    """The refusals with words of their own (the group checks and the gates with words of their own); None for any other, or when the
     facts carry nothing to word - deliverable_refusal then words it plainly."""
     if gate == "patch_contract":
         typed = [m for m in f.get("mistyped") or () if isinstance(m, Mapping)]
@@ -711,8 +690,9 @@ def _extent_concern(f: Mapping) -> dict:
 #: The caveat kind a sound mesh delivered on a refusal no retry could change carries (LAD-cfd-8).
 GATE_CONCERN = "gate_concern"
 
-#: The rule that chooses between sound meshes the same gate refused (docs/RULES.md).
+#: The rule that chooses between sound meshes the same gate refused (docs/RULES.md; the rulebook's citation).
 LAD_NEAREST_THE_BAR = "LAD-cfd-9"
+
 
 
 def gate_distance(gate: str, quality: Mapping | None, facts: Mapping | None) -> float | None:
@@ -933,7 +913,6 @@ def covers_case(engine: str, state: Mapping) -> bool:
 #: (the flow, the file's form, the geometry kind) is no rung and no taker - its weak spot there is where its capability
 #: has no delivered evidence (the hex core and a triangle file in internal flow), so a run is never moved to it on its
 #: own, as ENG-10 never moves one there for the notes' asks. The engine a user names or confirms is untouched.
-RULE_TURF_HOLDS_BACK = "INT-tmp29"
 
 
 def turf_holds_back(engine: str, state: Mapping, *, form: str | None = None) -> bool:
@@ -1006,26 +985,10 @@ def _format_words(spec) -> str:
     return _FORMAT_WORDS.get(fmt, f"a {fmt} file" if fmt else "a different file")
 
 
-#: WORD-tmp10: HOW A MESH'S CELLS ARE SAID when its declared kind would mislead a user. The hex core declares
-#: "tetrahedral" for the ladder's kind comparison (SW-16), but what it builds is wall layers with a core of cubes,
-#: tetrahedra only between them: "hex-dominant cells instead of tetrahedral ones" told the owner the wrong thing
-#: (4 Dec). INTEGRATION POINT: when engines/base.DeliveredMesh carries its own said-as words, this table goes.
-_CELLS_SAID_AS = {"bodyfit": "wall layers with cubes where they fit"}
-
-
-def _cells_words(spec) -> str:
-    """A mesh's cells as a user hears them: the engine's own words when its kind would mislead, else
-    '<kind> cells'."""
-    said = _CELLS_SAID_AS.get(str(getattr(spec, "name", "") or ""))
-    return said or f"{spec.delivered_mesh.cells} cells"
-
-
 def _cells_change(spec, approved_spec) -> str:
     """'<these> instead of <those>' for a change of cell kind, in the words a user reads."""
     c, a = spec.delivered_mesh, approved_spec.delivered_mesh
-    if not any(str(getattr(x, "name", "") or "") in _CELLS_SAID_AS for x in (spec, approved_spec)):
-        return f"{c.cells} cells instead of {a.cells} ones"
-    return f"{_cells_words(spec)} instead of {_cells_words(approved_spec)}"
+    return f"{c.cells} cells instead of {a.cells} ones"
 
 
 #: A brief that says it wants no wake refinement.
@@ -1049,8 +1012,15 @@ def plan_requirements(state: Mapping, approved_spec: Any = None) -> tuple[str, .
     * prism layers - the brief asks for them, or the approved engine builds them on a run that is
       not a draft and whose brief does not say "no layers";
     * the wake refinement - an external flow on an engine that refines the wake on its own, unless
-      the brief says it wants none."""
+      the brief says it wants none.
+
+    ON OPUS'S RUN (pipeline/opus_run.owns; R6 / cfd R10) no regex reads the user's words: Opus read them and planned
+    the mesh. Its plan is read instead - the near-wall layers its delivered commands lay (opus_run.layers_planned);
+    the wake is Opus's to plan and judge, so no rule holds its mesh to one."""
     from meshpipeline.engines.capability import flow_of
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return (REQ_PRISM_LAYERS,) if opus_run.layers_planned(state) else ()
     if approved_spec is None:
         try:
             from meshpipeline.engines.registry import get_spec
@@ -1286,14 +1256,16 @@ def classify(state: Mapping) -> Failure | None:
                        "every engine stages them the same way", stopped)
     if facts.get("wrong_region"):
         # THE WRONG REGION (LAD-cfd-8 applied to the region): a mesh of the part's metal or the space outside it
-        # is the staging's region, and every engine and the wrap rung mesh the same staging - another would mesh
+        # is the staging's region, and every engine meshes the same staging - another would mesh
         # the same wrong region (the siphoned box: four hours of it). The run stops with the reason and the way on
         return Failure(NEVER, cause.value, "its mesh filled the part's metal or the space outside it, not the "
                        "fluid - every engine meshes the same staged region", stopped)
-    if kind == FIXABLE and gate and not lever_bears(gate, str(state.get("engine") or ""), facts):
+    if kind == FIXABLE and gate and not _opus_plans(state) and not lever_bears(gate, str(state.get("engine") or ""),
+                                                                               facts):
         # NOTHING THIS ENGINE CHANGES BEARS ON THE REFUSAL (LAD-cfd-8): its next attempt would rebuild
         # the same case, so the run moves to the next engine at once - or, with none, the sound mesh
-        # is delivered with the refusal said (route_after_executor)
+        # is delivered with the refusal said (route_after_executor). Never on Opus's run: Opus plans its next
+        # attempt from the refusal, so the rule table's "nothing bears on that" is not said of it
         return Failure(ENGINE, cause.value,
                        f"{_REASON_BY_GATE.get(gate, _REASON_BY_CAUSE[cause])}, and nothing its next "
                        "attempt changes bears on that", stopped)
@@ -1319,6 +1291,12 @@ def classify(state: Mapping) -> Failure | None:
         # is", which sends a user to repair a file that is fine
         return Failure(kind, cause.value, _by_design_reason(facts), stopped)
     return Failure(kind, cause.value, _REASON_BY_CAUSE[cause], stopped)
+
+
+def _opus_plans(state: Mapping) -> bool:
+    """Opus owns the run (pipeline/opus_run.owns): its next attempt is Opus's, never the rule table's (GATE_LEVERS)."""
+    from meshpipeline.pipeline import opus_run
+    return opus_run.owns(state)
 
 
 def another_engine_takes_over(state: Mapping) -> bool:
@@ -1646,16 +1624,6 @@ def decide(state: Mapping, *, record: Mapping, now: float | None = None) -> Deci
     left = bcfg.MAX_BUILDER_RETRIES + 1 - int(state.get("retry_count", 0) or 0)
     if left < 1:
         return Decision(why="no regular attempt is left", failure=failure)
-    if (failure.kind == FIXABLE and str(state.get("executor_failed_gate") or "") == "layer_stack"
-            and isinstance(_facts, Mapping) and lever_bears("layer_stack", engine, _facts)
-            and _facts.get("relative_next") is True):
-        # CFDREQ-33 amended (rulebook 113): THE STACK IN METRES WAS REFUSED - the same plan with the stack on each
-        # face's own cells is tried before the next engine, even on the run's last regular attempt. Measured why
-        # (ENGINEER 36, testlab-5): with the next engine first, 00008746 / 00039088 / 00058385 went to cfMesh and ended
-        # concerns, where the relative stack passes them (85.6 / 80.6 / 88.2% cover)
-        return Decision(why="a measured check failed - this engine's own levers are tried first (SW-5): the layer "
-                            "stack in metres was refused, so the same stack goes on each wall face's own cells "
-                            "before the next engine (CFDREQ-33)", failure=failure)
     if failure.kind == FIXABLE and not _levers_spent(record, engine) and left > len(open_rungs):
         # LEVERS FIRST, WHERE THERE IS ROOM FOR THEM: a retry with this engine's own levers must
         # still leave every untried rung an attempt. When it would not, it spends the run's last
@@ -1793,8 +1761,12 @@ def improvement_offer(state: Mapping) -> dict | None:
     """AN OPTIONAL IMPROVEMENT beside a DELIVERED mesh: when every point the review left open is
     about the near-wall layers, the same mesh with fewer layers - offered, never run. A mesh with
     nothing left open, or open points elsewhere, carries no offer. A mesh whose fluid region is plainly not the
-    part's inside offers its way back first (INT-tmp45 on INT-tmp41): fewer layers on the wrong region helps nothing."""
+    part's inside offers its way back first (INT-tmp45 on INT-tmp41): fewer layers on the wrong region helps nothing.
+    Never on Opus's run (S1)."""
     from meshpipeline.engines.registry import get_spec
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return None
     region = region_way_offer(state)
     if region is not None:
         return region
@@ -1902,7 +1874,11 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
     with the differences stated, then - when the only engines left would refuse the case's
     separate passages - one file per passage or the same engine again; last, what the user can
     change (NODE-2). Never a switch the user did not ask for. A stop that carries its own way forward (INT-tmp45: the user's to settle - the openings, a hole,
-    the part's CAD - which no engine changes) offers that way, before any engine."""
+    the part's CAD - which no engine changes) offers that way, before any engine. Never on Opus's run (S1): Opus's
+    own words say the way on there."""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        return None
     failure = classify(state)
     if failure is None:
         return None
@@ -1992,6 +1968,12 @@ def final_record(state: Mapping, *, succeeded: bool, system_failure: bool) -> di
     failure = None if succeeded else classify(state)
     rec = with_attempt(state, failure)
     rec["delivered_by"] = str(state.get("engine") or "") if succeeded else ""
+    from meshpipeline.pipeline import opus_run
+    if opus_run.owns(state):
+        # S1 / cfd R9: ON OPUS'S RUN NO RULE WRITES THE WAY ON ("cfMesh can build the same mesh ... Reply \"use
+        # cfMesh\""): Opus's own words end its run, and the user's next message goes to Opus
+        rec["offer"] = None
+        return rec
     # A delivered mesh carries at most an OPTIONAL improvement; a failed run the one offer.
     rec["offer"] = (improvement_offer(state) if succeeded else
                     None if system_failure else offer(state, rec))
@@ -2068,10 +2050,13 @@ def delivered_note(record: Mapping) -> str:
         # SW-16: a mesh from an engine the run moved to across mesh kinds says what kind it is
         kind = [str(c) for s in switches if str(s.get("to") or "") == by
                 for c in (s.get("changes") or []) if str(c).strip()]
-        refused = bool(picked.get("refused")) or " check refused attempt " in str(picked.get("why") or "")
-        if refused and not kind and _meshes_built(record) <= 1:
+        raw = str(picked.get("why") or "")
+        refused = bool(picked.get("refused")) or " check refused attempt " in raw
+        rules_why = not raw or " check refused attempt " in raw or "would not have changed that" in raw
+        if refused and rules_why and not kind and _meshes_built(record) <= 1:
             # RESULT-1: THE ONE MESH THE RUN BUILT, a check refused and no retry could change: the check's own line and
-            # the closing above say all of it - "this is the mesh from attempt 1" adds nothing but a contradiction
+            # the closing above say all of it - "this is the mesh from attempt 1" adds nothing but a contradiction. Never
+            # Opus's own why (graph.opus_earlier_mesh_line): its last attempt built nothing, and that is the news
             return ""
         text = (f"This is the mesh from attempt {picked.get('attempt')}, built with "
                 f"{engine_label(by, article='a')}: {why}.")

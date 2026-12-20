@@ -6,6 +6,8 @@ import pytest
 
 pytestmark = pytest.mark.ui
 
+# THE PARTS CHECKLIST IS A KEPT ROUTE'S (the rule reader of the notes): a shell part's card here, and a 2D flow part's
+# for the flow card - on Opus's part the server serves no checklist (api/v1/geometry _opus_reads) and no such card
 VIEW = """{status:'done', picture:'', parts:[{id:'Part_1', n:'1', name:'Bolt', colour:'#4E79A7'},
   {id:'Part_2', n:'2', name:'', colour:'#F28E2B'}, {id:'Part_3', n:'3', name:'Rail', colour:'#59A14F'}],
   rows:[{phrase:0, words:'3-4 mm for the frame rail', quote:'3-4 mm for the frame rail', parts:['Part_3'],
@@ -24,7 +26,7 @@ def test_reading_then_rows_then_a_pick_kept_at_once(live):
                      pick: async (i, ids) => { picks.push([i, ids]);
                        return {...done, rows: [...done.rows, {phrase: i, words: 'Refine the bracket', quote: '',
                                parts: ids, parts_text: 'part 2', size: 'finer'}], unsure: []}; }};
-      Stage.brief({purpose:'structural', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
+      Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
                    part_matches:{status:'reading'}}, async () => {}, parts);
       const wait = document.querySelector('.rc-pm-wait').textContent;
       await new Promise(r => setTimeout(r, 6500));
@@ -60,7 +62,7 @@ def test_the_x_on_a_chip_takes_the_part_out(live):
         rows: [{phrase: 0, words: 'chassis', quote: 'chassis 3-4 mm', parts: ['Part_1', 'Part_2'], size: '3–4 mm'}], unsure: []};
       const picks = [];
       const parts = {get: async () => done, pick: async (i, ids) => { picks.push([i, ids]); return null; }};
-      Stage.brief({purpose:'structural', engine:'gmsh', user_notes:[{text:'chassis 3-4 mm'}], part_matches: done},
+      Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'chassis 3-4 mm'}], part_matches: done},
                   async () => {}, parts);
       const before = [...document.querySelectorAll('.rc-pm-chip')].map(c => c.textContent.trim());
       document.querySelector('.rc-pm-x[data-part="Part_1"]').click();
@@ -78,7 +80,7 @@ def test_no_parts_in_the_notes_shows_nothing(live):
     out = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
-      Stage.brief({purpose:'structural', engine:'gmsh', user_notes:[{text:'static stress'}]}, async () => {});
+      Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'static stress'}]}, async () => {});
       return document.querySelector('.rc-pm').children.length + document.querySelectorAll('.rc-pm-row').length;
     })()""")
     assert out == 0
@@ -93,11 +95,11 @@ def test_a_reading_the_card_is_handed_shows_then_the_rows_with_no_finalize_butto
       const done = __VIEW__;
       let polls = 0;
       const parts = {get: async () => { polls++; return done; }, pick: async () => done};
-      Stage.brief({purpose:'structural', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
+      Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
                    proceed_ask: 'Shall I proceed with mesh generation?', part_matches:{status:'ready'}}, null, parts);
       const before = {btn: document.querySelectorAll('.rc-fin-btn').length, rows: document.querySelectorAll('.rc-pm-row').length,
                       text: document.querySelector('.req-card').innerText};
-      Stage.brief({purpose:'structural', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
+      Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
                    proceed_ask: 'Shall I proceed with mesh generation?', part_matches:{status:'reading'}}, null, parts);
       await new Promise(r => setTimeout(r, 100));
       const wait = (document.querySelector('.rc-pm-wait') || {}).textContent;
@@ -147,7 +149,7 @@ def _stage_under(live):
       const st = await openGeometryStage('pm-under', __CHECK__, async () => ({message: 'ok'}),
         {anchorEl: document.getElementById('stage')});
       st.settle();
-    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps(_check())), timeout=60)
+    })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps({**_check(), "opus": False})), timeout=60)
     live.wait_for("window._vdbg && window._vdbg['gstage:pm-under']", timeout=60, what="the geometry stage")
 
 
@@ -163,7 +165,7 @@ def _mount_on_the_viewer(live):
                      pick: async (i, ids) => { window.__picks.push([i, ids]); return null; },
                      mount: async (h, m, o) => (window.__view = await mountPartsView(h, m, o)),
                      host: () => partsHost(), drop: (el) => dropPartsHost(el)};
-      Stage.brief({purpose: 'structural', engine: 'gmsh', user_notes: [{text: 'the rail'}], part_matches: done},
+      Stage.brief({purpose: 'structural', mesh_as: 'shell', engine: 'gmsh', user_notes: [{text: 'the rail'}], part_matches: done},
                   async () => {}, parts);
     })()""".replace("__MODEL__", MODEL), timeout=40)
     live.wait_for("window.__view && window.__view.debug.ready()", timeout=40, what="the parts model to be drawn")
@@ -254,7 +256,7 @@ def test_a_change_typed_on_a_finished_mesh_keeps_the_mesh_on_screen(live):
       const parts = {get: async () => done, pick: async () => done, model: async () => ({}),
                      host: () => IV.partsHost(), mount: async () => { mounted++; return null; },
                      drop: (el) => IV.dropPartsHost(el)};
-      Stage.brief({purpose: 'structural', engine: 'gmsh', user_notes: [{text: 'fine on the edges'}],
+      Stage.brief({purpose: 'structural', mesh_as: 'shell', engine: 'gmsh', user_notes: [{text: 'fine on the edges'}],
                    proceed_ask: "Here's the plan.", part_matches: done}, async () => {}, parts);
       await new Promise(r => setTimeout(r, 2000));
       return {meshShown: mesh.isConnected && !mesh.hidden, mounted,
@@ -274,7 +276,7 @@ def test_a_flow_card_shows_how_its_notes_were_read_with_no_finalize_button(live)
       const done = {status: 'done', rows: [], unsure: [],
                     lines: ['From your notes: 5 boundary layers on the wall.', 'From your notes: at most 2 million cells.']};
       const parts = {get: async () => done, pick: async () => null};
-      Stage.brief({purpose: 'internal flow', engine: 'snappy', user_notes: [{text: '5 layers, under 2M cells'}],
+      Stage.brief({purpose: 'internal flow', dimensionality: '2D', engine: 'snappy', user_notes: [{text: '5 layers, under 2M cells'}],
                    proceed_ask: 'Shall I proceed with mesh generation?', part_matches: {status: 'reading'}}, null, parts);
       await new Promise(r => setTimeout(r, 100));
       const wait = (document.querySelector('.rc-pm-wait') || {}).textContent;

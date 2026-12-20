@@ -116,8 +116,6 @@ def test_the_cfd_measures_are_limits():
 
 
 def test_the_flow_fields_on_the_solid_route_are_told_in_elements_and_not_applied_there():
-    from meshpipeline.engines import fea_requirements as FR
-
     req, _d, _na = MR.check(_answer(layers=[{"what": "count", "value": 5, "unit": "none", "quote": "5 prism layers"}],
                                     counts=[{"what": "ceiling", "value": 5e5, "quote": "max 500k elements"}]),
                             "5 prism layers, max 500k elements", route="fea")
@@ -125,7 +123,7 @@ def test_the_flow_fields_on_the_solid_route_are_told_in_elements_and_not_applied
     rows = {r["field"]: r for r in [{"id": r["id"], "field": r["field"], "asked": r["asked"],
                                      **MR.elements_row(r["field"], req, 400_000, "solid")} for r in req["rows"]]}
     assert rows["cells:ceiling"]["met"] is True and rows["layers:count"]["applied"] is False
-    assert FR.summary is not None
+    assert MR.summary({"rows": [rows["cells:ceiling"]]}, kind="solid")
 
 
 # ------------------------------------------------------------------ CFDREQ-4: y+ ---------------------------------
@@ -173,49 +171,22 @@ _REC = {"base_cell": 0.02, "surface_level": [3, 3], "feature_level": 4, "afford_
         "distance_bands": [(0.04, 3), (0.12, 2)], "resolve_feature_angle": 30.0}
 
 
-def _snappy(ws: Path, ask=None) -> tuple[str, dict]:
+def _snappy(ws: Path) -> tuple[str, dict]:
     (ws / "system").mkdir(parents=True, exist_ok=True)
     from meshpipeline.engines.snappy import snappy_runner as R
     out = R.render_snappy_case(ws, surface_name="body", feature_file="body.eMesh", analysis=_ANALYSIS,
                                recommendation=dict(_REC), domain_min=[-1.0, -2.0, -2.0], domain_max=[2.0, 2.0, 2.0],
-                               strategy={"n_layers": 3, "max_cells": 2_000_000}, requirements=ask)
+                               strategy={"n_layers": 3, "max_cells": 2_000_000})
     return (ws / "system" / "snappyHexMeshDict").read_text(), out
 
 
-def test_snappy_nothing_asked_writes_the_same_case(tmp_path):
+def test_snappy_writes_no_requirements_plan(tmp_path):
+    # the external snappyHexMesh case reads no notes (a 3D flow part is Opus's): two writes are the same case
     a, sa = _snappy(tmp_path / "a")
-    b, sb = _snappy(tmp_path / "b", None)
+    b, sb = _snappy(tmp_path / "b")
     assert a == b and sa == sb and not (tmp_path / "a" / CR.PLAN_FILE).exists()
     assert (tmp_path / "a" / "system" / "blockMeshDict").read_text() == (tmp_path / "b" / "system" /
                                                                           "blockMeshDict").read_text()
-
-
-def test_snappy_takes_the_wall_size_layers_growth_and_limits(tmp_path):
-    req, _d, _ = _full()
-    req["physics"] = {**req["physics"]}
-    ask = CR.Ask(req, "snappy")
-    text, summary = _snappy(tmp_path / "c", ask)
-    assert "relativeSizes false;" in text and "firstLayerThickness 2e-05;" in text and "expansionRatio 1.2;" in text
-    assert "finalLayerThickness" not in text.split("addLayersControls")[1].split("meshQualityControls")[0]
-    assert re_num(text, "maxNonOrtho") == 65 and re_num(text, "maxInternalSkewness") == 4
-    # CFDREQ-54: the typed skewness holds the wall faces too (checkMesh reads every face), though the bar inside was
-    # already at it
-    assert re_num(text, "maxBoundarySkewness") == 4
-    assert "nCellsBetweenLevels" in text
-    plan = json.loads((tmp_path / "c" / CR.PLAN_FILE).read_text())["rows"]
-    asked = {r["field"]: r["id"] for r in req["rows"]}
-    assert plan[asked["near_wall"]]["status"] in ("applied", "nearest")
-    assert plan[asked["layers:y_plus"]]["status"] == "applied"           # the first height is used as given
-    assert summary["requirements_lines"]
-    # the wall level holds 2 mm on the background really used
-    base = summary["divisions"] and max((3.0 / summary["divisions"][0]), 4.0 / summary["divisions"][1])
-    assert summary["surface_level"][1] == CR.level_for(base, 0.002, lo=0, hi=10) or plan[asked["near_wall"]][
-        "status"] == "nearest"
-
-
-def re_num(text: str, key: str) -> float:
-    import re
-    return float(re.search(rf"\b{key}\s+([-+0-9.eE]+);", text).group(1))
 
 
 def test_every_line_said_before_meshing_passes_the_live_guard(tmp_path):
@@ -223,11 +194,7 @@ def test_every_line_said_before_meshing_passes_the_live_guard(tmp_path):
 
     req, _d, _ = _full()
     asks = []
-    ask = CR.Ask(req, "snappy")
-    _snappy(tmp_path / "g", ask)
-    asks.append(ask)
     for engine, fn in (("cfmesh", lambda a: CR.cfmesh_strategy(a, {"n_layers": 3}, length_m=1.0)),
-                       ("vmtk", lambda a: CR.vmtk_spec(a, {"boundary_layers": 5, "max_cells": 8_000_000})),
                        ("gmsh", lambda a: CR.gmsh_sizes(a, 0.01, external=True)),
                        ("snapgrid", lambda a: CR.snapgrid_plan(a, {"max_cells": 4_000_000, "growth": 1.3}))):
         a = CR.Ask(req, engine)
@@ -239,29 +206,6 @@ def test_every_line_said_before_meshing_passes_the_live_guard(tmp_path):
         assert lines and all(narration.plain(x) for x in lines), [x for x in lines if not narration.plain(x)]
 
 
-def test_a_tight_non_orthogonality_with_layers_says_why_layers_may_be_taken_back(tmp_path):
-    req, _d, _ = _read("5 layers, non-ortho under 60", layers=[{"what": "count", "value": 5, "unit": "none",
-                                                                 "quote": "5 layers"}],
-                       limits=[_lim("non_orthogonality", 60, "non-ortho under 60")])
-    ask = CR.Ask(req, "snappy")
-    ask.done("layers:count", "5 layers on every wall")
-    text, _s = _snappy(tmp_path / "n", ask)
-    assert re_num(text.split("relaxed")[1], "maxNonOrtho") == 58
-    plan = json.loads((tmp_path / "n" / CR.PLAN_FILE).read_text())["rows"]
-    assert "taken back" in plan[ask.rid("layers:count")]["note"]
-
-
-def test_a_limit_between_our_snap_and_layer_bars_holds_the_layer_stage(tmp_path):
-    # ours: 65 while snapping, 68 while adding layers (the finished mesh is held to 70). A user's 66 is tighter than
-    # what the finished mesh is held to: the layer stage takes it (2 under), the snap keeps its own 65
-    req, _d, _ = _read("non-ortho under 66", limits=[_lim("non_orthogonality", 66, "non-ortho under 66")])
-    ask = CR.Ask(req, "snappy")
-    text, _s = _snappy(tmp_path / "r", ask)
-    head, relaxed = text.split("relaxed")
-    assert re_num(head.split("meshQualityControls")[1], "maxNonOrtho") == 65 and re_num(relaxed, "maxNonOrtho") == 64
-    assert ask.rows[req["limits"][0]["id"]]["status"] == "applied"
-
-
 def test_a_share_within_its_outer_limit_is_met_whatever_the_worst_cell(tmp_path):
     lim = {"id": "r1", "measure": "non_orthogonality", "shape": "any", "op": "<=", "target": 65.0, "share": 0.01,
            "outer": 70.0, "quote": "x"}
@@ -270,14 +214,6 @@ def test_a_share_within_its_outer_limit_is_met_whatever_the_worst_cell(tmp_path)
     assert got["met"] is True and got["by"] == "every cell"
     got = CR._limit_row({**lim, "share": 0.0, "outer": None}, {"max_non_ortho": 67.0}, figs, 1000, {})
     assert got["met"] is False
-
-
-def test_a_looser_limit_than_ours_keeps_ours_and_says_so(tmp_path):
-    req, _d, _ = _read("non-ortho under 80", limits=[_lim("non_orthogonality", 80, "non-ortho under 80")])
-    ask = CR.Ask(req, "snappy")
-    text, _s = _snappy(tmp_path / "d", ask)
-    assert re_num(text, "maxNonOrtho") == 65
-    assert "already" in ask.rows[req["limits"][0]["id"]]["built"]
 
 
 def test_snappy_growth_is_cells_between_levels():
@@ -348,17 +284,7 @@ def test_cfmesh_takes_sizes_layers_and_a_wake(tmp_path):
     assert "maxCellSize 0.24;" in text2 and "body { cellSize 0.03003;" in text2
 
 
-# ------------------------------------------------------------------ VMTK, gmsh, the snap grid ----------------------
-def test_vmtk_clamps_and_layers_and_what_it_cannot_do():
-    req, _d, _ = _read("cells about 1 mm, 4 layers, first layer 0.01 mm",
-                       sizes=[{"what": "global", "value": 1, "unit": "mm", "quote": "cells about 1 mm"}],
-                       layers=[{"what": "count", "value": 4, "unit": "none", "quote": "4 layers"},
-                               {"what": "first_height", "value": 0.01, "unit": "mm", "quote": "first layer 0.01 mm"}])
-    ask = CR.Ask(req, "vmtk")
-    s = CR.vmtk_spec(ask, {"boundary_layers": 5, "max_cells": 8_000_000})
-    assert s["min_edge_length"] == pytest.approx(5e-4) and s["max_edge_length"] == pytest.approx(1.5e-3)
-    assert s["boundary_layers"] == 4
-    assert ask.rows[ask.rid("layers:first_height")]["status"] == "not_applied"
+# ------------------------------------------------------------------ gmsh, the snap grid ----------------------------
 
 
 def test_gmsh_takes_the_size_and_tells_the_layers():
@@ -483,15 +409,14 @@ def test_a_multi_region_case_is_measured_region_by_region(tmp_path):
         (tmp_path / "case" / "constant" / name).mkdir(parents=True)
         shutil.move(str(tmp_path / name / "constant" / "polyMesh"), str(tmp_path / "case" / "constant" / name))
     f = CM.measure(tmp_path / "case")
-    assert f["n_cells"] == 54 and 20.0 < CM.worst_of(f)["non_orthogonality"] < 30.0
+    assert f["n_cells"] == 54 and 20.0 < float(f["non_orthogonality"].max()) < 30.0
 
 
 def test_a_sheared_grid_reads_its_angle(tmp_path):
     _box_mesh(tmp_path, shear=0.5)
     f = CM.measure(tmp_path)
-    worst = CM.worst_of(f)
-    assert 20.0 < worst["non_orthogonality"] < 30.0        # atan(0.5) = 26.6 degrees between centres and normal
-    assert worst["orthogonal_quality"] < 0.95 and np.allclose(f["min_volume"], 1.0)
+    assert 20.0 < float(f["non_orthogonality"].max()) < 30.0        # atan(0.5) = 26.6 degrees between centres and normal
+    assert float(f["orthogonal_quality"].min()) < 0.95 and np.allclose(f["min_volume"], 1.0)
 
 
 # ------------------------------------------------------------------ CFDREQ-6: asked against delivered ---------------
@@ -542,37 +467,3 @@ def test_an_error_of_ours_never_fails_the_mesh_and_is_told():
     assert CR.snappy_dict(ask, "not a dict at all", wall_cell_m=None) == "not a dict at all"
 
 
-def test_a_y_plus_with_the_flows_numbers_is_the_first_layer_snappy_builds(tmp_path):
-    req, _d, _ = _read("8 layers, y+ around 1. Air at 30 m/s, chord 0.244 m.",
-                       layers=[{"what": "count", "value": 8, "unit": "none", "quote": "8 layers"},
-                               {"what": "y_plus", "value": 1, "unit": "none", "quote": "y+ around 1"}],
-                       physics=[{"what": "air", "value": 0, "unit": "none", "quote": "Air at 30 m/s"},
-                                {"what": "velocity", "value": 30, "unit": "m/s", "quote": "Air at 30 m/s"},
-                                {"what": "length", "value": 0.244, "unit": "m", "quote": "chord 0.244 m"}])
-    ask = CR.Ask(req, "snappy")
-    text, _s = _snappy(tmp_path / "y", ask)
-    h = re_num(text, "firstLayerThickness")
-    assert 5e-6 < h < 3e-5 and "relativeSizes false;" in text
-    row = ask.rows[ask.rid("layers:y_plus")]
-    assert row["status"] == "applied" and row["first_m"] == float(f"{h:.4g}")
-
-
-def test_a_first_layer_for_y_plus_1_is_said_as_the_resolved_wall_it_is(tmp_path):
-    """CFDREQ-tmp20: one true sentence - what was asked, what was built, whether it meets. A first layer sized for
-    "y+ around 1" that fits under the wall cells is a resolved wall, met; never "not possible as asked - wall
-    functions: ... y+ about 0.5" (e2e2 lab)."""
-    req, _d, _ = _read("y+ around 1. Air at 30 m/s, chord 0.244 m.",
-                       layers=[{"what": "y_plus", "value": 1, "unit": "none", "quote": "y+ around 1"}],
-                       physics=[{"what": "air", "value": 0, "unit": "none", "quote": "Air at 30 m/s"},
-                                {"what": "velocity", "value": 30, "unit": "m/s", "quote": "Air at 30 m/s"},
-                                {"what": "length", "value": 0.244, "unit": "m", "quote": "chord 0.244 m"}])
-    ask = CR.Ask(req, "snappy")
-    _snappy(tmp_path / "y", ask)
-    first = ask.rows[ask.rid("layers:y_plus")]["first_m"]
-    fit = CR.wall_fit(ask, first, 0.004)
-    assert fit["treatment"] == "resolved" and not CR.wall_moved(ask, fit)
-    words = CR.wall_words(ask, fit, 10, 1.2)
-    # CFDREQ-tmp22: said in plain words (the y+ at the first cell's centre stays in the row's facts)
-    assert words.startswith("first layer about ") and "sized for a resolved wall" in words and "y+" not in words, words
-    assert fit["y_plus"] == pytest.approx(0.5, rel=0.05)
-    assert "wall functions" not in words

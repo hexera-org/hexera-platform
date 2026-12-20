@@ -37,6 +37,9 @@ KIND_WORDS = {"plan": "Single mesh", "family": "Mesh family", "study": "Study", 
 FRONT = "front_card.json"
 #: the words a turn nobody typed carries (study_lead.WAKE_TEXT / ENDED_TEXT): never the user's own
 NOT_TYPED = "not typed by the user"
+#: ...and the words the app's other turns nobody typed open with (engineer_chat.PART_READ_TEXT / PART_NOT_READ_TEXT,
+#: engineer/ws_tools/route_set.FOLLOW_TEXT): never the user's own either
+NOBODY_TYPED = "[Nobody typed this"
 #: where a card stands: waits for its Proceed; a press is starting it; approved; taken back (the part check opened again)
 WAITING, STARTING, APPROVED, WITHDRAWN = "waiting", "starting", "approved", "withdrawn"
 #: how long a press may take to start its work before the card can be pressed again (its request died on the way)
@@ -194,7 +197,7 @@ def _waiting_studies(session_id: str) -> list[dict[str, Any]]:
 
 
 def _retire(study: dict[str, Any]) -> None:
-    """A study or family replaced before it started: stopped, with no wake and no phone notice."""
+    """A study or family replaced before it started: stopped, with no wake."""
     from meshpipeline.application import study_lead as LEAD
     try:
         LEAD.retire(str(study.get("id")))
@@ -386,11 +389,25 @@ PART_AGAIN = "part_again.json"
 ASKED, DONE, FAILED = "asked", "done", "failed"
 
 
+def _nobodys_turn(session: Any) -> bool:
+    """Whether the turn running for this session is one nobody typed (application/chat_extras.unasked: the part read,
+    a study round, a route set). Unknown is no."""
+    try:
+        from meshpipeline.application import chat_extras as CX
+        sid = str(getattr(session, "session_id", "") or "")
+        turn = CX.current(sid) if sid else None
+        return turn is not None and CX.unasked(sid, turn.key) is not None
+    except Exception:  # noqa: BLE001 - the words still decide
+        logger.info("card rule: whose turn this is was not read", exc_info=True)
+        return False
+
+
 def quoted(session: Any, said: Any) -> str:
-    """"" WHEN `said` IS IN THE USER'S OWN MESSAGE OF THIS TURN, else the refusal in words for Opus."""
+    """"" WHEN `said` IS IN THE USER'S OWN MESSAGE OF THIS TURN, else the refusal in words for Opus. A turn nobody typed
+    (its words are the app's: the part read, a study round, a route set) never has the user's words."""
     from meshpipeline.application import study_lead as LEAD
     text, _ctx = LEAD.turn_words(session)
-    if NOT_TYPED in str(text) or not _norm(text):
+    if NOT_TYPED in str(text) or NOBODY_TYPED in str(text) or not _norm(text) or _nobodys_turn(session):
         return "this turn was not typed by the user"
     s = _norm(said)
     if not s or s not in _norm(text):
@@ -422,7 +439,8 @@ def part_reopened(session_id: str, key: str) -> bool:
     return (part_again(session_id, key) or {}).get("state") == DONE
 
 
-__all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS", "LOCKED", "NONE", "NOT_TYPED", "OK",
+__all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS", "LOCKED", "NOBODY_TYPED", "NONE",
+           "NOT_TYPED", "OK",
            "OLD", "PRESS_ONLY", "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "WAITING",
            "WITHDRAWN", "ask_part_again", "claim", "finger", "front", "not_started", "part_again", "part_again_settled",
            "part_reopened", "push_changed", "put_up", "quoted", "repair_again", "repair_of", "said_to_opus", "set_repair",

@@ -191,13 +191,6 @@ def iges_reader():
     return reader
 
 
-def continuity_in_force() -> int:
-    """The B-spline continuity OpenCascade's IGES import uses now (for tests and logs)."""
-    from OCP.Interface import Interface_Static
-
-    return int(Interface_Static.IVal_s(_CONTINUITY_KEY))
-
-
 def _corner_breaks(curve, first: float, last: float) -> list[tuple[float, float]]:
     """(parameter, turn in degrees) at each C0 break (an inner knot of full multiplicity) of a B-spline curve
     inside [first, last]: the turn is the angle between its tangents either side. [] for any other curve."""
@@ -434,7 +427,7 @@ def gmsh_import_path(path) -> Iterator[Path]:
 
 
 __all__ = ["BSPLINE_CONTINUITY", "CORNER_TURN_DEG", "CRASHED_WORDS", "IGES_SAFE_RULE", "IgesReadError", "TRIAL_LIMIT_S",
-           "continuity_in_force", "gmsh_import_path", "iges_reader", "is_iges", "read_failure", "read_iges",
+           "gmsh_import_path", "iges_reader", "is_iges", "read_failure", "read_iges",
            "split_corner_faces", "trial_read"]
 
 

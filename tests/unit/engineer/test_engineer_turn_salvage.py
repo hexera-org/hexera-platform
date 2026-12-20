@@ -35,7 +35,8 @@ def test_a_valid_build_is_delivered_when_the_turn_raised(tmp_path):
     out = salvage_turn(sess)
     assert out is not None and out.delivered == "b3" and out.mesh_path == str(mesh)
     assert sess.s["delivered"] == "b3" and sess.saved == 1
-    assert "build b3" in out.messages[0] and "fault on our side" in out.messages[0]
+    # (no internal build id in the user's line: clean-out end_to_end R4)
+    assert "b3" not in out.messages[0] and "fault on our side" in out.messages[0]
 
 
 def test_nothing_built_means_no_salvage(tmp_path):

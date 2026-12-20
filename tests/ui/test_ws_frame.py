@@ -14,7 +14,7 @@ from conftest import REPO, assert_clean
 
 pytestmark = pytest.mark.ui
 
-MOCK_DATA = REPO / "ui" / "js" / "api" / "mock_data"
+MOCK_DATA = Path(__file__).parent / "fixtures" / "static" / "js" / "api" / "mock_data"
 
 
 def _fixture(name: str):
@@ -843,7 +843,7 @@ def test_the_top_left_corner_lines_up_and_the_crumbs_start_after_the_fold(page, 
 
 
 def test_the_part_panel_folds_like_the_result_panel(page, base_url):
-    """Areen, 18 Dec: the CAD stage's panel (Size, Unit, Check, Your model) had no way to fold it."""
+    """Areen, 18 Dec: the CAD stage's panel (Size, Check, Features) had no way to fold it."""
     _sized(page, 1440, 900)
     try:
         _demo(page, base_url)
@@ -1152,6 +1152,7 @@ def _worst_contrast(page, plate=False):
     import base64
     import io
     import re
+
     from PIL import Image
     if plate:
         page.evaluate(_WHITE)
@@ -1163,7 +1164,8 @@ def _worst_contrast(page, plate=False):
     finally:
         if plate:
             page.evaluate("document.getElementById('t-white').remove(); true")
-    px = lambda p: img.getpixel((min(max(p[0], 0), img.width - 1), min(max(p[1], 0), img.height - 1)))
+    def px(p):
+        return img.getpixel((min(max(p[0], 0), img.width - 1), min(max(p[1], 0), img.height - 1)))
     assert got["veil"], "no gap between turns to read the veil at"
     veil = max((px(p) for p in got["veil"]), key=_lum)
     worst = (99.0, None)
@@ -1244,10 +1246,10 @@ def test_the_chat_is_see_through_once_a_part_is_shown(page, base_url, w, h):
         _unsized(page)
 
 
-def test_a_run_opus_started_from_a_typed_yes_opens_once(page, base_url):
-    """Pkg 05, 6ba088008: a typed yes to the plan makes Opus start the run; the reply's poll names it (job_id, done:
-    true). It opens as after Proceed - on a reload (the reply resumed) and live - and never twice: a later poll naming
-    the same run, or a second wait on the same reply, opens nothing."""
+def test_a_reply_or_a_follow_up_that_names_a_run_opens_nothing(page, base_url):
+    """ONLY THE CARD'S PROCEED STARTS A RUN (19 Dec clean-out): Opus's reply never starts one, a typed yes included, and
+    the follow-up of a message sent during a run names none (application/engineer_followup). A poll that still names a
+    run (done + job_id, or a follow-up's job_id) opens nothing - on a reload (the reply resumed) or live."""
     from test_run_in_chat import _history, _job, _stub
     job, session = "rb-yes", "rb-yes-sess"
     said = [{"role": "user", "content": "static stress", "job_id": job}, {"role": "user", "content": "looks good"}]
@@ -1261,35 +1263,27 @@ def test_a_run_opus_started_from_a_typed_yes_opens_once(page, base_url):
         if (!m) return real(u, o);
         const k = m[1], n = window.__asked[k] = (window.__asked[k] || 0) + 1;
         if (k === 'rk-yes') return J(n < 2 ? {status: 'working'}
-          : n === 2 ? {status: 'done', reply: 'Starting the mesh now.', done: true, job_id: 'rb-next', followup: 'waiting'}
-          : {status: 'done', reply: 'Starting the mesh now.', done: true, job_id: 'rb-next', followup: null});
-        if (k === 'rk-third') return J({status: 'done', reply: 'One more, as you asked.', followup: {job_id: 'rb-third'}});
+          : {status: 'done', reply: 'Here is the plan.', done: true, job_id: 'rb-next', followup: null});
+        if (k === 'rk-third') return J({status: 'done', reply: 'One more, as you asked.',
+                                        followup: {line: 'The change is on the card.', job_id: 'rb-third', change_of: 'rb-yes'}});
         return J({status: 'gone'}); }; })();"""
     ids = [page._send("Page.addScriptToEvaluateOnNewDocument", {"source": _stub(cfg)})["identifier"],
            page._send("Page.addScriptToEvaluateOnNewDocument", {"source": poll})["identifier"]]
-    run_now = "window.__st.jobId()"
     try:
         page.open(f"{base_url}/ui?job={job}", ready="!!document.querySelector('#cc .proc')")
         page.evaluate("(async () => { window.__st = (await import('/static/js/core/state.js')).get; return true; })()")
-        page.wait_for("window.__st.jobId() === 'rb-next'", timeout=40,
-                      what="the run Opus started, opened from the resumed reply")
-        page.wait_for("(window.__asked['rk-yes'] || 0) >= 3", timeout=40, what="the poll asked again")
+        page.wait_for("document.getElementById('cc').innerText.includes('Here is the plan.')", timeout=40,
+                      what="the resumed reply")
         page.settle(1.0)
-        boxes = page.evaluate("document.querySelectorAll('#cc .proc').length")
-        assert boxes == 2, boxes                                  # the finished run's box and the new run's: once
-        assert page.evaluate("document.getElementById('cc').innerText.includes('Starting the mesh now.')")
-        # live: a reply whose followup names a run (no change_of) opens it; the same reply waited on again opens nothing
+        assert page.evaluate("window.__st.jobId()") == job
+        assert page.evaluate("document.querySelectorAll('#cc .proc').length") == 1
         page.evaluate("""(async () => { const c = await import('/static/js/shell/composer.js');
           c.resumeEngineerReply('rb-yes-sess', 'rk-third'); return true; })()""")
-        page.wait_for("window.__st.jobId() === 'rb-third'", timeout=40,
-                      what="the run a followup named")
-        page.settle(0.5)
-        page.evaluate("""(async () => { const c = await import('/static/js/shell/composer.js');
-          c.resumeEngineerReply('rb-yes-sess', 'rk-third'); return true; })()""")
-        page.wait_for("(window.__asked['rk-third'] || 0) >= 2", timeout=40, what="the second wait")
+        page.wait_for("document.getElementById('cc').innerText.includes('The change is on the card.')", timeout=40,
+                      what="the follow-up line")
         page.settle(1.0)
-        assert page.evaluate("document.querySelectorAll('#cc .proc').length") == 3
-        assert page.evaluate(run_now) == "rb-third"
+        assert page.evaluate("window.__st.jobId()") == job
+        assert page.evaluate("document.querySelectorAll('#cc .proc').length") == 1
     finally:
         for i in ids:
             page._send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": i})

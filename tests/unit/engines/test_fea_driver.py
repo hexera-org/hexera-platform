@@ -16,12 +16,9 @@ pytest.importorskip("vtkmodules.vtkFiltersCore")
 
 from tests import fea_fixtures as fx  # noqa: E402
 
-from meshpipeline.contracts import decision_record as dr  # noqa: E402
-from meshpipeline.contracts.mesh_execution import NATIVE_PAYLOAD_FACT  # noqa: E402
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
 from meshpipeline.engines import fea_plan as P  # noqa: E402
 from meshpipeline.engines.gmsh import fea_adapter  # noqa: E402
-from meshpipeline.engines.gmsh.gmsh_runner import BUDGET_FILE  # noqa: E402
 
 
 def _stage(shape, ws: Path) -> Path:
@@ -127,27 +124,6 @@ def _drive(ws: Path, monkeypatch):
     return asyncio.run(FD.drive(ws, {}, job_id=f"t-{ws.name}", publish=None, run=_Run()))
 
 
-def test_the_driver_meshes_and_cites_every_rule(tmp_path, monkeypatch):
-    ws = _stage(fx.bracket(fillet=None), tmp_path / "bracket")
-    ok, marker, _o = _drive(ws, monkeypatch)
-    assert ok, marker
-    cited = {e["rule"] for e in dr.cited_for(f"t-{ws.name}")}
-    assert "PLAN-fea-17" not in cited                        # one part: no assembly
-    assert {"PLAN-fea-1", "PLAN-fea-14", "PLAN-fea-5", "PLAN-fea-8", "PLAN-fea-13", "LAD-fea-5"} <= cited
-    passes = json.loads((ws / "fea_passes.json").read_text())
-    assert passes["delivered"] == 1 and passes["levers"] == []
-
-
-def test_two_bodies_are_meshed_as_an_assembly_never_stopped(tmp_path, monkeypatch):
-    from meshpipeline.engines.preflight import read_refusal
-
-    ws = _stage(fx.two_blocks(), tmp_path / "two")
-    ok, marker, _o = _drive(ws, monkeypatch)
-    assert ok, marker
-    assert read_refusal(ws) is None
-    assert json.loads((ws / "fea_plan.json").read_text())["assembly"]["parts"][1]["id"] == "Part_2"
-
-
 @pytest.mark.parametrize("state, takes", [
     ({"purpose": "structural", "dimensionality": "3D", "intake_patches": []}, True),
     ({"purpose": "structural"}, True),
@@ -175,168 +151,6 @@ def test_no_other_engine_gains_a_driver():
     for name, spec in ENGINE_CATALOG.items():
         if name != "gmsh":
             assert spec.build_driver_for(state) is spec.build_driver
-
-
-def test_a_guard_trip_pulls_no_lever_and_ends_the_attempt(tmp_path, monkeypatch):
-    """The clock only guards (D3): a run past its guard is our infrastructure, never a reason to
-    change the plan - no lever is pulled and nothing is delivered from it."""
-    from meshpipeline.engines import runtime
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "trip")
-    calls = []
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: calls.append(timeout) or {"rc": -1, "timed_out": True,
-                                                                         "stalled": True}))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-trip",
-                                          publish=None, run=_Run()))
-    assert not ok and marker == FD.GUARD_TRIP and len(calls) == 1
-    rec = json.loads((ws / "fea_passes.json").read_text())
-    assert rec["levers"] == [] and rec["guard_trip"]["unit"] == "elements"
-    # the mesher's clock is the machine's wall; LAD-fea-15's budget (a small plate: its floor) rides in the
-    # workspace for the mesher's machine, where it only stops a pass still filling (gmsh_runner.FillBudget)
-    assert calls[0] == FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S
-    assert json.loads((ws / BUDGET_FILE).read_text())["budget_s"] == int(FD.BUDGET_FLOOR_S)
-    assert not any(e["rule"].startswith("LAD-fea-") and e["decided"] == "lever" for e in dr.cited_for("t-trip"))
-    from meshpipeline.engines.preflight import read_refusal
-
-    ref = read_refusal(ws)
-    assert ref.gate == FD.GUARD_GATE and ref.cause == "run_infrastructure" and ref.facts["ours"]
-
-
-def test_a_pass_still_working_at_the_cloud_run_wall_runs_again_on_a_vm(tmp_path, monkeypatch):
-    """RUN-5: a pass that met the Cloud Run job's wall STILL WORKING (not stalled) is never ended
-    for it: the same plan runs again on a VM, which has no wall - its ceiling is the VM's backstop,
-    not the job's limit, and nothing is coarsened or levered."""
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.engines import runtime
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "wall")
-    calls: list[tuple[int, str]] = []
-    # a plan whose budget (LAD-fea-15) reaches past the Cloud Run wall: the wall is what stops it there
-    monkeypatch.setattr(FD, "BUDGET_FLOOR_S", float(FD.VM_CEILING_S))
-
-    def _run(w, timeout):
-        where = (MM.read(w) or {}).get("where")
-        calls.append((timeout, where))
-        if where == "cloud_run":
-            return {"rc": -1, "timed_out": True}                  # the wall, still working
-        return {"rc": fea_adapter.mesh(w)}                        # on the VM it finishes
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=_run))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-wall", publish=None, run=_Run()))
-    assert ok, marker
-    assert calls == [(FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S, "cloud_run"), (FD.VM_CEILING_S, "gce")]
-    moved = [e for e in dr.cited_for("t-wall") if e["rule"] == "RUN-5"]
-    assert moved and moved[0]["value"] == MM.MACHINES[0].name
-    assert not any(e["rule"].startswith("LAD-fea-") and e["decided"] == "lever" for e in dr.cited_for("t-wall"))
-
-
-def test_a_pass_past_its_budget_goes_on_down_the_ladder(tmp_path, monkeypatch):
-    """LAD-fea-15: a pass still working when the time its estimate allows runs out is the part's slowness,
-    not ours: it is read as a fill that failed and the ladder goes on - never ground on, never moved."""
-    from meshpipeline.engines import runtime
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "budget")
-    calls: list[int] = []
-
-    def _run(w, timeout):
-        calls.append(timeout)
-        if len(calls) == 1:
-            return {"rc": -1, "timed_out": True, "budget_spent": True,
-                    "log_tail": "Meshing 2D...\nInfo    : Meshing surface 3 (Plane, MeshAdapt)"}
-        return {"rc": fea_adapter.mesh(w)}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=_run))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-budget", publish=None, run=_Run()))
-    assert ok, marker
-    assert calls[0] == FD.MESH_JOB_LIMIT_S - FD.JOB_MARGIN_S and len(calls) == 2
-    assert json.loads((ws / BUDGET_FILE).read_text())["budget_s"] == int(FD.BUDGET_FLOOR_S)
-    assert BUDGET_FILE in json.loads((ws / NATIVE_PAYLOAD_FACT).read_text())
-    cited = dr.cited_for("t-budget")
-    spent = [e for e in cited if e["rule"] == "LAD-fea-15"]
-    assert spent and spent[0]["inputs"]["surface"] == 3
-    # stopped in the surface stage: the next pass keeps gmsh's first mesh of every face (LAD-fea-8)
-    assert any(e["rule"] == "LAD-fea-8" and e["decided"] == "lever" for e in cited)
-    assert not any(e["rule"] == "RUN-5" for e in cited)
-
-
-def test_a_failed_fill_on_crossing_cad_faces_goes_straight_to_the_last_rung(tmp_path, monkeypatch):
-    """LAD-fea-16: the fill failed, and the CAD's faces were already located as crossing each other - no
-    gmsh algorithm swap (LAD-fea-2, LAD-fea-6) is spent on it: one gmsh pass, then the last rung."""
-    from meshpipeline.engines import runtime
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "crossing")
-    calls: list[int] = []
-
-    def _run(w, timeout):
-        calls.append(timeout)
-        return {"rc": 1}                                   # no mesh came back from the fill
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=_run))
-    monkeypatch.setattr(FD, "crossing_located", lambda _r, _s: {"faces": ["Face_3", "Face_5"],
-                                                                "repair_self_intersections": 0,
-                                                                "by": "the geometry check"})
-    asyncio.run(FD.drive(ws, {}, job_id="t-crossing", publish=None, run=_Run()))
-    cited = dr.cited_for("t-crossing")
-    crossing = [e for e in cited if e["rule"] == "LAD-fea-16"]
-    assert crossing and "Face_3" in crossing[0]["words"] and "fTetWild" in crossing[0]["words"]
-    assert not any(e["decided"] == "lever" and e["rule"] in ("LAD-fea-1", "LAD-fea-2", "LAD-fea-6") for e in cited)
-    assert any(e["rule"] == "LAD-fea-9" for e in cited)    # the last rung was tried next
-    assert len([c for c in calls if c]) >= 1
-
-
-def test_a_plan_planned_past_the_cloud_run_wall_starts_on_a_vm(tmp_path, monkeypatch):
-    """RUN-5 before meshing: a plan whose planned time passes the Cloud Run job's wall never wastes a
-    first run there - it starts on a VM with the VM's ceiling."""
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.engines import runtime
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "slow")
-    seen: list[tuple[int, str]] = []
-
-    def _run(w, timeout):
-        seen.append((timeout, (MM.read(w) or {}).get("where")))
-        return {"rc": fea_adapter.mesh(w)}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=_run))
-    # the part meshes at one element an hour: hours past the wall
-    monkeypatch.setattr(FD, "fill_rate", lambda _r: (1.0 / 3600.0, "complex"))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-slow", publish=None, run=_Run()))
-    assert ok, marker
-    assert seen[0] == (FD.VM_CEILING_S, "gce")
-    assert any(e["rule"] == "RUN-5" for e in dr.cited_for("t-slow"))
-
-
-def test_a_ladder_that_runs_out_says_so_for_the_retry_policy(tmp_path, monkeypatch):
-    """Every pass the plan allows leaves a degenerate element: the attempt ends with the
-    driver's own verdict - deterministic, the ladder exhausted, where the worst elements are - so
-    no second attempt builds the same mesh (job ab20566f)."""
-    from meshpipeline.contracts.failure_cause import retry_can_help
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.preflight import read_refusal
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "floor")
-
-    def bad_pass(w, timeout):
-        try:
-            rc = fea_adapter.mesh(w)
-        except Exception:  # noqa: BLE001 - as the mesh runner reports a pass that raised
-            # the last rung's pass (LAD-fea-9): no fTetWild outside the mesh image
-            return {"rc": 1}
-        q = json.loads((Path(w) / "quality.json").read_text())
-        q.update(min_sicn=0.0, elements_under_floor=5, fatal=["degenerate elements (SICN <= 0)"])
-        q.setdefault("fea", {}).setdefault("quality", {})["worst_at_m"] = {"scaled_jacobian": [0.01, 0.02, 0.003]}
-        (Path(w) / "quality.json").write_text(json.dumps(q))
-        return {"rc": rc}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=bad_pass))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-floor",
-                                          publish=None, run=_Run()))
-    assert not ok and marker == FD.BUILD_FAILED
-    ref = read_refusal(ws)
-    assert ref.gate == FD.QUALITY_GATE and ref.cause == "mesh_quality"
-    assert ref.facts["deterministic"] and ref.facts["ladder_exhausted"] and ref.facts["fea"]
-    assert ref.facts["passes"] >= 2 and ref.facts["under_floor"] == 5 and ref.facts["worst_at_mm"] == [10.0, 20.0, 3.0]
-    assert retry_can_help(ref.cause, ref.facts) is False
 
 
 def test_a_small_part_is_measured_at_its_true_size(tmp_path):
@@ -372,49 +186,12 @@ def test_over_the_limit_the_finest_zones_are_coarsened_and_what_is_short_is_name
         assert keep is None or z["size_m"] <= keep * (1 + 1e-9) or z["size_m"] == z.get("rule_size_m")
 
 
-def test_the_driver_never_stops_before_meshing_and_names_what_is_short(tmp_path, monkeypatch):
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.preflight import read_refusal
-    from meshpipeline.engines.verdict_limits import fea_limits
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "never")
-    monkeypatch.setattr(FD, "memory_elements", lambda memory_gib=None: 3_000)
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: {"rc": fea_adapter.mesh(w)}))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-never", publish=None, run=_Run()))
-    ref = read_refusal(ws)
-    assert ref is None or ref.cause != "cell_budget"
-    q = json.loads((ws / "quality.json").read_text())
-    assert q["fea"]["coarsened"] and q["fea"]["resolution_short"]
-    assert ok, marker                                   # delivered, short where named
-    row = next(r for r in fea_limits(q) if r["key"] == "fea_resolution_short")
-    assert row["measured"] == q["fea"]["resolution_short"]
-
-
-def test_a_mesh_over_the_limit_after_meshing_is_planned_coarser():
-    from meshpipeline.engines import fea_ladder as L
-
-    plan = {"limit": {"elements": 1_000_000}}
-    facts = L.pass_facts(1, 0, {"cells": 2_000_000, "min_sicn": 0.3, "fatal": [], "fea": {"rules": {"short": []}}}, plan)
-    lever = L.next_lever(facts, [], plan)
-    assert lever["lever"] == "LAD-fea-4" and lever["factor"] < 1 and L.coarse_factor([lever]) == lever["factor"]
-
-
 # ------------------------------------- PLAN-fea-13: no guessed time limit, a progress watchdog ----
 def test_the_planned_time_is_for_the_record_and_the_mesher_gets_the_hard_ceiling():
     plan = {"estimate": {"elements": 1_761_000}}
     w = FD.planned_work(plan, rate=587.0, cls="simple", ceiling_s=13800)
     assert w["planned_s"] == pytest.approx(3000.0, rel=1e-3) and w["class"] == "simple"
     assert w["ceiling_s"] == 13800 and w["stall_window_s"] == 900 and "guard_s" not in w
-
-
-def test_the_watchdog_says_what_it_saw():
-    stuck = {"pass": 2, "stalled": True, "stall_window_s": 900, "ceiling_s": 13800,
-             "watchdog": {"seconds": 3000.0, "silence_at_stop_s": 905.0}}
-    words = FD.watchdog_words(stuck)
-    assert "no progress for 15 minutes" in words and "50 minutes of work on pass 2" in words
-    ceiling = {"pass": 1, "stalled": False, "ceiling_s": 13800, "watchdog": {"seconds": 13800.0}}
-    assert "still working when it reached the hard limit of 230 minutes" in FD.watchdog_words(ceiling)
 
 
 def test_the_fill_rate_follows_the_parts_measured_complexity():
@@ -547,32 +324,6 @@ def test_the_coarsening_search_stops_once_every_zone_is_at_its_minimum(tmp_path,
     assert len(calls) < FD.FLOOR_STEPS + 1
 
 
-def test_the_fea_path_reads_gmshs_own_brep_when_the_staging_wrote_one(tmp_path, monkeypatch):
-    """PLAN-fea-15: gmsh's STEP writer and reader together lose faces on some parts (fea0080 could
-    not be read back; fea0100 left a face with no surface mesh); the B-rep beside it is lossless."""
-    from meshpipeline.cad.scout import read_cad
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "brep")
-    assert FD.staged_solid(ws) == ws / "geometry.step"
-    gmsh.initialize()
-    try:
-        gmsh.option.setNumber("General.Terminal", 0)
-        gmsh.model.occ.importShapes(str(ws / "geometry.step"))
-        gmsh.model.occ.synchronize()
-        gmsh.write(str(ws / "geometry.brep"))
-    finally:
-        gmsh.finalize()
-    assert FD.staged_solid(ws) == ws / "geometry.brep"
-    assert not read_cad(ws / "geometry.brep").IsNull()
-    record, _surface, diag = FD.measure_staged(ws)
-    by_step = FD.measure_staged(_stage(fx.plate_with_hole(), tmp_path / "step"))
-    assert len(record["faces"]) == len(by_step[0]["faces"]) and diag == pytest.approx(by_step[2], rel=1e-6)
-    _plan(ws)
-    (ws / "geometry.step").unlink()           # the adapter meshes the B-rep, not the STEP
-    assert fea_adapter.mesh(ws) == 0
-    assert "geometry.brep" in FD.PAYLOAD
-
-
 def test_a_shape_the_measure_cannot_read_is_healed_and_measured_again(tmp_path, monkeypatch):
     from meshpipeline.cad import fea_measure
 
@@ -590,33 +341,6 @@ def test_a_shape_the_measure_cannot_read_is_healed_and_measured_again(tmp_path, 
     record, _surface, _diag = FD.measure_staged(ws)
     assert len(seen) == 2 and record["faces"]
     assert any("healed" in n for n in record["notes"])
-
-
-def test_a_plan_the_memory_limit_killed_steps_up_machines_then_is_told_as_memory(tmp_path, monkeypatch):
-    """RUN-3: a memory kill runs the SAME plan one machine up, up to the largest; LAD-fea-7: killed on the
-    largest too, it is told as memory and not retried (fea0054 and fea0221 spent an hour each on a
-    second pass killed the same way)."""
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.contracts.failure_cause import describe, retry_can_help
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.preflight import read_refusal
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "oom")
-    calls = []
-
-    def killed(w, timeout):
-        calls.append((MM.read(w) or {}).get("machine"))
-        assert (Path(w) / "fea_plan.json").exists()
-        return {"rc": -9, "signal": "SIGKILL", "log_tail": "[NATIVE SIGNAL] python was killed by SIGKILL"}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=killed))
-    ok, _marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-oom-steps", publish=None, run=_Run()))
-    ref = read_refusal(ws)
-    assert not ok and calls == [None] + [m.name for m in MM.MACHINES] and ref.facts["out_of_memory"]
-    steps = [e for e in dr.cited_for("t-oom-steps") if e["stage"] == "fea_machine" and e["decided"] == "step up"]
-    assert [e["value"] for e in steps] == [m.name for m in MM.MACHINES]
-    assert "memory" in ref.builder_text and not retry_can_help(ref.cause, ref.facts)
-    assert "memory" in " ".join(describe(ref.cause, ref.facts))
 
 
 def test_a_wall_thin_only_in_places_is_refined_only_there(tmp_path):
@@ -668,7 +392,7 @@ def test_the_mesh_job_memory_is_the_deploys_own():
     import re
 
     root = Path(__file__).resolve().parents[3]
-    for f in ("deploy/gcp/scripts/bootstrap-env.sh", "deploy/gcp/generated.prod.env"):
+    for f in ("deploy/gcp/scripts/bootstrap-env.sh",):
         m = re.search(r"^MESH_MEMORY=(?:\$\{MESH_MEMORY:-)?(\d+)Gi", (root / f).read_text(), re.M)
         assert m and float(m.group(1)) == FD.MESH_JOB_MEMORY_GIB, f
 
@@ -745,40 +469,6 @@ def test_a_flagged_part_is_meshed_and_its_note_names_the_spot(tmp_path):
     assert record["suspects"] and record["suspects"][0]["kind"] == "fold"
     plan = FD.choose_plan(record, surface, diag)
     assert any("paper-thin fold" in w and "mesh was built" in w for w in plan["words"])
-
-
-def test_a_mesh_that_fails_at_the_flagged_faces_needs_cad_repair_named(tmp_path, monkeypatch):
-    from meshpipeline.contracts.failure_cause import describe, retry_can_help
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.gmsh.fea_adapter import BAD_FACES
-    from meshpipeline.engines.preflight import read_refusal
-
-    ws = _stage(fx.wedge(0.2), tmp_path / "fails_there")
-    record, _s, _d = FD.measure_staged(ws)
-    faces = record["suspects"][0]["faces"]
-
-    def fill_fails(w, timeout):
-        return {"rc": 1, "log_tail": f"{BAD_FACES} {','.join(faces)}\nException: Invalid boundary mesh"}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=fill_fails))
-    ok, _m, _o = asyncio.run(FD.drive(ws, {}, job_id="t-mesh2", publish=None, run=_Run()))
-    ref = read_refusal(ws)
-    assert not ok and ref.gate == FD.CAD_DEFECT_GATE and set(ref.facts["cad_defect"]["faces"]) == set(faces)
-    what, nxt = describe(ref.cause, ref.facts)
-    assert "needs CAD repair" in what and faces[0] in what and faces[0] in nxt
-    assert not retry_can_help(ref.cause, ref.facts)
-
-
-def test_a_mesh_that_fails_elsewhere_is_the_ordinary_outcome(tmp_path, monkeypatch):
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.gmsh.fea_adapter import BAD_FACES
-    from meshpipeline.engines.preflight import read_refusal
-
-    ws = _stage(fx.wedge(0.2), tmp_path / "fails_elsewhere")
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(
-        run_cartesian_mesh=lambda w, timeout: {"rc": 1, "log_tail": f"{BAD_FACES} Face_99\nException: boom"}))
-    ok, _m, _o = asyncio.run(FD.drive(ws, {}, job_id="t-mesh2b", publish=None, run=_Run()))
-    assert not ok and read_refusal(ws).gate == FD.QUALITY_GATE
 
 
 def test_a_file_of_closed_shells_is_read_as_its_solid(tmp_path):

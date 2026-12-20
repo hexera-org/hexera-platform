@@ -1,12 +1,6 @@
-# Responsibility: Verify the layer policy's synthetic wall regions are folded back into the declared
-# wall after meshing, so the delivered boundary is exactly the one the user signed.
-#
-# Five corpus rotors were rejected at patch_contract with a good mesh: the thin-feature layer
-# policy split the wall into body / body_thin / body_razor so each class could carry its own
-# layer count, snappyHexMesh made every region its own patch, and the contract - exactly
-# `body` and `farfield` - refused the extras. The split is a meshing device; createPatch merges
-# the class patches back once the layers are on. Real CAD-named solids are the user's own
-# patches and are never merged.
+# Responsibility: Verify the external snappyHexMesh case merges no patches: a surface's named solids (even ones named
+# like the old layer policy's <wall>_thin class regions, which no caller makes any more) stay the user's own patches,
+# a re-plan leaves no stale createPatchDict behind, and the native run calls createPatch only when a dict exists.
 from __future__ import annotations
 
 from pathlib import Path
@@ -25,27 +19,12 @@ def _render(tmp_path: Path, regions):
     summary = R.render_snappy_case(
         ws, surface_name="body", feature_file="body.eMesh", analysis=_ANALYSIS,
         recommendation=_REC, domain_min=[-1.0, -2.0, -2.0], domain_max=[2.0, 2.0, 2.0],
-        strategy={"n_layers": 4}, surface_regions=regions,
-        layer_counts={"body": 4, "body_thin": 2, "body_razor": 0} if regions else None)
+        strategy={"n_layers": 4}, surface_regions=regions)
     return ws, summary
 
 
-def test_synthetic_class_regions_are_merged_back_into_the_declared_wall(tmp_path):
-    ws, summary = _render(tmp_path, ["body", "body_thin", "body_razor"])
-    cp = ws / "system" / "createPatchDict"
-    assert cp.exists(), "no createPatchDict - the class patches would reach the manifest"
-    text = cp.read_text()
-    assert "name body;" in text and "patchInfo { type wall; }" in text
-    assert "patches (body body_thin body_razor);" in text
-    assert "constructFrom patches;" in text
-    assert summary["merged_regions"] == ["body_thin", "body_razor"]
-    # the meshing dict still carries the split - the layers need it
-    snappy = (ws / "system" / "snappyHexMeshDict").read_text()
-    assert "body_thin { nSurfaceLayers 2; }" in snappy
-
-
 def test_real_cad_solids_are_never_merged(tmp_path):
-    ws, summary = _render(tmp_path, ["fluid", "wall"])
+    ws, summary = _render(tmp_path, ["body", "body_thin", "fluid"])
     assert not (ws / "system" / "createPatchDict").exists()
     assert "merged_regions" not in summary
 
@@ -56,9 +35,10 @@ def test_a_plain_wall_authors_no_merge(tmp_path):
     assert "merged_regions" not in summary
 
 
-def test_a_replan_without_a_split_leaves_no_stale_merge_behind(tmp_path):
-    ws, _ = _render(tmp_path, ["body", "body_thin"])
-    assert (ws / "system" / "createPatchDict").exists()
+def test_a_replan_leaves_no_stale_merge_behind(tmp_path):
+    ws = tmp_path / "case"
+    (ws / "system").mkdir(parents=True)
+    (ws / "system" / "createPatchDict").write_text("patches ();\n")
     _render(tmp_path, None)
     assert not (ws / "system" / "createPatchDict").exists()
 

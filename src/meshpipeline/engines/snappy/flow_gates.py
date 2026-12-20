@@ -145,7 +145,7 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
         return True, ""
     x = float(verdict.cells_across or 0.0)
     # THE LEVER THAT MOVES IT. The internal wall cell is bore / cells_across_diameter whatever the
-    # surface level (drivers.py: base = wall cell x 2^level). The old advice - "refine the wall
+    # surface level (the case writer: base = wall cell x 2^level). The old advice - "refine the wall
     # surface level" - sent job 02ed0d14's re-plan to raise the level expecting twice the cells
     # across, and only its 24 -> 28 across moved anything: 8.3 -> 9.8, a 27-minute attempt spent.
     factor = (PASSAGE_FLOOR_CELLS + 1) / x if x > 0 else 2.0

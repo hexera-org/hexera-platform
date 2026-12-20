@@ -25,7 +25,6 @@ BUILDER_MIN_P: float       = float(optional_env("BUILDER_MIN_P",       "0.05"))
 
 BUILDER_MAX_ROUNDS: int       = int(optional_env("BUILDER_MAX_ROUNDS",       "60"))
 BUILDER_RETRY_MAX_ROUNDS: int = int(optional_env("BUILDER_RETRY_MAX_ROUNDS", "45"))
-BUILDER_NULL_CHOICES_SLEEP: int = int(optional_env("BUILDER_NULL_CHOICES_SLEEP", "15"))
 # PER-ATTEMPT loop budget.
 BUILDER_LOOP_TIMEOUT: int     = int(optional_env("BUILDER_LOOP_TIMEOUT",     "3600"))
 # AGGREGATE budget: the wall-clock ceiling across EVERY Builder attempt + rebuild for ONE
@@ -40,7 +39,8 @@ if BUILDER_TOTAL_TIMEOUT_SECONDS <= 0:
     raise ConfigurationError(
         f"BUILDER_TOTAL_TIMEOUT_SECONDS must be a positive number of seconds, got {BUILDER_TOTAL_TIMEOUT_SECONDS}")
 # Submit discipline: after this many exit-0 mesh runs without submit_mesh, the builder loop
-# auto-submits (the reviewer judges quality downstream).
+# auto-submits (the checks judge it downstream; the visual reviewer only on a kept route - Opus's rules-plan run is said
+# as not reviewed).
 BUILDER_AUTO_SUBMIT_AFTER: int = int(optional_env("BUILDER_AUTO_SUBMIT_AFTER", "2"))
 
 # 1 => a hard ceiling of 3 total build attempts (1 initial + 1 mesh retry + 1 reviewer-

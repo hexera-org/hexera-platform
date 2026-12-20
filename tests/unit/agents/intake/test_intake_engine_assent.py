@@ -1,5 +1,6 @@
 # Responsibility: Verify a plain yes to the application's engine question confirms the PROPOSED engine, and only that one.
-# Boundaries: the assent grammar and the confirm rule; what a proposal is comes from test_intake_selection_lifecycle.
+# Boundaries: the assent grammar and the confirm rule (they read any engine's name: a kept-route user may type any of
+#   them); what a proposal is comes from test_intake_selection_lifecycle. The node end to end runs on the kept 2D route.
 from __future__ import annotations
 
 import asyncio
@@ -292,8 +293,9 @@ def test_confirm_by_assent_never_touches_a_selection_that_is_not_proposed():
 
 _PATCHES = [{"name": "inlet", "type": "inlet", "diameter_mm": 40},
             {"name": "outlet", "type": "outlet", "diameter_mm": 60},
-            {"name": "wall", "type": "wall"}]
-_DECL = {"purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}]
+#: (the kept 2D flow route: every 3D flow is Opus's from the upload, so the intake turn never runs on one)
+_DECL = {"purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "2D",
          "patches": _PATCHES, "engine_params": {"element_order": "2"}}
 
 
@@ -329,7 +331,7 @@ def _run(state, responses):
 
 def _state(msg, gate):
     return {"job_id": "j", "session_id": "s", "user_id": "u",
-            "messages": [{"role": "assistant", "content": es.render_selection_statement("gmsh")},
+            "messages": [{"role": "assistant", "content": "I'd mesh this with a tetrahedral or shell mesh. OK, or do you use a different mesher?"},
                          {"role": "user", "content": msg}],
             "intake_gate": gate}
 

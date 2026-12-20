@@ -52,23 +52,3 @@ class TestTheDeclarationSurvivesAsAWorkspaceFact:
         assert port_declaration(tmp_path) == []
 
 
-class TestTheSharedSeamBindsForCfmesh:
-    def test_bind_intake_rekeys_exactly_like_the_snappy_path(self):
-        from meshpipeline.engines.port_binding import bind_intake
-        from meshpipeline.engines.snappy.drivers import _bind_declared_ports
-        via_shared = bind_intake(WYE_T, WYE_PATCHES)
-        via_snappy = _bind_declared_ports(WYE_T, WYE_PATCHES)
-        assert via_shared[0]["stls"].keys() == via_snappy[0]["stls"].keys()
-        assert via_shared[1] == via_snappy[1] == "pipe_wall"
-
-    def test_cfmesh_helper_is_the_shared_seam(self):
-        from meshpipeline.engines.cfmesh.cfmesh_runner import _bind_intake_shared
-        t, wall_key, note = _bind_intake_shared(WYE_T, WYE_PATCHES)
-        assert wall_key == "pipe_wall"
-        assert set(t["stls"]) == {"pipe_wall", "inlet_1", "inlet_2", "outlet"}
-        assert "bound to your declared ports" in note
-
-    def test_no_declaration_is_engine_canonical(self):
-        from meshpipeline.engines.cfmesh.cfmesh_runner import _bind_intake_shared
-        t, wall_key, note = _bind_intake_shared(WYE_T, [])
-        assert t is WYE_T and wall_key == "wall" and note == ""

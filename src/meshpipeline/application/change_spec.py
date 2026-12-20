@@ -1,6 +1,6 @@
 # Responsibility: VER-any2..4 - the words of a change sent back on a delivered mesh read into the session's model spec at the change run's start (the same reader the intake uses), folded as edits, and each thing they asked told with the result: applied with its number, the next best and why, or not possible yet and the way on.
 # Boundaries: reads this run's notes (contracts/user_notes: the ones with this change's `change_of`), the session's spec record (application/model_spec) and the measured facts; writes the record's edits and its per-job reading, and in the workspace the change's rows (FILE) and its result lines (contracts/user_notes.record_remark). It meshes nothing and never fails a run: a reading that cannot be made leaves the run as it was and says so.
-# Collaborates with: agents/intake/model_spec_reader + brief_reader (the reader), application/pipeline_run (at_run_start), engines/fea_driver (tell, whole_why), engines/cfd_requirements (tell_flow, absorb), engines/fea_local_rework / engines/shell_mark (no local change when the spec changes), application/mark_results (the rows).
+# Collaborates with: agents/intake/model_spec_reader + brief_reader (the reader), application/pipeline_run (at_run_start, never on Opus's runs: opus_reads), engines/fea_driver (tell, whole_why), engines/cfd_requirements (tell_flow, absorb), engines/shell_mark (no local change when the spec changes), application/mark_results (the rows).
 """ANYTHING SAID ON A DELIVERED MESH IS READ INTO THE MODEL (docs/RULES.md VER-any2..VER-any4).
 
 VER-any2  At the start of a change run the words of THIS change (each note with this run's `change_of`: its text, the
@@ -317,8 +317,18 @@ def folded(record: Mapping, reading: Mapping, *, job_id: str, extra: Sequence[Ma
     return out
 
 
+def opus_reads(state: Mapping | None) -> bool:
+    """WHETHER OPUS READS THIS RUN'S CHANGE ITSELF: the run is Opus's (pipeline/opus_run.owns - every CFD run, whichever
+    mesher, and every FEA solid; the one ownership check for runs, decision 3). Then nothing here reads the change's
+    words first - no separate MarkIntent model and no mark_asks word rules (at_run_start is not called): Opus's turn
+    reads every note's words and picks (engines/fea_engineer.turn_input, engines/cfd_engineer). The kept routes (a
+    shell, shell + solid, 2D, ECXML thermal) keep their own reading. Never raises: unknown is not Opus's run."""
+    from meshpipeline.pipeline import opus_run
+    return opus_run.owns(state)
+
+
 def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = "", route: str = "",
-                 use_model: bool | None = None, ask_fn=None, mark_route: str = "", engine: str = "",
+                 ask_fn=None, mark_route: str = "", engine: str = "",
                  mark_ask_fn=None) -> dict:
     """VER-any2, AT A CHANGE RUN'S START: this change's words read into the session's spec (once per job: a retry
     takes the reading kept) and the edits kept on the record; returns the reading for the run's state ({} for a run
@@ -336,14 +346,10 @@ def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = ""
         if isinstance(kept, Mapping):
             return dict(kept)
         facts = SPEC._facts(session_id)
-        if use_model is None:
-            from meshpipeline.engines.fea_ai import FEA_AI
-            use_model = bool(FEA_AI)
-        reading = read_sync(notes, facts, session_id=session_id, owner_id=owner_id, use_model=use_model,
-                            ask_fn=ask_fn) if items else {}
+        # (the model reads the change's words: no rules reading is switched in by a flag - FEA_AI went on 20 Dec)
+        reading = read_sync(notes, facts, session_id=session_id, owner_id=owner_id, ask_fn=ask_fn) if items else {}
         marks = MI.read_sync(notes, route=mark_route or ("flow" if route == SPEC.ROUTE_FLOW else "solid"),
-                             engine=engine, session_id=session_id, owner_id=owner_id, use_model=use_model,
-                             ask_fn=mark_ask_fn) if MI.items_of(notes) else {}
+                             engine=engine, session_id=session_id, owner_id=owner_id, ask_fn=mark_ask_fn) if MI.items_of(notes) else {}
         if marks:
             reading = {**(reading or {"of_job": job, "words": [w["text"] for w in items], "rows": [], "edits": [],
                                       "failed": ""}), "marks": marks}
@@ -713,5 +719,6 @@ def told_rows(ws: Path | str | None) -> list[dict]:
 
 __all__ = ["EDIT_TAG", "FILE", "FLOW_WAY", "FLOW_WHY", "MAX_READS", "NOTES_OWN_OPTIONS", "READS_KEY", "RULE_READ",
            "RULE_TOLD", "RULE_WHOLE", "STATE_KEY", "UNREAD_WORDS", "WHOLE_CLAUSE", "WHOLE_WORDS", "absorb", "applies",
-           "asks_more_than_sizes", "at_run_start", "change_job", "folded", "kept_path", "lines", "of_state", "pinned",
+           "asks_more_than_sizes", "at_run_start", "change_job", "folded", "kept_path", "lines", "of_state", "opus_reads",
+           "pinned",
            "read", "read_sync", "rows_of", "state_marks", "tell", "told_rows", "whole_why", "words_of"]

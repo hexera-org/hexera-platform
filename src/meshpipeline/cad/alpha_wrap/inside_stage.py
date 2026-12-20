@@ -41,7 +41,6 @@ RULE_LEFT_OUT = "INT-tmp19"
 #: and its wall gate runs to its end while it makes progress and is stopped only on a stall or a crawl - never cut to a
 #: staging deadline or a share of the job's time (a wrap started late was once given a minute and timed out)
 RULE_CLOCK = "INT-tmp21"
-RULE_LATE_WRAP = "INT-tmp33"
 
 
 def _report_path(ws: Path) -> Path:
@@ -58,7 +57,7 @@ def read_report(workspace) -> dict | None:
 
 
 #: INS-54: the inside wrap's refusals that are facts about the PART - no way from the inlet to an outlet, separate
-#: spaces - hold for every engine: the run ends on them (pipeline/graph.route_after_executor, cfd_wrap.why_not)
+#: spaces - hold for every engine: the run ends on them (pipeline/graph.route_after_executor)
 PART_CLOSED_CODES: tuple[str, ...] = ()       # held: today's rules (INS-39/40) stand until the founder rules
 PART_CLOSED_RULE = "INS-54"
 

@@ -130,8 +130,8 @@ def test_a_solid_part_is_measured_outside_the_regions_asked_finer_and_faces_on_t
 def test_a_size_the_mesher_itself_misses_says_why_either_way():
     """Split hexahedra (and frontal on thick parts) land only near the size: a row that misses says that, coarser or
     finer, beside any other reason; one that lands says nothing more. Within 10% coarser the command is still done."""
-    from meshpipeline.engineer.size_rows import words
     from meshpipeline.engineer.routes.gmsh_fea import SPLIT_WHY
+    from meshpipeline.engineer.size_rows import words
     w, done = words("every part", 1.855, 2.0, why_off=SPLIT_WHY)
     assert w == f"every part measured 1.85 mm, 7% finer than the 2 mm asked (median element size; {SPLIT_WHY})"
     assert done

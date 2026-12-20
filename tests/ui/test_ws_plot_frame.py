@@ -54,7 +54,6 @@ def test_the_view_push_opens_the_plot_with_the_apis_points(live, base_url):
     wins = live.evaluate("window.__reg.windows().filter(w => ['plot', 'pipeline'].includes(w.id))"
                          ".map(w => [w.id, w.label, /^<svg/.test(w.icon || '')])")
     assert sorted(wins) == [["pipeline", "Pipeline", True], ["plot", "Plot", True]], wins
-    assert "plot" in live.evaluate("window.__reg.cardKinds()")
 
     live.evaluate(f"window.__reg.emitPush({{status: 'view', show: {{window: 'plot', plot: {json.dumps(SPEC)}}}}})")
     live.wait_for(f"{PANE} && !{PANE}.hidden && {FIRST} && {FIRST}.querySelectorAll('.pl-pt').length > 0", timeout=20,

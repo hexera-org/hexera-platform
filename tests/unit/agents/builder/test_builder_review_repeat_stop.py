@@ -97,9 +97,12 @@ def test_an_ordinary_build_carries_no_stop(tmp_path, monkeypatch, published):
 
 
 def test_only_a_declared_stop_marker_reaches_the_graph():
-    assert invoke._DRIVER_STOPS == frozenset({STOP_REVIEWED_CASE_REPEATS})
+    # a review's repeated case, and the AI mesh engineer's question to the user (it built nothing on purpose)
+    assert invoke._DRIVER_STOPS == frozenset({STOP_REVIEWED_CASE_REPEATS, invoke.STOP_ASKED_USER})
     assert invoke.TurnOutcome(driver_stop=STOP_REVIEWED_CASE_REPEATS).repeats_reviewed_case
+    assert not invoke.TurnOutcome(driver_stop=STOP_REVIEWED_CASE_REPEATS).asked_user
     assert not invoke.TurnOutcome(driver_stop="").repeats_reviewed_case
+    assert not invoke.TurnOutcome(driver_stop="").asked_user
 
 
 def test_the_route_ends_on_a_stop_before_anything_else():

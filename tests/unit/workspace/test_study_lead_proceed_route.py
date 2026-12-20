@@ -13,21 +13,18 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat, chat_card
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import version_service as VS
+from meshpipeline.contracts import start_gate
+from meshpipeline.engineer.ws_tools import study_lead as T
 
-START_GATE = True        # (the real gate: tests/unit/conftest)
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat, chat_card  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import version_service as VS  # noqa: E402
-from meshpipeline.contracts import start_gate  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
-
-from .test_study_lead_fakes import Lead, says  # noqa: E402
+from .test_study_lead_fakes import Lead, says
 
 SID = uuid.UUID("cccc0000-1111-4222-8333-444455556666")
 #: the run a dispatch starts (the approval authority, faked)
@@ -37,19 +34,30 @@ JOB = uuid.UUID("dddd0000-1111-4222-8333-444455556666")
 def _plan() -> dict:
     # (offered for the user's next message - the 3rd: the plan card's Proceed answers exactly that one)
     now = time.time()
-    return {"id": "a1", "status": ap.AWAITING, "payload": {"mesh_engine": "gmsh"}, "summary": ap.PROCEED_ASK,
+    return {"id": "a1", "status": ap.AWAITING, "payload": {"mesh_engine": "gmsh", "request_txt": ap.ENGINEER_REQUEST}, "summary": ap.PROCEED_ASK,
             "expires_at": now + 600, "created_at": now, "expected_confirmation_msg_count": 3}
 
 
+#: THE PART'S UPLOAD (sessions are created only by an upload): a STEP the generic part check reads
+STEP = SimpleNamespace(id=uuid.UUID("eeee0000-1111-4222-8333-444455556666"), owner_id="alice",
+                       object_key="uploads/bracket.step", sha256="0" * 64, size_bytes=1000,
+                       original_filename="bracket.step", suffix_hint=".step")
+#: ...read at its unit (a STEP file carries one: the interpretation is bound at the upload)
+STEP_UNIT = uuid.UUID("ffff0000-1111-4222-8333-444455556666")
+
+
 def _row(live_plan: bool = True) -> SimpleNamespace:
+    """A REAL FEA SOLID (lead decision 10, 20 Dec): structural, a STEP upload, the stage's settled choice a solid (the
+    `route` fixture settles it) - so the real ownership check (engineer_chat.owns / applies) says Opus's, with nothing
+    patched over it: Opus's from the upload on, and at the plan step once the plan is up (`live_plan`)."""
     return SimpleNamespace(
         id=SID, owner_id="alice", job_id=None, request_txt="the engineer's plan" if live_plan else "",
         messages=[{"role": "user", "content": "Mesh this for FEA."},
                   {"role": "assistant", "content": ap.PROCEED_ASK},
                   {"role": "user", "content": "Find the best base size under 30,000 cells."}],
-        intake_gate={"approval": _plan()} if live_plan else {}, purpose="", geometry_source_id=None,
-        geometry_interpretation_id=None, geometry_source=None, review_brief_txt="", intake_patches=[],
-        dimensionality="", input_kind="", mesh_engine="", domain="", engine_params={},
+        intake_gate={"approval": _plan()} if live_plan else {}, purpose="structural", geometry_source_id=STEP.id,
+        geometry_interpretation_id=STEP_UNIT, geometry_source=STEP, review_brief_txt="", intake_patches=[],
+        dimensionality="3D", input_kind="", mesh_engine="", domain="", engine_params={},
         requested_mesh_fidelity=None, llm_metadata=[])
 
 
@@ -133,7 +141,8 @@ def route(fake_ledger, fake_session, monkeypatch):
     monkeypatch.setattr(ap, "confirm_pending_approval", _confirm)
     monkeypatch.setattr(chat, "build_brief", lambda *a, **k: {"card": "the engineer's plan"})
     monkeypatch.setattr(PM, "view", lambda *a, **k: {})
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")   # (the stage settled a solid)
     monkeypatch.setattr(EC, "ask", _ask)
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "card_state", lambda sid: EC.UP)       # (Opus's plan has been shown)

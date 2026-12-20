@@ -1161,7 +1161,6 @@ async def decide(ws: Path, record: Mapping, surface, state: Mapping, *, consumer
 
 
 #: VER-9 for typed words: "finer there" written on a delivered mesh is against what that mesh had there
-CHANGE_RULE = "NOTE-54"
 
 
 def with_change_of(got: dict, state: Mapping | None) -> dict:

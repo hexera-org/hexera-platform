@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -32,7 +31,6 @@ def main(argv: list[str]) -> int:
     p.add_argument("--keep", action="store_true")
     p.add_argument("--json", type=Path)
     a = p.parse_args(argv)
-    os.environ.setdefault("FEA_AI", "off")
     r = PMC.run(a.src, to_metres=a.to_metres, timeout_s=a.timeout, keep=a.keep)
     text = json.dumps(r, indent=1, default=str)
     if a.json:

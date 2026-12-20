@@ -89,9 +89,9 @@ def test_a_place_the_rules_already_make_finer_than_half_the_mesh_round_it_keeps_
             "your 3 mm, so it keeps that size. Give a size if you want it finer still.")
     assert [(r["changed"], r["there_mm"], r["target_mm"], r["words"]) for r in finer] == [(False, 1.047, 1.5, line)]
     assert line in plan["words"]
-    # the plan step's chat reads the same outcome off requirements_cost
-    got = PO.requirements_cost(record, surface, diag, before=rules, asked=_global(3.0), part_sizes=_fillets(record))
-    assert got["finer"] == finer and got["after"]["elements"] == est
+    # the plan step's chat reads the same outcome off requirements_plan
+    _rec, got, got_finer = PO.requirements_plan(record, surface, diag, asked=_global(3.0), part_sizes=_fillets(record))
+    assert got_finer == finer and got["estimate"]["elements"] == est
 
 
 def test_a_place_the_rules_left_coarse_is_made_half_the_mesh_round_it(bracket):

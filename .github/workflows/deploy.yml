@@ -1519,8 +1519,7 @@ jobs:
       # exported for the whole job, and picked up out of the ambient environment by
       # bootstrap-env.sh's generated-env heredoc on stage 1. That heredoc is why this route is
       # the only one that works - it rewrites the deployment env before stage 2 reads it, so a
-      # value committed to deploy/gcp/generated.prod.env (which records this same access id) is
-      # erased before create-object-storage.sh could ever see it. NO SECRET VALUE: the access id
+      # value committed to a file is erased before create-object-storage.sh could ever see it. NO SECRET VALUE: the access id
       # is the public half, and MINIO_SECRET_KEY_SECRET is a Secret Manager container name.
       MINIO_ACCESS_KEY: ${{ needs.target.outputs.minio_access_key }}
       MINIO_BUCKET: ${{ needs.target.outputs.minio_bucket }}
@@ -1848,9 +1847,6 @@ jobs:
           # set on dev-api, so a caller past Cloud Run still needs the key and an HMAC-signed
           # X-User-Sig. Set per environment, so prod chooses for itself rather than inheriting.
           API_ALLOW_UNAUTHENTICATED: ${{ vars.API_ALLOW_UNAUTHENTICATED }}
-          # The geometry check (labelled picture to confirm before the intake asks). Per
-          # environment; an unset variable leaves it off.
-          GEOMETRY_CHECK_ENABLED: ${{ vars.GEOMETRY_CHECK_ENABLED }}
           CONSOLE_ENV_PRUNE: ${{ inputs.console_env_prune && '1' || '' }}
           NEXT_PUBLIC_FIREBASE_API_KEY: ${{ vars.NEXT_PUBLIC_FIREBASE_API_KEY }}
           NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: ${{ vars.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN }}

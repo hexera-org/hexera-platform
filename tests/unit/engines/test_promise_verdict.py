@@ -66,7 +66,7 @@ def test_tonights_run_replayed_is_not_a_pass():
     # the place ask the whole part took: met differently, said so - never "applied as a setting", never met
     assert local["met"] is None and local["differently"] is True and FR.WHOLE_PART_WORDS in local["delivered"]
     assert MR.asks_tally(rep) == {"total": 2, "missed": 1}
-    assert FR.summary(rep).startswith("Of the 2 things you asked for: 0 met, 1 met differently, 1 not met")
+    assert MR.summary(rep, kind="solid").startswith("Of the 2 things you asked for: 0 met, 1 met differently, 1 not met")
 
 
 def test_tonights_tally_reads_as_asks_not_met_in_the_record_the_console_reads():
@@ -75,7 +75,7 @@ def test_tonights_tally_reads_as_asks_not_met_in_the_record_the_console_reads():
     record = {"status": "succeeded", "requirement_caveats": [
         {"kind": MEASURED_VERDICT, "outcome": "pass", "rule": "VER-3", "missed": [], "asks": MR.asks_tally(rep)}]}
     assert review_outcome_of(record) == "asks_not_met"
-    asks = asks_of(record)                          # what GET .../review_asks hands ui/js/viewer/result_panel.js
+    asks = asks_of(record)                          # what GET .../review_asks hands apps/console/public/static/js/viewer/result_panel.js
     assert asks == {"missed": 1, "total": 2}
     assert MR.asks_missed_words(asks["missed"], asks["total"]) == "1 of the 2 things you asked for was not met"
 

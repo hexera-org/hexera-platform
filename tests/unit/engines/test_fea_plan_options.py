@@ -82,11 +82,6 @@ def test_the_stage_shows_both_meshes_with_the_recommended_one_picked(monkeypatch
     assert view["why"].endswith("A retry can take longer.")
     # RUN-10: the quicker mesh (3 million) runs on the faster machine
     assert "a faster machine (16 cores)" in quick["words"] and "1 zone made coarser" in quick["words"]
-    # the answer is checked against what was offered: the pick, else the recommended one
-    assert F.plan_answer("full", _facts(out)) == "full"
-    assert F.plan_answer("", _facts(out)) == "quicker"
-    assert F.plan_answer("bogus", _facts(out)) == "quicker"
-    assert F.plan_words("full", _facts(out)).startswith("Mesh: full accuracy (about 25.0 million elements")
 
 
 def test_no_choice_offered_means_no_answer(monkeypatch):
@@ -98,19 +93,14 @@ def test_no_choice_offered_means_no_answer(monkeypatch):
     std = F.plan_view(_facts(_options(monkeypatch, _plan(100_000))))
     assert std["words"].startswith("About ") and "machine" not in std["words"] and std["words"].endswith(".")
     assert std["why"] == "" and "retry" not in std["words"].lower()
-    assert F.plan_answer("quicker", _facts(out)) == ""
     assert F.plan_view({}) is None
     assert F.plan_view({F.PLAN_FACT_KEY: {"sizing": True, "token": "t"}})["state"] == "sizing"
-    assert F.plan_answer("quicker", {F.PLAN_FACT_KEY: {"sizing": True}}) == ""
     not_sized = F.plan_view({F.PLAN_FACT_KEY: {"sized": False, "why": "There was no time left"}})
-    assert not_sized["state"] == "not_sized" and "takes the recommended mesh" in not_sized["words"]
+    assert not_sized["state"] == "not_sized" and "the run sizes the mesh itself" in not_sized["words"]
     assert "without waiting for you" in not_sized["words"]
 
 
-def test_the_run_caps_the_plan_only_when_the_quicker_mesh_was_picked():
-    assert FD.plan_cap_of({"fea_plan_choice": "quicker"}) == PO.standard_elements()
-    assert FD.plan_cap_of({"fea_plan_choice": "full"}) is None
-    assert FD.plan_cap_of({}) is None and FD.plan_cap_of(None) is None
+def test_a_plan_at_its_aim_is_chosen_for_the_standard_job():
     # THE CAP KEEPS A PLAN ON THE STANDARD JOB: a plan at its aim (PLAN-fea-8) is chosen for Cloud Run, mesher and
     # solver files together (contracts/mesh_machine.choose), and one a little over it is not
     from meshpipeline.contracts import mesh_machine as MM
@@ -141,69 +131,38 @@ def _choose_stub(monkeypatch, full: dict, quick: dict, calls: list):
     monkeypatch.setattr(FD, "_restate", lambda record, plan: plan)
 
 
-@pytest.mark.parametrize("quick_short,expected", [(("corner", "round"), "quicker"), (("corner", "fillet"), "full")])
-def test_with_nothing_picked_the_run_takes_the_recommended_mesh_and_says_so(monkeypatch, quick_short, expected):
-    """THE RUN NEVER WAITS (Areen, 28 Oct): no pick (the stage had not sized it, or no answer came) is the
-    recommended mesh, decided by the run from its own plans by the stage's rule, and said."""
+def test_the_card_cost_plans_the_full_mesh_and_never_the_recommended_quicker_one(monkeypatch):
+    """Clean-out, 20 Dec 2026: no run applies the stage's size choice, so the plan card's cost (run_plan) plans the
+    full-accuracy mesh - never the quicker one the stage recommends, and nothing "taken" is said."""
     calls: list = []
-    full, quick = _plan(25_000_000), _plan(3_000_000, quick_short)
-    _choose_stub(monkeypatch, full, quick, calls)
-    plan, said = FD.size_choice({}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=None, kept=None, key="k")
-    assert plan["estimate"]["elements"] == (3_000_000 if expected == "quicker" else 25_000_000)
-    assert said["value"] == expected and said["inputs"]["picked"] is False and said["rule"] == "PLAN-fea-22"
-    assert said["words"].startswith("No size was picked before the run started, so the run took the recommended mesh")
-    assert calls == [None, PO.standard_elements()]
-
-
-def test_nothing_to_choose_is_the_full_plan_and_nothing_said(monkeypatch):
-    calls: list = []
-    _choose_stub(monkeypatch, _plan(1_000_000), _plan(900_000), calls)
-    plan, said = FD.size_choice({}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=None, kept=None, key="k")
-    assert plan["estimate"]["elements"] == 1_000_000 and said == {} and calls == [None]
-
-
-@pytest.mark.parametrize("pick", ["full", "quicker"])
-def test_the_pick_is_planned_and_said(monkeypatch, pick):
-    calls: list = []
-    _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner",)), calls)
-    plan, said = FD.size_choice({"fea_plan_choice": pick}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0,
-                                ai=None, kept=None, key="k")
-    assert said["value"] == pick and said["inputs"]["picked"] is True
-    assert calls == ([PO.standard_elements()] if pick == "quicker" else [None])
+    _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner", "round")), calls)
+    plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=None, key="k")
+    assert plan["estimate"]["elements"] == 25_000_000 and calls == [None]
 
 
 def test_the_stages_plans_are_reused_only_for_the_same_solid_and_code(monkeypatch):
-    """PLANNED ONCE: the run reuses the plans the stage kept when they were made for this staged solid and code (and
-    the AI changed nothing); otherwise it plans itself."""
+    """PLANNED ONCE: the card's cost reuses the full plan the stage kept when it was made for this staged solid and
+    code (and the AI changed nothing); otherwise it plans itself."""
     calls: list = []
     _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("round",)), calls)
     # (the kept full plan is under RUN-18's size built without asking: one past it is planned again, test_fea_ask_above)
     kept = {"key": "same", "full": _plan(19_000_000), "quicker": _plan(2_900_000, ("round",))}
-    plan, said = FD.size_choice({}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=None, kept=kept, key="same")
-    assert calls == [] and plan["estimate"]["elements"] == 2_900_000 and said["inputs"]["reused_stage_plan"] is True
-    plan, said = FD.size_choice({}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=None, kept=kept,
-                                key="other")
-    assert calls == [None, PO.standard_elements()] and said["inputs"]["reused_stage_plan"] is False
-    # an AI decision that changes a size: the stage planned without it, so the run plans itself
+    plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=kept, key="same")
+    assert calls == [] and plan["estimate"]["elements"] == 19_000_000
+    FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=kept, key="other")
+    assert calls == [None]
+    # an AI decision that changes a size: the stage planned without it, so it is planned again
     calls.clear()
     monkeypatch.setattr(FD, "_ai_changes_nothing", lambda record, ai, diag_m: (False, []))
     used_ai = {"status": "used", "decision": {"zones": {"H1": {"priority": "refine"}}}}
-    FD.size_choice({"fea_plan_choice": "full"}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0, ai=used_ai,
-                   kept=kept, key="same")
-    assert calls == [None]
-    # a lever (a later pass) never reuses them
-    calls.clear()
-    monkeypatch.setattr(FD, "_ai_changes_nothing", lambda record, ai, diag_m: (True, []))
-    FD.size_choice({"fea_plan_choice": "full"}, {"faces": {}}, None, 0.1, levers=[{"lever": "x"}], ceiling_s=1.0,
-                   ai=None, kept=kept, key="same")
+    FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=used_ai, kept=kept, key="same")
     assert calls == [None]
 
 
-@pytest.mark.parametrize("pick", ["", "full", "quicker"])
 @pytest.mark.parametrize("asked", ["count", "sizes"])
-def test_a_count_or_sizes_the_user_named_set_the_mesh_over_the_size_choice(monkeypatch, pick, asked):
-    """PLAN-fea-27/29 over PLAN-fea-22: the stage's two sizes were made without the user's own count or sizes, so
-    neither is offered or reused - the plan is the user's (no cap), and a pick made on the stage is said set aside."""
+def test_a_count_or_sizes_the_user_named_set_the_mesh(monkeypatch, asked):
+    """PLAN-fea-27/29: the stage's plans were made without the user's own count or sizes, so none is reused - the
+    plan is the user's (no cap)."""
     seen: list = []
 
     def choose(record, surface, diag_m, *, ai=None, cap=None, target=None, sizes=None, correction=None, **_kw):
@@ -213,24 +172,18 @@ def test_a_count_or_sizes_the_user_named_set_the_mesh_over_the_size_choice(monke
     kept = {"key": "same", "full": _plan(19_000_000), "quicker": _plan(2_900_000, ("round",))}
     target = {"elements": 7_000_000, "mode": "about", "source": "ai"} if asked == "count" else None
     sizes = {"Part_1": 0.002} if asked == "sizes" else None
-    plan, said = FD.size_choice({"fea_plan_choice": pick} if pick else {}, {"faces": {}}, None, 0.1, levers=[],
-                                ceiling_s=1.0, ai=None, kept=kept, key="same", target=target, sizes=sizes,
-                                correction=1.1)
+    plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=kept, key="same", target=target,
+                       sizes=sizes, correction=1.1)
     assert plan["estimate"]["elements"] == 7_000_000
     assert seen == [{"cap": None, "target": target, "sizes": sizes, "correction": 1.1}]
-    if pick:
-        assert said["rule"] == "PLAN-fea-22" and said["inputs"]["set_aside"] == pick
-        assert said["words"].endswith("so the size picked on the stage is not used.")
-    else:
-        assert said == {}
 
 
-def test_a_count_the_notes_held_but_nobody_read_leaves_the_size_choice_in_force(monkeypatch):
+def test_a_count_the_notes_held_but_nobody_read_plans_the_full_mesh(monkeypatch):
     calls: list = []
     _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner",)), calls)
-    plan, said = FD.size_choice({"fea_plan_choice": "quicker"}, {"faces": {}}, None, 0.1, levers=[], ceiling_s=1.0,
-                                ai=None, kept=None, key="k", target={"unread": True})
-    assert said["value"] == "quicker" and calls == [PO.standard_elements()]
+    plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=None, key="k",
+                       target={"unread": True})
+    assert plan["estimate"]["elements"] == 25_000_000 and calls == [None]
 
 
 def test_an_ai_decision_that_changes_nothing_keeps_the_stages_plans():
@@ -252,15 +205,6 @@ def test_the_plans_key_is_the_staged_solid_the_answers_and_the_code(tmp_path):
     assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "k", "full") == {"x": 1}
     assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "j", "full") is None
     assert PO.kept_plan(None, "k", "full") is None
-
-
-def test_the_measured_memory_is_recorded_against_the_model():
-    got = FD.memory_measured({"quality": {"peak_rss_mb": 20 * 1024, "cells": 5_000_000}},
-                             {"estimate": {"elements": 5_400_000}})
-    assert got["peak_gib"] == 20.0 and got["elements"] == 5_000_000
-    assert got["bytes_per_element"] == round((20 * 1024 - FD.MEMORY_BASE_MB) * 1024 * 1024 / 5_000_000)
-    assert got["model_bytes_per_element"] == FD.BYTES_PER_ELEMENT and got["planned_elements"] == 5_400_000
-    assert FD.memory_measured({"quality": {}}, {}) is None
 
 
 def test_the_sizing_has_its_own_time_beyond_the_naming(monkeypatch):

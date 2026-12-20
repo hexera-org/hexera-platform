@@ -89,7 +89,6 @@ def test_a_whole_mesh_size_replaced_on_every_part_is_not_met_and_said_before_mes
     sizes = {"Part_1": {"min_m": 0.001, "max_m": 0.001, "quote": "1 mm on the bracket"}}
     (r,), _ = PK.check_solid(promises, sizes, req={}, part_ids=["Part_1"])
     assert r["outcome"] == PK.NOT_MET and "given 1 mm instead" in r["said"] and "1 mm on the bracket" in r["said"]
-    assert PK.lines([r]) == [r["said"]]
 
 
 def test_a_shell_asked_for_one_part_on_a_solid_run_is_said_and_counted_not_met():
@@ -100,8 +99,6 @@ def test_a_shell_asked_for_one_part_on_a_solid_run_is_said_and_counted_not_met()
     got = PK.build(spec=spec, notes=[{"text": "make this part a shell", "faces": FACES[:1]}])
     (r,), _ = PK.check_solid(got["promises"], {}, req={}, part_ids=["Part_1"])
     assert r["outcome"] == PK.NOT_MET and "every part as a solid" in r["said"]
-    rows = PK.settle([], {"results": [r]})
-    assert MR.asks_tally({"rows": rows}) == {"total": 1, "missed": 1}
 
 
 def test_an_element_order_the_solid_does_not_build_is_met_differently_with_why():
@@ -126,15 +123,6 @@ def test_a_count_through_the_wall_and_a_growth_rate_are_held_by_the_planners_con
     lost = {**req, "controls": {}}
     results, _ = PK.check_solid(PK.build(req=req)["promises"], {}, req=lost, part_ids=["Part_1"])
     assert results[1]["outcome"] == PK.NOT_MET
-
-
-def test_a_report_row_the_check_found_not_met_reads_not_met_whatever_the_mesh_said():
-    rows = [{"id": "r1", "field": "local", "asked": "elements of 0.5 mm at the faces", "met": None, "applied": True,
-             "delivered": "sizes in a named place are set part by part"}]
-    kept = {"results": [{"id": "P1", "kind": "size", "outcome": PK.NOT_MET, "row": "r1", "quote": SAID,
-                         "said": "You asked 0.5 mm on the 5 faces you picked: not done - ..."}]}
-    (row,) = PK.settle(rows, kept)
-    assert row["met"] is False and MR.bucket(row) == MR.NOT_MET and row["promise"] == "P1"
 
 
 def test_the_chats_short_way_says_only_what_the_run_will_do():
@@ -170,18 +158,6 @@ def test_a_spec_face_whose_signature_does_not_match_the_part_as_meshed_is_never_
     assert r["outcome"] == PK.MET and "Spec_Face_1" in mended
 
 
-def test_a_rules_zone_brought_finer_by_the_size_asked_holds_it_only_a_few_elements_deep(tmp_path):
-    from meshpipeline.engines import fea_plan as P
-    wall = {"id": "Z1", "kind": "wall", "faces": ["Face_31"], "size_m": 0.0005, "reach_m": 0.018,
-            "user": "Pick_1", "rule_size_m": 0.004}
-    own = {"id": "Z2", "kind": "wall", "faces": ["Face_7"], "size_m": 0.0005, "reach_m": 0.004,
-           "user": "Part_1", "rule_size_m": 0.0005}
-    plan = PK.held_reach(tmp_path, {"zones": [wall, own]})
-    assert plan["zones"][0]["reach_m"] == P.AREA_REACH * 0.0005           # the pick's size, a few elements deep
-    assert plan["zones"][1]["reach_m"] == 0.004                         # its own rule set its size: its reach kept
-    assert PK.read(tmp_path)["reach_capped"][0]["zone"] == "Z1"
-
-
 def test_the_whole_mesh_size_is_judged_away_from_the_users_own_finer_places(monkeypatch):
     import numpy as np
     sizes = np.array([0.0005] * 6 + [0.004] * 4)
@@ -210,33 +186,6 @@ def test_an_opened_parts_faces_are_named_for_the_cad_faces_they_came_from(tmp_pa
     assert MM.by_origin(rows, MM.skin_origin(tmp_path / "none")) is rows
 
 
-def test_the_solid_drives_guard_mends_tonights_sizes_and_keeps_the_check_for_the_report(tmp_path, monkeypatch):
-    import asyncio
-
-    from meshpipeline.engines import fea_plan as P
-    monkeypatch.setattr(P, "zones", lambda record, **k: [])
-    monkeypatch.setattr(FR, "part_ids", lambda zones: ["Part_1"])
-    state = {"user_notes": NOTES, "part_matches": CHECKLIST, "model_spec": SPEC}
-    raw = {"Part_1": {"min_m": 0.0005, "max_m": 0.0005, "quote": SAID}}
-    got = asyncio.run(PK.keep_solid(tmp_path, state, {"status": "used", "requirements": READ}, {"dropped": []},
-                                    raw, {}, None, 0.05))
-    assert next(v for v in got.values() if v.get("faces"))["faces"] == FACE_IDS
-    assert got["Part_1"] == FR.whole_sizes({}, READ, ["Part_1"], base_m=P.base_size(0.05))["Part_1"]
-    kept = PK.read(tmp_path)
-    assert kept["route"] == "solid" and len(kept["results"]) == 2 and kept["disagreements"]
-    # nothing promised: the sizes as given, untouched
-    assert asyncio.run(PK.keep_solid(tmp_path / "x", {}, None, None, raw, {}, None, 0.05)) is raw
-
-
-def test_the_report_settles_a_promise_the_check_found_not_met():
-    from tests.unit.engines.test_promise_verdict import TONIGHT_PLACES, TONIGHT_PLAN, TONIGHT_REQ, _tets
-    kept = {"route": "solid", "results": [{"id": "P1", "kind": "treatment", "outcome": PK.NOT_MET,
-                                           "told_as": "shell on bracket", "said": "You asked shell on bracket: not done"}]}
-    rep = FR.report(_tets(0.68), TONIGHT_REQ, places=TONIGHT_PLACES, plan=TONIGHT_PLAN, promises=kept)
-    assert MR.asks_tally(rep) == {"total": 3, "missed": 2}
-    assert MR.summary(rep).startswith("Of the 3 things you asked for: 0 met, 1 met differently, 2 not met")
-
-
 def test_the_plan_cards_cost_plans_with_the_notes_and_the_same_check_as_the_run(monkeypatch):
     # the card said "about 360k, finest 0.442 mm" for the 104k built: its cost planned the pick's words on the part
     from meshpipeline.engines import fea_driver as FD
@@ -249,12 +198,12 @@ def test_the_plan_cards_cost_plans_with_the_notes_and_the_same_check_as_the_run(
         seen["state"] = kw.get("state")
         return {"part_sizes": {"dropped": []}, "sizes": raw, "record": dict(record), "finer": []}
 
-    def choice(state, record, surface, diag_m, **kw):
+    def choice(record, surface, diag_m, **kw):
         seen["sizes"] = kw.get("sizes")
-        return {"zones": []}, None
+        return {"zones": []}
 
     monkeypatch.setattr(FD, "requirement_inputs", inputs)
-    monkeypatch.setattr(FD, "size_choice", choice)
+    monkeypatch.setattr(FD, "run_plan", choice)
     monkeypatch.setattr(P, "zones", lambda record, **k: [])
     monkeypatch.setattr(FR, "part_ids", lambda zones: ["Part_1"])
     state = {"user_notes": NOTES}

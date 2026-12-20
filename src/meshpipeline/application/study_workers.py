@@ -417,8 +417,9 @@ def held_to_ceiling(out: dict, ceiling: int) -> dict:
     cells = (out.get("facts") or {}).get("cells")
     if isinstance(cells, int | float) and cells > ceiling and out.get("status") in ("passed", "notes"):
         out = {**out, "status": "notes", "facts": {**(out.get("facts") or {}), "past_ceiling": int(ceiling)},
-               "caveat": f"It came out at {int(cells):,} cells, past the {int(ceiling):,} a build may have without "
-                         "a count the user typed. It is delivered as built; type a count to hold it lower."}
+               "caveat": " ".join(w for w in (str(out.get("caveat") or ""), (
+                   f"It came out at {int(cells):,} cells, past the {int(ceiling):,} a build may have without "
+                   "a count the user typed. It is delivered as built; type a count to hold it lower.")) if w)}
     return out
 
 
@@ -751,7 +752,11 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
             brief = {**brief, "base_id": base[1]}
         as_worker_record(here, brief, purpose, base)
         shutil.rmtree(here / "_base", ignore_errors=True)
-        part = talk_part(here, sid, source, purpose, lambda w: doing(w, step=1, of=STEPS), flow=flow)
+        # A CFD WORKER BUILDS ON ITS RECORD'S ENGINE, on the route a single run builds it on (wave 3 decision 5,
+        # end_to_end R13): a typed snappyHexMesh, cfMesh, VMTK or Netgen is never pushed back onto the hex core
+        engine = (str(json.loads((here / "session.json").read_text(encoding="utf-8")).get("engine") or "")
+                  if purpose == "cfd" else None)
+        part = talk_part(here, sid, source, purpose, lambda w: doing(w, step=1, of=STEPS), flow=flow, engine=engine)
         caps = Caps(rebuilds=0) if brief.get("mode") == "as_set" else Caps()
         # (the seam's handler fields: a worker's tools and hooks know it is a worker of this study, on this part)
         session = EngineerSession(here, purpose=purpose, routes={part.name: part.route},
@@ -771,6 +776,11 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
             doing(w.rstrip("….") or "Working", step=seen["step"], of=STEPS)
         session.on_tool = on_tool
         words = brief_words(study, brief, build, round_n)
+        if engine is not None and str(session.s.get("engine") or "") != part.name:
+            # the record's engine cannot mesh this flow: the worker builds on the route it has, and says so
+            words += (f"\n[This worker builds on {part.name}: the engine its record named ({engine or 'none'}) cannot "
+                      "mesh this flow. Say so in report_to_lead.]")
+            session.s["engine"] = part.name
         if named:
             words += FE.named_said(named)
             session.s["named_told"] = named
@@ -803,7 +813,13 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
                 here, Path(out.mesh_path), rec, str(out.delivered or ""), part.route,
                 keep=lambda ws, engine: keep_outputs(ws, engine, study, build), named=named))
             misses = list(rec.get("final_check") or [])
-            result["status"] = "notes" if misses else "passed"
+            # A WORKER'S BUILD NOBODY REVIEWED IS NEVER "passed" (clean-out R1, 20 Dec: engineer/session.reviewed) - its
+            # row says so, with the mesher it ended on and why
+            unreviewed = dict(session.t.get("unreviewed") or {})
+            result["status"] = "notes" if misses or unreviewed else "passed"
+            if unreviewed:
+                result["reviewed"] = False
+                result["caveat"] = str(unreviewed.get("said") or "This mesh was not reviewed.")
         else:
             result["status"] = "stopped" if SS.stopping(study["id"]) else "not_delivered"
             result["reason"] = ("Stopped by the user." if result["status"] == "stopped" else

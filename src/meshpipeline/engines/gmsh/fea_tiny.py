@@ -86,11 +86,6 @@ def _volumes_of(gmsh, s: int) -> tuple[int, ...]:
     return tuple(sorted(int(v) for v in gmsh.model.getAdjacencies(2, int(s))[0]))
 
 
-def _faces_near(gmsh, s: int) -> set[int]:
-    """The faces sharing a curve with face s."""
-    return {n for c in _curves(gmsh, s) for n in _faces_of(gmsh, c) if n != s}
-
-
 def outward_signs(gmsh) -> dict[int, int]:
     """Each surface's orientation in the one solid it bounds (+1: its own normal points out of it)."""
     sign: dict[int, int] = {}
@@ -204,7 +199,7 @@ def plan_merges(gmsh, plan: dict, *, face_tags: dict[str, list[int]] | None = No
     "rows": [...] (the record)}. Empty lists everywhere when nothing is tiny. `groups` (the CFD path): each
     surface's named group (inlet, outlet, wall...) - a face only ever merges into a face of its own group;
     `floor_of(entities)` -> {entity: smallest size there} in place of the plan's zones (the CFD path's).
-    `frozen`: surfaces whose mesh this pass does not make (an earlier pass's kept parts, LAD-fea-11) - never
+    `frozen`: surfaces whose mesh this pass does not make (meshed apart from this pass) - never
     merged, merged into, or bounded by a compound curve. `width` (the engineer's own, in model units): a face
     narrower than it (an edge shorter) is tiny, in place of MESH-9's share of the local size; the record then also
     lists each such face kept as drawn and why ("kept"). `explain` (the engineer's route): "kept" always, plus the
@@ -449,7 +444,7 @@ def apply(gmsh, merges: dict) -> None:
     gmsh.option.setNumber("Mesh.CompoundClassify", 1)
     # the model's own entities, before meshing adds the compounds' (settle_nodes tells them apart)
     merges["entities"] = [(int(d), int(t)) for d, t in gmsh.model.getEntities()]
-    # a member meshed before (a mesh file read back - LAD-fea-11's kept parts - holds every curve an earlier
+    # a member meshed before (a mesh file read back holds every curve an earlier
     # pass meshed) starts afresh: a compound never meets segments an earlier compound laid on its curves
     stale = [dt for dt in members(merges) if sum(len(x) for x in gmsh.model.mesh.getElements(*dt)[1])]
     if stale:
@@ -465,34 +460,6 @@ def apply(gmsh, merges: dict) -> None:
         gmsh.model.mesh.setCompound(1, sorted(int(c) for c in ch))
     print(f"[GMSH-FEA] tiny faces meshed as part of a neighbour ({RULE}): {merges['faces']}; "
           f"curves meshed through: {merges.get('chains')}", file=sys.stderr)
-
-
-def restricted(gmsh, merges: dict | None, surfaces) -> dict:
-    """The merges on `surfaces` only (LAD-fea-11: a kept part's, saved with its mesh for the pass that reads it
-    back): each merged face, its record row, and each chain whose curves all bound those faces."""
-    if not active(merges):
-        return {}
-    own = {int(s) for s in surfaces}
-    curves = {abs(int(c)) for s in own for _d, c in gmsh.model.getBoundary([(2, s)], oriented=False)}
-    m = merges or {}
-    chains = [[int(c) for c in ch] for ch in m.get("chains") or [] if {int(c) for c in ch} <= curves]
-    in_chain = {c for ch in chains for c in ch}
-    out = {"faces": {int(s): int(n) for s, n in (m.get("faces") or {}).items() if int(s) in own},
-           "chains": chains, "alone": [int(s) for s in m.get("alone") or [] if int(s) in own],
-           "rows": [r for r in m.get("rows") or [] if int(r["face"]) in own],
-           "short": [r for r in m.get("short") or [] if int(r["curve"]) in in_chain]}
-    return out if active(out) else {}
-
-
-def united(a: dict | None, b: dict | None) -> dict:
-    """Two passes' merges as one, for what is done to the finished mesh (curving, fold-in, the record): this
-    pass's own and the kept parts' (LAD-fea-11). A face key read back from json is an int again."""
-    if not active(b) or b is None:
-        return dict(a or {})
-    a = a or {}
-    return {"faces": {**{int(k): int(v) for k, v in (b.get("faces") or {}).items()},
-                      **{int(k): int(v) for k, v in (a.get("faces") or {}).items()}},
-            **{k: list(a.get(k) or []) + list(b.get(k) or []) for k in ("chains", "alone", "rows", "short")}}
 
 
 def members(merges: dict) -> list[tuple[int, int]]:
@@ -547,8 +514,8 @@ def settle_nodes(gmsh, merges: dict) -> int:
     # where it was, its parameters with it), and every node of a member put exactly on it, with its
     # parameters there
     gmsh.model.mesh.reclassifyNodes()
-    # the compounds' own entities, now empty, leave the model: a mesh file written later (LAD-fea-11's kept
-    # parts) never carries them, so a later pass's compounds never meet one under their own tag
+    # the compounds' own entities, now empty, leave the model: a mesh file written later never
+    # carries them, so a later pass's compounds never meet one under their own tag
     spent = [(d, t) for d, t in gmsh.model.getEntities() if d in (1, 2) and (int(d), int(t)) not in before
              and not sum(len(x) for x in gmsh.model.mesh.getElements(d, t)[1])]
     for d, t in sorted(spent, reverse=True):          # surfaces first: a curve bounding one stays

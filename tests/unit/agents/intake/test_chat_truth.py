@@ -60,6 +60,20 @@ KNUCKLE_NOTE = ("Front suspension knuckle. Loads go in through the ball-joint an
                 "bore. Keep fillets at the arm roots and resolve the bolt holes for the caliper mount.")
 
 
+#: THE KEPT ROUTE (re-audit 2 tests R6): the part's STEP upload, as the turn's state carries it
+#: (pipeline/geometry_state.geometry_ref), on a part whose stage settled a shell (the fixture below) - the real ownership
+#: check (engineer_chat.owns) gives these turns to the older intake. On an FEA solid every after-delivery message is
+#: Opus's turn (test_older_routes_sendback_opus.py), never this intake's.
+UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.step",
+          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.step", "suffix_hint": ".step"}
+
+
+@pytest.fixture(autouse=True)
+def _stage_settled_a_shell(monkeypatch):
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+
+
 def _fea_declaration(unit="mm"):
     return gcf.fea_confirmation_message(SimpleNamespace(
         part="C5 Corvette Knuckle", bodies=1, fea_connection="", clean_summary="The geometry is clean.",
@@ -68,12 +82,12 @@ def _fea_declaration(unit="mm"):
 
 def _state(**over):
     base = {"job_id": str(SID), "session_id": str(SID), "user_id": "alice",
-            "messages": [{"role": "user", "content": "This is for FEA, static stress."},
+            "messages": [{"role": "user", "content": "This is for FEA, a shell, static stress."},
                          {"role": "assistant", "content": _fea_declaration()},
                          {"role": "user", "content": "How big will the mesh be?"}],
             "request_txt": "", "engine": "gmsh", "purpose": "structural", "input_kind": "solid-body",
             "dimensionality": "3D", "engine_params": {}, "intake_patches": [],
-            "requested_mesh_fidelity": None, "intake_gate": {}}
+            "requested_mesh_fidelity": None, "intake_gate": {}, "geometry": {"ref": dict(UPLOAD)}}
     base.update(over)
     return base
 

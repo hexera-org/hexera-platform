@@ -26,6 +26,40 @@ E, NU = 210000.0, 0.3
 SHELL = "S4"
 
 
+#: SHLINK-1: a shell node's band is the solid nodes on its wall's thickness line, their foot on the mid-surface
+#: within TIE_REACH of the shell's element size (a quarter: the cantilever's tip 0.6% off the pure shell; a half: 15% stiff).
+TIE_REACH = 0.25
+
+
+def band_ties(shell_nodes: dict[int, np.ndarray], normal: dict[int, np.ndarray], wall: dict[int, float],
+              solid_nodes: dict[int, np.ndarray], *, cap: float) -> list[sl.Tie]:
+    """SHLINK-1: each overlapped shell node (id -> xyz) tied, translations only, to the mean of the solid nodes on
+    its wall's thickness line: within half the wall of it along its normal, their foot on the mid-surface within
+    `cap` of it (TIE_REACH x the shell's element size). A shell node given no solid node is left out (the caller
+    says so)."""
+    sids = sorted(shell_nodes)
+    ids = np.array(sorted(solid_nodes), dtype=np.int64)
+    xyz = np.array([solid_nodes[i] for i in ids.tolist()], dtype=float).reshape(-1, 3)
+    share: dict[int, list[int]] = {}
+    for s in sids:
+        p = np.asarray(shell_nodes[s], float)
+        n = np.asarray(normal[s], float)
+        n = n / float(np.linalg.norm(n))
+        q = xyz - p
+        off = q @ n
+        foot = np.linalg.norm(q - np.outer(off, n), axis=1)
+        tol = 1e-6 * max(wall[s], 1.0)
+        share[s] = ids[(np.abs(off) <= 0.5 * wall[s] + tol) & (foot <= cap + tol)].tolist()
+    out: list[sl.Tie] = []
+    for s in sids:
+        if not share[s]:
+            continue
+        w = 1.0 / len(share[s])
+        for dof in (1, 2, 3):
+            out.append(sl.Tie(s, dof, [(i, dof, w) for i in share[s]]))
+    return out
+
+
 class Deck:
     def __init__(self):
         self.key: dict[tuple, int] = {}
@@ -142,8 +176,8 @@ def _cantilever(overlap: int, *, tied: bool) -> Deck:
     if tied:
         solid = {i + 1: np.array(p) for i, p in enumerate(d.xyz) if (i + 1) not in own.values()}
         nodes = {k: np.array(d.xyz[k - 1]) for k in own.values()}
-        ties = sl.band_ties(nodes, {k: np.array([0, 0, 1.0]) for k in nodes}, dict.fromkeys(nodes, T), solid,
-                            cap=sl.TIE_REACH * H)
+        ties = band_ties(nodes, {k: np.array([0, 0, 1.0]) for k in nodes}, dict.fromkeys(nodes, T), solid,
+                            cap=TIE_REACH * H)
         assert {t.node for t in ties} == set(nodes)
         d.extra += sl.equations(ties)
     return d
@@ -212,8 +246,8 @@ def test_a_t_joint_carries_its_bending_moment_across_both_links(tmp_path):
     d.sheet(np.concatenate([[0.0], TZ]), TY, None, TW, node=node)
     solid = {i + 1: np.array(p) for i, p in enumerate(d.xyz) if (i + 1) not in own.values()}
     nodes = {k: np.array(d.xyz[k - 1]) for k in own.values()}
-    ties = sl.band_ties(nodes, {k: np.array([1.0, 0, 0]) for k in nodes}, dict.fromkeys(nodes, TW), solid,
-                        cap=sl.TIE_REACH * (TZ[1] - TZ[0]))
+    ties = band_ties(nodes, {k: np.array([1.0, 0, 0]) for k in nodes}, dict.fromkeys(nodes, TW), solid,
+                        cap=TIE_REACH * (TZ[1] - TZ[0]))
     d.extra += sl.equations(ties)
     web = _t_top(d, tmp_path, "t_webshell")
     assert web == pytest.approx(ref_shell, rel=0.02)

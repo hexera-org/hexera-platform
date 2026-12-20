@@ -23,7 +23,7 @@ PARENT = "0f0f0f0f-1111-4222-8333-444455556666"
 def test_the_change_path_stamps_its_note_with_the_finished_run():
     faces = [{"id": "Face_100", "label": "Face 100 · round Ø4 mm", "sig": {"area": 1.0, "c": [0, 0, 0]}}]
     note = CR.change_note("make the mesh finer around this hole only, nowhere else", faces, of_job_id=PARENT)
-    assert note["change_of"] == PARENT and UN.RULE_CHANGE_OF == "VER-9"
+    assert note["change_of"] == PARENT
     kept = UN.clean([note])
     assert kept[0]["change_of"] == PARENT
     assert "change_of" not in UN.clean([UN.make("finer here", source=UN.SOURCE_CHAT, faces=faces)])[0]

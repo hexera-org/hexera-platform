@@ -340,13 +340,7 @@ def test_the_count_bounds_the_top_layer_over_the_walls_area_not_its_triangle_cou
     assert WRP.wall_layer_count(V2, F2, first=0.065, growth=1.2, n=15) == 15
 
 
-def test_the_attempt_never_starts_layers_without_a_plan_that_fits_its_share():
-    # measured rates: a 2.2 M-triangle wall needs about an hour after the wall; a 1.2 M one about half an hour
-    assert WRP.plan_rounds(2_200_000, 54.0 - WRP.wrap_stage_minutes(2_200_000)) is None
-    assert WRP.plan_rounds(1_200_000, 54.0) is not None
-    assert WRP.plan_rounds(500_000, 600.0) == WRP.BARE_ROUNDS
-    k = WRP.plan_rounds(800_000, WRP.predict_minutes(800_000, 1) + 0.1)
-    assert k == 1                                       # fewer bare rounds when the share is short
+def test_more_bare_rounds_are_predicted_longer():
     assert WRP.predict_minutes(800_000, 2) > WRP.predict_minutes(800_000, 1) > WRP.predict_minutes(800_000, 0)
 
 
@@ -375,8 +369,6 @@ def test_a_wall_past_the_share_still_gets_all_its_layers(tmp_path):
     clock = record["wrap"]["clock"]
     assert clock["rule"] == "WATCH-1" and clock["bare_rounds_allowed"] == WRP.BARE_ROUNDS
     assert clock["predicted_min"] > 0.6 * 30
-    # ...and no check after the wrap's first pass refuses the layers for their predicted minutes
-    assert BM._early_check({"attempt_min": 1.0, "cap_min": 60.0}) is None
 
 
 def test_a_wall_over_the_target_is_remeshed_coarser_and_says_so(tmp_path, monkeypatch):
@@ -440,7 +432,6 @@ def test_the_rounds_are_planned_from_sizes_never_from_the_time_the_wrap_took(tmp
     assert "clock_cuts" not in r1["wrap"] and "clock_cuts" not in r2["wrap"]
     # the job's stated time, not the minutes spent before the attempt
     assert WRP.job_minutes(5400 - 150) == WRP.job_minutes(5400) == 90.0
-    assert WRP.layer_minutes(800_000, 5400 - 150) == WRP.layer_minutes(800_000, 5400)
 
 
 def test_slow_rounds_are_never_cut_by_a_clock(tmp_path, monkeypatch):
@@ -456,29 +447,20 @@ def test_a_refusal_by_a_time_limit_says_so():
     assert CLOCK_REFUSED not in refused_words("this file is open surfaces")
 
 
-def test_the_wrapped_attempt_keeps_to_the_cap_unless_the_user_lifts_it():
+def test_the_wrapped_attempt_keeps_to_the_cap_unless_the_engineer_lifts_it():
     six_hours = 6 * 3600.0
     capped = {"attempt_max_s": 3600}
     # a 6-hour job: the 60% share is 216 minutes, the cap holds it to 60
     assert WRP.attempt_minutes(six_hours, capped) == (60.0, 60.0)
     # a 90-minute job: its share (54) is under the cap, the share holds
     assert WRP.attempt_minutes(5400, capped) == (54.0, None)
-    # lifted (a typed size, a finer detail preference, words asking to wait): the share alone
-    assert WRP.attempt_minutes(six_hours, {**capped, "attempt_lifted": "your words"}) == (216.0, None)
-    # the plan under the cap: a 1 M wall gets fewer rounds than with the cap lifted; a Camaro-size wall steps aside
-    one_m = WRP.plan_rounds(1_000_000, WRP.layer_minutes(1_000_000, six_hours, capped))
-    lifted = WRP.plan_rounds(1_000_000, WRP.layer_minutes(1_000_000, six_hours, {**capped, "attempt_lifted": "x"}))
-    assert one_m is not None and lifted == WRP.BARE_ROUNDS and one_m < lifted
-    assert WRP.plan_rounds(1_580_000, WRP.layer_minutes(1_580_000, six_hours, capped)) is None
+    # lifted by the engineer's own time allowance (hexcore set_time_allowance): exactly its minutes, no cap
+    lifted = {"attempt_max_s": 7200, "attempt_lifted": "the engineer's time allowance of 120 minutes"}
+    assert WRP.attempt_minutes(six_hours, lifted) == (120.0, None)
+    assert WRP.attempt_minutes(5400, lifted) == (120.0, None)
     # the setting is what the driver hands on
     import meshpipeline.settings.policy as polcfg
     assert polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S == 3600
-
-
-def test_words_asking_to_wait_lift_the_cap():
-    assert WRP.says_to_wait("Hex core mesh please, even if it takes longer.") == "takes longer"
-    assert WRP.says_to_wait("I don\u2019t mind waiting for a good mesh") == "don't mind waiting"
-    assert WRP.says_to_wait("External flow at 40 m/s, standard mesh.") == ""
 
 
 def test_a_capped_wall_keeps_all_its_layers(tmp_path, monkeypatch):
@@ -503,12 +485,13 @@ def test_a_capped_wall_keeps_all_its_layers(tmp_path, monkeypatch):
     assert "over_share" not in record["wrap"]["clock"] and "refused" not in record["wrap"]
 
 
-def test_a_lifted_attempt_says_its_expected_minutes():
+def test_a_lifted_attempt_says_its_minutes_and_who_set_them():
     rec = {"wrap": {"reason": "stl", "wall_triangles": 1_000_000,
-                    "clock": {"attempt_lifted": "your words \"takes longer\"", "cap_min": None,
-                              "wrap_stage_predicted_min": 26.0, "predicted_min": 40.0}}}
+                    "clock": {"attempt_lifted": "the engineer's time allowance of 120 minutes", "cap_min": None,
+                              "attempt_min": 120.0, "wrap_stage_predicted_min": 26.0, "predicted_min": 40.0}}}
     words = WRP.delivered(rec)["words"]
-    assert "not held to the usual 60 minutes" in words and "about 66 minutes" in words
+    assert "was given 120 minutes (the engineer's time allowance of 120 minutes) instead of the usual 60" in words
+    assert "about 66 minutes" in words and "you asked" not in words.lower()
 
 
 def test_a_round_past_the_cell_ceiling_never_replaces_a_sound_round(tmp_path, monkeypatch):
@@ -564,20 +547,6 @@ def test_after_the_first_pass_a_wall_the_attempt_cannot_finish_steps_aside_there
     assert len(calls) == 2
 
 
-def test_the_first_pass_check_uses_the_plans_numbers():
-    six_hours, ninety = 6 * 3600.0, 5400.0
-    camaro_first = 2_288_296
-    n_pred = int(1.3 * 1_200_000)
-    lab = WRP.early_check({"attempt_min": WRP.attempt_minutes(ninety, {"attempt_max_s": 3600})[0], "cap_min": None})
-    site = WRP.early_check({"attempt_min": 60.0, "cap_min": 60.0})
-    lifted = WRP.early_check({"attempt_min": WRP.attempt_minutes(six_hours, {"attempt_lifted": "x"})[0],
-                              "cap_min": None})
-    assert "about 1,560,000 triangles (its first pass made 2,288,296)" in lab(n_pred, camaro_first)
-    assert "keeps to 60 minutes" in site(n_pred, camaro_first)
-    assert lifted(n_pred, camaro_first) == ""
-    assert WRP.early_check({})(n_pred, camaro_first) == ""
-
-
 def _run_after_core(tmp_path, *, wall: int, hexcore: dict, routes: list, budget_s: float = 6 * 3600,
                     ceiling: int = 20_000_000):
     from meshpipeline.cad.alpha_wrap.mesh_ops import write_stl
@@ -602,27 +571,40 @@ def _run_after_core(tmp_path, *, wall: int, hexcore: dict, routes: list, budget_
     return best, record
 
 
-def test_no_cube_fill_on_a_big_wall_steps_aside_before_the_tetrahedra(tmp_path, monkeypatch):
-    # no cube fill: the graded tetrahedra are priced per wall triangle; past the ceiling they are never started
-    # (the old step aside, kept behind LAD-cfd-tmp82's switch)
-    monkeypatch.setattr(WRP, "TETS_PAST_CEILING_ASKS", [False])
-    best, rec = _run_after_core(tmp_path, wall=400_000, routes=[], ceiling=5_000_000,
-                                hexcore={"ok": False, "why": "the cut stayed pinched after 30 rounds (8 faces)"})
-    assert best is None
-    why = rec["wrap"]["refused"]
-    assert "the cube fill could not be built on the wrapped wall (the cut stayed pinched" in why
-    assert "about 6,000,000 cells, past the 5,000,000 built without asking" in why
-
-
-def test_no_cube_fill_past_the_ceiling_asks_the_user(tmp_path):
-    # LAD-cfd-tmp82: past the cells built without asking the product asks, in plain words with the numbers
+def test_no_cube_fill_past_the_ceiling_stops_and_says_what_comes_next(tmp_path):
+    # LAD-cfd-tmp82: past the cell ceiling the attempt stops with the numbers; the engineer reads it (no other mesher
+    # "tries the file as drawn": that ladder is gone) and a larger count target raises the limit
     best, rec = _run_after_core(tmp_path, wall=400_000, routes=[], ceiling=5_000_000,
                                 hexcore={"ok": False, "why": "the cut stayed pinched after 30 rounds (8 faces)"})
     assert best is None
     w = rec["wrap"]
     assert w["ask_user"] is True and w["ask_rule"] == WRP.RULE_TETS_ASK and w["ask_cells"] == 6_000_000
-    assert "about 6,000,000 cells, past the 5,000,000 built without asking" in w["words"]
-    assert "Say if it should be built" in w["words"] and "pinched" not in w["words"]
+    assert "about 6,000,000 cells, past the 5,000,000-cell limit" in w["words"]
+    assert "last rung" in w["words"] and "count target" in w["words"] and "other meshers" not in w["words"]
+    assert "pinched" not in w["words"] and "pinched" in w["cube_fill_why"]
+
+
+def test_the_engineers_count_raises_the_tetrahedra_ceiling(tmp_path):
+    # the plan's budget, raised by the engineer's count, lifts the ceiling the cube-fill-less attempt keeps to
+    from meshpipeline.cad.alpha_wrap.mesh_ops import write_stl
+    V, F = _box()
+    write_stl(tmp_path / BM.SURFACE_STL, V, F)
+    (tmp_path / "constant").mkdir()
+    spec = {"wrap": {"allowed": True, "reason": "not_closed", "attempt_max_s": 3600, "cell_ceiling": 5_000_000},
+            "budget": 8_000_000, "layers": 3, "first_m": 1e-4, "layer_growth": 1.2, "time_budget_s": 6 * 3600}
+    (tmp_path / "bodyfit_spec.json").write_text(json.dumps(spec))
+    record: dict = {"routes": []}
+
+    def prepare():
+        record["hexcore"] = {"ok": False, "why": "pinched"}
+    import time
+    best = WRP.run(tmp_path, spec, record,
+                   stage=lambda ws, name, **kw: (0, {"wrap": {"wall_triangles": 400_000, "alpha_mm": 7.3}}),
+                   route=lambda ws, name, spec_, **kw: {"route": name, "mesh_ok": True, "fatal": [],
+                                                        "failed_checks": 0, "cells": 6_000_000},
+                   keep=lambda *a: None, restore=lambda *a: None, prepare=prepare, bashrc="",
+                   deadline=time.monotonic() + 3600, threads=1, log_lines=[])
+    assert best is not None and "refused" not in record["wrap"]
 
 
 def test_no_cube_fill_goes_on_with_tetrahedra_whatever_their_minutes(tmp_path):

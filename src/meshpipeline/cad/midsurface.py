@@ -6652,9 +6652,8 @@ def _unplaced(shape) -> tuple[object, bool]:
 #: sizes and widest place, the mid-faces (made again only where a body's plates are now read otherwise), each body's
 #: joins before its slivers are dropped (made again for a body whose mid-faces or roles changed) and each mid-face's
 #: checks. A stage's answer is the same as made again: plain values are the same numbers, shapes the same shapes. On
-#: only in that process (REREAD_ENV, set by run_warm): a long-lived process never holds a part. A reading a clock
+#: only in that process (HEXERA_SHELL_REREAD, set by run_warm): a long-lived process never holds a part. A reading a clock
 #: decided keeps nothing.
-REREAD_ENV = "HEXERA_SHELL_REREAD"
 #: (the stages kept, for the shape being read: {"key", "shape", "stages": {stage: {key: (reference, answer)}}})
 _RR: dict = {}
 #: (the file read last, in the warm process: {"key": (path, size, mtime), "shape"})

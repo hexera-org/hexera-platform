@@ -108,18 +108,6 @@ def _pieces(tris: np.ndarray) -> np.ndarray:
     return labels[vid[:, 0]]
 
 
-def contact_line(tris, z: float) -> tuple[np.ndarray, np.ndarray]:
-    """The body's cross-section at height z: segments (M, 2, 3) where the surface crosses the
-    plane, and the fluid-side angle in degrees the surface makes with that plane on each.
-
-    The angle is measured in the fluid between the floor and the body: 90 for a wall standing
-    straight up, near 0 for a surface curling down onto the floor, over 90 where the body
-    widens towards the floor."""
-    t = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
-    normals, _area = _unit_normals(t)
-    return _section(t, normals, z)
-
-
 def _section(t: np.ndarray, normals: np.ndarray, z: float) -> tuple[np.ndarray, np.ndarray]:
     above = t[:, :, VERTICAL_AXIS] > z
     count = above.sum(axis=1)
@@ -253,4 +241,4 @@ def describe(contact: GroundContact) -> str:
 
 __all__ = ["GRAZING", "MAX_PENETRATION_SHARE", "MIN_CONTACT_ANGLE_DEG", "MIN_PENETRATION_SHARE",
            "SEATED",
-           "GroundContact", "contact_line", "describe", "measure_contact"]
+           "GroundContact", "describe", "measure_contact"]

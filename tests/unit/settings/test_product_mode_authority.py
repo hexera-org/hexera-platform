@@ -229,10 +229,12 @@ def test_per_run_mesh_inputs_go_through_the_invocation_boundary():
                             "ENGINE": "gmsh", "TIMEOUT": "900"})
     assert inv == MeshJobInvocation("gs://in/a.tar.gz", "gs://out/a", "gmsh", 900)
 
-    default = from_environment({"INPUT_URI": "gs://in/b", "OUTPUT_URI": "gs://out/b"})
-    assert (default.engine, default.timeout_seconds) == ("cfmesh", 1800)
+    default = from_environment({"INPUT_URI": "gs://in/b", "OUTPUT_URI": "gs://out/b", "ENGINE": "bodyfit"})
+    assert (default.engine, default.timeout_seconds) == ("bodyfit", 1800)
 
+    # the engine is the dispatcher's to name: a mesh job never guesses one
     for broken in ({"OUTPUT_URI": "gs://out/c"}, {"INPUT_URI": "gs://in/c"},
+                   {"INPUT_URI": "gs://in/c", "OUTPUT_URI": "gs://out/c"},
                    {"INPUT_URI": "a", "OUTPUT_URI": "b", "TIMEOUT": "soon"},
                    {"INPUT_URI": "a", "OUTPUT_URI": "b", "TIMEOUT": "0"}):
         with pytest.raises(ConfigurationError):

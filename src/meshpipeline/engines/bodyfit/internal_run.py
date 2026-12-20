@@ -41,14 +41,11 @@ HXT_ALGO = 10
 #: fatal cells on one, and cost 300-550 s each time (iA took 0.45-0.55 of iP's time on 078, 066 and 001). INT-tmp43 /
 #: INT-tmp48: a later route is tried for its counted reason (the route before it gave no mesh, or one that missed a
 #: check), never on a time left, and runs to its end while it progresses.
-RULE_LADDER = "INT-tmp11"
 #: INT-tmp30, THE LADDER NEVER SKIPS ON A FLOOR OR A CLOCK (INT-tmp48): every planned route is tried for its counted
 #: reason (001: iP ran to the first share and iB, 61 s expected, was skipped at -6 s; 034: the wall and the probe took
 #: the first share and iB was skipped at 93 s).
-RULE_LADDER_FIT = "INT-tmp30"
 #: INT-tmp35: A SHORT CLOCK STILL MESHES - since INT-tmp48 no clock starts or stops a route at all (in the lab the
 #: staging took 25 of the job's 27 minutes, the routes' share left 13 s and no route started).
-RULE_SHORT_TIME = "INT-tmp35"
 
 
 def ladder_order(spec: dict, *, hxt_fills: bool | None = True) -> tuple[str, ...]:
@@ -652,7 +649,12 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
     if rc_s == 0:
         # INT-tmp22: the cubes inside the wide passages, behind their switch (one core per run, every iP fill uses it)
         cubes_inside(ws, spec, record, bashrc=bashrc, threads=threads)
-        if layers > 0:
+        if layers > 0 and str(spec.get("layer_route") or "") == "A":
+            # the engineer asked for the layers grown on the wall first (its layers command's builder): iA runs
+            # first, and the planned order follows only when it gives no clean mesh
+            log_lines.append("[bodyfit] route iA first: the engineer's layer builder (grown on the wall)")
+            a = run_route("iA")
+        if layers > 0 and not P.clean(kept(a)):
             # LAD-cfd-21: before a layer route spends minutes, the cheap fill it depends on
             probe = fill_probe(ws, threads=threads)
             record["fill_probe"] = probe
@@ -673,9 +675,9 @@ def _run_one(ws: Path, spec: dict, *, bashrc: str, finish: bool = True) -> dict:
         # INT-tmp11 / INT-tmp43: after the layer route, iB (its fill is the probe's, kept: only its layers are left to
         # build) whenever the layer route gave no clean mesh, and iA only while no sound mesh is built - each tried for
         # that counted reason, never on a time left
-        if not P.clean(kept(pr)):
+        if not P.clean(kept(pr)) and not P.clean(kept(a)):
             b = run_route("iB")
-        if layers > 0 and not sound(pr) and not P.clean(kept(b)):
+        if layers > 0 and a is None and not sound(pr) and not P.clean(kept(b)):
             a = run_route("iA")
         choice, why = P.pick(kept(a), kept(b), None, kept(pr))
         picked = {"A": "iA", "B": "iB"}.get(choice or "", choice)

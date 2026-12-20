@@ -459,7 +459,7 @@ test-container-smoke: ##! HERMETIC image check: build the pipeline image, verify
 	# image-level assertions: the installed distribution imports, reports the version the checkout
 	# declares, ships exactly the live prompts and no closer asset, and celery is importable.
 	# The expected prompt set is the policy's own REQUIRED_PROMPTS, so adding a role updates one list.
-	docker run --rm --network none -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
+	docker run --rm --network none -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
 	  --entrypoint python meshpipeline-pipeline:test -c "\
 import meshpipeline, os, pathlib, meshpipeline.settings.policy as pol; \
 p = pathlib.Path(meshpipeline.__file__).parent / 'prompts'; \
@@ -471,7 +471,7 @@ import meshpipeline.adapters.pipeline_execution.celery_app as c; assert c.celery
 print('image smoke OK: version', meshpipeline.__version__)"
 	# hermetic integration subset - NO services, NO network. A service-touching test is NOT marked
 	# `hermetic`, so it cannot be selected here; --network none makes any accidental dial fail hard.
-	docker run --rm --network none -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
+	docker run --rm --network none -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
 	  -v "$$PWD/tests:/srv/tests:ro" --entrypoint python meshpipeline-pipeline:test \
 	  -m pytest -q -rs -o asyncio_mode=auto -p no:cacheprovider -m hermetic /srv/tests/integration
 

@@ -45,6 +45,20 @@ VIEWER = {"engine": "gmsh", "surface": {"kind": "stl", "mesh_units": "m", "place
           "quality": {"cell_count": 105041}}
 
 
+#: THE KEPT ROUTE (re-audit 2 tests R6): the part's STEP upload, as the turn's state carries it
+#: (pipeline/geometry_state.geometry_ref), on a part whose stage settled a shell (the fixture below) - the real ownership
+#: check (engineer_chat.owns) gives these turns to the older intake. On an FEA solid every after-delivery message is
+#: Opus's turn (test_older_routes_sendback_opus.py), never this intake's.
+UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.step",
+          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.step", "suffix_hint": ".step"}
+
+
+@pytest.fixture(autouse=True)
+def _stage_settled_a_shell(monkeypatch):
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+
+
 def _reader(viewer):
     async def read(_job):
         return SimpleNamespace(status=SimpleNamespace(value="succeeded"), final_result={}, completed_at=None,
@@ -230,10 +244,10 @@ def test_the_after_run_turn_hands_the_picked_place_to_the_model_and_keeps_its_nu
     sid = str(uuid.uuid4())
     state = {"job_id": sid, "session_id": sid, "user_id": "alice", "request_txt": "", "engine": "gmsh",
              "purpose": "structural", "input_kind": "solid-body", "dimensionality": "3D", "engine_params": {},
-             "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {},
+             "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {}, "geometry": {"ref": dict(UPLOAD)},
              "previous_run": {"job_id": str(uuid.uuid4()), "status": "succeeded", "cells": 105041,
                               "purpose": "structural"},
-             "messages": [{"role": "user", "content": "This is for FEA, static stress."},
+             "messages": [{"role": "user", "content": "This is for FEA, a shell, static stress."},
                           {"role": "assistant", "content": "Your mesh is ready."},
                           {"role": "user", "content": "yo what's the size here",
                            "faces": [_chip("Face_1", "Face 1 · flat 20 mm")]}]}
@@ -260,10 +274,10 @@ def _after_run_system(monkeypatch, viewer, last_user: dict) -> str:
     sid = str(uuid.uuid4())
     state = {"job_id": sid, "session_id": sid, "user_id": "alice", "request_txt": "", "engine": "gmsh",
              "purpose": "structural", "input_kind": "solid-body", "dimensionality": "3D", "engine_params": {},
-             "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {},
+             "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {}, "geometry": {"ref": dict(UPLOAD)},
              "previous_run": {"job_id": str(uuid.uuid4()), "status": "succeeded", "cells": 18936,
                               "purpose": "structural"},
-             "messages": [{"role": "user", "content": "FEA please, static stress, 2 mm on the whole part"},
+             "messages": [{"role": "user", "content": "FEA shell please, static stress, 2 mm on the whole part"},
                           {"role": "assistant", "content": "Your mesh is ready, with notes."}, last_user]}
     asyncio.run(intake.node_intake(state))
     return seen[-1]
@@ -367,10 +381,10 @@ def test_a_follow_up_in_words_is_answered_through_the_tool_in_the_after_run_turn
     sid = str(uuid.uuid4())
     state = {"job_id": sid, "session_id": sid, "user_id": "alice", "request_txt": "", "engine": "gmsh",
              "purpose": "structural", "input_kind": "solid-body", "dimensionality": "3D", "engine_params": {},
-             "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {},
+             "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {}, "geometry": {"ref": dict(UPLOAD)},
              "previous_run": {"job_id": str(uuid.uuid4()), "status": "succeeded", "cells": 105041,
                               "purpose": "structural"},
-             "messages": [{"role": "user", "content": "This is for FEA, static stress."},
+             "messages": [{"role": "user", "content": "This is for FEA, a shell, static stress."},
                           {"role": "assistant", "content": "Your mesh is ready."},
                           {"role": "user", "content": "and how many elements round the bolt hole?"}]}
     out = asyncio.run(intake.node_intake(state))

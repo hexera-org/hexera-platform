@@ -75,7 +75,7 @@ def test_foam_env_strips_secrets_keeps_runtime_vars(monkeypatch):
 
 
 def test_geometry_file_path_escape_blocked(tmp_path):
-    from meshpipeline.agents.builder.tools import _confined
+    from meshpipeline.agents.builder.tools.workspace import _confined
     assert _confined(tmp_path, "../outside.stl") is None
     assert _confined(tmp_path, "/etc/passwd") is None
     inside = _confined(tmp_path, "sub/geom.stl")

@@ -3,8 +3,6 @@ follows the original, names every face after it, keeps every opening of a passag
 it lies from the original and where it bridged."""
 from __future__ import annotations
 
-import json
-
 import numpy as np
 import pytest
 
@@ -69,7 +67,6 @@ def test_a_dirty_body_wraps_into_a_closed_named_skin():
     assert vol > 0 and abs(vol - union) / union < 0.08
     # the crack is bridged, and said
     assert rep["bridged_spots"] >= 1 or rep["max_m"] <= 1.5 * rep["cube_m"]
-    assert "meshed on a wrapped surface: within" in sw.summary_words(rep)
 
 
 def test_a_pipe_keeps_its_openings_and_the_names_follow_the_original():
@@ -100,37 +97,6 @@ def test_the_distance_comes_from_the_geometry():
     assert sw.wrap_distance(5.0, bottleneck=0.01) == pytest.approx(sw.WRAP_PASSAGE_SHARE * 0.01)
     grid, r = sw.grid_for((0, 0, 0), (10, 10, 10), 0.001, cubes=100_000)
     assert grid.n <= 100_000 * 1.05 and r >= sw.WRAP_CUBES_PER_R * grid.h * 0.999
-
-
-def test_nothing_is_wrapped_without_the_runs_request(tmp_path):
-    from meshpipeline.cad.stl_io import write_stl_binary
-    write_stl_binary(tmp_path / "input.stl", _box((0, 0, 0), (1, 1, 1)))
-    before = (tmp_path / "input.stl").read_bytes()
-    assert sw.wrap_body_if_asked(tmp_path) is None
-    rec = {"stls": {"wall": str(tmp_path / "input.stl")}}
-    out = tmp_path / "_internal_stls"
-    out.mkdir()
-    assert sw.wrap_staged_if_asked(rec, out) is rec
-    assert (tmp_path / "input.stl").read_bytes() == before
-
-
-def test_the_body_is_wrapped_in_place_on_the_rung(tmp_path):
-    from meshpipeline.cad.stl_io import read_stl_triangles, write_stl_binary
-    body = _subdivide(_box((0, 0, 0), (1.0, 0.5, 0.5)), 2)
-    write_stl_binary(tmp_path / "input.stl", np.concatenate([body, body[:10]]))
-    (tmp_path / sw.WRAP_REQUEST_FILE).write_text(json.dumps({"flow": "external"}))
-    orig = sw.WRAP_GRID_CUBES
-    try:
-        sw.WRAP_GRID_CUBES = CUBES
-        rep = sw.wrap_body_if_asked(tmp_path)
-    finally:
-        sw.WRAP_GRID_CUBES = orig
-    assert rep is not None
-    assert (tmp_path / ("input" + sw.UNWRAPPED_SUFFIX)).exists()
-    saved = json.loads((tmp_path / sw.WRAP_REPORT_FILE).read_text())
-    assert saved["words"].startswith("meshed on a wrapped surface")
-    assert len(read_stl_triangles(tmp_path / "input.stl")) == rep["skin_triangles"]
-
 
 
 def _tube(axis, length=0.3, r=0.02, n=40, port_lo="", port_hi=""):

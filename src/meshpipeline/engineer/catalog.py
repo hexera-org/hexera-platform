@@ -3,6 +3,7 @@
 # Collaborates with: engineer/tools.py (set_engine, look_engines), engineer/prompts.py, engineer/session.py (routes).
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 #: name -> what the model reads. `purposes`: the jobs it can do. `name_user_reads`: what the one plan line says.
@@ -29,17 +30,9 @@ ENGINES: dict[str, dict[str, Any]] = {
         "speed": "medium: minutes for most bodies",
         "good_for": "flow round a body or through a part; mostly hexahedra with a body-fitted wall and clean layers; the "
                     "default for CFD",
-        "limits": "needs one closed body; refinement inside the air steps in halvings of the hexahedra",
-    },
-    "gmsh_cfd": {
-        "name_user_reads": "gmsh only",
-        "purposes": ["cfd"],
-        "cells": "prism boundary layers on the wall, then tetrahedra filling the air (all gmsh)",
-        "layers": "yes: gmsh prism layers",
-        "speed": "fast for small and medium bodies",
-        "good_for": "a simple all-gmsh CFD mesh: tetrahedra + prisms, an OpenFOAM case with named patches; "
-                    "what tetrahedral solvers and many Fluent users expect",
-        "limits": "more cells than hexahedra for the same accuracy far from the wall",
+        "limits": "a file that is not one closed solid (or a triangle file) is wrapped first, so the wall is the "
+                  "wrap's, not the CAD's own faces (each build's facts say which); refinement inside the air steps in "
+                  "halvings of the hexahedra",
     },
     "snappy": {
         "name_user_reads": "snappyHexMesh",
@@ -60,14 +53,38 @@ ENGINES: dict[str, dict[str, Any]] = {
         "good_for": "a quick hex-dominant CFD mesh with polyhedra at the boundary",
         "limits": "refinement in halvings; layers can thin at sharp corners",
     },
+    "vmtk": {
+        "name_user_reads": "VMTK",
+        "purposes": ["cfd"],
+        "cells": "flow through a part only: tetrahedra sized from the local radius of each passage, prism layers on "
+                 "the wall, each opening capped as a named patch",
+        "layers": "yes: prism layers on the whole wall (a layered fill that does not complete drops to fewer, said)",
+        "speed": "medium: minutes for most vessels and ducts",
+        "good_for": "tubular and branching passages - vessels, pipes, bends, manifolds - where a uniform size starves "
+                    "the narrow branches or floods the wide ones",
+        "limits": "no far field (never round a body); a chamber much wider than its pipes gains nothing; at least 12 "
+                  "cells across every passage",
+    },
+    "netgen": {
+        "name_user_reads": "Netgen",
+        "purposes": ["cfd"],
+        "cells": "flow through a part only: tetrahedra sized from each passage's own width, prism layers on the wall, "
+                 "every opening a named patch",
+        "layers": "yes: one prism stack on the whole wall (a thinner stack, then none, only when the one before gives "
+                  "no valid mesh, said)",
+        "speed": "medium",
+        "good_for": "internal passages of any shape - housings, plenums, ducts - sized from the local passage width",
+        "limits": "no far field (never round a body); one layer stack for the whole wall",
+    },
     "snapgrid": {
         "name_user_reads": "snapgrid",
-        "purposes": ["cfd"],
-        "cells": "a cartesian grid of hexahedra snapped to the wall",
-        "layers": "limited",
-        "speed": "very fast",
-        "good_for": "the fastest rough CFD mesh",
-        "limits": "coarse wall fidelity; not for boundary-layer work",
+        "purposes": ["thermal"],
+        "cells": "an electronics-cooling case's placed parts: a cartesian grid of hexahedra snapped to the boards and "
+                 "components of an ECXML model",
+        "layers": "none",
+        "speed": "fast",
+        "good_for": "ECXML electronics-thermal models (their own pipeline)",
+        "limits": "ECXML thermal models only; not a mesher the engineer builds CFD with",
     },
     "shell": {
         "name_user_reads": "the shell mesher",
@@ -94,6 +111,16 @@ def describe(purpose: str | None = None) -> list[dict[str, Any]]:
 
 def default_engine(purpose: str) -> str:
     return next((n for n, e in ENGINES.items() if e.get("default_for") == purpose), "gmsh")
+
+
+def connected(routes: Mapping[str, Any]) -> set[str]:
+    """The engines a session can settle: its own routes, the shell hand-off, and the engines its routes say the run
+    builds (`also_builds`: the CFD chat builds nothing, so a typed snappyHexMesh or cfMesh it settles is built by the
+    run, engines/cfd_engineer)."""
+    out = set(routes) | {"shell"}
+    for route in routes.values():
+        out |= {str(e) for e in getattr(route, "also_builds", ()) or ()}
+    return out
 
 
 def check_choice(name: str, purpose: str, routes: set[str]) -> tuple[bool, str]:

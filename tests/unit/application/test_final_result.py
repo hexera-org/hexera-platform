@@ -83,7 +83,8 @@ def test_delivery_failure_distinguishes_execution_from_delivery():
                 required_ready=False, delivered_types=[])
     assert fr.failure_category == FailureCategory.delivery_failed.value
     msg = render_message(fr)
-    assert "built and reviewed" in msg and "could not be stored" in msg
+    assert "was built" in msg and "could not be stored" in msg
+    assert "reviewed" not in msg      # the storage line never claims a review (lead decision 2)
     assert "our fault" in msg and "no download" in msg.lower()
 
 

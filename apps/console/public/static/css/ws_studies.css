@@ -2,7 +2,7 @@
    the study panel in the facts column and the Study window. What waits for the user's Proceed is the one live card
    (ws_chat.css).
    Boundaries: values from tokens.css and the refit glass only; no new colour. Status colour only on the status word and
-   the bar. Loaded by ui/js/workspace/studies/index.js (and versions/index.js) through css(). */
+   the bar. Loaded by apps/console/public/static/js/workspace/studies/index.js (and versions/index.js) through css(). */
 
 /* ============================== the card in the chat ============================== */
 /* Inside the frame's card box (.im-card.ws-card, workspace.css) the box is the card: its background, edge and radius

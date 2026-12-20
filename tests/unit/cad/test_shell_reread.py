@@ -38,7 +38,7 @@ def test_the_re_reads_in_the_warm_process_are_the_fresh_readings(tmp_path):
 
 
 def test_a_re_read_reads_the_walls_once(tmp_path, monkeypatch):
-    monkeypatch.setenv(ms.REREAD_ENV, "1")
+    monkeypatch.setenv("HEXERA_SHELL_REREAD", "1")
     step = sf.write_step(sf.t_joint(), tmp_path / "t.step")
     seen: list[str] = []
     real = ms.fork_map
@@ -53,6 +53,6 @@ def test_a_re_read_reads_the_walls_once(tmp_path, monkeypatch):
     seen.clear()
     ms.extract_file(step, tmp_path / "b", mm_per_unit=1.0, deadline_s=0, slivers=False)
     assert "wall pairs" in first and "wall pairs" not in seen and "mid-faces" not in seen
-    monkeypatch.delenv(ms.REREAD_ENV)
+    monkeypatch.delenv("HEXERA_SHELL_REREAD")
     ms.extract_file(step, tmp_path / "c", mm_per_unit=1.0, deadline_s=0, slivers=False)
     _same(tmp_path / "b", tmp_path / "c")

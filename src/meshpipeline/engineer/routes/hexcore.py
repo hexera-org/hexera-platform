@@ -34,7 +34,7 @@ NOT_INPUTS = ("mesh_quality.json", "bodyfit_spec.json", "bodyfit_report.json", "
 #: wall (route A), or our own prisms built cell by cell, stepped where there is no room (route P). "auto" (or none):
 #: the mesher's own order. Whichever starts, the rest of the ladder follows when it gives no clean mesh
 LAYER_BUILDERS = {"grown_on_wall": "A", "cell_by_cell": "P"}
-WORDS_FILES = ("request.txt", "mesh_requirements.json", "cfd_requirements_plan.json")
+WORDS_FILES = ("request.txt", "mesh_requirements.json", "cfd_requirements_plan.json", "user_notes.txt")
 WORDS_STATE = ("request_txt", "user_notes", "notes", "effective_mesh_fidelity")
 #: a native pass number of the engineer's own, far above the platform driver's (1, 2, ...): each build is its own run
 #: on the mesh machine (application/native_submission: the pass joins the run's identity)
@@ -56,18 +56,23 @@ def plan_state(state: Any) -> dict[str, Any]:
     return out
 
 
-def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1) -> dict[str, Any]:
-    """One planned case meshed where the CFD mesher runs: the mesh machine when the run has one (a pass of its own,
-    and off its wall to a bigger machine as the platform's driver does), else here (the lab, the tests)."""
+def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bodyfit") -> dict[str, Any]:
+    """One planned case meshed by `engine` where the CFD mesher runs: the mesh machine when the run has one (a pass of
+    its own, and off its wall to a bigger machine as the platform's driver does), else here (the lab, the tests) - by
+    the mesh image's own local runner."""
     from meshpipeline.contracts.mesh_execution import mesh_executor_bound, note_native_pass
     if not mesh_executor_bound():
-        from meshpipeline.engines.bodyfit.runner import _run_bodyfit_local
-        return dict(_run_bodyfit_local(ws) or {})
+        if engine == "bodyfit":
+            from meshpipeline.engines.bodyfit.runner import _run_bodyfit_local
+            return dict(_run_bodyfit_local(ws) or {})
+        from meshpipeline.contracts.native_time import wall_for
+        from meshpipeline.engines.dispatch import run_engine_local
+        return dict(run_engine_local(ws, engine=engine, timeout=int(wall_for(ws))) or {})
     from meshpipeline.contracts.native_time import run_off_the_wall
     from meshpipeline.engines.runtime import get_engine
     note_native_pass(ws, pass_no)
-    engine = get_engine("bodyfit")
-    return dict(run_off_the_wall(ws, lambda cap: engine.run_cartesian_mesh(ws, timeout=cap), engine="bodyfit",
+    runner = get_engine(engine)
+    return dict(run_off_the_wall(ws, lambda cap: runner.run_cartesian_mesh(ws, timeout=cap), engine=engine,
                                  job_id=job_id) or {})
 
 
@@ -79,6 +84,9 @@ class HexCore(GmshCfd):
     name = "bodyfit"
     purpose = "cfd"
     module = MODULE
+    #: the engines the run builds round a body when the user asks for them (engines/cfd_engineer.ROUTE_OF): a chat on
+    #: this route may settle them (engineer/catalog.connected); a run's own route builds only itself
+    also_builds: tuple[str, ...] = ("snappy", "cfmesh")
 
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2, *, base: str | Path = "",
                  state: Any = None, job_id: str = ""):
@@ -113,7 +121,7 @@ class HexCore(GmshCfd):
         return out
 
     #: what the mesh machine's report keeps beside the build (native.json): the route it took and why
-    native_keys: tuple[str, ...] = ("route", "pick", "not_closed", "wrap", "spare")
+    native_keys: tuple[str, ...] = ("route", "pick", "not_closed", "wrap", "spare", "ceiling_retry")
 
     def job_extra(self) -> dict[str, Any]:
         """What a route built on this one adds to a build's job (hexcore_internal: the inside wrap's one try)."""
@@ -176,6 +184,13 @@ class HexCore(GmshCfd):
         return r
 
 
+#: a rework's reach round its faces when the engineer gives none: this many wall cells (told in mesher_defaults)
+REWORK_REACH_WALL_CELLS = 2.0
+#: a reworked area may come out worse only up to this non-orthogonality (degrees) when the engineer set no limit: a
+#: margin under checkMesh's own 70 (told in mesher_defaults; quality_limits' max_non_ortho wins)
+REWORK_NON_ORTHO_DEG = 65.0
+
+
 def rework_case(run_dir: Path, out: Path, controls: list[dict[str, Any]]) -> str:
     """A build that reworks areas of its base build's mesh: the base's case copied into this build with the reworks
     to run (engines/bodyfit/local_rework.REWORK_FILE, faces turned into points spread over them). '' when the case is
@@ -231,12 +246,13 @@ def rework_case(run_dir: Path, out: Path, controls: list[dict[str, Any]]) -> str
                 h *= 1.5
                 pts = CP._samples(t, h)
             item["wall_points_mm"] = np.round(pts, 6).tolist()
-            item["reach_mm"] = float((c.get("args") or {}).get("reach_mm") or 2.0 * max(wall_mm, 1e-3))
+            item["reach_mm"] = float((c.get("args") or {}).get("reach_mm")
+                                     or REWORK_REACH_WALL_CELLS * max(wall_mm, 1e-3))
         todo.append(item)
-    # the area may come out worse only up to the user's own non-orthogonality limit where they set one, else 65
-    # degrees (the rework's own, under checkMesh's 70); never worse than it was past that
+    # the area may come out worse only up to the engineer's own non-orthogonality limit where it set one, else
+    # REWORK_NON_ORTHO_DEG (told in mesher_defaults); never worse than it was past that
     lim = next((float(c["max_non_ortho"]) for c in reversed(controls) if c.get("op") == "quality_limits"
-                and c.get("max_non_ortho") is not None), 65.0)
+                and c.get("max_non_ortho") is not None), REWORK_NON_ORTHO_DEG)
     write_json(ws / LRW.REWORK_FILE, {"base": base, "reworks": todo, "limit_deg": lim})
     write_json(out / "result.json", {"ok": False, "planned": True, "engine": "bodyfit", "applied": rows,
                                      "notes": [f"the reworks run on {base}'s mesh; every cell outside their areas "
@@ -400,6 +416,9 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                 plan["wall_m"] = (_wall_for_count(plan, target, npz)
                                   or float(plan["wall_m"]) * (est / target) ** 0.5)
                 plan["wall_why"] = f"sized for about {int(target):,} cells"
+                # the engineer's count is the build's budget too, so the cell ceiling's retry (bodyfit/runner,
+                # plan.cell_ceiling) never coarsens the wall back under a count the engineer set above the default
+                plan["budget"] = max(int(plan.get("budget") or 0), int(target))
                 done(f"wall cells {float(plan['wall_m']) / m:.3g} mm, aimed at about {int(target):,} cells "
                      "(the count is approximate)")
             else:
@@ -517,6 +536,15 @@ def plan_overrides(plan: dict[str, Any], controls: list[dict[str, Any]], scene: 
                     note += ("; the cells through a thin wall are the hex core's own (half the local thickness), "
                              "not a setting")
                 done(note)
+        elif op == "time_allowance":
+            # DECISION 5 (clean-out, 20 Dec): the engineer reads the user's "take as long as it needs" and states the
+            # minutes; the wrapped attempt keeps to them instead of BODYFIT_WRAPPED_ATTEMPT_MAX_S (wrapped_run)
+            minutes = float(c["minutes"])
+            usual = float((plan.get("wrap") or {}).get("attempt_max_s") or 0.0) / 60.0
+            plan["wrap"] = {**dict(plan.get("wrap") or {}), "attempt_max_s": int(round(minutes * 60.0)),
+                            "attempt_lifted": f"the engineer's time allowance of {minutes:g} minutes"}
+            done(f"the wrapped attempt may take {minutes:g} minutes (usually {usual:g}); it is used only when the file "
+                 "is wrapped first (not one clean closed solid, or a triangle file)")
     groups = [g for g in groups if g["faces"]]
     if groups:
         _layer_groups(plan, groups, whole, applied)
@@ -596,42 +624,12 @@ def _region_m(r: dict[str, Any]) -> dict[str, Any] | None:
     return None
 
 
-#: above this many cells planned the engineer is told before the build (the CFD cell ceiling: 20 M without asking)
-CELLS_SAY_ABOVE = 20_000_000
-
-
 def cone_volume(c) -> float:
     """A cone's (a frustum's) volume from [x1, y1, z1, x2, y2, z2, r1, r2]: pi L (r1^2 + r1 r2 + r2^2) / 3."""
     import math
 
     c = [float(v) for v in c]
     return math.pi * math.dist(c[:3], c[3:6]) * (c[6] ** 2 + c[6] * c[7] + c[7] ** 2) / 3.0
-
-
-def region_cells(regions: list[dict[str, Any]]) -> int:
-    """About how many cells the refinement regions hold (each region's volume over its cell size cubed; nested ones
-    counted in full, so an upper bound)."""
-    import math
-
-    n = 0.0
-    for r in regions or []:
-        h = float(r.get("m") or 0.0)
-        if h <= 0:
-            continue
-        if r.get("box"):
-            b = [float(v) for v in r["box"]]
-            vol = abs((b[3] - b[0]) * (b[4] - b[1]) * (b[5] - b[2]))
-        elif r.get("sphere"):
-            vol = 4.0 / 3.0 * math.pi * float(r["sphere"][3]) ** 3
-        elif r.get("cylinder"):
-            c = [float(v) for v in r["cylinder"]]
-            vol = math.pi * c[6] ** 2 * math.dist(c[:3], c[3:6])
-        elif r.get("cone"):
-            vol = cone_volume(r["cone"])
-        else:
-            continue
-        n += vol / h ** 3
-    return int(n)
 
 
 #: THE HEX CORE'S CELL ESTIMATE (16 Dec): the air's cells besides the cubes - the band's tetrahedra and the polyhedra
@@ -862,13 +860,16 @@ def _regions_estimate(plan: dict[str, Any], result: dict[str, Any], scene_npz: P
     plan["estimate_parts"] = est_d
     est, extra = est_d["cells"], est_d["region_cubes"]
     plan["estimated_cells"], plan["region_cells"] = est, extra
-    if est > CELLS_SAY_ABOVE and not extra:
-        result["notes"].append(f"the plan holds about {est:,} cells, above {CELLS_SAY_ABOVE // 1_000_000} M: a coarser "
+    # above the cells built without asking (CELL_BUILD_WITHOUT_ASKING through bodyfit/plan.cell_aim, or the
+    # engineer's own count when larger) the engineer is told before the build
+    from meshpipeline.engines.bodyfit.plan import _cells, cell_ceiling
+    above = cell_ceiling(plan)
+    if est > above and not extra:
+        result["notes"].append(f"the plan holds about {est:,} cells, above {_cells(above)}: a coarser "
                                "wall cell or fewer layers keeps it lighter")
-    elif est > CELLS_SAY_ABOVE:
+    elif est > above:
         result["notes"].append(f"the refinement regions hold about {extra:,} cells (about {est:,} in all, above "
-                               f"{CELLS_SAY_ABOVE // 1_000_000} M): a coarser size in them or a smaller region keeps it "
-                               "lighter")
+                               f"{_cells(above)}): a coarser size in them or a smaller region keeps it lighter")
 
 
 def _region_words(r: dict[str, Any]) -> str:
@@ -958,16 +959,21 @@ def _stage(job: dict[str, Any], ws: Path, scene_npz: Path) -> None:
     write_stl_binary(ws / "input.stl", tris)
 
 
-def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path, wall: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Sizes on the wall as built (each wall face's mean edge length, mm), given to the CAD face it lies on."""
+def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path,
+                wall: str | list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Sizes on the wall as built (each wall face's mean edge length, mm), given to the CAD face it lies on. `wall`:
+    the wall patch, or every patch of the body's wall."""
     import numpy as np
 
     from meshpipeline.engines.bodyfit.polymesh_surface import read_boundary_faces, read_boundary_patches, read_points
 
     pm = ws / "constant" / "polyMesh"
-    patch = next(p for p in read_boundary_patches(pm) if p["name"] == wall)
+    names = [wall] if isinstance(wall, str) else list(wall)
+    patches = [p for p in read_boundary_patches(pm) if p["name"] in names]
+    if not patches:
+        raise ValueError(f"no wall patch named {', '.join(names)}")
     P = np.asarray(read_points(pm), dtype=float) * 1e3
-    faces = read_boundary_faces(pm, patch["start_face"], patch["n_faces"])
+    faces = [f for p in patches for f in read_boundary_faces(pm, p["start_face"], p["n_faces"])]
     C = np.zeros((len(faces), 3))
     H = np.zeros(len(faces))
     tri_rows: list[list[int]] = []
@@ -1568,7 +1574,10 @@ LAYER_TOP_AIM_JUMP = 1.0 / 0.30
 def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
     """What the hex core does with anything the engineer leaves unset (engines/bodyfit/plan, far_field), with the
     numbers for this body where its size gives them - told to the engineer BEFORE it decides (look_engines)."""
+    import meshpipeline.settings.policy as polcfg
     from meshpipeline.engines import far_field as FF
+    from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
+    from meshpipeline.engines.bodyfit import enclosed_air as EA
     from meshpipeline.engines.bodyfit import plan as P
     ext = None
     if box_mm and len(box_mm) == 6:
@@ -1596,7 +1605,37 @@ def mesher_defaults(box_mm: list[float] | None) -> dict[str, Any]:
                          "rule": "the layer builders are tried in this order and the best mesh kept; snappyHexMesh's "
                                  "layers are the last resort. Which one built a mesh is in its record (route)"},
         "shape_mend": "a few badly shaped cells are mended in place after the fill (always on)",
+        "cell_ceiling": {"value": P.cell_aim(), "rule": "a delivered mesh past the larger of this and your count_target "
+                         f"is built once more on a wall cell made coarser by the overshoot's square root (x "
+                         f"{_ceiling_margin():g}); the smaller mesh is kept and the retry is in the build's facts "
+                         "(cfd.ceiling_retry). A count_target above it lifts it"},
+        "rework": {"reach_wall_cells": REWORK_REACH_WALL_CELLS, "non_ortho_limit_deg": REWORK_NON_ORTHO_DEG,
+                   "rule": "a rework reaches this many wall cells round its faces unless reach_mm is given, and may "
+                           "come out worse only up to this non-orthogonality unless quality_limits sets max_non_ortho"},
+        # cfd R8 (20 Dec): the hex core's own fixed rules inside the build, told before it, with their numbers
+        "enclosed_rooms": {"opening_cells": EA.OPENING_CELLS,
+                           "rule": "after the fill, air in a room reached only through openings narrower than this many "
+                                   "wall cells (on a wrapped wall: the wrap's sealed width) is taken out of the fluid; "
+                                   "the build's facts say which rooms went (layer_route.rooms_words)"},
+        "wall_refits": {"max": BM.WALL_REFITS, "cells_at": BM.REFIT_AT,
+                        "rule": "when the wall's own triangles take the mesh past the plan's estimate (and past "
+                                "cells_at, or your count when smaller), its smallest curved details are meshed again "
+                                f"coarser, up to {P.MAX_COARSEN:g} times a pass and at most max passes; the build's "
+                                "facts say so (wall_refit)"},
+        "default_wall_coarsening": {"max_factor": P.MAX_COARSEN,
+                                    "rule": "with no wall size or count of yours, the default wall cell is made up to "
+                                            "this many times coarser until the plan fits cells_without_asking; the "
+                                            "plan line says so"},
+        "wrapped_attempt_minutes": {"value": round(float(polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S) / 60.0, 1),
+                                    "rule": "a file that is not one clean closed solid (or a triangle file) is wrapped "
+                                            "first; that wrapped attempt keeps to these minutes. When the user says to "
+                                            "wait however long it takes, set_time_allowance gives it your minutes"},
     }
+
+
+def _ceiling_margin() -> float:
+    from meshpipeline.engines.bodyfit.runner import CEILING_MARGIN
+    return float(CEILING_MARGIN)
 
 
 def layer_top_fix(plan: dict[str, Any], median: float, warn: float, *, cells: int | None = None,
@@ -1885,6 +1924,49 @@ def downloads(ws: Path) -> dict[str, Any]:
             "left_out": {label.get(f, f): str(why) for f, why in (rec.get("left_out") or {}).items()}}
 
 
+def build_choices(out: Path, q: dict[str, Any]) -> dict[str, Any]:
+    """What the hex core chose inside the build, for the engineer to judge and tell (cfd.md R7): whether the wall it
+    looks at is the CAD's own surface or a wrap of it (and why), which layer route the build picked and why (the
+    in-build rail A -> P -> A2 -> B -> last rung), and whether the cell ceiling's retry made the wall coarser than the
+    plan. Never raises: what cannot be read is left out."""
+    try:
+        native = json.loads((out / "native.json").read_text()).get("bodyfit") or {}
+    except (OSError, ValueError, AttributeError):
+        native = {}
+    bf = q.get("bodyfit") if isinstance(q.get("bodyfit"), dict) else {}
+    pick = native.get("pick") if isinstance(native.get("pick"), dict) else {}
+    told: dict[str, Any] = {}
+    route = pick.get("route") or bf.get("route")
+    if route:
+        from meshpipeline.engines.bodyfit.plan import ROUTE_WORDS
+        told["layer_route"] = {"route": route, "is": ROUTE_WORDS.get(str(route), "the layers"),
+                               "why": pick.get("why") or bf.get("why"),
+                               **{k: v for k, v in pick.items() if k.endswith("_words") and v}}
+    w = q.get("wrap") if isinstance(q.get("wrap"), dict) else None
+    if w:
+        told["wall"] = {"wrapped": bool(w.get("wrapped")), "direct": bool(w.get("direct")), "why": w.get("reason"),
+                        "sealed_gap_mm": w.get("sealed_gap_mm"), "words": w.get("words")}
+    else:
+        told["wall"] = {"wrapped": False, "is": "the CAD's own surface, meshed as drawn"}
+    cr = bf.get("ceiling_retry") or native.get("ceiling_retry")
+    if isinstance(cr, dict):
+        told["ceiling_retry"] = {k: cr.get(k) for k in ("cells", "ceiling", "coarser", "cells_after", "kept_first",
+                                                         "words") if cr.get(k) is not None}
+    # cfd R8 (20 Dec): the wall meshed again coarser inside the build (bodyfit_mesh._mesh_wall: WALL_REFITS, REFIT_AT)
+    for name in ("bodyfit_surface.json", "bodyfit_isurface.json"):
+        try:
+            rec = json.loads((out / "case" / name).read_text())
+        except (OSError, ValueError):
+            continue
+        n = int((rec or {}).get("wall_refits") or 0) if isinstance(rec, dict) else 0
+        if n:
+            told["wall_refit"] = {"passes": n, "words": rec.get("wall_refit_words") or (
+                f"the wall was meshed again {n} time{'s' if n != 1 else ''} with its small details coarser, to keep "
+                "the mesh near its plan")}
+            break
+    return told
+
+
 def _measure(job: dict[str, Any]) -> None:
     import numpy as np
 
@@ -1939,7 +2021,10 @@ def _measure(job: dict[str, Any]) -> None:
             facts["limits"] = _limits_built(ws, plan, q, result["applied"])
         facts["cfd"] = {"wall_cell_mm": round(float(plan["wall_m"]) * 1e3, 5),
                         "far_cell_mm": round(float(plan["far_m"]) * 1e3, 4),
-                        "layer_coverage_pct": q.get("layer_coverage_pct"), "route": (q.get("bodyfit") or {}).get("route")}
+                        "layer_coverage_pct": q.get("layer_coverage_pct"), "route": (q.get("bodyfit") or {}).get("route"),
+                        **build_choices(out, q)}
+        if (facts["cfd"].get("ceiling_retry") or {}).get("words"):
+            result["notes"].append("cell ceiling: " + str(facts["cfd"]["ceiling_retry"]["words"]))
         jump = q.get("layer_to_core_jump") or {}
         if jump.get("median") is not None:
             # the step from the last layer to the air over it (layer_census.core_jump: the cell over each whole stack,

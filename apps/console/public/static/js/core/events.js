@@ -14,13 +14,6 @@
  * liftable onto a CDN.
  */
 import { fmtBytes } from "./format.js";
-import { STAGE_ROW, rowDef } from "./run_rows.js";
-
-/** The title of the row a stage feeds (core/run_rows.js), so a stage is never shown as a raw key.
- *  A stage the table does not know joins the run's current row, and reads as that row. */
-export function laneLabel(agent) {
-  return rowDef(STAGE_ROW[agent] || "engine").title;
-}
 
 /** The verdict line the timeline shows. Kept here, not in the renderer, because it is a
  *  statement about the run rather than a piece of layout. Module-private: only the `verdict`
@@ -30,11 +23,6 @@ function verdictText(verdict) {
     ? "The reviewer found the mesh meets your brief."
     : "The reviewer asked for changes.";
 }
-
-/** What a failed verdict turns out to have been once a rebuild follows it: a request for changes,
- *  not the run's last word. The renderer rewords the verdict line with it when the next attempt
- *  opens, and marks the review's lane "sent back" rather than ticking it. */
-export const SENT_BACK = "Verdict: sent back for a rebuild - the reviewer asked for changes";
 
 /** How many attempts a finished run made, as its timeline counts them. Only an attempt in which a
  *  mesher RAN counts - the `meshing` event is published just before the mesher starts, after every

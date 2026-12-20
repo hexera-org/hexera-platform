@@ -14,6 +14,7 @@ from typing import Any
 from meshpipeline.application import study_lead as LEAD
 from meshpipeline.application import worker_records as WR
 from meshpipeline.engineer import ws_registry as REG
+from meshpipeline.engineer.tools import with_example
 
 LOOK_WORKER = {"type": "function", "function": {
     "name": "look_worker",
@@ -30,6 +31,7 @@ LOOK_WORKER = {"type": "function", "function": {
         "pictures": {"type": "array", "items": {"type": "string"},
                      "description": "picture names to show; left out: all of them"}},
         "required": ["builds"]}}}
+with_example(LOOK_WORKER, {"builds": [12, 13], "show": "both"})
 
 
 def _study(session: Any, study_id: str | None) -> dict[str, Any]:

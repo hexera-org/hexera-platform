@@ -182,7 +182,7 @@ services:
       # the FRONTEND is a separate deliverable - bind-mounted so a UI edit is a
       # browser refresh, not a container rebuild (and so it can be lifted out to a
       # CDN/Vercel deploy without touching the API image).
-      - ./ui:/srv/ui:ro
+      - ./apps/console/public/static:/srv/apps/console/public/static:ro
     ports:
       - "8000:8000"
     restart: unless-stopped

@@ -5,7 +5,7 @@ from pathlib import Path
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
-from meshpipeline.agents.builder.tools import _tool_submit_mesh  # noqa: E402
+from meshpipeline.agents.builder.tools.meshing import submit_mesh as _tool_submit_mesh  # noqa: E402
 from meshpipeline.engines.registry import engine_names, get_spec  # noqa: E402
 
 
@@ -38,7 +38,7 @@ def test_submit_mesh_gates_on_the_named_engines_marker(tmp_path):
 # tool crashes are model feedback, never node death (live aorta run died on this)
 
 def test_list_directory_on_a_file_returns_an_error_not_an_exception(tmp_path):
-    from meshpipeline.agents.builder.tools import _tool_list_directory
+    from meshpipeline.agents.builder.tools.workspace import list_directory as _tool_list_directory
     (tmp_path / "flow_topology").write_text("internal")
     out = _tool_list_directory(tmp_path, "flow_topology")
     assert "error" in out and "Not a directory" in out["error"]
@@ -82,10 +82,10 @@ def test_run_mesh_refuses_dispatch_when_loop_budget_too_small(tmp_path, monkeypa
     monkeypatch.setattr("meshpipeline.engines.runtime.get_engine",
                         lambda n="": type("E", (), {"name": "snappy_multiregion",
                                                     "run_cartesian_mesh": _never})())
-    out = T._tool_run_mesh(_ctx(tmp_path, engine="snappy_multiregion", with_geometry=True,
+    out = T.meshing.run_mesh(_ctx(tmp_path, engine="snappy_multiregion", with_geometry=True,
                                 loop_deadline=time.monotonic() + 200))   # < reserve+min
     assert out["error"] == "not_enough_loop_budget_for_remote_run"
-    assert out["required_reserve_seconds"] == T._RUN_MESH_FEEDBACK_RESERVE
+    assert out["required_reserve_seconds"] == T.meshing._RUN_MESH_FEEDBACK_RESERVE
     assert "guidance" in out
     # docs/RULES.md TIME-5: the attempt's own guard ran out - a guard trip beside the case (the
     # attempt is replayed as it was), never a cue to reduce the work
@@ -110,8 +110,8 @@ def test_run_mesh_caps_dispatch_timeout_to_remaining_budget(tmp_path, monkeypatc
             return {"timed_out": True, "rc": -1, "log_tail": ""}
     monkeypatch.setattr("meshpipeline.engines.runtime.get_engine", lambda n="": _E())
     remaining = 1000
-    out = T._tool_run_mesh(_ctx(tmp_path, engine="snappy_multiregion", with_geometry=True,
+    out = T.meshing.run_mesh(_ctx(tmp_path, engine="snappy_multiregion", with_geometry=True,
                                 loop_deadline=time.monotonic() + remaining))
     # engine wants 3000s; only remaining-reserve fits - and the TIMEOUT VERDICT returns
-    assert seen["timeout"] <= remaining - T._RUN_MESH_FEEDBACK_RESERVE
+    assert seen["timeout"] <= remaining - T.meshing._RUN_MESH_FEEDBACK_RESERVE
     assert out["timed_out"] is True and "guidance" in out

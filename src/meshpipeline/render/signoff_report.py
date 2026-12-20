@@ -72,7 +72,7 @@ def _plural(n: int, noun: str) -> str:
 
 
 def past_words(n: int, noun: str = "element") -> str:
-    """How many are past a limit, as the result panel says it (ui/js/viewer/result_panel.js pastWords)."""
+    """How many are past a limit, as the result panel says it (apps/console/public/static/js/viewer/result_panel.js pastWords)."""
     return f"{int(n):,} {_plural(int(n), noun)} past the limit"
 
 

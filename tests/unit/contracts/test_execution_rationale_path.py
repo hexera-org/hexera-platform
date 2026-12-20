@@ -57,46 +57,13 @@ def _bind(monkeypatch, *, own, current=True):
 # parity
 
 
-@pytest.mark.parametrize("cells", [None, 0, 1_200_000])
-def test_both_mesh_ready_routes_say_exactly_the_same_thing(monkeypatch, cells):
-    sync_inner = _Recorder()
-    R.builder_mesh_ready(sync_inner, cells=cells)
-
-    async_inner = _Recorder()
-    _bind(monkeypatch, own=_Own(job_id=async_inner.job_id))
-    asyncio.run(R.abuilder_mesh_ready(OwnershipCheckedPublisher(async_inner), cells=cells))
-
-    assert len(sync_inner.calls) == 1, "the synchronous route did not publish exactly once"
-    assert len(async_inner.calls) == 1, "the execution route did not publish exactly once"
-    assert sync_inner.calls == async_inner.calls, (
-        "the two routes render different rationale for identical input\n"
-        f"  sync : {sync_inner.calls}\n  async: {async_inner.calls}")
-    assert sync_inner.calls[0][0] == "rationale"
-
-
 def test_the_once_per_run_rule_holds_on_the_execution_route(monkeypatch):
     inner = _Recorder()
     _bind(monkeypatch, own=_Own(job_id=inner.job_id))
     pub = OwnershipCheckedPublisher(inner)
-    asyncio.run(R.abuilder_mesh_ready(pub, cells=5))
-    asyncio.run(R.abuilder_mesh_ready(pub, cells=5))
+    asyncio.run(R.abuilder_configuration(pub, ready=True))
+    asyncio.run(R.abuilder_configuration(pub, ready=True))
     assert len(inner.calls) == 1, "the same conclusion was narrated twice on one publisher"
-
-
-def test_the_synchronous_route_is_unchanged_for_its_existing_callers():
-    inner = _Recorder()
-    R.builder_mesh_ready(inner, cells=None)
-    R.builder_mesh_ready(inner, cells=None)
-    assert inner.calls == [("rationale", "The mesh was generated and is ready for review.",
-                           "the mesher completed without fatal errors")]
-
-
-def test_a_publisher_that_cannot_publish_never_breaks_the_synchronous_route():
-    class _Broken(_Recorder):
-        def rationale(self, *a, **k):
-            raise RuntimeError("redis is down")
-
-    R.builder_mesh_ready(_Broken())          # observability never costs a mesh
 
 
 # authorization
@@ -113,7 +80,7 @@ def test_the_execution_route_refuses_without_ownership(monkeypatch, case):
         _bind(monkeypatch, own=_Own(job_id=inner.job_id), current=False)
 
     with pytest.raises(StaleExecutionPublish):
-        asyncio.run(R.abuilder_mesh_ready(OwnershipCheckedPublisher(inner), cells=7))
+        asyncio.run(R.abuilder_configuration(OwnershipCheckedPublisher(inner), ready=True))
     assert inner.calls == [], f"the rationale reached the publisher with {case} ownership"
 
 
@@ -133,13 +100,13 @@ def test_the_execution_route_is_typed_and_gated():
     assert asay.parameters["publish"].annotation in (ExecutionEventPublisher,
                                                      "ExecutionEventPublisher"), \
         "_asay must accept only the ownership-checked contract"
-    amesh = inspect.signature(R.abuilder_mesh_ready)
+    amesh = inspect.signature(R.abuilder_configuration)
     assert amesh.parameters["publish"].annotation in (ExecutionEventPublisher,
                                                       "ExecutionEventPublisher")
     assert inspect.iscoroutinefunction(R._asay)
-    assert inspect.iscoroutinefunction(R.abuilder_mesh_ready)
+    assert inspect.iscoroutinefunction(R.abuilder_configuration)
 
-    # the synchronous route keeps its existing permissive type for its 14 callers
+    # the synchronous route keeps its existing permissive type for its 13 callers
     assert inspect.signature(R._say).parameters["publish"].annotation in (Any_ := ("Any",)) \
         or str(inspect.signature(R._say).parameters["publish"].annotation) == "Any"
 
@@ -154,15 +121,15 @@ def test_the_execution_route_awaits_the_gated_method_and_nothing_else():
     awaited = {id(n.value) for n in ast.walk(_fn("_asay")) if isinstance(n, ast.Await)}
     assert id(calls[0]) in awaited, "_asay does not await its publication"
 
-    delegated = [n.func.id for n in ast.walk(_fn("abuilder_mesh_ready"))
-                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)]
-    assert delegated == ["_asay"], \
-        f"abuilder_mesh_ready routes through {delegated}, not the execution rationale path"
-    assert any(isinstance(n, ast.Await) for n in ast.walk(_fn("abuilder_mesh_ready")))
+    delegated = {n.func.id for n in ast.walk(_fn("abuilder_configuration"))
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name)}
+    assert delegated == {"_asay"}, \
+        f"abuilder_configuration routes through {delegated}, not the execution rationale path"
+    assert any(isinstance(n, ast.Await) for n in ast.walk(_fn("abuilder_configuration")))
 
 
 def test_the_execution_route_never_reaches_around_the_gate():
-    for name in ("_asay", "abuilder_mesh_ready"):
+    for name in ("_asay", "abuilder_configuration"):
         src = ast.unparse(_fn(name))
         assert "_inner" not in src, f"{name} reaches around the ownership check"
         assert ".rationale(" not in src, f"{name} calls the ungated rationale method"
@@ -171,40 +138,23 @@ def test_the_execution_route_never_reaches_around_the_gate():
 def test_only_the_builder_closure_has_adopted_the_execution_route():
     import subprocess
     hits = subprocess.run(
-        ["grep", "-rln", "-e", "abuilder_mesh_ready", "-e", "_asay", "--include=*.py",
+        ["grep", "-rln", "-e", "_asay", "--include=*.py",
          "src/meshpipeline"], capture_output=True, text=True).stdout.splitlines()
     outside = {h for h in hits if "contracts/rationale.py" not in h}
-    # the Snappy driver is the one place the mesh-ready conclusion is reached under ownership
-    assert outside == {"src/meshpipeline/engines/snappy/drivers.py"}, (
+    # the snappy rules driver, the one place outside that reached it, left with the clean-out (20 Dec)
+    assert outside == set(), (
         f"the execution rationale route spread beyond the builder closure: {sorted(outside)}")
 
 
 def test_every_existing_say_caller_still_uses_the_synchronous_route():
     callers = [n for n in ast.walk(TREE)
                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_say"]
-    assert len(callers) == 14, (
-        f"the synchronous rationale surface changed: {len(callers)} _say calls, expected 14")
+    assert len(callers) == 10, (
+        f"the synchronous rationale surface changed: {len(callers)} _say calls, expected 10")
     assert isinstance(EventPublisher, type) or True
 
 
 # builder configuration - the second template the builder-publisher closure reaches
-
-
-@pytest.mark.parametrize("ready", [True, False])
-@pytest.mark.parametrize("detail", ["", "the far-field is too small"])
-def test_both_configuration_routes_say_exactly_the_same_thing(monkeypatch, ready, detail):
-    sync_inner = _Recorder()
-    R.builder_configuration(sync_inner, ready=ready, detail=detail)
-
-    async_inner = _Recorder()
-    _bind(monkeypatch, own=_Own(job_id=async_inner.job_id))
-    asyncio.run(R.abuilder_configuration(OwnershipCheckedPublisher(async_inner),
-                                         ready=ready, detail=detail))
-
-    assert len(sync_inner.calls) == 1 and len(async_inner.calls) == 1
-    assert sync_inner.calls == async_inner.calls, (
-        f"the two configuration routes differ\n  sync : {sync_inner.calls}\n"
-        f"  async: {async_inner.calls}")
 
 
 def test_the_configuration_once_per_run_rule_holds_on_the_execution_route(monkeypatch):

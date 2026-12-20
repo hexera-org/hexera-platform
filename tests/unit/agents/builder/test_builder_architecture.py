@@ -43,7 +43,7 @@ def test_builder_dispatch_tool_surface_is_exactly_the_bounded_set():
 def test_builder_retains_run_mesh_it_is_not_a_spec_only_stub():
     assert "run_mesh" in EXPECTED_DISPATCH_TOOLS
     assert "run_mesh" in _dispatch_tool_names()
-    assert hasattr(tools, "_tool_run_mesh")
+    assert hasattr(tools.meshing, "run_mesh")
 
 
 def test_unknown_tool_name_is_contained_not_executed(tmp_path):
@@ -84,8 +84,8 @@ def test_builder_package_does_not_import_terminal_or_scheduling_authority():
 
 
 def test_active_tools_are_a_subset_of_the_dispatchable_set():
-    from meshpipeline.engines.registry import all_engine_names
-    for engine in all_engine_names():
+    from meshpipeline.engines.registry import ENGINE_CATALOG
+    for engine in ENGINE_CATALOG:
         for t in tools._active_tools(engine):
             name = t.get("function", {}).get("name")
             # configure_mesh's engine palette IS configure_mesh (same dispatch name)

@@ -1,8 +1,9 @@
 # Responsibility: Pin the far-field extent check for boxes whose faces lie on the body by design: a half model on its symmetry plane, a slab between two, a car on the ground - and that a box which really touches the body, or a symmetry plane on the wrong face, is still refused.
-# Boundaries: the typed extent verdict, the legacy prose gate, the snappy pre-flight and box builder, and the manifest record the post-mesh gate reads. No mesher runs.
+# Boundaries: the typed extent verdict on a planned box, the legacy prose gate, the snappy box builder, and the manifest record the post-mesh gate reads. No mesher runs.
 from __future__ import annotations
 
 import json
+from types import SimpleNamespace
 
 import pytest
 
@@ -12,7 +13,6 @@ from meshpipeline.engines.domain_extent_gate import (
     evaluate_domain_extents,
     manifest_symmetry_faces,
 )
-from meshpipeline.engines.preflight import check_domain
 from meshpipeline.engines.snappy import snappy_runner as R
 
 # The NASA CRM high-lift half model as the pipeline staged it (crm_highlift_takeoff.step, inches,
@@ -44,6 +44,19 @@ def _manifest(dmin, dmax, body_min, body_max, *, symmetry_faces=None, patch_type
     return {"flow_topology": topology, "geometry": geom,
             "patch_types": patch_types or {"aircraft": "wall", "symmetry": "symmetry",
                                            "farfield": "farfield"}}
+
+
+def check_domain(*, requested, reference_length_m, strict: bool, flow_axis, body_min, body_max, domain_min,
+                 domain_max, grounded: bool, symmetry_faces=None):
+    """The extent verdict on a planned box (the post-mesh gate's own judgement of that box): None when it passes or
+    is a lenient near miss, else its misses - what a box measured before meshing would be refused for."""
+    v = evaluate_domain_extents(requested, reference_length_m,
+                                {"geometry": {"domain_box": _box(domain_min, domain_max),
+                                              "body_box": _box(body_min, body_max)}},
+                                flow_axis=flow_axis, grounded=grounded, symmetry_faces=list(symmetry_faces or []))
+    if v.status == "block" or (v.status == "miss" and strict):
+        return SimpleNamespace(cause=FailureCause.DOMAIN_EXTENT, facts={"misses": list(v.misses)})
+    return None
 
 
 def _crm_box():

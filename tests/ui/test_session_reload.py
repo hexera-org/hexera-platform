@@ -9,9 +9,10 @@ from conftest import assert_clean
 
 pytestmark = pytest.mark.ui
 
-HISTORY = {"session_id": "s-reload", "job_id": None, "geometry_filename": "bracket.step",
+# a shell part (a kept route: no Opus path owns a shell, so `opus` is false and its older intake's buttons are drawn)
+HISTORY = {"session_id": "s-reload", "job_id": None, "geometry_filename": "bracket.step", "opus": False,
            "messages": [{"role": "assistant", "content": "Geometry received. What are you meshing this for?"},
-                        {"role": "user", "content": "FEA"},
+                        {"role": "user", "content": "FEA, as a shell"},
                         {"role": "assistant", "content": "What will you analyze?"},
                         {"role": "user", "content": "x", "_synthetic": True}],
            "choices": [{"label": "Static stress", "send": "Static stress", "soon": False}],
@@ -33,14 +34,16 @@ def test_a_reload_draws_the_conversation_and_its_open_step(live):
               open: !document.getElementById('chat-input').disabled,
               upload: !document.getElementById('step-file-input').disabled};
     })()""".replace("__H__", json.dumps(HISTORY)))
-    assert out["said"] == ["Geometry received. What are you meshing this for?", "FEA", "What will you analyze?"], out
+    assert out["said"] == ["Geometry received. What are you meshing this for?", "FEA, as a shell",
+                           "What will you analyze?"], out
     assert out["buttons"] == ["Static stress"] and out["label"] == "bracket.step", out
     assert out["open"] and not out["upload"], out
     assert_clean(live, "a reloaded conversation")
 
 
 PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
-CARD = {"purpose": "internal_cfd", "purpose_label": "Internal CFD", "engine_label": "hex core",
+# the older plan card is a kept route's (a shell: render/stage.js brief; Opus's own plan carries mesh_plan.engineer)
+CARD = {"purpose": "structural", "mesh_as": "shell", "purpose_label": "Structural (FEA)", "engine_label": "Gmsh",
         "checks": [{"label": "Boundary names are unique", "status": "pass"}], "plan_line": PLAN_LINE,
         "job_id": "run-1"}
 

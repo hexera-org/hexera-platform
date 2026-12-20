@@ -127,7 +127,7 @@ def test_review_wiring_is_unified_post_c2():
 # last-mile wiring (the audit's five catches - each was a real bug)
 
 def test_submit_mesh_gates_on_the_deck_not_polymesh(tmp_path):
-    from meshpipeline.agents.builder.tools import _tool_submit_mesh
+    from meshpipeline.agents.builder.tools.meshing import submit_mesh as _tool_submit_mesh
     out = _tool_submit_mesh(tmp_path, "gmsh")
     assert not out["success"] and "gmsh_spec.json" in out["error"]
     (tmp_path / "mesh.inp").write_text("*Heading")

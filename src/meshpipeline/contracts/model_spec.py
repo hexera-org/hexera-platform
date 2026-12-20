@@ -43,9 +43,9 @@ from typing import Any
 #: the rules this module is the code of (docs/RULES.md, NOTE family)
 RULE_SPEC = "NOTE-spec1"        # one spec from words and clicks, shown and editable, obeyed by every route
 RULE_SAID = "NOTE-spec2"        # every ask recorded with what became of it; nothing said, nothing changes
-RULE_EDITS = "NOTE-spec3"       # the user's edits on the panel win over the reading, until newer words say otherwise
+# NOTE-spec3: the user's edits on the panel win over the reading, until newer words say otherwise
 RULE_ROWS = "NOTE-spec5"        # requirement rows (said, set, proposed; next best or not possible, with why); ACTIONS
-RULE_BRIEF = "NOTE-spec6"       # anything the user gives, read by the model into open rows quoting their words
+# NOTE-spec6: anything the user gives, read by the model into open rows quoting their words
 
 VERSION = 1
 #: the file every run's workspace gets (the deck writer reads it beside the mesh)
@@ -84,8 +84,6 @@ SOL = {"modal": "SOL 103", "static": "SOL 101", "buckling": "SOL 105", "frequenc
 # #
 
 RULE_IN_FILE = "NOTE-spec11"
-#: the deck pieces a spec can ask for, as the card names them
-DECK_PIECES = ("bolts", "contact", "supports", "gravity", "forces", "loads", "analysis", "materials")
 #: the pieces the model route's deck writer (engines/model_route, model_deck) writes into the delivered file today -
 #: for a model it builds (builds_model): forces and contact are not written yet
 DECK_WRITTEN: frozenset[str] = frozenset({"bolts", "supports", "gravity", "analysis", "materials"})
@@ -104,9 +102,6 @@ NOT_IN_FILE = {
     "analysis": "not in the solver file yet - it holds the mesh only; add the solution cards before you solve",
     "materials": "not in the solver file yet - each part names a material number for you to fill in",
 }
-#: what each piece is called in a sentence
-PIECE_WORDS = {"bolts": "the bolts", "contact": "the contact", "supports": "the supports", "gravity": "the gravity load",
-               "forces": "the forces", "loads": "the loads", "analysis": "the analysis", "materials": "the materials"}
 
 
 def builds_model(spec: Mapping | None) -> bool:
@@ -916,7 +911,6 @@ def _deck_status(pieces: Iterable[str], spec: Mapping | None) -> dict:
 #: a count across one feature: kept and shown, no mesher lane places it yet
 ACROSS_FEATURE_WHY = ("kept in your model's settings; the mesher has no count for one feature yet, so the size there "
                       "comes from your other sizes")
-HEX_NEXT_BEST = "meshed with 10-node tetrahedra - an all-hex mesh of a milled body is not built yet"
 #: NOTE-spec4: a hex body is swept by the model route (engines/model_route) - bricks, first order
 HEX_ORDER_NEXT_BEST = "swept as 8-node hexahedra (CHEXA) - the hex mesh is first order"
 SHELL_ORDER_NEXT_BEST = "written as first-order shells (CQUAD4 / CTRIA3) - second-order shells are not written yet"
@@ -1288,7 +1282,7 @@ def read(workspace: Any) -> dict | None:
     return clean(got) if isinstance(got, Mapping) else None
 
 
-__all__ = ["ACTIONS", "DECK_PIECES", "builds_model", "DECK_WRITTEN", "NOT_IN_FILE", "OPTION_ACTIONS", "in_file", "not_in_file", "asked_of_file", "pieces_of", "read_options", "requirements", "ANALYSES", "FILE", "RULE_EDITS", "RULE_SAID", "RULE_SPEC", "TREATMENTS", "analysis_line", "body_line",
+__all__ = ["ACTIONS", "builds_model", "DECK_WRITTEN", "NOT_IN_FILE", "OPTION_ACTIONS", "in_file", "not_in_file", "asked_of_file", "pieces_of", "read_options", "requirements", "ANALYSES", "FILE", "RULE_SAID", "RULE_SPEC", "TREATMENTS", "analysis_line", "body_line",
            "clean", "connection_line", "constraint_line", "deck_lines", "edits_overtaken", "empty", "face_sizes",
            "get_at", "kept_solid", "left_out", "load_line", "mesh_as", "per_body", "read", "said_anything", "set_at",
            "treatments", "view", "with_edits", "write"]

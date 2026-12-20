@@ -1,5 +1,5 @@
 # Responsibility: Verify the console shows engineering text exactly as the server makes it, keeps numbers with their units, and leaves code and the user's words alone.
-# Boundaries: ui/js/core/engineering_text.js and the chat bubble that uses it, in a real browser; the rules themselves are pinned in tests/unit/contracts.
+# Boundaries: apps/console/public/static/js/core/engineering_text.js and the chat bubble that uses it, in a real browser; the rules themselves are pinned in tests/unit/contracts.
 from __future__ import annotations
 
 import json

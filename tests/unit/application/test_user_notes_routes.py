@@ -14,47 +14,6 @@ SPEC = ("Assembly of 6 solids, mm.\n"
 NOTES = un.clean([un.make(SPEC, source=un.SOURCE_CHAT, turn=2)])
 
 
-# CFD: the snappy planner reads them, and its one-line remark reaches the result
-
-def test_cfd_the_snappy_plan_is_shown_the_notes_and_its_remark_is_kept(tmp_path, monkeypatch):
-    import meshpipeline.cad.analysis as analysis
-    import meshpipeline.cad.prepared_surface as prepared
-    import meshpipeline.contracts.execution_guard as guard
-    from meshpipeline.contracts import model_inference as llm
-    from meshpipeline.contracts.model_inference import ModelRoundResult
-    from meshpipeline.engines.snappy import planner
-
-    (tmp_path / "input.stl").write_text("solid x\nendsolid x\n")
-    un.write_file(tmp_path, NOTES)
-    monkeypatch.setattr(prepared, "require_metre_surface", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "analyze_surface", lambda s: {
-        "diag": 1.0, "extent": [1, 1, 1], "surface_area": 1.0, "min_feature": 0.01})
-    monkeypatch.setattr(analysis, "recommend_refinement", lambda a, **k: {
-        "surface_level": 3, "feature_level": 4})
-
-    async def _owner(*a, **k):
-        return None
-    monkeypatch.setattr(guard, "assert_still_owner", _owner)
-    seen: dict = {}
-
-    async def _plan(messages, **kw):
-        seen["user"] = messages[-1]["content"]
-        return ModelRoundResult(assistant_text=json.dumps(
-            {"approach": "body-fitted", "n_layers": 10, "max_cells": 2_000_000,
-             "notes_remark": "refined the four bolt holes; the vent holes stay (not removed)"}),
-            finish_reason="stop")
-    monkeypatch.setattr(llm, "call_planner_model", _plan)
-    out = asyncio.run(planner.plan_with_accounting(workspace=tmp_path, job_id="j", request_txt="r"))
-    assert SPEC in seen["user"] and "GUIDANCE" in seen["user"]
-    assert out.plan and "notes_remark" not in out.plan
-    assert un.read_remarks(tmp_path) == [
-        "refined the four bolt holes; the vent holes stay (not removed)"]
-
-
-def test_cfd_a_run_without_notes_shows_the_planner_exactly_what_it_did(tmp_path):
-    assert un.workspace_block(tmp_path, consumer="snappy_planner") == ""
-
-
 # FEA: the judgement calls are shown them; a run without notes asks the question it always did
 
 def _record():

@@ -361,16 +361,6 @@ def test_a_talk_during_a_run_says_plainly_which_of_the_two_happens(tmp_path):
         assert "if its first build has not started yet" not in text
 
 
-def test_a_run_status_line_has_no_check_labels_and_rounds_as_the_panel_does():
-    from meshpipeline.engines.size_claims import plain_status
-    lines = [{"id": "A3", "says": "plate kept"}, {"id": "N1", "says": "growth"}]
-    assert plain_status("“plate kept” A3: the largest element is 2.019 mm against a limit of 2.0 mm", lines) == \
-        "“plate kept” the largest element is 2.02 mm against a limit of 2.0 mm"
-    assert plain_status("A3: the largest element is 2.019 mm against a limit of 2.0 mm", lines) == \
-        "the largest element is 2.02 mm against a limit of 2.0 mm"
-    assert plain_status("the check line N1 misses: growth 1.934 (N1)", lines) == "a check misses: growth 1.93"
-
-
 # ------------------------------------------------------------------- 6. the checked reply is shown the moment it passes
 def test_the_checked_reply_is_handed_on_the_moment_reply_accepts_it(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
@@ -393,9 +383,12 @@ def test_the_chat_writes_and_pushes_the_reply_before_the_record_is_stored(tmp_pa
     order = []
     monkeypatch.setattr(REC, "restore", lambda sid, here: None)
     monkeypatch.setattr(REC, "save", lambda here, sid: order.append("record stored"))
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, row: order.append(("written", row["status"], row["reply"])))
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1"})
-    monkeypatch.setattr(chat_push, "publish", lambda sid, key, status, doing="": order.append(("pushed", status, doing)))
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: order.append(("written", row["status"],
+                                                                                 row.get("reply"))))
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, row: None)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "k1"})
+    monkeypatch.setattr(chat_push, "publish", lambda sid, key, status, doing="", **k: order.append(("pushed", status,
+                                                                                                  doing)))
 
     async def _talk(here, **k):
         k["on_reply"]("Yes, 4 mm.", "4 mm everywhere", True)
@@ -403,9 +396,10 @@ def test_the_chat_writes_and_pushes_the_reply_before_the_record_is_stored(tmp_pa
         return "Yes, 4 mm.", "4 mm everywhere", None, True
     monkeypatch.setattr(EC, "_talk", _talk)
     assert EC.run_talk(session_id="s1", owner_id="u1", key="k1", text="Is 4 mm fine?") == {"status": "done"}
-    # a status line first; the reply written and pushed before the turn's end and the record's store
-    assert order[0] == ("pushed", "thinking", "Reading your message…")
-    assert order[1:4] == [("written", "done", "Yes, 4 mm."), ("pushed", "done", ""), "turn over"]
+    # the first sign first (no made-up status line, 20 Dec); the reply written and pushed before the turn's end and
+    # the record's store
+    assert order[0] == ("pushed", "thinking", "") and order[1] == ("written", "thinking", None)
+    assert order[2:5] == [("written", "done", "Yes, 4 mm."), ("pushed", "done", ""), "turn over"]
     assert order.index("record stored") > order.index("turn over")
 
 
@@ -464,5 +458,3 @@ def test_a_reply_naming_faces_by_id_goes_back_then_says_them_as_faces(tmp_path):
     assert out.messages == ["The two tip-side blade edges get finer."]
     told = json.dumps(eng.requests[1][0])
     assert "never sees face, edge or part ids (F23, F24)" in told
-    from meshpipeline.engines.size_claims import without_place_ids
-    assert without_place_ids(said) == "The edges on face 23 and face 24 get finer."

@@ -34,10 +34,10 @@ def test_where_the_curve_rule_breaks_the_limit_the_stack_steps_down_there_alone(
     # a 1 mm ball, finely gridded: at its poles the triangles are slivers the curve rule still stacks on, and the faces
     # between those columns are past the limit; everywhere else the stack wraps round inside it
     V, T = _sphere(1.0, 48, 24)
-    monkeypatch.setattr(PL, "FAN_LOCAL_UNDO", False)
-    kept = PL.build(V, T, first=0.2, growth=1.2, n=5, rec={}, keep_first=False)
+    with monkeypatch.context() as mp:                             # the stack without the step-down, for reference
+        mp.setattr(PL, "_fan_local_undo", lambda *a, **k: None)
+        kept = PL.build(V, T, first=0.2, growth=1.2, n=5, rec={}, keep_first=False)
     assert (PL.cell_angles(kept)[0] > PL.FAN_FACE_MAX).sum() > 0
-    monkeypatch.setattr(PL, "FAN_LOCAL_UNDO", True)
     rec: dict = {}
     st = PL.build(V, T, first=0.2, growth=1.2, n=5, rec=rec, keep_first=False)
     assert rec["fan_faces_past_before"] > 0 and rec["fan_faces_past_after"] == 0
@@ -53,9 +53,9 @@ def test_a_step_down_that_does_not_square_the_faces_is_taken_back(monkeypatch):
     # the 2 mm ball's worst faces are skewed on the wall itself: lowering their columns would only add faces past
     V, T = _sphere(2.0)
     monkeypatch.setattr(PL, "FAN_FACE_MAX", 45.0)
-    monkeypatch.setattr(PL, "FAN_LOCAL_UNDO", False)
-    kept = PL.build(V, T, first=0.2, growth=1.2, n=5, rec={}, keep_first=False)
-    monkeypatch.setattr(PL, "FAN_LOCAL_UNDO", True)
+    with monkeypatch.context() as mp:                             # the stack without the step-down, for reference
+        mp.setattr(PL, "_fan_local_undo", lambda *a, **k: None)
+        kept = PL.build(V, T, first=0.2, growth=1.2, n=5, rec={}, keep_first=False)
     rec: dict = {}
     st = PL.build(V, T, first=0.2, growth=1.2, n=5, rec=rec, keep_first=False)
     assert rec["fan_faces_past_before"] > 0 and rec["fan_undo_nodes"] == 0

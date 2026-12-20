@@ -1,4 +1,4 @@
-# Responsibility: Verify the visual surface is two methods over closed inputs, satisfied by the runtime directly.
+# Responsibility: Verify the runtime offers the two review methods over closed inputs.
 from __future__ import annotations
 
 import dataclasses
@@ -9,13 +9,6 @@ import pytest
 
 from meshpipeline.agents.reviewer.interaction_inputs import VisualReviewInteractionInputs
 from meshpipeline.agents.reviewer.render_runtime import ReviewerRenderRuntime
-from meshpipeline.agents.reviewer.visual_surface import ReviewerVisualSurface
-
-
-# the protocol is exactly two methods
-def test_the_surface_has_exactly_two_methods():
-    methods = {n for n in dir(ReviewerVisualSurface) if not n.startswith("_")}
-    assert methods == {"initial_context", "execute_viewer_tool"}, methods
 
 
 def test_the_runtime_satisfies_the_surface_directly():

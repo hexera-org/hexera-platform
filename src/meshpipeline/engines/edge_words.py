@@ -23,7 +23,6 @@ nothing and is said not applied, with the next best.
 """
 from __future__ import annotations
 
-import math
 import re
 
 import numpy as np
@@ -220,13 +219,5 @@ def built(where: str, tris, asked_m: float, *, flow_axis: int = 0, flow_sign: in
     return out
 
 
-def edge_cell_scale(typed_m: float | None, auto_edge_m: float) -> float:
-    """The factor on the automatic edge cell: the size typed over the automatic one (held to (0, 1]), else
-    EDGE_ASK_SCALE."""
-    if typed_m is not None and auto_edge_m > 0 and math.isfinite(float(typed_m)) and float(typed_m) > 0:
-        return float(min(1.0, float(typed_m) / float(auto_edge_m)))
-    return EDGE_ASK_SCALE
-
-
-__all__ = ["EDGE_ASK_SCALE", "MET_WITHIN", "RULE", "built", "edge_cell_scale", "edge_kinds", "is_edge_place",
+__all__ = ["EDGE_ASK_SCALE", "MET_WITHIN", "RULE", "built", "edge_kinds", "is_edge_place",
            "resolve"]

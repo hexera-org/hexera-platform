@@ -149,10 +149,8 @@ def test_a_refused_but_kept_mesh_whose_thin_parts_were_held_gets_the_retry_on_it
     with_thin = {**base, "executor_failure_facts": {EF.THIN_RETRY_FACT: thin}}
     assert EF.refusal_without_lever(without) is True, "layer_stack has no lever on cfMesh"
     assert EF.refusal_without_lever(with_thin) is False, "the thin parts' full rule is the lever"
-    assert route_after_executor(with_thin) == "node_classifier"
-    # no attempt left: the run's best sound mesh, as before
-    spent = {**with_thin, "retry_count": bcfg.MAX_BUILDER_RETRIES + 1}
-    assert route_after_executor(spent) != "node_classifier"
+    # (a flow run is Opus's from its start: it never reaches the classifier - Opus's next turn reads the refusal)
+    assert route_after_executor(with_thin) != "node_classifier"
     # and the next attempt on the same engine plans the full rule from this attempt's records
     nxt = tmp_path / "attempt_2"
     nxt.mkdir()

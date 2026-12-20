@@ -7,9 +7,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, model_validator
 
-#: The most files one message or note carries (NOTE-16): the chat says it in one line when more are attached.
+#: The most files one message carries (NOTE-16): the chat says it in one line when more are attached.
 MAX_ATTACHMENTS = 5
-#: The most faces picked on the model one message or note carries (NOTE-17).
+#: The most faces picked on the model one message carries (NOTE-17).
 MAX_FACES = 20
 
 
@@ -21,7 +21,7 @@ class FaceRef(BaseModel):
 
 
 class _Carried(BaseModel):
-    """WHAT A MESSAGE OR NOTE MAY CARRY BESIDE ITS WORDS: the files the user attached (ids from
+    """WHAT A MESSAGE MAY CARRY BESIDE ITS WORDS: the files the user attached (ids from
     POST /api/v1/chat/attachments) and the faces they picked on the model. Either lets the words be empty."""
     attachments: list[str] = Field(default_factory=list, max_length=MAX_ATTACHMENTS)
     faces: list[FaceRef] = Field(default_factory=list, max_length=MAX_FACES)
@@ -38,19 +38,6 @@ class ChatMessageIn(_Carried):
     def _words_or_carried(self) -> ChatMessageIn:
         if not self.content.strip() and not self.carries():
             raise ValueError("The message is empty.")
-        return self
-
-
-class ChatNoteIn(_Carried):
-    """The console's notes box: anything specific about the simulation, kept exactly as typed
-    (contracts/user_notes). Long enough for a pasted spec sheet."""
-    session_id: uuid.UUID
-    text: str = Field(default="", max_length=20_000)
-
-    @model_validator(mode="after")
-    def _words_or_carried(self) -> ChatNoteIn:
-        if not self.text.strip() and not self.carries():
-            raise ValueError("The note is empty.")
         return self
 
 
@@ -72,21 +59,12 @@ class ChatResponse(BaseModel):
     session_id: uuid.UUID
     reply: str
     done: bool = False
-    request_txt: str | None = None
     job_id: uuid.UUID | None = None
     awaiting_confirmation: bool = False
     # WHAT WAS ACTUALLY AGREED, from the application's own finalized fields - not the
     # model's prose re-read by the browser. Absent until Intake settles a brief; see
     # application.intake_brief for the shape and for what it must never carry.
     brief: dict[str, Any] | None = None
-    # The turn's PUBLIC trace - reasoning activity, tool lifecycle and application
-    # rationale for work that happened before a job (and therefore before any Redis
-    # channel) existed. Already projected for the deployment's trace mode.
-    trace: list[dict[str, Any]] = []
-    # THE OPEN ENGINE QUESTION, drawn as a choice: the engine proposed and every engine that can
-    # take the file, with its measured fit and reason (agents/intake/measured_choice.choice_payload).
-    # Present only while the question is open; the user's pick is sent back as an ordinary message.
-    engine_choice: dict[str, Any] | None = None
     # THE BUTTONS under an application question (application/purpose_map.choices_for): what the
     # mesh is for, when the words did not say, and an FEA part's analysis type. Each is
     # {label, send, soon}; a click sends `send` as an ordinary message. Empty for any other reply.

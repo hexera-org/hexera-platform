@@ -2,7 +2,7 @@
 #   pixel the axes put it at (computed here from the frame, independently of the drawing code), the limit line sits at
 #   the limit, failing builds are ringed and no other is, the spread bar spans the measured min-max, and the histogram
 #   and bar kinds draw one mark per bin and per build.
-# Boundaries: the package's own module (ui/js/workspace/plot/chart.js) in the console page; no network, no registry.
+# Boundaries: the package's own module (apps/console/public/static/js/workspace/plot/chart.js) in the console page; no network, no registry.
 from __future__ import annotations
 
 import json

@@ -1,5 +1,9 @@
 # Responsibility: Verify a run with a gate-passing mesh is delivered whatever the review said: the measured limits decide (docs/RULES.md VER-1..5) and the review's points, a wrong-problem claim included, are notes.
 # Boundaries: terminal status, the closing message and record, the API's review outcome, best-mesh selection, routing and the identical-evidence memo.
+# KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7 and 10): the older review and its delivery run only on
+# a kept route's run - here a REAL kept 2D external flow on cfMesh (the 'empty' front/back patch a 2D intake declares,
+# the owner the run's start records, never a forged one). A 3D snappyHexMesh run is Opus's: its side is
+# tests/unit/pipeline/test_older_routes_pipeline_runtime.py.
 from __future__ import annotations
 
 import json
@@ -11,6 +15,7 @@ import pytest
 from meshpipeline.application import final_result as fr
 from meshpipeline.application.review_delivery import select
 from meshpipeline.pipeline import engine_fallback as lad
+from meshpipeline.pipeline import opus_run
 
 jlog = logging.getLogger(__name__)
 
@@ -29,18 +34,20 @@ CRM_FINDINGS = [
 
 
 def _state(**over) -> dict:
-    s = {"job_id": "e0fa8ad0", "engine": "snappy", "purpose": "external_cfd",
-         "engine_source": "suggested_confirmed", "input_kind": "solid-body", "dimensionality": "3D",
+    s = {"job_id": "e0fa8ad0", "engine": "cfmesh", "purpose": "external_cfd",
+         "engine_source": "suggested_confirmed", "input_kind": "body-surface", "dimensionality": "2D",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
                             {"name": "farfield", "type": "farfield"},
-                            {"name": "symmetry", "type": "symmetry"}],
-         "request_txt": "Takeoff aero on this half-model airliner, 70 m/s, 5 prism layers.",
+                            {"name": "frontAndBack", "type": "empty"}],
+         "request_txt": "Takeoff aero on this wing section, 70 m/s, 5 prism layers.",
          "review_brief_txt": "", "api_failure": "", "executor_success": True,
          "executor_failed_gate": "", "reviewer_verdict": "FAIL", "retry_count": 2,
          "reviewer_axis_findings": [dict(f) for f in CRM_FINDINGS], "requirement_caveats": [],
          "user_dispute": {}, "engine_ladder": {}, "review_history": []}
     s.update(over)
-    return s
+    owner = opus_run.owner_of(s)
+    assert owner == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
+    return {**s, opus_run.RUN_OWNER: owner}
 
 
 def _final(state: dict, status: str) -> fr.FinalResult:
@@ -50,7 +57,7 @@ def _final(state: dict, status: str) -> fr.FinalResult:
                            fr.reviewer_notes_caveat(outcome)) if c]
     result = fr.build_final_result(
         job_id="j", owner_id="o", status=fr.TerminalStatus(status), engine=state["engine"],
-        purpose=state["purpose"], dimensionality="3D", approved_snapshot_id="",
+        purpose=state["purpose"], dimensionality="2D", approved_snapshot_id="",
         executor_success=bool(state.get("executor_success")),
         reviewer_verdict=fr.recorded_review_verdict(outcome),
         failed_gate=state.get("executor_failed_gate", ""), api_failure=state.get("api_failure", ""),
@@ -88,8 +95,8 @@ def test_a_clean_pass_is_still_a_plain_pass():
 def test_succeeded_beside_a_fail_still_requires_the_stated_concerns():
     with pytest.raises(ValueError):
         fr.build_final_result(
-            job_id="j", owner_id="o", status=fr.TerminalStatus.succeeded, engine="snappy",
-            purpose="external_cfd", dimensionality="3D", approved_snapshot_id="",
+            job_id="j", owner_id="o", status=fr.TerminalStatus.succeeded, engine="cfmesh",
+            purpose="external_cfd", dimensionality="2D", approved_snapshot_id="",
             executor_success=True, reviewer_verdict="FAIL", failed_gate="", api_failure="",
             attempts=2, attempts_max=3, required_ready=True, delivered_types=["mesh"],
             optional_warnings=[], requirement_caveats=[])
@@ -215,15 +222,15 @@ def test_identical_evidence_has_one_key_and_a_changed_mesh_another(tmp_path):
     from meshpipeline.agents.reviewer.visual import _evidence_key
     from meshpipeline.engines.registry import get_spec
     (tmp_path / "system").mkdir()
-    (tmp_path / "system" / "snappyHexMeshDict").write_text("layers 5")
-    args = {"engine": "snappy", "purpose": "external_cfd", "request": "r", "brief": "b",
-            "confirmed": "c", "workspace": tmp_path, "spec": get_spec("snappy"),
+    (tmp_path / "system" / "meshDict").write_text("layers 5")
+    args = {"engine": "cfmesh", "purpose": "external_cfd", "request": "r", "brief": "b",
+            "confirmed": "c", "workspace": tmp_path, "spec": get_spec("cfmesh"),
             "manifest": {"quality": {"layer_coverage_pct": 48.0194}, "cell_count": 1219085}}
     key = _evidence_key(**args)
     assert key == _evidence_key(**args)
     assert key != _evidence_key(**{**args, "manifest": {"quality": {"layer_coverage_pct": 57.1},
                                                          "cell_count": 1219085}})
-    (tmp_path / "system" / "snappyHexMeshDict").write_text("layers 3")
+    (tmp_path / "system" / "meshDict").write_text("layers 3")
     assert key != _evidence_key(**args)
 
 

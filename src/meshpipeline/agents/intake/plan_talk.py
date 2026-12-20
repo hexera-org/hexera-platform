@@ -410,11 +410,9 @@ def asked_last(messages: Iterable[Mapping]) -> bool:
 STILL_READING = "Still reading that one. The list on the card will show it in a moment."
 #: not read now (the part still measured, or nothing to read it): the yes reads it first (NOTE-5)
 READ_BEFORE_RUN = "Kept. I'll read it before the mesh starts."
-#: NOTE-25: words the checklist takes nothing from are kept for the run and said to be kept, never turned away
-KEPT_RULE = "NOTE-25"
-#: CHAT-new2: what words that set nothing do, said as it is - never "I'll keep that in mind" (an empty promise the run
-#: box then contradicted one line later: "Not applied: ... no mesh setting of ours matches it yet", 3 Dec)
-CHAT_TRUE_RULE = "CHAT-new2"
+# NOTE-25: words the checklist takes nothing from are kept for the run and said to be kept, never turned away.
+# CHAT-new2: what words that set nothing do, said as it is - never "I'll keep that in mind" (an empty promise the run
+# box then contradicted one line later: "Not applied: ... no mesh setting of ours matches it yet", 3 Dec)
 #: NOTE-25 / CHAT-new2: the fallback when the checklist took nothing from a statement of context ("the part is cast
 #: aluminium"): it sets nothing, and that is said
 NOT_READ = "That doesn't set anything on the mesh, so nothing on the plan changes."
@@ -512,8 +510,6 @@ _C_REPLACED = re.compile(r"\b(?:instead of|rather than|from|not)\s+$", re.I)
 _C_AFTER_BOUND = {"ceiling": re.compile(r"^\s*(?:max(?:imum)?|at most|tops|or (?:less|fewer)|at the most)\b", re.I),
                   "floor": re.compile(r"^\s*(?:min(?:imum)?|at least|or more)\b", re.I)}
 _C_RANGE_AFTER = re.compile(r"^\s*(?:-|–|to)\s*\d", re.I)
-#: the bound in the reply's words: "under", "at least", "about"
-_C_SAID = {"ceiling": "under", "floor": "at least", "target": "about"}
 _C_CARD = {"ceiling": "at most", "floor": "at least", "target": "about"}
 
 
@@ -974,8 +970,7 @@ def mine(note: Mapping, view: Mapping | None, *, note_id: str = "") -> tuple[lis
     return rows, unsure
 
 
-#: CHAT-new1: the reply says EVERY ask in the message - each one the reader holds, with how it will be met
-ASKS_RULE = "CHAT-new1"
+# CHAT-new1: the reply says EVERY ask in the message - each one the reader holds, with how it will be met
 _ASK_SET = "set"
 
 
@@ -1184,9 +1179,9 @@ def lines_mine(view: Mapping | None, text: str) -> list[str]:
                                          asks=(view or {}).get("asks"))][:MAX_SAID]
 
 
-__all__ = ["ASKS_RULE", "CHAT_TRUE_RULE", "ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "NOTE", "QUESTION",
+__all__ = ["ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "NOTE", "QUESTION",
            "QUESTION_RULE", "RULE", "WAITING", "about_the_mesh", "after_turn", "points_only", "waiting_ask",
            "answers_another_question", "asked_last", "asks", "COUNT_RULE", "count_asks", "count_clash",
-           "count_line", "count_rows", "exact_go", "KEPT_RULE", "asks_of_the_mesh", "geometry_edit", "kept_reply", "took_nothing", "face_words", "fixed_reply", "lines_mine",
+           "count_line", "count_rows", "exact_go", "asks_of_the_mesh", "geometry_edit", "kept_reply", "took_nothing", "face_words", "fixed_reply", "lines_mine",
            "mesh_question", "mine", "never_go", "none_found", "none_line", "pictures_of", "plain_face_rows", "plan_change", "plural", "reading",
            "reply_for", "requirement_content", "row_place", "row_what", "which_one_line"]

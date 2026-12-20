@@ -1480,7 +1480,7 @@ async def _measured_recommendation(state, state_messages):
             patches=list(state.get("intake_patches") or []), said="\n".join(turn.user_texts(state_messages)),
             source_format=measured_choice.source_format_of(getattr(ref, "suffix_hint", ""),
                                                            getattr(ref, "original_filename", "")),
-            traits=traits, measure=False)
+            traits=traits, measure=False, dimensionality=str(state.get("dimensionality") or ""))
     except Exception as exc:  # noqa: BLE001 - advice never breaks a turn
         logger.warning("Intake: engine recommendation unavailable (%s: %s)", type(exc).__name__, str(exc)[:200])
         return None
@@ -1500,13 +1500,17 @@ def _case_from_words(state_messages) -> tuple[str, str]:
     return "", ""
 
 
-def _engineer_cfd(st) -> bool:
-    """A CFD session (round a body or through a part, CAD or a triangle file - not an ECXML thermal model): the AI
-    mesh engineer's (engines/cfd_engineer, engineer_chat.cfd_path)."""
-    from meshpipeline.engines import cfd_engineer as CE
-    case = tuple(getattr(st, "declared_case", None) or ())
-    return bool(case) and CE.applies({"purpose": str(case[0] or "")}) \
-        and CE.engineer_upload(getattr(st, "source_ref", None))
+def _opus_part(state: Mapping, source_ref: Any) -> bool:
+    """OPUS'S PART: application/engineer_chat.owns - the one check - read on the turn's session as the card reads it
+    (reply_writer.card_session_of) with the upload's reference. Its plan and every line about it are Opus's: none of
+    this turn's older lines (the conditions asked or said back after the plan, the analysis said back, the plan's
+    lead) is written for it. (The chat hands Opus every message of such a part before this turn - api/v1/chat
+    _opus_turn: this holds if one gets here all the same.) Never raises: unknown is the older route, as owns reads it."""
+    from meshpipeline.agents.intake import reply_writer as _rw
+    from meshpipeline.application import engineer_chat as EC
+    session = _rw.card_session_of(state)
+    session.geometry_source = source_ref
+    return EC.owns(session)
 
 
 def _declared_case(state_messages) -> tuple | None:
@@ -1841,9 +1845,12 @@ async def node_intake(state: PipelineState) -> dict:
         if _back:
             # a turn that said nothing is the step's own line alone, never "I could not settle this"
             assistant_text = _back if _said_nothing else flow.closed_with(assistant_text, _back)
-    if _exec_state.submit_args and fea_path(_exec_state):
+    # OPUS'S PART (engineer_chat.owns): none of the older lines below is written for it
+    _opus = bool(_exec_state.submit_args) and await asyncio.to_thread(_opus_part, state, _exec_state.source_ref)
+    if _exec_state.submit_args and fea_path(_exec_state) and not _opus:
         # A "COMING SOON" ANALYSIS is said with the plan it is meshed by (as for static stress): the
-        # plan's line is the application's, and a note the model wrote beside it would be lost
+        # plan's line is the application's, and a note the model wrote beside it would be lost. Never on Opus's part:
+        # the analysis there is Opus's reading of the words, not purpose_map.analysis_of's regex (wave-2 15)
         from meshpipeline.application import purpose_map as _pm
         _note = _pm.coming_soon_note(flow.analysis_said(_said))
         if _note and _note not in assistant_text and not any(
@@ -1859,7 +1866,8 @@ async def node_intake(state: PipelineState) -> dict:
                 _ack = await _SA.sentence(_f, session_id=_ctx.session_id, user_id=_ctx.owner_id)
                 assistant_text = _SA.before_plan_line(assistant_text, _ack)
     if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE
-            and not state.get("request_txt") and assistant_text.strip() in ap.PROCEED_ASKS):
+            and not state.get("request_txt") and assistant_text.strip() in ap.PROCEED_ASKS
+            and not _opus):
         # CHAT-llm6: THE FIRST PLAN IS SAID IN THE MODEL'S OWN WORDS - one or two sentences on what the plan is, from
         # its own numbers, before the plan's line (nothing when the model cannot: the line alone, as before)
         _lead = await _rw.plan_lead(_said, session_id=_ctx.session_id, user_id=_ctx.owner_id,
@@ -1867,23 +1875,23 @@ async def node_intake(state: PipelineState) -> dict:
         if _lead:
             assistant_text = f"{_lead}\n\n{assistant_text.strip()}"
     _then_ask = ""
-    if (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
-            and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)
-            and flow.conditions_ask_after_plan(_said) and not _engineer_cfd(_exec_state)):
-        # (on the AI mesh engineer's CFD session the engineer settles the fluid, the speed and the wall itself, in
-        # its plan: no second voice asks them under the card - engines/cfd_engineer)
+    _cfd_plan = (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
+                 and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)
+                 and not _opus)
+    # (on Opus's CFD part Opus settles the fluid, the speed and the wall itself, in its plan: no second voice asks
+    # them under the card or says them back - engines/cfd_engineer)
+    if _cfd_plan and flow.conditions_ask_after_plan(_said):
         # CFDREQ-37 (rulebook 122): THE CONDITIONS ARE ASKED AFTER THE PLAN - the plan stands on the proposal, and one
         # more message, under the card, says what it assumed, with its two buttons; nothing waits on it
         _then_ask = flow.conditions_question(_said)
-    elif (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
-            and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)):
+    elif _cfd_plan:
         # CFDREQ-37: THE CONDITIONS THE USER TYPED ARE SAID BACK before the plan line - the values the plan
         # really carries, in a sentence the model writes under a guard (the plain sentence when it cannot)
         from meshpipeline.agents.intake import conditions_reply
         assistant_text = await conditions_reply.said_back(
             _said, _exec_state.submit_args, assistant_text, first_plan=not state.get("request_txt"),
             session_id=_ctx.session_id, user_id=_ctx.owner_id)
-    if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE
+    if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE and not _opus
             and state.get("previous_run") and assistant_text.lstrip().startswith("Changed from the last run")):
         # CHAT-llm12: A CHANGE ASKED AFTER DELIVERY IS ANSWERED BY THE MODEL - what will change and where, from the
         # delivered mesh's numbers and the card's rows for this message - before the plan line (the app's "Changed

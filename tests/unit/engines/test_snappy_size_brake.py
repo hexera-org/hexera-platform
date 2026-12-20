@@ -12,7 +12,6 @@ import sys
 import pytest
 
 from meshpipeline.engines import size_brake as SB
-from meshpipeline.engines.snappy.planner import coarsen_after_timeout
 from meshpipeline.engines.snappy.snappy_runner import castellation_budget, final_estimate
 from meshpipeline.sandbox.safe_exec import StoppedByWatch, run_guarded
 
@@ -29,7 +28,7 @@ Layer mesh : cells:2017113  faces:6000000  points:2200000  unbalance:0.0099
 
 
 def test_the_margin_and_target_are_the_measured_ones():
-    assert SB.SIZE_BRAKE_MARGIN == 1.5 and SB.SIZE_BRAKE_TARGET == 0.9
+    assert SB.SIZE_BRAKE_MARGIN == 1.5
     assert SB.SIZE_BRAKE_LAYER_MARGIN == 2.0
 
 
@@ -90,19 +89,6 @@ def test_the_brake_stops_a_real_process_through_the_watch_hook(tmp_path):
     assert "6.5 times its budget" in err.value.reason and brake.tripped["stage"] == "with layers"
 
 
-def test_the_next_pass_is_cut_by_how_far_over_it_was_headed():
-    tripped = {"stage": "with layers", "cells": 13_076_800, "budget": 2_000_000}
-    factor = SB.scaled_budget_factor(tripped)
-    assert factor == SB.SIZE_BRAKE_STEP == 0.5          # never deeper than half in one pass
-    plan = {"max_cells": 2_000_000}
-    out, changes = coarsen_after_timeout({**plan, "_why": "oversize", "_budget_factor": factor},
-                                         dict(plan), ceiling=8_000_000, internal=False)
-    assert out["max_cells"] == int(factor * 2_000_000) and changes
-    # a stall or a wall still halves it, as before
-    out, _ = coarsen_after_timeout(dict(plan), dict(plan), ceiling=8_000_000, internal=False)
-    assert out["max_cells"] == 1_000_000
-
-
 def test_the_case_budget_is_read_from_the_case(tmp_path):
     (tmp_path / "system").mkdir()
     (tmp_path / "system" / "snappyHexMeshDict").write_text("castellatedMeshControls { maxLocalCells 2000000; "
@@ -131,7 +117,6 @@ def test_a_bulky_body_within_its_budget_keeps_its_plan_unchanged():
     assert final < 1.5 * 2_000_000
     assert castellation_budget(2_000_000, final, margin=1.5) == 2_000_000
     assert castellation_budget(2_000_000, None, margin=1.5) == 2_000_000
-
 
 
 def test_the_brake_measures_against_the_plans_budget_not_the_castellation_budget(tmp_path):
@@ -203,22 +188,14 @@ def test_refined_far_past_its_background_still_trips(tmp_path):
     assert brake() and brake.tripped["budget"] == 138_240
 
 
-# RUN-8: THE BRAKE MEASURES WHAT THE CASE WAS PRICED AT (the gap boxes between a body's parts)
-
-_JSM_LOG = "Refined mesh : cells:4967384  faces:1  points:1  unbalance:0.01\n"
+# RUN-8: THE BRAKE MEASURES WHAT THE CASE WAS PRICED AT
 
 
-def _render_with_gaps(tmp_path, monkeypatch, *, raised_to: int | None, plan_cells: int | None = None):
-    """render_snappy_case on a small external body; `raised_to`: the ceiling the gap plan prices the
-    gaps at (None: no gap field at all)."""
+def _render_plain(tmp_path, *, plan_cells: int | None = None):
+    """render_snappy_case on a small external body with nothing that raises its budget (no wake, no thin parts)."""
     import json
-    import types
 
     from meshpipeline.engines.snappy import snappy_runner as R
-    if raised_to is not None:
-        monkeypatch.setattr(R, "_plan_body_gaps",
-                            lambda _f, *, budget, **_k: (types.SimpleNamespace(regions=[], spots=[]),
-                                                         max(int(budget), int(raised_to))))
     analysis = {"bbox_min": [0.0, 0.0, 0.0], "bbox_max": [1.0, 0.4, 0.3], "L": 1.0,
                 "extent": [1.0, 0.4, 0.3]}
     rec = {"base_cell": 0.1, "surface_level": [4, 4], "afford_level": 4, "feature_level": 5,
@@ -229,55 +206,20 @@ def _render_with_gaps(tmp_path, monkeypatch, *, raised_to: int | None, plan_cell
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
     dmin, dmax = R.domain_from_strategy(analysis, strategy, flow_axis="+x")
     R.render_snappy_case(tmp_path, surface_name="body", feature_file="body.eMesh", analysis=analysis,
-                         recommendation=rec, domain_min=dmin, domain_max=dmax, strategy=strategy,
-                         gap_field=None if raised_to is None else ("field",))
+                         recommendation=rec, domain_min=dmin, domain_max=dmax, strategy=strategy)
     return json.loads((tmp_path / SB.PLAN_CELLS_FILE).read_text())
 
 
-def test_the_gap_boxes_cells_are_part_of_the_budget_the_brake_reads(tmp_path, monkeypatch):
-    """The JAXA JSM narrow-gap wing (lab, 28 Oct): a 2M plan whose gap boxes raised snappy's ceiling
-    to 6.44M was stopped at 4.97M castellated cells - "2.5 times its budget" - and ended with no
-    mesh; without the brake it meshed production-grade at 6.24M."""
-    rec = _render_with_gaps(tmp_path, monkeypatch, raised_to=6_438_491)
-    assert rec == {"plan_cells": 6_438_491, "planned_cells": 2_000_000, "gap_cells": 4_438_491}
-    assert SB.case_budget(tmp_path) == 6_438_491
-    log = tmp_path / "snappyHexMesh.log"
-    log.write_text(_JSM_LOG)
-    assert SB.SizeBrake(log, SB.case_budget(tmp_path))() is None
+def test_a_plan_nothing_raised_keeps_its_old_record(tmp_path):
+    assert _render_plain(tmp_path / "a") == {"plan_cells": 2_000_000}
+    assert _render_plain(tmp_path / "c", plan_cells=6_000_000) == {"plan_cells": 6_000_000}
 
 
-def test_a_gap_priced_case_far_past_even_that_still_trips(tmp_path, monkeypatch):
-    _render_with_gaps(tmp_path, monkeypatch, raised_to=3_000_000)
-    log = tmp_path / "snappyHexMesh.log"
-    log.write_text("Refined mesh : cells:9000000  faces:1  points:1  unbalance:0.01\n")
-    brake = SB.SizeBrake(log, SB.case_budget(tmp_path))
-    assert brake() and brake.tripped["budget"] == 3_000_000
-
-
-def test_a_re_plan_keeps_the_plans_own_budget_and_adds_this_passs_gap_cells(tmp_path, monkeypatch):
-    # the pass after a trip: the castellation budget cut to 1M, the plan's 2M carried as _plan_cells
-    import json
-    rec = _render_with_gaps(tmp_path, monkeypatch, raised_to=3_500_000, plan_cells=2_000_000)
-    assert rec["plan_cells"] == 2_000_000 + (3_500_000 - 2_000_000)
-    assert json.loads((tmp_path / SB.PLAN_CELLS_FILE).read_text())["gap_cells"] == 1_500_000
-
-
-def test_a_plan_the_gap_boxes_did_not_raise_keeps_its_old_record(tmp_path, monkeypatch):
-    assert _render_with_gaps(tmp_path / "a", monkeypatch, raised_to=None) == {"plan_cells": 2_000_000}
-    assert _render_with_gaps(tmp_path / "b", monkeypatch, raised_to=1_000) == {"plan_cells": 2_000_000}
-    assert _render_with_gaps(tmp_path / "c", monkeypatch, raised_to=None,
-                             plan_cells=6_000_000) == {"plan_cells": 6_000_000}
-
-
-def test_a_released_case_has_no_budget_and_is_never_braked(tmp_path):
+def test_the_case_budget_is_the_plans_record(tmp_path):
     import json
     (tmp_path / "system").mkdir()
     (tmp_path / SB.PLAN_CELLS_FILE).write_text(json.dumps({"plan_cells": 2_000_000}))
     assert SB.case_budget(tmp_path) == 2_000_000
-    assert SB.release_brake(tmp_path, "nothing left to make smaller")
-    rec = json.loads((tmp_path / SB.PLAN_CELLS_FILE).read_text())
-    assert rec["plan_cells"] == 2_000_000 and rec[SB.BRAKE_RELEASED]
-    assert SB.case_budget(tmp_path) is None
     assert SB.BRAKE_RULE == "RUN-8"
 
 
@@ -294,21 +236,6 @@ def test_a_stop_on_the_with_layers_count_carries_the_castellated_count(tmp_path)
     brake = SB.SizeBrake(log, 4_000_000)
     assert brake()
     assert brake.tripped["stage"] == "with layers" and brake.tripped["castellated"] == 3_124_294
-
-
-def test_the_learned_factor_is_the_measured_wall_over_the_priced_one():
-    # RM5 pass 1: 17 layers; (11.65 M - 3.12 M) / 17 = 0.50 M wall faces against 0.15 M priced
-    t = {"stage": "with layers", "cells": 11_649_400, "castellated": 3_124_294, "budget": 4_000_000}
-    k = SB.learned_face_factor(t, {"wall_faces_est": 150_000, "layers_est": 17})
-    assert k is not None and abs(k - (11_649_400 - 3_124_294) / 17 / 150_000) < 1e-9
-    # nothing learned from a castellated stop, a missing count, or a record without the priced wall
-    assert SB.learned_face_factor({**t, "stage": "castellated"}, {"wall_faces_est": 1, "layers_est": 1}) is None
-    assert SB.learned_face_factor({k_: v for k_, v in t.items() if k_ != "castellated"},
-                                  {"wall_faces_est": 150_000, "layers_est": 17}) is None
-    assert SB.learned_face_factor(t, {}) is None
-    # never under 1 (a plan that over-priced is not made cheaper by it), never past the cap
-    assert SB.learned_face_factor(t, {"wall_faces_est": 10 ** 9, "layers_est": 17}) == 1.0
-    assert SB.learned_face_factor(t, {"wall_faces_est": 1, "layers_est": 17}) == SB.LEARNED_FACE_FACTOR_MAX
 
 
 def test_the_estimate_takes_the_learned_wall():

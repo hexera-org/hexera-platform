@@ -160,7 +160,7 @@ def test_the_cfd_final_check_gates_only_a_fatal_checkmesh_fault():
 
 
 def test_the_delivered_case_is_laid_in_the_run_as_the_hex_cores_and_read_as_the_engineers(tmp_path):
-    from meshpipeline.pipeline.graph import engineer_delivered
+    from meshpipeline.pipeline.opus_run import builds as engineer_delivered
 
     out = tmp_path / "run" / "builds" / "b2"
     case = out / "case"
@@ -231,16 +231,30 @@ def test_the_talk_turn_is_queued_with_the_cfd_job(monkeypatch):
     assert sent["purpose"] == "cfd" and sent["text"] == "air at 30 m/s"
 
 
-def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan():
-    from meshpipeline.agents.intake.agent import _engineer_cfd
+def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeypatch):
+    """The intake turn's older lines (conditions asked or said back, the analysis said back, the plan's lead) are
+    written only off Opus's parts, and whose part it is is engineer_chat.owns - the one check - read on the turn's
+    state, before the plan step and at it."""
+    from meshpipeline.agents.intake.agent import _opus_part
+    from meshpipeline.application import shell_check
 
-    def st(purpose, name):
-        return SimpleNamespace(declared_case=(purpose, "solid-body"),
-                               source_ref=SimpleNamespace(suffix_hint="", original_filename=name))
-    assert _engineer_cfd(st("external_cfd", "car.step"))
-    assert _engineer_cfd(st("external_cfd", "car.stl"))
-    assert _engineer_cfd(st("internal_cfd", "duct.step"))
-    assert not _engineer_cfd(st("structural", "bracket.step"))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+
+    def st(purpose, *, plan=False):
+        return {"session_id": "s1", "purpose": purpose, "dimensionality": "3D", "messages": [],
+                "intake_gate": {"approval": {"payload": {"plan": 1}}} if plan else {}}
+
+    def ref(name):
+        return SimpleNamespace(suffix_hint="", original_filename=name)
+    for plan in (False, True):
+        assert _opus_part(st("external_cfd", plan=plan), ref("car.step"))
+        assert _opus_part(st("external_cfd", plan=plan), ref("car.stl"))
+        assert _opus_part(st("internal_cfd", plan=plan), ref("duct.step"))
+        assert _opus_part(st("structural", plan=plan), ref("bracket.step"))      # an FEA solid is Opus's too
+    assert not _opus_part(st("external_cfd"), ref("board.ecxml"))                # a whole thermal model is not
+    assert not _opus_part(st("external_cfd"), None)                              # nor anything before an upload
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+    assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell
 
 
 def test_the_staged_cad_keeps_its_own_unit_and_the_run_reads_it(tmp_path):

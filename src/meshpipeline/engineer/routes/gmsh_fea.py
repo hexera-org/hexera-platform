@@ -12,11 +12,16 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
+from meshpipeline.engines.gmsh.driver import SICN_FLOOR
+from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
 
 MODULE = "meshpipeline.engineer.routes.gmsh_fea"
 #: a count target is met by scaling every size together; this many tries, keeping the closest
 COUNT_TRIES = 3
 COUNT_TOLERANCE = 0.15
+#: gmsh's pass that untangles quadratic midside nodes curved onto the CAD (Mesh.HighOrderOptimize: 2 = elastic +
+#: optimisation), told to the engineer in defaults()
+HIGH_ORDER_OPTIMIZE = 2
 
 
 class GmshFea:
@@ -59,13 +64,27 @@ class GmshFea:
     def defaults(self, scene) -> dict[str, Any]:
         """What gmsh does with anything left unset, told to the engineer before it decides."""
         from meshpipeline.engineer import gmsh_sizes as GS
+        # (the sizer's own numbers, sized on this part: re-audit end_to_end R8; the volume mesher the build really
+        # uses when none is set, R11 - it said "hxt" while the build ran Delaunay)
         return {"element_order": {"value": DEFAULT_ORDER, "words": "quadratic (10-node tetrahedra) unless set "
                                   "linear"},
-                "automatic_refinement": {"on": True, "points_per_circle": GS.POINTS_PER_CIRCLE,
-                                         "elements_through_thickness": GS.THROUGH_THICKNESS},
-                "volume_mesher": "hxt",
+                **GS.defaults_said(_diag(scene)),
+                "volume_mesher": {"value": DEFAULT_VOLUME_MESHER, "words": "gmsh's Delaunay fills the volume unless "
+                                  "set_volume_mesher picks hxt or frontal"},
                 "shape_pass": "none unless set (set_optimise: netgen, relocate, untangle, gmsh, mmg); the build "
-                              "says the worst linear shape before any pass"}
+                              "says the worst linear shape before any pass",
+                # (numbers the build applies on its own, told: clean-out fea R1, 20 Dec)
+                "curved_elements": {"high_order_optimize": HIGH_ORDER_OPTIMIZE,
+                                    "words": "quadratic elements are curved onto the CAD and gmsh's elastic + "
+                                             f"optimisation pass (Mesh.HighOrderOptimize={HIGH_ORDER_OPTIMIZE}) "
+                                             "untangles their midside nodes; set_optimise straight_midsides keeps "
+                                             "them straight instead"},
+                "count_target": {"tries": COUNT_TRIES, "tolerance": COUNT_TOLERANCE,
+                                 "words": f"a count target scales every size together, up to {COUNT_TRIES} builds, "
+                                          f"stopping within {COUNT_TOLERANCE:.0%} of the count and keeping the "
+                                          "closest"},
+                "rework_growth": {"words": "a rework regrades its area to the kept elements at the growth set with "
+                                           "set_growth (the same default rate otherwise)"}}
 
     def scene(self, run_dir: Path) -> Path:
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(run_dir / "scene"),
@@ -163,10 +182,20 @@ def _scene(job: dict[str, Any]) -> None:
 
 #: C (16 Dec): an FEA mesh is quadratic unless the engineer asks for linear (the product's own default)
 DEFAULT_ORDER = 2
-#: MESH-9's own limit in words (engines/gmsh/fea_tiny.TINY_SHARE of the element size)
-TINY_SHARE_WORDS = "0.5% of the element size"
+#: MESH-9's own limit in words, built from engines/gmsh/fea_tiny.TINY_SHARE (never a copy of its number)
+TINY_SHARE_WORDS = f"{TINY_SHARE * 100:g}% of the element size"
 #: the volume meshers by the engineer's name -> gmsh's Mesh.Algorithm3D
 VOLUME_MESHERS = {"delaunay": 1, "frontal": 4, "hxt": 10}
+#: the one the build uses when the engineer sets none (gmsh's own default), as defaults() tells it
+DEFAULT_VOLUME_MESHER = "delaunay"
+
+
+def _diag(scene: Any) -> float | None:
+    """The part's diagonal (mm) from the scene the session holds (engineer/scene.Scene), None when it has none."""
+    try:
+        return float(scene.diag) if scene is not None else None
+    except Exception:      # noqa: BLE001 - a scene with no diagonal: the sizer's own fallback is said
+        return None
 #: gmsh's tetrahedra come out coarser than its size field (a thick block's median element size - each element's mean
 #: edge, the product's measure - was 1.31x the size asked with Delaunay, 1.26x frontal, 1.35x HXT). The faces land at
 #: their sizes, so only the volume is meshed this much finer, by Mesh.Algorithm3D: with these a 100 x 40 x 40 mm block
@@ -207,8 +236,9 @@ def _elements(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]
 
 
 #: a linear mesh with an element under this shape (minSICN) is said with the shape pass that can lift it - run only
-#: when the engineer asks (it moves sizes away from the ones asked; the product's own FEA floor: engines/gmsh/driver.SICN_FLOOR)
-SLIVER_FLOOR = 0.1
+#: when the engineer asks (it moves sizes away from the ones asked): the product's own FEA floor, read from
+#: engines/gmsh/driver.SICN_FLOOR (never a copy of its number)
+SLIVER_FLOOR = SICN_FLOOR
 
 
 def _worst_tet4(gmsh) -> float | None:
@@ -237,7 +267,7 @@ def _worst_linear(gmsh) -> float | None:
 
 
 def _volume_mesher(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> str:
-    """The volume mesher the engineer chose (the last one set), set on gmsh. "" = gmsh's default (Delaunay)."""
+    """The volume mesher the engineer chose (the last one set), set on gmsh. "" = DEFAULT_VOLUME_MESHER (Delaunay)."""
     c = next((c for c in reversed(controls) if c.get("op") == "volume_mesher"), None)
     if c is None:
         return ""
@@ -247,7 +277,7 @@ def _volume_mesher(gmsh, controls: list[dict[str, Any]], applied: list[dict[str,
                         "note": f"{name or 'that'} is not a volume mesher here (" + ", ".join(VOLUME_MESHERS)
                                 + "); gmsh's Delaunay filled the volume"})
         return ""
-    gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS.get(name, 1))
+    gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[name])
     applied.append({"id": c.get("id"), "op": "volume_mesher", "done": True,
                     "note": {"delaunay": "gmsh's Delaunay filled the volume", "frontal": "gmsh's Frontal mesher "
                              "filled the volume", "hxt": "gmsh's HXT (parallel Delaunay) filled the volume"}
@@ -279,10 +309,6 @@ def _optimise(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> N
                                   if before is not None and after is not None else words})
 
 
-#: a tiny-feature clean-up's growth away from a short edge (the product's plan growth)
-SMALL_GROWTH = 1.3
-
-
 def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int | None,
                     applied: list[dict[str, Any]]) -> dict[str, Any]:
     """The tiny-feature clean-up the engineer set (the last one): MESH-9's merges (a face far narrower than the
@@ -295,6 +321,9 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
     from meshpipeline.engines.gmsh import fea_tiny as TINY
 
     h = min((float(b) for b, _ in sizer.base.values()), default=sizer._owner_base())
+    # a short edge's size grows away at the growth Opus set (set_growth), else the sizer's own default growth - the
+    # same rate every other size on this mesh grows at
+    growth = float(sizer.growth)
     merges: dict[str, Any] = {}
     said = []
     changed = 0
@@ -312,9 +341,9 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
                 said.append(_none_merged(merges))
         if c.get("size", True):
             skip = {int(x) for ch in merges.get("chains") or [] for x in ch}
-            short = SHORT.plan_short(gmsh, {"base_size_m": h, "zones": [], "growth": SMALL_GROWTH}, skip=skip,
+            short = SHORT.plan_short(gmsh, {"base_size_m": h, "zones": [], "growth": growth}, skip=skip,
                                      skip_faces={int(s) for s in merges.get("faces") or {}})
-            ids, _bounds = SHORT.fields(gmsh, short, h, SMALL_GROWTH)
+            ids, _bounds = SHORT.fields(gmsh, short, h, growth)
             for i in ids:
                 # beyond its reach a short edge's field says nothing (the part sizes stand there)
                 gmsh.model.mesh.field.setNumber(i, "StopAtDistMax", 1)
@@ -418,7 +447,7 @@ def _own_pass(gmsh, c: dict[str, Any], result: dict[str, Any]) -> None:
         if method == "mmg":
             from meshpipeline.engines import fea_mmg as MMG
 
-            rec = MMG.improve(gmsh, vols, enabled=True)
+            rec = MMG.improve(gmsh, vols)
             if not rec.get("ran"):
                 result["applied"].append({"id": c.get("id"), "op": "optimise", "done": False,
                                           "note": f"MMG3D did not run: {rec.get('why')}"})
@@ -542,6 +571,10 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
                       "(a size on those faces refines them in a full rebuild)")
     mesh.xyz = np.asarray(mesh.xyz, dtype=float) * 1e-3          # the tools work in metres
     cad = RT.Cad(job["cad"], scale=k * 1e-3)
+    # the rework regrades at the growth Opus set (set_growth), else the sizer's default - the rate every other size
+    # on this mesh grows at (clean-out fea R1, 20 Dec: it was the region tools' own 1.3 whatever Opus set)
+    from meshpipeline.engines.fea_engineer import build_growth
+    rate = build_growth(controls)
     try:
         for c in reworks:
             if str(c.get("base")) != base:
@@ -562,7 +595,8 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
                                                  float(w["radius_mm"]) * 1e-3)
                     where = (f"{float(w['radius_mm']):g} mm round (" + ", ".join(f"{float(v):g}" for v in w["point"])
                              + ")")
-                got = RT.apply_tool(mesh, cad, str(c.get("tool")), {**(c.get("args") or {}), "region": region})
+                got = RT.apply_tool(mesh, cad, str(c.get("tool")),
+                                    {**(c.get("args") or {}), "region": region, "growth": rate})
             except Exception as exc:  # noqa: BLE001 - an area the tools cannot rework stays as it was; never fatal
                 result["applied"].append({"id": c.get("id"), "op": "rework", "done": False,
                                           "note": f"{c.get('tool')} could not rework that area ({type(exc).__name__}: "
@@ -877,11 +911,11 @@ def _build(job: dict[str, Any]) -> None:
                 asked = [float(c["size_mm"]) for c in controls if isinstance(c.get("size_mm"), int | float)]
                 gmsh.option.setNumber("Mesh.MeshSizeMax", max([float(sizer._owner_base()), *asked]))
             gmsh.option.setNumber("Mesh.Algorithm", 6)
-            gmsh.option.setNumber("Mesh.Algorithm3D", 1)
+            gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[DEFAULT_VOLUME_MESHER])
             gmsh.option.setNumber("Mesh.Optimize", 1)
             # curved (second order) elements: the elastic + optimisation pass that untangles midside nodes moved
             # onto the CAD
-            gmsh.option.setNumber("Mesh.HighOrderOptimize", 2)
+            gmsh.option.setNumber("Mesh.HighOrderOptimize", HIGH_ORDER_OPTIMIZE)
             # quadratic hexahedra, prisms and pyramids as the solvers take them (20, 15 and 13 nodes, no face or
             # centre nodes); a quadratic tetrahedron has 10 nodes either way
             gmsh.option.setNumber("Mesh.SecondOrderIncomplete", 1)

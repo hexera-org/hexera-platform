@@ -106,13 +106,6 @@ class SpatialInspectionRequirement:
     kind: TargetKind
 
 
-# The union an axis may declare. Closed: a new requirement kind is a visible contract change.
-EvidenceRequirement = (
-    HardGateRequirement | MetricRequirement | RenderViewRequirement
-    | RenderTargetRequirement | SpatialInspectionRequirement
-)
-
-
 class CommandKind(str, Enum):
 
  # rendering commands: each MUST return a validated EvidenceItem
@@ -133,15 +126,9 @@ class CommandKind(str, Enum):
     CONFIGURE_SESSION = "configure_session"
 
 
-RENDERING_COMMANDS: frozenset[CommandKind] = frozenset({
-    CommandKind.SELECT_VIEW, CommandKind.INSPECT_TARGET, CommandKind.TOGGLE_ENTITY,
-    CommandKind.GO_TO_COORDINATES, CommandKind.CAMERA_OP, CommandKind.APPLY_CLIP,
-    CommandKind.CAPTURE,
-})
-"""Commands that MUST produce a validated image. The lifecycle refuses a non-evidence result
-from any of these - otherwise a failed render could hide behind a "successful" session update."""
-
 NON_RENDERING_COMMANDS: frozenset[CommandKind] = frozenset({CommandKind.CONFIGURE_SESSION})
+"""Commands that produce no image. Every OTHER command MUST produce a validated image: the lifecycle refuses a
+non-evidence result from any of them - otherwise a failed render could hide behind a "successful" session update."""
 
 
 @dataclass(frozen=True)
@@ -232,60 +219,6 @@ class ReviewEvidenceFailure(str, Enum):
     RENDERER_UNAVAILABLE = "renderer_unavailable"    # cannot start/crashed/timed out/dep missing
     EVIDENCE_MISSING = "evidence_missing"            # artifact absent/unparseable/coverage impossible
     EVIDENCE_CONFLICT = "evidence_conflict"          # metric vs visual disagree, no deterministic rule
-
-
-@dataclass(frozen=True)
-class CoverageState:
-
-    required: frozenset[str] = frozenset()
-    visited: frozenset[str] = frozenset()
-
-    @property
-    def outstanding(self) -> frozenset[str]:
-        return self.required - self.visited
-
-    @property
-    def complete(self) -> bool:
-        return not self.outstanding
-
-
-@dataclass
-class EvidenceLedger:
-
-    required_targets: frozenset[str] = frozenset()
-    required_axes: frozenset[str] = frozenset()
-    items: list[EvidenceItem] = field(default_factory=list)
-    _next_seq: int = 0
-
-    def record(self, item: EvidenceItem) -> EvidenceItem:
-        stamped = EvidenceItem(**{**item.__dict__, "seq": self._next_seq})
-        self._next_seq += 1
-        self.items.append(stamped)
-        return stamped
-
-    def ordered(self) -> tuple[EvidenceItem, ...]:
-        return tuple(sorted(self.items, key=lambda i: i.seq))
-
-    def coverage(self) -> CoverageState:
-        visited = {i.covers_target for i in self.items if i.covers_target and i.rendered}
-        return CoverageState(required=self.required_targets, visited=frozenset(visited))
-
-    def axes_with_evidence(self) -> frozenset[str]:
-        return frozenset(a for i in self.items if i.rendered for a in i.axis_ids)
-
-    def axes_missing_evidence(self) -> frozenset[str]:
-        return self.required_axes - self.axes_with_evidence()
-
-    def verdict_eligibility(self) -> tuple[bool, tuple[str, ...]]:
-        reasons: list[str] = []
-        cov = self.coverage()
-        if not cov.complete:
-            reasons.append(
-                f"inspection incomplete: {sorted(cov.outstanding)} not visited with a rendered view")
-        missing_axes = self.axes_missing_evidence()
-        if missing_axes:
-            reasons.append(f"review axes without evidence: {sorted(missing_axes)}")
-        return (not reasons), tuple(reasons)
 
 
 # the session + renderer ports

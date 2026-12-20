@@ -35,7 +35,6 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 RULE_DECIDE = "AILOOP-3"
-RULE_JUDGE = "AILOOP-4"
 _PROMPTS = Path(__file__).resolve().parent.parent / "prompts" / "shell_ai_loop"
 #: what to call when the model cannot answer
 FALLBACK_FOUR_SIDED = "remesh_rows"

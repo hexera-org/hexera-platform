@@ -60,8 +60,8 @@ def test_the_carotid_tube_ai_plan_over_the_limit_gives_way_to_the_rules_plan(tmp
     render = _Render()
     out = _guard(ws, {"success": True, "planned_cells": AI_PLANNED, "who": "ai"}, render,
                  job_id="job-carotid")
-    # the rules plan the RulesBuilder sends (the layers the request asks for) is what was written
-    assert render.calls == [{"n_layers": 5}]
+    # the rules plan the RulesBuilder sends (the engine's own layers and sizes: no word reader) is what was written
+    assert render.calls == [{}]
     assert out["who"] == "rules" and out["rules_plan_used"] is True and out["rule"] == "AIG-2"
     assert out["ai_plan"] == {"planned_cells": AI_PLANNED, "strategy": AI_STRATEGY}
     # the builder is told plainly, so it does not fight it
@@ -103,20 +103,20 @@ def test_an_estimate_that_does_not_read_never_blocks_the_ai_plan(tmp_path, estim
 def test_a_rules_plan_that_is_no_better_leaves_the_ai_plan_written_back(tmp_path, rules_result):
     render = _Render(rules_result=rules_result)
     out = _guard(_ws(tmp_path), {"success": True, "planned_cells": AI_PLANNED, "who": "ai"}, render)
-    assert render.calls == [{"n_layers": 5}, None]          # the AI plan is written back over it
+    assert render.calls == [{}, None]                       # the AI plan is written back over it
     assert out["who"] == "ai" and "rules_plan_used" not in out
 
 
 def test_a_rules_render_that_raises_leaves_the_ai_plan_written_back(tmp_path):
     render = _Render(raises=True)
     out = _guard(_ws(tmp_path), {"success": True, "planned_cells": AI_PLANNED, "who": "ai"}, render)
-    assert render.calls == [{"n_layers": 5}, None] and out["who"] == "ai"
+    assert render.calls == [{}, None] and out["who"] == "ai"
 
 
 def test_the_rules_plan_itself_is_never_compared_with_itself(tmp_path):
     render = _Render()
     ai = {"success": True, "planned_cells": AI_PLANNED, "who": "ai"}
-    assert _guard(_ws(tmp_path), ai, render, strategy={"n_layers": 5}) is ai
+    assert _guard(_ws(tmp_path), ai, render, strategy={}) is ai
     assert render.calls == []
 
 
@@ -129,7 +129,8 @@ def test_worse_means_over_the_limit_where_the_rules_plan_is_not():
 
 def test_rules_configure_args_are_the_rules_builders_own(tmp_path):
     ws = _ws(tmp_path)
-    assert rb.configure_args("cfmesh", ws) == {"n_layers": 5}
+    # the engine's own layers and sizes, whatever the request's words say (no word reader, 20 Dec)
+    assert rb.configure_args("cfmesh", ws) == {}
     assert rb.configure_args("cfmesh", _ws(tmp_path / "b", "mesh this duct")) == {}
     # the engines whose rules plan needs a tool's answer first have none to compare with
     for e in ("vmtk", "gmsh", "snappy_multiregion", "snappy"):
@@ -142,7 +143,7 @@ def test_configure_mesh_writes_the_rules_plan_when_the_ai_plan_is_worse(tmp_path
     from tests._geometry_support import materialized
 
     from meshpipeline.agents.builder.tool_context import BuilderToolContext
-    from meshpipeline.agents.builder.tools import _tool_configure_mesh
+    from meshpipeline.agents.builder.tools.meshing import configure_mesh as _tool_configure_mesh
     from meshpipeline.engines import runtime
     ws = _ws(tmp_path)
     (ws / "input.stl").write_text("solid x\nendsolid x\n")
@@ -161,9 +162,9 @@ def test_configure_mesh_writes_the_rules_plan_when_the_ai_plan_is_worse(tmp_path
     ctx = BuilderToolContext(workspace=ws, geometry=materialized(tmp_path / "geo"), engine="cfmesh",
                              job_id="job-e2e")
     out = _tool_configure_mesh(ctx, dict(AI_STRATEGY))
-    assert rendered == [AI_STRATEGY, {"n_layers": 5}]
+    assert rendered == [AI_STRATEGY, {}]
     assert out["success"] and out["rules_plan_used"] and out["planned_cells"] == RULES_PLANNED
-    assert (ws / "system" / "meshDict").read_text() == repr({"n_layers": 5})
+    assert (ws / "system" / "meshDict").read_text() == repr({})
     # an AI plan under the limit is rendered once and used as it is
     rendered.clear()
     out = _tool_configure_mesh(ctx, {"n_layers": 3})

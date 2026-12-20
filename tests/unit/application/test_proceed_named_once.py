@@ -13,7 +13,7 @@ from meshpipeline.agents.intake.plan_talk import KEPT_LINE
 from meshpipeline.application.geometry_hold import HOLD_REPLY
 from meshpipeline.contracts.workspace import LiveCard
 
-UI = Path(__file__).resolve().parents[3] / "ui" / "js"
+UI = Path(__file__).resolve().parents[3] / "apps" / "console" / "public" / "static" / "js"
 
 
 def _proceed_words() -> dict[str, list[str]]:

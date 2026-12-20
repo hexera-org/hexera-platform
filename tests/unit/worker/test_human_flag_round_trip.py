@@ -113,8 +113,11 @@ def test_the_complete_human_flag_round_trip_through_production_contracts(tmp_pat
                                 user_dispute=kwargs["user_dispute"])
     assert state["dispute_flag_findings"] == [] and state["builder_flag_responses"] == []
 
-    # 3. ROUTE: a dispute re-reviews the disputed mesh before anything is rebuilt
-    assert route_after_engine_select(state) == "node_reviewer"
+    # 3. ROUTE: a dispute re-reviews the disputed mesh before anything is rebuilt - on a kept route (a shell): on
+    #    Opus's runs the send-back is an Opus turn, never this second look (pipeline/opus_run.owns)
+    kept = {"purpose": "structural", "dimensionality": "3D", "fea_mesh_as": "shell"}
+    assert route_after_engine_select({**state, **kept}) == "node_reviewer"
+    assert route_after_engine_select(state) != "node_reviewer"
 
     # 4. FIRST REVIEW: the composed rubric carries the conditional axis, and the policy demands a
     #    baseline for every flag before it will accept a submission at all.
@@ -140,7 +143,7 @@ def test_the_complete_human_flag_round_trip_through_production_contracts(tmp_pat
     assert len(state["dispute_flag_findings"]) == 2
 
     # 5. ROUTE: a rebuild-mode dispute always goes on to rebuild, whatever the verdict was
-    assert route_after_reviewer(state) == "node_classifier"
+    assert route_after_reviewer({**state, **kept}) == "node_classifier"
 
     # 6. CLASSIFIER: production node, on the real state
     state.update(asyncio.run(node_classifier({**state, "executor_success": True,

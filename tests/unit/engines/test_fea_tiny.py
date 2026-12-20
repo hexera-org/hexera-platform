@@ -228,7 +228,7 @@ def test_a_curved_strip_is_merged_and_the_quadratic_mesh_still_lies_on_the_cylin
     from meshpipeline.engines import fea_mmg
     # MESH-9's own effect, both arms without the MMG post-pass (MESH-mmg-1): where mmg3d is installed (the mesh
     # image, a lab VM) it reshapes the unmerged arm's slivers too, and the two arms no longer compare MESH-9
-    monkeypatch.setattr(fea_mmg, "ENABLED", False)
+    monkeypatch.setattr(fea_mmg, "improve", lambda gmsh, vols, **_k: {"rule": fea_mmg.RULE, "ran": False, "why": "off"})
     ws = _stage(fx.split_cylinder(), tmp_path / "cyl")
     off = _copy(ws, tmp_path / "off")
     assert A.mesh(ws) == 0
@@ -295,7 +295,7 @@ def test_never_into_a_joint_a_hot_spot_or_another_cfd_group(tmp_path):
         assert s not in T.plan_merges(gmsh, _plan(), groups=groups)["faces"]
         # ...but a face whose group has others may fold into the wall beside it (its area joins the wall)
         far = next(int(t) for _d, t in gmsh.model.getEntities(2)
-                   if int(t) != s and int(t) not in T._faces_near(gmsh, s))
+                   if int(t) != s and int(t) not in others)
         groups[far] = "inlet"
         assert s in T.plan_merges(gmsh, _plan(), groups=groups)["faces"]
         assert n in free["faces"].values()

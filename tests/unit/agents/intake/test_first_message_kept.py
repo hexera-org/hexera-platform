@@ -150,11 +150,11 @@ def test_the_question_about_one_place_is_asked_once(monkeypatch):
     monkeypatch.setattr(R, "read_sync", reading)
     monkeypatch.setattr(SPEC, "save", lambda sid, record: None)
     record, ask = SPEC._read_into("s", {}, [{"text": SOLID_REST_SHELL}], box_facts(), "k1", route="fea",
-                                  owner_id="o", use_model=True)
+                                  owner_id="o")
     assert ask == "Which body should remain solid?"
     _record, again = SPEC._read_into("s", record, [{"text": SOLID_REST_SHELL},
                                                    {"text": "roughly how many elements is that now?"}],
-                                     box_facts(), "k2", route="fea", owner_id="o", use_model=True)
+                                     box_facts(), "k2", route="fea", owner_id="o")
     assert again == ""
 
 
@@ -167,8 +167,8 @@ def test_a_new_place_not_found_is_still_asked(monkeypatch):
                 {**_model_spec([row("1 mm on the threads")]), "question": "Where are the threads?"}])
     monkeypatch.setattr(R, "read_sync", lambda words, facts, **kw: next(got))
     monkeypatch.setattr(SPEC, "save", lambda sid, record: None)
-    record, ask = SPEC._read_into("s", {}, [], box_facts(), "k1", route="fea", owner_id="o", use_model=True)
-    _record, again = SPEC._read_into("s", record, [], box_facts(), "k2", route="fea", owner_id="o", use_model=True)
+    record, ask = SPEC._read_into("s", {}, [], box_facts(), "k1", route="fea", owner_id="o")
+    _record, again = SPEC._read_into("s", record, [], box_facts(), "k2", route="fea", owner_id="o")
     assert (ask, again) == ("Which are the flanges?", "Where are the threads?")
 
 

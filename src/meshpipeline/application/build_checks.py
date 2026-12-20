@@ -43,15 +43,20 @@ FIELDS: dict[str, tuple[str, str, str | None]] = {
     "seconds": ("Build time", "s", None),
 }
 
-#: HEXERA'S OWN LIMITS, given to Opus as facts (it decides which apply) and used as a build's list only while the
-#: part has none: (field, op, limit, which routes, where the number comes from)
-DEFAULT_LIMITS: tuple[tuple[str, str, float, str, str], ...] = (
-    ("cells", "<=", 20_000_000, "cfd",
-     "a flow mesh is built up to 20 M cells without asking the user (Areen's ceiling, 2026-10)"),
-)
+def default_limits() -> tuple[tuple[str, str, float, str, str], ...]:
+    """HEXERA'S OWN LIMITS, given to Opus as facts (it decides which apply) and used as a build's list only while the
+    part has none: (field, op, limit, which routes, where the number comes from). The cell ceiling is the setting's
+    (settings/policy.CELL_BUILD_WITHOUT_ASKING, read each time), never a copy of it."""
+    import meshpipeline.settings.policy as polcfg
+    most = int(polcfg.CELL_BUILD_WITHOUT_ASKING)
+    return (("cells", "<=", most, "cfd",
+             f"a flow mesh is built up to {most:,} cells without asking the user (CELL_BUILD_WITHOUT_ASKING)"),)
 
-#: the engines whose builds are flow meshes (the rest are FEA or shell)
+
+#: the engines whose builds are FEA or shell meshes, by name prefix (the rest are flow meshes)
 FEA_ENGINES = ("gmsh", "fea", "shell", "netgen_fea", "tetwild")
+#: an engine named "<mesher>_cfd" (the gmsh CFD route, engineer/routes/gmsh_cfd) is a flow mesh, whatever its prefix
+CFD_SUFFIX = "_cfd"
 
 
 def _num(v: Any) -> float | None:
@@ -68,6 +73,8 @@ def route_of(engine: str | None) -> str:
     e = str(engine or "").lower()
     if not e:
         return ""
+    if e.endswith(CFD_SUFFIX):
+        return "cfd"
     return "fea" if any(e.startswith(f) for f in FEA_ENGINES) else "cfd"
 
 
@@ -76,13 +83,13 @@ def defaults_for(engine: str | None) -> list[dict]:
     r = route_of(engine)
     return [{"name": FIELDS.get(f, (f,))[0], "field": f, "op": op, "limit": lim,
              "measure": FIELDS.get(f, (None, None, None))[2]}
-            for f, op, lim, routes, _why in DEFAULT_LIMITS if r and r in routes.split(",")]
+            for f, op, lim, routes, _why in default_limits() if r and r in routes.split(",")]
 
 
 def default_facts() -> list[dict]:
     """Hexera's own limits in words, for Opus (it decides which apply)."""
     return [{"field": f, "op": op, "limit": lim, "routes": routes, "why": why}
-            for f, op, lim, routes, why in DEFAULT_LIMITS]
+            for f, op, lim, routes, why in default_limits()]
 
 
 def _passes(value: float, op: str, limit: float) -> bool:
@@ -228,5 +235,5 @@ def recheck_part(session_id: str) -> int:
     return n
 
 
-__all__ = ["DEFAULT_LIMITS", "FIELDS", "OPS", "STUDY_LIMIT", "check_build", "clean_specs", "default_facts", "defaults_for",
+__all__ = ["CFD_SUFFIX", "FIELDS", "OPS", "STUDY_LIMIT", "check_build", "clean_specs", "default_facts", "default_limits", "defaults_for",
            "evaluate", "fails", "recheck_part", "route_of", "specs_for"]

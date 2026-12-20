@@ -91,13 +91,3 @@ def test_no_declaration_leaves_the_file_as_the_converter_wrote_it(tmp_path):
     assert text.encode() == BODY + NAMES and written == {}
 
 
-def test_the_roles_travel_to_the_mesher_on_every_flow_engine(tmp_path):
-    from meshpipeline.engines.snappy.drivers import REMOTE_WORKSPACE_FACTS
-    from meshpipeline.engines.vmtk import vmtk_runner as V
-    assert {"port_declaration.json", "request.txt"} <= set(REMOTE_WORKSPACE_FACTS)
-    for n in ("vmtk_spec.json", "lumen.vtp", "port_declaration.json", "request.txt"):
-        (tmp_path / n).write_text("x")
-    assert {"port_declaration.json", "request.txt"} <= set(V._native_payload_members(tmp_path))
-    # cfMesh declares no payload: its whole workspace travels (adapters/mesh_execution/cloud_run_client._tar_dir)
-    from meshpipeline.contracts.mesh_execution import submission_payload_files
-    assert submission_payload_files(tmp_path) is None

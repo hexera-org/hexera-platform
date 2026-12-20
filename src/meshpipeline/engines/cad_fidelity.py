@@ -345,7 +345,6 @@ BOTH_SIDES_RULE = "VER-14"
 
 
 #: INT-tmp39: the rule VER-14 reads at the openings' rims when the staged lids are on disk...
-RULE_BOTH_SIDES_AT_RIMS = "INT-tmp39"
 #: ...the share of the lids' rim length that must be edges of three or more triangles for the surface to hold both
 #: sides of the wall (the part's whole surface with the lids on: 100% - the bore, the end face and the lid meet there)
 BOTH_SIDES_RIM_SHARE = 0.5
@@ -1179,13 +1178,6 @@ def _drawn(cad: Surface, cell: float, reach: float = 0.0):
     return solid, origin, h, dims
 
 
-def _area_samples(s: Surface, rng) -> tuple[np.ndarray, np.ndarray]:
-    """Points spread over the surface in proportion to area, each standing for an equal share of
-    it: (points (n,3), area each point stands for (n,))."""
-    pts, a, _ = _area_samples_on(s, rng)
-    return pts, a
-
-
 def _area_samples_on(s: Surface, rng) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """_area_samples, with the triangle each point lies on (the same draws, the same points)."""
     a = s.areas()
@@ -1936,9 +1928,8 @@ __all__ = ["CAD_MISSED_CONCERN", "CAD_MISSED_REBUILD", "CONCERN", "OPENING_BAND"
            "REBUILD", "RECORD_KEY", "UNMEASURED", "VOLUME_CONCERN_EXTERNAL",
            "VOLUME_CONCERN_INTERNAL", "VOLUME_REBUILD", "WALL_OFF_CONCERN", "WALL_OFF_REBUILD",
            "WRONG_REGION_MEDIAN_CELLS", "WRONG_REGION_OFF_SHARE", "wrong_region",
-           "BODY_MISS_OF_DIAG", "BODY_RULE", "body_words", "KNIFE_EDGE_DEG", "KNIFE_REACH", "KNIFE_RULE", "edge_angle_near", "THIN_CELLS_ACROSS_MIN", "THIN_PART_MISSED_CONCERN",
-           "THIN_RULE",
-           "BOTH_SIDES_RULE", "WETTED_SIDE_RULE", "WETTED_SIDE_SOURCE", "Surface", "both_sides", "wetted_side", "cad_reference", "concerns", "enclosed_volume", "gate_cad_fidelity", "join",
+           "BODY_MISS_OF_DIAG", "BODY_RULE", "body_words", "KNIFE_EDGE_DEG", "KNIFE_REACH", "edge_angle_near", "THIN_CELLS_ACROSS_MIN", "THIN_PART_MISSED_CONCERN",
+           "WETTED_SIDE_RULE", "WETTED_SIDE_SOURCE", "Surface", "both_sides", "wetted_side", "cad_reference", "concerns", "enclosed_volume", "gate_cad_fidelity", "join",
            "outer_skin",
            "measure", "mesh_patches", "outward_volume", "read_stl", "record_into_manifest",
            "surface_distance"]

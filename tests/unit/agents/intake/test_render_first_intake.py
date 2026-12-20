@@ -7,11 +7,12 @@
 from __future__ import annotations
 
 import pytest
+from tests.unit.agents.intake import flow_steps as FS
 
 from meshpipeline.agents.intake import flow
 from meshpipeline.agents.intake import message as M
 from meshpipeline.agents.intake import model_spec_reader as R
-from meshpipeline.api.v1.upload import EARLIER_UPLOAD_ACKNOWLEDGEMENTS, UPLOAD_ACKNOWLEDGEMENT
+from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
 from meshpipeline.application import purpose_map as pm
 from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK, FEA_LEAD
 
@@ -24,11 +25,10 @@ def _plate(pid: str, z0: float) -> dict:
             "thin_axis": "z", "thickness_mm": 10, "holes": []}
 
 
-def test_the_upload_asks_nothing_and_both_greetings_are_the_same_step():
+def test_the_upload_asks_nothing_and_its_greeting_is_the_purpose_step():
     assert "?" not in UPLOAD_ACKNOWLEDGEMENT
     assert "click" in UPLOAD_ACKNOWLEDGEMENT.lower()
-    for greeting in (UPLOAD_ACKNOWLEDGEMENT, *EARLIER_UPLOAD_ACKNOWLEDGEMENTS):
-        assert flow.step_of(greeting) == (flow.PURPOSE,)
+    assert FS.step_of(UPLOAD_ACKNOWLEDGEMENT) == (flow.PURPOSE,)
 
 
 @pytest.mark.parametrize("words", [
@@ -61,7 +61,6 @@ def test_an_fea_part_is_static_unless_the_words_say_another_and_is_never_asked()
              {"role": "user", "content": "mesh this for stress"},
              {"role": "assistant", "content": FEA_DECLARATION}]
     assert flow.analysis_said(plain) == flow.DEFAULT_ANALYSIS
-    assert not M.analysis_question_due(plain)
     assert flow.return_line(plain, approval_live=False) == ""
     modal = plain[:1] + [{"role": "user", "content": "a modal analysis please"}] + plain[2:]
     assert flow.analysis_said(modal) == "modal"

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 from meshpipeline.application.intake_brief import (
     FAIL,
-    NEVER_EXPOSED,
     PASS,
     STATUSES,
     UNKNOWN,
@@ -71,7 +70,8 @@ def test_authorization_and_accountability_never_cross_the_boundary():
     flat = repr(b)
     for secret in ("tok_SECRET", "admission", "intake_gate", "deepseek", "user-42"):
         assert secret not in flat, f"{secret!r} leaked into the brief"
-    for column in NEVER_EXPOSED:
+    # authorization and accountability internals of the session never reach the brief
+    for column in ("intake_gate", "llm_metadata", "messages", "owner_id", "intake_events"):
         assert column not in b
 
 

@@ -45,7 +45,6 @@ def test_the_required_component_set_is_the_five_polymesh_files():
 def test_a_complete_case_is_delivered(tmp_path):
     _complete_case(tmp_path)
     assert D.polymesh_problems(tmp_path) == ()
-    assert D.is_delivered(tmp_path) is True
     assert D.delivery_problem(tmp_path) == ""
 
 
@@ -54,7 +53,6 @@ def test_every_required_component_is_individually_required(tmp_path, missing):
     _complete_case(tmp_path)
     (tmp_path / "constant" / "polyMesh" / missing).unlink()
     assert D.polymesh_problems(tmp_path) == (f"missing {missing}",)
-    assert not D.is_delivered(tmp_path)
     assert missing in D.delivery_problem(tmp_path)
 
 
@@ -63,7 +61,6 @@ def test_a_present_but_empty_component_is_not_a_deliverable(tmp_path, emptied):
     _complete_case(tmp_path)
     (tmp_path / "constant" / "polyMesh" / emptied).write_text("")
     assert D.polymesh_problems(tmp_path) == (f"empty {emptied}",)
-    assert not D.is_delivered(tmp_path)
 
 
 def test_the_interrupted_run_that_owner_alone_accepted(tmp_path):
@@ -87,7 +84,7 @@ def test_the_deliverable_is_the_case_ROOT_not_a_region(tmp_path):
     for component in D.POLYMESH_COMPONENTS:
         (region / component).write_text("x")
     assert D.polymesh_dir(tmp_path) == tmp_path / "constant" / "polyMesh"
-    assert not D.is_delivered(tmp_path), "a per-region mesh satisfied the single-region gate"
+    assert D.polymesh_problems(tmp_path), "a per-region mesh satisfied the single-region gate"
 
 
 def test_cfmesh_never_consults_region_properties(tmp_path):
@@ -96,7 +93,7 @@ def test_cfmesh_never_consults_region_properties(tmp_path):
         "the cfMesh deliverable authority reads regionProperties - that is multiregion's file")
     _complete_case(tmp_path)
     (tmp_path / "constant" / "regionProperties").write_text("regions ( fluid (a) );")
-    assert D.is_delivered(tmp_path), "an irrelevant regionProperties changed the cfMesh verdict"
+    assert not D.polymesh_problems(tmp_path), "an irrelevant regionProperties changed the cfMesh verdict"
 
 
 # 13-14: the boundary file and the types it declares
@@ -146,7 +143,7 @@ def test_a_role_with_no_required_foam_type_is_not_second_guessed(tmp_path):
 
 def test_an_unreadable_boundary_does_not_silently_pass_the_type_gate(tmp_path):
     assert D.reconcile_boundary_types(tmp_path, [{"name": "body", "type": "wall"}]) == ""
-    assert not D.is_delivered(tmp_path), "the deliverable gate must be the one that rejects it"
+    assert D.polymesh_problems(tmp_path), "the deliverable gate must be the one that rejects it"
 
 
 # 15-21: finalization, quality and the Reviewer fence

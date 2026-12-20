@@ -25,7 +25,9 @@ def _skin() -> dict:
 
 
 def _check() -> dict:
-    return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "proposal": {
+    # `opus` false: the kept 2D flow route's stage (a route Opus does not mesh), whose panel still sends the far field
+    # it shows - on Opus's part no far field is sent from the panel (set_domain owns it: test_older_routes_console)
+    return {"status": "ready", "named": True, "skin": True, "pictures": [], "go": True, "opus": False, "proposal": {
         "part": "a car body", "input_kind": "solid-body", "flow": "external", "openings": [],
         "size_mm": [4200.0, 1800.0, 1400.0], "seed_point_mm": None, "notes": [],
         # a fraction on purpose: an untouched reference length is confirmed exactly as served
@@ -208,7 +210,8 @@ def test_the_plan_card_says_each_boundary_once_in_plain_words(live):
     rows = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
-      Stage.brief({purpose: 'cfd', engine: 'bodyfit', boundary_assignments: [
+      // the older plan card is a kept route's (a 2D flow part); Opus's own plan carries mesh_plan.engineer
+      Stage.brief({purpose: 'cfd', dimensionality: '2D', engine: 'bodyfit', boundary_assignments: [
         {name: 'wall', role: 'wall'}, {name: 'ground', role: 'wall'}, {name: 'farfield', role: 'farfield'}]}, async () => {});
       return [...document.querySelectorAll('.rc-row')].map(r => [r.querySelector('.rc-k').textContent, r.querySelector('.rc-v').textContent]);
     })()""", timeout=60)
@@ -252,7 +255,8 @@ def test_the_plan_card_carries_what_the_check_told(live):
     rows = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
-      Stage.brief({purpose: 'internal_cfd', engine: 'snappy', check_said: [__DOUBT__],
+      // (a kept route's card, as above: a 2D flow part)
+      Stage.brief({purpose: 'internal_cfd', dimensionality: '2D', engine: 'snappy', check_said: [__DOUBT__],
                    boundary_assignments: [{name: 'inlet', role: 'inlet'}, {name: 'outlet_1', role: 'outlet'}]}, async () => {});
       return [...document.querySelectorAll('.rc-row')].map(r => [r.querySelector('.rc-k').textContent, r.querySelector('.rc-v').textContent]);
     })()""".replace("__DOUBT__", json.dumps(DOUBT)), timeout=60)

@@ -7,6 +7,7 @@ import uuid
 
 import numpy as np
 import pytest
+from tests import fea_readback as FRB
 
 from meshpipeline.engines import fea_solvers as FS
 from meshpipeline.engines import fea_writers as FW
@@ -127,7 +128,7 @@ def test_all_three_files_are_written_and_recorded(plate):
 
 def test_the_nastran_file_reads_back_as_the_deck(plate):
     nodes, els, nsets, faces = _deck(plate)
-    rb = FW.read_bdf(plate / "mesh.bdf")
+    rb = FRB.read_bdf(plate / "mesh.bdf")
     assert rb.elements == els
     assert rb.nodes.keys() == nodes.keys()
     # 16-character large-field coordinates: ten significant figures (well under a micron on a part)
@@ -138,7 +139,7 @@ def test_the_nastran_file_reads_back_as_the_deck(plate):
 
 def test_the_ansys_file_reads_back_as_the_deck(plate):
     nodes, els, nsets, _faces = _deck(plate)
-    rb = FW.read_cdb(plate / "mesh.cdb")
+    rb = FRB.read_cdb(plate / "mesh.cdb")
     assert rb.elements == els
     assert max(np.max(np.abs(np.subtract(rb.nodes[i], nodes[i]))) for i in nodes) < 1e-13
     assert rb.face_nodes == nsets

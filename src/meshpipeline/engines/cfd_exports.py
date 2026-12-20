@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 NOT_TESTED = "not yet tested in the real solver"
 #: The downloads a flow mesh offers, in menu order: (logical key, file, label). The label's part
-#: after " - " is the caveat the result screen shows as a small tag (ui/js/viewer/result_panel.fileLabel).
+#: after " - " is the caveat the result screen shows as a small tag (apps/console/public/static/js/viewer/result_panel.fileLabel).
 EXPORT_ARTIFACTS: tuple[tuple[str, str, str], ...] = (
     ("export_openfoam_case", "export_openfoam_case.zip", "OpenFOAM case (.zip)"),
     ("export_fluent", "export_fluent.zip", f"Ansys Fluent mesh (.msh) - {NOT_TESTED}"),

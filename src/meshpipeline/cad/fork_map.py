@@ -15,7 +15,7 @@ read anything the parent built. It must not rely on changing it: a child's chang
 THE MACHINE AS A CONTAINER SEES IT (`limits`): the CPUs and memory come from the process's cgroup (v2 cpu.max /
 memory.max less memory.current; v1 the cfs quota / limit_in_bytes less usage_in_bytes) and its CPU affinity, never from
 /proc/meminfo or the cpu count alone - inside a container those can be the host's. Where no limit can be read and none
-is stated (MEMORY_ENV), no pool is made. A child killed from outside turns the pool off for the rest of the process.
+is stated (HEXERA_SHELL_MEMORY_MB), no pool is made. A child killed from outside turns the pool off for the rest of the process.
 
 SHELL-61: OpenCASCADE's thread pool is held to its calling thread while the extraction runs, so a fork copies no
 worker thread's locks; numpy's BLAS pools run on one thread in the extraction's process (child_environment).
@@ -46,12 +46,10 @@ WORKER_MB = 400.0
 KEEP_FREE_MB = 2048.0
 #: fewer pieces than this are made here (a fork and its files cost more than a few pieces)
 MIN_ITEMS = 24
-#: the environment variable that sets the children (0 or 1: none, everything here, as before)
-WORKERS_ENV = "HEXERA_SHELL_WORKERS"
-#: the environment variable that states the memory this run may use, MB - for a machine whose own files cannot say it
-#: (a sandbox with no readable cgroup). The children are planned in it, less what this process already holds
-MEMORY_ENV = "HEXERA_SHELL_MEMORY_MB"
-#: the children when no limit can be read (no cgroup file, no MEMORY_ENV): none - every piece made here, as this route
+# HEXERA_SHELL_WORKERS sets the children (0 or 1: none, everything here, as before).
+# HEXERA_SHELL_MEMORY_MB states the memory this run may use, MB - for a machine whose own files cannot say it
+# (a sandbox with no readable cgroup). The children are planned in it, less what this process already holds
+#: the children when no limit can be read (no cgroup file, no HEXERA_SHELL_MEMORY_MB): none - every piece made here, as this route
 #: did before the pool. A container's /proc/meminfo and cpu count can be the HOST's, so they alone never size a pool
 UNKNOWN_LIMIT_WORKERS = 1
 #: where the cgroup files are
@@ -194,8 +192,8 @@ def _cores() -> int:
 
 def limits() -> dict:
     """What this machine lets the pool use, read as a container sees it: `cpus` (the CPUs this process may run on, cut
-    to the cgroup's quota), `free_mb` (MemAvailable, cut to the cgroup's limit less its use and to MEMORY_ENV less this
-    process), and `known` - False when neither a cgroup file nor MEMORY_ENV says a limit (a sandbox: /proc/meminfo and
+    to the cgroup's quota), `free_mb` (MemAvailable, cut to the cgroup's limit less its use and to HEXERA_SHELL_MEMORY_MB less this
+    process), and `known` - False when neither a cgroup file nor HEXERA_SHELL_MEMORY_MB says a limit (a sandbox: /proc/meminfo and
     the cpu count may be the host's)."""
     cpus: float = float(_cores())
     quota = _cgroup_cpus()
@@ -226,8 +224,8 @@ def pool_off() -> bool:
 def workers(n_items: int, min_items: int = MIN_ITEMS, worker_mb: float = WORKER_MB) -> int:
     """How many children to share `n_items` pieces among: the CPUs and the memory this process may use as a container
     sees them (`limits`: each child planned at `worker_mb` or this process's own size, the larger; KEEP_FREE_MB kept),
-    MAX_WORKERS and the pieces themselves; WORKERS_ENV overrides the CPUs and MAX_WORKERS, never the memory. No limit readable (no cgroup, no MEMORY_ENV): UNKNOWN_LIMIT_
-    WORKERS unless WORKERS_ENV says. After a child was killed (pool_off): 1. 1: no child."""
+    MAX_WORKERS and the pieces themselves; HEXERA_SHELL_WORKERS overrides the CPUs and MAX_WORKERS, never the memory. No limit readable (no cgroup, no HEXERA_SHELL_MEMORY_MB): UNKNOWN_LIMIT_
+    WORKERS unless HEXERA_SHELL_WORKERS says. After a child was killed (pool_off): 1. 1: no child."""
     import multiprocessing as mp
 
     if n_items < max(2, min_items) or "fork" not in mp.get_all_start_methods() or pool_off():

@@ -12,7 +12,6 @@ import json
 from meshpipeline.api.schemas.job import DisputeIn
 from meshpipeline.application import change_request as CR
 from meshpipeline.application import mark_results as MRS
-from meshpipeline.engines import mark_measure as MM
 from meshpipeline.engines import mesh_requirements as MR
 
 OLD = "0e2a7c55-0000-4000-8000-000000000001"
@@ -177,26 +176,3 @@ def test_a_line_on_a_face_two_marks_share_is_no_marks_line(tmp_path):
     assert [r["status"] for r in got] == ["not_done"] * 4
 
 
-def test_a_change_well_short_of_the_step_asked_is_said_so():
-    plan = {"requirements": MR.section("used", requirements={
-        "local": [{"id": "m1", "what": "coarser", "mark": 1, "faces": ["Part_1_Face_3"], "factor": 2.0,
-                   "change_of": OLD},
-                  {"id": "m2", "what": "finer", "mark": 2, "faces": ["Part_2_Face_5"], "factor": 0.5,
-                   "change_of": OLD}], "rows": []})}
-    rows = [{"ordinal": 1, "kind": "coarser", "status": "partly", "said": "x",
-             "measured": [{"what": "element size at the mark", "before": None, "after": 11.0, "unit": "mm"}]},
-            {"ordinal": 2, "kind": "size", "status": "partly", "said": "x",
-             "measured": [{"what": "element size at the mark", "before": None, "after": 2.0, "unit": "mm"}]}]
-    sizes = {("prev", "Part_1_Face_3"): 9.0, ("now", "Part_1_Face_3"): 11.0,     # 1.22 times: short of twice
-             ("prev", "Part_2_Face_5"): 4.0, ("now", "Part_2_Face_5"): 2.0}      # half: as asked
-    orig = MM.size_at
-    MM.size_at = lambda where, faces, spot=None: sizes[(where, list(faces)[0])]
-    try:
-        one, two = MM.mark_rows("now", rows, plan, "prev")
-    finally:
-        MM.size_at = orig
-    assert one["status"] == "partly" and "short of the 2 times you asked for" in one["said"]
-    assert two["status"] == "done" and "short" not in two["said"]
-    assert MM.short_of(10.0, 13.5, "coarser", 2.0) == "" and MM.short_of(10.0, 12.5, "coarser", 2.0)
-    assert MM.short_of(10.0, 8.0, "finer", 0.5) and MM.short_of(10.0, 7.5, "finer", 0.5) == ""
-    assert MM.short_of(None, 8.0, "finer", 0.5) == "" and MM.short_of(10.0, 12.0, "coarser", None) == ""

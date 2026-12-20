@@ -43,7 +43,6 @@ require_vars GCP_PROJECT_ID DEPLOYMENT_ID
 PG_SECRET="${POSTGRES_PASSWORD_SECRET:-postgres-password}"
 MINIO_SECRET="${MINIO_SECRET_KEY_SECRET:-minio-secret-key}"
 DEEPINFRA_SECRET="${DEEPINFRA_API_KEY_SECRET:-deepinfra-api-key}"
-DEEPSEEK_SECRET="${DEEPSEEK_API_KEY_SECRET:-deepseek-api-key}"
 OPENAI_SECRET="${OPENAI_API_KEY_SECRET:-openai-api-key}"
 ANTHROPIC_SECRET="${ANTHROPIC_API_KEY_SECRET:-anthropic-api-key}"
 MESH_API_KEY_SECRET_NAME="${MESH_API_KEY_SECRET:-mesh-api-key}"
@@ -93,7 +92,6 @@ SECRETS=(
   "POSTGRES_PASSWORD|${PG_SECRET}|${PG_REQUIRED}|MIGRATE_SERVICE_ACCOUNT API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the pre-deploy migration and every runtime that opens the database"
   "MINIO_SECRET_KEY|${MINIO_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|object storage for workspaces and results"
   "DEEPINFRA_API_KEY|${DEEPINFRA_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the model provider the agents call"
-  "DEEPSEEK_API_KEY|${DEEPSEEK_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the model provider the agents call"
   "OPENAI_API_KEY|${OPENAI_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the model provider the agents call"
   # (AILOOP-11) read only where a route is set to the anthropic provider - the shell AI fix's, on the worker
   "ANTHROPIC_API_KEY|${ANTHROPIC_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the anthropic model provider, for a route set to it"

@@ -51,7 +51,7 @@ def test_a_step_run_piece_by_piece_gives_the_same_mesh_on_one_core_or_many(monke
     monkeypatch.setattr(BP, "MIN_ELEMENTS", 0)
     got = {}
     for w in ("1", "3"):
-        monkeypatch.setenv(BP.WORKERS_ENV, w)
+        monkeypatch.setenv("HEXERA_SHELL_WORKERS", w)
         got[w] = BP.run(pair, xyz, Q, T, [], t_face, parts)
     one, many = got["1"], got["3"]
     assert np.array_equal(one[1], many[1]) and np.array_equal(one[2], many[2]) and one[3:5] == many[3:5]
@@ -89,7 +89,7 @@ def test_a_three_body_assembly_meshes_the_same_on_one_core_or_many(tmp_path, mon
     monkeypatch.setattr(BP, "MIN_ELEMENTS", 0)
     meshes = {}
     for w in ("1", "4"):
-        monkeypatch.setenv(BP.WORKERS_ENV, w)
+        monkeypatch.setenv("HEXERA_SHELL_WORKERS", w)
         mesh, applied = sa.mesh_run(out, mm_per_unit=1.0, requirements={
             "sizes": {"global_mm": 6.0}, "limits": [], "rows": [], "kind": {"shell": "triangles"}})
         meshes[w] = (mesh, applied)

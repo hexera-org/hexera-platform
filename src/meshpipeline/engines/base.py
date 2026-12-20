@@ -41,17 +41,7 @@ logger = logging.getLogger(__name__)
 #                          shipped as the mesh_bundle artifact.
 # Enforcement points, in code: (1) pipeline.executor + run_gates; (2) agents.
 # reviewer / reviewer_metric via llm_router.call_reviewer_with_tools; (3) the
-# delivery gate guarded by executor_success. This constant is the WRITTEN source
-# of truth those points implement; it is not a second implementation.
-VALIDATED_STANDARD = (
-    "A mesh is validated & ready iff: (1) executor_success - every applicable "
-    "validation axis (integrity, quality, solvability, conformance) passed; AND "
-    "(2) the reviewer's accepted findings derived PASS (same submit_findings "
-    "protocol for every engine; modality is engine-declared and justified); AND "
-    "(3) the engine's declared deliverable was produced and shipped. The bar is "
-    "identical across engines; only the CONCRETE check per axis, the applicable "
-    "quality metrics, and the review modality vary by mesh type."
-)
+# delivery gate guarded by executor_success.
 
 
 class ValidationAxis(str, Enum):
@@ -140,7 +130,6 @@ class DownstreamTarget:
 #: How closely a mesh's wall follows the body, weakest first. A body-fitted wall delivers
 #: everything a staircased one does and more, never the other way round.
 WALL_FITS: tuple[str, ...] = ("staircased", "body-fitted")
-CELL_KINDS: tuple[str, ...] = ("hex-dominant", "tetrahedral")
 
 
 @dataclass(frozen=True)
@@ -154,7 +143,7 @@ class DeliveredMesh:
     .plan_requirements). Anything less is offered to the user, never delivered silently. Declared
     here with the rest of the engine's capability, never inferred from its name."""
 
-    cells: str            # one of CELL_KINDS - what fills the volume
+    cells: str            # "hex-dominant" or "tetrahedral" - what fills the volume
     walls: str            # one of WALL_FITS - how the cells meet the body
     prism_layers: bool    # can deliver the near-wall prism layers a brief asks for, reliably
     #: THE WORD A USER HEARS FOR ONE OF THEM, on the live line and nowhere else ("1.22M of about
@@ -498,7 +487,7 @@ class EngineSpec:
     # actual request - the retired RAG/playbook system is not coming back).
     intake_advisories: tuple[str, ...] = ()
     # Declared intake parameters (consumers: intake mechanical validation,
-    # worker resolve_engine_params, engine resolution via engines_allowing).
+    # worker resolve_engine_params).
     intake_params: tuple = ()
     # (Region-contract vocabulary moved OFF the engine - it is owned by the
     #  user-declared Purpose now; see engines.purposes. Engines are physical tools.)

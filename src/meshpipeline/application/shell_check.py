@@ -12,7 +12,7 @@
 # store, the upload's reading, the FEA naming that starts this), application/fea_check.py (the FEA view this
 # joins), api/v1/geometry.py (serves the view and the drawing, starts a check asked for later, settles it),
 # application/pipeline_run.py (reads the settled choice into the run), engines/fea_driver.py (meshes the shell),
-# contracts/geometry_check.py (the worker seam), ui/js/render/fea_form.js and ui/js/viewer/geometry_stage.js.
+# contracts/geometry_check.py (the worker seam), apps/console/public/static/js/render/fea_form.js and apps/console/public/static/js/viewer/geometry_stage.js.
 from __future__ import annotations
 
 import json
@@ -43,7 +43,8 @@ MEASURING, READY, UNAVAILABLE = "measuring", "ready", "unavailable"
 #: upload - or says shell / mid-surface, in the background: nothing new on the stage (view_for shows a check only for
 #: a said shell), the steps that need it just finish sooner - the check, the preview and the run reuse the one result
 #: (cad/shell_cache: the same faces and settings). A part that then goes CFD or solid stops it quietly (cancel_quietly).
-BACKGROUND_ON_FEA = True
+#: Only on a part the older FEA route answers: never on Opus's (geometry_check's naming reads the OPUS_STAGE marker),
+#: which never reads it (decision 3, 20 Dec). (Always on: geometry_check starts it for every older-route FEA part.)
 #: the status of a check stopped that way (as if never started: a shell said later starts it again)
 CANCELLED = "cancelled"
 #: a stop asked for: {"run": the check's run token}; the worker reads it while the extraction runs
@@ -741,9 +742,26 @@ def _status_of(session_id: str) -> dict | None:
         return {"status": UNAVAILABLE, "reason": "it could not be read"}
 
 
-def view_for(session_id: str, facts: dict | None, messages=None) -> dict | None:
+def opus_owned(session_id: str, owned: bool | None = None) -> bool:
+    """Whether the part is Opus's for the shell check's word readers: `owned` as the caller read it
+    (engineer_chat.owns), else the marker every read of the check keeps in step with it (geometry_check.OPUS_STAGE:
+    present on Opus's part, and also when the store cannot be read - unknown reads no word). Never raises."""
+    if owned is not None:
+        return bool(owned)
+    if not session_id:
+        return False
+    try:
+        from meshpipeline.application.geometry_check import read_opus_stage
+        return read_opus_stage(session_id) is not None
+    except Exception:  # noqa: BLE001 - unknown reads no word by rule
+        return True
+
+
+def view_for(session_id: str, facts: dict | None, messages=None, *, owned: bool | None = None) -> dict | None:
     """The stage's shell view for a session (None unless the user asked for a shell): its stored shell check and
-    what the words said."""
+    what the words said. None on Opus's part (opus_owned): shell or solid is Opus's call there, never a word rule's."""
+    if opus_owned(session_id, owned):
+        return None
     said = said_of(facts, messages)
     if pm.mesh_as_answer(said.get("value")) != pm.MESH_SHELL:
         return None
@@ -751,11 +769,14 @@ def view_for(session_id: str, facts: dict | None, messages=None) -> dict | None:
 
 
 def start_if_asked(session_id: str, owner_id: str, *, facts: dict | None, messages=None,
-                   interpretation: dict | None = None) -> bool:
+                   interpretation: dict | None = None, owned: bool | None = None) -> bool:
     """A SHELL ASKED FOR AFTER THE FEA NAMING (a later message, a note): the shell check starts now, once - only for a
-    measured FEA part (the naming's reading stored), and only when no check was started yet. True when started."""
+    measured FEA part (the naming's reading stored), and only when no check was started yet. True when started. Never
+    on Opus's part (opus_owned): its words are Opus's to read."""
     from meshpipeline.application.geometry_check import MESH_AS_KEY
 
+    if opus_owned(session_id, owned):
+        return False
     if not isinstance((facts or {}).get(MESH_AS_KEY), dict) or not wants_shell(facts, messages):
         return False
     if (_status_of(session_id) or {}).get("status", CANCELLED) != CANCELLED:
@@ -939,15 +960,6 @@ def card_engine_settings(mesh_as_label: str, params: dict | None, *, elements: s
     return "; ".join(parts)
 
 
-def confirmed_mesh_as(session_id: str, notes=None) -> str:
-    """The settled choice as confirmed on the stage (the stored confirmation's fea_mesh_as): "shell" (or "mixed",
-    from a confirmation stored before shell + solid was taken off the stage) or "solid"; "solid" when nothing says
-    (no confirmation, an unreadable store) - today's path. A SHELL ASKED FOR IN A NOTE AFTER PROCEED (the request
-    card's notes, `notes`: contracts/user_notes) is a shell, unless the stage already found it could not be one, or
-    the file is triangles (confirmed_choice says why)."""
-    return confirmed_choice(session_id, notes)[0]
-
-
 def _upload_facts(session_id: str) -> dict:
     """The upload's facts as the geometry check stored them ({} when they cannot be read)."""
     try:
@@ -959,25 +971,43 @@ def _upload_facts(session_id: str) -> dict:
     return facts if isinstance(facts, dict) else {}
 
 
-def confirmed_choice(session_id: str, notes=None) -> tuple[str, str]:
-    """confirmed_mesh_as with the sentence the run's result must say: (mesh_as, why). `why` is TRIANGLES_WHY when a
-    shell was asked in a note after Proceed on a triangle file (no faces to find the mid-surface on): the part is
-    meshed as a solid, never sent to the shell run, and the result says so. "" otherwise (the stage's declaration
-    already said a shell it could not make, at Proceed)."""
+def _stored_choice(session_id: str) -> tuple[str, bool]:
+    """The stage's stored confirmation: (fea_mesh_as, settled) - "shell" or "mixed" as confirmed, or "solid"; `settled`
+    True when the stage already decided (a shell or shell + solid, or a shell it found could not be made). ("solid",
+    False) when nothing says: no confirmation, an unreadable store."""
     if not session_id:
-        return pm.MESH_SOLID, ""
+        return pm.MESH_SOLID, False
     from meshpipeline.contracts.object_storage import get_object_store
 
     try:
         record = json.loads(get_object_store().get_bytes(object_key=key(session_id, "confirmed.json")))
     except Exception:  # noqa: BLE001 - unknown is today's solid path, never a refusal
-        return pm.MESH_SOLID, ""
+        return pm.MESH_SOLID, False
     record = record if isinstance(record, dict) else {}
     got = record.get("fea_mesh_as")
     if got in (pm.MESH_SHELL, pm.MESH_MIXED):
-        return str(got), ""
-    if str(record.get("fea_mesh_as_picked") or "").startswith(pm.MESH_SHELL):
-        return pm.MESH_SOLID, ""
+        return str(got), True
+    return pm.MESH_SOLID, str(record.get("fea_mesh_as_picked") or "").startswith(pm.MESH_SHELL)
+
+
+def stage_choice(session_id: str) -> str:
+    """SHELL OR SOLID AS THE STAGE SETTLED IT, AND NOTHING ELSE (decision 3, 20 Dec): "shell", "mixed" or "solid"
+    ("solid" when nothing was confirmed). No word of the user's is read - the ownership check
+    (engineer_chat.owns) and Opus's runs read this; a shell asked in words on Opus's part is Opus's to hand over
+    (its set_route with opus_meshes false, or its build hand-off)."""
+    return _stored_choice(session_id)[0]
+
+
+def confirmed_choice(session_id: str, notes=None) -> tuple[str, str]:
+    """THE KEPT ROUTES' CHOICE (a part no Opus path owns): the stage's settled choice (stage_choice), or a shell the user
+    asked for in a note on the request card after Proceed (`notes`: contracts/user_notes, read by the word table and
+    the model for a paraphrase), with the sentence the run's result must say: (mesh_as, why). `why` is TRIANGLES_WHY
+    when such a shell was asked on a triangle file (no faces to find the mid-surface on): the part is meshed as a solid,
+    never sent to the shell run, and the result says so. "" otherwise (the stage's declaration already said a shell it
+    could not make, at Proceed). Never read on Opus's part: its notes are Opus's to read."""
+    got, settled = _stored_choice(session_id)
+    if settled or not session_id:
+        return got, ""
     texts = [str(n.get("text") or "") for n in notes or [] if isinstance(n, dict)]
     for text in reversed(texts):
         reading = pm.mesh_as_of(text)
@@ -1001,6 +1031,6 @@ def confirmed_choice(session_id: str, notes=None) -> tuple[str, str]:
 __all__ = ["MIX_HEAD", "mix_declaration_words", "CARD_LABELS", "MEASURING", "MIXED_ELEMENTS", "NOTHING_TO_SHELL", "QUESTION", "READY", "SHELL_CHECK_LIMIT_S",
            "SHELL_ELEMENTS", "SHELL_SUMMARY", "TET_WORDS", "TRIA_ELEMENTS", "TRIA_SHELL_SUMMARY", "TRIANGLES_WHY",
            "UNAVAILABLE", "card_elements", "card_engine_settings", "shell_summary",
-           "card_mesh_as", "declared_shell", "confirmed_choice", "confirmed_mesh_as",
-           "declaration_words", "is_cad", "not_shelled", "solid_short", "read_status", "run_shell_check", "said_of", "settle",
+           "card_mesh_as", "declared_shell", "confirmed_choice", "stage_choice",
+           "declaration_words", "is_cad", "opus_owned", "not_shelled", "solid_short", "read_status", "run_shell_check", "said_of", "settle",
            "shell_view", "start", "start_if_asked", "state_of", "summarise", "view_for", "wants_shell"]

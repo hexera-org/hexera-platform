@@ -14,7 +14,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_check as gc
@@ -55,7 +54,6 @@ def _scouted(size, scale=0.001) -> dict:
 
 @pytest.fixture
 def served(monkeypatch):
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=uuid.uuid4(), messages=[], intake_gate={})
 

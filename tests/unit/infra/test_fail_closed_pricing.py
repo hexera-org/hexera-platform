@@ -262,7 +262,6 @@ def test_cache_write_tokens_cost_their_own_rate_not_the_input_rate():
 
 
 def test_a_model_with_unconfirmed_write_rates_is_flagged_and_never_given_an_invented_one(caplog):
-    assert pricing.cache_write_unpriced() == ["openai:gpt-5.6-luna", "openai:gpt-5.6-sol", "openai:gpt-5.6-terra"]
     pricing._warned.discard("cw:openai:gpt-5.6-terra")
     with caplog.at_level("WARNING"):
         cost = pricing.estimate_cost("openai", "gpt-5.6-terra", input_tokens=1_000_000, output_tokens=0,

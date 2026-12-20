@@ -146,20 +146,6 @@ if requires_hardened_runtime(ENV):
 else:
     REQUIRE_DURABLE_CHECKPOINTER = _require_ck_raw in ("true", "1", "yes", "on")
 
-# LAYER-COVERAGE CAVEAT DELIVERY (reviewer-fairness follow-on, adversarially reviewed
-# 2026-08-26): a solver-ready mesh whose ONLY review miss is prism-layer coverage may deliver
-# with a stated caveat instead of a terminal failure. The floor is AREAL coverage percent
-# (the snappy 'Added N out of M cells' headline) keyed by flow topology - an ABSENT key means
-# the caveat path is CLOSED for that topology (only external ships in v1; internal flow is
-# more layer-critical and needs its own reviewed floor). The per-patch minimum is achieved
-# THICKNESS percent - one effectively-bare wall patch keeps the failure a failure. These
-# constants must never leak into prompt-rendered text (the criteria row threshold stays 0.0).
-LAYER_CAVEAT_FLOOR_PCT: dict = {
-    "external": float(optional_env("LAYER_CAVEAT_FLOOR_PCT_EXTERNAL", "40")),
-}
-LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT: float = float(
-    optional_env("LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT", "10"))
-
 # PRODUCT MODES - built once, by the one authority that also refuses an unsupported combination.
 # Retention (collection) and publication (disclosure) are separate questions and are not allowed
 # to imply one another; settings/modes.py is where both are declared and validated together.
@@ -185,15 +171,11 @@ DOMAIN_EXTENT_GATE_ENABLED: bool = optional_env("DOMAIN_EXTENT_GATE_ENABLED", "t
 # the engine fallback ladder (pipeline/engine_fallback.py): a run whose engine cannot mesh the
 # shape moves to the next engine that delivers the same approved mesh
 ENGINE_FALLBACK_ENABLED: bool = optional_env("ENGINE_FALLBACK_ENABLED", "true").lower() == "true"
-# the CFD ladder's last rung (pipeline/cfd_wrap.py, LAD-cfd-5): a flow run whose engines all failed
-# on the surface as drawn meshes a wrapped copy of it once
-CFD_WRAP_ENABLED: bool = optional_env("CFD_WRAP_ENABLED", "true").lower() == "true"
-CFD_WRAP_TIME_S: int = int(optional_env("CFD_WRAP_TIME_S", "7200"))
-# TIME-tmp1 (contracts/run_clock.py): the most a whole flow run is held to - every engine it tries and the wrap rung -
+# TIME-tmp1 (contracts/run_clock.py): the most a whole flow run is held to - every engine it tries -
 # whatever its plan predicts; the bound under it is set from the plan's cells and the machine
 CFD_RUN_TIME_CEILING_S: int = int(optional_env("CFD_RUN_TIME_CEILING_S", "5400"))
 # the hex core's WRAPPED attempt (engines/bodyfit/wrapped_run.py, LAD-cfd-30): at most this long of a user's time, on
-# top of its 60% share of the job, unless the user asked for the detail or said to wait
+# top of its 60% share of the job, unless the engineer set its own minutes on the build (set_time_allowance)
 BODYFIT_WRAPPED_ATTEMPT_MAX_S: int = int(optional_env("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600"))
 # the CAD fidelity checks (engines/cad_fidelity.py): a sound mesh that is not the part - its
 # boundary off the CAD, part of the CAD missing, the volume far off - is rebuilt (off = every

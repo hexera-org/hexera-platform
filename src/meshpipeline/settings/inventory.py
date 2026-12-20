@@ -125,6 +125,44 @@ REMOVED: dict[str, str] = {
     "UPLOAD_STAGING_ROOT": _RETIRED_DATA_LAYOUT,
     "RUNTIME_DATA_ROOT": _RETIRED_DATA_LAYOUT,
     "RUNTIME_SAMPLES_DIR": _RETIRED_DATA_LAYOUT,
+    # The older-routes clean-out (20 Dec). Each switched or tuned a path that is gone; a stale value is dropped at
+    # deploy (create-api-service.sh OPT_IN_DROPPABLE) and named here at startup, never silently ignored.
+    "DEEPSEEK_API_KEY":
+        "deleted with the DeepSeek provider. No route can resolve to it; set the key of the provider your routes use.",
+    "DEEPSEEK_BASE_URL":
+        "deleted with the DeepSeek provider.",
+    "DEEPSEEK_MODEL":
+        "deleted. It was intake's capture provenance under an old name; the job record takes intake's model from "
+        "its route (INTAKE_MODEL).",
+    "REVIEWER_MODEL":
+        "deleted. The job record takes the reviewer's model from its route (VISUAL_REVIEWER_MODEL).",
+    "GEOMETRY_CHECK_ENABLED":
+        "deleted. Every upload is read; there is no switch to turn the part check off.",
+    "CFD_WRAP_ENABLED":
+        "deleted with the CFD wrap rung (LAD-cfd-5). A flow part's wrapped wall is the hex core's own attempt "
+        "(BODYFIT_WRAPPED_ATTEMPT_MAX_S).",
+    "CFD_WRAP_TIME_S":
+        "deleted with the CFD wrap rung (LAD-cfd-5).",
+    "LAYER_CAVEAT_FLOOR_PCT_EXTERNAL":
+        "deleted with the external snappy caveated-delivery rule. The AI mesh engineer reviews an external flow "
+        "mesh's layers itself.",
+    "LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT":
+        "deleted with the external snappy caveated-delivery rule.",
+    "FEA_AI":
+        "deleted. The user's notes on an FEA part are read by the model; no flag switches in a rules reading.",
+    "FEA_MMG":
+        "deleted. The FEA quality post-pass (MESH-mmg-1) always runs where it applies; it had no off switch "
+        "worth keeping.",
+    "FEA_SHAPE_MEND":
+        "deleted. The FEA stretched-element mend (LAD-fea-20) always runs where it applies.",
+    "FEA_SHORT_ALONG":
+        "deleted. A narrow CAD face is always held against the size planned along it (MESH-24).",
+    "BUILDER_NULL_CHOICES_SLEEP":
+        "deleted. Nothing waited on it any more.",
+    "PLANNER_TOTAL_TIMEOUT_SECONDS":
+        "deleted. Nothing read it; a run's whole time is PIPELINE_TOTAL_TIMEOUT_SECONDS.",
+    "INTAKE_GREETING_ON_UPLOAD":
+        "deleted. What is said after an upload is the AI mesh engineer's, not a fixed greeting.",
 }
 
 
@@ -289,21 +327,14 @@ INVENTORY: list[Group] = [
         EnvVar("PLANNER_CACHE_TTL", "1h", help="how long the planner route's prompt cache is kept: 1h, 5m, or empty for the provider's own (the AI mesh engineer runs on this route; its user reads a mesh for minutes between replies)"),
         EnvVar("SHELL_FIXER_EFFORT", "medium", help="the same for the shell AI fix loop (SHELL_FIXER_PROVIDER=anthropic, SHELL_FIXER_MODEL=claude-opus-5-5)"),
     ]),
-    Group("LLM: DeepSeek (supported, unused by the shipped routes)", note="Selectable, not selected: point a role's *_PROVIDER at deepseek and this key becomes required. Leave it blank if none is.", vars=[
-        EnvVar("DEEPSEEK_API_KEY", "", secret=True, help="required only when a route resolves to the deepseek provider"),
-        EnvVar("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
-    ]),
     Group("LLM: DeepInfra (supported, unused by the shipped routes)", note="Selectable, not selected: point a role's *_PROVIDER at deepinfra and this key becomes required. Leave it blank if none is.", vars=[
         EnvVar("DEEPINFRA_API_KEY", "", secret=True, help="required only when a route resolves to the deepinfra provider"),
         EnvVar("DEEPINFRA_BASE_URL", "https://api.deepinfra.com/v1/openai"),
     ]),
-    # NOT under a provider heading, though two of these carry a provider's name. Every one is read
-    # whichever provider serves the role, so filing them under the vendor they were introduced
-    # with would tell an operator that a LIVE setting belongs to a group the shipped routes do not
-    # use - and that reading ends with a blanked value and a silently wrong record.
-    Group("Agent models and sampling", note="Read whatever provider serves the role. OpenAI's Responses API rejects temperature, top_p and presence_penalty and drops them with a warning; they are still honoured by a route pointed at deepseek or deepinfra, which is why they are not deleted.", vars=[
-        EnvVar("DEEPSEEK_MODEL", "gpt-5.6-luna", help="LIVE, and not a DeepSeek setting: it is INTAKE's model, under a name from when intake could only be DeepSeek. It is recorded as intake's capture provenance, so blanking it does not disable anything - it writes an empty model into every job's record. Keep it equal to INTAKE_MODEL, which is what the route actually reads"),
-        EnvVar("REVIEWER_MODEL", "gpt-5.6-terra", help="the visual reviewer's model for capture provenance; the route itself reads VISUAL_REVIEWER_MODEL, so keep the two equal"),
+    # NOT under a provider heading: every one is read whichever provider serves the role, so filing
+    # them under the vendor they were introduced with would tell an operator that a LIVE setting
+    # belongs to a group the shipped routes do not use.
+    Group("Agent models and sampling", note="Read whatever provider serves the role. OpenAI's Responses API rejects temperature, top_p and presence_penalty and drops them with a warning; they are still honoured by a route pointed at deepinfra, which is why they are not deleted.", vars=[
         EnvVar("BUILDER_MAX_TOKENS", "16384", help="the builder's output ceiling; sent as max_output_tokens on every Responses call, max_tokens on a chat one. It began as DeepInfra's own per-response cap and is kept as the budget"),
         EnvVar("REVIEWER_MAX_TOKENS", "16384", help="the same ceiling for one review round"),
         # Qwen's recommended Thinking-variant sampling, kept so a route pointed back at DeepInfra
@@ -358,7 +389,7 @@ INVENTORY: list[Group] = [
         EnvVar("MINIO_BUCKET", "mesh-artifacts", help="bucket names must be lowercase; an uppercase value is rejected and the stack never becomes ready"),
         EnvVar("MINIO_SIGNED_URL_TTL", "900"),
     ]),
-    Group("Web search sub-agent (SearXNG retrieval + DeepSeek distillation)", vars=[
+    Group("Web search sub-agent (SearXNG retrieval + model distillation)", vars=[
         EnvVar("WEB_SEARCH_ENABLED", "true"),
         EnvVar("WEB_SEARCH_PROVIDER", "searxng"),
         EnvVar("WEB_SEARCH_BASE_URL", "http://localhost:8080"),
@@ -387,9 +418,7 @@ INVENTORY: list[Group] = [
         EnvVar("LANGFUSE_SECRET_KEY", "", secret=True),
         EnvVar("LANGFUSE_HOST", ""),
     ]),
-    Group("Geometry check", note="The labelled picture of an upload the user confirms before the intake asks: openings, kind of body, flow direction. Read by the API (whether to scout an upload and serve the result) and the worker (how long the picture-naming model may take).", vars=[
-        EnvVar("GEOMETRY_CHECK_ENABLED", "false", kind="bool",
-               help="scout every CAD upload on the worker and show the labelled picture to confirm"),
+    Group("Geometry check", note="The labelled picture of an upload the user confirms before the intake asks: openings, kind of body, flow direction. Read by the worker (how long the picture-naming model may take); every upload is scouted.", vars=[
         EnvVar("GEOMETRY_CHECK_VISION_TIMEOUT_S", "60", kind="int", exposure="internal",
                help="seconds the vision naming step may take before the check ships with the code's own names"),
         EnvVar("PART_UNDERSTANDING_ENABLED", "true", kind="bool", exposure="internal",
@@ -644,7 +673,7 @@ INVENTORY: list[Group] = [
         EnvVar("JOBS_DIR", derived="<DATA_ROOT>/jobs", kind="path", help="per-job upload staging"),
         EnvVar("CORPUS_DIR", derived="<DATA_ROOT>/corpus", kind="path", help="written only while collection is on; not swept: remove samples you no longer want"),
         EnvVar("WORKSPACE_BASE", "./workspaces", kind="path", help="engine workspaces for running jobs"),
-        EnvVar("STATIC_DIR", "./ui", kind="path", help="the browser client served at /ui; ./ui is your checkout on a host and /srv/ui in the image, because both resolve it from the working directory"),
+        EnvVar("STATIC_DIR", "./apps/console/public/static", kind="path", help="the browser client served at /ui (the console's own static tree, one copy); the same relative path is your checkout on a host and /srv/apps/console/public/static in the image, because both resolve it from the working directory"),
     ]),
 
     Group("Request limits", vars=[
@@ -683,32 +712,19 @@ INVENTORY: list[Group] = [
                help="rebuild a sound mesh that is not the part (its boundary off the CAD, part of "
                     "the CAD surface missing, its volume far from the CAD's); off = those misses "
                     "are only said beside the delivered mesh - the numbers are recorded either way"),
-        EnvVar("CFD_WRAP_ENABLED", "true", kind="bool",
-               help="when every engine failed on a flow case's surface as drawn, mesh a wrapped copy "
-                    "of it once (closed, clean, within a measured distance of the CAD; LAD-cfd-5); "
-                    "off = such a run ends with no mesh"),
-        EnvVar("CFD_WRAP_TIME_S", "7200", kind="int",
-               help="the wrap rung's own time: each of its steps starts with at least this many "
-                    "seconds ahead of it, whatever the earlier attempts spent (LAD-cfd-5)"),
         EnvVar("CFD_RUN_TIME_CEILING_S", "5400", kind="int", exposure="internal",
-               help="the most a whole flow run is held to, every engine and the wrap rung included (TIME-tmp1): the "
+               help="the most a whole flow run is held to, every engine included (TIME-tmp1): the "
                     "run's bound is set from its plan's cells and machine, never past this; each attempt gets a share"),
         EnvVar("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600", kind="int",
                help="the most a hex core attempt on a WRAPPED surface may plan to take, on top of its 60% share of "
-                    "the job (LAD-cfd-30): a wall whose predicted minutes do not fit steps aside to the other "
-                    "meshers; a typed size, a finer detail preference or words asking to wait lift it"),
+                    "the job (LAD-cfd-30); the engineer (Opus) lifts it with its own minutes (set_time_allowance) "
+                    "when the user says to wait - no word list reads the user's text"),
         EnvVar("MESH_SCRIPT_SCAN_ENABLED", "true", kind="bool"),
         EnvVar("RUN_PYTHON_REQUIRE_SANDBOX", "true", kind="bool", help="refuse to run generated Python outside the seccomp/Landlock jail"),
         EnvVar("CELL_HARD_LIMIT", "8000000", kind="int", help="the cells the STANDARD mesh machine is sized for: a flow plan past it runs on a bigger machine (RUN-9); still the cap for the flow engines not yet on RUN-18"),
         EnvVar("CELL_BUILD_WITHOUT_ASKING", "20000000", kind="int",
                help="snappyHexMesh / cfMesh: the cells a flow mesh is built to without asking (RUN-18) - the part's "
                     "own need up to this; past it the mesh is built to it and the run says the need and what to type"),
-        EnvVar("LAYER_CAVEAT_FLOOR_PCT_EXTERNAL", "40", kind="int",
-               help="areal prism-layer coverage floor for caveated delivery of external-aero "
-                    "snappy meshes; below it a layers-only review FAIL stays a failure"),
-        EnvVar("LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT", "10", kind="int",
-               help="per-wall-patch thickness floor for caveated delivery: one effectively "
-                    "bare wall patch keeps the failure a failure"),
     ]),
 
     Group("Shell AI fix", note="The AI tidy of a finished shell mesh (engines/shell_ai_loop.py, AILOOP-11): areas with triangles, knots, size jumps or holes without rings are looked at by the shell_fixer model route, redone one at a time and kept only when they measure and look better. Off by default. When on, shell and surface runs are made on the worker (the mesh job holds no model key).", vars=[
@@ -717,7 +733,7 @@ INVENTORY: list[Group] = [
         EnvVar("SHELL_AI_FIX_MAX_CALLS", "60", kind="int", help="the most model calls one run's tidy may make (answers replayed from the decision record are free)"),
     ]),
 
-    Group("FEA local change", note="A change asked at marks on a delivered solid FEA mesh made there, on that mesh (engines/fea_local_rework.py, docs/RULES.md VER-mark24): only the marked area is re-meshed and every other element stays as it was.", vars=[
+    Group("FEA local change", note="The local re-mesh tools Opus uses for a change asked at marks on a delivered solid FEA mesh (engines/gmsh/fea_region_tools.py, docs/RULES.md VER-mark24): only the marked area is re-meshed and every other element stays as it was.", vars=[
         EnvVar("FEA_REGION_OPT", "Relocate3D,,Netgen", exposure="internal", help="the gmsh optimisers, comma-separated, run in turn over a local re-mesh's new elements (engines/gmsh/fea_region_tools; an empty entry is gmsh's default); a lab knob"),
         EnvVar("FEA_REGION_TRACE", "", exposure="internal", help="any value: the local re-mesh's surface pass prints each round's steps to stderr (lab tracing)"),
         EnvVar("FEA_REGION_DEBUG", "", kind="path", exposure="internal", help="a file path: the local re-mesh's fill child saves its input surface there and prints gmsh's log (lab debugging)"),
@@ -748,7 +764,6 @@ INVENTORY: list[Group] = [
         EnvVar("DEEPINFRA_WRITE_TIMEOUT", "30", kind="int"),
         EnvVar("MAX_BUILDER_RETRIES", "1", kind="int",
                help="mesh retries after a quality judgement; total build attempts = this + 2 (3 total)"),
-        EnvVar("MAX_SNAPPY_ATTEMPTS", "3", kind="int"),
         EnvVar("BUILDER_INFRA_RETRY_MAX", "2", kind="int",
                help="replays of a builder attempt killed by a TRANSIENT system failure; 0 disables"),
         EnvVar("BUILDER_INFRA_RETRY_BACKOFF_S", "90", kind="int",
@@ -769,11 +784,7 @@ INVENTORY: list[Group] = [
         EnvVar("VMTK_BIN", "vmtk", help="vmtk runs as an isolated subprocess: its conda VTK cannot coexist with the app's"),
         EnvVar("CCX_BIN", "", kind="path", exposure="internal", help="the CalculiX binary the analysis model's own checks run (engines/model_check: modes, gravity reactions, rigid modes); blank = ccx on the PATH, and with none the checks are skipped and said"),
         EnvVar("CCX_THREADS", "2", kind="int", exposure="internal", help="OpenMP threads of those CalculiX checks (handed to ccx as its own OMP_NUM_THREADS)"),
-        EnvVar("BUILDER_AI", "on", exposure="internal", help="on | off: cfMesh, VMTK, gmsh (CFD) and snappy multi-region attempts are built by the builder model, and by the rules plan whenever it gives no mesh (engines/rules_plan.py, AIG-1); off = the rules plan only"),
-        EnvVar("FEA_AI", "on", exposure="internal", help="on | off: the FEA builder asks the builder model for its judgement calls (zone priority, small features, the user's budget), which the rules make exact (engines/fea_ai.py); off = the rules' own plan"),
-        EnvVar("FEA_MMG", "on", exposure="internal", help="on | off: the FEA quality post-pass (MESH-mmg-1, engines/fea_mmg.py): mmg3d improves the inside of a volume that still holds an element the production limits would note, its surface frozen, kept only when better; off = the gmsh mesh as filled and optimised. Needs mmg3d in the mesh image (skipped, and said, where it is not)"),
-        EnvVar("FEA_SHAPE_MEND", "on", exposure="internal", help="on | off: the FEA stretched-element mend (LAD-fea-20, engines/fea_mend.py): an element still past the shape limits after the quality pass is reshaped in place, or set aside and named when the CAD forces it; off = the mesh as the quality pass left it"),
-        EnvVar("FEA_SHORT_ALONG", "on", exposure="internal", help="on | off: a narrow CAD face is held against the size planned ALONG it (MESH-24, engines/gmsh/fea_short.py), so a long thin strip near no fine zone still gets elements of its own width; off = the zone box floor alone"),
+        EnvVar("BUILDER_AI", "on", exposure="internal", help="on | off: on the kept routes (cfMesh and gmsh 2D, snappy multi-region) attempts are built by the builder model, and by the rules plan whenever it gives no mesh (engines/rules_plan.py, AIG-1); off = the rules plan only. A run Opus owns never reaches the builder model"),
     ]),
 
     Group("Repeatability", note="INTERNAL. Same clean file in, same result out (engines/determinism.py, contracts/decision_cache.py). Every native run is stamped with what it ran under (reproducibility.json beside the mesh); every AI decision is keyed by what the model was shown.", vars=[
@@ -814,21 +825,9 @@ INVENTORY: list[Group] = [
     Group("Advanced: per-role budgets", note="INTERNAL. Child budgets are each capped at the pipeline's remaining time; raising one cannot exceed PIPELINE_TOTAL_TIMEOUT_SECONDS.", vars=[
         EnvVar("BUILDER_TOTAL_TIMEOUT_SECONDS", "9000", kind="int", exposure="internal"),
         EnvVar("BUILDER_AUTO_SUBMIT_AFTER", "2", kind="int", exposure="internal"),
-        EnvVar("BUILDER_NULL_CHOICES_SLEEP", "15", kind="int", exposure="internal"),
         EnvVar("REVIEWER_TOTAL_TIMEOUT_SECONDS", "1800", kind="int", exposure="internal"),
-        EnvVar("PLANNER_TOTAL_TIMEOUT_SECONDS", "1800", kind="int", exposure="internal"),
         EnvVar("MAX_TOOL_OUTPUT_CHARS", "16000", kind="int", exposure="internal", help="context-blowup guard on any single builder tool result"),
         EnvVar("MODEL_DEFAULT_CONCURRENCY_BUDGET", "8", kind="int", exposure="internal"),
-        EnvVar("INTAKE_GREETING_ON_UPLOAD", "true", kind="bool", exposure="internal"),
-    ]),
-
-    # INTERNAL: the snappy engine's thin-feature layer policy (engines/snappy/layer_policy.py).
-    Group("Advanced: snappy thin-feature layer policy", note="INTERNAL. Geometry-adaptive local prism layers: the classifier measures local thickness/sharpness on the tessellated surface and locally reduces layer counts at thin/razor features instead of letting one global count fold cells or collapse everywhere.", vars=[
-        EnvVar("SNAPPY_THIN_LAYER_POLICY", "true", kind="bool", exposure="internal", help="master switch for the thin-feature classifier and its local layer policy"),
-        EnvVar("SNAPPY_THIN_AREA_FLOOR", "0.002", kind="float", exposure="internal", help="act only when thin+razor classes cover at least this wetted-area fraction"),
-        EnvVar("SNAPPY_RAZOR_CELL_FACTOR", "1.0", kind="float", exposure="internal", help="razor threshold: locally thinner than this many wall cells"),
-        EnvVar("SNAPPY_THIN_STACK_FACTOR", "2.0", kind="float", exposure="internal", help="thin threshold: locally thinner than this many two-sided prism stacks"),
-        EnvVar("SNAPPY_SEAL_CAVITIES", "true", kind="bool", exposure="internal", help="external flow: keep out of the mesh any space inside the body that the far field reaches only through gaps narrower than two wall cells (snappy closes the gap on the leak path)"),
     ]),
 
     # EXTERNAL: nobody edits these in .env; a platform or a library supplies them.

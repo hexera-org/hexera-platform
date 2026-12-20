@@ -56,7 +56,7 @@ def test_a_mix_is_counted_as_the_run_builds_it_never_as_all_solid(panels, tmp_pa
     # every body solid - the check's sizing of the whole file - is many times the mix
     ws = _stage(_panels(), tmp_path / "all_solid")
     record, surface, diag_m = FD.measure_staged(ws)
-    whole = int(FD.choose_plan(record, surface, diag_m, levers=[], ceiling_s=FD.ceiling_for(None))["estimate"]
+    whole = int(FD.choose_plan(record, surface, diag_m, ceiling_s=FD.ceiling_for(None))["estimate"]
                 ["elements"])
     print("MEASURED mix", a["shell"], "+", a["solid"], "=", a["elements"], "; all solid", whole)
     assert whole > 5 * a["elements"], (whole, a)
@@ -172,10 +172,13 @@ def test_a_size_at_threads_not_found_leaves_the_plan_and_its_count_as_they_were(
     monkeypatch.setattr(decision_cache, "recorded_answer", lambda *a, **k: None)
     monkeypatch.setattr(llm, "_router", _ToolRouter(ModelRoundResult(tool_calls=(ToolCallRequest(
         id="call_abcdef123", name=MR.TOOL, arguments=json.dumps(answer)),))))
-    monkeypatch.setattr(FA, "FEA_AI", False)
+    # (no AI step in a unit test: its section as when it gives no decision)
+    async def _no_ai(*a, **k):
+        return FA.section(None, [], status="off", note="")
+    monkeypatch.setattr(FA, "decide", _no_ai)
     notes = [{"id": "n1", "text": THREADS, "source": "chat"}]
     asked, base = PM.read_fea_notes({"user_notes": notes, "user_id": "u1", "session_id": "s1"}, "s1")
-    common = {"ai_state": {"user_id": "u1"}, "state": {"fea_plan_choice": ""}, "kept": {}, "key": ""}
+    common = {"ai_state": {"user_id": "u1"}, "state": {}, "kept": {}, "key": ""}
     typed = PC.planned(record, surface, diag, section=section, asked=asked, user_notes=notes, **common)["side"]
     alone = PC.planned(record, surface, diag, section=None, asked=base, user_notes=[], **common)["side"]
     print("MEASURED threads", typed["elements"], "nothing typed", alone["elements"], typed["plan"])

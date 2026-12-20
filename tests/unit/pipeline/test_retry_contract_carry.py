@@ -1,5 +1,5 @@
 # Responsibility: Verify the patch contract regenerates from intake on retry, independent of any prior workspace.
-from meshpipeline.agents.builder.tools import _contract_wall_patch  # noqa: E402
+from meshpipeline.agents.builder.tools.meshing import _contract_wall_patch  # noqa: E402
 from meshpipeline.agents.builder.workspace import _write_workspace_context_files  # noqa: E402
 
 _PATCHES = [{"name": "aircraft", "type": "wall"}, {"name": "farfield", "type": "farfield"}]

@@ -17,10 +17,14 @@ from meshpipeline.contracts.geometry_fields import (
     up_settled_of,
 )
 
-#: Rule ids (docs/RULES.md, the SETUP family: placeholders until the rulebook numbers them).
-WORDS_RULE, LENGTH_RULE, PICTURES_RULE, GROUND_RULE, ASK_RULE = (
-    "SETUP-1", "SETUP-2", "SETUP-3", "SETUP-4", "SETUP-5")
-#: Below this the direction is a guess: the card marks it "please check" and asks one question.
+#: NONE OF THE SHAPE RULES' NUMBERS BELOW IS MEASURED (SLENDER, FLAT, SPAN_RATIO and the confidences): they are
+#: owner-set rule thresholds no corpus scored. So ON A PART OPUS OWNS a direction they propose is never shown as
+#: measured: it is always "a guess - please check", with no fixed question (settle, `opus`) - what Opus set from the
+#: user's words (engineer/ws_tools/stage_flow) is the only direction said as settled there.
+#: Below this the direction is a guess: the card marks it "please check" and asks one question. NOT MEASURED: an
+#: owner-set rule threshold (SETUP-5), the same 0.6 as flow_kind.DECIDE_AT; no corpus scored the direction readings'
+#: stated sureness against it. On a part Opus owns it only marks the stage's proposal "please check" (Opus's
+#: set_stage_flow, engineer/ws_tools/stage_flow, settles a direction the user states).
 DIRECTION_SURE = 0.6
 #: A body this much longer than it is wide is SLENDER: its flow runs along its length (a car, a
 #: hull, a fuselage, a rocket). A squarer body says nothing by its plan alone.
@@ -111,8 +115,10 @@ def _flip(axis: str) -> str:
     return ("-" if axis[0] == "+" else "+") + axis[1]
 
 
-def settle(proposal: dict, facts: dict, said: SetupWords) -> dict:
-    """The set-up fields to lay over the proposal (external flow; harmless on any other)."""
+def settle(proposal: dict, facts: dict, said: SetupWords, *, opus: bool = False) -> dict:
+    """The set-up fields to lay over the proposal (external flow; harmless on any other). `opus`: a part Opus owns -
+    a direction from the shape rules (not from what Opus set) is marked a guess for the user to check, and no fixed
+    question is asked (Opus asks in its own words)."""
     size = proposal.get("size_mm") or facts.get("size_mm") or [0.0, 0.0, 0.0]
     up = up_or_default(proposal.get("up_axis"))
     out: dict = {}
@@ -121,11 +127,15 @@ def settle(proposal: dict, facts: dict, said: SetupWords) -> dict:
     # SETUP-tmp8: whether anything settled which way is up (a part on the ground has an up)
     settled = up_settled_of({**proposal, "grounded": ground["grounded"]})
     out.update(_direction(proposal, facts, said, size, up, grounded=ground["grounded"], up_settled=settled))
+    if opus:
+        if out.get("flow_axis_by") != BY_WORDS:
+            out.update(flow_axis_check=True, flow_axis_guessed=True)
+        out.pop("flow_axis_question", None)
     out["reference_length_mm"] = round(length_along(size, out["flow_axis"]), 2)
     if said.yaw_deg is not None:
         out["yaw_deg"] = said.yaw_deg
     asks = [q for q in (out.get("flow_axis_question"),) if q]
-    if said.conflicts:
+    if said.conflicts and not opus:
         out["setup_conflicts"] = list(said.conflicts)
         asks.insert(0, "Your words disagree: " + "; ".join(said.conflicts) + ". Which is it? Set it below.")
     out["setup_question"] = asks[0] if asks else ""

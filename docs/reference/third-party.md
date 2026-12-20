@@ -99,7 +99,7 @@ licenses, see `requirements/runtime.txt` and the `Dockerfile`, and are not vendo
 
 - **Project:** vtk.js (`@kitware/vtk.js`), Kitware Inc. - <https://github.com/Kitware/vtk-js>
 - **What is vendored:** a single-file UMD browser bundle of the vtk.js rendering stack,
-  used by the in-browser mesh viewer (`ui/js/viewer/viewer.js`). Identification is from the
+  used by the in-browser mesh viewer (`apps/console/public/static/js/viewer/viewer.js`). Identification is from the
   bundle itself: `@kitware/vtk.js/...` module paths, Kitware copyright markers, and
   `kitware.github.io/vtk-js` documentation URLs embedded in its strings.
 - **Identity of the exact bytes we ship:**

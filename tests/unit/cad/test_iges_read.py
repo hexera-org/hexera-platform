@@ -91,8 +91,15 @@ def _read_with_continuity(path, value: int):
     return reader.OneShape()
 
 
+def continuity_in_force() -> int:
+    """The B-spline continuity OpenCascade's IGES import uses now."""
+    from OCP.Interface import Interface_Static
+
+    return int(Interface_Static.IVal_s("read.iges.bspline.continuity"))
+
+
 def test_the_reader_keeps_b_splines_whole():
-    from meshpipeline.cad.iges_read import BSPLINE_CONTINUITY, continuity_in_force, iges_reader
+    from meshpipeline.cad.iges_read import BSPLINE_CONTINUITY, iges_reader
 
     assert BSPLINE_CONTINUITY == 0
     iges_reader()
@@ -104,7 +111,7 @@ def test_the_setting_is_made_after_the_reader_is_built():
     from OCP.IGESControl import IGESControl_Reader
     from OCP.Interface import Interface_Static
 
-    from meshpipeline.cad.iges_read import continuity_in_force, iges_reader
+    from meshpipeline.cad.iges_read import iges_reader
 
     IGESControl_Reader()          # in a fresh process the key does not exist until a reader is built
     assert Interface_Static.SetIVal_s("read.iges.bspline.continuity", 1)
@@ -317,7 +324,6 @@ def test_every_product_read_of_an_iges_goes_through_the_one_reader():
 def test_the_scout_reads_with_it(tmp_path):
     from OCP.TopAbs import TopAbs_EDGE
 
-    from meshpipeline.cad.iges_read import continuity_in_force
     from meshpipeline.cad.scout import read_cad
 
     path = _c0_face_iges(tmp_path)

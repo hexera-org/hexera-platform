@@ -39,10 +39,3 @@ def test_cfmesh_reads_the_solid_as_snappy_does(tmp_path, monkeypatch, kind, want
     assert fluid_solid_of(kind) is want
 
 
-def test_no_engine_leaves_a_body_undeclared():
-    # snappy's driver, cfMesh's runner and the surface staging read the solid through the one function
-    import inspect
-
-    from meshpipeline.engines.snappy import drivers
-    assert "fluid_solid=fluid_solid_of(kind)" in inspect.getsource(drivers)
-    assert "fluid_solid=fluid_solid_of(_kind(workspace))" in inspect.getsource(R)

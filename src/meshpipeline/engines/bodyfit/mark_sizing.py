@@ -1,6 +1,6 @@
-# Responsibility: FINER, COARSER OR A SIZE ON A FACE PICKED ON THE FINISHED MESH, ON THE HEX-CORE / BODY-FITTED ENGINE (docs/RULES.md VER-mark7): the picked place carried in the plan (plan_marks), the wall's own CAD faces that lie on it found on the first wall mesh (match), and the wall meshed again with the size there - finer or a size by a size that grows back to the wall's own cells at the wall's rate, coarser by a size that grows from the neighbours' cells to the size asked inside the face (sizer) - every other face as it was.
+# Responsibility: FINER, COARSER OR A SIZE ON A FACE PICKED ON THE FINISHED MESH, ON THE HEX-CORE / BODY-FITTED ENGINE (docs/RULES.md VER-mark7): the picked place carried in the plan (Opus's face sizes, engineer/routes/hexcore._write_marks), the wall's own CAD faces that lie on it found on the first wall mesh (match), and the wall meshed again with the size there - finer or a size by a size that grows back to the wall's own cells at the wall's rate, coarser by a size that grows from the neighbours' cells to the size asked inside the face (sizer) - every other face as it was.
 # Boundaries: pure numpy beside gmsh's own calls; it reads the picked places cfd_picked resolved (picked_<n>.stl, metres) and the plan; it chooses no engine and tells nothing itself - the driver's ask lines say what was planned and cfd_requirements' report measures what was built there (CFDREQ-35).
-# Collaborates with: engines/bodyfit/driver.py and internal.py (plan_marks), engines/bodyfit/bodyfit_mesh.surface and internal_mesh.surface (match + sizer), engines/cfd_picked (resolve / framed / measure).
+# Collaborates with: engineer/routes/hexcore._write_marks (the marks in the plan), engines/bodyfit/bodyfit_mesh.surface and internal_mesh.surface (match + sizer), engines/cfd_picked (resolve / framed / measure).
 """A SIZE ON A PICKED FACE, ON THE BODY-FITTED ENGINE (VER-mark7).
 
 The engine meshes the wall on the CAD's own faces (gmsh). A face picked on the finished mesh is found among them by
@@ -19,7 +19,6 @@ A relative ask (finer, coarser) is a factor on the cells the face had on the fir
 from __future__ import annotations
 
 import logging
-import math
 from collections.abc import Mapping
 
 import numpy as np
@@ -41,55 +40,6 @@ NEAR_SHARE = 0.25
 FINER, COARSER = 0.5, 2.0
 #: VER-mark13: a wall triangle in a spot's ball is on the picked faces within this many of the picked points' spacing
 SPOT_SPACINGS = 3.0
-
-
-def _mm(m: float) -> str:
-    return f"{m * 1000:.3g} mm"
-
-
-def plan_marks(ask, ws, box_m, wall_m: float) -> list[dict]:
-    """VER-mark7 on the plan: every place entry with picked faces resolved (cfd_picked.framed in the staged surface's
-    frame) as {id, what, mm, factor, file, pts_m}; each said on the ask's lines (planned; cfd_requirements.report
-    measures it on the built mesh). A place not found is told (not_here), never put elsewhere."""
-    from meshpipeline.engines import cfd_picked as CP
-
-    out: list[dict] = []
-    entries = [e for e in getattr(ask, "local", None) or () if e.get("faces")]
-    if not entries:
-        return out
-    got = CP.framed(ws, box_m)
-    for e in entries:
-        r = got.get(str(e["id"])) or {}
-        where = str(e.get("where") or "the faces you picked")
-        t = CP.triangles(ws, r["file"]) if r.get("file") else None
-        if t is None or not len(t):
-            ask.not_here(e["id"], r.get("gone") or f"{where} could not be found on this model")
-            continue
-        area = float(r.get("area_m2") or 0.0) or float(
-            0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum())
-        h = max(math.sqrt(max(area, 1e-30) / MAX_POINTS) * 1.5, float(wall_m) / 8.0)
-        pts = CP._samples(t, h)
-        while len(pts) > MAX_POINTS:
-            h *= 1.5
-            pts = CP._samples(t, h)
-        what = str(e.get("what") or "finer")
-        mm = float(e["mm"]) if what == "size" and e.get("mm") else None
-        factor = float(e.get("factor") or (FINER if what == "finer" else COARSER)) if mm is None else None
-        out.append({"id": str(e["id"]), "what": what, "mm": mm, "factor": factor, "file": r["file"],
-                    "pts_m": np.round(pts, 9).tolist(),
-                    # VER-mark13: a spot marked by a click is sized in its ball on the face, not on the whole face
-                    **({"spot_m": [float(v) for v in e["spot_m"]]} if e.get("spot_m") else {})})
-        if e.get("spot_m"):
-            where = f"the spot you marked ({where})" if "spot" not in where else where
-        if mm is not None:
-            said = f"cells of {mm:g} mm on {where}, growing back to the wall's {_mm(wall_m)} cells around it"
-            ask.done(e["id"], said, built_m=mm * 1e-3, picked=r["file"], rule=RULE)
-        else:
-            said = (f"{what} cells on {where}: {factor:g} times the cells it had, "
-                    f"{'growing back to' if what == 'finer' else 'grown from'} the cells around it")
-            ask.done(e["id"], said, built_m=factor * float(wall_m), picked=r["file"], rule=RULE,
-                     before_m=float(wall_m))
-    return out
 
 
 def layer_marks(ws, first_m) -> list[dict]:
@@ -476,4 +426,4 @@ def built(matched: list[dict], per: Mapping[int, np.ndarray], X: np.ndarray) -> 
 
 
 __all__ = ["COVER_SHARE", "FINER", "COARSER", "MAX_POINTS", "NEAR_SHARE", "PLAN_KEY", "RULE", "Sizer", "built",
-           "match", "plan_marks"]
+           "match"]

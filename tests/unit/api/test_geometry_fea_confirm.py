@@ -13,7 +13,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_hold as gh
 from meshpipeline.application.geometry_confirmation import declared_case
@@ -49,7 +48,6 @@ def stage(monkeypatch):
     from meshpipeline.persistence import session as dbmod
     from meshpipeline.persistence.repositories import session_repository as srmod
 
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
 
     def _with(words, solids=1):
         session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
@@ -117,24 +115,23 @@ async def test_an_fea_part_is_confirmed_as_a_structural_solid_with_no_flow(stage
 
 
 @pytest.mark.asyncio
-async def test_a_file_of_several_bodies_is_confirmed_as_an_assembly_joined_as_asked(stage):
+async def test_a_file_of_several_bodies_is_confirmed_as_an_assembly_whose_joins_are_opus_s(stage):
+    # (clean-out, 20 Dec: the form sends no join, pair or size, and no rule default is written for the run - on Opus's
+    # solid the joins are its set_joints; the older shell route's rule joins are its own: fea_driver.connection_of)
     from meshpipeline.application import fea_check
 
     session, store = stage(["static stress"], solids=3)
     out = await route.confirm_check(SID, route.ConfirmIn(unit="mm"), "alice", "org-1")
     assert "3 bodies." in out["message"] and "An assembly of several parts, meshed together as solids." in out["message"]
-    assert "Parts connected: bonded (welded or glued)" in out["message"]
+    assert "Parts connected" not in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
-    assert record["fea_connection"] == "bonded"
-    out = await route.confirm_check(SID, route.ConfirmIn(unit="mm", fea_connection="contact"), "alice", "org-1")
-    assert "Parts connected: contact (they can slide or separate)" in out["message"]
-    record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
-    assert record["fea_connection"] == "contact"
-    # the run reads the stored answer
+    for rule_default in ("fea_connection", "fea_gap_joins", "fea_pairs", "fea_plan", "fea_shell_elements"):
+        assert rule_default not in record
+    # the run's readers still answer, with what the older route would do by itself
     from meshpipeline.contracts import object_storage
     assert object_storage.get_object_store() is store
-    assert fea_check.confirmed_connection(SID) == "contact"
-    assert fea_check.confirmed_connection("") == ""
+    assert fea_check.confirmed_connection(SID) == "" and fea_check.confirmed_gap_joins(SID) is True
+    assert fea_check.confirmed_pairs(SID) == {} and fea_check.confirmed_plan_choice(SID) == ""
 
 
 def _cad(store, status=None):
@@ -184,7 +181,7 @@ async def test_plain_fea_serves_no_shell_and_confirms_a_solid_as_before(stage):
     assert "Meshed as" not in out["message"] and "shell" not in out["message"].lower()
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "solid" and record["fea_mesh_as_picked"] == ""
-    assert shell_check.confirmed_mesh_as(str(SID)) == "solid"
+    assert shell_check.confirmed_choice(str(SID))[0] == "solid"
 
 
 @pytest.mark.asyncio
@@ -202,7 +199,7 @@ async def test_a_said_shell_serves_the_shell_and_confirms_it(stage):
     assert "Meshed as: a shell" in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (words)"
-    assert shell_check.confirmed_mesh_as(str(SID)) == "shell"
+    assert shell_check.confirmed_choice(str(SID))[0] == "shell"
 
 
 @pytest.mark.asyncio
@@ -307,7 +304,7 @@ async def test_a_surface_file_is_served_as_a_shell_and_confirmed_at_the_thicknes
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (surface file)"
     assert record["fea_shell_thickness_mm"] == 1.2          # the server's reading, never the client's 9.0
-    assert shell_check.confirmed_mesh_as(str(SID)) == "shell"
+    assert shell_check.confirmed_choice(str(SID))[0] == "shell"
     assert surface_check.confirmed_thickness(str(SID)) == 1.2
 
 

@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
 from types import SimpleNamespace
 
@@ -221,29 +220,13 @@ REFUSED = [
 
 
 @pytest.mark.parametrize("why,case,reply", REFUSED, ids=[r[0] for r in REFUSED])
-def test_the_guard_still_refuses_what_is_not_safe_and_says_which_check(why, case, reply, caplog):
+def test_the_guard_still_refuses_what_is_not_safe_and_says_which_check(why, case, reply):
     note, view = case
     assert PR.check(reply, PR.facts(note, view)).startswith(why)
 
-    async def model(*_a, **_k):
-        return reply
-    with caplog.at_level(logging.INFO, logger=PR.__name__):
-        got = asyncio.run(_with_model(model, note, view))
-    assert got["source"] == PR.SOURCE_FALLBACK and got["why"].startswith(why) and got["raw"] == reply.strip()
-    assert f"refused by the check '{why}" in caplog.text
-
-
-async def _with_model(model, note, view):
-    orig = PR._ask
-    PR._ask = model
-    try:
-        return await PR.written(note, view)
-    finally:
-        PR._ask = orig
-
 
 def test_the_prompt_answers_the_person_with_examples_and_no_filler():
-    system = PR.compose_system()
+    system = "".join(build() for _name, _purpose, build in PR.PLAN_REPLY_PROMPT_BLOCKS)
     assert "first person" in system and "Sure" in system and "never 'Noted', 'Got it'" in system
     assert system.count("They: '") >= 4                                   # few-shot examples in that voice
     assert "'Yes, I've set 0.5 mm elements on Face 23.'" in system          # a question may get "Yes,"

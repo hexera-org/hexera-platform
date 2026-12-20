@@ -105,7 +105,6 @@ def test_faces_that_close_where_the_solid_route_made_no_solid_are_meshed_as_the_
     rec = surface_run.run(ws, step, mm_per_unit=1.0, said_shell=True)
     assert rec["made"] and int(rec.get("elements") or 0) > 0, rec.get("why")
     assert rec["surface"]["why"] == surface_run.BETWEEN_ROUTES_WHY
-    assert surface_run.BETWEEN_ROUTES_RULE == "SURF-19"
     # no shell asked for: the run does not shell it (a shell is meshed only when the user says shell)
     ws2 = tmp_path / "ws2"
     ws2.mkdir()

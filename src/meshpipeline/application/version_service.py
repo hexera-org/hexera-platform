@@ -20,6 +20,7 @@ import logging
 import math
 import re
 import tempfile
+import threading
 import uuid
 import zipfile
 from collections.abc import Iterable, Mapping
@@ -75,12 +76,6 @@ PROPOSALS = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
 )
-#: proposal kinds: a version card, a family card, a version offered when a study ended (pending until the turn ends)
-PROPOSAL_KINDS = ("version", "family", "offer")
-#: proposal states: proposed (card shown, waiting for Proceed), made (the version exists), pending (an offer waiting
-#: for the lead's turn to end), offered (the offer became a version card), skipped (the lead proposed one itself),
-#: started (a family's builds are running), done (a family's set is saved)
-PROPOSAL_STATES = ("proposed", "made", "pending", "offered", "skipped", "started", "done")
 
 
 class VersionError(Exception):
@@ -358,6 +353,13 @@ def count_words(n: float) -> str:
     return f"{n:,.0f}"
 
 
+def _cells_without_asking() -> int:
+    """The most cells a mesh is built with before the user's own words ask for more (settings/policy, read each time:
+    the setting can be changed from the environment)."""
+    import meshpipeline.settings.policy as polcfg
+    return int(polcfg.CELL_BUILD_WITHOUT_ASKING)
+
+
 def value_words(key: str, value: Any) -> str:
     """A fact as the page shows it: "3.4 M", "0.23", "4 mm", "97.2 %"."""
     x = _num(value)
@@ -431,7 +433,6 @@ def shape(row: dict, *, latest: bool) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- bundle contents
-OUTPUT_KINDS = ("mesh", "bundle", "report", "pictures", "settings", "log")
 #: artifact classes a version may carry (the customer's downloads, less the CAD: a version is a mesh to hand off)
 _CARRIED = {"mesh_bundle": "bundle", "mesh": "mesh", "mesh_hints": "settings", "repair_report": "report",
             "signoff_report": "report"}
@@ -976,6 +977,7 @@ def use_count_probe(probe: Any) -> Any:
     the one it replaces."""
     global _count_probe
     old, _count_probe = _count_probe, probe
+    _COUNT_TESTS.clear()          # (a new probe answers anew)
     return old
 
 
@@ -1007,9 +1009,33 @@ def count_test(session_id: str, commands: list[dict], ratio: float, cells: float
                engine: str | None, at: tuple[float, float] | None = None) -> tuple[dict | None, str]:
     """The probe on these commands (every size scaled together, the mesher's automatic sizes with them): (its fit with
     the two test meshes kept under "points", "") or (None, the plain reason). Never raises."""
-    from meshpipeline.application import family_probe as FP
     if _count_probe is None:
         return None, "no mesher here to run the test meshes"
+    # THE SAME TEST IS NEVER PAID TWICE (chat flow, 20 Dec: the ~3 min family turn of session a4bc4847 called
+    # propose_family again after a refusal, and each call read the part and built its test meshes anew): the answer
+    # for the same part, commands and aim is kept for this process
+    memo = json.dumps([str(session_id), commands, float(ratio), float(cells), base_as, engine, at], sort_keys=True,
+                      default=str)
+    with _COUNT_TESTS_LOCK:
+        if memo in _COUNT_TESTS:
+            return _COUNT_TESTS[memo]
+    got = _count_test(session_id, commands, ratio, cells, base_as=base_as, engine=engine, at=at)
+    with _COUNT_TESTS_LOCK:
+        _COUNT_TESTS[memo] = got
+        while len(_COUNT_TESTS) > _COUNT_TESTS_KEPT:
+            _COUNT_TESTS.pop(next(iter(_COUNT_TESTS)))
+    return got
+
+
+#: the count tests already run in this process, oldest first (count_test), and how many are kept
+_COUNT_TESTS: dict[str, tuple[dict | None, str]] = {}
+_COUNT_TESTS_LOCK = threading.Lock()
+_COUNT_TESTS_KEPT = 64
+
+
+def _count_test(session_id: str, commands: list[dict], ratio: float, cells: float, *, base_as: str,
+                engine: str | None, at: tuple[float, float] | None) -> tuple[dict | None, str]:
+    from meshpipeline.application import family_probe as FP
 
     def scaled(k: float) -> list[dict]:
         how = f"mesh family count test: the {base_as} mesh's size x {k:.4f}"
@@ -1200,10 +1226,12 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                                    "payload": payload, "version_id": None, "created_at": now, "updated_at": now})
     warnings = [probe_words] if probe_words and not count_fit else []
     if r < G.RECOMMENDED_RATIO:
-        warnings.append(f"the ratio {r:.2f} is below the 1.3 Celik et al. recommend; the GCI will be less reliable")
-    fine = plan[-1]["cells"]
-    if fine > 20_000_000:
-        warnings.append(f"the fine mesh is about {count_words(fine)} cells, above 20 M: it needs the user's own words")
+        warnings.append(f"the ratio {r:.2f} is below the {G.RECOMMENDED_RATIO:g} Celik et al. recommend; the GCI will "
+                        "be less reliable")
+    fine, most = plan[-1]["cells"], _cells_without_asking()
+    if fine > most:
+        warnings.append(f"the fine mesh is about {count_words(fine)} cells, above {count_words(most)}: it needs the "
+                        "user's own words")
     return {"study": study_id, "card": family_card_proposed(study_id, payload), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
@@ -1866,8 +1894,9 @@ async def propose_extension(session_id: str, study_id: str, *, members: Iterable
         raise VersionError("name the mesh to add: its size_mm (the user's number) or its scale")
     pay["extend"] = {"members": adds}
     await store().update_proposal(p["id"], payload=pay, updated_at=_now())
-    warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above 20 M: it needs the user's own "
-                "words" for a in adds if a["cells"] > 20_000_000]
+    most = _cells_without_asking()
+    warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above {count_words(most)}: it needs "
+                "the user's own words" for a in adds if a["cells"] > most]
     return {"study": str(study_id), "card": family_card_extend(str(study_id), pay, real), "warnings": warnings}
 
 

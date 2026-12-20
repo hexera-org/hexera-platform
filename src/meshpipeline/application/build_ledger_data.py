@@ -47,7 +47,7 @@ FIELDS: dict[str, tuple[str, str, str, str | None]] = {
 }
 #: the pseudo-field a plot may put on an axis: the build's own number
 BUILD_FIELD = "build"
-#: the share of the way to the limit where a histogram bar turns "near" (the viewer's NEAR, ui/js/viewer/viewer.js)
+#: the share of the way to the limit where a histogram bar turns "near" (the viewer's NEAR, apps/console/public/static/js/viewer/viewer.js)
 NEAR = 0.8
 
 

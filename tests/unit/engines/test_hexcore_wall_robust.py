@@ -154,19 +154,6 @@ def test_the_second_way_meshes_a_body_with_periodic_faces_and_says_so(tmp_path):
 
 
 # ------------------------------------------------------------------ WALL-tmp2: the wrapped wall fits the attempt ----
-def test_the_largest_wall_that_fits_is_exactly_what_the_first_pass_check_lets_through():
-    for minutes in (20.0, 36.0, 60.0, 90.0):
-        n = WRP.fit_triangles(minutes)
-        assert n > 0
-        check = WRP.early_check({"attempt_min": minutes, "cap_min": 60.0})
-        assert check(n, 2 * n) == ""                         # it fits
-        assert check(n + 50_000, 2 * n) != ""                 # a little more does not
-    # the 60-minute attempt fits about 1.2 M triangles: the old 1.2 M target x 1.3 overshoot (1.56 M) did not
-    assert 1_150_000 < WRP.fit_triangles(60.0) < 1_300_000
-    assert WRP.fit_triangles(60.0) < WRP.fit_triangles(90.0)
-    assert WRP.fit_triangles(0.0) == 0 and WRP.fit_triangles(3.0) == 0
-
-
 def test_a_first_pass_too_fine_for_the_time_is_remeshed_coarser_not_refused(tmp_path, monkeypatch):
     V, F = _box(n=8)
     made: list = []
@@ -230,23 +217,13 @@ def test_a_wall_far_coarser_than_its_first_pass_is_still_delivered_and_said(tmp_
     assert "much coarser than planned" in delivered_words({"remesh": rec, "reason": "not_closed"})
 
 
-def test_the_wrap_stage_hands_the_attempts_fit_to_the_remesh(monkeypatch):
+def test_route_p_memory_bounds_the_wrapped_wall():
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    # WALL-tmp34: the time fit is behind its switch (default off); switched on, exactly as before
-    monkeypatch.setattr(BM, "TIME_FIT", [True])
-    assert BM._fit_triangles({}) is None
-    assert BM._fit_triangles({"attempt_min": 60.0}) == WRP.fit_triangles(60.0)
-    # the user asked for the detail: the wall is not held to the time
-    assert BM._fit_triangles({"attempt_min": 60.0, "budget_lifted": True}) is None
-    # ...and route P's memory: 5 layers on a 19 GB room with 2 M planned cells hold (19 - 0.6 - 2.4) GB / 6 KB =
-    # 2.67 M triangles (time binds); with 12 M planned cells, 667 k (memory binds) - the lab sweep's 956 k walls failed
-    spec = {"layers": 5, "estimated_cells": 2_000_000}
-    assert BM._fit_triangles({"attempt_min": 60.0}, spec, room=19e9) == WRP.fit_triangles(60.0)
-    spec12 = {"layers": 5, "estimated_cells": 12_000_000}
-    assert BM._fit_triangles({"attempt_min": 60.0}, spec12, room=19e9) == 666_666
-    assert BM._fit_triangles({}, spec12, room=19e9) == 666_666
+    # route P's memory: 5 layers on a 19 GB room with 12 M planned cells hold 667 k triangles - the lab sweep's 956 k
+    # walls failed (the old time fit and its switch were removed in the clean-out, 20 Dec)
+    assert BM._memory_fit({"layers": 5, "estimated_cells": 12_000_000}, room=19e9) == 666_666
     # a plan that alone fills the machine: the wall is not squeezed for it (route P says so itself)
-    assert BM._fit_triangles({}, {"layers": 5, "estimated_cells": 16_000_000}, room=19e9) is None
+    assert BM._memory_fit({"layers": 5, "estimated_cells": 16_000_000}, room=19e9) is None
 
 
 # ---------------------------------------------------------- WALL-tmp3: the wrap's first size fits its time ----
@@ -734,36 +711,6 @@ def test_a_remesh_failing_at_the_looser_panel_bound_is_made_again_at_the_plain_o
     assert shares == [RM.WRAP_PANEL_HAUSD_SHARE, None]
     assert rec["panel_tight_retry"]["rule"] == "WALL-tmp18" and "remesh_failed" not in rec
     assert rec["gate"]["checks"]["passes"] and "raw_skin" not in rec["remesh"]
-
-
-# ------------------------------------------------- WALL-tmp8: past the attempt's share, round 0 still runs ----
-def test_round_zero_runs_past_the_attempts_share_with_fewer_layers_when_it_must():
-    need = WRP.predict_minutes(1_000_000, 0)
-    full = WRP.layers_for_time(1_000_000, 10, need + WRP.TIME_SAFETY_MIN + 1.0)
-    assert full["go"] and full["layers_used"] == 10
-    m = 1.0
-    rnd = WRP.ROUND_MIN * m + WRP.ROUND_MIN2 * m * m
-    half = WRP.layers_for_time(1_000_000, 10, need - 0.5 * rnd + WRP.TIME_SAFETY_MIN)
-    assert half["go"] and half["layers_used"] == 5 and half["rule"] == "WALL-tmp8"
-    none = WRP.layers_for_time(1_000_000, 10, 1.0)
-    assert not none["go"] and none["layers_used"] == 0
-    said = WRP.delivered({"wrap": {"clock": {"over_share": half}}})["words"]
-    assert "more than the hex core's planned share of the time" in said and "with 5 wall layers instead of the 10" in said
-
-
-def test_the_layer_count_past_the_share_is_planned_and_the_clock_only_takes_planned_steps_down():
-    # WALL-tmp21 on WALL-tmp8: the count comes from the PLANNED minutes - the same on a quiet run and a loaded one
-    need = WRP.predict_minutes(1_000_000, 0)
-    planned = need + WRP.TIME_SAFETY_MIN + 1.0
-    for real in (planned, planned + 30.0):
-        fit = WRP.layers_for_by_plan(1_000_000, 15, planned, real)
-        assert fit["layers_used"] == fit["layers_planned"] == 15 and not fit["by_clock"]
-    # ...a run really slower than planned takes halves of the planned count (15 -> 7 -> 3 -> 1), said
-    rnd = WRP.ROUND_MIN + WRP.ROUND_MIN2
-    slow = WRP.layers_for_by_plan(1_000_000, 15, planned, need - 0.75 * rnd + WRP.TIME_SAFETY_MIN)
-    assert slow["by_clock"] and slow["go"] and slow["layers_used"] in (7, 3, 1) and slow["layers_planned"] == 15
-    said = WRP.delivered({"wrap": {"clock": {"over_share": slow}}})["words"]
-    assert "slower than planned" in said and f"built {slow['layers_used']} layers instead of the 15" in said
 
 
 # ------------------------------------------------- WALL-tmp9: one retry a wrap size coarser ----
@@ -1363,6 +1310,3 @@ def test_what_the_flow_reaches_has_one_home_and_one_width():
     from meshpipeline.cad.alpha_wrap import enclosed as EN
     from meshpipeline.cad.alpha_wrap import gate as G
     assert G.drop_enclosed is EN.drop_enclosed and G.nested_pieces is EN.nested_pieces
-    assert EN.sealed_width_mm({"sealed_gap_mm": 4.0}) == 4.0
-    assert EN.sealed_width_mm({"sealed_gap_mm": 4.0, "gap": {"sealed_gap_mm": 2.5}}) == 2.5
-    assert EN.sealed_width_mm(None) is None and EN.sealed_width_mm({}) is None

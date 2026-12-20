@@ -59,17 +59,15 @@ def test_the_live_application_boots_and_can_be_driven(live):
     # Credentials mint a ticket over authenticated HTTPS; only the ticket and the replay cursor
     # may travel in a URL, which every proxy on the path is entitled to log.
     ws = live.evaluate("""(async () => {
-      const client = await import('/static/js/api/client.js');
-      client.useIdentity('someone');
       const url = (await import('/static/js/api/endpoints.js'))
         .streamUrl('job-1', 'TICKET-xyz', 41);
       return {url, secure: location.protocol === 'https:'};
     })()""")
     assert ws["url"].startswith("wss://" if ws["secure"] else "ws://"), ws["url"]
     assert "ticket=TICKET-xyz" in ws["url"] and "since=41" in ws["url"]
-    # ONLY the ticket and the cursor may travel in a URL. The identity in play must not, and no
-    # credential parameter may appear at all - the page no longer holds a key or a signature.
-    for leaked in ("someone", "api_key", "x-api-key", "sig", "key="):
+    # ONLY the ticket and the cursor may travel in a URL: no credential parameter may appear at all - the page
+    # holds no key or signature, and no identity comes from the address (the ?user= switch is gone).
+    for leaked in ("api_key", "x-api-key", "sig", "key="):
         assert leaked.lower() not in ws["url"].lower(), f"{leaked} reached the socket URL"
 
     # The mesh viewer, opened for real. Nothing else in this suite loads the vendored vtk.js

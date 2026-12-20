@@ -2375,7 +2375,6 @@ CUT_NEIGHBOURS = True
 GRID_CHECK = True
 #: SHMESH-48g: a grid line that would cross a box stops at it (else the face is not gridded)
 STOP_AT_BOXES = True
-BOX_STEP = 8
 #: SHMESH-48: the ring an O-grid aims at, times the hole's radius (an engineer's washer: 1.5 to 2 times its diameter)
 WASHER_AIM = 1.75
 BOX_SEG = (0.8, 1.4)

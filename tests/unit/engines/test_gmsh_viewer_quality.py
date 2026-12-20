@@ -10,7 +10,11 @@ import pytest
 
 gmsh = pytest.importorskip("gmsh")
 
-from meshpipeline.engines.gmsh.viewer_surface import read_msh, surface_patches  # noqa: E402
+from meshpipeline.engines.gmsh.viewer_surface import read_msh, surface_patches_of  # noqa: E402
+
+
+def surface_patches(workspace) -> dict:
+    return surface_patches_of(read_msh(workspace))
 
 
 def _f32(b64: str) -> np.ndarray:

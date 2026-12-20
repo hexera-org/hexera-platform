@@ -15,7 +15,7 @@ REPO = Path(__file__).resolve().parents[3]
 #: The shape of the credential the supported path expects - an authorized_user ADC document,
 #: never a service-account key. Values are inert; nothing here loads or transmits it.
 FIXTURE_ADC = '{"client_id":"fixture.apps.googleusercontent.com","type":"authorized_user"}'
-SECRET_VALUES = {"DEEPSEEK_API_KEY": "sk-fixture-deepseek-value",
+SECRET_VALUES = {"OPENAI_API_KEY": "sk-fixture-openai-value",
                  "DEEPINFRA_API_KEY": "sk-fixture-deepinfra-value"}
 DECLARED = {"GCP_PROJECT_ID": "declared-project", "GCP_REGION": "europe-west4",
             "CLOUDRUN_JOB": "declared-mesh-job", "GCP_MESH_BUCKET": "declared-exchange"}

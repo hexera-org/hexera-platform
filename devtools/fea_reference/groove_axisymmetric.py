@@ -1,6 +1,8 @@
 # Responsibility: Reproduce the U-groove's reference stress concentration (Kt) used by the FEA accuracy suite: a fine 2D axisymmetric CalculiX model, independent of the product's own meshing path, refined at the groove root until it converges.
 # Boundaries: a developer tool; nothing in the product imports it. Needs gmsh (the pinned wheel) and a CalculiX executable (HEXERA_CCX, or ccx on PATH).
-# Collaborates with: tests/unit/engines/test_fea_textbook.py (GROOVE["kt"] is this script's converged answer).
+# Collaborates with: nothing in the repo since 20 Dec, when the FEA accuracy suite that read its converged Kt
+#   (tests/unit/engines/test_fea_textbook.py, GROOVE["kt"]) went with the rules solid route; kept as the reference for
+#   an accuracy suite on the AI mesh engineer's FEA route.
 """THE U-GROOVE REFERENCE, BY A CONVERGED AXISYMMETRIC MODEL.
 
 A round bar D = 50 mm with a U-groove of radius 5 mm at mid-length (root diameter 40 mm), 200 mm

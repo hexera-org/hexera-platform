@@ -87,8 +87,15 @@ def card_item(row: dict[str, Any] | None) -> dict[str, Any] | None:
     state = "approved with its Proceed button" if row.get("state") == "approved" else "waiting for its Proceed"
     started = row.get("started") or {}
     what = ", ".join(f"{k} {v}" for k, v in started.items() if k in ("job_id", "study_id") and v)
+    # THE REPAIR CHOICE THE RUN SET IS TOLD TO OPUS (clean-out wave 3, end_to_end R19): a direct run whose CAD could
+    # not be meshed brings its card back with repair chosen (ws_tools/card_repair) - Opus hears it as a fact
+    repair = dict(row.get("repair") or {})
+    by_run = (f". The run set its repair choice to {repair.get('choice')}"
+              + (f": {repair['why']}" if repair.get("why") else "") + " - tell the user in your own words"
+              if repair.get("by") == "run" and repair.get("choice") else "")
     return {"key": "card", "text": f"THE CARD: “{row.get('title')}” (revision {row.get('revision')}, {state}"
-                                   + (f", started {what}" if what else "") + ")" + (f". {rows}" if rows else "")}
+                                   + (f", started {what}" if what else "") + ")" + (f". {rows}" if rows else "")
+                                   + by_run}
 
 
 def checks_item(checks: list[dict[str, Any]]) -> dict[str, Any] | None:

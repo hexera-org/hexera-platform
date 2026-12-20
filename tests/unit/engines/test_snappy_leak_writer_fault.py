@@ -93,19 +93,6 @@ def test_a_pass_stopped_in_the_leak_writer_is_meshed_once_more_without_the_point
     assert "Finished meshing" in (ws / "snappyHexMesh.log").read_text()
 
 
-def test_a_recovery_that_fails_too_is_said_as_that_once(tmp_path, monkeypatch, quiet_native):
-    from meshpipeline.engines.snappy.judge import _repair_message
-    monkeypatch.setattr(N, "_rank_count", lambda **_k: 4)
-    monkeypatch.setenv("FAKE_ALWAYS_FAIL", "1")
-    ws, rc = _case(tmp_path)
-    out = N._run_snappy_local(ws, bashrc=str(rc), timeout=120)
-    assert out["rc"] != 0 and out["leak_writer_fault"]["recovered"] is False
-    snappy_runs = [s for s in out["stages"] if s["log"] == "snappyHexMesh.log"]
-    assert len(snappy_runs) == 1, "made again once, never more"
-    words = _repair_message("rc", out, {})
-    assert "LEAK-PATH STEP" in words and "setup issue" not in words
-
-
 def test_any_other_failure_is_left_as_it_is(tmp_path, monkeypatch, quiet_native):
     monkeypatch.setattr(N, "_rank_count", lambda **_k: 4)
     monkeypatch.setenv("FAKE_OTHER_FAIL", "1")
@@ -116,19 +103,3 @@ def test_any_other_failure_is_left_as_it_is(tmp_path, monkeypatch, quiet_native)
     assert not (ws / N.LEAK_WRITER_LOG).exists()
 
 
-def test_the_user_is_told_in_plain_words(tmp_path):
-    import asyncio
-
-    from meshpipeline.engines.snappy import drivers as D
-
-    said: list[str] = []
-
-    class Pub:
-        async def awarn(self, text, op_id=""):
-            said.append(text)
-
-    asyncio.run(D._tell_leak_writer_fault({"leak_writer_fault": {"recovered": True, "words": "x"}}, Pub(),
-                                          attempt=1, job_id="j"))
-    asyncio.run(D._tell_leak_writer_fault({"rc": 1}, Pub(), attempt=2, job_id="j"))
-    assert said == [D.LEAK_WRITER_WORDS]
-    assert "setup" not in said[0] and "closed space inside" in said[0]

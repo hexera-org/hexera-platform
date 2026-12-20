@@ -121,7 +121,6 @@ async def test_a_later_build_takes_the_next_number_and_numbers_are_never_reused(
     repo.jobs = [jobs[0], jobs[2], _job(4, sid=str(sid))]
     rows = await DB.sync(_Db(), sid, repo=repo)
     assert [r.number for r in rows] == [1, 2, 3, 4] and rows[-1].job_id == uuid.UUID(int=4)
-    assert R.number_new([1, 2, 5], 2) == [6, 7]
 
 
 async def test_a_study_point_takes_the_number_reserved_for_its_job(part):

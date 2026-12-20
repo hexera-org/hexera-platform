@@ -1694,7 +1694,6 @@ def _cut_steps(mids: list, t_u: float, refused) -> tuple[list, list[int], int]:
 #: are left free.
 SNAP = True
 SNAP_WALLS = 0.06
-SNAP_ENV = "HEXERA_SHELL_SNAP"               # (lab and support: "0" turns the seams' snap off for a run)
 
 
 def _snap(faces: list, t_u: float):
@@ -2110,13 +2109,6 @@ def _centre(f) -> np.ndarray:
     BRepBndLib.Add_s(f, b)
     x0, y0, z0, x1, y1, z1 = b.Get()
     return np.array([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2])
-
-
-def _corner_patches(faces: list, seeds, t_u: float) -> tuple[set, list, dict]:
-    """SURF-22 (CORNER_ONE): (the indices of `faces` taken into corner patches, the patches, why others were not
-    made {why: count}). Each seed (a notch patch) and the small faces joined to it, edge to edge, become one patch."""
-    taken, patches, why, _kinds = _knot_patches(faces, seeds, t_u)
-    return taken, patches, why
 
 
 def _knot_patches(faces: list, seeds, t_u: float, n_mid: int = 0, slots=()) -> tuple[set, list, dict, list]:

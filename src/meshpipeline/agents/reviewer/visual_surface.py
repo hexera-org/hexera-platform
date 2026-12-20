@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Protocol, runtime_checkable
 
 
 @dataclass(frozen=True)
@@ -28,13 +27,3 @@ class OpeningContext:
     cad_opening: bool = False
     # PIC-look1: the user's copy of the opening picture (render/user_look), for the page only; "" when none was drawn
     initial_user_b64: str = ""
-
-
-@runtime_checkable
-class ReviewerVisualSurface(Protocol):
-
-    async def initial_context(self) -> OpeningContext:
-        ...
-
-    async def execute_viewer_tool(self, fn: str, args: dict) -> Any:
-        ...

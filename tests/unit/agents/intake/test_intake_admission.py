@@ -13,7 +13,6 @@ from meshpipeline.agents.intake.validation import (
     ADMIT_IMPOSSIBLE,
     ADMIT_MALFORMED,
     ADMIT_SUPPORTED,
-    detect_semantic_loss,
     preview_admission,
 )
 from meshpipeline.agents.intake.vocabulary import engines_named_in
@@ -80,26 +79,11 @@ def test_every_impossible_combination_names_no_other_engine_registry_derived():
     assert seen > 0
 
 
-# detect_semantic_loss: the five→one collapse and each protected field
-
-def test_semantic_loss_detects_patch_collapse_and_protected_field_changes():
-    declared = {"engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-                "dimensionality": "3D", "patches": _FIVE}
-    collapsed = {"engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-                 "dimensionality": "3D", "patches": [{"name": "aircraft", "type": "wall"},
-                                                     {"name": "farfield", "type": "farfield"}]}
-    loss = detect_semantic_loss(declared, collapsed)
-    assert any("patch count dropped" in x for x in loss)
-    assert sum("dropped or merged" in x for x in loss) == 5
-    # protected fields
-    assert detect_semantic_loss({"engine": "snappy"}, {"engine": "gmsh"})
-    assert detect_semantic_loss({"dimensionality": "3D"}, {"dimensionality": "2D"})
-    assert detect_semantic_loss({"purpose": "external_cfd"}, {"purpose": "internal_cfd"})
-    # reorder-only is NOT a loss
-    assert detect_semantic_loss(declared, {**declared, "patches": list(reversed(_FIVE))}) == []
-
-
-# node_intake: an impossible preview is a RESULT the model acts on, never a dead end (sections 3 + 9)
+# node_intake: an impossible preview is a RESULT the model acts on, never a dead end (sections 3 + 9) - on the kept 2D
+# flow route (cfMesh / gmsh): every 3D flow is Opus's from the upload, so no intake turn runs on one
+#: a true 2D case's front and back faces (validation: one patch of type 'empty')
+_EMPTY = {"name": "frontAndBack", "type": "empty"}
+_FIVE_2D = [*_FIVE, _EMPTY]
 
 def _tool_call(name, args):
     return SimpleNamespace(id="t", function=SimpleNamespace(name=name, arguments=args))
@@ -134,8 +118,8 @@ def _run(state, responses):
     return out, calls["n"]
 
 
-_FIVE_ARGS = json.dumps({"selected_engine": "snappy", "purpose": "external_cfd",
-                         "input_kind": "body-surface", "dimensionality": "3D", "patches": _FIVE})
+_FIVE_ARGS = json.dumps({"selected_engine": "cfmesh", "purpose": "external_cfd",
+                         "input_kind": "body-surface", "dimensionality": "2D", "patches": _FIVE_2D})
 
 
 def _confirmed(state, engine):
@@ -145,23 +129,23 @@ def _confirmed(state, engine):
     state["intake_gate"] = {"selection": sel, "admission": None}
     return sel
 _SUBMIT_COLLAPSED = json.dumps({
-    "domain": "crm aero", "request_txt": _R, "review_brief_txt": _B, "dimensionality": "3D",
-    "purpose": "external_cfd", "input_kind": "body-surface", "mesh_engine": "snappy",
+    "domain": "crm aero", "request_txt": _R, "review_brief_txt": _B, "dimensionality": "2D",
+    "purpose": "external_cfd", "input_kind": "body-surface", "mesh_engine": "cfmesh",
     "mesh_fidelity": "standard", "engine_source": "user_direct", "engine_params": {},
-    "patches": [{"name": "aircraft", "type": "wall"}, {"name": "farfield", "type": "farfield"}]})
+    "patches": [{"name": "aircraft", "type": "wall"}, {"name": "farfield", "type": "farfield"}, _EMPTY]})
 
 
 _ONE_WALL_ARGS = json.dumps({
-    "selected_engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-    "dimensionality": "3D", "patches": [{"name": "aircraft", "type": "wall"},
-                                        {"name": "farfield", "type": "farfield"}]})
+    "selected_engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+    "dimensionality": "2D", "patches": [{"name": "aircraft", "type": "wall"},
+                                        {"name": "farfield", "type": "farfield"}, _EMPTY]})
 
 
-def _five_walls_state(said="snappy, external CFD, body surface, separate wall patches "
+def _five_walls_state(said="cfmesh, 2D external CFD, body surface, separate wall patches "
                            "fuselage/wing/htail/nacelles/pylons + farfield"):
     state = {"job_id": "j", "session_id": "s", "user_id": "u",
              "messages": [{"role": "user", "content": said}]}
-    _confirmed(state, "snappy")
+    _confirmed(state, "cfmesh")
     return state
 
 
@@ -170,7 +154,7 @@ def test_an_impossible_preview_is_a_result_the_model_receives_with_what_would_pa
     # the finding, and what would satisfy the gate, come back as a tool result the model acts on.
     out, ncalls = _run(_five_walls_state(), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS)]),
-        _resp(content="Your file is one unnamed body, so snappyHexMesh can write one wall patch "
+        _resp(content="Your file is one unnamed body, so cfMesh can write one wall patch "
                       "for it, not five. I would call it 'aircraft' and keep the farfield - ok, "
                       "or tell me which part you want to revise?"),
     ])
@@ -181,7 +165,7 @@ def test_an_impossible_preview_is_a_result_the_model_receives_with_what_would_pa
     assert "one region" in result["finding"].lower()
     assert result["what_would_pass"] and "single wall patch" in result["what_would_pass"][0]
     assert "repair" in result["guidance"] and "propose" in result["guidance"]
-    assert _no_other_engine(result["guidance"], "snappy")
+    assert _no_other_engine(result["guidance"], "cfmesh")
     # the model's own reply - a proposal the user can answer with "ok" - is what the user reads
     reply = out["messages"][-1]["content"]
     assert reply.startswith("Your file is one unnamed body") and "ok" in reply
@@ -195,7 +179,7 @@ def test_the_model_repairs_its_own_value_in_the_same_turn():
     # The user named ONE wall (the aircraft); the model had added four. With the finding in hand
     # it previews again with what the user actually declared - supported, token issued, and the
     # conversation simply continues. No dead end, no question the user did not need.
-    out, ncalls = _run(_five_walls_state("snappy, external CFD, body surface: the aircraft is "
+    out, ncalls = _run(_five_walls_state("cfmesh, 2D external CFD, body surface: the aircraft is "
                                          "the wall, plus a farfield"), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS)]),
         _resp([_tool_call("preview_selected_admission", _ONE_WALL_ARGS)]),
@@ -216,12 +200,12 @@ def test_a_retry_the_gate_never_checked_keeps_the_refusal_standing():
     out, ncalls = _run(_five_walls_state(), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS)]),
         _resp([_tool_call("preview_selected_admission", junk)]),
-        _resp(content="snappyHexMesh cannot do this - cfmesh could, though."),
+        _resp(content="cfMesh cannot do this - gmsh could, though."),
     ])
     assert ncalls == 3
     assert json.loads(_SEEN[-1]["content"])["verdict"] == "malformed"
     reply = out["messages"][-1]["content"]
-    assert "cfmesh" not in reply and "wall patch" in reply and "revise" in reply
+    assert "gmsh" not in reply and "wall patch" in reply and "revise" in reply
 
 
 def test_a_retry_the_gate_passed_with_gaps_left_clears_the_refusal():
@@ -229,7 +213,7 @@ def test_a_retry_the_gate_passed_with_gaps_left_clears_the_refusal():
     # patch. The refusal is resolved, so the model's next question goes out as written - here a
     # statement that the refusal check would otherwise have replaced.
     one_wall_no_farfield = json.dumps({**json.loads(_ONE_WALL_ARGS),
-                                       "patches": [{"name": "aircraft", "type": "wall"}]})
+                                       "patches": [{"name": "aircraft", "type": "wall"}, _EMPTY]})
     out, ncalls = _run(_five_walls_state(), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS)]),
         _resp([_tool_call("preview_selected_admission", one_wall_no_farfield)]),
@@ -246,12 +230,12 @@ def test_an_unsafe_reply_after_an_unrepaired_refusal_is_discarded_for_the_render
     # never asking. It is discarded and the rendered finding delivered in its place.
     out, ncalls = _run(_five_walls_state(), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS)]),
-        _resp(content="snappyHexMesh cannot do this - you can also try cfmesh."),
+        _resp(content="cfMesh cannot do this - you can also try gmsh."),
     ])
     assert ncalls == 2
     reply = out["messages"][-1]["content"]
-    assert "cfmesh" not in reply, f"an unsafe reply reached the user: {reply}"
-    assert "wall patch" in reply and _no_other_engine(reply, "snappy"), reply   # app message, no alt
+    assert "gmsh" not in reply, f"an unsafe reply reached the user: {reply}"
+    assert "wall patch" in reply and _no_other_engine(reply, "cfmesh"), reply   # app message, no alt
     assert "revise" in reply
     assert out.get("dispatch_confirmed") is False
     for f in ("mesh_engine", "purpose", "intake_patches", "request_txt"):
@@ -264,7 +248,7 @@ def test_a_reply_that_asks_nothing_after_a_refusal_is_discarded_too():
         _resp(content="That cannot be meshed. Nothing was changed."),
     ])
     reply = out["messages"][-1]["content"]
-    assert "revise" in reply and _no_other_engine(reply, "snappy")
+    assert "revise" in reply and _no_other_engine(reply, "cfmesh")
 
 
 def test_running_out_of_rounds_after_a_refusal_still_delivers_the_finding(monkeypatch):
@@ -278,40 +262,40 @@ def test_running_out_of_rounds_after_a_refusal_still_delivers_the_finding(monkey
     ])
     assert ncalls == 2
     reply = out["messages"][-1]["content"]
-    assert "wall patch" in reply and "revise" in reply and _no_other_engine(reply, "snappy")
+    assert "wall patch" in reply and "revise" in reply and _no_other_engine(reply, "cfmesh")
 
 
 def test_after_a_refusal_the_model_may_not_switch_engines_for_the_user():
     # With the finding in hand the model proposes another engine the user never named. That would
-    # put "I'd mesh this with cfMesh" in front of a user who asked for snappyHexMesh, in the turn
+    # put "I'd mesh this with Gmsh" in front of a user who asked for cfMesh, in the turn
     # that refused their setup. Refused; the confirmed selection stands; no engine is named.
     out, ncalls = _run(_five_walls_state(), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS),
-               _tool_call("propose_engine_selection", json.dumps({"engine": "cfmesh"}))]),
+               _tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="Only one wall patch can be written for this body. Shall I declare the "
                       "aircraft as that single wall patch and keep the farfield?"),
     ])
     assert ncalls == 2
-    assert "Not allowed" in _SEEN[-1]["content"] and "even-layer cube mesh" in _SEEN[-1]["content"]
+    assert "Not allowed" in _SEEN[-1]["content"] and "tetrahedral or shell mesh" in _SEEN[-1]["content"]
     gate = out["intake_gate"]
-    assert gate["selection"]["engine"] == "snappy" and gate["selection"]["state"] == es.CONFIRMED
+    assert gate["selection"]["engine"] == "cfmesh" and gate["selection"]["state"] == es.CONFIRMED
     reply = out["messages"][-1]["content"]
-    assert "I'd mesh this with" not in reply and _no_other_engine(reply, "snappy")
+    assert "I'd mesh this with" not in reply and _no_other_engine(reply, "cfmesh")
     assert reply.startswith("Only one wall patch")
 
 
 def test_after_a_refusal_an_engine_the_user_named_themselves_still_goes_forward():
-    out, _ = _run(_five_walls_state("switch to cfmesh then, and keep my five wall patches"), [
+    out, _ = _run(_five_walls_state("switch to gmsh then, and keep my five wall patches"), [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS),
                _tool_call("propose_engine_selection",
-                          json.dumps({"engine": "cfmesh", "user_named_verbatim": "switch to cfmesh"}))]),
-        _resp(content="cfMesh it is. Checking your five wall patches against it next."),
+                          json.dumps({"engine": "gmsh", "user_named_verbatim": "switch to gmsh"}))]),
+        _resp(content="Gmsh it is. Checking your five wall patches against it next."),
     ])
     assert "SELECTED" in _SEEN[-1]["content"]
     gate = out["intake_gate"]
-    assert gate["selection"]["engine"] == "cfmesh" and gate["selection"]["state"] == es.CONFIRMED
+    assert gate["selection"]["engine"] == "gmsh" and gate["selection"]["state"] == es.CONFIRMED
     # the refusal was about the engine the user just left: the reply about theirs is delivered
-    assert out["messages"][-1]["content"].startswith("cfMesh it is")
+    assert out["messages"][-1]["content"].startswith("Gmsh it is")
 
 
 def test_the_refusal_stays_on_the_public_trace():
@@ -327,8 +311,8 @@ def test_the_refusal_stays_on_the_public_trace():
 
 def test_impossible_preview_then_submit_in_same_response_writes_nothing():
     state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "user", "content": "five wall patches on snappy"}]}
-    _confirmed(state, "snappy")
+             "messages": [{"role": "user", "content": "five wall patches on cfmesh"}]}
+    _confirmed(state, "cfmesh")
     out, _ = _run(state, [
         _resp([_tool_call("preview_selected_admission", _FIVE_ARGS),
                _tool_call("submit_requirements", _SUBMIT_COLLAPSED)]),
@@ -339,17 +323,17 @@ def test_impossible_preview_then_submit_in_same_response_writes_nothing():
 
 
 _SUPPORTED_SUBMIT = json.dumps({
-    "domain": "duct internal", "request_txt": _R, "review_brief_txt": _B, "dimensionality": "3D",
+    "domain": "duct internal", "request_txt": _R, "review_brief_txt": _B, "dimensionality": "2D",
     "purpose": "internal_cfd", "input_kind": "fluid-domain", "mesh_engine": "gmsh",
     "mesh_fidelity": "standard", "engine_source": "user_direct", "engine_params": {"element_order": "2"},
     "patches": [{"name": "in", "type": "inlet"}, {"name": "out", "type": "outlet"},
-                {"name": "pipe", "type": "wall"}]})
+                {"name": "pipe", "type": "wall"}, _EMPTY]})
 
 
 def test_a_pending_supported_submit_is_voided_by_a_later_impossible_preview_same_turn():
     state = {"job_id": "j", "session_id": "s", "user_id": "u",
              "messages": [{"role": "user", "content": "two different things"}]}
-    _confirmed(state, "snappy")
+    _confirmed(state, "cfmesh")
     out, _ = _run(state, [
         _resp([_tool_call("submit_requirements", _SUPPORTED_SUBMIT),
                _tool_call("preview_selected_admission", _FIVE_ARGS)]),
@@ -365,7 +349,7 @@ def test_submit_that_collapses_declared_patches_is_refused_by_token_mismatch():
     # Seed a confirmed cfmesh selection + a valid token for the FIVE-patch cfmesh canonical.
     sel = _confirmed(state, "cfmesh")
     tok = at.issue(session_id="s", owner_id="u", revision=at.revision_of(state["messages"]),
-                   canonical=at.canonical_payload("cfmesh", "external_cfd", "body-surface", "3D", _FIVE, {}),
+                   canonical=at.canonical_payload("cfmesh", "external_cfd", "body-surface", "2D", _FIVE_2D, {}),
                    verdict="supported", mode=at.SELECTED, selection_id=sel["id"])
     state["intake_gate"] = {"selection": sel, "admission": tok}
     submit_collapsed = json.dumps({

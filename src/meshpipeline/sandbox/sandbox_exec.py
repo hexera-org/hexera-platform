@@ -204,10 +204,6 @@ def seccomp_supported() -> bool:
     return _SECCOMP_READY
 
 
-def landlock_supported() -> bool:
-    return _LANDLOCK_READY
-
-
 def _apply_net_block() -> None:
     # only reachable when _SECCOMP_READY (init succeeded) - narrow for mypy
     assert _LIBC is not None and _FPROG is not None

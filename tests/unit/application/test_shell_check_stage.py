@@ -264,37 +264,30 @@ def test_the_check_starts_only_when_a_shell_was_asked_for(store):
         seam.set_shell_check_enqueuer(None)
 
 
-def test_the_naming_starts_the_check_for_a_said_shell_or_any_fea_part(store):
-    """The FEA naming's call site: shell_check.start behind wants_shell - or, the BACKGROUND MID-SURFACE (8 Dec), for
-    every FEA part (BACKGROUND_ON_FEA), unseen unless a shell is said (view_for) and stopped if it goes solid."""
-    import inspect
-
-    from meshpipeline.application import geometry_check as gc
-
-    src = inspect.getsource(gc)
-    i = src.index("shell_check.start(session_id, owner_id")
-    assert "if shell_check.wants_shell(facts) or shell_check.BACKGROUND_ON_FEA:" in src[i - 200:i]
-    assert sc.BACKGROUND_ON_FEA
-    assert sc.view_for(SID, {}, []) is None                # (nothing on the stage for a part no shell was said for)
+def test_the_background_check_is_unseen_on_the_stage(store):
+    """The BACKGROUND MID-SURFACE (8 Dec) is unseen unless a shell is said (view_for). Which namings
+    start it - a part the older FEA route answers, never Opus's - is tested on the naming itself
+    (test_older_routes_fea_sizing)."""
+    assert sc.view_for(SID, {}, [], owned=False) is None   # (nothing on the stage for a part no shell was said for)
 
 
 def test_the_confirmed_choice_is_read_into_the_run(store):
-    assert sc.confirmed_mesh_as(SID) == "solid"
+    assert sc.confirmed_choice(SID)[0] == "solid"
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "shell"}).encode()
-    assert sc.confirmed_mesh_as(SID) == "shell"
+    assert sc.confirmed_choice(SID)[0] == "shell"
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "mixed"}).encode()
-    assert sc.confirmed_mesh_as(SID) == "mixed"
+    assert sc.confirmed_choice(SID)[0] == "mixed"
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "beam"}).encode()
-    assert sc.confirmed_mesh_as(SID) == "solid"
-    assert sc.confirmed_mesh_as("") == "solid"
+    assert sc.confirmed_choice(SID)[0] == "solid"
+    assert sc.confirmed_choice("")[0] == "solid"
     # a shell asked for in a request-card note after Proceed is a shell...
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "solid"}).encode()
-    assert sc.confirmed_mesh_as(SID, [{"text": "mesh it as a shell"}]) == "shell"
-    assert sc.confirmed_mesh_as(SID, [{"text": "40k elements"}]) == "solid"
+    assert sc.confirmed_choice(SID, [{"text": "mesh it as a shell"}])[0] == "shell"
+    assert sc.confirmed_choice(SID, [{"text": "40k elements"}])[0] == "solid"
     # ...unless the stage already found the shell asked for could not be made
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps(
         {"fea_mesh_as": "solid", "fea_mesh_as_picked": "shell (words)"}).encode()
-    assert sc.confirmed_mesh_as(SID, [{"text": "mesh it as a shell"}]) == "solid"
+    assert sc.confirmed_choice(SID, [{"text": "mesh it as a shell"}])[0] == "solid"
 
 
 def _tiny_stl(path: Path) -> Path:
@@ -333,7 +326,7 @@ def test_a_shell_asked_in_a_note_after_proceed_on_a_triangle_file_is_a_solid_and
     _proceeded_solid(store, _stl_facts(tmp_path))
     note = [{"text": "mesh it as a shell"}]
     assert sc.confirmed_choice(SID, note) == ("solid", sc.TRIANGLES_WHY)
-    assert sc.confirmed_mesh_as(SID, note) == "solid"
+    assert sc.confirmed_choice(SID, note)[0] == "solid"
     # no shell asked: nothing to say
     assert sc.confirmed_choice(SID, [{"text": "40k elements"}]) == ("solid", "")
     assert sc.confirmed_choice(SID) == ("solid", "")

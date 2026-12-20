@@ -43,10 +43,6 @@ def polymesh_problems(workspace) -> tuple[str, ...]:
     return tuple(problems)
 
 
-def is_delivered(workspace) -> bool:
-    return not polymesh_problems(workspace)
-
-
 def delivery_problem(workspace) -> str:
     problems = polymesh_problems(workspace)
     if not problems:
@@ -103,5 +99,5 @@ def reconcile_boundary_types(workspace, intake_patches: list) -> str:
 
 
 __all__ = ["POLYMESH_COMPONENTS", "ROLE_REQUIRED_FOAM_TYPE", "boundary_foam_types",
-           "boundary_patch_names", "delivery_problem", "is_delivered", "polymesh_dir",
+           "boundary_patch_names", "delivery_problem", "polymesh_dir",
            "polymesh_problems", "reconcile_boundary_types"]

@@ -141,14 +141,3 @@ class Recorded:
             return ModelRoundResult(failure_marker="no more recorded replies")
         nxt = self.replies.pop(0)
         return nxt(messages) if callable(nxt) else nxt
-
-
-def last_tool_result(messages: list[dict[str, Any]], name: str) -> dict[str, Any]:
-    """The newest result of a tool in the conversation, parsed (recorded replies read numbers from it)."""
-    for m in reversed(messages):
-        if m.get("role") == "tool" and m.get("name") == name:
-            try:
-                return json.loads(m.get("content") or "{}")
-            except json.JSONDecodeError:
-                return {}
-    return {}

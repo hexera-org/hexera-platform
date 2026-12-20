@@ -117,7 +117,7 @@ def test_bad_strategy_is_rejected_before_render():
     # the Diagnostic payload BEFORE any render is attempted.
     import tempfile
 
-    from meshpipeline.agents.builder.tools import _tool_configure_mesh
+    from meshpipeline.agents.builder.tools.meshing import configure_mesh as _tool_configure_mesh
     ws = Path(tempfile.mkdtemp())
     (ws / "input.stl").write_text("solid x\nendsolid x\n")
     out = _tool_configure_mesh(_ctx(ws, engine="cfmesh"), {"surface_level": [2, 4]})

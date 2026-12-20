@@ -1,5 +1,5 @@
 # Responsibility: Read what a person wrote AT A MARK on a delivered mesh for what they mean, with the model, into the exact asks this product can make there (application/mark_asks kinds) - plus one plain sentence of what was understood; and turn the asks no route tool takes as such into the nearest one a route has (an "even" into the size measured round the mark).
-# Boundaries: one model call per change run (kept with the change's reading, application/change_spec); the word rules (application/mark_asks) are the fast path before the run and the fallback when the model is off or fails. Plans nothing, meshes nothing: the routes' own tools make the asks (engines/fea_local_rework, engines/shell_mark, engines/mark_rework, the requirements).
+# Boundaries: one model call per change run (kept with the change's reading, application/change_spec); the word rules (application/mark_asks) are the fast path before the run and the fallback when the model is off or fails. Plans nothing, meshes nothing: the routes' own tools make the asks (engines/gmsh/fea_region_tools, engines/shell_mark, engines/mark_rework, the requirements).
 # Collaborates with: application/change_spec.at_run_start (reads once per job, keeps the reading), application/pipeline_run (folds the asks into the run's notes), engines/fea_driver and engines/cfd_requirements (resolve before the requirements are read), application/mark_results (the "Understood: ..." of each mark's row).
 """A MARK'S WORDS ARE READ FOR WHAT THEY MEAN (docs/RULES.md VER-any6..VER-any8).
 
@@ -31,8 +31,6 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 RULE = "VER-any6"
-RULE_EVEN = "VER-any7"
-RULE_SMOOTH = "VER-any8"
 MODEL_NAME = "MarkIntent"
 #: the model's answer is waited for this long at most; past it the word rules' reading stands
 TIMEOUT_S = 90.0
@@ -61,7 +59,7 @@ _ABOUT = {
     "layers": '{"kind": "layers", "layers": 5} or {"kind": "layers", "layers_more": 2} or '
               '{"kind": "layers", "first_mm": 0.01} or {"kind": "layers", "first_factor": 0.5} - the wall layers there',
 }
-#: VER-mark33: on these routes a finer / size ask may run ALONG THE EDGE at the mark (engines/fea_local_rework makes
+#: VER-mark33: on these routes a finer / size ask may run ALONG THE EDGE at the mark (the region tools make
 #: it as bands parallel to that edge), told to the model as one more line
 ALONG_ROUTES = ("solid",)
 ALONG = ('- on a "finer" or "size" ask only, add "along": "edge" when they want it ALONG AN EDGE of the part that runs '
@@ -494,6 +492,6 @@ SMOOTH_NEXT_BEST = ("This kind of mesh has no tool to smooth the sizes at a spot
 EVEN_SAID = "The size asked there was the size measured round it on the last mesh, {mm:.2g} mm."
 
 
-__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "ROUTES", "RULE", "RULE_EVEN", "RULE_SMOOTH", "SAY_INSTEAD",
+__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "ROUTES", "RULE", "SAY_INSTEAD",
            "checked", "fold", "items_of", "messages", "parse", "read", "read_sync", "resolve", "size_around_mm",
            "understood", "with_understood"]

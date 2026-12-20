@@ -32,8 +32,6 @@ def _planner_required_for(by_type: dict) -> bool:
                for e in by_type.get("engine_select_run", []))
 
 
-REQUIRED_EVENT_TYPES = _UNCONDITIONALLY_REQUIRED_EVENT_TYPES | {"reviewer_run"}
-
 EXPORT_FIELD_GAPS: list[tuple[str, str]] = [
     ("intake_turns",                     "intake: full conversation turns JSONL not captured"),
     ("intake_system_snapshot",           "intake: system prompt snapshot not captured"),
@@ -322,44 +320,3 @@ class EventLog:
             gaps=gaps,
             coverage=coverage,
         )
-
-
-
-def format_report(report: CompletenessReport) -> str:
-    lines = [
-        f"Training event log - job: {report.job_id}",
-        f"  Events logged : {report.event_count}",
-        f"  Event types   : {dict(sorted(report.event_count_by_type.items()))}",
-        f"  Attempts      : {report.attempt_count}",
-        f"  Ordering OK   : {report.ordering_valid}",
-        "",
-        "Coverage by section:",
-    ]
-    for section, status in sorted(report.coverage.items()):
-        lines.append(f"  {section:<20} {status}")
-
-    if report.missing_event_types:
-        lines += ["", "Missing required event types:"]
-        for t in report.missing_event_types:
-            lines.append(f"  - {t}")
-
-    total_gaps = len(EXPORT_FIELD_GAPS)
-    remaining  = len(report.gaps)
-    covered    = total_gaps - remaining
-    lines += [
-        "",
-        f"Content gaps ({remaining} of {total_gaps} fields still not captured,"
-        f" {covered} covered):",
-    ]
-    for g in report.gaps:
-        lines.append(f"  - {g}")
-
-    lines += [
-        "",
-        f"Export-ready: {report.is_export_ready}",
-    ]
-    if not report.is_export_ready and remaining > 0:
-        lines.append(
-            f"  Reason: {remaining} required training field(s) not found in event payloads."
-        )
-    return "\n".join(lines)

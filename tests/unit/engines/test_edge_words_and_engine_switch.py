@@ -44,7 +44,6 @@ def test_an_edge_ask_never_moves_the_hex_core_to_another_engine():
     got = CR.steer(sec, "bodyfit", LADDER, regions=[])
     assert got["engine"] == "bodyfit" and got["words"] == ""
     assert got["unlocated"] == ["fine at the leading and trailing edges"] or got["unlocated"]
-    assert CR.engine_that_can(sec, "bodyfit", LADDER, regions=[]) == ("bodyfit", "")
 
 
 def test_a_place_not_on_a_one_body_model_never_moves_the_engine_but_a_named_part_does():
@@ -110,22 +109,6 @@ def test_the_leading_and_trailing_edges_are_found_on_a_wing_and_not_on_a_ball():
     assert not EW.resolve("the trailing edge", np.asarray(tris))["resolved"]
 
 
-def test_the_hex_core_plan_applies_a_found_edge_ask_and_tells_a_missing_one():
-    pytest.importorskip("OCP")
-    from meshpipeline.engines.bodyfit import driver as D
-    from meshpipeline.engines.bodyfit import plan as P
-    plan: dict = {}
-    got = D._edge_ask({"id": "l1", "where": "the leading and trailing edges", "what": "finer"}, _wing_tris(),
-                      0, 1, 0.02, plan)
-    assert got["resolved"] and plan["edge_scale"] == 0.5 and plan["curvature_points"] == 2 * P.CURVATURE_POINTS
-    assert "finer cells at the leading edge" in got["said"] and "snappy" not in got["said"].lower()
-    plan2: dict = {}
-    miss = D._edge_ask({"id": "l2", "where": "the trailing edge", "what": "finer"}, np.zeros((0, 3, 3)), 0, 1, 0.02,
-                       plan2)
-    assert not miss["resolved"] and "was not found on this part" in miss["said"] and plan2 == {}
-    assert D._edge_ask({"id": "l3", "where": "the inlet", "what": "finer"}, _wing_tris(), 0, 1, 0.02, {}) is None
-
-
 def test_the_edge_ask_is_measured_on_the_built_wall_met_or_not():
     pytest.importorskip("OCP")
     tris = _wing_tris()
@@ -163,6 +146,3 @@ def test_the_edge_setting_halves_the_edge_cell_and_its_stops():
     assert ES.edge_size(h, None, 0.0, 0.5) == pytest.approx(0.5 * ES.edge_size(h, None, 0.0))
     assert ES.curve_floor(h, 0.0, 0.5) == pytest.approx(0.5 * ES.curve_floor(h, 0.0))
     assert ES.edge_size(h, None, 0.0) == ES.edge_size(h, None, 0.0, 1.0)      # no ask: as before
-    assert EW.edge_cell_scale(None, 0.004) == EW.EDGE_ASK_SCALE
-    assert EW.edge_cell_scale(0.001, 0.004) == pytest.approx(0.25)
-    assert EW.edge_cell_scale(0.01, 0.004) == 1.0

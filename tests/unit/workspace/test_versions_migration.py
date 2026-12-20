@@ -1,8 +1,6 @@
-# Responsibility: Verify revision 0030 follows 0029, creates every column version_service reads and writes, and keeps
-#   the proposal kinds and states in step with the service.
+# Responsibility: Verify revision 0030 follows 0029 and creates every column version_service reads and writes.
 from __future__ import annotations
 
-import ast
 import re
 from pathlib import Path
 
@@ -25,12 +23,3 @@ def test_every_column_the_service_uses_is_created():
     for table in (VS.VERSIONS, VS.PROPOSALS):
         for col in table.columns:
             assert f'sa.Column("{col.name}"' in SOURCE, f"{table.name}.{col.name} is not in revision 0030"
-
-
-def _tuple(name: str) -> tuple:
-    return ast.literal_eval(re.search(rf"^{name}\s*=\s*(\(.*?\))\s*$", SOURCE, re.MULTILINE).group(1))
-
-
-def test_the_proposal_kinds_and_states_match_the_service():
-    assert _tuple("KINDS") == VS.PROPOSAL_KINDS
-    assert _tuple("STATES") == VS.PROPOSAL_STATES

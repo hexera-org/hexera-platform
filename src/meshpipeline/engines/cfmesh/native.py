@@ -483,13 +483,8 @@ def mesh_passages(ws: Path, *, bashrc: str = _DEFAULT_BASHRC, timeout: float = 1
                                    stall_s=STALL_WINDOW_S).returncode
 
         try:
-            from meshpipeline.cad.surface_wrap import WRAP_REQUEST_FILE
-            if (ws / WRAP_REQUEST_FILE).exists():
-                # LAD-cfd-10: a wrapped skin is meshed with no feature edges but its patch borders
-                surface = "geom.stl"
-            else:
-                surface = "geom.fms" if _run(f"surfaceFeatureEdges -angle {angle:g} geom.stl geom.fms", sub,
-                                             "surfaceFeatureEdges.log") == 0 and (sub / "geom.fms").exists() else "geom.stl"
+            surface = "geom.fms" if _run(f"surfaceFeatureEdges -angle {angle:g} geom.stl geom.fms", sub,
+                                         "surfaceFeatureEdges.log") == 0 and (sub / "geom.fms").exists() else "geom.stl"
             md = sub / "system" / "meshDict"
             md.write_text(_SURFACE_FILE.sub(f'surfaceFile "{surface}";', md.read_text(), count=1))
             mine = port_lists[k - 1] if len(port_lists) >= k else []
@@ -592,15 +587,20 @@ TOLD_KEY = "told"
 
 
 def _with_told(ws: Path, q: dict, plan_cells: int | None) -> dict:
-    """The quality record with the lines the user reads beside the mesh: its cells against the plan's outside the band
-    (PLAN-cfd-11, both numbers), a sharp-edge step that did not run (LAD-cfd-33), cfMesh's own warnings (LAD-cfd-34)
-    and a step stopped by its budget whose valid mesh was kept (TIME-28). Never silent, never a tool's name."""
+    """The quality record with the lines the user reads beside the mesh: the count drive when it rescaled the sizes and
+    its cells against the plan's outside the band (PLAN-cfd-11, both numbers), a sharp-edge step that did not run
+    (LAD-cfd-33), cfMesh's own warnings (LAD-cfd-34), the near-edge rescue when it ran (LAD-cfd-15) and a step stopped
+    by its budget whose valid mesh was kept (TIME-28). Never silent, never a tool's name. The engineer's builds read
+    these lines too (engineer/routes/foam_cfd), so nothing the mesher did by itself inside a build goes untold."""
     from meshpipeline.engines.cfmesh import budgets as B
     from meshpipeline.engines.cfmesh import count_drive as CD
     from meshpipeline.engines.cfmesh import features as F
     lines = [str(x) for x in (q.get(TOLD_KEY) or []) if str(x).strip()]
     cells = q.get("cells")
     want, typed = CD.goal(ws, plan_cells)
+    driven = CD.driven_line(B.read_record(ws).get("count_drive"), typed=typed)
+    if driven:
+        lines.append(driven)
     if want and isinstance(cells, (int, float)) and not isinstance(cells, bool) and cells > 0:
         rec = {"built": int(cells), "planned": int(want), "typed": typed, "band": CD.band(), "rule": CD.COUNT_RULE,
                "driven": B.read_record(ws).get("count_drive") or None}
@@ -623,7 +623,22 @@ def _with_told(ws: Path, q: dict, plan_cells: int | None) -> dict:
     if bt and r.get("guard_kept") and bt.get("words"):
         w = str(bt["words"])
         lines.append(f"{w[0].upper()}{w[1:]}, so it was stopped; the mesh checked valid before it is kept.")
+    elif r.get("trigger"):
+        lines.append(rescue_line(r))
     return {**q, TOLD_KEY: list(dict.fromkeys(lines))} if lines else q
+
+
+def rescue_line(record: dict) -> str:
+    """LAD-cfd-15's rescue, told in plain words (no tool's name): what set it off and which mesh was kept."""
+    tried = [str(s.get("step")) for s in record.get("tried") or [] if isinstance(s, dict) and not s.get("skipped")]
+    head = f"The first mesh was at its quality limit ({record.get('trigger')})"
+    if record.get("skipped"):
+        return f"{head}; it was not reworked: {record['skipped']}."
+    kept = str(record.get("kept") or "as built")
+    if kept == "as built":
+        return (f"{head}; the mesher's own second tries ({', then '.join(tried) or 'none'}) measured no better, so the "
+                "mesh as built is kept.")
+    return f"{head}; the mesher's own second tries ran ({', then '.join(tried)}) and the {kept} mesh is kept."
 
 
 def _budget_trip(step: str, budget_s: float, cells: int | None) -> dict:

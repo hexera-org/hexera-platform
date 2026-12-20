@@ -82,7 +82,7 @@ def test_a_finished_family_cards_rows_name_its_meshes():
                {"role": "fine", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": 176_885}}}]
     card = VS.family_card_done("st_fam", {"set": "Shaft family v1", "name": "Shaft", "dims": 3}, members)
     rows = {r[0]: r[1] for r in card["rows"]}
-    # the console's link compares the builds these rows start with (ui/js/workspace/chat/index.js familyBuilds)
+    # the console's link compares the builds these rows start with (apps/console/public/static/js/workspace/chat/index.js familyBuilds)
     assert [rows[k].split(" ")[0] for k in ("Coarse", "Medium", "Fine")] == ["#5", "#2", "#3"]
 
 

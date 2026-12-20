@@ -13,14 +13,18 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from meshpipeline.engineer.tools import with_example
 from meshpipeline.engineer.ws_registry import hook, prompt, tool
 
 logger = logging.getLogger(__name__)
 
-#: the longest summary kept (a few short lines; every number is in the kept record anyway)
+#: the longest summary taken (a few short lines; every number is in the kept record anyway). Told in the tool's
+#: spec; a longer one is sent back with the limit, never cut (clean-out wave 3, end_to_end R18)
 MAX_SUMMARY = 2000
 #: the longest one line of found / fixed / left
 MAX_LINE = 600
+#: the longest picture caption
+MAX_CAPTION = 200
 
 _LINES = {"type": "array", "items": {"type": "string"}}
 
@@ -33,18 +37,27 @@ REPORT_TO_LEAD = {"type": "function", "function": {
                    "is ready, then deliver with report. Your whole record and every picture you drew are kept for the "
                    "lead as well.",
     "parameters": {"type": "object", "properties": {
-        "summary": {"type": "string", "description": "A few short lines; every number from the record."},
-        "found": {**_LINES, "description": "Every bad spot you found, one line each: where, what, its numbers."},
-        "fixed": {**_LINES, "description": "What you fixed, one line each: the spot, the change, before -> after."},
-        "left": {**_LINES, "description": "What you left, one line each, and why."},
+        "summary": {"type": "string", "description": f"A few short lines (at most {MAX_SUMMARY} characters); every "
+                                                     "number from the record."},
+        "found": {**_LINES, "description": "Every bad spot you found, one line each (at most "
+                                           f"{MAX_LINE} characters a line): where, what, its numbers."},
+        "fixed": {**_LINES, "description": f"What you fixed, one line each (at most {MAX_LINE} characters a line): "
+                                           "the spot, the change, before -> after."},
+        "left": {**_LINES, "description": f"What you left, one line each (at most {MAX_LINE} characters a line), "
+                                          "and why."},
         "pictures": {"type": "array", "description": "The pictures of the spots above, best first: as many as "
                      "show them.", "items": {
                          "type": "object", "properties": {
                              "look": {"type": "string", "description": "The look id (or look id and number) of "
                                                                        "the picture."},
-                             "caption": {"type": "string", "description": "A few plain words: what it shows."}},
+                             "caption": {"type": "string", "description": "A few plain words (at most "
+                                                                          f"{MAX_CAPTION} characters): what it "
+                                                                          "shows."}},
                          "required": ["look"]}}},
         "required": ["summary"]}}}
+with_example(REPORT_TO_LEAD, {"summary": "Built 412k cells at 2.2 mm; worst shape 0.18 at E7, fixed to 0.27.",
+                              "found": ["E7: 3 slivers, worst 0.18"], "fixed": ["E7: 0.4 mm on the edge, 0.18 -> 0.27"],
+                              "left": [], "pictures": [{"look": "L5_2", "caption": "the slivers at E7"}]})
 
 WORKER_PROMPT = (
     "STUDY WORKER. When your first message says you are a worker of a study, you build one point of a study the user "
@@ -63,7 +76,18 @@ def _brief(session: Any) -> dict[str, Any]:
 
 def _lines(v: Any) -> list[str]:
     items = v if isinstance(v, list) else ([v] if isinstance(v, str) else [])
-    return [" ".join(str(x).split())[:MAX_LINE] for x in items if str(x or "").strip()]
+    return [" ".join(str(x).split()) for x in items if str(x or "").strip()]
+
+
+def _too_long(summary: str, lines: dict[str, list[str]], captions: list[str]) -> list[str]:
+    """Each field past its limit, said back with the limit: the worker shortens it, code never cuts its words."""
+    out = [f"the summary is {len(summary)} characters, over {MAX_SUMMARY}"] if len(summary) > MAX_SUMMARY else []
+    for name, got in lines.items():
+        out += [f"{name} line {k + 1} is {len(x)} characters, over {MAX_LINE}" for k, x in enumerate(got)
+                if len(x) > MAX_LINE]
+    out += [f"picture caption {k + 1} is {len(c)} characters, over {MAX_CAPTION}" for k, c in enumerate(captions)
+            if len(c) > MAX_CAPTION]
+    return out
 
 
 @tool(REPORT_TO_LEAD, lists=("act", "running", "report"), roles=("worker",))
@@ -73,16 +97,20 @@ def report_to_lead(session: Any, args: dict[str, Any]) -> dict[str, Any]:
     b = _brief(session)
     if getattr(session, "role", "") != "worker" or not b.get("study_id"):
         return {"refused": "report_to_lead is for study workers only"}
-    summary = " ".join(str(args.get("summary") or "").split())[:MAX_SUMMARY]
+    summary = " ".join(str(args.get("summary") or "").split())
     if not summary:
         return {"refused": "write the summary first"}
     pics = []
     for p in list(args.get("pictures") or []):
         if isinstance(p, dict) and str(p.get("look") or "").strip():
-            pics.append({"look": str(p["look"]).strip()[:80], "caption": str(p.get("caption") or "")[:200]})
+            pics.append({"look": str(p["look"]).strip(), "caption": str(p.get("caption") or "")})
         elif isinstance(p, str) and p.strip():
-            pics.append({"look": p.strip()[:80], "caption": ""})
+            pics.append({"look": p.strip(), "caption": ""})
     found, fixed, left = _lines(args.get("found")), _lines(args.get("fixed")), _lines(args.get("left"))
+    long = _too_long(summary, {"found": found, "fixed": fixed, "left": left}, [p["caption"] for p in pics])
+    if long:
+        return {"refused": "too long to keep as written: " + "; ".join(long) + ". Shorten those and call "
+                           "report_to_lead again (every number is in the kept record anyway)"}
     from meshpipeline.application import study_service as SS
     SS.worker_report(str(b["study_id"]), int(b["build"]), summary, pics, found=found, fixed=fixed, left=left)
     turn = getattr(session, "t", None)

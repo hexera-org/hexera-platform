@@ -147,13 +147,6 @@ def test_the_plans_group_names_are_not_said_twice_plural():
         "2 capped corner areas, the finest 0.7 mm.", "4 round areas, the finest 0.7 mm."]
 
 
-def test_a_retry_says_why_and_never_a_leaky_reason():
-    assert N.retry_line(2, {"words": "a degenerate element, so the next pass grows sizes more gently."}) == \
-        "The last try missed a quality check · trying again: a degenerate element, so the next pass grows sizes more gently"
-    line = N.retry_line(3, {"words": "the next pass uses gmsh's other 3D algorithm (HXT)."})
-    assert line.startswith("The last try missed a quality check") and not N.leaks(line)
-
-
 def test_astep_publishes_only_plain_lines_of_a_known_kind():
     rec = _Rec()
 
@@ -225,51 +218,6 @@ def test_a_beat_before_any_stage_says_nothing():
         await asyncio.sleep(0.01)
     asyncio.run(go())
     assert rec.said == []
-
-
-def test_an_fea_pass_says_its_plan_its_machine_and_starts_the_mesh():
-    from meshpipeline.engines import fea_driver as FD
-    rec = _Rec()
-    plan = {"decisions": [{"words": "Base size 12.8 mm: a tenth of the part, the rules refine below it.",
-                           "rule": "PLAN-fea-3"}]}
-    machine = {"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}
-    asyncio.run(FD._narrate_pass(rec, n=1, first=True, plan=plan, levers=[], machine=machine, budget_s=7200))
-    assert [s["kind"] for s in rec.said] == ["say", "machine"]
-    assert rec.said[1]["text"] == "Meshing on a 16-core machine"
-    assert rec.meshing == [(FD.ENGINE, 7200, "meshing:fea:1")]
-    rec2 = _Rec()
-    asyncio.run(FD._narrate_pass(rec2, n=2, first=False, plan=plan, levers=[{"words": "the sizes grow more gently."}],
-                                 machine={"where": "cloud_run", "memory_gib": 32}, budget_s=3600))
-    assert rec2.said[0]["kind"] == "plan" and rec2.said[0]["text"].startswith("The last try missed a quality check")
-    assert not any(N.leaks(s["text"]) for s in rec.said + rec2.said)
-
-
-def test_a_retry_says_the_pass_records_own_reason_in_plain_words():
-    from meshpipeline.contracts import narration as N
-    line = N.retry_line(2, {"words": "Smaller elements where 40 elements in the ribs fell short."},
-                        "5 flat or inside-out element(s) could not be mended in place")
-    assert line == ("5 flat or inside-out elements could not be mended in place · trying again: smaller elements "
-                    "where 40 elements in the ribs fell short")
-    # no measure's name, no exit code; no reason keeps the plain fact
-    assert N.reason_words("its worst element (SICN -0.01) is not above 0") == "An element came out flat or inside-out"
-    assert N.reason_words("no mesh came back (exit 3)") == "No mesh came back"
-    assert N.retry_line(2, None).startswith("The last try missed a quality check · trying again")
-
-
-def test_a_mended_pass_says_how_many_and_where():
-    from meshpipeline.contracts import narration as N
-    m = {"elements": 113, "left": 0, "places": [{"face": "Part_1_Face_14", "elements": 100},
-                                                {"face": "rib_top", "elements": 13}, {"at_mm": [1, 2, 3]}]}
-    # a bare face id is never said ("near face 14" named a face no screen shows): a named boundary is
-    assert N.mended_line(m) == "Mended 113 elements in place near rib top and 1 other place"
-    # a face in the words its producer wrote (the face picker's plain label) is said as written
-    m2 = {"elements": 9, "places": [{"face": "Face_9", "where": "the flat face, 143 \u00d7 112 mm"}]}
-    assert N.mended_line(m2) == "Mended 9 elements in place near the flat face, 143 \u00d7 112 mm"
-    # faces known only by their ids are counted, never named
-    m3 = {"elements": 4, "places": [{"face": "Face_12"}, {"face": "Part_2_Face_3"}]}
-    assert N.mended_line(m3) == "Mended 4 elements in place at 2 spots"
-    assert N.mended_line({"elements": 1, "places": []}) == "Mended 1 element in place"
-    assert N.mended_line({"elements": 0}) == ""
 
 
 def test_the_size_jump_note_says_where_and_rides_with_the_reviews_numbers():

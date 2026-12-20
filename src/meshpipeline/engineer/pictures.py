@@ -593,7 +593,7 @@ AXES = {"x": 0, "y": 1, "z": 2}
 
 def section_faces(points: np.ndarray, cells: list[np.ndarray], axis: int, at: float, *,
                   keep_above: bool = False) -> dict[str, np.ndarray]:
-    """THE CUT THE USER SEES IN THE VIEWER (ui/js/viewer/section_volume.js), for any cell kinds: every cell whose centre
+    """THE CUT THE USER SEES IN THE VIEWER (apps/console/public/static/js/viewer/section_volume.js), for any cell kinds: every cell whose centre
     is on the kept side of the plane stays whole; drawn are the faces of kept cells not shared with another kept cell -
     the part's skin, and the plane's own faces made of real element faces (`cut`). Faces come as triangles (a quad as
     two), each with its cell (an index into the cells in block order) and whether it is on the cut."""

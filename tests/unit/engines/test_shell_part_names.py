@@ -10,6 +10,7 @@ import json
 
 import numpy as np
 import pytest
+from tests import shell_readback as SRB
 
 from meshpipeline.engines import shell_writers as sw
 from meshpipeline.engines.shell_mesh import ShellMesh
@@ -55,12 +56,12 @@ def test_every_part_is_its_own_property_and_group_named_after_it(tmp_path):
                               '$HMNAME PROP                   2"PEDESTAL FOOTPAD GUSSET.58 t=6mm"']
     assert "$   MAT1 1 = PEDESTAL FOOTPAD GUSSET.57 (Part_1)" in lines
     for name in ("shell.inp", "shell_abaqus.inp"):
-        inp = sw.read_inp(tmp_path / name)
+        inp = SRB.read_inp(tmp_path / name)
         assert inp.parts == {"PEDESTAL FOOTPAD GUSSET.57": {2}, "PEDESTAL FOOTPAD GUSSET.58": {1, 3}, "Bugel 'A'": {4}}
         assert {"PEDESTAL_FOOTPAD_GUSSET_57", "PEDESTAL_FOOTPAD_GUSSET_58", "Bugel_A"} <= set(inp.groups)
         assert inp.names == {i + 1: p[0] for i, p in enumerate(prep.props)}
         assert {e: inp.walls[p] for e, p in inp.prop.items()} == {1: 6.0, 2: 6.0, 3: 8.0, 4: 6.0}
-    cdb = sw.read_cdb(tmp_path / "shell.cdb")
+    cdb = SRB.read_cdb(tmp_path / "shell.cdb")
     assert cdb.parts == {"PEDESTAL FOOTPAD GUSSET.57": {2}, "PEDESTAL FOOTPAD GUSSET.58": {1, 3}, "Bugel 'A'": {4}}
     assert cdb.names[2] == "PEDESTAL_FOOTPAD_GUSSET_58_T_6MM" and "PEDESTAL_FOOTPAD_GUSSET_57" in cdb.groups
 

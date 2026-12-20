@@ -6,7 +6,6 @@ from pathlib import Path
 from meshpipeline.capture.trajectory import (  # noqa: E402
     build_episodes,
     episode_filename,
-    episode_to_sft,
 )
 
 
@@ -77,22 +76,6 @@ def test_deterministic_episode_has_a_decision_not_messages():
     es = next(e for e in _build() if e["name"] == "engine_select")
     assert "messages" not in es
     assert es["decision"] == {"chosen": "snappy", "source": "user"}
-
-
-def test_sft_projects_llm_episodes_only():
-    eps = _build()
-    builder = next(e for e in eps if e["name"] == "builder.attempt_1")
-    sft = episode_to_sft(builder)
-    assert set(sft) == {"messages", "tools"}
-    assert sft["messages"] == builder["messages"]
-    # deterministic → not a chat-training example
-    executor = next(e for e in eps if e["name"] == "executor.attempt_1")
-    assert episode_to_sft(executor) is None
-
-
-def test_a_lone_system_prompt_is_not_a_training_example():
-    empty = {"kind": "llm", "messages": [{"role": "system", "content": "x"}], "tools": []}
-    assert episode_to_sft(empty) is None
 
 
 def test_intake_collapses_to_the_final_submission():

@@ -80,8 +80,6 @@ def test_the_flow_reading_takes_the_wall_polygons_edges(tmp_path):
     pm = tmp_path / "constant" / "polyMesh"
     write_row_of_hexes(pm)
     pts, tris, owner, patches, edges, edge_owner = PF.boundary_by_patch_with_edges(pm)
-    p2, t2, o2, pa2 = PF.boundary_by_patch(pm)
-    assert np.array_equal(pts, p2) and np.array_equal(tris, t2) and np.array_equal(owner, o2)
     assert len(edges) == len(edge_owner) == 4 * 14
     wall = [k for k, p in enumerate(patches) if p["type"] == "wall"]
     assert np.isin(edge_owner, wall).sum() == 4 * 12

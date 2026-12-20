@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import meshpipeline.events as E
-from meshpipeline.trace.labels import GENERIC, SAFE_LABELS, known_tools, public_label
+from meshpipeline.trace.labels import DETERMINISTIC_LABELS, GENERIC, SAFE_LABELS, public_label
 from meshpipeline.trace.policy import (
     RAW,
     SAFE,
@@ -249,13 +249,13 @@ def test_control_characters_never_reach_the_page(mode):
 
 
 def test_every_production_tool_has_an_approved_public_label():
-    from meshpipeline.agents.builder.tools import ACTIONS as B
-    from meshpipeline.agents.reviewer.tools import ACTIONS as R
-    roster = set(B) | set(R) | {
+    from meshpipeline.agents.builder.tools import _ROUTES as B
+    from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
+    roster = set(B) | {t["function"]["name"] for t in REVIEWER_TOOLS} | {
         "submit_requirements", "propose_engine_selection", "confirm_engine_selection",
         "recommend_compatible_engines", "preview_selected_admission", "submit_findings",
     }
-    missing = sorted(roster - known_tools())
+    missing = sorted(roster - set(SAFE_LABELS) - set(DETERMINISTIC_LABELS))
     assert not missing, f"production tools with no safe public label: {missing}"
 
 

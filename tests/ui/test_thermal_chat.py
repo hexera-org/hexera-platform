@@ -1,6 +1,6 @@
-# Responsibility: Verify a whole thermal model's chat reads in its own words in a real browser: the
-# declaration shows as "Confirmed on the thermal model panel" without the intake's enum words, and
-# the brief opens with the job sheet; an ordinary part's declaration and brief are unchanged.
+# Responsibility: Verify a whole thermal model's chat reads in its own words in a real browser: its confirmed
+# declaration is not drawn in the chat (no "Confirmed" block), and the brief opens with the job sheet; an ordinary
+# part's brief is unchanged.
 # Boundaries: the console's own modules imported in the page; the declaration and the job sheet are
 # the application's (application/geometry_confirmation, application/thermal_wording).
 from __future__ import annotations
@@ -25,7 +25,8 @@ def _declaration() -> str:
         check_mode="thermal", detail="standard"))
 
 
-def test_the_thermal_declaration_shows_as_confirmed_on_the_panel(live):
+def test_a_confirmed_declaration_is_not_drawn_in_the_chat(live):
+    # DESIGN "Chat content" (20 Dec): no "Confirmed" block - a thermal model's neither
     from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
 
     generic = f"{CONFIRMED_MARK} the file is the fluid volume itself, input_kind fluid-domain; the fluid flows through it."
@@ -33,12 +34,7 @@ def test_the_thermal_declaration_shows_as_confirmed_on_the_panel(live):
       const {{ displayText }} = await import('/static/js/render/geometry_form.js');
       return [displayText({json.dumps(_declaration())}), displayText({json.dumps(generic)})];
     }})()""")
-    thermal, plain = shown
-    assert thermal.startswith("Confirmed on the thermal model panel: “Set-top box, vented”, read from the file")
-    assert "input_kind" not in thermal and "mesh_fidelity" not in thermal
-    assert "for a conjugate heat-transfer solve" in thermal and "Detail level: Standard" in thermal
-    assert not FORBIDDEN.search(thermal) and "flows through" not in thermal
-    assert plain.startswith("**✓ Confirmed**") and "input_kind" not in plain and "Flow through it" in plain
+    assert shown == ["", ""], shown
 
 
 def test_the_brief_of_a_thermal_model_opens_with_its_job_sheet(live):

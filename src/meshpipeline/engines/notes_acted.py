@@ -7,7 +7,7 @@ The notes' reader (NOTE-7..13) fills the mesh settings; whatever fits none of th
 mesh setting of ours matches it yet" and counts in the closing tally. But some of what the notes say is acted on
 outside that reading, and the reading cannot know it:
 
-- the ENGINE the notes name ("use snappyHexMesh"): the typed override acts on it (engine_selection.note_chooses_engine)
+- the ENGINE the notes name ("use snappyHexMesh"): the typed override acts on it (engine_selection.engine_chosen_in)
   and the run meshes with it. Recognised here from the notes and from the engine the attempt used - never from the
   reading: the line is "From your notes: meshed with snappyHexMesh, as you asked." and it is an ask of the report,
   met; one that could not be used says why and what made the mesh instead.

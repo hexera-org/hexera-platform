@@ -15,9 +15,9 @@
 #   application/engineer_part (the part read), application/study_workers (the part's upload and purpose).
 from __future__ import annotations
 
+import json
 import logging
 import math
-import json
 import shutil
 import uuid
 from collections.abc import Callable, Mapping

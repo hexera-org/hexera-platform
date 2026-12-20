@@ -17,7 +17,6 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import geometry_hold as gh
@@ -68,7 +67,6 @@ def _scouted() -> dict:
 
 @pytest.fixture
 def served(monkeypatch):
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=None, messages=[{"role": "user", "content": "a pipe"}])
 

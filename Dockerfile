@@ -11,7 +11,7 @@
 #
 #   wheel     builds the ONE `meshpipeline` distribution. Source lives ONLY here.
 #
-#   runtime-base  installs that wheel into site-packages (+ ui/, alembic/, entrypoints) and
+#   runtime-base  installs that wheel into site-packages (+ the browser client, alembic/, entrypoints) and
 #             verifies it resolves from site-packages with its package data. The three runtime
 #             targets build on this, so production runs the SAME artefact the tests install -
 #             no source tree, no PYTHONPATH.
@@ -27,7 +27,7 @@
 #
 #   mesh-toolchain  the STABLE native floor for the mesh runner: OpenFOAM 2412 (apt, pinned to
 #             an exact package version), vmtk (conda, isolated), the gmsh runtime libs,
-#             fTetWild (built from a pinned commit in `ftetwild-build`, FEA's last rung),
+#             fTetWild (built from a pinned commit in `ftetwild-build`, the CAD repair's tolerant probe),
 #             MMG (built from a pinned commit in `mmg-build`, FEA's quality post-pass), and
 #             Netgen (pip wheels by hash, isolated in /opt/netgen-env: the internal-flow engine).
 #             Slow, ~2 GB, and the only layer that needs the ESI package repository - which is
@@ -45,7 +45,7 @@
 # mesh image with one command.
 #
 # LAYER ORDER IS LOAD-BEARING. `mesh-toolchain` sits BELOW the application layers, so a change
-# to ui/ or the wheel does not invalidate OpenFOAM and vmtk. Inverted, every mesh build
+# to the browser client or the wheel does not invalidate OpenFOAM and vmtk. Inverted, every mesh build
 # re-downloads ~67 MB of OpenFOAM packages from whichever SourceForge mirror is chosen that
 # minute, and an unreachable mirror fails the build.
 # Docker's cache keeps that layer across commits. A COMPLETELY fresh build still downloads
@@ -199,8 +199,9 @@ RUN pip install --no-cache-dir -c requirements/constraints.txt -r requirements/d
 
 
 FROM base AS ftetwild-build
-# fTetWild, THE FEA LADDER'S LAST RUNG (LAD-fea-9, engines/fea_tetwild.py): it meshes a part only after
-# every gmsh option left it with no valid mesh. wildmeshing/fTetWild (Hu et al., SIGGRAPH 2020),
+# fTetWild, THE BINARY THE CAD REPAIR'S TOLERANT PROBE RUNS (cad/repair/tolerant_probe.py, through
+# engines/fea_tetwild.binary(); the FEA ladder rung that also ran it, LAD-fea-9, went on 20 Dec).
+# wildmeshing/fTetWild (Hu et al., SIGGRAPH 2020),
 # MPL-2.0 - see docs/reference/third-party.md. BUILT FROM SOURCE in this discarded stage; only the
 # binary and its licence reach the mesh image.
 #
@@ -214,8 +215,8 @@ FROM base AS ftetwild-build
 # the same mesh, byte for byte - lab, 25 Oct): upstream seeds two shuffles from std::random_device,
 # made constants here; THE SAME ON ANY NUMBER OF THREADS (LAD-fea-18): the cut tets the TBB threads
 # gather are taken in index order and the smoothing's parallel sets no longer depend on the thread
-# count, so the rung uses every core of the job; A STOP FILE (LAD-fea-18) ends the optimisation where
-# it is and fTetWild writes the mesh it has, so the rung's time is bounded with a mesh in hand.
+# count, so a run uses every core it is given; A STOP FILE (LAD-fea-18) ends the optimisation where
+# it is and fTetWild writes the mesh it has, so its time is bounded with a mesh in hand.
 ARG FTETWILD_COMMIT=8118f810478e0e65a7bf2d8cecdc5e203a876e97
 ARG FTETWILD_DEPS="cli11-src=4160d259d961cd393fd8d67590a8c7d210207348 eigen-src=3147391d946bb4b6c68edd901f2add6ac1f31f8c fmt-src=40626af88bd7df9a5fb80be7b25ac85b122d6c21 geogram-src=fc3eb9bf44d2ee29686592e3ef5f5f4daeda27f8 json-src=0901d33bf6e7dfe6f70fd9d142c8f5c6695c6c5b libigl-src=40e7900ccbd767f1f360e0eb10f0f1a6432e0993 predicates-src=decb7bc1260e689cbe008109e3cc5d3a5a433aea spdlog-src=6fa36017cfd5731d617e1a934f0e5ea9c4445b13 tbb-src=06ce6212da6710f4bb2d20a1904b018aa44069bf"
 RUN apt-get update && apt-get install -y --no-install-recommends cmake git libgmp-dev \
@@ -538,7 +539,7 @@ RUN pip install --no-cache-dir --no-deps /tmp/*.whl \
     && rm -f /tmp/verify_install.py
 
 
-COPY ui/ ./ui/
+COPY apps/console/public/static/ ./apps/console/public/static/
 COPY docs/reference/third-party.md ./third-party.md
 COPY alembic.ini .
 COPY alembic/ ./alembic/
@@ -645,7 +646,7 @@ RUN pip install --no-cache-dir --no-deps /tmp/*.whl \
     && rm -f /tmp/verify_install.py
 
 
-COPY ui/ ./ui/
+COPY apps/console/public/static/ ./apps/console/public/static/
 COPY docs/reference/third-party.md ./third-party.md
 COPY alembic.ini .
 COPY alembic/ ./alembic/

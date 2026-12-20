@@ -8,11 +8,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
+from tests import _press as press
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
 
 SID = "11111111-1111-4111-8111-111111111111"
 SID2 = "22222222-2222-4222-8222-222222222222"
@@ -106,7 +106,8 @@ def test_a_new_study_waits_for_proceed_and_starts_running_with_its_first_round(e
     st = _study()
     assert st.status == "waiting_proceed" and st.budget.builds == 8 and st.budget.used == 0
     assert eng.started == []
-    rnd = SS.start_round(st.id, why="A map of 4.", briefs=_briefs(4))
+    with press.study(st.id):
+        rnd = SS.start_round(st.id, why="A map of 4.", briefs=_briefs(4))
     assert rnd.n == 1 and [w.state for w in rnd.workers] == ["waiting"] * 4
     got = SS.get_study(st.id)
     assert got.status == "running" and got.budget.used == 4 and got.started_at
@@ -115,7 +116,8 @@ def test_a_new_study_waits_for_proceed_and_starts_running_with_its_first_round(e
 
 def test_the_budget_is_never_passed(eng):
     st = _study(budget=5)
-    SS.start_round(st.id, why="map", briefs=_briefs(4))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(4))
     r2 = SS.start_round(st.id, why="near the best", briefs=_briefs(3))
     assert len(r2.workers) == 1                      # only the one build the budget had left
     with pytest.raises(SS.StudyError, match="budget of 5 builds is used"):
@@ -126,7 +128,8 @@ def test_the_budget_is_never_passed(eng):
 
 def test_rounds_record_study_round_and_mode_on_every_build(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(2) + _briefs(1, mode="as_set"))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2) + _briefs(1, mode="as_set"))
     rows = eng.ledger.list_builds(SID, study_id=st.id)
     assert [(r["study_id"], r["round"], r["worker_mode"], r["started_by"]) for r in rows] == [
         (st.id, 1, "fix", "opus"), (st.id, 1, "fix", "opus"), (st.id, 1, "as_set", "opus")]
@@ -135,7 +138,8 @@ def test_rounds_record_study_round_and_mode_on_every_build(eng):
 # ------------------------------------------------------------------------------------------------------------ failures
 def test_a_failed_worker_is_recorded_and_the_round_goes_on(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(3))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(3))
     eng.outcomes[2] = RuntimeError("gmsh died")
     for b in (1, 2, 3):
         eng.run(b)
@@ -155,7 +159,8 @@ def test_a_worker_that_cannot_be_started_is_not_delivered_and_the_round_still_en
         raise ConnectionError("broker down")
     SS.configure(starter=refuse)
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(2))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
     got = SS.get_study(st.id)
     assert {w.state for w in got.rounds[0].workers} == {"failed"}
     assert all("could not be started" in w.doing for w in got.rounds[0].workers)
@@ -165,7 +170,8 @@ def test_a_worker_that_cannot_be_started_is_not_delivered_and_the_round_still_en
 
 def test_study_round_done_runs_exactly_once_per_round(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(2))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
     eng.run(1)
     assert ("study_round_done", st.id, 1) not in eng.hooks
     eng.run(2)
@@ -179,7 +185,8 @@ def test_study_round_done_runs_exactly_once_per_round(eng):
 
 def test_the_numbers_are_the_card_numbers_measured(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(1))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(1))
     eng.outcomes[1] = {"status": "passed", "facts": {"cells": 3_400_000, "worst_shape": 0.23, "nodes": 9}}
     eng.run(1)
     w = SS.get_study(st.id).rounds[0].workers[0]
@@ -191,7 +198,8 @@ def test_the_numbers_are_the_card_numbers_measured(eng):
 def test_stop_ends_the_study_once_running_builds_finish_or_are_cancelled(eng):
     SS.configure(pool=2)
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(4))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(4))
     assert [b for _s, b in eng.started] == [1, 2]
     # build 1 is working when Stop comes; build 2 was sent but has not begun
     assert SS.worker_started(st.id, 1)
@@ -225,7 +233,8 @@ def test_stop_with_nothing_out_ends_at_once(eng):
 
 def test_end_study_keeps_the_best_and_runs_study_ended_once(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(2))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
     eng.run(1)
     eng.run(2)
     got = SS.end_study(st.id, best={"build": 2, "value": 0.2, "why": "Highest worst shape that passes."})
@@ -237,9 +246,11 @@ def test_end_study_keeps_the_best_and_runs_study_ended_once(eng):
 def test_two_studies_share_the_pool_fairly(eng):
     SS.configure(pool=4)
     a = _study(budget=12)
-    SS.start_round(a.id, why="map", briefs=_briefs(6))
+    with press.study(a.id):
+        SS.start_round(a.id, why="map", briefs=_briefs(6))
     b = _study(budget=12, sid=SID2)
-    SS.start_round(b.id, why="map", briefs=_briefs(6))
+    with press.study(b.id):
+        SS.start_round(b.id, why="map", briefs=_briefs(6))
     first = list(eng.started)
     assert [s for s, _ in first] == [a.id] * 4                    # the pool was free when A started
     for s, n in first[:2]:
@@ -274,9 +285,10 @@ def test_the_fair_share_is_pure_and_never_passes_the_pool():
 # ------------------------------------------------------------------------------------------------------------ caps
 def test_a_count_past_the_ceiling_is_held_and_a_mesh_past_it_is_delivered_with_a_note(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=[{"commands": [{"op": "count_target", "elements": 50_000_000}],
-                                              "mode": "free", "report": [], "parent": None, "rework_of": None,
-                                              "note": ""}])
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=[{"commands": [{"op": "count_target", "elements": 50_000_000}],
+                                                  "mode": "free", "report": [], "parent": None, "rework_of": None,
+                                                  "note": ""}])
     brief = SS.worker_brief(st.id, 1)["brief"]
     assert brief["commands"][0]["elements"] == 20_000_000 and brief["held"]
     eng.outcomes[1] = {"status": "passed", "facts": {"cells": 25_000_000}}
@@ -288,7 +300,8 @@ def test_a_count_past_the_ceiling_is_held_and_a_mesh_past_it_is_delivered_with_a
 
 def test_a_count_the_user_typed_lifts_the_ceiling(eng):
     st = _study(user_cells=30_000_000)
-    SS.start_round(st.id, why="map", briefs=_briefs(1))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(1))
     eng.outcomes[1] = {"status": "passed", "facts": {"cells": 25_000_000}}
     eng.run(1)
     assert eng.ledger.get_build(SID, 1)["status"] == "passed"
@@ -318,7 +331,8 @@ def test_the_part_s_own_builds_time_the_estimate_when_the_engine_has_none(eng):
 # ------------------------------------------------------------------------------------------------------------ pushes
 def test_pushes_arrive_in_time_order(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(2))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
     eng.run(1)
     eng.run(2)
     studies = [b["study"]["status"] for _s, k, b in eng.pushes if k == "study"]
@@ -346,7 +360,8 @@ def test_a_silent_worker_is_taken_as_stalled_and_its_round_ends(eng):
     clock = Clock()
     SS.configure(clock=clock)
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(1))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(1))
     SS.worker_started(st.id, 1)
     clock.t += timedelta(seconds=SW.cfg.WORKER_SILENT_S + 60)
     got = SS.get_study(st.id)
@@ -358,7 +373,8 @@ def test_a_silent_worker_is_taken_as_stalled_and_its_round_ends(eng):
 
 def test_round_results_are_the_round_s_builds_from_the_ledger(eng):
     st = _study()
-    SS.start_round(st.id, why="map", briefs=_briefs(2))
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
     eng.run(2)
     eng.run(1)
     got = SS.round_results(st.id, 1)

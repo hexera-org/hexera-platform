@@ -80,7 +80,7 @@ docker run --rm --network "$NET" \
   -e REDIS_URL="redis://$RD:6379/0" \
   -e MINIO_ENDPOINT="$MN:9000" -e MINIO_ACCESS_KEY=minioadmin -e MINIO_SECRET_KEY=minioadmin \
   -e MINIO_BUCKET=fm-nt-jobs \
-  -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x \
+  -e DEEPINFRA_API_KEY=x \
   -e FM_TERMINAL_EVIDENCE_DIR=/evid \
   -v "$PWD/tests:/srv/tests:ro" -v "$PWD/pyproject.toml:/srv/pyproject.toml:ro" \
   -v "$EVID":/evid \

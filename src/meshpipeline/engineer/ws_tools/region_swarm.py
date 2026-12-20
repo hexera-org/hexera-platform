@@ -15,15 +15,13 @@ from typing import Any
 from meshpipeline.application import study_lead as LEAD
 from meshpipeline.application import study_pick as PICK
 from meshpipeline.engineer import region_swarm as RS
+from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import ws_registry as REG
 from meshpipeline.engineer.ws_tools.study_lead import _LIMIT, _STUDY, _run, _tool
 
-_WHERE = {"type": "object", "description": "the area, as rework_region takes it: faces, a box (mm) or a point with "
-                                           "radius_mm",
-          "properties": {"faces": {"type": "array", "items": {"type": "string"}},
-                         "box": {"type": "array", "items": {"type": "number"}},
-                         "point": {"type": "array", "items": {"type": "number"}}, "radius_mm": {"type": "number"}}}
-_TOOLS = ["remesh_size", "improve_quality", "move_nodes", "smooth_sizes", "n_through_wall", "edge_band", "layers"]
+_WHERE = {**TL.REWORK_WHERE, "description": "the area, as rework_region takes it: faces, a box (mm) or a point with "
+                                              "radius_mm"}
+_TOOLS = list(TL.REWORK_TOOLS)
 
 
 def _base(session_id: str, n: Any) -> dict[str, Any]:
@@ -68,13 +66,17 @@ def _said(pairs: list[dict[str, Any]], reworks: list[dict[str, Any]]) -> list[di
     {"base": {"type": "integer"}, "name": {"type": "string"},
      "regions": {"type": "array", "items": {"type": "object", "properties": {
          "name": {"type": "string"}, "where": _WHERE, "note": {"type": "string"},
-         "tool": {"type": "string", "enum": _TOOLS}, "args": {"type": "object"}}, "required": ["name", "where"]}},
+         "tool": {"type": "string", "enum": _TOOLS}, "args": TL.REWORK_ARGS}, "required": ["name", "where"]}},
      "aim": {"type": "object", "properties": {"field": {"type": "string"},
                                               "better": {"type": "string", "enum": ["high", "low"]}}},
      "limits": {"type": "array", "items": _LIMIT}, "budget": {"type": "integer"},
      "card_numbers": {"type": "array", "items": {"type": "string"}},
      "element_mm": {"type": "number", "description": "the element size round the areas, when you measured it"}},
-    ["base", "regions", "card_numbers"]))
+    ["base", "regions", "card_numbers"],
+    {"base": 7, "name": "Fix the two bad corners", "card_numbers": ["worst_shape", "cells"], "regions": [
+        {"name": "fillet F7", "where": {"faces": ["F7"]}, "note": "slivers along E7", "tool": "improve_quality"},
+        {"name": "hole F12", "where": {"point": [40, 12, 5], "radius_mm": 4}, "tool": "remesh_size",
+         "args": {"size_mm": 0.6}}]}))
 def plan_region_swarm(session, args: dict[str, Any]) -> dict[str, Any]:
     def go() -> dict[str, Any]:
         sid = str(session.session_id)
@@ -152,9 +154,13 @@ def trials_started(study: dict[str, Any]) -> None:
     {"study": _STUDY, "base": {"type": "integer"},
      "reworks": {"type": "array", "items": {"type": "object", "properties": {
          "region": {"type": "string"}, "build": {"type": "integer"}, "tool": {"type": "string", "enum": _TOOLS},
-         "where": _WHERE, "args": {"type": "object"}}, "required": ["tool", "where"]}},
+         "where": _WHERE, "args": TL.REWORK_ARGS}, "required": ["tool", "where"]}},
      "in_order": {"type": "boolean"}, "element_mm": {"type": "number"}, "why": {"type": "string"}},
-    ["base", "reworks"]))
+    ["base", "reworks"],
+    {"base": 7, "reworks": [{"region": "fillet F7", "build": 9, "tool": "improve_quality", "where": {"faces": ["F7"]}},
+                            {"region": "hole F12", "build": 10, "tool": "remesh_size",
+                             "where": {"point": [40, 12, 5], "radius_mm": 4}, "args": {"size_mm": 0.6}}],
+     "why": "the two kept fixes in one build"}))
 def join_reworks(session, args: dict[str, Any]) -> dict[str, Any]:
     def go() -> dict[str, Any]:
         sid = str(session.session_id)

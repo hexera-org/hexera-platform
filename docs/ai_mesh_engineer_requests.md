@@ -2,10 +2,9 @@
 
 Branch `feat/ai-mesh-engineer`. Code in `src/meshpipeline/engineer/`. Tests in `tests/unit/engineer/`.
 
-**State of this work: written and tested offline. It has not run on dev.** The engineer and the checker run as a
-library session (`engineer/session.py`). The tests drive them with recorded model replies on small synthetic
-parts and real gmsh builds. The session is **not wired into the live job flow yet**: the intake chat, the
-LangGraph job and the mesh executor still run the old five-step pipeline. Wiring it in is the next step.
+**State of this work (updated 19 Dec):** the engineer (`engineer/session.py`) is wired into the live job for FEA
+solids and for every CFD part (see "Out of reach today" below). The tests drive it with recorded model replies on
+small synthetic parts and real gmsh builds. The "Today" column below is the pipeline as it was when this was written.
 
 How to read the table:
 
@@ -45,12 +44,16 @@ How to read the table:
 
 ## CFD (hex core default, gmsh only, others)
 
+**20 Dec clean-out:** the gmsh-only CFD route (`engineer/routes/gmsh_cfd`'s build) had no caller and was deleted, with
+the recorded tests that built on it (`test_seven_layers_on_the_whole_wing_wall...`, `test_finer_cells_in_the_wake...`,
+`test_drop_the_extra_layers`). Every "gmsh only" below describes that route as it was; the proofs on hex core stand.
+
 | # | Request | Today | After | Proof |
 |---|---|---|---|---|
 | 24 | "7 layers on the wall of this wing" | Works on hex core. | `set_layers all` with the count quoted. First layer and growth come from a written-out derivation. | Recorded test `test_seven_layers_on_the_whole_wing_wall...` (gmsh only: 7 layers, 100% of the wall). Hex core run for the engineer in WSL: 7 layers, 97.7% coverage, checkMesh "Mesh OK". |
-| 25 | "tets and prisms only, it goes into a tet solver" (no engine name) | The engine is not switched (no name typed). | `set_engine gmsh_cfd` by meaning. Plan line "Engine: gmsh only, as you asked". | Recorded test (row 24). |
+| 25 | "tets and prisms only, it goes into a tet solver" (no engine name) | The engine is not switched (no name typed). | No gmsh-only CFD route (deleted 20 Dec, clean-out): the engineer uses the closest connected engine and says so. | Catalog test `check_choice`. |
 | 26 | "I want mostly hexahedra in the air" (no engine name) | Stays on the default. | Hex core by meaning (it is also the default). | Catalog test. Not a session test. |
-| 27 | "switch to gmsh only" | Works only with the literal name. | `set_engine gmsh_cfd, as_asked`. | Catalog test for the plan line. |
+| 27 | "switch to gmsh only" | Works only with the literal name. | No gmsh-only CFD route (deleted 20 Dec): refused in the chat as not a CFD mesher, said; typed at intake it is gmsh's own plan, said as not Opus's (`cfd_engineer.GMSH_TYPED_LINE`). | `test_older_routes_cfd_typed_engine.py`. |
 | 28 | "use snappy" | Works (literal name). | The engineer reads it. snappy is **not connected to the engineer yet**, so it says so and uses the closest connected engine. | Catalog test `check_choice`: "not connected". |
 | 29 | "yes" after "I'd use gmsh only here. OK?" | Works. | A plain yes binds to the engine that was proposed. Another engine is refused. | Recorded test `test_a_plain_yes_binds...` (runs where the platform's yes reader is installed). |
 | 30 | "refine the wake behind the wing, 8 mm cells" | Hex core wake size works when worded with "wake". | A size on a box behind the body. gmsh only: a Box field in the air. Hex core: its own wake box. | Recorded test `test_finer_cells_in_the_wake...`: 10.8 mm in the wake vs 22 mm beside it. Hex core mapping tested in `test_the_hex_core_takes...`. |
@@ -75,10 +78,12 @@ How to read the table:
     ends with the reason in plain words and what would fix it.
   - Only a shell read in the user's words goes on, to the shell route, words unchanged.
 
+  - CFD is wired too (19 Dec): every CFD part, flow round a body or through a part, from CAD or a triangle file,
+    goes to the engineer (engines/cfd_engineer.py) and starts on hex core. Only an engine the user typed moves it.
+  - On the engineer's runs its own review is the only one (agents/reviewer/visual.py skips the old reviewer).
+
   Not wired yet:
-  - CFD (hex core, gmsh only).
   - The camera view: the console does not send one.
-  - The old reviewer still runs after the engineer's checker.
   - The engineer's builds run on the worker, not on the mesh machines. That is fine for small and mid-size parts.
     Large parts need its builds sent to the mesh executor first.
 - **Only three engines are connected to the engineer:** gmsh (FEA), hex core, and gmsh only (CFD). snappy,

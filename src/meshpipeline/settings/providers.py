@@ -8,7 +8,7 @@ from meshpipeline.settings.env import (
     optional_env,
 )
 
-# LLM inference (OpenAI serves every shipped route; DeepSeek and DeepInfra stay supported)
+# LLM inference (OpenAI serves every shipped route; Anthropic and DeepInfra stay supported)
 # The API keys are OPTIONAL at import - like every other provider credential in this module
 # (Tavily, MinIO, GCP). A provider's key is REQUIRED only when that provider is part of the
 # ENABLED profile - i.e. a configured route actually references it. That derivation lives in the
@@ -17,14 +17,6 @@ from meshpipeline.settings.env import (
 # is what lets a single-provider profile skip the other provider's key, and local/test import none.
 # Keys are STRIPPED: a secret saved with a trailing newline is sent as `Bearer sk-...\n`, which the
 # HTTP client refuses before dialling and the OpenAI SDK reports as "Connection error", not a bad key.
-DEEPSEEK_API_KEY: str  = optional_env("DEEPSEEK_API_KEY", "").strip()
-DEEPSEEK_BASE_URL: str = optional_env("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
-# INTAKE's model, under a name from when intake could only be DeepSeek. It is read for capture
-# provenance (application/pipeline_run.py) and must therefore agree with INTAKE_MODEL, which is
-# why an OpenAI identifier sits behind a DeepSeek name. Renaming it is a breaking config change
-# with a retirement path (inventory.REMOVED), not a line in a routing cutover; see the routing
-# design's open questions.
-DEEPSEEK_MODEL: str    = optional_env("DEEPSEEK_MODEL",    "gpt-5.6-luna")
 DEEPINFRA_API_KEY: str  = optional_env("DEEPINFRA_API_KEY", "").strip()
 DEEPINFRA_BASE_URL: str = optional_env("DEEPINFRA_BASE_URL", "https://api.deepinfra.com/v1/openai")
 OPENAI_API_KEY: str  = optional_env("OPENAI_API_KEY", "").strip()
@@ -245,7 +237,6 @@ LANGFUSE_HOST: str       = optional_env("LANGFUSE_HOST", "")
 # names, so the credential surface is described in one place; the routing layer reads it.
 LLM_PROVIDER_KEY_ENV: dict[str, str] = {
     "deepinfra": "DEEPINFRA_API_KEY",
-    "deepseek": "DEEPSEEK_API_KEY",
     "openai": "OPENAI_API_KEY",
     "anthropic": "ANTHROPIC_API_KEY",
 }

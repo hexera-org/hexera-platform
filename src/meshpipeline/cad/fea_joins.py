@@ -254,15 +254,9 @@ def _area_of(t: np.ndarray) -> float:
     return float(0.5 * np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum())
 
 
-def _cells(tris: np.ndarray, size: float) -> list[np.ndarray]:
-    """The triangles grouped by the cube of side `size` their centre lies in (each group's first is its
-    sample), in a fixed order."""
-    order, starts, ends = _cell_index(tris, size)
-    return [order[s:e] for s, e in zip(starts.tolist(), ends.tolist(), strict=True)]
-
-
 def _cell_index(tris: np.ndarray, size: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """_cells as one array: (the triangles cell by cell, each cell's start in it, its end)."""
+    """The triangles grouped by the cube of side `size` their centre lies in, in a fixed order, as one array: (the
+    triangles cell by cell, each cell's start in it, its end)."""
     key = np.floor(tris.mean(axis=1) / max(size, 1e-300)).astype(np.int64)
     # TIME-12: the cells in the order of their cubes (x, then y, then z), each cell's triangles in their own order -
     # one stable sort on the three keys (np.unique over rows took half the joins measure on a 7-part hinge)

@@ -20,14 +20,12 @@ import meshpipeline.settings.providers as provcfg
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.contracts.pipeline_state import PipelineState
 from meshpipeline.errors import SystemFailure as _SystemFailure
-from meshpipeline.persistence.repositories.artifact_repository import ArtifactRepository
 from meshpipeline.persistence.repositories.job_repository import JobRepository
 from meshpipeline.settings import plans
 
 logger = logging.getLogger(__name__)
 
 job_repo      = JobRepository()
-artifact_repo = ArtifactRepository()
 
 #: storage key -> (signed url, monotonic time until which it may be handed out again)
 _signed_url_cache: OrderedDict[str, tuple[str, float]] = OrderedDict()

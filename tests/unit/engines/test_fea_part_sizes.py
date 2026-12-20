@@ -7,7 +7,6 @@ import math
 import pytest
 
 from meshpipeline.engines import fea_driver as FD
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import fea_size_field as SF
 
@@ -68,30 +67,6 @@ def test_past_the_accuracy_minimums_only_validity_stops_a_zone():
     assert P.base_size(1.0, 2.0, 1.0) == pytest.approx(0.2)
 
 
-def test_a_plan_of_the_users_choice_is_never_tightened_by_the_ladder():
-    facts = {"valid": True, "over": False, "short": ["W9.3"], "out_of_memory": False, "min_sicn": 0.3, "cells": 1,
-             "limit": 0}
-    assert L.lever_options({**facts, "built": True, "pass": 1, "rc": 0, "bad_surfaces": [], "bad_faces": []}, [],
-                           {"user_sizes": SIZES}) == []
-    assert L.by_choice({"target": {"scale": 2.0}}) and not L.by_choice({"target": {"scale": 1.0, "kept_rules": True}})
-
-
-@pytest.mark.parametrize(("t", "cells", "est", "want"), [
-    ({"asked": 500_000, "mode": "about"}, 700_000, 500_000, 1.4 ** FD.REAIM_DAMP),           # 40% over: re-aimed
-    ({"asked": 500_000, "mode": "about"}, 530_000, 500_000, None),          # within 10%: delivered
-    ({"asked": 500_000, "mode": "about", "lowest": True}, 900_000, 700_000, None),   # the lowest valid: nothing lower
-    ({"asked": 500_000, "mode": "about", "kept_rules": True}, 900_000, 700_000, None),
-    # NOTE-new6: a cap is met only at or under it - 4% over "at most 500k" is missed, so it is re-aimed
-    ({"asked": 500_000, "mode": "at_most"}, 520_000, 480_000, (520_000 / 480_000) ** FD.REAIM_DAMP),
-    ({"asked": 500_000, "mode": "at_most"}, 495_000, 480_000, None),
-    ({"asked": 500_000, "mode": "range", "low": 400_000, "high": 600_000}, 650_000, 500_000, 1.3 ** FD.REAIM_DAMP),
-])
-def test_a_built_count_off_the_ask_is_re_aimed_once(t, cells, est, want):
-    k = FD.reaim_factor({"target": t, "estimate": {"elements": est}}, {"valid": True, "cells": cells})
-    assert (k is None) if want is None else k == pytest.approx(want)
-    assert FD.reaim_factor({"target": t, "estimate": {"elements": est}}, {"valid": False, "cells": cells}) is None
-
-
 def test_the_count_line_says_asked_planned_and_built_honestly():
     t = {"asked": 500_000, "mode": "about"}
     assert P.count_line(t, 510_000, 520_000) == "you asked for about 500k elements; planned about 510k, built 520,000."
@@ -138,25 +113,6 @@ def test_a_real_part_sized_by_the_user(tmp_path):
     assert any("Your sizes per part come first" in w for w in both["words"])
 
 
-@pytest.mark.parametrize("asked", [10, 5_000_000_000])
-def test_absurd_counts_plan_the_closest_valid_mesh_and_say_so(tmp_path, asked):
-    pytest.importorskip("OCP.BRepPrimAPI")
-    pytest.importorskip("gmsh")
-    from tests import fea_fixtures as fx
-    from tests.unit.engines.test_fea_driver import _stage
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "plate")
-    record, surface, diag = FD.measure_staged(ws)
-    plan = FD.choose_plan(record, surface, diag, target={"elements": asked, "mode": "about", "source": "ai"})
-    assert plan["fits"]
-    t = plan["target"]
-    if asked < 1000:
-        assert t["lowest"] and any("The lowest this part can go is about" in w for w in plan["words"])
-        assert "not reached" in P.target_remark(plan)
-    else:
-        assert t["machine"] and plan["estimate"]["elements"] <= P.LIMIT_AIM * plan["limit"]["elements"]
-
-
 def test_the_count_search_runs_to_the_validity_limits_not_the_base():
     """A wall has no validity limit: past the accuracy minimums it grows until a third of the part, even when the
     base reached its own cap first (the 9-part assembly stopped at 543k this way while its sizes built 172k)."""
@@ -166,12 +122,3 @@ def test_the_count_search_runs_to_the_validity_limits_not_the_base():
     assert FD.beyond_full([dict(HOLE)], base_m=0.1, diag_m=0.533) == pytest.approx(
         max((0.533 / 3) / 0.1, P.QUARTER * HOLE["radius_m"] / P.VALID_PER_QUARTER / HOLE["size_m"]), rel=1e-5)
 
-
-def test_after_a_rebuild_the_build_closer_to_the_ask_is_delivered():
-    passes = [{"pass": 1, "valid": True, "cells": 721_000, "off_count": True, "short": [], "over": False, "min_sicn": 0.2},
-              {"pass": 2, "valid": True, "cells": 1_500_000, "short": [], "over": False, "min_sicn": 0.3}]
-    FD.closer_of_reaimed(passes, 1_000_000)
-    assert L.best_pass(passes)[0] == 1
-    passes[1]["cells"] = 1_040_000
-    FD.closer_of_reaimed(passes, 1_000_000)
-    assert L.best_pass(passes)[0] == 2

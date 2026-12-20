@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from pathlib import Path
 
 import numpy as np
@@ -31,9 +30,6 @@ def check_solvability(workspace: Path, metrics_out: dict | None = None) -> tuple
         return _check_polymesh_solvability(workspace, metrics_out)
     return False, ("[UNSOLVABLE] constant/polyMesh/owner is missing - the builder "
                    "did not produce a valid snappyHexMesh volume mesh")
-
-
-_FOAM_LIST_RE = re.compile(r"(?:^|\n)\s*(\d+)\s*\n\s*\(", re.MULTILINE)
 
 
 def _read_foam_labels(path: Path):

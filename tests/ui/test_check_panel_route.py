@@ -38,7 +38,9 @@ FEA = {"question": "Is this your part and are the units right?", "bodies": 1, "c
 
 
 def _check(route: str) -> dict:
-    out = {"status": "ready", "named": True, "skin": True, "pictures": [], "route": route, "proposal": PROPOSAL}
+    # (`opus` false: the kept routes' part - a shell on the FEA stage, a 2D flow part on the flow stage)
+    out = {"status": "ready", "named": True, "skin": True, "pictures": [], "route": route, "proposal": PROPOSAL,
+           "opus": False}
     if route == "fea":
         out["fea"] = FEA
     return out
@@ -116,13 +118,13 @@ def test_the_part_is_drawn_before_anything_is_said_with_the_chat_open_and_clicks
     live.wait_for(f"document.querySelector('#gstage-{sid}.part-view canvas')", timeout=90, what="the part to be drawn")
     out = live.evaluate(f"""(async () => {{
       const root = document.getElementById('gstage-{sid}');
-      const C = await import('/static/js/shell/composer.js');
       const F = await import('/static/js/viewer/face_pick.js');
-      return {{held: C.holdState().held, pickReady: F.ready(), panelShown: !!root.querySelector('.v-bar:not([hidden])'),
+      return {{pickReady: F.ready(), panelShown: !!root.querySelector('.v-bar:not([hidden])'),
                proceed: !!root.querySelector('.gc-proceed, .fea-proceed'), text: root.innerText}};
     }})()""")
-    assert out["held"] is False and out["pickReady"] is True, out
-    assert out["panelShown"] is False and out["proceed"] is False, out
+    assert out["pickReady"] is True, out
+    # (chat flow, 20 Dec: the glass part panel with its reading status shows from the upload on - never a form)
+    assert out["panelShown"] is True and out["proceed"] is False, out
     live.wait_for(f"document.querySelector('#gstage-{sid}.fea-stage')", timeout=90, what="the FEA stage once said")
     assert not live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
     assert_clean(live, "the part drawn first, then the FEA stage")
@@ -139,15 +141,14 @@ def test_the_route_screen_asks_nothing_it_goes_on_with_repair_and_mesh_and_the_c
     live.wait_for(f"document.querySelector('#gstage-{sid}.fea-stage.iv-plain')", timeout=30, what="the screen settled")
     out = live.evaluate(f"""(async () => {{
       const root = document.getElementById('gstage-{sid}');
-      const C = await import('/static/js/shell/composer.js');
       const seen = (el) => !!el && el.offsetParent !== null;
-      return {{held: C.holdState().held, input: document.getElementById('chat-input').disabled,
+      return {{input: document.getElementById('chat-input').disabled,
                hint: document.getElementById('chat-input').placeholder,
                repairShown: seen(root.querySelector('.rc-choice')), proceedShown: seen(root.querySelector('.gc-proceed')),
                tabShown: seen(root.querySelector('.fea-panel')), tab: (root.querySelector('.fea-panel') || {{}}).innerText || '',
                goal: window.__confirmed.repair_goal || '', chat: document.getElementById('cc').innerText}};
     }})()""")
-    assert out["held"] is False and out["input"] is False and out["hint"] != "Finish on the panel →", out
+    assert out["input"] is False and out["hint"] != "Finish on the panel →", out
     assert out["repairShown"] is False and out["proceedShown"] is False, out
     # INFO_TAB (Areen, 10 Dec): what was found on the part still shows beside it, as information - no question in it
     assert out["tabShown"] is True and "Clean" in out["tab"], out
@@ -203,49 +204,3 @@ def test_the_flow_panel_is_clean_keeps_its_setup_and_has_no_proceed(live):
                  "(skip review)", " m length", "Proceed"):
         assert gone not in out["text"], (gone, out["text"])
     assert_clean(live, "the cleaned check panel")
-
-
-def _lost_turn(live, sid: str, lost: int) -> dict:
-    live.evaluate(f"window.__lostTurns = {lost}; window.__continues = []")
-    live.evaluate("""(async () => { (await import('/static/js/shell/composer.js')).setPickupWaits([150, 150, 150]); })()""")
-    _watch(live, sid, ["", "", "external"])
-    live.wait_for("window.__confirmed !== null", timeout=90, what="the flow screen to go on by itself")
-    during = live.evaluate("""(() => ({mark: !!document.querySelector('#cc .im-pending .tk-mark')}))()""")
-    live.wait_for("!document.querySelector('#cc .im-pending') && /plan/.test(document.getElementById('cc').innerText)",
-                  timeout=30, what="the chat to say the way on")
-    out = live.evaluate("""(() => ({chat: document.getElementById('cc').innerText, sent: window.__continues,
-                                    markDuringConfirm: window.__markDuring,
-                                    input: document.getElementById('chat-input').disabled}))()""")
-    out["during"] = during
-    return out
-
-
-def test_a_confirm_whose_next_turn_was_lost_asks_for_it_again_and_the_plan_comes(live):
-    # dev, 12 Dec (a 32 m yacht, "external CFD"): the screen went on by itself, the confirmation landed in 1.6 s, and
-    # nothing came after it - no plan, no question, no Proceed - until the user typed again. The turn is asked again.
-    from meshpipeline.application.geometry_hold import CONTINUE_TEXT
-    out = _lost_turn(live, "lost-turn-comes", lost=1)
-    assert out["markDuringConfirm"] is True, out                      # the working mark stood while it confirmed
-    assert out["sent"] == [CONTINUE_TEXT, CONTINUE_TEXT], out          # one try failed, the second brought the plan
-    assert "Here is the plan, at last." in out["chat"] and "did not come back" not in out["chat"], out
-    assert out["input"] is False, out
-    assert_clean(live, "a lost turn after the confirm, asked again")
-
-
-def test_a_confirm_whose_next_turn_never_comes_says_so_with_the_way_on(live):
-    out = _lost_turn(live, "lost-turn-never", lost=9)
-    assert len(out["sent"]) == 3, out                                  # three tries, then it stops asking
-    assert "Your part is confirmed, but the plan did not come back. Type go to carry on." in out["chat"], out
-    assert out["input"] is False, out                                  # the chat is open: "go" is the way on
-    assert_clean(live, "a lost turn after the confirm, never answered")
-
-
-def test_a_confirm_request_that_dies_after_the_confirmation_landed_still_brings_the_plan(live):
-    # the same yacht, reproduced: the confirmation was kept at once, the request carrying the next turn stayed open
-    # 300 s and came back 503 - "Could not confirm" on a panel that had already gone, so the user saw nothing
-    live.evaluate("window.__confirmDies = true")
-    out = _lost_turn(live, "confirm-request-dies", lost=0)
-    assert "✓ Confirmed: the part, kept" in out["chat"], out            # what the server holds is said
-    assert "Here is the plan, at last." in out["chat"] and "Could not confirm" not in out["chat"], out
-    assert len(out["sent"]) == 1 and out["input"] is False, out
-    assert_clean(live, "a confirm request that died after the confirmation landed")

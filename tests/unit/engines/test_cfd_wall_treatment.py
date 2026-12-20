@@ -231,44 +231,6 @@ def test_cfmesh_counts_its_layers_so_the_split_stack_starts_at_the_height():
     assert CR.cfmesh_layer_fit(plain, {"n_layers": 8}, 0.01) == {"n_layers": 8}
 
 
-# ------------------------------------------------------------------ VMTK ---------------------------------------------
-def test_vmtk_sizes_its_stack_from_the_same_number():
-    ask = _ask(OK_INTERNAL, "vmtk")
-    out = CR.vmtk_spec(ask, {"boundary_layers": 5, "boundary_layer_thickness_factor": 0.10,
-                             "edge_length_factor": 0.15}, radius_m=0.1)
-    h = CR.y_plus_height(50.0, ask.req["physics"])[0]
-    n, t = out["boundary_layers"], out["boundary_layer_thickness_factor"]
-    assert t <= CR.VMTK_STACK_MAX and 1 <= n <= 5
-    built = t * 0.1 * (1.25 - 1) / (1.25 ** n - 1)
-    assert built == pytest.approx(h, rel=2e-3)
-    row = _y_row(ask)
-    assert row["status"] == "applied" and row["treatment"] == "functions"
-    # without the vessel's radius it says it has no such setting, as before
-    ask = _ask(OK_INTERNAL, "vmtk")
-    CR.vmtk_spec(ask, {"boundary_layers": 5})
-    assert _y_row(ask)["status"] == "not_applied"
-
-
-def test_vmtk_on_a_resolved_wall_keeps_its_stack_and_says_the_y_plus():
-    ask = _ask(RESOLVED_INTERNAL, "vmtk")
-    out = CR.vmtk_spec(ask, {"boundary_layers": 5, "boundary_layer_thickness_factor": 0.10,
-                             "edge_length_factor": 0.15}, radius_m=0.1)
-    assert out["boundary_layer_thickness_factor"] == 0.10
-    row = _y_row(ask)
-    assert row["status"] == "nearest" and row["y_plus_expected"] > 1
-
-
-# ------------------------------------------------------------------ the engine choice -----------------------------
-def test_wall_functions_keep_vmtk_a_resolved_wall_moves_it():
-    ladder = ["vmtk", "snappy", "cfmesh"]
-    ok = CR.with_conditions(MR.section("none"), {"request_txt": OK_INTERNAL, "intake_patches": PATCHES,
-                                                 "purpose": "internal_cfd"})
-    assert CR.engine_that_can(ok, "vmtk", ladder) == ("vmtk", "")
-    res = CR.with_conditions(MR.section("none"), {"request_txt": RESOLVED_INTERNAL, "intake_patches": PATCHES,
-                                                  "purpose": "internal_cfd"})
-    assert CR.engine_that_can(res, "vmtk", ladder, conditions_y_plus=True)[0] == "snappy"
-
-
 def test_external_flow_uses_the_body_length_and_the_flat_plate():
     ask = _ask(OK_EXTERNAL, "snappy", patches=[], purpose="external_cfd")
     assert ask.req["physics"]["flow"] == "external" and "hydraulic_diameter_m" not in ask.req["physics"]

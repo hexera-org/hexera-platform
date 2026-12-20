@@ -305,7 +305,7 @@ def test_a_grounded_upright_part_still_stands_on_the_ground():
 
 
 def test_the_confirm_model_and_the_registry_carry_up():
-    assert "up_axis" in gf.FIELD_KEYS
+    assert "up_axis" in {f.key for f in gf.FIELDS}
     spec = next(s for s in gf.form_spec() if s["key"] == "up_axis")
     assert [o[0] for o in spec["options"]] == list(gf.UP_AXES) and spec["applies"] == "both"
     assert ConfirmIn(input_kind="solid-body", flow="external", up_axis="-y").up_axis == "-y"

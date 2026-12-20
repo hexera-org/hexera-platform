@@ -51,12 +51,6 @@ LIMITS: tuple[tuple[str, str, str, float, str], ...] = (
      "Hexera's internal gate: the dihedral range 5 to 170 degrees"),
 )
 
-#: THE OLD SICN NOTE FLOOR FOR CURVED (QUADRATIC) TETRAHEDRA (22 Oct): still read by the gmsh FEA route's
-#: minSICN counts (engines/gmsh/fea_adapter.py, engines/fea_engineer.py, engines/fea_local_rework.py) until they
-#: count the corner scaled Jacobian against contracts/quality_limits.FEA_SCALED_JACOBIAN_LIMIT (#1130). The
-#: scaled Jacobian row no longer reads it: it is the corner shape for both orders now.
-QUADRATIC_SCALED_JACOBIAN = 0.01
-
 
 def limits_for(order: int) -> tuple[tuple[str, str, str, float, str], ...]:
     """LIMITS for elements of this order: one set for 4-node and 10-node tetrahedra (#1130: the scaled
@@ -312,4 +306,4 @@ def _measure_mixed(mesh, set_aside=None) -> dict:
     return out
 
 
-__all__ = ["LIMITS", "QUADRATIC_SCALED_JACOBIAN", "element_measures", "limits_for", "measure"]
+__all__ = ["LIMITS", "element_measures", "limits_for", "measure"]

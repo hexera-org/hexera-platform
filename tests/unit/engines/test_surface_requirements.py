@@ -13,6 +13,7 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI")
 gmsh = pytest.importorskip("gmsh")
 
+from tests import shell_readback as SRB  # noqa: E402
 from tests import surface_fixtures as sx  # noqa: E402
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer  # noqa: E402
 
@@ -171,8 +172,8 @@ def test_a_global_size_the_criteria_list_and_a_thickness_all_reach_a_surface_fil
     assert len(limits) == 7 and all(r["applied"] is True and r["met"] in (True, False) for r in limits)
     # the thickness is in every solver file, and its row says so
     assert rows["thickness"]["met"] is True and rows["thickness"]["delivered"] == "every shell property carries 1.2 mm"
-    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", sw.read_inp), ("shell_abaqus.inp", sw.read_inp),
-                         ("shell.cdb", sw.read_cdb)):
+    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", SRB.read_inp), ("shell_abaqus.inp", SRB.read_inp),
+                         ("shell.cdb", SRB.read_cdb)):
         assert list(reader(ws / name).walls.values()) == [pytest.approx(0.0012)], name
     assert rec["walls_mm"] == [1.2] and rec["surface"]["thickness_by"] == srq.BY_WORDS
     assert rec["surface"]["notes"].startswith("The sizes are the 4 mm your notes ask for")
@@ -432,7 +433,7 @@ def test_a_surface_file_with_no_notes_asks_no_model_and_writes_nothing_new(tmp_p
 
 def test_a_file_that_is_not_a_surface_carries_the_same_reading_on(tmp_path, monkeypatch):
     """A closed skin with a gap is not a surface part: the driver goes on as before, and the notes it read for the
-    surface run are the ones the rest of the run uses - the model is not asked twice."""
+    surface run are the ones kept for the rest of the run (Opus, past the surface runs) - the model is not asked twice."""
     ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
     asked_model: list = []
     sec = MR.section("used", requirements=asked(), source="model")
@@ -449,7 +450,8 @@ def test_a_file_that_is_not_a_surface_carries_the_same_reading_on(tmp_path, monk
 
     monkeypatch.setattr(MR, "decide", decide)
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    monkeypatch.setattr(FD, "shell_pass", stop)                         # the step right after the solid path's read
+    from meshpipeline.engines import fea_engineer as FE
+    monkeypatch.setattr(FE, "drive", stop)                    # past the surface runs, a solid is Opus's (R1, 20 Dec)
     monkeypatch.setattr(FD, "open_single_skins", lambda _ws: None)
     record = {"faces": {"Face_1": {"thickness_min_mm": 1.0}}, "bodies": 1, "notes": []}
     monkeypatch.setattr(FD, "measure_staged", lambda _ws, **_k: (record, None, 0.1))

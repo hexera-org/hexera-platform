@@ -1,6 +1,6 @@
 # Responsibility: Measure, on a finished solid mesh, whether the FEA plan's rules were met: elements through every planned wall, elements per quarter-turn round every hot spot, and elements through each root and the section it runs into - each against the rule's own number.
 # Boundaries: engine-neutral. It reads the internal mesh (engines/gmsh/abaqus_deck.SolidMesh: nodes, tetrahedra, the triangles of each CAD face) and the plan; it judges nothing else and changes nothing.
-# Collaborates with: engines/gmsh/fea_adapter.py (runs it after meshing, into quality.json), engines/fea_driver.py and engines/fea_ladder.py (a zone that fell short is the ladder's LAD-fea-3), engines/gmsh/gates.py (the through-wall floor).
+# Collaborates with: engines/gmsh/fea_adapter.py (runs it after meshing, into quality.json), engines/fea_driver.py (a zone that fell short is said; the retry ladder that re-ran it is gone), engines/gmsh/gates.py (the through-wall floor).
 """THE PLAN'S RULES, MEASURED ON THE MESH.
 
 The element size at a face is read as the median length of the edges of the triangles meshed on

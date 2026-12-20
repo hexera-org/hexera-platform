@@ -57,7 +57,7 @@ PAST = {"look_parts": "Looked at the part", "look_faces_edges": "Looked at the f
         "look_mesh_sizes": "Measured the element sizes", "look_bad_elements": "Looked at the worst elements",
         "state_plan": "Wrote the plan", "decide": "Checked the mesh against your request"}
 #: status lines that are not one tool's (engineer/session.doing_words), said done
-SAID_DONE = {"Setting up the mesh…": "Set up the mesh", "Reading your message…": "Read your message"}
+SAID_DONE = {"Setting up the mesh…": "Set up the mesh"}
 
 
 # --------------------------------------------------------------------------------------------------------- store
@@ -248,9 +248,9 @@ def keep_card(session_id: str, card: Any) -> None:
         t.cards.append(got)
         save_turn(t)           # (kept at once: a turn that dies still has its cards)
         return
-    from meshpipeline.application.engineer_chat import owed
+    from meshpipeline.application.engineer_chat import GOING, owed
     o = owed(str(session_id)) or {}
-    anchor = {"key": str(o.get("key") or ""), "running": str(o.get("status") or "") == "thinking"}
+    anchor = {"key": str(o.get("key") or ""), "running": str(o.get("status") or "") in GOING}
     with _lock:
         loose = _read(session_id, "loose.json")
         loose = loose if isinstance(loose, list) else []
@@ -397,12 +397,18 @@ def unasked_done(session_id: str) -> list[dict[str, Any]]:
 
 # -------------------------------------------------------------------------------------------------------- stop
 def request_stop(session_id: str) -> bool:
-    """Stop the talk turn running now (POST /chat/engineer/{sid}/stop) - the user's own, and any nobody typed: Opus
-    is stopped before its next call. True when a turn was running to stop."""
-    from meshpipeline.application.engineer_chat import owed
-    o = owed(str(session_id)) or {}
-    keys = [str(o["key"])] if str(o.get("status") or "") == "thinking" and o.get("key") else []
-    keys += [r["key"] for r in _unasked_rows(session_id)[-10:] if not r.get("reply")]
+    """Stop the talk turn running now (POST /chat/engineer/{sid}/stop) - the user's own, or one nobody typed: Opus
+    is stopped before its next call, and the next queued message then runs (20 Dec). True when a turn was running to
+    stop."""
+    from meshpipeline.application.engineer_chat import RUNNING, owed, running_key
+    key = running_key(str(session_id))
+    keys = [key] if key else []
+    if not keys:
+        # (the worker's line not known: the newest message's turn when it is being answered, and any turn nobody typed
+        # that has not ended)
+        o = owed(str(session_id)) or {}
+        keys = [str(o["key"])] if str(o.get("status") or "") == RUNNING and o.get("key") else []
+        keys += [r["key"] for r in _unasked_rows(session_id)[-10:] if not r.get("reply")]
     if not keys:
         return False
     _write(session_id, "stop.json", {"keys": keys, "at": round(time.time(), 3)})

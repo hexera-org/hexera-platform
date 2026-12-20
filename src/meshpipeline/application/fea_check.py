@@ -7,17 +7,15 @@
 # It also serves what the measurement found (cad/fea_measure, FEA build step 3) - the thinnest wall
 # and the stress hot spots - for the stage to show, and re-reads that record in a confirmed unit.
 # Collaborates with: application/purpose_map.py (the route), api/v1/geometry.py (serves the view,
-# takes the connection answer), ui/js/render/fea_form.js (draws it), cad/fea_measure.py and
+# takes the connection answer), apps/console/public/static/js/render/fea_form.js (draws it), cad/fea_measure.py and
 # cad/fea_assembly.py (the record), application/geometry_check.py (measures and stores it),
 # application/pipeline_run.py (reads the stored answer into the run).
 from __future__ import annotations
 
 from meshpipeline.cad import fea_pairs as FP
 
-#: The question the stage asks (design 3.1, Areen's words).
-QUESTION = "Is this your part and are the units right?"
-#: An assembly's one question (design 14), and its answers: bonded is the default.
-CONNECTION_QUESTION = "How are the parts connected?"
+#: An assembly's connection answers (design 14): bonded is the default (the older route's rule; never served on a
+#: part Opus owns, assembly_view `opus`).
 CONNECTION_OPTIONS = (
     {"key": "bonded", "label": "Bonded", "words": "welded or glued: the parts move as one where they touch"},
     {"key": "contact", "label": "Contact", "words": "they can slide or separate where they touch"},
@@ -31,13 +29,15 @@ DEFAULT_GAP_JOINS = True
 STAGE_FLOW, STAGE_FEA, STAGE_THERMAL = "flow", "fea", "thermal"
 
 
-def stage_route(stored: dict | None, messages) -> str:
+def stage_route(stored: dict | None, messages, *, opus: str | None = None) -> str:
     """Which stage the check opens on: "thermal" for a whole thermal model (its file decides),
-    "fea" or "flow" once the user's words settle the purpose (application/purpose_map), and ""
-    while they do not - no answer yet, or the one purpose question still open. A stage opened
-    before the purpose is known would show an FEA part the flow form and its stickers. A part confirmed on its stage
-    keeps that stage, as the intake's route does (agents/intake/flow.route_of): a question that merely mentions the
-    other analysis changes nothing; only the part check opened again does (it takes the confirmation away)."""
+    "fea" or "flow" once the purpose is settled, and "" while it is not - no answer yet, or the one purpose question
+    still open. A stage opened before the purpose is known would show an FEA part the flow form and its stickers. A
+    part confirmed on its stage keeps that stage, as the intake's route does (agents/intake/flow.route_of): a question
+    that merely mentions the other analysis changes nothing; only the part check opened again does (it takes the
+    confirmation away). ON A PART OPUS OWNS the caller passes `opus` (opus_stage: the route ownership itself stands on,
+    with what Opus set winning), and no word pattern is read here; off Opus's part the user's words decide
+    (application/purpose_map)."""
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import _is_declaration, fea_declared
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
@@ -46,10 +46,29 @@ def stage_route(stored: dict | None, messages) -> str:
         return STAGE_THERMAL
     if any(isinstance(m, dict) and _is_declaration(m) for m in messages or ()):
         return STAGE_FEA if fea_declared(messages) else STAGE_FLOW
+    if opus is not None:
+        return opus if opus in (STAGE_FEA, STAGE_FLOW) else ""
     reading = pm.reading_for(messages)
     if not reading.settled:
         return ""
     return STAGE_FEA if reading.route == pm.ROUTE_FEA else STAGE_FLOW
+
+
+def opus_stage(session) -> str:
+    """THE STAGE OF A PART OPUS OWNS (clean-out, 20 Dec): the route the one ownership check stands on
+    (engineer_chat.early_route before the plan step - what Opus set with set_route / reopen_part_check wins there -,
+    the session's own route at it and after), so the stage, who answers and the card agree; never a second reading of
+    the words. "" while the purpose is still open (Opus asks). Never raises: unknown is "" (no stage yet)."""
+    try:
+        from meshpipeline.application import engineer_chat as EC
+        early = EC.early_route(session)
+        if early is not None:
+            return {EC.EARLY_FEA: STAGE_FEA, EC.EARLY_CFD: STAGE_FLOW}.get(early, "")
+        if EC.cfd_path(session):
+            return STAGE_FLOW
+        return STAGE_FEA if EC.solid_path(session) else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def body_count(facts: dict | None) -> int | None:
@@ -109,19 +128,21 @@ def clean_words(facts: dict | None) -> tuple[bool | None, str]:
     return False, summary or "The geometry is not clean."
 
 
-def declared_clean(facts: dict | None, messages=None) -> str:
+def declared_clean(facts: dict | None, messages=None, *, opus: bool = False) -> str:
     """The clean check's sentence for the confirmation's declaration. A FILE THAT IS A SURFACE (SURF-6) is not
     declared "not clean" for the open edges that make it a surface: what else the check found is said, else that it
-    is a surface."""
+    is a surface. `opus`: a part Opus owns - the file's shape alone, no word read (blocker)."""
     from meshpipeline.application import surface_check
 
+    if opus:
+        messages = None
     if surface_check.is_surface(facts, messages):
         return str((surface_check.clean_view(facts) or {}).get("clean_summary") or surface_check.DECLARED_CLEAN)
     # THE STAGE'S OWN LINE LEADS (fea_view clean_short): the Confirmed card and the stage say the same
     # thing about the same part - a part the stage flagged is never declared "clean", and one the check
     # never ran on is "Not checked", never "not clean"
     clean, said = clean_words(facts)
-    blocked = blocker(facts, messages)[0]
+    blocked = blocker(facts, messages, opus=opus)[0]
     short = clean_line(facts, clean, blocked, [] if blocked else warnings(facts))
     if short == "Not checked":
         return said if said.lower().startswith("not checked") else f"Not checked: {said}"
@@ -201,57 +222,11 @@ def not_solid_message(facts: dict | None) -> str:
     return NOT_SOLID.format(why=why)
 
 
-#: A BODY THAT CROSSES ITSELF is a CAD defect (Areen, 23 Oct): found, named and stopped at the stage,
-#: never healed here - the CAD repair stage owns healing.
-SELF_OVERLAP = "{who} overlaps itself – it needs CAD repair before it can be meshed."
-WAY_OUT_REPAIR = "Fix it in your CAD and upload it again."
-WAY_OUT_REPAIR_PART = "Fix it in your CAD and upload it again, or remove that part and upload the rest."
-
-
 def _part_label(pid: str, name: str) -> str:
     return f"Part {name} ({pid})" if name else pid
 
 
-#: A SURFACE THAT FOLDS BACK ON ITSELF (cad/fold_back.py; car_vs_pole, 24 Oct): two faces lying on each
-#: other along an edge - a knife edge of almost no angle or a crack of almost no width - which no mesher
-#: can fill. A CAD defect like a self-overlap: found, named and stopped at the stage, never healed here.
-FOLD_BACK = ("{who} has a paper-thin fold: {faces} lie on top of each other along an edge {length} long. "
-             "It needs CAD repair before it can be meshed.")
-
-
-def _length_words(mm: float) -> str:
-    return f"{mm / 1000.0:.2g} m" if mm >= 1000.0 else f"{mm:.3g} mm"
-
-
-def fold_back_message(facts: dict | None) -> tuple[str, str]:
-    """(the plain message, the way on) for a part whose surface folds back on itself - ("", "") when
-    none does. The longest fold is named, with its part (an assembly's) and its two faces."""
-    from meshpipeline.cad.fea_assembly import FACT_KEY as ASM_KEY
-    from meshpipeline.cad.fea_measure import FACT_KEY
-
-    measured = (facts or {}).get(FACT_KEY)
-    folds = [f for f in (measured or {}).get("fold_back") or [] if isinstance(f, dict)] \
-        if isinstance(measured, dict) else []
-    if not folds:
-        return "", ""
-    worst = max(folds, key=lambda f: float(f.get("length_mm") or 0.0))
-    faces = " and ".join(str(x) for x in worst.get("faces") or []) or "two faces"
-    length = _length_words(float(worst.get("length_mm") or 0.0))
-    n = body_count(facts)
-    if n is None or n <= 1:
-        return FOLD_BACK.format(who="This part", faces=faces, length=length), WAY_OUT_REPAIR
-    rec = measured.get(ASM_KEY) if isinstance(measured, dict) else None
-    names = {str(p.get("id")): str(p.get("name") or "") for p in (rec or {}).get("parts") or []
-             if isinstance(p, dict)}
-    pid = f"Part_{int(worst.get('body') or 0)}"
-    who = _part_label(pid, names.get(pid, "")) if worst.get("body") else "A part"
-    parts = sorted({int(f.get("body") or 0) for f in folds})
-    more = f" Folds are found in {len(parts)} parts." if len(parts) > 1 else ""
-    return FOLD_BACK.format(who=who, faces=faces, length=length) + more, WAY_OUT_REPAIR_PART
-
-
 #: MESH-1: what the stage says beside a possible defect (Areen, 24 Oct: mesh first).
-MESH_RULE = "MESH-1"
 TRY_ANYWAY = ("The mesh will be tried anyway: if it fails at that spot, the part needs CAD repair there; "
               "if it succeeds, the result notes the spot.")
 
@@ -303,20 +278,25 @@ def check_live(stored: dict | None) -> bool:
     return str((stored or {}).get("status") or "") in (STATUS_PENDING, STATUS_SCOUTED)
 
 
-def blocker(facts: dict | None, messages=None, *, live: bool = True) -> tuple[str, str, str]:
+def blocker(facts: dict | None, messages=None, *, live: bool = True, opus: bool = False) -> tuple[str, str, str]:
     """(what stops version 1, its kind - "surface" | "gap" | "surface_reading" | "surface_unread" | "", the way on)
     for the stage and the confirmation alike. Several bodies are no stop: an assembly is meshed (design 14); a body
     that crosses itself is (it needs CAD repair; detected only, never healed). A CAD FILE THAT IS A SURFACE
     (application/surface_check, SURF-1) is no stop either: it is meshed as a shell. `messages`: the
     conversation, for a shell or a thickness said after the check. SURF-18: a CAD file with no solid whose surface
     reading is still to come (`live`: the check is still running) waits ("surface_reading", no way out to give);
-    one whose measurement ended with no reading says what stopped it ("surface_unread") - never "coming"."""
+    one whose measurement ended with no reading says what stopped it ("surface_unread") - never "coming".
+    `opus`: A PART OPUS OWNS (engineer_chat.owns; decision 1, 20 Dec) - no word rule reads shell or a thickness: the
+    file's shape alone decides, and the gap's way on says to tell Opus about the part, never a word formula to type."""
     from meshpipeline.application import surface_check
 
+    if opus:
+        messages = None
     if surface_check.is_surface(facts, messages):
         return "", "", ""
     if surface_check.is_gap(facts, messages) and not has_solid(facts):
-        return surface_check.GAP_WORDS, "gap", surface_check.GAP_WAY_OUT
+        return (surface_check.GAP_WORDS, "gap",
+                surface_check.GAP_WAY_OUT_OPUS if opus else surface_check.GAP_WAY_OUT)
     # MESH-1 (Areen, 24 Oct): only a file no closed solid can be read from stops here - a surface, or
     # nothing at all. A face crossing another, a fold, an open or invalid patch on a readable solid are
     # warnings (warnings()): the mesh is tried, and only a mesh that fails at that spot says
@@ -410,14 +390,18 @@ def _said(note) -> str:
     return t[:1].upper() + t[1:].rstrip(".") + "."
 
 
-def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None, offers: dict | None = None) -> dict:
+def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None, offers: dict | None = None,
+             opus: bool = False) -> dict:
     """What the FEA stage shows beside the part (the size and unit come with the proposal); for an
-    assembly also its parts, their interfaces and the connection question. SURF-18: while a CAD file with no solid
-    is still being read as a surface, `waiting` says so and Proceed waits - no stop and no way out is shown."""
+    assembly also its parts and their interfaces. SURF-18: while a CAD file with no solid
+    is still being read as a surface, `waiting` says so and Proceed waits - no stop and no way out is shown. `opus`: a
+    part Opus owns - no word read (blocker), and the assembly as measured, without the older route's joins."""
     from meshpipeline.application import surface_check
 
+    if opus:
+        messages = None
     clean, said = clean_words(facts)
-    blocked, kind, way_out = blocker(facts, messages, live=live)
+    blocked, kind, way_out = blocker(facts, messages, live=live, opus=opus)
     waiting = ""
     if kind == surface_check.PENDING_KIND:
         waiting, blocked = blocked, ""
@@ -425,7 +409,7 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
     details = clean_details(said, clean, found)
     if found:
         said = f"{said} {' '.join(found)}".strip()
-    out = {"question": QUESTION, "bodies": body_count(facts), "pieces": piece_count(facts),
+    out = {"bodies": body_count(facts), "pieces": piece_count(facts),
            "clean": clean, "clean_summary": said, "single_part_only": blocked, "blocked_kind": kind, "way_out": way_out,
            "can_proceed": not (blocked or waiting), "waiting": waiting, "warnings": found,
            "measure": None if waiting else measure_view(facts),
@@ -451,8 +435,8 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
         # to measure, and its sizes are the shell rules'
         out.update(surface_check.clean_view(facts) or {})
         out["measure"] = None
-    # several closed solids: an assembly, with its one question (a surface that is no solid stops first)
-    asm = None if blocked or waiting else assembly_view(facts)
+    # several closed solids: an assembly (a surface that is no solid stops first)
+    asm = None if blocked or waiting else assembly_view(facts, opus=opus)
     if asm is not None:
         out["assembly"] = asm
     plan = None if blocked or waiting else plan_view(facts, notes, offers=offers)
@@ -575,19 +559,19 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
     """PLAN-fea-22, the size choice as the stage shows it: "sizing" while the check plans the mesh, then the two
     meshes with the one the evidence recommends (preselected) and why - or, when the full-rules mesh fits the
     standard machine, that there is nothing to choose; "not sized" when the check could not plan it in time
-    (the run sizes it and takes the recommended mesh itself - it never waits for the user). None before the check
+    (the run sizes the mesh itself - it never waits for the user). None before the check
     started sizing it."""
     got = (facts or {}).get(PLAN_FACT_KEY)
     if not isinstance(got, dict):
         return None
     if got.get("sizing"):
-        # WORD-tmp2: no "by then" with nothing it points at - what happens if they press Proceed first, in plain words;
-        # the console replaces this line once the part is confirmed (render/fea_form.settlePlan)
+        # WORD-tmp2: no "by then" with nothing it points at - what happens if they press Proceed first, in plain words
+        # (the part panel no longer shows a mesh-size line: chat flow, 20 Dec)
         return {"state": "sizing", "words": ("Sizing the mesh... You need not wait: if you proceed first, the run sizes "
-                                                 "it and takes the recommended mesh.")}
+                                                 "the mesh itself.")}
     if not got.get("sized"):
         return {"state": "not_sized", "words": (got.get("why") or "The mesh is sized when it runs") + ": "
-                "the run sizes it and takes the recommended mesh, without waiting for you."}
+                "the run sizes the mesh itself, without waiting for you."}
     full = got.get("full") or {}
     stand = got.get("stand") if isinstance(got.get("stand"), dict) else None
     if stand and (not got.get("choice") or got.get("recommended") != PLAN_QUICKER):
@@ -633,25 +617,6 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
     return out
 
 
-def plan_answer(value, facts: dict | None) -> str:
-    """The size choice the stage sent, checked against what the check offered: "full" or "quicker" when there
-    was a choice (the recommended one when the stage sent neither), "" when there was none to make."""
-    view = plan_view(facts)
-    if not view or not view.get("choice"):
-        return ""
-    v = str(value or "").strip().lower()
-    return v if v in (PLAN_FULL, PLAN_QUICKER) else str(view.get("recommended") or PLAN_FULL)
-
-
-def plan_words(answer: str, facts: dict | None) -> str:
-    """The size choice in the declaration's words."""
-    view = plan_view(facts) or {}
-    opt = next((o for o in view.get("options") or [] if o["key"] == answer), None)
-    if not opt:
-        return ""
-    return f"Mesh: {opt['label'].lower()} ({opt['words']})."
-
-
 def plans_object_key(session_id: str) -> str:
     """Where the check keeps the plans its sizing made (engines/fea_plan_options.PLANS_FILE); "" without a session."""
     if not session_id:
@@ -663,7 +628,8 @@ def plans_object_key(session_id: str) -> str:
 
 def confirmed_plan_choice(session_id: str) -> str:
     """PLAN-fea-22: the size choice confirmed on the stage (the stored confirmation's fea_plan): "quicker" or
-    "full"; "" when nothing was picked (the run then takes the recommended mesh itself, and says so)."""
+    "full"; "" when nothing was picked. No run applies it (clean-out, 20 Dec 2026): the check's answer about the
+    mesh's sizes reads it (planned_sizes)."""
     import json
 
     if not session_id:
@@ -775,12 +741,13 @@ def planned_sizes(session_id: str, facts: dict | None = None) -> dict:
     return out
 
 
-def assembly_view(facts: dict | None) -> dict | None:
+def assembly_view(facts: dict | None, *, opus: bool = False) -> dict | None:
     """An assembly as the stage shows it: its parts (Part_k and the CAD's name), the interfaces the
     measurement found - where parts touch (contact candidates) and where they pass into each other
-    (interference) - each with a place to mark, and the one question, bonded the default. None for
-    a single part. A file of several bodies not measured yet still gets the question, with no
-    interfaces to show."""
+    (interference) - each with a place to mark, and the older route's joins by rule, bonded the default. None for
+    a single part. A file of several bodies not measured yet still gets its parts' count, with no
+    interfaces to show. `opus`: AN ASSEMBLY OPUS OWNS (decision 1/R6, 20 Dec) - how the parts are joined is Opus's
+    (its set_joints), so only what was measured is served: no rule's default, pair types, gap switch or join notes."""
     from meshpipeline.cad.fea_assembly import FACT_KEY as ASM_KEY
     from meshpipeline.cad.fea_measure import FACT_KEY
 
@@ -802,6 +769,10 @@ def assembly_view(facts: dict | None) -> dict | None:
     over = sum(1 for i in interfaces if i["kind"] == "overlap")
     gaps = [i for i in interfaces if i["kind"] == "gap" or i.get("line")]
     words = [f"{len(parts) or n} parts", *joint_phrases(interfaces)]
+    if opus:
+        # (the console then lists each interface as measured - its kind, a gap's width - and says no join)
+        return {"parts": parts, "interfaces": interfaces, "free_parts": list(rec.get("free_parts") or []),
+                "notes": list(rec.get("notes") or []), "summary": ", ".join(words), "measured": bool(rec)}
     label ={p["id"]: (p["name"] or p["id"]) for p in parts}
     raw_joins = rec.get("joins")
     joins: dict = raw_joins if isinstance(raw_joins, dict) else {}
@@ -828,7 +799,7 @@ def assembly_view(facts: dict | None) -> dict | None:
                           for i in gaps],
             "gap_question": GAP_JOIN_QUESTION if gaps else "", "gap_default": DEFAULT_GAP_JOINS,
             "join_notes": list(joins.get("notes") or []),
-            "question": CONNECTION_QUESTION, "options": [dict(o) for o in CONNECTION_OPTIONS],
+            "options": [dict(o) for o in CONNECTION_OPTIONS],
             "default": DEFAULT_CONNECTION,
             "overlap_note": ("Where parts pass into each other, a bonded mesh makes them one piece of material "
                              "there, and the smaller part keeps its full shape (the larger gives way); with contact, "
@@ -872,39 +843,6 @@ def pair_rows(rec: dict | None) -> list[dict]:
             row.update(keep=c["keep"], keep_why=c["keep_why"])
         out.append(row)
     return out
-
-
-def pairs_answer(raw, asm: dict | None, *, connection: str, gap_joins: bool) -> dict[str, dict]:
-    """What the stage sent for single pairs, checked against the assembly's pairs, and only where it
-    differs from the rule under the confirmed answers: a pair left as the rule had it follows the rule
-    when the run stages it."""
-    rows = list((asm or {}).get("pairs") or [])
-    if not rows or not raw:
-        return {}
-    rule = [{"key": r["key"], "kind": r["kind"], "parts": r["parts"],
-             "type": r["defaults"].get(f"{connection}|{'on' if gap_joins else 'off'}", r["type"]),
-             **({"keep": r["keep"]} if r.get("keep") else {})} for r in rows]
-    return FP.changes_only(FP.clean_overrides(raw), rule)
-
-
-def pairs_summary(changes: dict[str, dict], asm: dict | None) -> str:
-    """The pairs the user set on the stage, in one plain sentence for the declaration ("" for none)."""
-    if not changes:
-        return ""
-    label = {p["id"]: (f"{p['id']} ({p['name']})" if p.get("name") else p["id"]) for p in (asm or {}).get("parts") or []}
-    said = []
-    for key, c in list(changes.items())[:8]:
-        a, b = key.split("|")
-        bits = []
-        if c.get("type"):
-            bits.append(FP.TYPE_LABELS[c["type"]])
-        if c.get("keep"):
-            bits.append(f"{label.get(c['keep'], c['keep'])} keeps the overlap")
-        if c.get("reach_mm"):
-            bits.append(f"reach {c['reach_mm']:g} mm")
-        said.append(f"{label.get(a, a)} and {label.get(b, b)}: {', '.join(bits)}")
-    more = f" and {len(changes) - 8} more" if len(changes) > 8 else ""
-    return "Set for single pairs: " + "; ".join(said) + more + "."
 
 
 def confirmed_pairs(session_id: str) -> dict[str, dict]:
@@ -1125,9 +1063,9 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
     return out
 
 
-__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "FOLD_BACK", "fold_back_message", "SELF_OVERLAP", "WAY_OUT_REPAIR", "WAY_OUT_REPAIR_PART", "CONNECTION_OPTIONS", "CONNECTION_QUESTION", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
-           "QUESTION", "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
-           "PAIR_NOTE", "confirmed_pairs", "pair_rows", "pairs_answer", "pairs_summary", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
+__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
+           "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
+           "PAIR_NOTE", "confirmed_pairs", "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "gap_joins_answer", "confirmed_gap_joins", "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "assembly_view",
            "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "confirmed_connection", "connection_answer", "fea_view",
-           "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "stage_route"]
+           "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "opus_stage", "stage_route"]

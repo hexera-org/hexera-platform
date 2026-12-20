@@ -25,10 +25,6 @@ def _done(rows=(), unsure=()):
     return {"status": "done", "rows": list(rows), "unsure": list(unsure)}
 
 
-def test_the_rule_id_is_cited():
-    assert PT.KEPT_RULE == "NOTE-25"
-
-
 def test_a_statement_kept_at_the_plan_step_is_in_the_users_notes_and_in_the_runs_notes_file(tmp_path):
     # NOTE-18 keeps it before it is read; NOTE-2 hands every route's planning step the notes file
     kept = {}
@@ -107,20 +103,6 @@ def test_the_guard_takes_a_negated_applied_for_a_cad_change():
     f = PR.facts({"text": "remove the small holes"}, _done())
     assert PR.check("Removing holes is a change to the CAD itself, which meshing can't do, so it isn't applied and "
                     "the mesh follows the part as it is.", f) == ""
-
-
-def test_the_reply_is_the_models_under_the_guard_with_the_plain_line_as_its_fallback(monkeypatch):
-    note = {"text": "make it look nice"}
-
-    def run(reply):
-        async def model(messages, *, job_id, user_id):
-            assert "sets_nothing" in messages[1]["content"] and "keep it in mind" in messages[0]["content"]
-            return reply
-        monkeypatch.setattr(PR, "_ask", model)
-        return asyncio.run(PR.written(note, _done()))
-    assert run(GOOD)["source"] == PR.SOURCE_MODEL
-    bad = run("Noted. I'll keep that in mind.")
-    assert bad["source"] == PR.SOURCE_FALLBACK and bad["text"] == PT.NOT_READ
 
 
 def test_a_question_that_takes_nothing_is_still_answered_as_a_question():

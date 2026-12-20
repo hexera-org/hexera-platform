@@ -41,10 +41,7 @@ def _block_task() -> str:
             "size_change_there is there, say it in those few words (for example 'about half the size the last "
             "mesh had there'). Speak of "
             "what you'll do in the new run, never of a mesh already made. Never say the mesh meets their brief, "
-            "passed or is fine: this is a change, not a review. "
-            "If local_only is there, the change is made on the finished mesh at their marks only and every other "
-            "element is kept: then, and only then, say plainly that only the marked area is re-meshed and the rest "
-            "stays as it is.\n")
+            "passed or is fine: this is a change, not a review.\n")
 
 
 def _block_exceptions() -> str:
@@ -159,7 +156,7 @@ def _legacy_check(reply: str, facts: Mapping) -> str:
         return ""
     if not _BUTTON.search(text):
         return "the card's Proceed not said"
-    if not facts.get("local_only") and _REST_KEPT.search(text):
+    if _REST_KEPT.search(text):
         return "promises the rest stays as it is when the whole part is meshed again"
     if facts.get("second_look") and not _SECOND_LOOK.search(text):
         return "a second look asked, not said"
@@ -182,7 +179,7 @@ def own_check(reply: str, facts: Mapping) -> str:
         return ""
     if _says_started(text, facts):
         return "it says the run starts, but only Proceed on the card starts it (did_this_turn)"
-    if not facts.get("local_only") and _REST_KEPT.search(text):
+    if _REST_KEPT.search(text):
         return "it promises the rest of the mesh stays as it is, but the whole part is meshed again"
     return ""
 

@@ -1,13 +1,13 @@
 # Responsibility: Verify intake admission and the engine gate stay distinct layers, reading different evidence.
 from __future__ import annotations
 
-from meshpipeline.engines.registry import all_engine_names, get_spec
+from meshpipeline.engines.registry import ENGINE_CATALOG, get_spec
 
 FIVE_ENGINES = {"cfmesh", "snappy", "gmsh", "snappy_multiregion", "vmtk", "snapgrid", "netgen", "bodyfit"}
 
 
 def test_all_five_engines_still_declare_a_patch_contract_gate():
-    assert set(all_engine_names()) == FIVE_ENGINES, "the engine roster changed - update this guard"
+    assert set(ENGINE_CATALOG) == FIVE_ENGINES, "the engine roster changed - update this guard"
     for name in FIVE_ENGINES:
         keys = {g.key for g in get_spec(name).gates}
         assert "patch_contract" in keys, (

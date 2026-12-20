@@ -56,14 +56,6 @@ def test_a_face_group_whose_faces_face_opposite_ways_is_refused(tmp_path):
 
 
 # ---------------------------------------------------------------------------------------- the run box's words
-def test_a_rebuild_reason_says_the_line_never_its_id_and_ends_where_a_clause_does():
-    said = B.short_reason(B.ids_as_words("Every line passes, but A1 only just does: the median is 2.352 mm against "
-                                         "a bar of 2.35-3.91 and a target of 3.13", LINES))
-    assert said == "every line passes, but “whole-part median about 3.13 mm” only just does", said
-    assert "A1" not in B.ids_as_words("A1: the body is 3.884 mm; N2 is fine", LINES)
-    assert B.ids_as_words("A10 stays", LINES) == "A10 stays"                # only whole ids
-
-
 def test_the_mesh_being_built_is_numbered_as_the_user_will_know_it(tmp_path):
     s = _session(tmp_path)
     s.s["turns"] = [{"delivered": "b2"}, {}, {"delivered": "b3"}, {"delivered": "b5"}]
@@ -92,7 +84,8 @@ def test_a_mesh_number_past_what_the_user_was_given_is_sent_back(tmp_path):
     assert "no mesh 8" in refused["refused"]
     assert s._claims("It looks like mesh 4.", "b8") == (None, "It looks like mesh 4.")
     s.t["number_refusals"] = S.NUMBER_REFUSALS
-    assert s._claims("It looks like b8.", "b8")[1] == "It looks like mesh 4."   # a build id said as the user's
+    # out of refusals none of it goes out, never rewritten (end_to_end R9): the caller asks Opus again from the facts
+    assert s._claims("It looks like b8.", "b8") == (None, "")
 
 
 def test_a_big_median_move_is_handed_to_the_report(tmp_path):
@@ -149,7 +142,3 @@ def test_the_flow_only_checks_are_marked_so_a_structural_run_never_lists_them():
     assert not any(g.flow_only for g in GMSH_GATES if "flow" not in g.proves and "inlet" not in g.proves)
 
 
-def test_the_engineers_panel_never_says_not_found_yet():
-    from meshpipeline.application.model_spec import without_verdicts
-    got = without_verdicts({"rows": [{"name": "Not found yet: blade edges and tips", "status": "next_best"}]})
-    assert got["rows"][0]["name"] == "Blade edges and tips"

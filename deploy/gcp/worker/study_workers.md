@@ -19,9 +19,10 @@ which is the next fleet deploy. The compose stack below is still not applied.
   4-8 GiB for the public bracket; large parts need more. 16 at once needs 16 slots.
 - Hex core and CFD builds run on the mesh machine; the worker slot only waits on it.
 - Opus calls: the engineer (lead and workers) calls through the planner route, its checker through the visual
-  reviewer route. 16 workers at once need the concurrency budget of that quota domain raised to match, plus the
-  lead's calls: `MODEL_DOMAIN_BUDGETS` (`provider:account:model=N`) or the roles' `<ROLE>_CONCURRENCY_BUDGET`
-  (`src/meshpipeline/settings/inventory.py`). A personal environment reads both from its worker env object
+  reviewer route. The shipped budget of that quota domain (256 for every role, `ROUTE_MATRIX` in
+  `src/meshpipeline/settings/inventory.py`) already covers 16 workers plus the lead's calls; set
+  `MODEL_DOMAIN_BUDGETS` (`provider:account:model=N`) or a role's `<ROLE>_CONCURRENCY_BUDGET` only to go below it,
+  and then leave room for `STUDY_POOL` + 1. A personal environment reads both from its worker env object
   (`gs://<deployment>-transfer-<project number>/worker.env`), not from the code defaults.
 
 ## The container (in `startup.sh`)

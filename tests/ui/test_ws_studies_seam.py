@@ -1,20 +1,15 @@
 # Responsibility: Verify the study and version screens (package 08) on the real workspace seam (B1's registry, the
-# chat's own card drawing and mock_push) on ?mock=1: both packages load and register their card kinds, windows and
+# chat's own card drawing and mock_push) on ?mock=1: both packages load and register their windows and
 # panel, and the two-round study played through mock_push lands in the chat in time order with its counts.
-# Boundaries: the shipped page, the shipped mock layer, the shipped seam. Skipped, saying so, until the B1 seam has been
-# merged into this branch (`git merge integ-workspace`).
+# Boundaries: the shipped page, the shipped mock layer, the shipped seam.
 from __future__ import annotations
 
 import pytest
-from conftest import REPO
 
 pytestmark = pytest.mark.ui
 
-SEAM = REPO / "ui" / "js" / "workspace" / "registry.js"
-need_seam = pytest.mark.skipif(not SEAM.exists(), reason="the B1 seam (ui/js/workspace/registry.js) is not merged here yet")
 
 
-@need_seam
 def test_both_packages_load_and_register_on_the_seam(page, base_url):
     from test_ws_frame_seam import _mock
     _mock(page, base_url)
@@ -22,18 +17,16 @@ def test_both_packages_load_and_register_on_the_seam(page, base_url):
     got = page.evaluate("""(async () => {
       const loaded = await globalThis.__hexeraWorkspacePackages;
       const reg = await import('/static/js/workspace/registry.js');
-      return { loaded, kinds: reg.cardKinds(), windows: reg.windows().map(w => w.id),
+      return { loaded, windows: reg.windows().map(w => w.id),
                icon: (reg.windowSpec('versions') || {}).icon ? 'svg' : null,
                panels: reg.sidePanels().length,
                css: ['ws_studies', 'ws_versions'].map(n => !!document.querySelector(`link[href$="/${n}.css"]`)) };
     })()""")
     assert "studies" in got["loaded"] and "versions" in got["loaded"], got
-    assert {"study", "version", "family"} <= set(got["kinds"]), got
     assert {"study", "versions"} <= set(got["windows"]) and got["icon"] == "svg", got
     assert got["panels"] >= 1 and got["css"] == [True, True], got
 
 
-@need_seam
 def test_a_two_round_study_through_mock_push_lands_in_time_order(page, base_url):
     from test_ws_frame_seam import _mock, _session
     _mock(page, base_url)

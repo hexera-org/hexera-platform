@@ -1,4 +1,4 @@
-// Responsibility: Load every workspace package that has landed. Each package's ui/js/workspace/<name>/index.js
+// Responsibility: Load every workspace package that has landed. Each package's apps/console/public/static/js/workspace/<name>/index.js
 //                 registers its windows, cards, side panels and Colour by rows with ./registry.js.
 // Boundaries: a package that has not landed yet (its index.js is not there) or that fails while loading breaks
 //             nothing. Whether it is there is asked first (a HEAD request), so a missing one is never a failed script

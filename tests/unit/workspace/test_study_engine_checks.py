@@ -7,12 +7,12 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from tests import _press as press
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-
-from meshpipeline.application import study_pick as PICK  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.application import study_pick as PICK
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
 
 SID = "33333333-3333-4333-8333-333333333333"
 LIMITS = [{"field": "cells", "op": "<=", "value": 20_000_000}]
@@ -45,9 +45,10 @@ def _round(started, n: int):
     st = SS.create_study(SID, kind="study", name="Best shape", aim=AIM, limits=LIMITS,
                          vary=[{"field": "base_size_mm", "from": 2, "to": 3}], worker_mode="as_set",
                          plan="Two points.", budget_builds=n, card_numbers=["cells", "worst_shape"])
-    SS.start_round(st.id, why="Two points.",
-                   briefs=[{"commands": [{"op": "size", "where": ["all"], "size_mm": 2 + i}], "mode": "as_set"}
-                           for i in range(n)])
+    with press.study(st.id):
+        SS.start_round(st.id, why="Two points.",
+                       briefs=[{"commands": [{"op": "size", "where": ["all"], "size_mm": 2 + i}], "mode": "as_set"}
+                               for i in range(n)])
     return st
 
 
@@ -108,8 +109,9 @@ def test_the_study_s_own_limits_are_the_build_s_checks_so_39k_against_30k_is_nev
     st = SS.create_study(SID, kind="study", name="Fewest cells", aim=AIM, limits=limits,
                          vary=[{"field": "base_size_mm", "from": 2, "to": 4}], worker_mode="as_set", plan="Three.",
                          budget_builds=3, card_numbers=["cells", "worst_shape"])
-    SS.start_round(st.id, why="Three.", briefs=[{"commands": [{"op": "size", "where": ["all"], "size_mm": 2 + i}],
-                                                 "mode": "as_set"} for i in range(3)])
+    with press.study(st.id):
+        SS.start_round(st.id, why="Three.", briefs=[{"commands": [{"op": "size", "where": ["all"], "size_mm": 2 + i}],
+                                                     "mode": "as_set"} for i in range(3)])
     (_, b1), (_, b2), (_, b3) = started
     outcomes[b1] = {"status": "passed", "facts": {"cells": 21_000, "worst_shape": 0.30, "max_skew": 0.5},
                     "engine": "gmsh"}

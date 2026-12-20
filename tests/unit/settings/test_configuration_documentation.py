@@ -212,7 +212,7 @@ def _boot(**env) -> subprocess.CompletedProcess:
     src = str(REPO / "src")
     code = (f"import sys;sys.path.insert(0,{src!r});"
             "from meshpipeline.runtime import startup;startup.validate();print('STARTED')")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
     return subprocess.run([sys.executable, "-c", code], cwd=str(REPO), env={**base, **env},
                           capture_output=True, text=True)
 

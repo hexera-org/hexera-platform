@@ -40,9 +40,11 @@ def _gates() -> tuple:
     return NETGEN_GATES
 
 
-def _build_driver():
-    from meshpipeline.engines.netgen.driver import drive
-    return drive
+def _run_driver():
+    # A TYPED Netgen IS THE AI MESH ENGINEER'S (engines/cfd_engineer: Opus builds with it through a part, looks and
+    # fixes, engineer/routes/netgen_cfd); its old rules driver is gone
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
 
 
 def _review_rubric():
@@ -188,7 +190,7 @@ SPEC = EngineSpec(
             "follows the part and each patch landed on its opening."
         ),
         _load_gates=_gates,
-        _load_build_driver=_build_driver,
+        _load_run_driver=_run_driver,
         _load_review_rubric=_review_rubric,
         _load_criteria=_criteria,
         _load_workspace_scaffold=_workspace_scaffold,
@@ -228,6 +230,6 @@ SPEC = EngineSpec(
             fail_hint="No rung of the Netgen ladder produced a valid polyMesh.",
             submit_marker="constant/polyMesh/owner",
             submit_ok_key="polymesh",
-            submit_hint="No mesh built yet: the Netgen driver runs the plan before submitting.",
+            submit_hint="No mesh built yet: the AI mesh engineer's Netgen route runs the plan before submitting.",
         ),
 )

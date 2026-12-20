@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from tests import _press as press
 from tests._geometry_support import (
     interpretation_lookup,
     interpretation_ref,
@@ -127,8 +128,9 @@ def _run_real_confirmation(session, captured=None):
               patch("meshpipeline.application.job_service.JobService", _Svc),
               source_lookup(_SOURCE),
               interpretation_lookup(_INTERPRETATION, owner_id="alice")):
-            resp = asyncio.run(ap.confirm_pending_approval(session, repo, "alice", _SID,
-                                                           logger=logging.getLogger("t")))
+            with press.plan():
+                resp = asyncio.run(ap.confirm_pending_approval(session, repo, "alice", _SID,
+                                                               logger=logging.getLogger("t")))
     finally:
         pe._launcher = prior
     return resp, captured, made

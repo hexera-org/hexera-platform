@@ -128,7 +128,3 @@ def test_the_mesher_measures_nothing_without_a_wall_function_plan_or_a_mesh(tmp_
     assert CR.measure_first_cells(ws) in ({},)
 
 
-def test_the_remote_payload_carries_what_the_mesher_census_reads():
-    from meshpipeline.engines.snappy.drivers import REMOTE_WORKSPACE_FACTS
-    from meshpipeline.engines.thin_body import FILE as THIN_FILE
-    assert {CR.PLAN_FILE, "patches_contract.txt", THIN_FILE} <= set(REMOTE_WORKSPACE_FACTS)

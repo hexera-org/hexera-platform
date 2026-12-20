@@ -90,50 +90,6 @@ def test_the_users_count_is_the_plans_limit_so_our_gap_boxes_never_raise_past_it
 
 
 # ------------------------------------------------------------------ the snappy seam ------------------------
-def test_snappy_plans_the_users_count_and_routes_it_before_meshing(tmp_path):
-    from meshpipeline.engines.snappy import drivers as D
-    ask = _ask(16e6)
-    assert D._ask_budget(ask, 4_000_000, None) == 16_000_000
-    assert D._plan_limit(ask) == 16_000_000 and D._plan_limit(None) is None
-    moved = D._route_big(tmp_path, 16_000_000, job_id="", attempt=1)
-    assert moved["where"] == "gce" and MM.read(tmp_path)["machine"] == moved["machine"]
-    # the founder's 3 M: within the standard machine's memory, so no big machine - but past RUN-13's speed
-    # threshold, so the faster one (it still fits the job, and falls back to it)
-    small = _ask(3e6)
-    assert D._ask_budget(small, 8_000_000, None) == 3_000_000 and D._plan_limit(small) == 3_000_000
-    other = tmp_path / "small"
-    other.mkdir()
-    fast = D._route_big(other, 3_000_000)
-    assert fast["machine"] == MM.SPEED_MACHINE_NAME and fast["cloud_fits"] and MM.read(other) == fast
-    tiny = tmp_path / "tiny"
-    tiny.mkdir()
-    assert D._route_big(tiny, 1_000_000) is None and MM.read(tiny) is None
-
-
-def test_an_overshoot_of_a_big_count_is_corrected_against_the_count_not_the_standard_machine():
-    from meshpipeline.engines.snappy import drivers as D
-    # the last pass asked 16 M and made 17 M: inside what the machine for 16 M carries, so nothing to correct
-    # (against the standard machine's 8 M it was cut to 12.8 M)
-    assert D._ask_budget(_ask(16e6), 4_000_000, (16e6, 17e6)) == 16_000_000
-    # ... but a pass that ran away past that machine is brought back
-    assert D._ask_budget(_ask(16e6), 4_000_000, (16e6, 40e6)) < 16_000_000
-    # a count within the standard machine is corrected against it, as always
-    assert D._ask_budget(_ask(3e6), 4_000_000, (3e6, 9e6)) < 3_000_000
-
-
-def test_the_body_gap_plan_holds_to_the_users_count():
-    from tests.unit.engines.test_gap_sizing import _two_blocks
-
-    from meshpipeline.cad.shape_traits import body_gap_field
-    from meshpipeline.engines import gap_sizing as G
-    from meshpipeline.engines.snappy.snappy_runner import _plan_body_gaps
-    field = body_gap_field(_two_blocks(0.002), samples=4000)
-    # ours: the gap boxes raise the ceiling past the plan's own budget, within the standard machine
-    ours, raised = _plan_body_gaps(field, wall_cell=0.005, budget=2_000, base_cells=1_500.0)
-    assert ours.status == G.RAISED and ours.limit == 8_000_000 and raised > 3_000
-    # the user asked for about 3,000: the boxes never take the plan past it
-    theirs, ceiling = _plan_body_gaps(field, wall_cell=0.005, budget=2_000, base_cells=1_500.0, limit=3_000)
-    assert theirs.limit == 3_000 and ceiling <= 3_000 and theirs.status != G.RAISED
 
 
 def test_cfmesh_runs_a_users_count_past_the_standard_machine_on_a_vm(tmp_path):
@@ -180,10 +136,5 @@ def test_the_cell_limit_gate_still_notes_a_big_mesh_so_the_worker_never_solves_i
     assert not ok and facts_of(fb)["machine_cells"] >= 16_200_000
 
 
-def test_nothing_said_changes_nothing(tmp_path):
-    # no count in the notes: no Ask, no limit, nothing written - the run is the one it always was
-    from meshpipeline.engines.snappy import drivers as D
-    assert CR.Ask.of(tmp_path, "snappy") is None and D._plan_limit(None) is None
-    assert D._route_big(tmp_path, 1_000_000) is None and not (tmp_path / MM.MACHINE_FILE).exists()
     # (a plan of our own at or past RUN-13's speed threshold runs on the faster machine, said - see
     # test_cfd_speed_machine)

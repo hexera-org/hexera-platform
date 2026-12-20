@@ -22,7 +22,7 @@ export default async function ProjectsPage() {
         <div>
           <h1 className="page__title">Projects</h1>
           <p className="page__intro">
-            Upload a part, answer a few questions, and get a mesh ready for your solver.
+            Upload a part, tell the mesh engineer what it is for, and get a mesh ready for your solver.
           </p>
         </div>
       </div>

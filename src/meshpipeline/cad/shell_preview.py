@@ -4,7 +4,7 @@
 # Run in a process of its own (main()): OpenCASCADE work that can crash costs the shell check, never the worker.
 # Boundaries: geometry only, deterministic, no model call, no store. Writes into the folder it is given.
 # Collaborates with: cad/midsurface.py (the extraction), application/shell_check.py (runs it in a child process,
-# stores what it wrote, builds the stage's view), ui/js/viewer/geometry_stage.js (draws overlay.json).
+# stores what it wrote, builds the stage's view), apps/console/public/static/js/viewer/geometry_stage.js (draws overlay.json).
 """overlay.json:
 
     {"version": 1, "unit": "mm", "xyz": <base64 float32, n*3>, "tri": <base64 uint32, m*3>,

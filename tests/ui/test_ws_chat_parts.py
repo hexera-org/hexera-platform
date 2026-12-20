@@ -1,10 +1,10 @@
 # Responsibility: Verify package 02's chat pieces in a real browser, in the page a user is served: a build card draws
-#   its rows with the failed word only on a failed check, "N more in Outputs" and at most two buttons; step lines show
-#   when three or fewer and fold into one bar that opens when more; the question card and the "About" line; the viewer
-#   card for what Opus showed, live and from the history, and its button shows it again; Send during a turn queues
-#   the message (greyed, in place) and it goes after the turn, in order; Send now stops the turn and sends; Stop stops.
+#   its rows with the failed word only on a failed check, "N more in Outputs" and at most two buttons; a reply's steps are
+#   one folded group; the question card and the "About" line; the viewer
+#   card for what Opus showed, live and from the history, and its button shows it again; Send during a turn goes at
+#   once (the server keeps the order) with no queue, Send now or second Stop drawn; a running study's Stop.
 #   Screenshots at 1280, 1440, 1920 and 2560 px when FEATURE_SHOTS names a folder.
-# Boundaries: the modules are loaded into the served page (ui/js/workspace/chat/*); the registry's `chat` is stood in
+# Boundaries: the modules are loaded into the served page (apps/console/public/static/js/workspace/chat/*); the registry's `chat` is stood in
 #   for by a small double with the same names (the frame's own wiring is checked with the seam, test_ws_chat_flow.py).
 from __future__ import annotations
 
@@ -73,7 +73,7 @@ CHAT = """(() => {
   document.querySelectorAll('.wsx-ctl').forEach((e) => e.remove());
   window.__CHAT = c;
   window.__CTL = __X.ct.mountControls({chat: c, getContext: () => ({build: 6}), currentPart: () => ({sid: 's'}),
-    stopStudy: () => Promise.resolve({ok: true}), input: () => inp, list: () => document.getElementById('cc')});
+    stopStudy: () => Promise.resolve({ok: true})});
   return !!window.__CTL;
 })()"""
 
@@ -122,29 +122,28 @@ def test_a_long_label_is_cut_with_its_whole_text_in_the_tooltip(live):
     assert got["cut"] and got["tip"].startswith("Fewest cells across") and got["inside"]
 
 
-def test_three_steps_show_and_more_fold_into_one_line_that_opens(live):
+def test_a_replys_steps_are_one_folded_group_above_its_words(live):
     _load(live)
     got = live.evaluate("""(() => {
       const a = document.createElement('div'); a.className = 'im assistant';
       a.innerHTML = '<div class="who">Hexera</div><div class="txt md">Here.</div>';
       const b = a.cloneNode(true); document.getElementById('cc').append(a, b);
-      __X.sl.drawSteps(a, ['Read the part', 'Looked at the builds', 'Read the plan']);
+      __X.sl.drawSteps(a, ['Read the part', 'Looked at the builds', 'Read the plan'], 12);
       __X.sl.drawSteps(b, ['Read the part', 'Looked at the builds', 'Read the plan', 'Measured the element sizes',
                            'Looked at the worst elements']);
       __X.sl.drawSteps(b, ['again']);   // once only
-      const f = b.querySelector('details.wsx-fold');
-      const before = f.open;
-      const shown = (el) => [...el.querySelectorAll('.wsx-step')].filter((s) => s.checkVisibility()).length;
-      return {a: shown(a), aFold: !!a.querySelector('details'),
-              summary: [f.querySelector('.wsx-first').textContent, f.querySelector('.wsx-count').textContent],
-              before, bShown: shown(b), stepsAboveWords: b.querySelector('.wsx-steps').nextElementSibling.className,
-              count: b.querySelectorAll('.wsx-steps').length};
+      const f = b.querySelector('details.ag-steps');
+      const shown = (el) => [...el.querySelectorAll('.ag-line')].filter((s) => s.checkVisibility()).length;
+      return {a: a.querySelector('details.ag-steps summary').textContent, aOpen: a.querySelector('details').open,
+              summary: f.querySelector('summary').textContent, before: f.open, bShown: shown(b),
+              stepsAboveWords: f.nextElementSibling.className, count: b.querySelectorAll('.ag-steps').length,
+              eyes: document.querySelectorAll('.wsx-mark').length};
     })()""")
-    assert got["a"] == 3 and not got["aFold"]
-    assert got["summary"] == ["Read the part", "4 more"] and got["before"] is False and got["bShown"] == 0
-    assert got["stepsAboveWords"] == "txt md" and got["count"] == 1
-    live.evaluate("document.querySelectorAll('details.wsx-fold summary')[0].click()")
-    assert live.evaluate("[...document.querySelectorAll('details.wsx-fold .wsx-step')]"
+    assert got["a"] == "Thought for 12 s" and got["aOpen"] is False and got["eyes"] == 0, got
+    assert got["summary"] == "5 steps" and got["before"] is False and got["bShown"] == 0, got
+    assert got["stepsAboveWords"] == "txt md" and got["count"] == 1, got
+    live.evaluate("document.querySelectorAll('details.ag-steps summary')[1].click()")
+    assert live.evaluate("[...document.querySelectorAll('details.ag-steps')[1].querySelectorAll('.ag-line')]"
                          ".filter((s) => s.checkVisibility()).length") == 5
 
 
@@ -268,62 +267,17 @@ def test_plain_names_are_hidden_and_a_name_that_says_something_stays(live):
     assert got == [False, False, True]
 
 
-def test_send_during_a_turn_queues_and_goes_after_it_in_order(live):
+def test_send_during_a_turn_goes_at_once_and_no_second_control_shows(live):
+    # DESIGN "Console" (20 Dec): the server queues each message in order; while a turn runs the composer's own Send is
+    # Stop - the package draws no queue, no Send now and no Stop of its own for a turn
     _load(live)
     assert live.evaluate(CHAT)
-    live.evaluate("__CHAT.typed('first')")                      # idle: sent at once, a turn starts
-    assert live.evaluate("__CHAT.sent.length") == 1
-    assert live.evaluate("!document.querySelector('.wsx-stop').hidden")
-    assert live.evaluate("__CHAT.typed('second')") == "taken"
-    assert live.evaluate("__CHAT.typed('third')") == "taken"
-    q = live.evaluate("[...document.querySelectorAll('#cc .wsx-queued .bub')].map((b) => b.textContent)")
-    assert q == ["second", "third"]
-    assert float(live.evaluate("getComputedStyle(document.querySelector('.wsx-queued')).opacity")) < 1
-    assert live.evaluate("document.querySelector('#cc').lastElementChild.classList.contains('wsx-queued')")
-    live.evaluate("__CHAT.set('idle')")                         # the turn ends: the first queued one goes
-    live.wait_for("__CHAT.sent.length === 2", timeout=3, what="the queued message sent")
-    assert live.evaluate("__CHAT.sent[1]") == ["second", {"build": 6}]
-    assert live.evaluate("document.querySelectorAll('#cc .wsx-queued').length") == 1   # third waits its turn
-    live.evaluate("__CHAT.set('idle')")
-    live.wait_for("__CHAT.sent.length === 3", timeout=3, what="the next queued message sent")
-    assert live.evaluate("__CHAT.sent.map((s) => s[0])") == ["first", "second", "third"]
-    assert live.evaluate("document.querySelectorAll('#cc .wsx-queued').length") == 0
-
-
-def test_a_queued_message_can_be_taken_back(live):
-    _load(live)
-    live.evaluate(CHAT)
-    live.evaluate("__CHAT.typed('first'); __CHAT.typed('never mind')")
-    live.evaluate("document.querySelector('.wsx-unqueue').click()")
-    live.evaluate("__CHAT.set('idle')")
-    live.settle(0.3)
-    assert live.evaluate("__CHAT.sent.map((s) => s[0])") == ["first"]
-
-
-def test_send_now_stops_the_turn_and_sends(live):
-    _load(live)
-    live.evaluate(CHAT)
     live.evaluate("__CHAT.typed('first')")
-    assert live.evaluate("document.querySelector('.wsx-now').hidden")          # no words: no Send now
-    live.evaluate("const i = document.getElementById('chat-input'); i.value = 'stop and do this';"
-                  "i.dispatchEvent(new Event('input', {bubbles: true}))")
-    assert not live.evaluate("document.querySelector('.wsx-now').hidden")
-    live.evaluate("document.querySelector('.wsx-now').click()")
-    assert live.evaluate("document.getElementById('chat-input').value") == ""
-    live.wait_for("__CHAT.sent.length === 2", timeout=3, what="Send now's message")
-    assert live.evaluate("__CHAT.stops") == 1
-    assert live.evaluate("__CHAT.sent[1][0]") == "stop and do this"
-
-
-def test_stop_stops_the_turn_and_says_so_until_it_has(live):
-    _load(live)
-    live.evaluate(CHAT)
-    live.evaluate("__CHAT.typed('first')")
-    live.evaluate("document.querySelector('.wsx-stop').click()")
-    assert live.evaluate("document.querySelector('.wsx-stop span').textContent") == "Stopping…"
-    live.wait_for("__CHAT.state === 'idle' && document.querySelector('.wsx-stop').hidden", timeout=3,
-                  what="Stop to end the turn and go")
-    assert live.evaluate("__CHAT.stops") == 1
+    assert live.evaluate("__CHAT.typed('second')") == "sent"
+    assert live.evaluate("__CHAT.sent.map((s) => s[0])") == ["first", "second"]
+    got = live.evaluate("""({queued: document.querySelectorAll('#cc .wsx-queued').length,
+      now: document.querySelectorAll('.wsx-now').length, stop: !document.querySelector('.wsx-stop').hidden})""")
+    assert got == {"queued": 0, "now": 0, "stop": False}, got
 
 
 def test_stop_stops_a_running_study_when_no_turn_runs(live):
@@ -371,7 +325,7 @@ def test_pictures_at_every_width(live):
     live.evaluate("__CHAT.typed('show me the worst build'); __CHAT.typed('then plot shape against base size');"
                   "const i = document.getElementById('chat-input'); i.value = 'stop, compare #6 and #9';"
                   "i.dispatchEvent(new Event('input', {bubbles: true}));")
-    live.evaluate("document.querySelector('details.wsx-fold').open = true")
+    live.evaluate("document.querySelector('details.ag-steps').open = true")
     for w in (1280, 1440, 1920, 2560):
         live._send("Emulation.setDeviceMetricsOverride", {"width": w, "height": 900, "deviceScaleFactor": 1,
                                                           "mobile": False})

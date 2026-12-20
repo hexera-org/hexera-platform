@@ -41,7 +41,7 @@ MAX_CHARS = 400
 #: how long the model may take before the plain sentence is said
 TIMEOUT_S = 6.0
 #: where a reply came from (logged for debugging, never shown)
-SOURCE_MODEL, SOURCE_FALLBACK, SOURCE_FIXED = "model", "fallback", "fixed"
+SOURCE_MODEL, SOURCE_FALLBACK = "model", "fallback"
 
 
 # #
@@ -291,18 +291,6 @@ PLAN_REPLY_PROMPT_BLOCKS: tuple = (
     ("examples", "example exchanges in that voice", _block_examples),
     ("language", "the user's own language; plain text; at most MAX_CHARS characters", _block_language),
 )
-
-
-def compose_system() -> str:
-    return "".join(build() for _name, _purpose, build in PLAN_REPLY_PROMPT_BLOCKS)
-
-
-def messages_for(note: Mapping, view: Mapping | None, *, note_id: str = "", last_reply: str = "") -> list[dict]:
-    """What the model is sent: the composed system text, then the message and the facts (with the plain sentence
-    that says exactly what happened), and our last reply (so the opener differs)."""
-    body = {"facts": facts(note, view, note_id=note_id), "your_last_reply": last_reply}
-    return [{"role": "system", "content": compose_system()},
-            {"role": "user", "content": "Write the reply to this message.\n" + json.dumps(body, ensure_ascii=False)}]
 
 
 # #
@@ -606,40 +594,6 @@ async def _ask(messages: list[dict], *, job_id: str, user_id: str) -> str:
     return str(getattr(got, "assistant_text", "") or "").strip()
 
 
-async def write(note: Mapping, view: Mapping | None, *, note_id: str = "", last_reply: str = "",
-                session_id: str = "", user_id: str = "", timeout_s: float = TIMEOUT_S) -> tuple[str, str]:
-    """(the reply, its source). The model writes it from the facts; the guard checks it; refused, failed or slow,
-    the plain sentence is said. Never raises."""
-    got = await written(note, view, note_id=note_id, last_reply=last_reply, session_id=session_id, user_id=user_id,
-                        timeout_s=timeout_s)
-    return got["text"], got["source"]
-
-
-async def written(note: Mapping, view: Mapping | None, *, note_id: str = "", last_reply: str = "",
-                  session_id: str = "", user_id: str = "", timeout_s: float = TIMEOUT_S) -> dict[str, str]:
-    """`write`, with what happened on the way: {"text": what is said, "source", "raw": the model's reply as given,
-    "why": the guard's refusal or the failure ("" when said as written)}. Never raises."""
-    plain = PT.reply_for(note, view, note_id=note_id)
-    if PT.fixed_reply(note, view):
-        return {"text": plain, "source": SOURCE_FIXED, "raw": "", "why": ""}
-    f = facts(note, view, note_id=note_id)
-    try:
-        said = await asyncio.wait_for(
-            _ask(messages_for(note, view, note_id=note_id, last_reply=last_reply),
-                 job_id=f"plan-reply-{session_id}", user_id=user_id), timeout=timeout_s)
-    except Exception as exc:  # noqa: BLE001 - a slow or failed model: the plain sentence (NOTE-19)
-        logger.info("plan reply: the plain sentence (%s, %s) - session=%s", RULE, type(exc).__name__, session_id)
-        return {"text": plain, "source": SOURCE_FALLBACK, "raw": "", "why": f"no answer ({type(exc).__name__})"}
-    said = " ".join(said.strip().strip('"“”').split())
-    why = check(said, f, last_reply=last_reply)
-    if why:
-        logger.info("plan reply: the model's reply refused by the check '%s' (%s) - session=%s", why, RULE,
-                    session_id)
-        return {"text": plain, "source": SOURCE_FALLBACK, "raw": said, "why": why}
-    logger.info("plan reply: written by the model (%s) - session=%s", RULE, session_id)
-    return {"text": said, "source": SOURCE_MODEL, "raw": said, "why": ""}
-
-
 #: one answer at a time per conversation (the send and the card's poll can both find a reply owed)
 _LOCKS: dict[str, asyncio.Lock] = {}
 
@@ -882,7 +836,7 @@ def owed_note(session: Any) -> dict | None:
 
 
 async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, session_repo, db_factory,
-                      organization_id: str = "", write_fn=None) -> str:
+                      organization_id: str = "") -> str:
     """The reply owed to the conversation's last requirement, written now from `view` and kept in the conversation
     (once: the conversation is read again before it is kept). "" when none is owed. Never raises."""
     from meshpipeline.application import part_matches as PM
@@ -899,23 +853,13 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
                 # from the numbers the product holds before the run - never "I couldn't find a mesh setting"
                 from meshpipeline.application import fea_check
                 plan = await asyncio.to_thread(fea_check.planned_sizes, sid)
-                if write_fn is None:
-                    got = await _question_said(session, str(note.get("text") or ""), view, plan,
-                                               faces=list(note.get("faces") or ()),
-                                               pictures=len(PT.pictures_of(note)), owner_id=owner_id)
-                else:
-                    got = await answered(str(note.get("text") or ""), view, plan,
-                                         faces=list(note.get("faces") or ()), pictures=len(PT.pictures_of(note)),
-                                         last_reply=last_reply_of(getattr(session, "messages", None) or ()),
-                                         session_id=sid, user_id=owner_id)
+                got = await _question_said(session, str(note.get("text") or ""), view, plan,
+                                           faces=list(note.get("faces") or ()),
+                                           pictures=len(PT.pictures_of(note)), owner_id=owner_id)
                 reply, source = got["text"], got["source"]
-            elif write_fn is None:
+            else:
                 # CHAT-llm1: the reply writer, from the conversation, the part and what this message really set
                 reply, source = await requirement_said(session, note, view, note_id=nid, owner_id=owner_id)
-            else:
-                reply, source = await (write_fn or write)(
-                    note, view, note_id=nid, last_reply=last_reply_of(getattr(session, "messages", None) or ()),
-                    session_id=sid, user_id=owner_id)
             async with db_factory() as db:
                 fresh = await session_repo.get_for_owner(db, session.id, owner_id,
                                                          organization_id=organization_id)
@@ -943,7 +887,6 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
 #: LINE IS SAID ONLY RIGHT AFTER THE USER'S OWN MESSAGE THAT SET IT - the newest thing the user said is that
 #: requirement, Proceed was not pressed - and never when the costing is not the plan (the user's model makes
 #: hexahedra or shells: the costing is tetrahedral, its count and element are not this plan's).
-RULE_COUNT_DUE = "CHAT-N1"
 
 
 def costing_not_the_plan(session: Any, view: Mapping | None) -> bool:
@@ -1049,8 +992,6 @@ async def count_owed(session: Any, *, owner_id: str, session_repo, db_factory, o
 # #
 
 QUESTION_RULE = PT.QUESTION_RULE
-#: an answer may say a little more than a requirement's reply (the sizes, the requirements so far, what is not known)
-MAX_ANSWER_CHARS = 500
 #: the requirements so far listed in the facts at most
 MAX_LISTED = 8
 
@@ -1151,123 +1092,6 @@ def answer_plain(f: Mapping) -> str:
     return " ".join(out) or PT.ASK_LINE
 
 
-def _block_answer_voice() -> str:
-    return ("You are the meshing assistant, talking with an engineer in chat before their mesh is built. They asked "
-            "a question about the mesh. Answer it the way a friendly colleague would: plainly, first person, "
-            "contractions, everyday words, one to three short sentences. Answer what they asked first. No "
-            "exclamation marks, no emoji, no 'Certainly', no 'Great question', no 'As an AI'.\n")
-
-
-def _block_answer_facts() -> str:
-    return ("Say ONLY what the FACTS say. Every number you write must be in the facts exactly: never work out a new "
-            "number yourself (no multiplying, no adding, no rounding to another figure). For a place asked finer or "
-            "coarser with no number, say it will be about half (or twice) the size around it and that the exact "
-            "size is settled when the mesh is built. Give an element count or a time only if the facts have one, and "
-            "say a planned count was planned before their requirements. If something is not known yet, say what and "
-            "when, in one short sentence. Nothing has been set by this message and nothing has been meshed yet. "
-            "Never cite rule ids.\n")
-
-
-def _block_answer_examples() -> str:
-    return ("Examples of the voice (the facts differ each time; never copy their numbers):\n"
-            "They: 'so what would the element size be roughly' (plan: about 4 mm where nothing needs finer; finer on "
-            "the 6 faces you picked; count not known) -> 'Roughly 4 mm over most of the part. On the 6 faces you "
-            "picked it'll be about half that, and I'll have the element count once the run starts.'\n"
-            "They: 'how many elements will it be' (plan: about 180,000 elements, planned before the requirements) "
-            "-> 'About 180,000 elements as planned before your requirements; your finer places will add to that, "
-            "and I'll have the real count once the run starts.'\n"
-            "They: 'what size will it use' (no plan numbers: not known until the run) -> 'I don't have the size yet: "
-            "it's worked out from the measured part when the mesh is built, and I'll have it once the run starts.'\n")
-
-
-def _block_answer_language() -> str:
-    return ("Answer in the language the user wrote in. Plain text only: no markdown, no lists, no quotes around the "
-            "whole reply. At most 500 characters.\n")
-
-
-#: THE QUESTION ANSWERER'S PROMPT BLOCKS (name, purpose, build), composed in this order - the only system text it gets
-PLAN_ANSWER_PROMPT_BLOCKS: tuple = (
-    ("voice", "answer the question like a colleague: first person, plain, one to three sentences, no filler",
-     _block_answer_voice),
-    ("facts_only", "only the facts' own numbers, none worked out; finer/coarser as about half/twice with the exact "
-                   "size at the build; a count or time only when given; what is not known said with when",
-     _block_answer_facts),
-    ("examples", "three example exchanges in that voice", _block_answer_examples),
-    ("language", "the user's own language; plain text; at most 500 characters", _block_answer_language),
-)
-
-
-def compose_answer_system() -> str:
-    return "".join(build() for _name, _purpose, build in PLAN_ANSWER_PROMPT_BLOCKS)
-
-
-def answer_messages(f: Mapping, *, last_reply: str = "") -> list[dict]:
-    body = {"facts": dict(f), "your_last_reply": last_reply}
-    return [{"role": "system", "content": compose_answer_system()},
-            {"role": "user", "content": "Answer this question.\n" + json.dumps(body, ensure_ascii=False)}]
-
-
-#: a count said in words ("a million", "a few thousand"): only when the facts say one
-_BIG_WORDS = re.compile(r"\b(?:hundreds?|thousands?|millions?|billions?|dozens?)\b", re.I)
-_SMALL_WORDS = {w: str(n) for n, w in _COUNT_WORDS.items()}
-#: "I've set..." in an answer: only when there is a requirement to speak of
-_SET_NOW = re.compile(r"\bi(?:'| ha)ve (?:set|added|put|applied|made)\b|\bi(?:'| wi)ll (?:set|add|apply)\b", re.I)
-
-
-def check_answer(reply: str, f: Mapping) -> str:
-    """NOTE-20: why a model-written answer may not be said ("" when it may), against the facts `f`: empty; longer than
-    MAX_ANSWER_CHARS; a rule id; an exclamation, filler or emoji; a number the facts do not hold, in figures or in
-    words ("a million", "six"); a claim that something is set when no requirement is."""
-    text = " ".join(str(reply or "").split())
-    if not text:
-        return "empty"
-    if len(text) > MAX_ANSWER_CHARS:
-        return "too long"
-    if _RULE_ID.search(text):
-        return "a rule id"
-    if _BANNED.search(text):
-        return "an exclamation, filler or emoji"
-    held = json.dumps(f, ensure_ascii=False)
-    stray = sorted(_numbers(text) - _numbers(held))
-    if stray:
-        return f"a number not in the facts ({', '.join(stray)})"
-    low, held_low = text.casefold(), held.casefold()
-    big = sorted({w.casefold().rstrip("s") for w in _BIG_WORDS.findall(text)} - {
-        w.casefold().rstrip("s") for w in _BIG_WORDS.findall(held)})
-    small = sorted(w for w, n in _SMALL_WORDS.items() if re.search(rf"\b{w}\b", low)
-                   and n not in _numbers(held) and not re.search(rf"\b{w}\b", held_low))
-    if big or small:
-        return f"a number not in the facts ({', '.join(big + small)})"
-    if not f.get("your_requirements") and _SET_NOW.search(text):
-        return "claims something is set when nothing is"
-    return ""
-
-
-async def answered(text: str, view: Mapping | None, plan: Mapping | None, *, faces: Sequence[Any] = (),
-                   pictures: int = 0, last_reply: str = "", session_id: str = "", user_id: str = "",
-                   timeout_s: float = TIMEOUT_S, ask_fn=None) -> dict[str, str]:
-    """NOTE-20: the answer to a question about the mesh: {"text", "source", "raw", "why"}, written by the intake's
-    model from `question_facts` and checked by `check_answer`; refused, failed or slow, the plain answer. Never
-    raises."""
-    f = question_facts(text, view, plan, faces=faces, pictures=pictures)
-    plain = str(f["plain_version_that_is_exactly_right"])
-    try:
-        said = await asyncio.wait_for((ask_fn or _ask)(answer_messages(f, last_reply=last_reply),
-                                                       job_id=f"plan-answer-{session_id}", user_id=user_id),
-                                      timeout=timeout_s)
-    except Exception as exc:  # noqa: BLE001 - a slow or failed model: the plain answer (NOTE-20)
-        logger.info("plan answer: the plain answer (%s, %s) - session=%s", QUESTION_RULE, type(exc).__name__,
-                    session_id)
-        return {"text": plain, "source": SOURCE_FALLBACK, "raw": "", "why": f"no answer ({type(exc).__name__})"}
-    said = " ".join(str(said or "").strip().strip('"“”').split())
-    why = check_answer(said, f)
-    if why:
-        logger.info("plan answer: the model's answer refused by the check '%s' (%s) - session=%s", why,
-                    QUESTION_RULE, session_id)
-        return {"text": plain, "source": SOURCE_FALLBACK, "raw": said, "why": why}
-    return {"text": said, "source": SOURCE_MODEL, "raw": said, "why": ""}
-
-
 def asked_not_set(note: Mapping, view: Mapping | None, *, note_id: str = "") -> bool:
     """NOTE-20, THE SAFE SIDE OF "I couldn't find a mesh setting in that": a message kept as a requirement from which
     the checklist took nothing, whose words ask a question - it is answered as the question it is."""
@@ -1296,7 +1120,7 @@ async def _question_said(session: Any, text: str, view: Mapping | None, plan: Ma
 
 async def answer_question(session: Any, view: Mapping | None, plan: Mapping | None, *, owner_id: str, session_repo,
                           db_factory, organization_id: str = "", text: str = "", faces: Sequence[Any] = (),
-                          pictures: int = 0, ask_fn=None, chat: bool = False) -> str:
+                          pictures: int = 0, chat: bool = False) -> str:
     """NOTE-20: the answer to the conversation's last message - a question about the mesh - written now and kept in
     the conversation, once (the conversation is read again first: an answer already given, or a conversation that
     moved on, keeps nothing). Never raises; "" when nothing was kept."""
@@ -1309,14 +1133,9 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
     lock = _LOCKS.setdefault(sid, asyncio.Lock())
     async with lock:
         try:
-            if ask_fn is None:
-                # CHAT-llm1: the one reply writer (the old answerer stays for its own callers and tests)
-                got = await _question_said(session, text, view, plan, faces=faces or list(asked.get("faces") or ()),
-                                           pictures=pictures, owner_id=owner_id, chat=chat)
-            else:
-                got = await answered(text, view, plan, faces=faces or list(asked.get("faces") or ()),
-                                     pictures=pictures, last_reply=last_reply_of(messages), session_id=sid,
-                                     user_id=owner_id, ask_fn=ask_fn)
+            # CHAT-llm1: the one reply writer
+            got = await _question_said(session, text, view, plan, faces=faces or list(asked.get("faces") or ()),
+                                       pictures=pictures, owner_id=owner_id, chat=chat)
             async with db_factory() as db:
                 fresh = await session_repo.get_for_owner(db, session.id, owner_id, organization_id=organization_id)
                 last = list(getattr(fresh, "messages", None) or [])[-1:] if fresh is not None else []
@@ -1331,15 +1150,6 @@ async def answer_question(session: Any, view: Mapping | None, plan: Mapping | No
             return ""
 
 
-def last_reply_of(messages: Sequence[Any]) -> str:
-    """Our last line in the conversation (its opener is not used again)."""
-    for m in reversed(list(messages or ())):
-        if isinstance(m, Mapping) and m.get("role") == "assistant":
-            return str(m.get("content") or "")
-    return ""
-
-
-__all__ = ["count_owed", "MAX_ANSWER_CHARS", "MAX_CHARS", "PLAN_ANSWER_PROMPT_BLOCKS", "PLAN_REPLY_PROMPT_BLOCKS", "QUESTION_RULE",
-           "RULE", "SOURCE_FALLBACK", "SOURCE_FIXED", "SOURCE_MODEL", "TIMEOUT_S", "answer_messages", "answer_plain",
-           "answer_question", "answered", "asked_not_set", "check", "check_answer", "compose_answer_system",
-           "compose_system", "facts", "last_reply_of", "messages_for", "question_facts", "write"]
+__all__ = ["count_owed", "MAX_CHARS", "PLAN_REPLY_PROMPT_BLOCKS", "QUESTION_RULE",
+           "RULE", "SOURCE_FALLBACK", "SOURCE_MODEL", "TIMEOUT_S", "answer_plain",
+           "answer_question", "asked_not_set", "check", "facts", "question_facts"]

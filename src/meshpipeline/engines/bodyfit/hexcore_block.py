@@ -222,8 +222,6 @@ def point_cells(m: dict) -> tuple[np.ndarray, np.ndarray]:
     return key % big, np.searchsorted(key // big, np.arange(len(m["points"]) + 1))
 
 
-#: the rule pinched_faces' 64-bit edge keys are kept by
-PINCH_KEY_RULE = "LAD-cfd-914"
 #: LAD-cfd-23's pinch repair: at most this many rounds, and at most this share of the cubes the cut kept may be given up
 #: by it - past either, the cut is refused (plain tetrahedra fill the air)
 PINCH_ROUNDS = 30
@@ -245,8 +243,6 @@ RULE_BANDS_PER_GROUP = "LAD-cfd-tmp24"
 #: LAD-cfd-tmp62, PIECES ON THE GROUND GET A BAND EACH TOO: a body in pieces standing on the floor was a stop for the
 #: cubes ("N separate bands", the whole run in tetrahedra); the band's floor piece is laid between every join rim and
 #: every contact loop by the even-odd rule (hexcore_band.nest_loops), so each piece's band closes on its own floor
-FLOOR_BANDS = True
-RULE_FLOOR_BANDS = "LAD-cfd-tmp62"
 
 
 def cut_and_repair(m: dict, removed: np.ndarray, body_cells: np.ndarray, *, rounds: int = PINCH_ROUNDS,
@@ -301,7 +297,7 @@ def cut_and_repair(m: dict, removed: np.ndarray, body_cells: np.ndarray, *, roun
         n = start[pts + 1] - start[pts]
         around = cells[np.repeat(start[pts], n) + np.arange(int(n.sum())) - np.repeat(np.cumsum(n) - n, n)]
         removed[around] = True
-    if LOCAL_FALLBACK[0] and fix and fix[-1] > 0:
+    if fix and fix[-1] > 0:
         # LAD-cfd-tmp80: still pinched - the region round each pinch left goes to the band's tetrahedra, the rest of
         # the core kept (before, the whole core was dropped for a few spots)
         removed, fb = fall_back_round_pinches(m, removed, open_ok)
@@ -334,9 +330,8 @@ def cut_and_repair(m: dict, removed: np.ndarray, body_cells: np.ndarray, *, roun
 #: round what that leaves. Only a cut still pinched after every step is the stop it was (no valid join can be closed on
 #: it). The cubes given up are priced at TETS_PER_CUBE tetrahedra each (a Delaunay fill makes about 6 per point, one
 #: point per cube's room) against the cells built without asking (plan.cell_ceiling: the part decides up to it, past it
-#: the product asks) - in place of the old PINCH_GIVE_UP_SHARE stop. LOCAL_FALLBACK = [False] restores the old stops.
+#: the product asks) - in place of the old PINCH_GIVE_UP_SHARE stop.
 RULE_LOCAL_FALLBACK = "LAD-cfd-tmp80"
-LOCAL_FALLBACK = [True]
 FALLBACK_REACH = (1.0, 2.0, 4.0, 8.0)
 TETS_PER_CUBE = 6.0
 FALLBACK_PLACES = 20
@@ -970,23 +965,6 @@ def join_size_field(centre: np.ndarray, tris_m: np.ndarray, cls: np.ndarray, wal
     return s
 
 
-def band_top_size(points_m: np.ndarray, tris_m: np.ndarray, spec: dict) -> np.ndarray:
-    """LAD-cfd-tmp44: per point (metres) the size the band's first cells take on the layer top under it - the median
-    mean edge of the HX.BAND_TOP_NEAREST wall triangles nearest it (the top's triangles stand on them), never over
-    the plan's top size (HX.top_size: finer under a thin planned last layer)."""
-    from scipy.spatial import cKDTree
-    p = np.asarray(points_m, float).reshape(-1, 3)
-    t = np.asarray(tris_m, float).reshape(-1, 3, 3)
-    cap = HX.top_size(float(spec["wall_m"]), HX.last_layer(spec))
-    if not len(p) or not len(t):
-        return np.full(len(p), cap)
-    size = np.linalg.norm(t - np.roll(t, 1, axis=1), axis=2).mean(axis=1)
-    k = int(max(1, min(HX.BAND_TOP_NEAREST, len(t))))
-    _d, idx = cKDTree(t.mean(axis=1)).query(p, k=k)
-    idx = np.asarray(idx).reshape(len(p), k)
-    return np.minimum(np.median(size[idx], axis=1), cap)
-
-
 def _planned_tops(wd: WallDistance, spec: dict, rec: dict, ws: Path | None = None) -> np.ndarray | None:
     """LAD-cfd-tmp37: per node of the wall `wd` holds, the tallest column the layer builder can give it (metres), or None
     when the builder has no local cap there (bodyfit_mesh.planned_tops). Never raises: a wall it cannot read keeps the
@@ -1096,7 +1074,7 @@ def cut_core(m: dict, centre: np.ndarray, edge: np.ndarray, dist: np.ndarray, sp
     of at least HX.MIN_ISLAND_CUBES, and the box's patch must be empty (a face on it: the castellation leaked out of the
     fluid); `widths` (passage_widths) gives the narrower passages' words. LAD-cfd-tmp37, `tops` (per node of the wall
     whose points are `wall_x`, metres; _planned_tops): the cubes near the wall cut on the local stack, not the planned
-    one; LAD-cfd-tmp44 (HX.BAND_COUNTED_ON, external flow): the band counted from the layer top."""
+    one."""
     wall = float(spec["wall_m"])
     stack = float(core["stack_m"])
     rec: dict = {}
@@ -1118,20 +1096,6 @@ def cut_core(m: dict, centre: np.ndarray, edge: np.ndarray, dist: np.ndarray, sp
         size = join_size_field(centre[near], tris_m, core["_tri_class"], wall,
                                float(spec.get("growth_rate") or P.GROWTH_RATE), stack_near)
         removed[near] = HX.cut_cells(dist[near], edge[near], stack_near, wall, size)
-    if HX.BAND_COUNTED_ON and not internal:
-        # LAD-cfd-tmp44: the band counted from the layer top - every cube the farthest such cut could reach is weighed
-        # on the local stack top, the top's own size and its own edge
-        cand = np.where(dist < HX.counted_reach_max(stack, edge))[0]
-        top = np.full(len(cand), stack)
-        if tops is not None and wall_x is not None and len(cand):
-            top = np.minimum(HX.local_stack(centre[cand], wall_x, tops), stack)
-        h0 = band_top_size(centre[cand], tris_m, spec)
-        removed = np.zeros(len(dist), bool)
-        removed[cand] = HX.cut_counted(dist[cand], edge[cand], top, np.minimum(h0, edge[cand]))
-        rec["band_rule"] = HX.RULE_BAND_COUNTED
-        if len(cand):
-            rec["band_top_size_p50_m"] = float(np.median(h0))
-            rec["band_cut_top_p50_m"] = float(np.median(top))
     own = m["owner"]
 
     def owners(names) -> np.ndarray:
@@ -1173,12 +1137,7 @@ def cut_core(m: dict, centre: np.ndarray, edge: np.ndarray, dist: np.ndarray, sp
         # 30 rounds, 1,000 -> 100 pinched faces, 15 negative-volume and 51 flat tetrahedra on cube planes)
         return removed, rec, (f"the cut stayed pinched after {len(cut['pinch_rounds'])} rounds "
                               f"({cut['pinch_rounds'][-1]} faces)"), _UNCLEAN
-    if cut["pinch_given_up_share"] > PINCH_GIVE_UP_SHARE and not LOCAL_FALLBACK[0]:
-        # the repair gives way locally; a cut that had to give up more of the core than this is not a local mend
-        return removed, rec, (f"the pinch repair gave up {cut['pinch_given_up']} cubes "
-                              f"({100 * cut['pinch_given_up_share']:.1f}% of the core, at most "
-                              f"{100 * PINCH_GIVE_UP_SHARE:g}%)"), _UNCLEAN
-    if LOCAL_FALLBACK[0] and (cut.get("fallback") or cut["pinch_given_up_share"] > PINCH_GIVE_UP_SHARE):
+    if (cut.get("fallback") or cut["pinch_given_up_share"] > PINCH_GIVE_UP_SHARE):
         # LAD-cfd-tmp80: the cubes given up are tetrahedra in the band - held to the cells built without asking
         rec["fallback_cells"], why, words = price_fallback(cut, spec)
         if why:
@@ -1192,9 +1151,9 @@ def cut_core(m: dict, centre: np.ndarray, edge: np.ndarray, dist: np.ndarray, sp
     rec["bands"] = int(cut["shells"])
     if cut["shells"] != 1:
         rec["bands_rule"] = RULE_BANDS_PER_GROUP
-    if cut["shells"] != 1 and ((floor is not None and not FLOOR_BANDS) or cut["shells"] > BANDS_MAX):
+    if cut["shells"] > BANDS_MAX:
         # LAD-cfd-tmp24: pieces of the body too far apart for one band each get their own (the band's volume is the
-        # space between all the join's shells and the wall); on the ground the band's floor piece is one loop yet
+        # space between all the join's shells and the wall), up to BANDS_MAX
         return removed, rec, f"{cut['shells']} separate bands", (
             "the part is in pieces too far apart for one band of tetrahedra round them, which the cube fill does not "
             "build yet")
@@ -1251,7 +1210,7 @@ def build_core(ws: Path, spec: dict, *, foam: Foam, bashrc: str, ranks: int = 1,
         rec.update(ok=False, why=why, words=words or "the cube fill could not be built for this part",
                    seconds=round(time.monotonic() - t0, 1))
         return rec
-    # LAD-cfd-tmp68: the cube cutting planned from counts, recorded (HX.CAST_CAP_ON is off: no time limit ends a step that
+    # LAD-cfd-tmp68: the cube cutting planned from counts, recorded (no time limit ends a step that
     # is still making progress - INT-tmp48: the castellation runs while its log moves, stopped only stalled or crawling)
     tri_area = 0.5 * np.linalg.norm(np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0]), axis=1)
     cls_area = {int(k): float(tri_area[core["_tri_class"] == k].sum()) for k in (core["fine_classes"] or {})}
@@ -1419,8 +1378,7 @@ RULE_PIN_FAR = "LAD-cfd-tmp64"
 #: the images of all its placed neighbours, and the only unclaimed one - round by round until none is left or no
 #: round places one more. Only the spot round such a point is touched (its band cells are checked for any turned
 #: inside out after the put-back, pin_join); a point no neighbour can place is the stop it was (the route with
-#: tetrahedra). PIN_BY_FACES = [False] restores the old stop on the first such point.
-PIN_BY_FACES = [True]
+#: tetrahedra).
 RULE_PIN_FACES = "LAD-cfd-tmp81"
 
 
@@ -1468,7 +1426,7 @@ def pin_targets(moved: np.ndarray, truth: np.ndarray, cap: float, far: dict | No
     """For each slid join point of the band, the cubes' join point it came from: the nearest, when nearer than
     `cap` (or, LAD-cfd-tmp64, nearer than PIN_FAR_FACTOR x `cap` and unmistakable) and claimed by no other point.
     Returns (index into `truth`, shift); raises ValueError otherwise. `far` gets the count put back past `cap`.
-    LAD-cfd-tmp81 (PIN_BY_FACES, `moved_faces` - the band's join faces over `moved`'s rows - and `truth_tris` given):
+    LAD-cfd-tmp81 (`moved_faces` - the band's join faces over `moved`'s rows - and `truth_tris` given):
     a point that is neither is placed by its neighbours; `far` gets them as "by_faces" (their rows)."""
     from scipy.spatial import cKDTree
     moved, truth = np.asarray(moved, float).reshape(-1, 3), np.asarray(truth, float).reshape(-1, 3)
@@ -1479,7 +1437,7 @@ def pin_targets(moved: np.ndarray, truth: np.ndarray, cap: float, far: dict | No
     dd, ii = dd.reshape(len(moved), k), ii.reshape(len(moved), k)
     d, idx = dd[:, 0], ii[:, 0]
     past = d >= cap
-    by_faces = PIN_BY_FACES[0] and moved_faces is not None and truth_tris is not None
+    by_faces = moved_faces is not None and truth_tris is not None
     if by_faces:
         sure = (d < PIN_FAR_FACTOR * cap) & ((dd[:, -1] > 2.0 * d) if k == 2 else True)
         ok = ~past | sure
@@ -1596,8 +1554,6 @@ def pin_join(ws: Path, spec: dict) -> dict:
     try:
         idx, d = pin_targets(m["points"][ids], truth, cap, far)
     except ValueError:
-        if not PIN_BY_FACES[0]:
-            raise
         # LAD-cfd-tmp81: the band's join faces over the rows of `ids`, for the points the distance cannot place
         far = {}
         faces = [np.searchsorted(ids, m["verts"][m["start"][f]:m["start"][f] + m["size"][f]]) for f in range(f0, f1 + 1)]
@@ -1812,7 +1768,6 @@ def fill_orthogonal_quality(ws: Path, spec: dict) -> float | None:
 
 #: LAD-cfd-tmp26: the tetrahedra re-run's planned time (the mesh's cells at REFILL_CELLS_PER_S, a slow single-thread
 #: rate of the whole route P re-run) - recorded as information only since WATCH-1 (no time skips the weighing)
-RULE_PLANNED = "LAD-cfd-tmp26"
 REFILL_CELLS_PER_S = 2000.0
 
 

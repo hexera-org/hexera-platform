@@ -316,21 +316,5 @@ def mend(V: np.ndarray, F: np.ndarray, *, keep: np.ndarray | None = None, h: flo
     return V, F, rec
 
 
-def words(rec: dict) -> str:
-    """WALL-tmp37 in plain words: the folded specks mended, or where some are left."""
-    if not isinstance(rec, dict):
-        return ""
-    before = int((rec.get("before") or {}).get("flat_folds") or 0) + int((rec.get("before") or {}).get("needles") or 0)
-    if not before:
-        return ""
-    left = rec.get("left_at") or []
-    if not left:
-        return (f"At {int(rec.get('points_out') or 0)} point{'s' if int(rec.get('points_out') or 0) != 1 else ''} the "
-                "wall had a triangle folded flat onto its neighbour; the triangles there were laid again.")
-    at = "; ".join(f"({p[0]:g}, {p[1]:g}, {p[2]:g}) mm" for p in left[:5])
-    return (f"The wall still has a triangle folded onto its neighbour at {len(left)} place"
-            f"{'s' if len(left) != 1 else ''}: {at}.")
-
-
 __all__ = ["FOLD_DEG", "NEEDLE_AREA", "NEEDLE_Q", "RULE", "bad_triangles", "census", "fold_angles", "mend",
-           "needles", "words"]
+           "needles"]

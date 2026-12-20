@@ -43,10 +43,6 @@ def polymesh_problems(workspace) -> tuple[str, ...]:
     return tuple(problems)
 
 
-def is_delivered(workspace) -> bool:
-    return not polymesh_problems(workspace)
-
-
 def delivery_problem(workspace) -> str:
     """LAD-cfd-tmp74: with no complete mesh, the plain reason first, in one sentence, then what was tried next - never
     the mesh folder's name, a tool's name or raw error text (why_no_mesh)."""
@@ -61,7 +57,6 @@ RULE_NO_MESH_WHY = "LAD-cfd-tmp70"
 #: incomplete"; with tmp70's why 40 still named the tetrahedra program, 40 carried raw "Exception:" text, 7 a negative
 #: number of seconds, and 28 gave the wrong reason): the reason leads, every tool name and raw error is put in plain
 #: words, and the step-aside, the triangle file on the ground and the fill test give their own reasons.
-RULE_PLAIN = "LAD-cfd-tmp74"
 
 #: the ways a hex core run tries, as the user is told them (internal flow's "i" ways the same)
 WAY_WORDS = {"A": "layers grown with the fill", "A2": "layers grown with the fill, thinned where it broke",
@@ -243,5 +238,5 @@ def reconcile_boundary_types(workspace, intake_patches: list) -> str:
 
 
 __all__ = ["POLYMESH_COMPONENTS", "ROLE_REQUIRED_FOAM_TYPE", "boundary_foam_types",
-           "boundary_patch_names", "delivery_problem", "no_mesh_why", "why_no_mesh", "is_delivered", "polymesh_dir",
+           "boundary_patch_names", "delivery_problem", "no_mesh_why", "why_no_mesh", "polymesh_dir",
            "polymesh_problems", "reconcile_boundary_types"]

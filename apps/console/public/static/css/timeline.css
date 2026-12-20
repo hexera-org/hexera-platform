@@ -117,6 +117,3 @@
 
 /* THE RUN'S LIVE LINE (js/render/run_progress.js) at the top of the card: the step running now,
    drawn as the geometry check's line is (css/chat.css .gp) */
-.proc-live{padding:12px 22px 10px;border-bottom:1px solid var(--divider)}
-.proc-live:empty{display:none}
-.proc-live .gp{max-width:none}

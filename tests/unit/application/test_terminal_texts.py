@@ -112,7 +112,8 @@ def test_a_failed_job_without_a_record_still_says_what_to_do():
     from meshpipeline.persistence.models import JobStatus
     text = terminal_closing_text(SimpleNamespace(status=JobStatus.failed, final_result=None))
     assert "Job already" not in text
-    assert "marked failed" in text and "run it again" in text
+    # (api R3: the way on is the card's Proceed - never a typed "run it again", which starts nothing)
+    assert "marked failed" in text and "Proceed" in text and "run it again" not in text
 
 
 def test_a_succeeded_job_without_a_record_names_its_status():
@@ -124,7 +125,7 @@ def test_a_succeeded_job_without_a_record_names_its_status():
 def test_an_unreadable_record_falls_back_rather_than_crashing():
     text = terminal_closing_text(SimpleNamespace(status="failed",
                                                  final_result={"schema_version": 1}))
-    assert "run it again" in text
+    assert "Proceed" in text and "this chat" in text
 
 
 def test_a_rendered_record_wins_over_the_fallback():
@@ -159,7 +160,8 @@ def test_a_class_owned_outcome_states_its_cause_once():
 
 def test_the_other_categories_keep_mains_next_step():
     msg = render_message(_build(failed_gate="sicn_floor"))
-    assert 'say "run it again"' in msg and "did not pass one of its checks" in msg
+    from meshpipeline.application.final_result import GO_AGAIN
+    assert GO_AGAIN in msg and "did not pass one of its checks" in msg and "run it again" not in msg
 
 
 def test_a_cancelled_job_without_a_record_is_not_called_a_success():

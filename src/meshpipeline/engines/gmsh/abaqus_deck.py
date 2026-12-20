@@ -320,13 +320,6 @@ def _face_set_nodes(elements: np.ndarray, element_nodes: np.ndarray, e: np.ndarr
     return np.unique(np.concatenate(got))
 
 
-def face_nodes(element: np.ndarray, label: int) -> np.ndarray:
-    """The node numbers of face ``label`` (1..4) of one element in solver order."""
-    el = np.asarray(element)
-    idx = TET10_FACE_NODES[label - 1] if len(el) == 10 else TET_FACE_CORNERS[label - 1]
-    return el[list(idx)]
-
-
 def deck_label(name: str) -> str:
     """A set name every solver accepts: letters, digits, _ and -, starting with a letter, at most
     80 characters (Abaqus rules; CalculiX and Abaqus compare them without case)."""

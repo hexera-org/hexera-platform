@@ -819,7 +819,6 @@ def plan_now(view: Mapping | None, plan: Mapping | None = None, *, set_now: bool
 #: bricks (or shells beside solids), the plan names that engine and those elements, as the card does (the same source:
 #: model_spec.plan_kinds / plan_sizes, the notes' whole-mesh ask); the tetrahedral costing's count, element and
 #: default sizes are kept apart, plainly labelled as not this plan
-RULE_MODEL_ENGINE = "CHAT-llm13"
 TET_ONLY = ("elements", "elements_at_least", "elements_before_this_message", "element_order", "element", "time",
             "finest_mm", "finest_where", "coarsest_mm", "parts_mm")
 NOT_THIS_PLAN = ("the tetrahedral costing the part check made - NOT this plan: the user's model makes these parts of "
@@ -2008,13 +2007,16 @@ ROUTES_KEY = "what_each_analysis_does_with_this_file"
 
 
 def route_facts(session_id: str, messages: Sequence[Any] = ()) -> dict:
-    """What each analysis will do with this session's file, from the stored check. {} when it cannot be read."""
+    """What each analysis will do with this session's file, from the stored check. {} when it cannot be read. On a part
+    Opus owns (the OPUS_STAGE marker, engineer_chat.owns' session-less twin) the user's words are never read for shell /
+    gap / thickness: the file's facts alone (clean-out group B note, 20 Dec; this runs on the older routes only)."""
     try:
         from meshpipeline.application import surface_check
         from meshpipeline.application.fea_check import check_live
-        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.application.geometry_check import read_check, read_opus_stage
         check = read_check(str(session_id)) or {}
-        return surface_check.routes_for_chat(check.get("facts") or {}, list(messages), live=check_live(check))
+        words = None if read_opus_stage(str(session_id)) is not None else list(messages)
+        return surface_check.routes_for_chat(check.get("facts") or {}, words, live=check_live(check))
     except Exception:  # noqa: BLE001 - said without it
         return {}
 

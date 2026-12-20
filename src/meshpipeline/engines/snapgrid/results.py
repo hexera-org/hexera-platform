@@ -40,7 +40,6 @@ MAX_SLICE_POLYS = 400_000
 _KIND_WORDS = {"solid3dBlock": "block", "printedCircuitBoard": "PCB", "enclosure": "enclosure",
                "heatsink": "heat sink", "twoResistorModel": "2R package", "solidCylinder": "cylinder",
                "solid2dBlock": "plate"}
-_AXES = "xyz"
 
 
 # --------------------------------------------------------------------------- reading ----

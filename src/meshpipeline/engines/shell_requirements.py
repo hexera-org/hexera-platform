@@ -28,7 +28,6 @@ from meshpipeline.engines import shell_quality as SQ
 from meshpipeline.engines.mesh_requirements import HARD_TAIL, MEASURES, _g
 
 RULE_SIZES = "SHMESH-24"
-RULE_LIMITS = "SHMESH-25"
 RULE_REPORT = "SHMESH-26"
 
 DEFINITIONS = ("Warpage: each quad split along each diagonal, the angle between the two triangles' normals, the "
@@ -885,11 +884,6 @@ def _quads_cost(mesh, req: Mapping, q: dict) -> int:
     return int(SQ.clean_cut(mesh.xyz, mesh.quads[bad], lim).sum()) if len(bad) else 0
 
 
-def line(row: Mapping) -> str:
-    """One requirement as the user reads it after the mesh: what was asked, then what was delivered."""
-    return MR.line(row)
-
-
 def words(rep: Mapping | None) -> list[str]:
     """The report in plain words, one line per requirement ([] with none)."""
     return MR.report_words(rep)
@@ -903,7 +897,7 @@ def summary(rep: Mapping | None, not_applied: int | list = 0) -> str:
     return f"{lead} {said}".strip() if lead else said
 
 
-__all__ = ["BAND", "DEFINITIONS", "FIGURES", "MIN_MARGIN", "RULE_LIMITS", "RULE_REPORT", "RULE_SIZES",
+__all__ = ["BAND", "DEFINITIONS", "FIGURES", "MIN_MARGIN", "RULE_REPORT", "RULE_SIZES",
            "CHORD_SHARE", "HOLE_PER_TURN", "SHAPE_PER_TURN", "chord_size", "curved_size", "figures_of",
-           "criteria_words", "kind_of", "limits_in_force", "line", "missed", "places_of", "quads_strict", "report", "share_of",
+           "criteria_words", "kind_of", "limits_in_force", "missed", "places_of", "quads_strict", "report", "share_of",
            "size_plan", "summary", "words"]

@@ -26,8 +26,8 @@ def test_catalog_basics_unchanged():
     import pytest
     assert set(cat.engine_names()) == {"cfmesh", "snappy", "gmsh", "snappy_multiregion", "vmtk",
                                        "snapgrid", "netgen", "bodyfit"}
-    assert cat.default_engine() == "cfmesh"
-    assert cat.get_spec("").name == "cfmesh"             # UNSET → default
+    assert cat.default_engine() == "bodyfit"
+    assert cat.get_spec("").name == "bodyfit"            # UNSET → default
     with pytest.raises(cat.UnknownEngineError):          # UNKNOWN → raises
         cat.get_spec("bogus")
     menu = cat.catalog_menu()

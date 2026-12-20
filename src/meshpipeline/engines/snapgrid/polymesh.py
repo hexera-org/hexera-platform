@@ -26,7 +26,6 @@ ASCII_MAX_CELLS = 20_000
 _ARCH = "LSB;label=32;scalar=64"
 #: The six domain sides, in the order their patch arrays are given: (axis, side 0=min/1=max).
 SIDES: tuple[tuple[int, int], ...] = ((0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1))
-SIDE_NAMES = ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
 
 
 @dataclass(frozen=True)
@@ -252,5 +251,5 @@ def _write_cell_zones(path: Path, cell_zone: np.ndarray, names: list[str], binar
         fh.write(b")\n")
 
 
-__all__ = ["ASCII_MAX_CELLS", "SIDES", "SIDE_NAMES", "Patch", "internal_faces", "side_faces",
+__all__ = ["ASCII_MAX_CELLS", "SIDES", "Patch", "internal_faces", "side_faces",
            "side_shape", "write_polymesh"]

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.engineer.ports import Recorded, last_tool_result, reply
+from meshpipeline.engineer.ports import Recorded, reply
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea
 from meshpipeline.engineer.session import Caps, EngineerSession
 
@@ -36,9 +36,15 @@ def decide(action: str = "deliver", why: str = "every line is inside its bar") -
 
 
 def locked_ids(messages: list[dict[str, Any]]) -> list[str]:
-    text = messages[-1]["content"][0]["text"]
-    rows = json.loads(text.split("measured numbers:\n", 1)[1].split("\n\nPictures", 1)[0])
-    return [r["id"] for r in rows]
+    """The locked line ids of the review's first message (wherever the conversation is now: after a look, the last
+    message is the look's, so the checklist is read from the message that carries it)."""
+    for m in messages:
+        c = m.get("content")
+        text = c[0].get("text", "") if isinstance(c, list) and c and isinstance(c[0], dict) else str(c or "")
+        if "measured numbers:\n" in text:
+            rows, _end = json.JSONDecoder().raw_decode(text.split("measured numbers:\n", 1)[1])
+            return [r["id"] for r in rows]
+    return []
 
 
 def checker_passes() -> Recorded:
@@ -73,4 +79,11 @@ def session(folder: Path, cad: Path, engineer: Recorded, checker: Recorded, **ca
 
 
 def result(messages: list[dict[str, Any]], tool: str) -> dict[str, Any]:
-    return last_tool_result(messages, tool)
+    """The newest result of a tool in the conversation, parsed (recorded replies read numbers from it)."""
+    for m in reversed(messages):
+        if m.get("role") == "tool" and m.get("name") == tool:
+            try:
+                return json.loads(m.get("content") or "{}")
+            except json.JSONDecodeError:
+                return {}
+    return {}

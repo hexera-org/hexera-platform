@@ -5,7 +5,6 @@ import pytest
 
 from meshpipeline.contracts.review_evidence import (
     NON_RENDERING_COMMANDS,
-    RENDERING_COMMANDS,
     CommandKind,
     EvidenceItem,
     InspectionTarget,
@@ -109,8 +108,6 @@ def test_every_reviewer_tool_is_classified_as_configure_or_rendering():
 
 
 def test_the_command_vocabulary_partitions_into_rendering_and_not():
-    assert RENDERING_COMMANDS | NON_RENDERING_COMMANDS == set(CommandKind)
-    assert RENDERING_COMMANDS & NON_RENDERING_COMMANDS == frozenset()
     assert NON_RENDERING_COMMANDS == {CommandKind.CONFIGURE_SESSION}
 
 

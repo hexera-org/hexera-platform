@@ -115,15 +115,11 @@ def _target_obligations(manifest, engine_params, purpose):
     return tuple(obs)
 
 
-def _run_enricher():
-    from meshpipeline.engines.snappy.drivers import run_enricher
-    return run_enricher
-
-
-def _build_driver():
-    from meshpipeline.engines.snappy.drivers import drive
-    return drive
-
+def _run_driver():
+    # A TYPED snappyHexMesh, ROUND A BODY OR THROUGH A PART, is the AI mesh engineer's (engines/cfd_engineer: Opus
+    # builds with it, looks and fixes). snappyHexMesh is 3D only, so there is no other run of it to drive
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
 
 
 # WHERE snappyHexMesh IS AT HOME (engines/home_turf.py reads these; thresholds from the HOME-TURF lab
@@ -221,8 +217,8 @@ SPEC = EngineSpec(
         # WHAT FILE IT TAKES, per flow - the true path on main. EXTERNAL wraps a surface, so a CAD
         # solid (tessellated first) and a surface mesh both reach it. INTERNAL carves the fluid out
         # of a CAD solid (cad_tessellate.tessellate_internal): the openings and the interior point
-        # are read off the solid's faces, and the driver refuses a surface (drivers.py,
-        # _build_internal_deterministic). When surface internal flow lands, widen it here.
+        # are read off the solid's faces (engines/bodyfit/internal.stage_fluid, the engineer's staging). When surface
+        # internal flow lands, widen it here.
         accepts=(FlowSupport("external", ("cad", "surface")),
                  FlowSupport("internal", ("cad",))),
         # the body-fitted hex mesher: after cfMesh on the ladder, before the tet engines
@@ -347,6 +343,5 @@ SPEC = EngineSpec(
             submit_hint=("No mesh built yet. configure_mesh writes the dicts, then call "
                          "run_mesh; only submit once run_mesh reports no fatal defects."),
         ),
-        _load_run_enricher=_run_enricher,
-        _load_build_driver=_build_driver,
+        _load_run_driver=_run_driver,
 )

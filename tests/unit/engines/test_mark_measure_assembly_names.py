@@ -92,15 +92,3 @@ def test_a_face_no_surface_matches_is_not_measured_never_guessed(tmp_path):
     assert MM.size_at(prev, ["Part_1_Face_1"]) is not None
 
 
-def test_the_marks_rows_are_measured_on_an_assembly(tmp_path):
-    ws, prev, _rows, tags = _setup(tmp_path)
-    face = next(n for n in tags if n.startswith("Part_1_"))
-    plan = {"requirements": {"status": "used", "requirements": {
-        "local": [{"id": "m1", "what": "coarser", "mark": 1, "faces": [face], "factor": 2.0, "change_of": "job-before"}],
-        "rows": []}}}
-    from meshpipeline.engines import mesh_requirements as MR
-    plan["requirements"] = MR.section("used", requirements=plan["requirements"]["requirements"])
-    rows = [{"ordinal": 1, "kind": "coarser", "status": "partly", "said": "x",
-             "measured": [{"what": "element size at the mark", "before": None, "after": None, "unit": "mm"}]}]
-    (row,) = MM.mark_rows(ws, rows, plan, prev)
-    assert row["status"] == "done" and row["measured"][0]["before"] and row["measured"][0]["after"]

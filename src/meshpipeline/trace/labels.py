@@ -74,7 +74,3 @@ def public_label(tool_name: str) -> str:
     except Exception:
         pass
     return GENERIC
-
-
-def known_tools() -> frozenset[str]:
-    return frozenset(_ALL)

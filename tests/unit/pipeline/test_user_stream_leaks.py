@@ -51,25 +51,9 @@ def test_the_wire_carries_type_and_stage_so_the_ui_never_guesses():
     assert "level" not in w and "msg" not in w, "the old prose wire is back"
 
 
-def test_every_tool_has_a_word_for_the_person_watching():
-    from meshpipeline.agents.builder.tools import ACTIONS as B_ACTIONS
-    from meshpipeline.agents.builder.tools import _active_tools
-    from meshpipeline.agents.reviewer.tools import ACTIONS as R_ACTIONS
-    from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
-    # every tool the builder can be given, across every engine
-    builder_tools = [t for e in ("cfmesh", "snappy", "gmsh", "vmtk", "snappy_multiregion")
-                     for t in _active_tools(e)]
-    for roster, actions, who in ((builder_tools, B_ACTIONS, "builder"),
-                                 (REVIEWER_TOOLS, R_ACTIONS, "reviewer")):
-        for t in roster:
-            name = t["function"]["name"] if "function" in t else t["name"]
-            assert name in actions, f"{who} tool {name!r} has no word for the user"
-            assert "_" not in actions[name], f"{who} action for {name!r} is not English"
-
-
 # 4. the frontend is a renderer.
 # There used to be a scan here forbidding eight engine words from appearing anywhere under
-# ui/js/. It forbade nothing a new engine would actually do - an engine reaches the browser as
+# apps/console/public/static/js/. It forbade nothing a new engine would actually do - an engine reaches the browser as
 # event DATA, and a scan cannot tell data from a comment - while failing for any unrelated file
 # that happened to use one of the words. The durable property is behavioural and lives with the
 # code that would break it: tests/unit/pipeline/test_ui_data_parity.py drives the real

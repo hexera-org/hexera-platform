@@ -53,7 +53,7 @@ def test_the_step_aside_says_where_the_inlets_space_is_and_that_it_is_a_pocket()
     assert got is not None
     assert "The space inlet opens into holds about 2 cm3 near (41, -72, 105) mm" in got["words"]
     assert "far less than the largest space inside your part (900 cm3)" in got["words"]
-    assert got["words"].endswith(". The standard mesher builds this mesh instead.")
+    assert got["words"].endswith(".") and "standard mesher" not in got["words"]
     assert got["problem"]["inlet_space_at_mm"] == [41.0, -72.0, 105.0]
     assert got["problem"]["largest_space_cm3"] == 900.0
     assert "The space inlet opens into" in got["problem"]["words"]

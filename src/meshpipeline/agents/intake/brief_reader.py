@@ -688,7 +688,6 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
 #: a click are placed by it, so a question never asks to click (or size) a face the user picked (dev, 10 Dec: "make
 #: this face finer" with Face 44 picked, then "idk u decide, js make it finer" - asked twice, and again after
 #: Proceed, "Please click Face 44 and specify its target element size")
-RULE_QUESTION = "NOTE-spec16"
 _ASKS_NUMBER = re.compile(r"\b(?:sizes?|mm|millimet\w*|counts?|how (?:fine|coarse|small|big|large|many)|numbers?|"
                           r"values?|targets?|spacing|resolution|thickness|dimensions?|cells?|elements?|nodes?)\b", re.I)
 _QUOTED_BIT = re.compile(r"[\"“”][^\"“”]*[\"“”]")
@@ -728,8 +727,8 @@ ACROSS_WHY = ("kept in your model's settings; the mesher has no count for one fe
               "from your other sizes")
 
 
-#: NOTE-48: the settings that size the whole mesh - never the next best for a place that was not found
-RULE_PLACE_NOT_WHOLE = "NOTE-48"
+#: NOTE-48 (cad/part_words.RULE_PLACE_NOT_WHOLE): the settings that size the whole mesh - never the next best for a
+#: place that was not found
 WHOLE_MODEL_SIZES = ("options.global_size_mm",)
 
 

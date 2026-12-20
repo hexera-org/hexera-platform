@@ -20,7 +20,7 @@ depends_on = None
 
 VERSIONS = "mesh_versions"
 PROPOSALS = "version_proposals"
-#: Must equal application/version_service.PROPOSAL_KINDS and PROPOSAL_STATES.
+#: The proposal kinds and states application/version_service writes (its insert_proposal / update_proposal calls).
 KINDS = ("version", "family", "offer")
 STATES = ("proposed", "made", "pending", "offered", "skipped", "started", "done")
 
