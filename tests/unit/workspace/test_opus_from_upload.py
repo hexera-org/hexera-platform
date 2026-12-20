@@ -32,8 +32,6 @@ STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222
 
 
 STL = SimpleNamespace(suffix_hint=".stl", original_filename="duct.stl")
-#: the real plan-step check (the route's harness stands it in)
-_REAL_APPLIES = EC.applies
 
 
 def _session(**kw) -> SimpleNamespace:
@@ -223,7 +221,6 @@ async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(
     live.repo.row.intake_gate = {}          # (no intake plan waiting: the plan step is not reached)
     live.repo.row.geometry_source = source_row(STEP)
     live.repo.row.messages = pm.with_route_set([{"role": "user", "content": "Mesh this for FEA."}], "fea")
-    monkeypatch.setattr(EC, "applies", _REAL_APPLIES)
     from meshpipeline.application import shell_check
     monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     assert EC.early_route(live.repo.row) == EC.EARLY_FEA and not EC.applies(live.repo.row)
@@ -237,11 +234,11 @@ async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(
 async def test_on_the_kept_shell_route_the_older_sync_still_takes_a_stale_plan_card_back(live, monkeypatch):
     # (card_press.sync_plan serves only the routes with no Opus path: a shell here)
     # (a real shell: Opus read a shell ask and said it does not mesh it - set_route with opus_meshes false)
-    live.repo.row.intake_gate = {}
+    # (before the part check is confirmed: no purpose is written yet)
+    live.repo.row.intake_gate, live.repo.row.purpose, live.repo.row.dimensionality = {}, "", ""
     live.repo.row.geometry_source = source_row(STEP)
     live.repo.row.messages = pm.with_route_set([{"role": "user", "content": "a shell model with CQUAD4"}], "fea",
                                                opus=False)
-    monkeypatch.setattr(EC, "applies", _REAL_APPLIES)
     assert EC.owns(live.repo.row) is False
     await _up(live, "plan")
     assert await live.card() is None

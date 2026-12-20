@@ -38,15 +38,26 @@ def _plan() -> dict:
             "expires_at": now + 600, "created_at": now, "expected_confirmation_msg_count": 3}
 
 
+#: THE PART'S UPLOAD (sessions are created only by an upload): a STEP the generic part check reads
+STEP = SimpleNamespace(id=uuid.UUID("eeee0000-1111-4222-8333-444455556666"), owner_id="alice",
+                       object_key="uploads/bracket.step", sha256="0" * 64, size_bytes=1000,
+                       original_filename="bracket.step", suffix_hint=".step")
+#: ...read at its unit (a STEP file carries one: the interpretation is bound at the upload)
+STEP_UNIT = uuid.UUID("ffff0000-1111-4222-8333-444455556666")
+
+
 def _row(live_plan: bool = True) -> SimpleNamespace:
+    """A REAL FEA SOLID (lead decision 10, 20 Dec): structural, a STEP upload, the stage's settled choice a solid (the
+    `route` fixture settles it) - so the real ownership check (engineer_chat.owns / applies) says Opus's, with nothing
+    patched over it: Opus's from the upload on, and at the plan step once the plan is up (`live_plan`)."""
     return SimpleNamespace(
         id=SID, owner_id="alice", job_id=None, request_txt="the engineer's plan" if live_plan else "",
         messages=[{"role": "user", "content": "Mesh this for FEA."},
                   {"role": "assistant", "content": ap.PROCEED_ASK},
                   {"role": "user", "content": "Find the best base size under 30,000 cells."}],
-        intake_gate={"approval": _plan()} if live_plan else {}, purpose="", geometry_source_id=None,
-        geometry_interpretation_id=None, geometry_source=None, review_brief_txt="", intake_patches=[],
-        dimensionality="", input_kind="", mesh_engine="", domain="", engine_params={},
+        intake_gate={"approval": _plan()} if live_plan else {}, purpose="structural", geometry_source_id=STEP.id,
+        geometry_interpretation_id=STEP_UNIT, geometry_source=STEP, review_brief_txt="", intake_patches=[],
+        dimensionality="3D", input_kind="", mesh_engine="", domain="", engine_params={},
         requested_mesh_fidelity=None, llm_metadata=[])
 
 
@@ -130,7 +141,8 @@ def route(fake_ledger, fake_session, monkeypatch):
     monkeypatch.setattr(ap, "confirm_pending_approval", _confirm)
     monkeypatch.setattr(chat, "build_brief", lambda *a, **k: {"card": "the engineer's plan"})
     monkeypatch.setattr(PM, "view", lambda *a, **k: {})
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")   # (the stage settled a solid)
     monkeypatch.setattr(EC, "ask", _ask)
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "card_state", lambda sid: EC.UP)       # (Opus's plan has been shown)

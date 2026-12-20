@@ -16,6 +16,19 @@ import meshpipeline.agents.builder.turn_patch as turn_patch
 from meshpipeline.engines.registry import engine_names, get_spec
 
 ENGINES = sorted(engine_names())
+#: THE KEPT ROUTES THE BUILDER MODEL STILL BUILDS (lead decision 10, 20 Dec): a run Opus owns (every 3D CFD run and
+#: every FEA solid, pipeline/opus_run.owns) never reaches the builder model loop, so the node's turn is driven on real
+#: kept states - the 2D flow route (gmsh, cfMesh: the only 2D-capable engines) and the FEA shell on gmsh - never on a
+#: 3D flow with the ownership check patched off
+KEPT = {"gmsh-2d": {"engine": "gmsh", "dimensionality": "2D"},
+        "cfmesh-2d": {"engine": "cfmesh", "dimensionality": "2D"},
+        "gmsh-shell": {"engine": "gmsh", "purpose": "structural", "fea_mesh_as": "shell",
+                       "intake_patches": []},
+        "snappy_multiregion-ecxml": {"engine": "snappy_multiregion", "purpose": "conjugate_heat_transfer",
+                                     "input_kind": "solid-assembly", "dimensionality": "3D"}}
+#: a kept route whose engine has no rules plan (engines/rules_plan.ENGINES): an ECXML thermal model typed on snapgrid
+ECXML_SNAPGRID = {"engine": "snapgrid", "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly",
+                  "dimensionality": "3D"}
 
 
 @pytest.fixture(autouse=True)
@@ -40,7 +53,7 @@ def _state(tmp_path, **over):
         "job_id": "job-6f", "engine": "cfmesh", "retry_count": 0, "builder_mode": "initial",
         "geometry": {}, "request_txt": "author a mesh", "review_brief_txt": "criteria",
         "intake_patches": [{"name": "wall", "type": "wall"}], "openfoam_workspace": str(tmp_path),
-        "dimensionality": "3D", "purpose": "external_cfd", "engine_params": {},
+        "dimensionality": "2D", "purpose": "external_cfd", "engine_params": {},
     }
     st.update(over)
     return st
@@ -83,30 +96,32 @@ def _run(state, probe, *, driver=None, loop=None, monkeypatch=None):
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=driver),
                         raising=False)
-    # The node's contract on a KEPT route, where the builder model still builds. A run Opus owns takes its engine's
-    # driver, or with none its rules plan alone (tests/unit/agents/builder/test_older_routes_builder_cfd.py)
+    # The node's contract on a KEPT route (KEPT), where the builder model still builds: the real ownership check says
+    # so. A run Opus owns takes its engine's driver, or with none its rules plan alone
+    # (tests/unit/agents/builder/test_older_routes_builder_cfd.py)
     import meshpipeline.pipeline.opus_run as opus_run
-    monkeypatch.setattr(opus_run, "owns", lambda _s: False)
+    assert not opus_run.owns(state), "a kept-route fixture the ownership check gives to Opus"
     return asyncio.run(agent.node_builder(state))
 
 
-# every engine, both modes
+# every kept route, both modes
 
-@pytest.mark.parametrize("engine", ENGINES)
-def test_1_an_initial_turn_runs_for_every_engine(engine, tmp_path, monkeypatch):
+@pytest.mark.parametrize("route", sorted(KEPT))
+def test_1_an_initial_turn_runs_on_every_kept_route(route, tmp_path, monkeypatch):
     probe = _Probe()
-    out = _run(_state(tmp_path, engine=engine), probe, monkeypatch=monkeypatch)
+    out = _run(_state(tmp_path, **KEPT[route]), probe, monkeypatch=monkeypatch)
     ran = probe.driver_calls + probe.loop_calls
-    assert ran == 1, f"{engine}: the turn invoked the builder {ran} times"
+    assert ran == 1, f"{route}: the turn invoked the builder {ran} times"
     assert out["retry_count"] == 1
     assert out["openfoam_workspace"], "the turn reported no workspace"
 
 
-@pytest.mark.parametrize("engine", ENGINES)
-def test_2_a_retry_continues_on_the_same_engine(engine, tmp_path, monkeypatch):
+@pytest.mark.parametrize("route", sorted(KEPT))
+def test_2_a_retry_continues_on_the_same_engine(route, tmp_path, monkeypatch):
     probe = _Probe()
-    first = _run(_state(tmp_path, engine=engine), probe, monkeypatch=monkeypatch)
-    out = _run(_state(tmp_path, engine=engine, builder_mode="retry", retry_count=1,
+    engine = KEPT[route]["engine"]
+    first = _run(_state(tmp_path, **KEPT[route]), probe, monkeypatch=monkeypatch)
+    out = _run(_state(tmp_path, **KEPT[route], builder_mode="retry", retry_count=1,
                       openfoam_workspace=first["openfoam_workspace"],
                       builder_deadline_epoch=first["builder_deadline_epoch"]),
                probe, monkeypatch=monkeypatch)
@@ -234,9 +249,10 @@ def test_5_a_turn_executes_real_tools_through_the_real_shared_loop(tmp_path, mon
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=None), raising=False)
     import meshpipeline.pipeline.opus_run as opus_run
-    monkeypatch.setattr(opus_run, "owns", lambda _s: False)          # a kept route: the builder model builds
+    state = _state(tmp_path, engine="cfmesh")                         # the 2D flow route: the builder model builds
+    assert not opus_run.owns(state)
 
-    out = asyncio.run(agent.node_builder(_state(tmp_path, engine="cfmesh")))
+    out = asyncio.run(agent.node_builder(state))
 
     assert calls["n"] >= 1, "the real loop never called the provider"
     workspace = out["openfoam_workspace"]
@@ -305,7 +321,8 @@ def test_9b_an_engine_without_a_rules_plan_still_reports_the_api_failure(tmp_pat
     async def _down(messages, workspace, **kw):
         probe.loop_calls += 1
         raise RuntimeError("[API_FAILURE] openai: 500")
-    out = _run(_state(tmp_path, engine="snappy"), probe, loop=_down, monkeypatch=monkeypatch)
+    # (an ECXML thermal model on snapgrid: a kept route whose engine has no rules plan, engines/rules_plan.ENGINES)
+    out = _run(_state(tmp_path, **ECXML_SNAPGRID), probe, loop=_down, monkeypatch=monkeypatch)
     assert probe.loop_calls == 1 and out["api_failure"] == "openai: 500"
 
 
@@ -441,7 +458,7 @@ def test_16_every_exit_carries_the_same_common_state(scenario, tmp_path, monkeyp
     elif scenario == "api_failure":
         async def _down(messages, workspace, **kw):
             raise RuntimeError("[API_FAILURE] provider down")
-        out = _run({**state, "engine": "snappy"}, probe, loop=_down, monkeypatch=monkeypatch)
+        out = _run({**state, **ECXML_SNAPGRID}, probe, loop=_down, monkeypatch=monkeypatch)
     else:
         out = _run(state, probe, monkeypatch=monkeypatch)
     for field in ("retry_count", "openfoam_workspace", "request_txt", "review_brief_txt",

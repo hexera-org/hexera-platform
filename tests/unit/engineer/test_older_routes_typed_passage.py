@@ -406,11 +406,7 @@ def test_a_typed_vmtk_before_the_plan_step_leaves_the_part_opus_s():
     assert EC.owns(s)
 
 
-# ------------------------------------------------- once the lead registers the routes in engines/cfd_engineer.py
-_WIRED = "vmtk" in getattr(CE, "ROUTE_OF", {}) and "netgen" in getattr(CE, "ROUTE_OF", {})
-
-
-@pytest.mark.skipif(not _WIRED, reason="engines/cfd_engineer.py registration (B1's file) is the lead's hunk")
+# ------------------------------------------------- the passage routes registered in engines/cfd_engineer.py
 @pytest.mark.parametrize("engine", ["vmtk", "netgen"])
 def test_a_typed_passage_mesher_through_a_part_starts_on_opus_with_that_mesher(engine):
     from meshpipeline.engines.registry import get_spec

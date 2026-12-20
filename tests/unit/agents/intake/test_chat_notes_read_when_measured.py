@@ -6,7 +6,9 @@
 # read them. Now notes the plan holds are read by themselves: kept while the part is measured, they are read the moment
 # it lands; kept notes the card's own poll finds unread are read there and then.
 # Boundaries: the object store is the unit tier's in-memory double; the worker queue is a recorder (no model call, no
-# planning, no CAD); the database reads of the routes are replaced by the session itself.
+# planning, no CAD); the database reads of the routes are replaced by the session itself. The session is a kept route's
+# (re-audit 2 tests R8): a real STEP upload whose stage settled a shell (shell_check.stage_choice), so the real ownership
+# check (engineer_chat.owns) says the checklist is the older route's - on an FEA solid it is Opus's and nothing here runs.
 from __future__ import annotations
 
 import asyncio
@@ -24,16 +26,19 @@ from meshpipeline.cad.fea_measure import FACT_KEY as MEASURE_KEY
 from meshpipeline.contracts import geometry_check as CGC
 from meshpipeline.contracts import user_notes as UN
 
-WORDS = "FEA please, static stress, 2 mm on the whole part"
+WORDS = "FEA shell please, static stress, 2 mm on the whole part"
 TABLE = [{"id": "Part_1", "n": "1", "name": ""}]
 
 
 def _session(*, kept: bool = True, job_id=None):
-    """The session after the confirm's turn: the typed words kept as note n1 and the plan made (`kept`)."""
+    """The session after the confirm's turn: the typed words kept as note n1 and the plan made (`kept`) - a STEP upload
+    whose stage settled a shell (the `queued` fixture settles it), the kept FEA shell route."""
     notes = UN.clean([UN.make(WORDS, source=UN.SOURCE_CHAT, turn=1)]) if kept else []
-    return SimpleNamespace(id=str(uuid.uuid4()), user_notes=notes, request_txt="FEA static stress" if kept else None,
-                           job_id=job_id, owner_id="u1", purpose="structural",
-                           messages=[{"role": "user", "content": WORDS}])
+    upload = SimpleNamespace(id=str(uuid.uuid4()), owner_id="u1", object_key="uploads/panel.step", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
+    return SimpleNamespace(id=str(uuid.uuid4()), user_notes=notes, request_txt="FEA shell, static stress" if kept else None,
+                           job_id=job_id, owner_id="u1", purpose="structural", dimensionality="3D", intake_patches=[],
+                           geometry_source=upload, intake_gate={}, messages=[{"role": "user", "content": WORDS}])
 
 
 def _measuring(sid):
@@ -57,6 +62,10 @@ def _key(s):
 
 @pytest.fixture()
 def queued(monkeypatch):
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")      # (the stage settled a shell)
+    assert not EC.owns(_session())                                          # the kept route, by the real check
     got: list[dict] = []
     monkeypatch.setattr(CGC, "enqueue_part_words", lambda **kw: got.append(kw) or True)
 

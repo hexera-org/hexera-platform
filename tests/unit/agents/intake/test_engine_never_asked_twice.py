@@ -1,8 +1,10 @@
 # Responsibility: Verify an engine the user already chose in their own words is selected when the
 # model proposes it, whichever turn the proposal lands in, and that a later change of mind, a
 # question or a refusal is the word that counts.
-# Boundaries: engine_selection.user_chose over conversations, and one intake turn end to end with
-# the model's rounds scripted (as test_intake_admission does).
+# Boundaries: engine_selection.user_chose over conversations (the readers take any engine's name: a kept-route user
+# may type any of them), and one intake turn end to end with the model's rounds scripted (as test_intake_admission
+# does) on the kept 2D flow route with gmsh / cfMesh - every 3D flow is Opus's from the upload, so no intake turn runs
+# there.
 """The intake soak found every persona that answered "which engine?" with "snappyHexMesh" asked a
 setup question next and then "Selected engine: snappyHexMesh. This is a proposal, not a selection
 ... Do you want to select snappyHexMesh?" - the model proposed the engine one turn after the user
@@ -97,29 +99,29 @@ def _run(messages, responses):
 
 
 def test_a_proposal_a_turn_after_the_user_named_the_engine_is_selected_not_asked():
-    messages = [{"role": "user", "content": "water through this elbow at 2 m/s"},
+    messages = [{"role": "user", "content": "2D water flow through this elbow section at 2 m/s"},
                 {"role": "assistant", "content": "Which meshing toolchain do you want to use?"},
-                {"role": "user", "content": "snappyHexMesh"},
+                {"role": "user", "content": "cfMesh"},
                 {"role": "assistant", "content": "Wall functions with 5 layers - is that suitable?"},
                 {"role": "user", "content": "yes, wall functions"}]
     out, seen = _run(messages, [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "snappy"}))]),
+        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "cfmesh"}))]),
         _resp(content="Good - I'll check the setup next."),
     ])
     assert "SELECTED" in seen[-1]["content"]
     sel = out["intake_gate"]["selection"]
-    assert sel["engine"] == "snappy" and sel["state"] == es.CONFIRMED
+    assert sel["engine"] == "cfmesh" and sel["state"] == es.CONFIRMED
     assert "I'd mesh this with" not in out["messages"][-1]["content"]
 
 
 def test_a_proposal_of_an_engine_the_user_moved_away_from_takes_the_users_engine():
-    # the engine is chosen, not asked (Areen, 2026-11-13): the model's snappyHexMesh after the user's
-    # "actually cfMesh" selects cfMesh - the user's last word - and asks nothing
-    messages = [{"role": "user", "content": "snappyHexMesh"},
+    # the engine is chosen, not asked (Areen, 2026-11-13): the model's Gmsh after the user's "actually cfMesh"
+    # selects cfMesh - the user's last word - and asks nothing
+    messages = [{"role": "user", "content": "2D flow round this section, Gmsh"},
                 {"role": "assistant", "content": "ok"},
                 {"role": "user", "content": "hmm, actually cfMesh"}]
     out, _ = _run(messages, [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "snappy"}))]),
+        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="What flow speed?"),
     ])
     sel = out["intake_gate"]["selection"]
@@ -161,8 +163,8 @@ def test_an_engine_the_user_named_is_theirs_even_when_it_cannot_mesh_it():
     assert out["intake_gate"]["selection"]["engine"] == "cfmesh"
 
 
-@pytest.mark.parametrize("kind,flow,engine", [("body-surface", "through", "cfmesh"), ("solid-body", "around", "snappy"),
-                                              ("fluid-domain", "through", "snappy")])
+@pytest.mark.parametrize("kind,flow,engine", [("body-surface", "through", "cfmesh"), ("solid-body", "around", "cfmesh"),
+                                              ("fluid-domain", "through", "gmsh")])
 def test_an_engine_that_can_mesh_the_confirmed_geometry_is_proposed_as_before(kind, flow, engine):
     out, _ = _run([_confirmed(kind, flow), {"role": "user", "content": "which one do you suggest?"}], [
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": engine}))]),
@@ -176,12 +178,13 @@ def test_an_engine_that_can_mesh_the_confirmed_geometry_is_proposed_as_before(ki
 def test_only_a_ranking_on_the_measured_geometry_overrides_the_models_capable_pick(monkeypatch):
     # API-NO-CAD: a turn ranks on the traits the geometry worker kept. Kept (measured), the ranking's engine is the
     # one selected - as when the turn measured the upload itself. Not kept, the engines are ranked on the flow and
-    # the file's kind alone: that ranking never overrides the model's capable pick (it put cfMesh over snappyHexMesh)
+    # the file's kind alone: that ranking never overrides the model's capable pick (it put cfMesh over Gmsh)
     import dataclasses
 
     from meshpipeline.agents.intake import measured_choice as mc
+    # (ranked over the kept 2D route's engines: with every implemented engine the runner-up was VMTK, 3D-only)
     flow_only = mc.rank(path="", purpose="internal_cfd", input_kind="fluid-domain", form="",
-                        engines=intake._IMPLEMENTED_ENGINES, measure=False)
+                        engines=["cfmesh", "gmsh"], measure=False)
     assert flow_only is not None and not mc.measured(flow_only)
     other = next(e for e in flow_only.ranking if e != flow_only.engine)
     kept = dataclasses.replace(flow_only, traits={**dict(flow_only.traits), "notes": ["measured on the worker"]})

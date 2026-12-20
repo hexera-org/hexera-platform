@@ -97,7 +97,10 @@ async def test_after_a_failed_turn_the_next_message_still_goes_to_opus_and_start
 
 
 async def test_on_a_session_that_is_not_the_engineers_nothing_changes(route, monkeypatch):  # noqa: F811
-    monkeypatch.setattr(EC, "applies", lambda s: False)
+    # (the real check on a real kept route: the part check settled the structural part as a shell)
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+    assert not EC.owns(route.repo.row)
     assert await msg.opus_reads(msg.InboundMessage(session_id=SID, owner_id="alice", content="go ahead"),
                                 route.repo.row, gate=route.repo.row.intake_gate,
                                 messages=route.repo.row.messages) == ""

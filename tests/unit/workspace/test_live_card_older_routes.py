@@ -25,8 +25,6 @@ from meshpipeline.application import shell_check
 from .test_live_card_rule import GO
 from .test_study_lead_proceed_route import JOB, SID, route  # noqa: F401
 
-#: the real check (the harness switches it on for Opus's sessions; the older routes read it as production does)
-APPLIES = EC.applies
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
 
 
@@ -38,7 +36,6 @@ def older(route, monkeypatch):  # noqa: F811
     route.mesh_as = "shell"
     row = route.repo.row
     row.purpose, row.dimensionality, row.geometry_source, row.user_notes = "structural", "3D", source_row(STEP), []
-    monkeypatch.setattr(EC, "applies", APPLIES)
     monkeypatch.setattr(shell_check, "stage_choice", lambda sid: route.mesh_as)
     monkeypatch.setattr(PG, "_ask", says_go)
     monkeypatch.setattr(msg.uc, "needs_confirmation", lambda locked: False)

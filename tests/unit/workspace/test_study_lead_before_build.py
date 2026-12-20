@@ -14,7 +14,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from tests.unit.agents.intake.test_standard_questionnaire import FEA_DECL, SID, OpusChat, _run
+from tests.unit.agents.intake.test_standard_questionnaire import FEA_DECL, SID, _opus_world
 
 import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
 from meshpipeline.agents.intake import message as msg
@@ -34,12 +34,16 @@ WHY_SLOW = "why do u take so long to reply, what r u doing"
 
 
 async def _thinking(monkeypatch, turn=None, reply="Here is the family card.", proceed=False):
-    """The recorded chat up to the part check's confirm, Opus still on its first answer."""
-    world = await _run(monkeypatch, [("say", FAMILY)])
-    opus = OpusChat(world, monkeypatch, turn, reply=reply)
+    """The recorded chat up to the part check's confirm, Opus still on its answer to it: a real STEP upload the stage
+    settled as a solid, Opus's from the upload on (its first words are Opus's turn, as every word after them)."""
+    world = await _opus_world(monkeypatch, [("say", FAMILY)], reply="The family comes once the part is checked.",
+                              plan=False)
+    opus = world.opus
+    opus.asked.clear()                  # (that first turn is answered; what follows is the turn at the confirm)
+    opus.turn, opus.reply = turn, reply
     opus.at_once, opus.proceed = False, proceed
     out = await world.proceed_on_stage(FEA_DECL)
-    assert EC.applies(world.session) and EC.owed(str(SID))["status"] == "thinking"
+    assert EC.owns(world.session) and EC.owed(str(SID))["status"] == "thinking"
     return world, opus, out
 
 

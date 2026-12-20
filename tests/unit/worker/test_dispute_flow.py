@@ -302,9 +302,18 @@ async def test_worker_dispute_with_purged_parent_is_told_never_failed_as_ours(tm
 #: multi-region pipeline), so the older send-back path below is the one production runs for it. A CAD or triangle
 #: upload of the same flow is Opus's part (engineer_chat.owns) and never reaches it (test_an_owned_flow_part_...).
 KEPT_UPLOAD = SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml")
+#: ...and the session that upload makes: a real ECXML thermal case (a multi-region solid assembly, conjugate heat
+#: transfer), not a flow round an aircraft carrying an ECXML suffix (lead decision 10, 20 Dec: no fixture dodges the
+#: ownership check)
+THERMAL = {"intake_patches": [{"name": "board", "type": "wall"}], "dimensionality": "3D",
+           "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly"}
+#: the flow round a wing a CAD upload makes: Opus's part
+AERO = {"intake_patches": [{"name": "aircraft", "type": "wall"}], "dimensionality": "3D", "purpose": "external_cfd",
+        "input_kind": "body-surface"}
 
 
-def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: bool = True, upload=KEPT_UPLOAD):
+def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: bool = True, upload=KEPT_UPLOAD,
+            case=THERMAL):
     from contextlib import asynccontextmanager
 
     from fastapi import FastAPI
@@ -365,11 +374,8 @@ def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: b
             if not linked_session:
                 # the conversation has moved on to another run and released this one
                 return None
-            return SimpleNamespace(id=_uuid.uuid4(), review_brief_txt="brief",
-                                   intake_patches=[{"name": "aircraft", "type": "wall"}],
-                                   dimensionality="3D", purpose="external_cfd",
-                                   input_kind="body-surface", geometry_source=upload, job_id=job_id,
-                                   messages=[], user_notes=[], intake_gate={})
+            return SimpleNamespace(id=_uuid.uuid4(), review_brief_txt="brief", **case, geometry_source=upload,
+                                   job_id=job_id, messages=[], user_notes=[], intake_gate={})
 
         async def get_for_owner(self, db, session_id, owner_id, *, organization_id=""):
             # (the send-back's look for Opus's part by the payload's session: none here, so the older path answers)
@@ -445,7 +451,8 @@ def test_an_owned_flow_part_never_reaches_the_older_send_back_path(monkeypatch):
     from meshpipeline.application import change_request as CR
     parent = _succeeded_job()
     client, dispatched, _ = _client(monkeypatch, parent,
-                                    upload=SimpleNamespace(suffix_hint=".step", original_filename="wing.step"))
+                                    upload=SimpleNamespace(suffix_hint=".step", original_filename="wing.step"),
+                                    case=AERO)
     asked = AsyncMock(return_value=SimpleNamespace(reply="", engineer_reply="k1"))
     monkeypatch.setattr(chat, "_engineer_reply", asked)
     monkeypatch.setattr(sim, "_tied_marks", lambda sid, flags: ([], False))
@@ -475,7 +482,8 @@ def test_dispute_endpoint_dispatches_with_parent_context(monkeypatch):
     assert body["flags"] == 1
     assert dispatched["user_dispute"]["of_job_id"] == str(parent.id)
     assert dispatched["user_dispute"]["flags"][0]["note"] == "gap here"
-    assert dispatched["intake_patches"] == [{"name": "aircraft", "type": "wall"}]
+    assert dispatched["intake_patches"] == [{"name": "board", "type": "wall"}]
+    assert dispatched["purpose"] == "conjugate_heat_transfer"
     assert dispatched["geometry_source"]["source_id"] == parent.geometry_source_id
 
 
@@ -486,20 +494,20 @@ def test_a_dispute_after_the_conversation_moved_on_inherits_the_runs_own_payload
     parent = _succeeded_job()
     parent.dispatch_payload = {
         "session_id": "sess-1", "review_brief_txt": "the approved brief",
-        "intake_patches": [{"name": "wing", "type": "wall"}], "dimensionality": "3D",
-        "purpose": "external_cfd", "input_kind": "body-surface"}
+        "intake_patches": [{"name": "heatsink", "type": "wall"}], "dimensionality": "3D",
+        "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly"}
     client, dispatched, _ = _client(monkeypatch, parent, linked_session=False)
-    # VER-9: "finer wake please" is a change, so this is the new run's path (no model: the code sentence)
+    # VER-9: "finer around the heatsink please" is a change, so this is the new run's path (no model: the code sentence)
     monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
     r = client.post(f"/api/v1/simulation/{parent.id}/dispute",
                     headers={"X-User-Id": "user-1"},
-                    json={"comment": "finer wake please"})
+                    json={"comment": "finer around the heatsink please"})
     assert r.status_code == 202, r.text
-    assert "user_dispute" not in dispatched and dispatched["user_notes"][-1]["text"] == "finer wake please"
+    assert "user_dispute" not in dispatched and dispatched["user_notes"][-1]["text"] == "finer around the heatsink please"
     assert dispatched["session_id"] == "sess-1"
-    assert dispatched["intake_patches"] == [{"name": "wing", "type": "wall"}]
-    assert dispatched["purpose"] == "external_cfd"
-    assert dispatched["input_kind"] == "body-surface"
+    assert dispatched["intake_patches"] == [{"name": "heatsink", "type": "wall"}]
+    assert dispatched["purpose"] == "conjugate_heat_transfer"
+    assert dispatched["input_kind"] == "solid-assembly"
     assert dispatched["dimensionality"] == "3D"
     assert dispatched["review_brief_txt"].startswith("the approved brief")
 
@@ -553,11 +561,11 @@ def test_dispute_endpoint_accepts_comment_only_change_request(monkeypatch):
     monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
     r = client.post(f"/api/v1/simulation/{parent.id}/dispute",
                     headers={"X-User-Id": "user-1"},
-                    json={"comment": "I want finer resolution in the wake region"})
+                    json={"comment": "I want finer resolution around the heatsink fins"})
     assert r.status_code == 202, r.text
     assert r.json()["flags"] == 0 and r.json()["kind"] == "change"
     assert "user_dispute" not in dispatched
-    assert dispatched["user_notes"][-1]["text"] == "I want finer resolution in the wake region"
+    assert dispatched["user_notes"][-1]["text"] == "I want finer resolution around the heatsink fins"
     # CHAT-new2: what happens, no "Noted." in front of it
     assert r.json()["reply"].startswith("I've kept that as a requirement") and "press Proceed" in r.json()["reply"]
 
@@ -567,10 +575,10 @@ def test_a_doubt_with_no_marks_is_still_a_review_of_the_same_mesh(monkeypatch):
     client, dispatched, _ = _client(monkeypatch, parent)
     r = client.post(f"/api/v1/simulation/{parent.id}/dispute",
                     headers={"X-User-Id": "user-1"},
-                    json={"comment": "the wake looks wrong, take another look"})
+                    json={"comment": "the heatsink fins look wrong, take another look"})
     assert r.status_code == 202, r.text
     assert r.json()["kind"] == "review"
-    assert "wake looks wrong" in dispatched["user_dispute"]["comment"]
+    assert "fins look wrong" in dispatched["user_dispute"]["comment"]
 
 
 def test_dispute_endpoint_quota_gated(monkeypatch):

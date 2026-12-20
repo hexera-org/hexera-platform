@@ -2,7 +2,8 @@
 # of it (review on #465): "maybe cfMesh", "instead of cfMesh", "should I use cfMesh" choose nothing, and the plain
 # choices ("cfMesh", "use cfMesh", "hmm, actually cfMesh") still do.
 # Boundaries: engine_selection's readers over plain words, and one intake turn end to end with the model's rounds
-# scripted (test_engine_never_asked_twice's harness).
+# scripted (test_engine_never_asked_twice's harness), on the kept 2D flow route (gmsh / cfMesh: every 3D flow is
+# Opus's from the upload, so the intake turn never runs there).
 from __future__ import annotations
 
 import asyncio
@@ -42,7 +43,7 @@ def _run(messages, responses):
     return out, seen
 
 
-AUTO = {"state": es.CONFIRMED, "via": es.VIA_AUTO, "engine": "snappy", "session": "s", "owner": "o",
+AUTO = {"state": es.CONFIRMED, "via": es.VIA_AUTO, "engine": "gmsh", "session": "s", "owner": "o",
         "expires_at": 9e12}
 
 HESITANT = ["maybe cfMesh", "perhaps cfMesh", "cfMesh maybe", "possibly cfMesh", "probably cfMesh",
@@ -74,14 +75,14 @@ def test_plain_words_still_choose_the_engine(said):
 
 @pytest.mark.parametrize("said", ["maybe cfMesh", "instead of cfMesh", "should I use cfMesh", "is cfMesh ok?"])
 def test_a_hesitant_word_does_not_replace_the_engine_the_application_chooses(said):
-    # the model proposes snappyHexMesh; before, "maybe cfMesh" replaced it with cfMesh and confirmed that as the
-    # user's own choice without asking
-    out, seen = _run([{"role": "user", "content": "air around this car at 40 m/s"},
+    # the model proposes Gmsh; before, "maybe cfMesh" replaced it with cfMesh and confirmed that as the user's own
+    # choice without asking (a 2D section: the kept flow route)
+    out, seen = _run([{"role": "user", "content": "2D air flow around this aerofoil section at 40 m/s"},
                       {"role": "assistant", "content": "Anything specific about the mesh?"},
                       {"role": "user", "content": said}], [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "snappy"}))]),
+        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="What flow speed?"),
     ])
     sel = out["intake_gate"]["selection"]
-    assert sel["engine"] == "snappy" and sel["via"] == es.VIA_AUTO, sel
+    assert sel["engine"] == "gmsh" and sel["via"] == es.VIA_AUTO, sel
     assert "named" not in seen[-1]["content"]

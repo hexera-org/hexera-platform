@@ -1,7 +1,9 @@
 # Responsibility: Verify a conversation whose run has ended takes the next message as the start of
 # another run on the same geometry, while a run still in flight keeps the session closed to dispatch.
 # Boundaries: the message authority and the approval authority with fake repositories; no model, no
-# database. The prompt block the intake turn receives is checked as text.
+# database. The prompt block the intake turn receives is checked as text. The session is a kept route's (re-audit 2
+# tests R7): a 2D wing section on cfMesh from a STEP upload - a 3D flow is Opus's from the upload on, and its next run
+# after delivery is Opus's turn, never this intake's.
 from __future__ import annotations
 
 import uuid
@@ -24,9 +26,10 @@ OLD_JOB = uuid.uuid4()
 
 #: the snapshot approval.py leaves on the gate once a run has dispatched from it
 _DISPATCHED_PAYLOAD = {
-    "mesh_engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-    "dimensionality": "3D", "engine_params": {"topology": "external"},
-    "patches": [{"name": "wing", "role": "wall"}, {"name": "farfield", "role": "farfield"}],
+    "mesh_engine": "cfmesh", "purpose": "external_cfd", "input_kind": "body-surface",
+    "dimensionality": "2D", "engine_params": {"topology": "external"},
+    "patches": [{"name": "wing", "role": "wall"}, {"name": "farfield", "role": "farfield"},
+                {"name": "frontAndBack", "role": "empty"}],
     "request_txt": "External aero on the wing at 30 m/s, far-field 20 chords.",
     "review_brief_txt": "The wing patch is present; the far-field encloses it.",
     "mesh_fidelity": "standard",
@@ -43,7 +46,11 @@ def _locked(**over):
             "geometry_interpretation_id": uuid.uuid4(),
             "intake_gate": {"approval": _dispatched_snapshot(),
                             "selection": {"id": "sel-1", "state": "confirmed"}},
-            "messages": [{"role": "user", "content": "external aero, snappy"},
+            "purpose": "external_cfd", "dimensionality": "2D", "intake_patches": [],
+            "geometry_source": SimpleNamespace(id=SOURCE, owner_id=OWNER, object_key="uploads/wing.step",
+                                               sha256="0" * 64, size_bytes=1000, original_filename="wing.step",
+                                               suffix_hint=".step"),
+            "messages": [{"role": "user", "content": "2D external aero of this wing section, cfMesh"},
                          {"role": "assistant", "content": "Shall I proceed?"},
                          {"role": "user", "content": "yes"}],
             "request_txt": "", "llm_metadata": []}
@@ -125,7 +132,7 @@ async def test_the_verdict_the_user_saw_travels_with_the_previous_run(monkeypatc
 
     result = fr.FinalResult(
         schema_version=fr.FINAL_RESULT_SCHEMA_VERSION, job_id=str(OLD_JOB), owner_id=OWNER,
-        status=fr.TerminalStatus.failed, engine="snappy", purpose="external_cfd",
+        status=fr.TerminalStatus.failed, engine="cfmesh", purpose="external_cfd",
         review_execution=fr.ReviewExecution.not_reached,
         failure_category=fr.FailureCategory.native_execution_failed.value, attempts=1,
         attempts_max=3)
@@ -313,8 +320,8 @@ async def test_a_live_run_still_refuses_a_second_dispatch_in_the_approval_author
 def _state(previous=None, gate=None, **over):
     base = {"job_id": str(SID), "session_id": str(SID), "user_id": OWNER,
             "messages": [{"role": "user", "content": "run it again"}],
-            "request_txt": "", "engine": "snappy", "purpose": "external_cfd",
-            "input_kind": "body-surface", "dimensionality": "3D", "engine_params": {},
+            "request_txt": "", "engine": "cfmesh", "purpose": "external_cfd",
+            "input_kind": "body-surface", "dimensionality": "2D", "engine_params": {},
             "intake_patches": [], "requested_mesh_fidelity": None,
             "intake_gate": gate if gate is not None else {"approval": _dispatched_snapshot()},
             "previous_run": previous or {"job_id": str(OLD_JOB), "status": "failed",
@@ -362,7 +369,7 @@ def test_the_same_again_carries_every_approved_argument_the_model_cannot_recreat
 def test_the_block_falls_back_to_the_session_when_no_snapshot_dispatched():
     block = intake._previous_run_block(_state(gate={}, intake_patches=[{"name": "in", "type": "inlet"}]))
     args = _approved_args_in(block)
-    assert args["mesh_engine"] == "snappy" and args["patches"] == [{"name": "in", "type": "inlet"}]
+    assert args["mesh_engine"] == "cfmesh" and args["patches"] == [{"name": "in", "type": "inlet"}]
     # request_txt is cleared at dispatch, and the typed values were never on the session: the
     # model is told they are missing rather than handed a payload that looks complete
     assert "request_txt" not in args

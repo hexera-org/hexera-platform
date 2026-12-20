@@ -69,15 +69,22 @@ def after_run(monkeypatch):
     import meshpipeline.adapters.model_inference.router as llm_router
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat as C
-    from meshpipeline.application import face_pick
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import face_pick, shell_check
+    # THE KEPT ROUTE (re-audit 2 tests R6): a STEP upload whose stage settled a shell - the real ownership check gives
+    # the after-delivery turn to the older intake. On an FEA solid it is Opus's turn (test_older_routes_sendback_opus)
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+    upload = SimpleNamespace(id=uuid.uuid4(), owner_id="u", object_key="uploads/panel.step", sha256="0" * 64,
+                             size_bytes=1000, original_filename="panel.step", suffix_hint=".step")
     session = SimpleNamespace(
         id=SID, owner_id="u", job_id=None, request_txt="", review_brief_txt="", domain="fea", mesh_engine="gmsh",
-        engine_params={}, intake_patches=[], dimensionality="3d", purpose="fea", input_kind="", user_notes=[],
-        requested_mesh_fidelity=None, geometry_source=None,
+        engine_params={}, intake_patches=[], dimensionality="3D", purpose="structural", input_kind="", user_notes=[],
+        requested_mesh_fidelity=None, geometry_source=upload,
         intake_gate={"approval": {"job_id": str(JOB), "status": "dispatched"}},
-        messages=[{"role": "user", "content": "FEA please, static stress, 2 mm on the whole part"},
+        messages=[{"role": "user", "content": "FEA shell please, static stress, 2 mm on the whole part"},
                   {"role": "assistant", "content": "Here's the plan. Tell me any mesh requirements here, then say go."},
                   {"role": "user", "content": "Proceed", "job_id": str(JOB)}])
+    assert not EC.owns(session)                     # (the kept shell, by the real check)
     repo = _Repo(session)
     monkeypatch.setattr("meshpipeline.persistence.repositories.session_repository.SessionRepository", lambda: repo)
     monkeypatch.setattr(C, "get_db", lambda: _Db())
@@ -134,7 +141,7 @@ def test_a_face_picked_on_the_delivered_mesh_reaches_the_model_with_the_words(af
     system = messages[0]["content"]
     assert "at_the_place_they_picked" in system and '"Face_31"' in system and "2.9168" in system
     # an older turn without a pick is said as it was typed; the reply is the model's
-    assert users[0]["content"] == "FEA please, static stress, 2 mm on the whole part"
+    assert users[0]["content"] == "FEA shell please, static stress, 2 mm on the whole part"
     assert out.reply.startswith("Face 31")
 
 

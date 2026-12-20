@@ -17,12 +17,24 @@ import pytest
 SID = "00000000-0000-0000-0000-000000000001"
 
 
+#: the session's upload, as the upload route makes it (sessions are created only by an upload)
+STEP = SimpleNamespace(id="g-1", owner_id="u1", object_key="uploads/bracket.step", sha256="0" * 64, size_bytes=1000,
+                       original_filename="bracket.step", suffix_hint=".step")
+
+
 def _session(**kw):
     from meshpipeline.agents.intake import approval as ap
     gate = {"approval": {"payload": {"x": 1}, "status": ap.AWAITING, "expires_at": time.time() + 600}}
     base = {"id": SID, "purpose": "structural", "dimensionality": "3D", "intake_patches": [], "intake_gate": gate,
-            "user_notes": [], "job_id": "job-1", "messages": [], "request_txt": "", "geometry_source": None}
+            "user_notes": [], "job_id": "job-1", "messages": [], "request_txt": "", "geometry_source": STEP}
     return SimpleNamespace(**{**base, **kw})
+
+
+def _stage(monkeypatch, choice: str) -> None:
+    """What the part check's stage settled: "solid" is Opus's FEA solid, "shell" the kept shell route (the real
+    ownership check, engineer_chat.owns, reads it - nothing patched over it)."""
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: choice)
 
 
 def _brief_of(monkeypatch, session, *, offered: bool):
@@ -34,7 +46,7 @@ def _brief_of(monkeypatch, session, *, offered: bool):
     monkeypatch.setattr(plan_cost, "shell_planned", lambda sid: None)
     # (as the real one: no card once a dispatch cleared the request text)
     monkeypatch.setattr(chat, "build_brief", lambda s, **k: {"purpose": "structural"} if s.request_txt else None)
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    _stage(monkeypatch, "solid")
     monkeypatch.setattr(EC, "plan_of", lambda sid: "Holes 0.6 -> 1.2 mm, plate 2 -> 4 mm")
     # (the part's live card: what offers Proceed since 18 Dec, put up by Opus's turn and started by its button)
     card = {"kind": "plan", "state": "waiting", "can_approve": True} if offered else None
@@ -62,9 +74,11 @@ def test_the_history_never_serves_the_old_card_on_the_engineers_session(monkeypa
     from meshpipeline.application import engineer_chat as EC
     card = {"engine": "tetrahedral or shell mesh", "label": "UNIDENTIFIED_PRODUCT", "plan_line": "Plan"}
     gate = {"approval": {"payload": {"x": 1}, "status": ap.DISPATCHED, "card": card, "job_id": "job-1"}}
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    _stage(monkeypatch, "solid")                                       # Opus's FEA solid
+    assert EC.owns(_session(intake_gate=gate))
     assert asyncio.run(chat._history_brief(_session(intake_gate=gate), "u1")) is None
-    monkeypatch.setattr(EC, "applies", lambda s: False)
+    _stage(monkeypatch, "shell")                                       # the kept shell route
+    assert not EC.owns(_session(intake_gate=gate))
     assert asyncio.run(chat._history_brief(_session(intake_gate=gate), "u1"))["label"] == "UNIDENTIFIED_PRODUCT"
 
 
@@ -367,7 +381,7 @@ def _attach(monkeypatch, *, job_id, status=None, engineer=False):
     from meshpipeline.application import engineer_chat as EC
     monkeypatch.setattr(ca, "_put", lambda *a, **k: None)
     monkeypatch.setattr(ca, "_drop", lambda *a, **k: None)
-    monkeypatch.setattr(EC, "applies", lambda s: engineer)
+    monkeypatch.setattr(EC, "owns", lambda s: engineer)              # (the one check chat_attachments reads)
     session = SimpleNamespace(id=SID, job_id=job_id, attachments={})
 
     class Repo:
