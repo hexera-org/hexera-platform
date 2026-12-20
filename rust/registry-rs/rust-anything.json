@@ -1,0 +1,219 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/registry.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "registry-rs",
+  "exports": [
+    {
+      "name": "engine_names",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 40,
+      "params": [],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "all_engine_names",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 44,
+      "params": [],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "default_engine",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 48,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_label",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 76,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "start",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "article",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "catalog_menu",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 92,
+      "params": [],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "validate_engine_params",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "given",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "resolve_engine_params",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 111,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "given",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engines_producing_topology",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 132,
+      "params": [
+        {
+          "name": "topo",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engines_reworking_a_kept_base",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 137,
+      "params": [
+        {
+          "name": "purpose",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engines_allowing",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 143,
+      "params": [
+        {
+          "name": "param_key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "UnknownEngineError",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 52,
+      "reason": "class: inherits from KeyError"
+    },
+    {
+      "name": "get_spec",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 56,
+      "reason": "returns an EngineSpec (a dataclass holding callables)"
+    },
+    {
+      "name": "spec_or_default",
+      "file": "src/meshpipeline/engines/registry.py",
+      "line": 68,
+      "reason": "returns an EngineSpec and logs the fallback through logging"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

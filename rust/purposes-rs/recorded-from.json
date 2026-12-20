@@ -1,0 +1,74 @@
+{
+  "unit": "src/meshpipeline/engines/purposes.py",
+  "files": 8,
+  "fingerprint": "6635625ead751fa0",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/display_names.py": "6ae40617a4da3c9d62300d927d3b334c7fba6f95b41fc2b0d8764032a5cca50f",
+    "src/meshpipeline/contracts/review_evidence.py": "4f6fe91e3b7886009b3b0104fd65bae1dd33093c10c15f28f4ca4850d3f66965",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/purpose_review_axes.py": "1165df3b8725e5013d7544fef2b72030e4e28086de81a53a9506d8ecac9fa7e0",
+    "src/meshpipeline/engines/purposes.py": "2e8e3c06ea5b7758a9341268e43b04dee50b3a4c281bf3fa7f1afbe266b11cec",
+    "src/meshpipeline/engines/review_types.py": "6e697930276fc9283e018e7bb92138d0fe347035a6b5a8ab3d4dc3bc2103635d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 2116,
+  "cases_hash": "e2bcb944dbb9a671",
+  "coverage": {
+    "lines": 107,
+    "reached": 85,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/purposes.py",
+        "lines": 107,
+        "reached": 85,
+        "missed": "107, 190-198, 205-212, 216-218, 223"
+      }
+    ]
+  },
+  "generated": 2116,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/display_names.py",
+    "src/meshpipeline/contracts/review_evidence.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/purpose_review_axes.py",
+    "src/meshpipeline/engines/review_types.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/purposes-rs",
+      "--messages",
+      "--inputs",
+      "rust/purposes-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

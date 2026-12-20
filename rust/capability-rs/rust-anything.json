@@ -1,0 +1,376 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/capability.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "capability-rs",
+  "exports": [
+    {
+      "name": "flow_of",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 191,
+      "params": [
+        {
+          "name": "purpose",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ladder_order",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 225,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "specs",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engines_for",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 234,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        },
+        {
+          "name": "specs",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engines_covering",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 254,
+      "params": [
+        {
+          "name": "engines",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "passages",
+          "ts_type": "int | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "specs",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "capability_table",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 262,
+      "params": [
+        {
+          "name": "specs",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engine_words",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 273,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "form_words",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 284,
+      "params": [
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "short",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "flow_words",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 288,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "who_can",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 315,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "able",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "takers",
+          "ts_type": "Record<string, string[]> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "exclude",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "specs",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "named",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "way_on",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 339,
+      "params": [
+        {
+          "name": "flow",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "form",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "able",
+          "ts_type": "string[] | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "takers",
+          "ts_type": "Record<string, string[]> | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "exclude",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        },
+        {
+          "name": "specs",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "geometry_form",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 130,
+      "reason": "reads a STEP file on disk (FORMATS' faceted census, cad.ingest.step_facets) and caches by file version"
+    },
+    {
+      "name": "geometry_form_of_state",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 148,
+      "reason": "calls geometry_form, which reads files"
+    },
+    {
+      "name": "accepts",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 208,
+      "reason": "takes an EngineSpec"
+    },
+    {
+      "name": "designed_for",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 221,
+      "reason": "takes an EngineSpec"
+    },
+    {
+      "name": "covers_passages",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 242,
+      "reason": "takes an EngineSpec"
+    },
+    {
+      "name": "refusal",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 292,
+      "reason": "takes an EngineSpec"
+    },
+    {
+      "name": "takes_line",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 358,
+      "reason": "takes an EngineSpec"
+    },
+    {
+      "name": "delivers_line",
+      "file": "src/meshpipeline/engines/capability.py",
+      "line": 370,
+      "reason": "takes an EngineSpec"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

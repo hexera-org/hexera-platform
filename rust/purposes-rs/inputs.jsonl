@@ -1,0 +1,791 @@
+{"fn": "purpose_label", "args": ["structural"]}
+{"fn": "input_kind_label", "args": ["structural"]}
+{"fn": "flow_topology", "args": ["structural"]}
+{"fn": "topology_of", "args": ["structural"]}
+{"fn": "flow_kind_of", "args": ["structural"]}
+{"fn": "purpose_label", "args": ["external_cfd"]}
+{"fn": "input_kind_label", "args": ["external_cfd"]}
+{"fn": "flow_topology", "args": ["external_cfd"]}
+{"fn": "topology_of", "args": ["external_cfd"]}
+{"fn": "flow_kind_of", "args": ["external_cfd"]}
+{"fn": "purpose_label", "args": ["internal_cfd"]}
+{"fn": "input_kind_label", "args": ["internal_cfd"]}
+{"fn": "flow_topology", "args": ["internal_cfd"]}
+{"fn": "topology_of", "args": ["internal_cfd"]}
+{"fn": "flow_kind_of", "args": ["internal_cfd"]}
+{"fn": "purpose_label", "args": ["conjugate_heat_transfer"]}
+{"fn": "input_kind_label", "args": ["conjugate_heat_transfer"]}
+{"fn": "flow_topology", "args": ["conjugate_heat_transfer"]}
+{"fn": "topology_of", "args": ["conjugate_heat_transfer"]}
+{"fn": "flow_kind_of", "args": ["conjugate_heat_transfer"]}
+{"fn": "purpose_label", "args": [""]}
+{"fn": "input_kind_label", "args": [""]}
+{"fn": "flow_topology", "args": [""]}
+{"fn": "topology_of", "args": [""]}
+{"fn": "flow_kind_of", "args": [""]}
+{"fn": "purpose_label", "args": [" structural"]}
+{"fn": "input_kind_label", "args": [" structural"]}
+{"fn": "flow_topology", "args": [" structural"]}
+{"fn": "topology_of", "args": [" structural"]}
+{"fn": "flow_kind_of", "args": [" structural"]}
+{"fn": "purpose_label", "args": ["Structural"]}
+{"fn": "input_kind_label", "args": ["Structural"]}
+{"fn": "flow_topology", "args": ["Structural"]}
+{"fn": "topology_of", "args": ["Structural"]}
+{"fn": "flow_kind_of", "args": ["Structural"]}
+{"fn": "purpose_label", "args": ["x"]}
+{"fn": "input_kind_label", "args": ["x"]}
+{"fn": "flow_topology", "args": ["x"]}
+{"fn": "topology_of", "args": ["x"]}
+{"fn": "flow_kind_of", "args": ["x"]}
+{"fn": "purpose_label", "args": ["solid-body"]}
+{"fn": "input_kind_label", "args": ["solid-body"]}
+{"fn": "flow_topology", "args": ["solid-body"]}
+{"fn": "topology_of", "args": ["solid-body"]}
+{"fn": "flow_kind_of", "args": ["solid-body"]}
+{"fn": "purpose_label", "args": ["fluid-domain"]}
+{"fn": "input_kind_label", "args": ["fluid-domain"]}
+{"fn": "flow_topology", "args": ["fluid-domain"]}
+{"fn": "topology_of", "args": ["fluid-domain"]}
+{"fn": "flow_kind_of", "args": ["fluid-domain"]}
+{"fn": "purpose_label", "args": ["planar-domain"]}
+{"fn": "input_kind_label", "args": ["planar-domain"]}
+{"fn": "flow_topology", "args": ["planar-domain"]}
+{"fn": "topology_of", "args": ["planar-domain"]}
+{"fn": "flow_kind_of", "args": ["planar-domain"]}
+{"fn": "purpose_label", "args": [" Solid body"]}
+{"fn": "input_kind_label", "args": [" Solid body"]}
+{"fn": "flow_topology", "args": [" Solid body"]}
+{"fn": "topology_of", "args": [" Solid body"]}
+{"fn": "flow_kind_of", "args": [" Solid body"]}
+{"fn": "roles_for_purposes", "args": [["structural", "external_cfd", "internal_cfd", "conjugate_heat_transfer"]]}
+{"fn": "roles_for_purposes", "args": [["conjugate_heat_transfer", "internal_cfd", "external_cfd", "structural"]]}
+{"fn": "roles_for_purposes", "args": [["structural"]]}
+{"fn": "roles_for_purposes", "args": [["internal_cfd", "external_cfd"]]}
+{"fn": "roles_for_purposes", "args": [[]]}
+{"fn": "roles_for_purposes", "args": [{"$tuple": ["structural", "external_cfd", "internal_cfd", "conjugate_heat_transfer"]}]}
+{"fn": "roles_for_purposes", "args": [{"$tuple": ["structural"]}]}
+{"fn": "roles_for_purposes", "args": [{"$set": ["internal_cfd"]}]}
+{"fn": "roles_for_purposes", "args": [["structural", "x"]]}
+{"fn": "roles_for_purposes", "args": [["x"]]}
+{"fn": "roles_for_purposes", "args": [[1]]}
+{"fn": "roles_for_purposes", "args": [[1.5]]}
+{"fn": "roles_for_purposes", "args": [[null]]}
+{"fn": "roles_for_purposes", "args": [[true]]}
+{"fn": "roles_for_purposes", "args": [[["a"]]]}
+{"fn": "roles_for_purposes", "args": [[{"a": 1}]]}
+{"fn": "roles_for_purposes", "args": [[{"$tuple": [1, 2]}]]}
+{"fn": "roles_for_purposes", "args": [[{"$tuple": [1, ["a"]]}]]}
+{"fn": "roles_for_purposes", "args": [[{"$set": [1]}]]}
+{"fn": "roles_for_purposes", "args": [{"structural": 1, "external_cfd": 2}]}
+{"fn": "roles_for_purposes", "args": ["x"]}
+{"fn": "roles_for_purposes", "args": [""]}
+{"fn": "roles_for_purposes", "args": [null]}
+{"fn": "roles_for_purposes", "args": [0]}
+{"fn": "roles_for_purposes", "args": [1]}
+{"fn": "roles_for_purposes", "args": [true]}
+{"fn": "roles_for_purposes", "args": [1.5]}
+{"fn": "roles_for_purposes", "args": [{"$tuple": []}]}
+{"fn": "roles_for_purposes", "args": [[{"$num": "NaN"}]]}
+{"fn": "roles_for_purposes", "args": [[{"$int": "123456789012345678901"}]]}
+{"fn": "roles_for_purposes", "args": [[{"$tuple": ["a"]}]]}
+{"fn": "roles_for_purposes", "args": [["it's"]]}
+{"fn": "roles_for_purposes", "args": [["é​"]]}
+{"fn": "roles_for_purposes", "args": [[{"$object": {"$int": "5"}}]]}
+{"fn": "roles_for_purposes", "args": [{"$object": {"$int": "5"}}]}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": [null, 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["body-surface", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["solid-assembly", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["planar-domain", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": ["solid-volume", "surface-mesh"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", ["fluid-volume"]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", ["fluid-volume"]], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", ["fluid-volume"]], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "multiregion-volume"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "multiregion-volume"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "multiregion-volume"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", "multiregion-volume"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "a fluid-volume b"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "a fluid-volume b"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", "a fluid-volume b"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid"], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid"], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid"], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid"], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", "fluid"], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"fluid-volume": 1}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"fluid-volume": 1}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"fluid-volume": 1}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$set": ["fluid-volume"]}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", []], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", []], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", []], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", []], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", []], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", null], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", null], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", null], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", null], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", null], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", 1], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", 1], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", 1], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", 1], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", 1], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", true], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", true], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", true], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", true], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", true], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": []}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": []}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": []}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$tuple": []}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", {"$object": {"$set": "fluid-volume"}}], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", 1.5], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["x", 1.5], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", 1.5], "kwargs": {"topology": "external", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["x", 1.5], "kwargs": {"topology": "internal", "form": "cad"}}
+{"fn": "kinds_admitted_as", "args": ["x", 1.5], "kwargs": {"topology": "internal", "form": ""}}
+{"fn": "purpose_keys", "args": []}
+{"fn": "roles_for_purposes", "args": [[{"$utf16": [55296]}]]}
+{"fn": "roles_for_purposes", "args": [{"$utf16": [55296]}]}
+{"fn": "roles_for_purposes", "args": [{"$dict": [[{"$utf16": [55296]}, 1]]}]}
+{"fn": "roles_for_purposes", "args": [{"$dict": [[1, "a"]]}]}
+{"fn": "roles_for_purposes", "args": [{"$dict": [["structural", 1], [2, 3]]}]}
+{"fn": "roles_for_purposes", "args": [{"$bytes": [97]}]}
+{"fn": "roles_for_purposes", "args": [[{"$bytes": [120]}]]}
+{"fn": "roles_for_purposes", "args": [[{"$tuple": [1, {"$bytes": [1]}]}]]}
+{"fn": "roles_for_purposes", "args": [["structural", {"$utf16": [56320, 120]}]]}
+{"fn": "roles_for_purposes", "args": [{"$utf16": [55296, 56320]}]}
+{"fn": "roles_for_purposes", "args": [["\ud83d\ude00"]]}
+{"fn": "roles_for_purposes", "args": [[{"$dict": [[1, 2]]}]]}
+{"fn": "roles_for_purposes", "args": [{"$utf16": [97, 98, 55296]}]}
+{"fn": "kinds_admitted_as", "args": [null, {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$utf16": [55296, 102, 108, 117, 105, 100, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$utf16": [102, 108, 117, 105, 100, 55296, 45, 118, 111, 108, 117, 109, 101]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$dict": [["fluid-volume", 1], [2, 0]]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$dict": [["fluid-volume", 1], [2, 0]]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$dict": [["fluid-volume", 1], [2, 0]]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$dict": [["fluid-volume", 1], [2, 0]]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$dict": [["fluid-volume", 1], [2, 0]]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$dict": [["fluid-volume", 1], [2, 0]]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$dict": [[2, 0]]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$dict": [[2, 0]]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$dict": [[2, 0]]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$dict": [[2, 0]]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$dict": [[2, 0]]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$dict": [[2, 0]]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, {"$bytes": [102, 108]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, {"$bytes": [102, 108]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$bytes": [102, 108]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", {"$bytes": [102, 108]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$bytes": [102, 108]}], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", {"$bytes": [102, 108]}], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, [{"$bytes": [102]}]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, [{"$bytes": [102]}]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", [{"$bytes": [102]}]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", [{"$bytes": [102]}]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", [{"$bytes": [102]}]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", [{"$bytes": [102]}]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": [null, [{"$utf16": [55296]}]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": [null, [{"$utf16": [55296]}]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", [{"$utf16": [55296]}]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["solid-body", [{"$utf16": [55296]}]], "kwargs": {"topology": "internal", "form": "surface"}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", [{"$utf16": [55296]}]], "kwargs": {"topology": "", "form": ""}}
+{"fn": "kinds_admitted_as", "args": ["fluid-domain", [{"$utf16": [55296]}]], "kwargs": {"topology": "internal", "form": "surface"}}

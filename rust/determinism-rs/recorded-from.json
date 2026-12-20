@@ -1,0 +1,68 @@
+{
+  "unit": "src/meshpipeline/engines/determinism.py",
+  "files": 5,
+  "fingerprint": "7e7dbdc5f17102c4",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/determinism.py": "3927f947b0047f05b359dacad450748526ef58436c2fab04e65f9c17fd3626ff",
+    "src/meshpipeline/settings/__init__.py": "0976c40e07735e3c5005c3d35a36bc00379c957f3ecd97abf98beec3666a16ac",
+    "src/meshpipeline/settings/env.py": "2b1a87c39e718506c23e8898a4ecf943af1d720d40a291c5d9ccaef81607dc0d"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 238,
+  "cases_hash": "a3690801c7652cf4",
+  "coverage": {
+    "lines": 369,
+    "reached": 105,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/determinism.py",
+        "lines": 369,
+        "reached": 105,
+        "missed": "63, 116-122, 134-136, 145-148, 155, 174-178, 183-187, 189-193, 202-205, 216-222, 224-231, 251, 258-261, 263, 271-279, 292-304, 309-317, 323-335, 341-343, 349-350, 357-365, 372-379, 381-386, 391-392, 397-399, 404-406, 411-413, 418-420, 426-439, 443-446, 450-454, 459-470, 475-476, 478-485, 489-493, 498, 500-504, 506-518, 525-535, 541-547, 556-574, 576-582, 586-589, 593-597"
+      }
+    ]
+  },
+  "generated": 238,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/settings/__init__.py",
+    "src/meshpipeline/settings/env.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/determinism-rs",
+      "--messages",
+      "--inputs",
+      "rust/determinism-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

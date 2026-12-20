@@ -1,0 +1,1290 @@
+{"fn": "flow_of", "args": ["structural"]}
+{"fn": "flow_of", "args": ["external_cfd"]}
+{"fn": "flow_of", "args": ["internal_cfd"]}
+{"fn": "flow_of", "args": ["conjugate_heat_transfer"]}
+{"fn": "flow_of", "args": [""]}
+{"fn": "flow_of", "args": [null]}
+{"fn": "flow_of", "args": [0]}
+{"fn": "flow_of", "args": [1]}
+{"fn": "flow_of", "args": [true]}
+{"fn": "flow_of", "args": ["x"]}
+{"fn": "flow_of", "args": [["structural"]]}
+{"fn": "flow_of", "args": [{"$utf16": [55296]}]}
+{"fn": "flow_of", "args": [" structural"]}
+{"fn": "ladder_order", "args": ["external"]}
+{"fn": "ladder_order", "args": ["external", null]}
+{"fn": "engines_for", "args": ["external", "cad"]}
+{"fn": "engines_for", "args": ["external", "surface"]}
+{"fn": "engines_for", "args": ["external", ""]}
+{"fn": "engines_for", "args": ["external", "stl"]}
+{"fn": "engines_for", "args": ["external", "CAD"]}
+{"fn": "ladder_order", "args": ["internal"]}
+{"fn": "ladder_order", "args": ["internal", null]}
+{"fn": "engines_for", "args": ["internal", "cad"]}
+{"fn": "engines_for", "args": ["internal", "surface"]}
+{"fn": "engines_for", "args": ["internal", ""]}
+{"fn": "engines_for", "args": ["internal", "stl"]}
+{"fn": "engines_for", "args": ["internal", "CAD"]}
+{"fn": "ladder_order", "args": ["multi-region"]}
+{"fn": "ladder_order", "args": ["multi-region", null]}
+{"fn": "engines_for", "args": ["multi-region", "cad"]}
+{"fn": "engines_for", "args": ["multi-region", "surface"]}
+{"fn": "engines_for", "args": ["multi-region", ""]}
+{"fn": "engines_for", "args": ["multi-region", "stl"]}
+{"fn": "engines_for", "args": ["multi-region", "CAD"]}
+{"fn": "ladder_order", "args": ["structural"]}
+{"fn": "ladder_order", "args": ["structural", null]}
+{"fn": "engines_for", "args": ["structural", "cad"]}
+{"fn": "engines_for", "args": ["structural", "surface"]}
+{"fn": "engines_for", "args": ["structural", ""]}
+{"fn": "engines_for", "args": ["structural", "stl"]}
+{"fn": "engines_for", "args": ["structural", "CAD"]}
+{"fn": "ladder_order", "args": [""]}
+{"fn": "ladder_order", "args": ["", null]}
+{"fn": "engines_for", "args": ["", "cad"]}
+{"fn": "engines_for", "args": ["", "surface"]}
+{"fn": "engines_for", "args": ["", ""]}
+{"fn": "engines_for", "args": ["", "stl"]}
+{"fn": "engines_for", "args": ["", "CAD"]}
+{"fn": "ladder_order", "args": ["x"]}
+{"fn": "ladder_order", "args": ["x", null]}
+{"fn": "engines_for", "args": ["x", "cad"]}
+{"fn": "engines_for", "args": ["x", "surface"]}
+{"fn": "engines_for", "args": ["x", ""]}
+{"fn": "engines_for", "args": ["x", "stl"]}
+{"fn": "engines_for", "args": ["x", "CAD"]}
+{"fn": "ladder_order", "args": ["Internal"]}
+{"fn": "ladder_order", "args": ["Internal", null]}
+{"fn": "engines_for", "args": ["Internal", "cad"]}
+{"fn": "engines_for", "args": ["Internal", "surface"]}
+{"fn": "engines_for", "args": ["Internal", ""]}
+{"fn": "engines_for", "args": ["Internal", "stl"]}
+{"fn": "engines_for", "args": ["Internal", "CAD"]}
+{"fn": "ladder_order", "args": ["internal", {}]}
+{"fn": "ladder_order", "args": ["", {}]}
+{"fn": "engines_for", "args": ["external", "cad", {}]}
+{"fn": "capability_table", "args": [{}]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, {}]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, {}]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": {}}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": {}}}
+{"fn": "ladder_order", "args": ["internal", []]}
+{"fn": "ladder_order", "args": ["", []]}
+{"fn": "engines_for", "args": ["external", "cad", []]}
+{"fn": "capability_table", "args": [[]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, []]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, []]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": []}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": []}}
+{"fn": "ladder_order", "args": ["internal", ""]}
+{"fn": "ladder_order", "args": ["", ""]}
+{"fn": "engines_for", "args": ["external", "cad", ""]}
+{"fn": "capability_table", "args": [""]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, ""]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, ""]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": ""}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": ""}}
+{"fn": "ladder_order", "args": ["internal", "x"]}
+{"fn": "ladder_order", "args": ["", "x"]}
+{"fn": "engines_for", "args": ["external", "cad", "x"]}
+{"fn": "capability_table", "args": ["x"]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, "x"]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, "x"]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": "x"}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": "x"}}
+{"fn": "ladder_order", "args": ["internal", ["ab"]]}
+{"fn": "ladder_order", "args": ["", ["ab"]]}
+{"fn": "engines_for", "args": ["external", "cad", ["ab"]]}
+{"fn": "capability_table", "args": [["ab"]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, ["ab"]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, ["ab"]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": ["ab"]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": ["ab"]}}
+{"fn": "ladder_order", "args": ["internal", ["ab", "cd"]]}
+{"fn": "ladder_order", "args": ["", ["ab", "cd"]]}
+{"fn": "engines_for", "args": ["external", "cad", ["ab", "cd"]]}
+{"fn": "capability_table", "args": [["ab", "cd"]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, ["ab", "cd"]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, ["ab", "cd"]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": ["ab", "cd"]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": ["ab", "cd"]}}
+{"fn": "ladder_order", "args": ["internal", [[1, 2]]]}
+{"fn": "ladder_order", "args": ["", [[1, 2]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[1, 2]]]}
+{"fn": "capability_table", "args": [[[1, 2]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[1, 2]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[1, 2]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[1, 2]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[1, 2]]}}
+{"fn": "ladder_order", "args": ["internal", [1]]}
+{"fn": "ladder_order", "args": ["", [1]]}
+{"fn": "engines_for", "args": ["external", "cad", [1]]}
+{"fn": "capability_table", "args": [[1]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [1]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [1]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [1]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [1]}}
+{"fn": "ladder_order", "args": ["internal", [["a"]]]}
+{"fn": "ladder_order", "args": ["", [["a"]]]}
+{"fn": "engines_for", "args": ["external", "cad", [["a"]]]}
+{"fn": "capability_table", "args": [[["a"]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [["a"]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [["a"]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [["a"]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [["a"]]}}
+{"fn": "ladder_order", "args": ["internal", [[["a"], 1]]]}
+{"fn": "ladder_order", "args": ["", [[["a"], 1]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[["a"], 1]]]}
+{"fn": "capability_table", "args": [[[["a"], 1]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[["a"], 1]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[["a"], 1]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[["a"], 1]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[["a"], 1]]}}
+{"fn": "ladder_order", "args": ["internal", {"gmsh": 1}]}
+{"fn": "ladder_order", "args": ["", {"gmsh": 1}]}
+{"fn": "engines_for", "args": ["external", "cad", {"gmsh": 1}]}
+{"fn": "capability_table", "args": [{"gmsh": 1}]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, {"gmsh": 1}]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, {"gmsh": 1}]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": {"gmsh": 1}}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": {"gmsh": 1}}}
+{"fn": "ladder_order", "args": ["internal", {"a": {"b": "c"}}]}
+{"fn": "ladder_order", "args": ["", {"a": {"b": "c"}}]}
+{"fn": "engines_for", "args": ["external", "cad", {"a": {"b": "c"}}]}
+{"fn": "capability_table", "args": [{"a": {"b": "c"}}]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, {"a": {"b": "c"}}]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, {"a": {"b": "c"}}]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": {"a": {"b": "c"}}}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": {"a": {"b": "c"}}}}
+{"fn": "ladder_order", "args": ["internal", {"a": null}]}
+{"fn": "ladder_order", "args": ["", {"a": null}]}
+{"fn": "engines_for", "args": ["external", "cad", {"a": null}]}
+{"fn": "capability_table", "args": [{"a": null}]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, {"a": null}]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, {"a": null}]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": {"a": null}}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": {"a": null}}}
+{"fn": "ladder_order", "args": ["internal", 0]}
+{"fn": "ladder_order", "args": ["", 0]}
+{"fn": "engines_for", "args": ["external", "cad", 0]}
+{"fn": "capability_table", "args": [0]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, 0]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, 0]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": 0}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": 0}}
+{"fn": "ladder_order", "args": ["internal", true]}
+{"fn": "ladder_order", "args": ["", true]}
+{"fn": "engines_for", "args": ["external", "cad", true]}
+{"fn": "capability_table", "args": [true]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, true]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, true]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": true}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": true}}
+{"fn": "ladder_order", "args": ["internal", [["gmsh", {}]]]}
+{"fn": "ladder_order", "args": ["", [["gmsh", {}]]]}
+{"fn": "engines_for", "args": ["external", "cad", [["gmsh", {}]]]}
+{"fn": "capability_table", "args": [[["gmsh", {}]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [["gmsh", {}]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [["gmsh", {}]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [["gmsh", {}]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [["gmsh", {}]]}}
+{"fn": "ladder_order", "args": ["internal", [["b", 1], ["a", 2]]]}
+{"fn": "ladder_order", "args": ["", [["b", 1], ["a", 2]]]}
+{"fn": "engines_for", "args": ["external", "cad", [["b", 1], ["a", 2]]]}
+{"fn": "capability_table", "args": [[["b", 1], ["a", 2]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [["b", 1], ["a", 2]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [["b", 1], ["a", 2]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [["b", 1], ["a", 2]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [["b", 1], ["a", 2]]}}
+{"fn": "ladder_order", "args": ["internal", [[1, "x"], ["a", 2]]]}
+{"fn": "ladder_order", "args": ["", [[1, "x"], ["a", 2]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[1, "x"], ["a", 2]]]}
+{"fn": "capability_table", "args": [[[1, "x"], ["a", 2]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[1, "x"], ["a", 2]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[1, "x"], ["a", 2]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[1, "x"], ["a", 2]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[1, "x"], ["a", 2]]}}
+{"fn": "ladder_order", "args": ["internal", [[2, "x"], [1, "y"], [3, "z"]]]}
+{"fn": "ladder_order", "args": ["", [[2, "x"], [1, "y"], [3, "z"]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[2, "x"], [1, "y"], [3, "z"]]]}
+{"fn": "capability_table", "args": [[[2, "x"], [1, "y"], [3, "z"]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[2, "x"], [1, "y"], [3, "z"]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[2, "x"], [1, "y"], [3, "z"]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[2, "x"], [1, "y"], [3, "z"]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[2, "x"], [1, "y"], [3, "z"]]}}
+{"fn": "ladder_order", "args": ["internal", [["a", 1], ["abc"]]]}
+{"fn": "ladder_order", "args": ["", [["a", 1], ["abc"]]]}
+{"fn": "engines_for", "args": ["external", "cad", [["a", 1], ["abc"]]]}
+{"fn": "capability_table", "args": [[["a", 1], ["abc"]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [["a", 1], ["abc"]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [["a", 1], ["abc"]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [["a", 1], ["abc"]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [["a", 1], ["abc"]]}}
+{"fn": "ladder_order", "args": ["internal", [["a", 1], [["l"], 2]]]}
+{"fn": "ladder_order", "args": ["", [["a", 1], [["l"], 2]]]}
+{"fn": "engines_for", "args": ["external", "cad", [["a", 1], [["l"], 2]]]}
+{"fn": "capability_table", "args": [[["a", 1], [["l"], 2]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [["a", 1], [["l"], 2]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [["a", 1], [["l"], 2]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [["a", 1], [["l"], 2]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [["a", 1], [["l"], 2]]}}
+{"fn": "ladder_order", "args": ["internal", {"$dict": [[1, "x"], [null, "y"]]}]}
+{"fn": "ladder_order", "args": ["", {"$dict": [[1, "x"], [null, "y"]]}]}
+{"fn": "engines_for", "args": ["external", "cad", {"$dict": [[1, "x"], [null, "y"]]}]}
+{"fn": "capability_table", "args": [{"$dict": [[1, "x"], [null, "y"]]}]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, {"$dict": [[1, "x"], [null, "y"]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, {"$dict": [[1, "x"], [null, "y"]]}]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": {"$dict": [[1, "x"], [null, "y"]]}}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": {"$dict": [[1, "x"], [null, "y"]]}}}
+{"fn": "ladder_order", "args": ["internal", [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]]}
+{"fn": "ladder_order", "args": ["", [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]]}
+{"fn": "capability_table", "args": [[[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[{"$tuple": [1, 2]}, "x"], [{"$tuple": [1, 3]}, "y"]]}}
+{"fn": "ladder_order", "args": ["internal", [[1, "x"], [true, "y"]]]}
+{"fn": "ladder_order", "args": ["", [[1, "x"], [true, "y"]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[1, "x"], [true, "y"]]]}
+{"fn": "capability_table", "args": [[[1, "x"], [true, "y"]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[1, "x"], [true, "y"]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[1, "x"], [true, "y"]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[1, "x"], [true, "y"]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[1, "x"], [true, "y"]]}}
+{"fn": "ladder_order", "args": ["internal", [[1.5, "x"], [1, "y"], ["s", "z"]]]}
+{"fn": "ladder_order", "args": ["", [[1.5, "x"], [1, "y"], ["s", "z"]]]}
+{"fn": "engines_for", "args": ["external", "cad", [[1.5, "x"], [1, "y"], ["s", "z"]]]}
+{"fn": "capability_table", "args": [[[1.5, "x"], [1, "y"], ["s", "z"]]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [[1.5, "x"], [1, "y"], ["s", "z"]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [[1.5, "x"], [1, "y"], ["s", "z"]]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [[1.5, "x"], [1, "y"], ["s", "z"]]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [[1.5, "x"], [1, "y"], ["s", "z"]]}}
+{"fn": "ladder_order", "args": ["internal", {"$tuple": [["ab"]]}]}
+{"fn": "ladder_order", "args": ["", {"$tuple": [["ab"]]}]}
+{"fn": "engines_for", "args": ["external", "cad", {"$tuple": [["ab"]]}]}
+{"fn": "capability_table", "args": [{"$tuple": [["ab"]]}]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, {"$tuple": [["ab"]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, {"$tuple": [["ab"]]}]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": {"$tuple": [["ab"]]}}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": {"$tuple": [["ab"]]}}}
+{"fn": "ladder_order", "args": ["internal", [{"ab": 1}]]}
+{"fn": "ladder_order", "args": ["", [{"ab": 1}]]}
+{"fn": "engines_for", "args": ["external", "cad", [{"ab": 1}]]}
+{"fn": "capability_table", "args": [[{"ab": 1}]]}
+{"fn": "engines_covering", "args": [["gmsh", "vmtk"], "internal", 3, [{"ab": 1}]]}
+{"fn": "engines_covering", "args": [["gmsh"], "external", 3, [{"ab": 1}]]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"specs": [{"ab": 1}]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"specs": [{"ab": 1}]}}
+{"fn": "capability_table", "args": []}
+{"fn": "capability_table", "args": [null]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", null]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", null]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 0]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 0]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 1]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 1]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 2]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 2]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 3]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 3]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 24]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 24]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 25]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 25]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", 100]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", 100]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "internal", -1]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "internal", -1]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", null]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", null]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 0]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 0]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 1]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 1]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 2]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 2]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 3]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 3]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 24]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 24]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 25]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 25]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", 100]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", 100]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "external", -1]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "external", -1]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", null]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", null]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 0]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 0]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 1]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 1]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 2]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 2]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 3]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 3]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 24]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 24]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 25]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 25]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", 100]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", 100]}
+{"fn": "engines_covering", "args": [["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"], "multi-region", -1]}
+{"fn": "engines_covering", "args": [["x", "gmsh", "vmtk", "netgen"], "multi-region", -1]}
+{"fn": "engines_covering", "args": [[], "internal", 5]}
+{"fn": "engine_words", "args": ["bodyfit"]}
+{"fn": "engine_words", "args": ["cfmesh"]}
+{"fn": "engine_words", "args": ["gmsh"]}
+{"fn": "engine_words", "args": ["netgen"]}
+{"fn": "engine_words", "args": ["snapgrid"]}
+{"fn": "engine_words", "args": ["snappy"]}
+{"fn": "engine_words", "args": ["snappy_multiregion"]}
+{"fn": "engine_words", "args": ["vmtk"]}
+{"fn": "engine_words", "args": [""]}
+{"fn": "engine_words", "args": ["x"]}
+{"fn": "engine_words", "args": [" gmsh "]}
+{"fn": "engine_words", "args": ["Gmsh"]}
+{"fn": "form_words", "args": ["cad"]}
+{"fn": "form_words", "args": ["cad"], "kwargs": {"short": true}}
+{"fn": "form_words", "args": ["surface"]}
+{"fn": "form_words", "args": ["surface"], "kwargs": {"short": true}}
+{"fn": "form_words", "args": [""]}
+{"fn": "form_words", "args": [""], "kwargs": {"short": true}}
+{"fn": "form_words", "args": ["stl"]}
+{"fn": "form_words", "args": ["stl"], "kwargs": {"short": true}}
+{"fn": "form_words", "args": ["CAD"]}
+{"fn": "form_words", "args": ["CAD"], "kwargs": {"short": true}}
+{"fn": "form_words", "args": ["surface "]}
+{"fn": "form_words", "args": ["surface "], "kwargs": {"short": true}}
+{"fn": "flow_words", "args": ["external"]}
+{"fn": "flow_words", "args": ["internal"]}
+{"fn": "flow_words", "args": ["multi-region"]}
+{"fn": "flow_words", "args": ["structural"]}
+{"fn": "flow_words", "args": [""]}
+{"fn": "flow_words", "args": ["x"]}
+{"fn": "flow_words", "args": ["Internal"]}
+{"fn": "who_can", "args": ["external", "cad"]}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["external", "cad"]}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["external", "surface"]}
+{"fn": "who_can", "args": ["external", "surface"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["external", "surface"]}
+{"fn": "who_can", "args": ["external", "surface"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["external", "surface"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["external", "surface"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["external", "surface"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["external", ""]}
+{"fn": "who_can", "args": ["external", ""], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["external", ""]}
+{"fn": "who_can", "args": ["external", ""], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["external", ""], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["external", ""], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["external", ""], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["external", "stl"]}
+{"fn": "who_can", "args": ["external", "stl"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["external", "stl"]}
+{"fn": "who_can", "args": ["external", "stl"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["external", "stl"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["external", "stl"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["external", "stl"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["internal", "cad"]}
+{"fn": "who_can", "args": ["internal", "cad"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["internal", "cad"]}
+{"fn": "who_can", "args": ["internal", "cad"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["internal", "cad"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["internal", "cad"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["internal", "cad"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["internal", "surface"]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["internal", "surface"]}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["internal", ""]}
+{"fn": "who_can", "args": ["internal", ""], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["internal", ""]}
+{"fn": "who_can", "args": ["internal", ""], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["internal", ""], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["internal", ""], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["internal", ""], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["internal", "stl"]}
+{"fn": "who_can", "args": ["internal", "stl"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["internal", "stl"]}
+{"fn": "who_can", "args": ["internal", "stl"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["internal", "stl"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["internal", "stl"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["internal", "stl"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["multi-region", "cad"]}
+{"fn": "who_can", "args": ["multi-region", "cad"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["multi-region", "cad"]}
+{"fn": "who_can", "args": ["multi-region", "cad"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["multi-region", "cad"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["multi-region", "cad"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["multi-region", "cad"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["multi-region", "surface"]}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"]}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["multi-region", ""]}
+{"fn": "who_can", "args": ["multi-region", ""], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["multi-region", ""]}
+{"fn": "who_can", "args": ["multi-region", ""], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["multi-region", ""], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["multi-region", ""], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["multi-region", ""], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["multi-region", "stl"]}
+{"fn": "who_can", "args": ["multi-region", "stl"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["multi-region", "stl"]}
+{"fn": "who_can", "args": ["multi-region", "stl"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["multi-region", "stl"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["multi-region", "stl"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["multi-region", "stl"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["structural", "cad"]}
+{"fn": "who_can", "args": ["structural", "cad"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["structural", "cad"]}
+{"fn": "who_can", "args": ["structural", "cad"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["structural", "cad"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["structural", "cad"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["structural", "cad"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["structural", "surface"]}
+{"fn": "who_can", "args": ["structural", "surface"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["structural", "surface"]}
+{"fn": "who_can", "args": ["structural", "surface"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["structural", "surface"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["structural", "surface"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["structural", "surface"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["structural", ""]}
+{"fn": "who_can", "args": ["structural", ""], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["structural", ""]}
+{"fn": "who_can", "args": ["structural", ""], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["structural", ""], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["structural", ""], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["structural", ""], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["structural", "stl"]}
+{"fn": "who_can", "args": ["structural", "stl"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["structural", "stl"]}
+{"fn": "who_can", "args": ["structural", "stl"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["structural", "stl"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["structural", "stl"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["structural", "stl"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["", "cad"]}
+{"fn": "who_can", "args": ["", "cad"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["", "cad"]}
+{"fn": "who_can", "args": ["", "cad"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["", "cad"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["", "cad"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["", "cad"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["", "surface"]}
+{"fn": "who_can", "args": ["", "surface"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["", "surface"]}
+{"fn": "who_can", "args": ["", "surface"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["", "surface"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["", "surface"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["", "surface"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["", ""]}
+{"fn": "who_can", "args": ["", ""], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["", ""]}
+{"fn": "who_can", "args": ["", ""], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["", ""], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["", ""], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["", ""], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["", "stl"]}
+{"fn": "who_can", "args": ["", "stl"], "kwargs": {"named": false}}
+{"fn": "way_on", "args": ["", "stl"]}
+{"fn": "who_can", "args": ["", "stl"], "kwargs": {"exclude": ["snappy", "cfmesh"]}}
+{"fn": "way_on", "args": ["", "stl"], "kwargs": {"exclude": ["bodyfit", "cfmesh", "gmsh", "netgen", "snapgrid", "snappy", "snappy_multiregion", "vmtk"]}}
+{"fn": "who_can", "args": ["", "stl"], "kwargs": {"able": []}}
+{"fn": "way_on", "args": ["", "stl"], "kwargs": {"able": []}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": null, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": null, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": null, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": null}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["vmtk", "netgen"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [], "surface": ["snappy"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"stl": ["x"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": "ab"}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": ["gmsh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": {"$tuple": ["gmsh", "vmtk", "bodyfit"]}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": [1, null, "vmtk"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": 5}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]], "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": [["cad", ["gmsh"]]]}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x"}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x"}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x", "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": "x"}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"$dict": [[1, ["a"]], ["cad", ["gmsh"]]]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [{"$utf16": [55296]}]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": {"gmsh": 1}}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"cad": [" gmsh", ["x"], 1.5, true]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": null, "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": [], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["gmsh"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["internal", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["external", "cad"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "who_can", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}, "named": false}}
+{"fn": "way_on", "args": ["multi-region", "surface"], "kwargs": {"able": ["vmtk", "netgen", "x"], "takers": {"surface": ["snappy"], "cad": ["cfmesh"]}}}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", 3]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", 1]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", null]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", 3.0]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", "3"]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", true]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", -5]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", 24]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "internal", 25]}
+{"fn": "engines_covering", "args": [{"vmtk": null, "cfmesh": null, "netgen": null, "x": null}, "external", 3]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", 3]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", 1]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", null]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", 3.0]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", "3"]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", true]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", -5]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", 24]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "internal", 25]}
+{"fn": "engines_covering", "args": [{"$set": ["vmtk"]}, "external", 3]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", 3]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", 1]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", null]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", 3.0]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", "3"]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", true]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", -5]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", 24]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "internal", 25]}
+{"fn": "engines_covering", "args": [{"$tuple": ["vmtk", "cfmesh", "netgen"]}, "external", 3]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", 3]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", 1]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", null]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", 3.0]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", "3"]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", true]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", -5]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", 24]}
+{"fn": "engines_covering", "args": ["vmtk", "internal", 25]}
+{"fn": "engines_covering", "args": ["vmtk", "external", 3]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", 3]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", 1]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", null]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", 3.0]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", "3"]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", true]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", -5]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", 24]}
+{"fn": "engines_covering", "args": [["vmtk", null], "internal", 25]}
+{"fn": "engines_covering", "args": [["vmtk", null], "external", 3]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", 3]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", 1]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", null]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", 3.0]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", "3"]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", true]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", -5]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", 24]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "internal", 25]}
+{"fn": "engines_covering", "args": [["vmtk", 1, true], "external", 3]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", 3]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", 1]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", null]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", 3.0]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", "3"]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", true]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", -5]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", 24]}
+{"fn": "engines_covering", "args": [[["a"]], "internal", 25]}
+{"fn": "engines_covering", "args": [[["a"]], "external", 3]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", 3]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", 1]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", null]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", 3.0]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", "3"]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", true]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", -5]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", 24]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "internal", 25]}
+{"fn": "engines_covering", "args": [{"$dict": [[1, null], ["vmtk", null]]}, "external", 3]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", 3]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", 1]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", null]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", 3.0]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", "3"]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", true]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", -5]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", 24]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "internal", 25]}
+{"fn": "engines_covering", "args": [[{"$utf16": [55296]}], "external", 3]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", 3]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", 1]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", null]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", 3.0]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", "3"]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", true]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", {"$int": "1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", {"$int": "-1000000000000000000000000000000"}]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", -5]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", 24]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "internal", 25]}
+{"fn": "engines_covering", "args": [{"$bytes": [97]}, "external", 3]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$bytes": [120]}, 1]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$bytes": [120]}, 1]]}]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$num": "NaN"}, 1]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$num": "NaN"}, 1]]}]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$bytes": [97]}, 1], [{"$bytes": [98]}, 2]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$bytes": [97]}, 1], [{"$bytes": [98]}, 2]]}]}
+{"fn": "capability_table", "args": [[[{"$bytes": [97]}, 1], [{"$bytes": [97]}, 2]]]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, [[{"$bytes": [97]}, 1], [{"$bytes": [97]}, 2]]]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$tuple": [{"$bytes": [97]}]}, 1]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$tuple": [{"$bytes": [97]}]}, 1]]}]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$bytes": [98]}, 1], [{"$bytes": [97]}, 2], [{"$bytes": [99]}, 3]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$bytes": [98]}, 1], [{"$bytes": [97]}, 2], [{"$bytes": [99]}, 3]]}]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$tuple": [1, 2]}, 1], [{"$tuple": [1]}, 2]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$tuple": [1, 2]}, 1], [{"$tuple": [1]}, 2]]}]}
+{"fn": "capability_table", "args": [{"$dict": [[{"$num": "NaN"}, 1], [1, 2]]}]}
+{"fn": "engines_covering", "args": [["gmsh"], "internal", 3, {"$dict": [[{"$num": "NaN"}, 1], [1, 2]]}]}
