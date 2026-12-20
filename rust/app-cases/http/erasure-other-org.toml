@@ -1,0 +1,19 @@
+[request]
+method = "POST"
+path = "/api/v1/account/erasure"
+body = '{"confirm_email": "other@example.com", "extra": [1]}'
+
+[request.headers]
+Content-Type = "application/json"
+X-User-Id = "other@example.com"
+
+[response]
+status = 202
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

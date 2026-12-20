@@ -6,7 +6,7 @@ path = "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/studies"
 X-User-Id = "other@example.com"
 
 [response]
-status = 200
+status = 404
 optional_headers = []
 
 [response.headers]

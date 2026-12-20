@@ -6,8 +6,7 @@ path = "/api/v1/simulation/0b10b000-0000-4000-8000-000000000001"
 X-User-Id = "other@example.com"
 
 [response]
-status = 200
-literal = ["body"]
+status = 404
 optional_headers = []
 
 [response.headers]

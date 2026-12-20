@@ -7,7 +7,6 @@ X-User-Id = "other@example.com"
 
 [response]
 status = 200
-literal = ["body"]
 optional_headers = []
 
 [response.headers]

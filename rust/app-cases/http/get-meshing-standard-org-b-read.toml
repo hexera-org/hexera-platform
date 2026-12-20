@@ -6,8 +6,7 @@ path = "/api/v1/organization/meshing-standard"
 X-User-Id = "other@example.com"
 
 [response]
-status = 200
-literal = ["body"]
+status = 404
 optional_headers = []
 
 [response.headers]

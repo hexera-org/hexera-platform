@@ -14,6 +14,8 @@ use sqlx::Row;
 
 use crate::auth::{self, Credential, Principal};
 
+#[path = "account_erasure.rs"]
+mod account_erasure;
 #[path = "account_export.rs"]
 mod account_export;
 #[path = "export_columns.rs"]
@@ -54,6 +56,9 @@ fn repair_body(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<bool> {
 pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
+    }
+    if route == "POST /api/v1/account/erasure" {
+        return account_erasure::handle(req).await;
     }
     if route == "POST /api/v1/ws/ticket" {
         return ws_ticket(req, Ticket::Job).await;
