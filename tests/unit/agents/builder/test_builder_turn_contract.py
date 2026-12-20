@@ -359,7 +359,9 @@ def test_no_builder_prompt_is_written_on_a_run_opus_owns(mode, tmp_path):
     # or a dispute's words are never written into one; the context files the executor reads are still written
     from meshpipeline.pipeline import opus_run
     for engine in ENGINES:
-        st = _state(tmp_path / engine, engine=engine, builder_mode=mode, retry_count=1 if mode == "retry" else 0,
+        # (a 3D flow run: _state defaults to the kept 2D route)
+        st = _state(tmp_path / engine, engine=engine, dimensionality="3D", builder_mode=mode,
+                    retry_count=1 if mode == "retry" else 0,
                     reviewer_feedback="SECRET-FEEDBACK-TOKEN", user_notes=["SECRET-NOTE-TOKEN"])
         assert opus_run.owns(st)
         prepared = attempt_mod.prepare(st, job_id="j", mode=mode)
