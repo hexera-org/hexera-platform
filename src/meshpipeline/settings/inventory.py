@@ -747,7 +747,7 @@ INVENTORY: list[Group] = [
         EnvVar("VMTK_BIN", "vmtk", help="vmtk runs as an isolated subprocess: its conda VTK cannot coexist with the app's"),
         EnvVar("CCX_BIN", "", kind="path", exposure="internal", help="the CalculiX binary the analysis model's own checks run (engines/model_check: modes, gravity reactions, rigid modes); blank = ccx on the PATH, and with none the checks are skipped and said"),
         EnvVar("CCX_THREADS", "2", kind="int", exposure="internal", help="OpenMP threads of those CalculiX checks (handed to ccx as its own OMP_NUM_THREADS)"),
-        EnvVar("BUILDER_AI", "on", exposure="internal", help="on | off: cfMesh, VMTK, gmsh (CFD) and snappy multi-region attempts are built by the builder model, and by the rules plan whenever it gives no mesh (engines/rules_plan.py, AIG-1); off = the rules plan only"),
+        EnvVar("BUILDER_AI", "on", exposure="internal", help="on | off: on the kept routes (cfMesh and gmsh 2D, snappy multi-region) attempts are built by the builder model, and by the rules plan whenever it gives no mesh (engines/rules_plan.py, AIG-1); off = the rules plan only. A run Opus owns never reaches the builder model"),
     ]),
 
     Group("Repeatability", note="INTERNAL. Same clean file in, same result out (engines/determinism.py, contracts/decision_cache.py). Every native run is stamped with what it ran under (reproducibility.json beside the mesh); every AI decision is keyed by what the model was shown.", vars=[

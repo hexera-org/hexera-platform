@@ -1,5 +1,5 @@
 # Responsibility: Verify the token estimate counts tool calls, reasoning and results, and survives a malformed message.
-from meshpipeline.agents.builder.agent import (
+from meshpipeline.agents.builder.context import (
     _BUILDER_CONTEXT_WINDOW,
     _CHECKPOINT_INJECT_THRESHOLD,
     _CHECKPOINT_RECOVER_THRESHOLD,

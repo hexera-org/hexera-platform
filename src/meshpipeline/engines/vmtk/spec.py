@@ -82,6 +82,13 @@ def _review_renderer():
     return RENDERER
 
 
+def _run_driver():
+    # A TYPED VMTK IS THE AI MESH ENGINEER'S (engines/cfd_engineer: Opus builds with it through a part, looks and
+    # fixes, engineer/routes/vmtk_cfd)
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
+
+
 # vmtk ships the richest artifact set in the product - the lumen it was given, the centerlines
 # it computed, the remeshed surface and the volume mesh. Those are exactly the artifacts its
 # advertised validation coverage ("surface fidelity to the input lumen", layers "inflated or
@@ -311,6 +318,7 @@ SPEC = EngineSpec(
         _load_criteria=_criteria,
         _load_viewer_surface=_viewer_surface,
         _load_review_renderer=_review_renderer,
+        _load_run_driver=_run_driver,
         render_artifacts=_RENDER_ARTIFACTS,
         inspection_targets=_INSPECTION_TARGETS,
         _load_target_obligations=lambda: _target_obligations,

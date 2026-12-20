@@ -37,10 +37,6 @@ ACTIONS: dict[str, str] = {
 }
 
 
-def action_for(tool_name: str) -> str:
-    return ACTIONS.get(tool_name, "Working")
-
-
 # ROUTING AS DATA. Each entry says which family owns the tool and how its arguments are drawn from
 # the call. Replacing the former `elif` chain matters beyond tidiness: a family can no longer be
 # added to the registry without also being routed, and this module cannot acquire an opinion about
@@ -164,8 +160,6 @@ _tool_list_directory = workspace.list_directory
 _tool_web_search = research.web_search
 _tool_run_python = research.run_python
 _tool_geometry_report = geometry.geometry_report
-_tool_measure_scales = geometry.measure_scales
-_tool_configure_mesh = meshing.configure_mesh
 _tool_run_mesh = meshing.run_mesh
 _tool_submit_mesh = meshing.submit_mesh
 _RUN_MESH_FEEDBACK_RESERVE = meshing._RUN_MESH_FEEDBACK_RESERVE
@@ -175,6 +169,6 @@ _contract_wall_patch = meshing._contract_wall_patch
 get_spec_run_files = meshing.get_spec_run_files
 input_contract_rejection = meshing.input_contract_rejection
 
-__all__ = ["ACTIONS", "STAGED_SURFACE", "TOOLS", "action_for", "get_spec_run_files",
+__all__ = ["ACTIONS", "STAGED_SURFACE", "TOOLS", "get_spec_run_files",
            "input_contract_rejection"]
 

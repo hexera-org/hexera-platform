@@ -1,7 +1,7 @@
 # Responsibility: Turn a staged internal-flow boundary into Netgen's plan: the local cell size at every wall point, the prism-layer stack, the cell estimate, and the ladder of rungs the native run walks.
 # Owns: the sizing rules (NG-1..NG-5 below), the size file and netgen_spec.json.
 # Boundaries: worker-side and deterministic - measured from the staged surface (engines/passage.py's field, the same one the resolution gate reads), never from the part's name; it runs no mesher.
-# Collaborates with: engines/netgen/staging.py (the staged record), engines/netgen/driver.py (calls make_plan), engines/netgen/netgen_mesh.py (reads the spec).
+# Collaborates with: engines/netgen/staging.py (the staged record), engineer/routes/netgen_cfd.py (the engineer's commands as the plan's inputs, plan_staged), engines/netgen/netgen_mesh.py (reads the spec).
 """THE NETGEN PLAN, in rules:
 
 NG-1  CELLS ACROSS THE LOCAL PASSAGE. At every wall point the cell size is 2 r / CELLS_ACROSS, r the
@@ -13,7 +13,7 @@ NG-1  CELLS ACROSS THE LOCAL PASSAGE. At every wall point the cell size is 2 r /
 NG-2  CEILING AND FLOOR. No cell is larger than the widest opening over CEILING_DIVISIONS (the
       far end of a plenum still resolves its inlet jet) and none is smaller than the narrowest size
       the field asks for; Netgen grades between them at GRADING.
-NG-3  LAYERS. The layers the request states (else DEFAULT_LAYERS when wall layers are on), growing
+NG-3  LAYERS. The layers the engineer commands (else DEFAULT_LAYERS), growing
       by GROWTH, the whole stack LAYER_STACK of the cell size at the narrowest wall (5th percentile
       by area): thick enough to carry the near-wall gradient, thin enough never to fill a narrow
       branch. One stack for the whole wall - Netgen grows one thickness - so it is sized where the
@@ -103,8 +103,8 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
               growth: float = GROWTH) -> dict:
     """The plan (NG-1..NG-5) from the measured field; pure, so tests pin every rule.
 
-    The keywords after `cell_limit` carry the user's requirements from their notes (CFDREQ-1, read by
-    engines/cfd_requirements.netgen_inputs); with none given the plan is exactly the rules' own:
+    The keywords after `cell_limit` carry the engineer's commands (engineer/routes/netgen_cfd); with none given the
+    plan is exactly the rules' own:
     `size_lo` / `size_hi` clamp every planned edge (metres, delivered), `soft_budget` replaces NG-4's
     budget (and with `user_budget` it is the user's count: it may coarsen below the floor, said),
     `target_cells` refines toward the user's count, `first_layer` / `layer_stack` / `growth` set the
@@ -130,7 +130,7 @@ def make_plan(*, wall_points: np.ndarray, wall_faces: np.ndarray, radius: np.nda
     est = estimate_cells(volume, wall_area, h_typ, layers)
     scale = 1.0
     soft = min(cell_limit, SOFT_BUDGET if soft_budget is None else int(soft_budget))
-    # the count the plan may not pass: the cell limit, or the user's own (CFDREQ-3: it wins over the floor)
+    # the count the plan may not pass: the cell limit, or the commanded one (it wins over the floor)
     limit = min(cell_limit, soft) if user_budget else cell_limit
     # the user's own size clamps can hold every size where it is: then no budget moves them (said by the caller)
     clamped = size_lo is not None or size_hi is not None
@@ -252,13 +252,41 @@ def plan_words(plan: dict) -> str:
     return s + "."
 
 
-def requested_layers(ws: Path, engine_params: dict | None) -> int:
-    """NG-3: the count the request states, else DEFAULT_LAYERS unless wall layers are off."""
-    from meshpipeline.engines.layer_census import stated_layers
-    from meshpipeline.engines.workspace_facts import read_request_txt
-    if str((engine_params or {}).get("wall_layers") or "").lower() == "off":
-        return 0
-    stated = stated_layers(read_request_txt(ws))
-    return int(stated) if stated else DEFAULT_LAYERS
+#: what the mesh machine receives of a planned case (the staged boundary, the plan, the size file, the case files)
+PAYLOAD = ("fluid_boundary.stl", SPEC_FILE, SIZE_FILE, "system", "patches_contract.txt", "engine_params.json",
+           "flow_topology", "input_kind", "purpose", "port_openings.json", "netgen_staging.json")
 
 
+def plan_staged(ws: Path, intake_patches: list | None, *, layers: int, **inputs) -> dict | None:
+    """Measure the staged boundary in `ws` and write its plan there (NG-1..NG-5): `layers` and `inputs` (make_plan's
+    keywords: size_lo / size_hi, soft_budget / user_budget / target_cells, first_layer / layer_stack / growth) are the
+    engineer's commands, carried out by the plan; what is not given is the rules' own. None when the boundary cannot
+    be read."""
+    import meshpipeline.settings.policy as polcfg
+    from meshpipeline.engines.netgen.staging import read_staging, staged_patch_files, staged_triangles
+    from meshpipeline.engines.passage import staged_passage_field
+    ws = Path(ws)
+    rec = read_staging(ws)
+    if not rec:
+        return None
+    solids, tris = staged_triangles(ws)
+    if not len(tris):
+        return None
+    files = staged_patch_files(ws, rec)
+    field = staged_passage_field(rec, {k: str(v) for k, v in files.items()}, "wall", list(intake_patches or []),
+                                 read_sharp_edges=True)
+    if field is None:
+        return None
+    pts, faces, radius = field
+    wall_name = str(rec.get("wall_name") or "wall")
+    walls = sorted({wall_name, *[k for k in solids if k == "wall" or k == wall_name]})
+    ports = [o for _k, o in (rec.get("openings") or {}).items() if isinstance(o, dict)]
+    diam = [2.0 * float(np.sqrt(float(o.get("flow_area") or o.get("area") or 0.0) / np.pi))
+            for o in ports if float(o.get("flow_area") or o.get("area") or 0.0) > 0.0]
+    wall_tris = np.concatenate([v for k, v in solids.items() if k in walls]) if walls else tris
+    wall_area = float(0.5 * np.linalg.norm(np.cross(wall_tris[:, 1] - wall_tris[:, 0],
+                                                    wall_tris[:, 2] - wall_tris[:, 0]), axis=1).sum())
+    plan = make_plan(wall_points=pts, wall_faces=faces, radius=radius, port_diameters=diam,
+                     volume=closed_volume(tris), wall_area=wall_area, walls=walls,
+                     cell_limit=int(polcfg.CELL_HARD_LIMIT), layers=int(layers), **inputs)
+    return write_plan(ws, plan, pts)

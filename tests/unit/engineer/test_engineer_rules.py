@@ -61,13 +61,17 @@ def test_the_best_mesh_is_kept_unless_a_rebuild_is_better_where_it_failed_and_no
 
 def test_engines_are_offered_by_what_they_do_and_the_plan_line_is_short():
     cfd = {r["engine"] for r in CAT.describe("cfd")}
-    assert {"bodyfit", "gmsh_cfd", "snappy", "cfmesh", "snapgrid"} <= cfd and "gmsh" not in cfd
+    assert {"bodyfit", "snappy", "cfmesh", "vmtk", "netgen"} <= cfd and "gmsh" not in cfd
+    # no row the engineer can never build (clean-out, 20 Dec): no gmsh-only CFD route; snapgrid is the ECXML
+    # electronics mesher, never offered for CFD
+    assert "gmsh_cfd" not in CAT.ENGINES and "snapgrid" not in cfd
     assert CAT.default_engine("cfd") == "bodyfit" and CAT.default_engine("fea") == "gmsh"
-    assert CAT.line("gmsh_cfd", True) == "Engine: gmsh only, as you asked"
+    assert CAT.line("vmtk", True) == "Engine: VMTK, as you asked"
     assert CAT.line("bodyfit", False) == "Engine: hex core"
-    ok, why = CAT.check_choice("snappy", "cfd", {"bodyfit", "gmsh_cfd"})
+    ok, why = CAT.check_choice("snappy", "cfd", {"bodyfit", "netgen"})
     assert not ok and "not connected" in why
-    assert not CAT.check_choice("gmsh_cfd", "fea", {"gmsh", "gmsh_cfd"})[0]
+    assert not CAT.check_choice("netgen", "fea", {"gmsh", "netgen"})[0]
+    assert not CAT.check_choice("snapgrid", "cfd", {"bodyfit", "snapgrid"})[0]
 
 
 def test_the_hex_core_takes_the_engineers_wall_size_layers_flow_and_says_what_it_cannot_do():

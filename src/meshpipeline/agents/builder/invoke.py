@@ -1,5 +1,5 @@
-# Responsibility: Classify how one builder turn ended, and turn that into the attempt's outcome.
-# Boundaries: classification of an already-finished turn.
+# Responsibility: Run one builder attempt - the engine's deterministic driver (Opus's runs), else on a kept route the builder model and its rules plan - and classify how it ended.
+# Boundaries: a run Opus owns never reaches the builder model or the notes reader: a typed engine Opus has no route for yet is built by that engine's rules plan alone.
 from __future__ import annotations
 
 import asyncio
@@ -186,8 +186,8 @@ def _handed_on(attempt: BuilderAttempt) -> str:
 async def _run_rules_plan(attempt: BuilderAttempt, state, *, job_id: str,
                           publish: ExecutionEventPublisher, timeout_s: int, why: str) -> TurnOutcome:
     """AIG-1: this attempt is built by the rules plan (engines/rules_plan) - the same
-    tools, validation and gates - because the AI gave no mesh (`why`). Never an api_failure: the
-    rules plan asks no provider, so a model outage can neither retry nor fail the run."""
+    tools, validation and gates - because the AI gave no mesh, or no model may build it (`why`). Never an api_failure:
+    the rules plan asks no provider, so a model outage can neither retry nor fail the run."""
     from meshpipeline.engines.rules_plan import RULE, RulesBuilder
     logger.warning("Builder: the rules plan builds this attempt (%s) - engine=%s job_id=%s",
                    why, attempt.engine, job_id)
@@ -197,7 +197,7 @@ async def _run_rules_plan(attempt: BuilderAttempt, state, *, job_id: str,
                 inputs={"why": why, "engine": attempt.engine,
                         "attempt": int(state.get("retry_count", 0) or 0)},
                 alternatives=["the AI builder"],
-                words=f"the AI builder gave no mesh ({why}); the rules plan built this attempt")
+                words=f"the rules plan built this attempt: {why}")
     except Exception:  # noqa: BLE001 - a record never changes the build
         logger.debug("builder: why record not kept", exc_info=True)
     final_text, messages_out = await _run_shared_loop(
@@ -230,16 +230,17 @@ def takes_driver(attempt: BuilderAttempt, state) -> bool:
 
 
 async def _read_flow_requirements(attempt: BuilderAttempt, state, *, job_id: str, publish) -> None:
-    """The flow route's reading of the notes (engines/cfd_requirements.read_for_attempt), for every CFD engine.
-    Never fails an attempt (but a fenced worker's stale publish)."""
-    from meshpipeline.engines import cfd_engineer as CE
+    """The kept flow routes' reading of the notes (engines/cfd_requirements.read_for_attempt: a 2D flow case). Never
+    on a run Opus owns, whichever engine builds it: Opus reads every word the user says there. Never fails an attempt
+    (but a fenced worker's stale publish)."""
     from meshpipeline.engines import cfd_requirements as CR
+    from meshpipeline.pipeline import opus_run
     try:
         ws = getattr(attempt, "workspace", None)
         if ws is None or attempt.engine not in CR.ENGINES or not CR.flow_run(ws, state):
             return
-        if CE.engineer_reads_words(str(attempt.engine or ""), state):
-            # THE ENGINEER READS THE WORDS (Areen, 16 Dec: Opus governs): no second reading of them under its run
+        if opus_run.owns(state):
+            # OPUS READS THE WORDS (Areen, 16 Dec: Opus governs): no reading of them by code under its run
             return
         await CR.read_for_attempt(ws, state, job_id=job_id, publish=publish, engine=str(attempt.engine or ""))
     except StaleExecutionPublish:
@@ -273,6 +274,17 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
             return TurnOutcome(spec_authored=spec_authored, final_text=final_text,
                                driver_stop=stop)
         from meshpipeline.engines import rules_plan as rb
+        from meshpipeline.pipeline import opus_run
+        if opus_run.owns(state):
+            # A RUN OPUS OWNS ON A TYPED ENGINE OPUS HAS NO ROUTE FOR YET (gmsh CFD; lead decision 1, 20 Dec): no
+            # builder model reads the user's words on Opus's part - the engine's own rules plan builds it, said as that
+            # engine's build, never as Opus's review (pipeline/graph, agents/reviewer)
+            if not rb.covers(attempt.engine):
+                logger.error("Builder: %s has neither an Opus route nor a rules plan on this run - nothing built "
+                             "- job_id=%s", attempt.engine, job_id)
+                return TurnOutcome()
+            return await _run_rules_plan(attempt, state, job_id=job_id, publish=publish, timeout_s=timeout_s,
+                                         why=f"the {attempt.engine} engine you asked for has no Opus route yet")
         if not rb.covers(attempt.engine):
             final_text, messages_out = await _run_shared_loop(
                 attempt, state, job_id=job_id, publish=publish, timeout_s=timeout_s)

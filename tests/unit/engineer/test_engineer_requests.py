@@ -206,7 +206,8 @@ def test_loose_talk_is_judged_by_eye_and_the_checker_gets_the_pictures(tmp_path)
 
 
 def _cfd_session(tmp_path, cad, eng):
-    routes = {"gmsh_cfd": GmshCfd(cad), "bodyfit": GmshCfd(cad)}
+    # GmshCfd stands in for the CFD routes: the session under test picks one by meaning, it does not mesh with it
+    routes = {"cfmesh": GmshCfd(cad), "bodyfit": GmshCfd(cad)}
     return EngineerSession(tmp_path / "run", purpose="cfd", routes=routes, engineer=eng, checker=checker_passes(),
                            caps=Caps())
 
@@ -216,7 +217,7 @@ def test_seven_layers_on_the_whole_wing_wall_with_an_engine_chosen_by_meaning(tm
     cad = SP.wing(tmp_path, chord=100, span=200)
     eng = Recorded([
         reply(("look_engines", {})),
-        reply(("set_engine", {"engine": "gmsh_cfd", "as_asked": True,
+        reply(("set_engine", {"engine": "cfmesh", "as_asked": True,
                               "meaning": "they want only tetrahedra and prisms: the all-gmsh route"}),
               ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived(
                   "the 100 mm chord over about 16 cells")}}),
@@ -225,7 +226,7 @@ def test_seven_layers_on_the_whole_wing_wall_with_an_engine_chosen_by_meaning(tm
                                   "a first layer near 1% of the 6 mm wall cell"), "growth": derived(
                                   "1.2, inside the 1.2-1.5 range")}}),
               ("state_plan", {"message": "Tetrahedra with 7 prism layers on the whole wing wall. "
-                                         "Engine: gmsh only, as you asked.",
+                                         "Engine: cfMesh, as you asked.",
                               "acceptance": [{"id": "A1", "says": "7 layers on the whole wing wall", "kind": "asked",
                                               "measure": {"what": "layer_count", "where": ["all"]}, "at_least": 7},
                                              {"id": "Q1", "says": "no inverted cells", "kind": "quality",
@@ -235,9 +236,9 @@ def test_seven_layers_on_the_whole_wing_wall_with_an_engine_chosen_by_meaning(tm
     s = _cfd_session(tmp_path, cad, eng)
     out = asyncio.run(s.turn("tets and prisms only please, it goes into a tet solver. 7 layers on the whole wing "
                              "wall"))
-    assert "Engine: gmsh only, as you asked" in out.messages[0]
+    assert "Engine: cfMesh, as you asked" in out.messages[0]
     b = s.s["builds"][out.delivered]
-    assert b["engine"] == "gmsh_cfd" and b["scores"]["A1"] == 0 and b["measured"]["A1"] >= 7
+    assert b["engine"] == "cfmesh" and b["scores"]["A1"] == 0 and b["measured"]["A1"] >= 7
 
 
 def test_the_engineer_is_reminded_of_its_proposal_and_judges_the_yes_itself(tmp_path):
@@ -246,17 +247,17 @@ def test_the_engineer_is_reminded_of_its_proposal_and_judges_the_yes_itself(tmp_
     cad = SP.two_blocks(tmp_path)
     eng = Recorded([
         reply(("ask_user", {"question": "I'd use gmsh only here: tetrahedra with prism layers. OK?",
-                            "proposed_engine": "gmsh_cfd"})),
+                            "proposed_engine": "cfmesh"})),
         reply(("set_engine", {"engine": "bodyfit", "meaning": "the model's own idea"})),
-        reply(("set_engine", {"engine": "gmsh_cfd", "as_asked": True, "meaning": "they said yes to it"}),
+        reply(("set_engine", {"engine": "cfmesh", "as_asked": True, "meaning": "they said yes to it"}),
               ("ask_user", {"question": "Any layers?"})),
     ])
     s = _cfd_session(tmp_path, cad, eng)
     asyncio.run(s.turn("mesh the air around this"))
     asyncio.run(s.turn("yes"))
     told = [m for m in eng.requests[2][0] if m.get("role") == "tool"][-1]["content"]
-    assert "refused" not in told and "you_proposed" in told and "gmsh_cfd" in told
-    assert s.s["engine"] == "gmsh_cfd"
+    assert "refused" not in told and "you_proposed" in told and "cfmesh" in told
+    assert s.s["engine"] == "cfmesh"
 
 
 def test_a_fea_part_named_by_description_and_relative_size(tmp_path):
@@ -294,7 +295,7 @@ def test_a_fea_part_named_by_description_and_relative_size(tmp_path):
 
 def test_fea_routes_are_the_only_ones_offered_for_fea(tmp_path):
     cad = SP.two_blocks(tmp_path)
-    eng = Recorded([reply(("set_engine", {"engine": "gmsh_cfd", "meaning": "x"})),
+    eng = Recorded([reply(("set_engine", {"engine": "cfmesh", "meaning": "x"})),
                     reply(("ask_user", {"question": "?"}))])
     s = EngineerSession(tmp_path / "run", purpose="fea", routes={"gmsh": GmshFea(cad)}, engineer=eng,
                         checker=checker_passes())
@@ -381,7 +382,7 @@ def test_drop_the_extra_layers(tmp_path):
                                                **({"at_least": 10} if count else {"at_most": 0})}]})
 
     eng = Recorded([
-        reply(("set_engine", {"engine": "gmsh_cfd", "meaning": "tetrahedra and prisms"}),
+        reply(("set_engine", {"engine": "cfmesh", "meaning": "tetrahedra and prisms"}),
               ("set_size", {"where": ["all"], "size_mm": 4.0, "sources": {"size_mm": user("4 mm")}}),
               ("set_layers", {"where": ["all"], "count": 3, "first_mm": 0.2, "growth": 1.2,
                               "sources": {"count": user("3 layers"), "first_mm": derived("5% of the 4 mm wall cell"),
@@ -401,7 +402,7 @@ def test_finer_cells_in_the_wake_behind_the_wing_with_the_flow_along_the_chord(t
     cad = SP.wing(tmp_path, chord=100, span=200)
     wake = {"box": [110, 0, -15, 300, 200, 15]}
     eng = Recorded([
-        reply(("set_engine", {"engine": "gmsh_cfd", "meaning": "the user asked for the gmsh only mesh"}),
+        reply(("set_engine", {"engine": "cfmesh", "meaning": "the user asked for the gmsh only mesh"}),
               ("set_flow", {"direction": "+x", "sources": {"direction": derived(
                   "a wing's flow runs along its chord, which is x (measured 100 mm chord, 200 mm span along y)")}}),
               ("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": derived(

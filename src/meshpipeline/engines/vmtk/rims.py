@@ -31,9 +31,6 @@ def rim_edges(faces: np.ndarray, n_points: int) -> tuple[np.ndarray, np.ndarray]
 #: longest edge squared over twice the area: a thin triangle above this is a needle, and needles
 #: are zipped rather than fanned (see bound_edges). 6 is thin; a 50 x 0.8 mm stub needle is 62.
 NEEDLE_ASPECT = 20.0
-#: the rule a needle's ladder in move 1 follows: the staged wall's triangles follow its area, never
-#: the CAD's tessellation (docs/RULES.md)
-NEEDLE_LADDER_RULE = "TIME-17"
 
 
 def _pieces(length: np.ndarray, h) -> np.ndarray:
@@ -55,7 +52,7 @@ def bound_edges(points: np.ndarray, faces: np.ndarray, *, h_wall: float, h_rim: 
          quad cut along its shorter diagonal; three - the four-triangle midpoint subdivision), so
          a big triangle becomes small ones of the same shape - but a needle (two long edges, the
          third within h_wall) is cut once into the same points and laddered, never halved into
-         3^k needles of its own shape (_halve_long_edges, NEEDLE_LADDER_RULE);
+         3^k needles of its own shape (_halve_long_edges, docs/RULES.md TIME-17);
       2. rim edges longer than h_rim, and the long edges of thin triangles touching a rim, are
          cut into equal pieces and each touched triangle is fanned from its centroid - the fan
          puts squat triangles at the rim points, and after move 1 no spoke exceeds two thirds of
@@ -119,7 +116,7 @@ def pieces_after_halving(length, h: float) -> np.ndarray:
 def _halve_long_edges(pts: np.ndarray, tri: np.ndarray, h: float, *,
                       max_triangles: int | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Move 1: midpoint halving until no edge is longer than h; conforming and shape-keeping -
-    except for NEEDLES, which are laddered (NEEDLE_LADDER_RULE).
+    except for NEEDLES, which are laddered (docs/RULES.md TIME-17).
 
     A needle - exactly two edges longer than h, the third within h, and thin (longest edge
     squared over twice its area above NEEDLE_ASPECT) - is taken out of the halving the round it

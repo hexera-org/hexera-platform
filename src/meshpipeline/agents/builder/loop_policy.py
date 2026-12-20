@@ -55,7 +55,6 @@ CONFIGURE_REDIRECT_AT = 2
 SAME_CAUSE_RUNS_MAX = BUILDER_NO_PROGRESS_THRESHOLD
 #: ...and this many submissions in a row with no mesh built to submit.
 EMPTY_SUBMITS_MAX = 2
-RULE_SAME_CAUSE = "ENG-tmp5"
 #: run_mesh result keys that name WHY a run made no mesh, in the order they are read (the first present is the cause)
 _RUN_CAUSES = ("oversize", "untangle_not_converging", "layers_not_converging", "patch_contract_mismatch",
                "out_of_memory", "stalled", "timed_out", "budget_tripped")

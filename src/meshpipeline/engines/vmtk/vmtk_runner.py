@@ -438,15 +438,6 @@ def configure_mesh(workspace, *, strategy: dict, wall_patch: str = "",
                           "geometry: give source_points+target_points (coordinates on the "
                           "inlet and outlet ends) or source_ids+target_ids (open-profile ids "
                           "from geometry_report). Interactive seeding cannot run headless.")}
-    # CFDREQ-1: THE USER'S REQUIREMENTS from their notes (engines/cfd_requirements) - the one seam. None: the spec
-    # is exactly the one it always was
-    from meshpipeline.engines import cfd_requirements as CR
-    _ask = CR.Ask.of(ws, "vmtk")
-    if _ask is not None:
-        # CFDREQ-13: the vessel's median radius is the reference its layer stack is a share of
-        _staged = read_staging(ws) or {}
-        _r = (_staged.get("radius_m") or {}).get("median") if isinstance(_staged.get("radius_m"), dict) else None
-        s = CR.vmtk_spec(_ask, s, radius_m=float(_r) if _r else None)
     # THE RESOLUTION LADDER'S RUNG (engines/resolution_policy, LAD-cfd-1): a retry after a sound
     # fill short of the floor puts `factor` times the cells across every passage - the edge factor
     # is the local radius' share, so the fill stays local to each passage's own width (PLAN-cfd-1)
@@ -483,14 +474,6 @@ def configure_mesh(workspace, *, strategy: dict, wall_patch: str = "",
                           "wide costs the cube of its gap. snappyHexMesh or cfMesh can stretch "
                           "their cells along the passage and fit it.")}
     (ws / "vmtk_spec.json").write_text(json.dumps(s, indent=2))
-    if _ask is not None:
-        _fit = s.get("boundary_layers")
-        if _ask.n_layers is not None and isinstance(_fit, int) and _fit < int(_ask.n_layers):
-            _ask.nearest("layers:count", f"{_fit} layers: {int(_ask.n_layers)} would not fit the cell budget")
-        # NOTE-13: cells across set by the edge factor, which the budget fit may have coarsened - said with the count
-        CR.vmtk_cells_built(_ask, float(s.get("edge_length_factor") or 0.0))
-        _ask.write(ws)
-        CR.say_sync(ws, _ask.lines())
     out: dict = {"spec": s, "pype": " ".join(build_pype(s))}
     if plan:
         out["predicted_cells"] = plan.get("predicted")

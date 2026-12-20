@@ -12,6 +12,7 @@ import meshpipeline.agents.builder.attempt as attempt_mod
 import meshpipeline.agents.builder.attempt_capture as attempt_capture
 import meshpipeline.agents.builder.invoke as invoke
 import meshpipeline.agents.builder.settings as bcfg
+import meshpipeline.agents.builder.turn_patch as turn_patch
 from meshpipeline.engines.registry import engine_names, get_spec
 
 ENGINES = sorted(engine_names())
@@ -76,6 +77,10 @@ def _run(state, probe, *, driver=None, loop=None, monkeypatch=None):
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=driver),
                         raising=False)
+    # The node's contract on a KEPT route, where the builder model still builds. A run Opus owns takes its engine's
+    # driver, or with none its rules plan alone (tests/unit/agents/builder/test_older_routes_builder_cfd.py)
+    import meshpipeline.pipeline.opus_run as opus_run
+    monkeypatch.setattr(opus_run, "owns", lambda _s: False)
     return asyncio.run(agent.node_builder(state))
 
 
@@ -213,6 +218,8 @@ def test_5_a_turn_executes_real_tools_through_the_real_shared_loop(tmp_path, mon
     monkeypatch.setattr(builder_loop, "_provider_call", lambda *a, **k: _provider)
     monkeypatch.setattr(invoke, "get_spec",
                         lambda *_a, **_k: types.SimpleNamespace(build_driver=None), raising=False)
+    import meshpipeline.pipeline.opus_run as opus_run
+    monkeypatch.setattr(opus_run, "owns", lambda _s: False)          # a kept route: the builder model builds
 
     out = asyncio.run(agent.node_builder(_state(tmp_path, engine="cfmesh")))
 
@@ -409,7 +416,7 @@ def test_16_every_exit_carries_the_same_common_state(scenario, tmp_path, monkeyp
     for field in ("retry_count", "openfoam_workspace", "request_txt", "review_brief_txt",
                   "builder_deadline_epoch"):
         assert field in out, f"the {scenario} exit dropped {field}"
-    assert set(out) <= agent._BUILDER_RETURN_KEYS
+    assert set(out) <= turn_patch.BUILDER_RETURN_KEYS
 
 
 def test_a_budget_exhausted_turn_starts_no_attempt(tmp_path, monkeypatch):

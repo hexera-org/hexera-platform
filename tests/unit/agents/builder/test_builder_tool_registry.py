@@ -48,7 +48,6 @@ def test_every_registered_tool_is_routed_and_every_route_is_reachable():
 def test_every_tool_has_a_word_for_the_person_watching():
     missing = [n for n in T._ROUTES if n not in T.ACTIONS]
     assert not missing, f"tools with no user-facing action word: {missing}"
-    assert T.action_for("nonexistent") == "Working"
 
 
 def test_each_schema_is_well_formed_and_declares_its_required_arguments():
@@ -161,7 +160,7 @@ def test_every_action_word_is_owned_by_exactly_one_family():
 def test_no_implementation_survives_in_a_second_place():
     tree = ast.parse((PKG / "__init__.py").read_text())
     defined = {n.name for n in tree.body if isinstance(n, ast.FunctionDef)}
-    assert defined <= {"action_for", "_dispatch_tool", "_active_tools",
+    assert defined <= {"_dispatch_tool", "_active_tools",
                    # result serialization and the already-announced mesh route are
                    # dispatch concerns, not tool implementations
                    "_serialized", "dispatch_prepared_mesh"}, (

@@ -1,28 +1,25 @@
-# Responsibility: Build an attempt on a model-led engine (cfMesh, VMTK, gmsh CFD, snappy multi-region) by the rules alone, with the same tools and gates the model uses, so a busy, failed or wandering builder model never fails a run.
+# Responsibility: Build an attempt on a model-led engine (cfMesh 2D, gmsh 2D and gmsh CFD, snappy multi-region) by the rules alone, with the same tools and gates the model uses, so a busy, failed or wandering builder model never fails a run - and build a typed engine Opus has no route for yet on a run Opus owns (agents/builder/invoke), with no model and no reading of the user's words.
 # Owns: the rules plan's tool sequence per engine (AIG-1), the BUILDER_AI switch, when an attempt falls back to it, and the rules plan's configure_mesh arguments an AI plan is compared with (AIG-2).
 # Boundaries: answers builder rounds in place of the model; every tool call still goes through the builder's executor, its validation and every gate. It invents no size: each engine's own defaults and staged reading decide them.
-# Collaborates with: agents/builder/invoke.py (runs it when the model gave no mesh), agents/builder/loop.py (the loop it drives), engines/<engine>/authoring.py (the defaults it leaves in force), pipeline/engine_fallback.layer_request (the layers the user asked for).
+# Collaborates with: agents/builder/invoke.py (runs it when the model gave no mesh, and on an Opus-owned run whose typed engine has no Opus route), agents/builder/loop.py (the loop it drives), engines/<engine>/authoring.py (the defaults it leaves in force).
 """THE RULES BUILD WHEN THE AI DOES NOT (docs/RULES.md AIG-1).
 
-On cfMesh, VMTK, gmsh (CFD) and snappy multi-region the builder is a model that calls tools. When
+On cfMesh, gmsh and snappy multi-region the builder is a model that calls tools. When
 that model is down, busy, answers nothing usable, or ends its rounds without a mesh, the attempt is
 not failed and not retried: the same attempt is built by this rules plan instead - the same tools,
 the same validation, the same gates - and the run says so.
 
 The rules plan per engine (the tool calls a careful builder makes, no model judgement):
-  cfmesh             configure_mesh(n_layers = the count the request asks for, else the engine's
-                     standard) -> run_mesh -> submit_mesh. The far field comes from the approved
-                     extents, the sizes from the engine's own defaults.
-  vmtk               geometry_report -> configure_mesh({}) when the engine staged the ports itself;
-                     else seeds from the open profiles (first = inlet, the rest outlets) ->
-                     run_mesh -> submit_mesh.
-  gmsh               geometry_report -> write_file gmsh_spec.json (first order, the engine's size
-                     factor, no groups: the engine binds each declared port to its face) -> run_mesh
-                     -> submit_mesh.
+  cfmesh             configure_mesh({}: the engine's standard layers and sizes) -> run_mesh ->
+                     submit_mesh. The far field comes from the approved extents.
+  gmsh               geometry_report -> write_file gmsh_spec.json (first order, the engine's own size,
+                     no groups: the engine binds each declared port to its face) -> run_mesh ->
+                     submit_mesh.
   snappy_multiregion geometry_report -> configure_mesh(regions = the report's suggested regions)
                      -> run_mesh -> submit_mesh.
 
-BUILDER_AI=off builds every such attempt this way (the rules-only baseline).
+BUILDER_AI=off builds every such attempt this way (the rules-only baseline). VMTK and Netgen are
+Opus's (engineer/routes/vmtk_cfd, netgen_cfd): no rules plan builds them.
 """
 from __future__ import annotations
 
@@ -41,13 +38,13 @@ logger = logging.getLogger(__name__)
 BUILDER_AI: bool = (optional_env("BUILDER_AI", "on") or "on").strip().lower() not in ("off", "false", "0", "no")
 
 #: The engines whose builder is a model calling tools, and so have a rules plan here.
-ENGINES = ("cfmesh", "vmtk", "gmsh", "snappy_multiregion")
+ENGINES = ("cfmesh", "gmsh", "snappy_multiregion")
 
 RULE = "AIG-1"
 
-#: gmsh's plan: the lab-proven defaults (first order, size factor of the diagonal, curvature points)
-GMSH_SPEC = {"element_order": 1, "size": {"mode": "factor", "value": 0.04}, "curvature_nodes": 24,
-             "optimize": True, "groups": []}
+#: gmsh's plan: first order, curvature points, optimised, no groups - and no size: the engine's own size from the
+#: part (engines/gmsh/driver: its factor of the diagonal, the passage field and the clamps) stands
+GMSH_SPEC = {"element_order": 1, "curvature_nodes": 24, "optimize": True, "groups": []}
 
 
 def covers(engine: str) -> bool:
@@ -76,42 +73,11 @@ def _tool_results(messages) -> list[tuple[str, dict]]:
     return out
 
 
-def requested_layers(state: Mapping[str, Any]) -> int | None:
-    """The layer count the request asks for (the product's own reader); None when it names none."""
-    try:
-        from meshpipeline.pipeline import engine_fallback as ef
-        lr = ef.layer_request(str(state.get("request_txt") or ""), str(state.get("review_brief_txt") or ""))
-        return int(lr.count) if lr.count else None
-    except Exception:  # noqa: BLE001 - no reading: the engine's standard count
-        return None
-
-
-def _cfmesh_args(asked: int | None) -> dict:
-    return {} if asked is None else {"n_layers": asked}
-
-
 def configure_args(engine: str, workspace) -> dict | None:
-    """The configure_mesh arguments the rules plan sends for `engine` in `workspace` when they
-    follow from the request alone (cfMesh: the layers it asks for, every size the engine's) - what
-    the AI plan is compared with (engines/plan_guard, AIG-2). None when the rules plan needs a tool's
-    answer first (VMTK and snappy multi-region read the geometry report; gmsh writes a spec file)."""
-    if str(engine or "") != "cfmesh":
-        return None
-    try:
-        from meshpipeline.engines.workspace_facts import read_request_txt
-        request = read_request_txt(workspace)
-    except Exception:  # noqa: BLE001 - no request read: the engine's standard count
-        request = ""
-    return _cfmesh_args(requested_layers({"request_txt": request or ""}))
-
-
-def _vmtk_args(report: Mapping) -> dict:
-    if report.get("staged_ports"):
-        return {}                         # the engine staged the seeds and the sizing itself
-    profiles = [p for p in report.get("open_profiles") or [] if isinstance(p, Mapping) and "index" in p]
-    if len(profiles) >= 2:
-        return {"source_ids": [profiles[0]["index"]], "target_ids": [p["index"] for p in profiles[1:]]}
-    return {}
+    """The configure_mesh arguments the rules plan sends for `engine` (cfMesh: none, every layer and size the
+    engine's own) - what the AI plan is compared with (engines/plan_guard, AIG-2). None when the rules plan needs a
+    tool's answer first (snappy multi-region reads the geometry report; gmsh writes a spec file)."""
+    return {} if str(engine or "") == "cfmesh" else None
 
 
 class RulesBuilder:
@@ -147,7 +113,7 @@ class RulesBuilder:
         e = self.engine
         if e == "cfmesh":
             if "configure_mesh" not in names:
-                return self._result([("configure_mesh", _cfmesh_args(requested_layers(self.state)))])
+                return self._result([("configure_mesh", {})])
             return self._result([("run_mesh", {})])
         if "geometry_report" not in names:
             return self._result([("geometry_report", {})])
@@ -159,16 +125,12 @@ class RulesBuilder:
                 return self._result([("write_file", {"path": "gmsh_spec.json",
                                                      "content": json.dumps(GMSH_SPEC, indent=1)})])
             return self._result([("run_mesh", {})])
-        if e in ("vmtk", "snappy_multiregion"):
+        if e == "snappy_multiregion":
             if "configure_mesh" not in names:
-                if e == "vmtk":
-                    args = _vmtk_args(report)
-                else:
-                    regions = report.get("suggested_regions")
-                    if not regions:
-                        return self._result(text="The rules plan stops: the report suggests no regions.")
-                    args = {"regions": regions}
-                return self._result([("configure_mesh", args)])
+                regions = report.get("suggested_regions")
+                if not regions:
+                    return self._result(text="The rules plan stops: the report suggests no regions.")
+                return self._result([("configure_mesh", {"regions": regions})])
             return self._result([("run_mesh", {})])
         return self._result(text=f"There is no rules plan for the {e} engine.")
 
@@ -177,5 +139,4 @@ class RulesBuilder:
         return self.next_round(messages)
 
 
-__all__ = ["BUILDER_AI", "ENGINES", "GMSH_SPEC", "RULE", "RulesBuilder", "configure_args", "covers",
-           "requested_layers"]
+__all__ = ["BUILDER_AI", "ENGINES", "GMSH_SPEC", "RULE", "RulesBuilder", "configure_args", "covers"]

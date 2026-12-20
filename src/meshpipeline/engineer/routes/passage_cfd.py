@@ -1,0 +1,251 @@
+# Responsibility: The engineer's routes on the passage meshers a user names for flow through a part (VMTK, Netgen): each build's case copied from the run's staged fluid, planned by that mesher's own planner from the engineer's commands, run where the CFD mesher runs, then measured for the engineer as every polyMesh build is - and the CFD job that runs them in the shared engineer run.
+# Owns: what both passage routes share (the build's staging, the run on the mesh machine, the command rows a passage mesher has no setting for, the run's names), their CFD job kind (PassageCfdJob: the staging check before the engineer reads the part, the delivery of the chosen case), and the child program (`python -m meshpipeline.engineer.routes.passage_cfd measure|scene|fine <job.json>`).
+# Boundaries: no sizing rule of its own - what the engineer did not command is the mesher's own sizing from the staged passage (engines/vmtk, engines/netgen). Finding the fluid (opening the part at its declared ports) is the engine's staging (agents/builder/attempt._stage_declared, before the run starts); nothing here reads the user's words.
+# Collaborates with: engineer/routes/vmtk_cfd.py, engineer/routes/netgen_cfd.py, engineer/routes/foam_cfd.py (the OpenFOAM routes' build and measures), engineer/routes/hexcore.py (run_case, the measures), engines/cfd_engineer.py (CfdJob, deliver_case), engines/fea_engineer.drive_with.
+from __future__ import annotations
+
+import json
+import shutil
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
+from meshpipeline.engineer.routes.foam_cfd import FoamCfd, _rows
+from meshpipeline.engines.cfd_engineer import CfdJob
+
+MODULE = "meshpipeline.engineer.routes.passage_cfd"
+#: what a command that needs a box round the body does inside a part
+NO_BOX = ("inside a part there is no far-field box: the fluid is the part's inside between its openings, so this has "
+          "nothing to set")
+
+
+class PassageCfd(FoamCfd):
+    """A passage mesher for flow through a part, built for the engineer: `base` is the run's staged workspace (the
+    engine's staged fluid, opened at the declared ports, and its record); each build is a copy of it with the
+    engineer's commands as the mesher's plan. Subclasses say what the mesher sets (`plan`) and where its OpenFOAM case
+    lands (`polymesh`)."""
+
+    module = MODULE
+    #: flow through a part on this mesher only: the run's own route builds only itself
+    also_builds: tuple[str, ...] = ()
+    #: the engine's staging record in the run's workspace (written before the run starts)
+    staged_record = ""
+    #: the staged folders the plan reads besides the workspace's own files
+    staged_dirs: tuple[str, ...] = ()
+    #: the ops this mesher has a setting for (every other command gets a plain "not applied" row)
+    ops: tuple[str, ...] = ()
+
+    def job_words(self) -> str:
+        return (f"This is INTERNAL flow on {self.makes.split(':')[0]}, the mesher the user asked for: the fluid fills "
+                "the part's inside between its openings (the named inlets and outlets below), opened at the declared "
+                f"openings before the run started. There is no far-field box, no ground and no flow axis to set. "
+                f"{self.makes}.")
+
+    def named(self) -> list[dict[str, Any]]:
+        """THE RUN'S NAMES, AS FACTS: the wetted wall and each opening the user approved, as the delivered case's
+        patches carry them."""
+        patches = [p for p in self.state.get("intake_patches") or [] if isinstance(p, dict) and p.get("name")]
+        wall = next((str(p["name"]) for p in patches if str(p.get("type") or "") == "wall"), "wall")
+        out = [{"name": wall, "is": "the part's wetted wall: every face the fluid touches"}]
+        for p in patches:
+            name, kind = str(p["name"]), str(p.get("type") or "")
+            if name == wall or kind == "wall":
+                continue
+            is_ = {"inlet": "an inlet: an opening the fluid enters by",
+                   "outlet": "an outlet: an opening the fluid leaves by"}.get(kind, kind or "a named opening")
+            out.append({"name": name, "is": is_,
+                        **{k: p[k] for k in ("diameter_mm", "area_mm2", "near_mm") if p.get(k) is not None}})
+        return out
+
+    # ------------------------------------------------------------------ what each mesher sets (subclasses)
+    def plan(self, case: Path, controls: list[dict[str, Any]], scene: dict[str, Any],
+             applied: list[dict[str, Any]], notes: list[str]) -> str:
+        """Write the mesher's plan into `case` from the commands; '' when written, else why not (plain words)."""
+        raise NotImplementedError
+
+    def payload(self, case: Path) -> list[str]:
+        """What the mesh machine receives of the case ([] lets the engine's own run seam say it)."""
+        return []
+
+    def polymesh(self, case: Path) -> Path:
+        """Where the built case's polyMesh is."""
+        return case / "constant" / "polyMesh"
+
+    # ------------------------------------------------------------------ the build
+    def _stage(self, case: Path, job: dict[str, Any]) -> str:
+        from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only
+        base = Path(self.base) if self.base else None
+        if base is None or not base.is_dir() or not (base / self.staged_record).exists():
+            return ("the fluid inside the part was not staged for this mesher before the run (no "
+                    f"{self.staged_record}), so there is nothing to mesh")
+        for f in base.iterdir():
+            if f.is_file() and f.name not in NOT_INPUTS and not f.name.endswith(".log"):
+                shutil.copy2(f, case / f.name)
+        for d in self.staged_dirs:
+            if (base / d).is_dir():
+                shutil.copytree(base / d, case / d, dirs_exist_ok=True)
+        commands_only(case, None)
+        return ""
+
+    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
+              stall_s: float = STALL_S) -> BuildResult:
+        out = run_dir / "builds" / build_id
+        case = out / "case"
+        shutil.rmtree(case, ignore_errors=True)
+        case.mkdir(parents=True, exist_ok=True)
+        t0 = time.monotonic()
+        scene_path = run_dir / "scene" / "scene.json"
+        job = {"out": str(out), "scene": str(scene_path), "engine": self.name, "cad": self.cad, "unit_to_mm": self.k}
+        applied: list[dict[str, Any]] = []
+        notes: list[str] = []
+
+        def failed(why: str) -> BuildResult:
+            write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,
+                                             "error": why})
+            return BuildResult(build_id=build_id, ok=False, seconds=round(time.monotonic() - t0, 1),
+                               engine=self.name, applied=applied, notes=notes, error=why)
+
+        said = self.makes.split(":")[0]
+        try:
+            why = self._stage(case, job)
+            if why:
+                return failed(why)
+            scene = json.loads(scene_path.read_text(encoding="utf-8"))
+            for c in controls:
+                if c.get("op") in ("flow", "domain", "ground"):
+                    _rows(applied, c, False, NO_BOX)
+                elif c.get("op") == "rework":
+                    _rows(applied, c, False, f"{said} remeshes the whole fluid: a rework of one area inside a kept "
+                                             "mesh is the hex core's")
+            why = self.plan(case, controls, scene, applied, notes)
+            if why:
+                return failed(why)
+            from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
+            unused_rows(controls, applied)
+            for r in applied:
+                r["note"] = str(r.get("note") or "").replace("the gmsh flow route", said)
+        except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
+            return failed(f"the {said} plan could not be written: {type(exc).__name__}: {exc}")
+        write_json(out / "plan.json", {"engine": self.name, "domain_min": [], "domain_max": []})
+        try:
+            members = [m for m in self.payload(case) if (case / m).exists()]
+            if members:
+                from meshpipeline.contracts.mesh_execution import note_native_payload
+                note_native_payload(case, members)
+            from meshpipeline.engineer.routes.hexcore import run_case
+            ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
+        except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
+            return failed(f"the mesh machine did not run the case: {type(exc).__name__}: {exc}")
+        write_json(out / "native.json", {k: v for k, v in ran.items()
+                                         if k in ("rc", "timed_out", "stalled", "log_tail", "repair_note",
+                                                  "openfoam_case", "netgen")})
+        if int(ran.get("rc", 1)) != 0 or not (self.polymesh(case) / "owner").exists():
+            tail = str(ran.get("log_tail") or "")[-400:]
+            return failed("the mesher stopped making progress, so it was stopped" if ran.get("stalled") else
+                          f"{said} made no OpenFOAM mesh of this fluid: {tail}")
+        write_json(out / "result.json", {"ok": False, "engine": self.name, "applied": applied, "notes": notes,
+                                         "error": ""})
+        write_json(out / "job.json", {**job, "polymesh": str(self.polymesh(case))})
+        code, _s, tail = run_child(self.module, ["measure", str(out / "job.json")], stall_s=stall_s,
+                                   log=out / "measure.log", watch=out)
+        from meshpipeline.engineer.routes.hexcore import _result
+        res = _result(out)
+        r = BuildResult.from_dict({**res, "build_id": build_id, "seconds": round(time.monotonic() - t0, 1)})
+        if code != 0 and r.ok:
+            r.ok, r.error = False, f"the mesh was built but could not be measured (exit {code}): {tail}"
+        if code == STALLED and not r.error:
+            r.error = "measuring the mesh made no progress, so it was stopped"
+        return r
+
+
+def case_of(mesh_path: str | Path) -> Path:
+    """The build's case folder a delivered polyMesh lies in (builds/<id>/case)."""
+    p = Path(mesh_path)
+    return next((q for q in p.parents if q.name == "case"), p.parent.parent)
+
+
+class PassageCfdJob(CfdJob):
+    """Internal CFD on a passage mesher the user named (VMTK, Netgen), for the shared engineer run
+    (engines/fea_engineer.drive_with): the fluid was opened at the declared ports by the engine's staging before the
+    run; Opus plans, builds, looks and fixes on that mesher, and the chosen case is delivered as that engine's run
+    leaves one."""
+
+    first_words = "Mesh the fluid inside this part for CFD."
+
+    def __init__(self, route_name: str) -> None:
+        super().__init__(route_name)
+        from meshpipeline.engineer import catalog as CAT
+        said = CAT.ENGINES.get(self.route_name, {}).get("name_user_reads", self.route_name)
+        self.no_mesh = (f"The mesher you asked for ({said}) could not mesh the fluid inside this part. That usually "
+                        "means the inside does not close between the openings, or faces overlap. Checking the "
+                        "openings, repairing or re-exporting the part, or letting the hex core mesh it, should fix it.")
+
+    def _route_class(self) -> type[PassageCfd]:
+        from meshpipeline.engineer.routes import PASSAGE_ROUTES
+        return PASSAGE_ROUTES[self.route_name]()
+
+    async def find(self, ws: Path, state: Any, *, publish: Any, job_id: str, source_path: str = "") -> str:
+        """The engine's staging of the fluid, done before the run (agents/builder/attempt._stage_declared): '' when
+        it is there, else the plain reason it is not - a fact about the part the user settles."""
+        from meshpipeline.cad.internal_surface import staging_failure
+        why = staging_failure(ws)
+        if why:
+            return f"The part could not be opened at its declared openings for the mesher you asked for: {why}."
+        if not (Path(ws) / self._route_class().staged_record).exists():
+            return ("The fluid inside the part could not be found for the mesher you asked for, so nothing was "
+                    "meshed. Check that the inlets and outlets are marked on the part check.")
+        return ""
+
+    def turn_facts(self, ws: Path) -> str:
+        rec_name = self._route_class().staged_record
+        try:
+            rec = json.loads((Path(ws) / rec_name).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return ""
+        keep = {k: rec.get(k) for k in ("ports", "openings", "radius_m", "wall_name", "wall_triangles",
+                                        "n_open_loops", "capping_method", "wall_pieces", "binding_note")
+                if rec.get(k) not in (None, "", [], {})}
+        return ("[The fluid inside the part was staged for this run (plan every build from it): "
+                + json.dumps(keep, default=str)[:4000] + "]") if keep else ""
+
+    def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
+        return self._route_class()(cad, k, base=ws, state=state, job_id=job_id)
+
+    def deliver(self, ws: Path, mesh_path: Path, *, build, report: str, floor, delivered: str) -> None:
+        from meshpipeline.engines.cfd_engineer import deliver_case
+        deliver_case(ws, case_of(mesh_path), build=build, report=report, floor=floor, delivered=delivered)
+
+
+# ---------------------------------------------------------------------------------------------------- child side
+def _measure(job: dict[str, Any]) -> None:
+    engine = str(job.get("engine") or "")
+    if engine == "vmtk":
+        from meshpipeline.engineer.routes.vmtk_cfd import measure
+        measure(job)
+        return
+    from meshpipeline.engineer.routes.foam_cfd import _measure as foam_measure
+    foam_measure(job)
+
+
+def main(argv: list[str]) -> int:
+    verb, job_path = argv[1], argv[2]
+    job = json.loads(Path(job_path).read_text(encoding="utf-8"))
+    Path(job["out"]).mkdir(parents=True, exist_ok=True)
+    if verb == "measure":
+        _measure(job)
+        return 0
+    if verb == "scene":
+        from meshpipeline.engineer.routes.gmsh_fea import _scene
+        _scene(job)
+        return 0
+    if verb == "fine":
+        from meshpipeline.engineer.routes.gmsh_fea import _fine
+        _fine(job)
+        return 0
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

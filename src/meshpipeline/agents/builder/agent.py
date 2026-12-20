@@ -17,56 +17,11 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from meshpipeline.contracts.pipeline_state import PipelineState
 
-# Re-exported so `from meshpipeline.agents.builder.agent import ...` callers/tests keep working after
-# the split (context machinery → builder_context; tool defs → builder_tools).
 from meshpipeline.agents.builder import attempt as attempt_mod
 from meshpipeline.agents.builder import attempt_capture, invoke, no_progress, turn_patch
 from meshpipeline.agents.builder import budget as budget_mod
 from meshpipeline.agents.builder import noop as noop_mod
-from meshpipeline.agents.builder.context import (  # noqa: F401
-    _BUILDER_CONTEXT_WINDOW,
-    _CHECKPOINT_INJECT_THRESHOLD,
-    _CHECKPOINT_RECOVER_THRESHOLD,
-    _CHECKPOINT_REINJECTION_GAP,
-    _PER_MESSAGE_OVERHEAD_TOKENS,
-    _TOKENIZER_ENCODING_NAME,
-    _compress_tool_output,
-    _count_message_tokens,
-    _count_tokens,
-    _get_tokenizer,
-)
-from meshpipeline.agents.builder.driver_run import (
-    STOP_REVIEWED_CASE_REPEATS,
-    BuilderDriverRun,  # noqa: F401
-    review_caused_retry,
-)
-from meshpipeline.agents.builder.loop import _run_tool_loop  # noqa: F401
-from meshpipeline.agents.builder.messages import _build_initial_messages  # noqa: F401
-from meshpipeline.agents.builder.tools import (  # noqa: F401
-    _PROTECTED_PATHS,
-    TOOLS,
-    _active_tools,
-    _dispatch_tool,
-    _tool_geometry_report,
-    _tool_list_directory,
-    _tool_read_file,
-    _tool_run_mesh,
-    _tool_run_python,
-    _tool_submit_mesh,
-    _tool_web_search,
-    _tool_write_file,
-    get_spec_run_files,
-)
-
-# Workspace scaffolding + message construction live in their own modules;
-# re-exported so `from meshpipeline.agents.builder.agent import ...` callers/tests keep working.
-
-# The Builder write surface, its runtime guard and the single patch-construction path live in
-# `turn_patch`; re-exported below so existing importers keep working.
-_BUILDER_RETURN_KEYS = turn_patch.BUILDER_RETURN_KEYS
-_builder_return = turn_patch.builder_state
-_advisory_block = attempt_mod.advisory_block
-_authored_digest = noop_mod.authored_digest
+from meshpipeline.agents.builder.driver_run import STOP_REVIEWED_CASE_REPEATS, review_caused_retry
 
 
 def _hold_for_handback(workspace, state) -> None:

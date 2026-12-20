@@ -2,11 +2,10 @@
 # is met and told there: the marks' asks travel with the case, the wall measures read the wall's own faces, a thinner
 # first layer the wall stage built is measured where no OpenFOAM is, and an ask that truly could not be made says the
 # first layer as it stands, in mm. The request body is the console's real one (c07, dev-areen 10 Dec).
-# Collaborates with: engines/mark_rework.py, engines/bodyfit/internal.py + driver.py, engines/netgen/driver.py,
+# Collaborates with: engines/mark_rework.py, engines/bodyfit/internal.py + driver.py, engineer/routes/netgen_cfd.py,
 # engines/snappy/drivers.py, contracts/mesh_execution.py, engines/mesh_requirements.py (mark_told).
 from __future__ import annotations
 
-import inspect
 import json
 from pathlib import Path
 
@@ -82,16 +81,12 @@ def test_a_declared_payload_with_the_marks_uploads_the_asks(tmp_path):
     assert MRW.FILE in names
 
 
-@pytest.mark.parametrize("module", ["meshpipeline.engines.netgen.driver"])
-def test_every_route_that_declares_its_payload_sends_the_marks(module):
+def test_the_netgen_route_sends_the_marks(tmp_path):
     # (snappy declares its members in one function: test_the_snappy_payload_lists_the_asks; the hex core's
-    # engineer builds send their whole case)
-    import importlib
-    src = inspect.getsource(importlib.import_module(module))
-    calls = src.split("note_native_payload(ws, ")[1:]
-    assert calls, module
-    for rest in calls:
-        assert "mark_payload(ws)" in rest[:200], (module, rest[:200])
+    # engineer builds send their whole case; Netgen's engineer route declares its payload with the marks' asks)
+    from meshpipeline.engineer.routes.netgen_cfd import NetgenCfd
+    MRW.write_asks(tmp_path, [_c07_note()])
+    assert MRW.FILE in NetgenCfd.__new__(NetgenCfd).payload(tmp_path)
 
 
 def test_the_snappy_payload_lists_the_asks(tmp_path):
