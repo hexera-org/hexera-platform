@@ -22,7 +22,8 @@
         "GET /api/v1/projects",
         "GET /api/v1/projects/{session_id}",
         "PATCH /api/v1/projects/{session_id}",
-        "GET /api/v1/simulation"
+        "GET /api/v1/simulation",
+        "GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },

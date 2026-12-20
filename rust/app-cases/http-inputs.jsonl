@@ -322,6 +322,14 @@
 {"name": "get-runs-page-2", "method": "GET", "path": "/api/v1/simulation?limit=3&cursor=MjAyNi0wMy0wOFQxMjowMDowMCswMDowMHwwYTEwYjAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDc=", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-runs-other-org", "method": "GET", "path": "/api/v1/simulation", "headers": {"X-User-Id": "other@example.com"}}
 {"name": "get-runs-no-org", "method": "GET", "path": "/api/v1/simulation", "headers": {"X-User-Id": "nobody@example.com"}}
+{"name": "get-download-mesh", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/artifacts/0aa00000-0000-4000-8000-000000000001/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-download-bundle-large", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/artifacts/0aa00000-0000-4000-8000-000000000002/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-download-viewer-hidden", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/artifacts/0aa00000-0000-4000-8000-000000000003/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-download-repair-report", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/artifacts/0aa00000-0000-4000-8000-000000000004/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-download-unknown-artifact", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/artifacts/0aa00000-0000-4000-8000-000000000099/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-download-other-org", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/artifacts/0aa00000-0000-4000-8000-000000000001/download", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-download-wrong-job", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000002/artifacts/0aa00000-0000-4000-8000-000000000001/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-download-bad-ids", "method": "GET", "path": "/api/v1/simulation/x/artifacts/y/download", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

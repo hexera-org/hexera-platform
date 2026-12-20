@@ -33,6 +33,7 @@ fn uri_encode(s: &str, keep_slash: bool) -> String {
 
 /// The store's settings (`settings/providers.py`).
 struct Store {
+    endpoint: String,
     public_endpoint: String,
     secure: bool,
     region: String,
@@ -45,6 +46,7 @@ fn store() -> Store {
     let endpoint = optional_env("MINIO_ENDPOINT", "localhost:9000");
     let public = optional_env("MINIO_PUBLIC_ENDPOINT", "");
     Store {
+        endpoint: endpoint.clone(),
         public_endpoint: if public.trim().is_empty() {
             endpoint
         } else {
@@ -62,30 +64,55 @@ fn store() -> Store {
 /// it is outside this process's network, and the host is part of the signature), as minio-py's
 /// `presigned_put_object` / `presigned_get_object` make it: query-string SigV4, only `host` signed,
 /// `UNSIGNED-PAYLOAD`.
-pub fn presigned(
+pub fn presigned(method: &str, object_key: &str, expires_seconds: i64, now: DateTime<Utc>) -> String {
+    presigned_with(method, object_key, expires_seconds, now, &[])
+}
+
+/// `presigned` with extra signed query parameters (`response-content-disposition`), which minio-py
+/// writes before its own `X-Amz-*` ones; the canonical query that is signed is sorted.
+pub fn presigned_with(
     method: &str,
     object_key: &str,
     expires_seconds: i64,
     now: DateTime<Utc>,
+    extra: &[(&str, String)],
 ) -> String {
     let s = store();
+    let host = s.public_endpoint.clone();
+    sign_url(&s, &host, method, object_key, expires_seconds, now, extra)
+}
+
+/// The SigV4 query-string signature against `host`.
+fn sign_url(
+    s: &Store,
+    host: &str,
+    method: &str,
+    object_key: &str,
+    expires_seconds: i64,
+    now: DateTime<Utc>,
+    extra: &[(&str, String)],
+) -> String {
     let stamp = now.format("%Y%m%dT%H%M%SZ").to_string();
     let day = now.format("%Y%m%d").to_string();
     let scope = format!("{day}/{}/s3/aws4_request", s.region);
     let path = uri_encode(&format!("/{}/{}", s.bucket, object_key), true);
-    let query = [
+    let amz = [
         ("X-Amz-Algorithm", "AWS4-HMAC-SHA256".to_owned()),
         ("X-Amz-Credential", format!("{}/{scope}", s.access_key)),
         ("X-Amz-Date", stamp.clone()),
         ("X-Amz-Expires", expires_seconds.to_string()),
         ("X-Amz-SignedHeaders", "host".to_owned()),
-    ]
-    .iter()
-    .map(|(k, v)| format!("{k}={}", uri_encode(v, false)))
-    .collect::<Vec<_>>()
-    .join("&");
-    let host = &s.public_endpoint;
-    let request = format!("{method}\n{path}\n{query}\nhost:{host}\n\nhost\nUNSIGNED-PAYLOAD");
+    ];
+    let encoded = |pairs: &[(&str, String)]| -> Vec<String> {
+        pairs.iter().map(|(k, v)| format!("{}={}", uri_encode(k, false), uri_encode(v, false))).collect()
+    };
+    // as written in the URL: the extra parameters, then minio's own
+    let query = [encoded(extra), encoded(&amz)].concat().join("&");
+    // as signed: sorted
+    let mut canonical = [encoded(extra), encoded(&amz)].concat();
+    canonical.sort();
+    let canonical = canonical.join("&");
+    let request = format!("{method}\n{path}\n{canonical}\nhost:{host}\n\nhost\nUNSIGNED-PAYLOAD");
     let to_sign = format!(
         "AWS4-HMAC-SHA256\n{stamp}\n{scope}\n{}",
         hex(&Sha256::digest(request.as_bytes()))
@@ -97,4 +124,47 @@ pub fn presigned(
     let signature = hex(&hmac(&key, &to_sign));
     let scheme = if s.secure { "https" } else { "http" };
     format!("{scheme}://{host}{path}?{query}&X-Amz-Signature={signature}")
+}
+
+/// `contracts/object_storage.py` `normalize_key`: the key as the store reads it, or the reason it is
+/// refused.
+pub fn normalize_key(object_key: &str) -> Result<String, String> {
+    if object_key.is_empty() {
+        return Err(format!("empty object key: '{object_key}'"));
+    }
+    let b = object_key.as_bytes();
+    if object_key.starts_with('/')
+        || object_key.contains('\\')
+        || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':')
+        || object_key.split('/').any(|seg| matches!(seg, "" | "." | ".."))
+    {
+        return Err(format!("object key refused: {object_key}"));
+    }
+    Ok(object_key.to_owned())
+}
+
+/// `MinioStore.stat_object(...).size_bytes`: the stored object's size, asked of the INTERNAL
+/// endpoint (this process's view of the network) with a signed HEAD, as minio-py's `stat_object`.
+pub async fn stat_size(object_key: &str) -> Result<i64, String> {
+    let key = normalize_key(object_key)?;
+    let s = store();
+    let host = s.endpoint.clone();
+    let url = sign_url(&s, &host, "HEAD", &key, 60, Utc::now(), &[]);
+    let res = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| e.to_string())?
+        .head(url)
+        .send()
+        .await
+        .map_err(|e| format!("minio stat failed for {key}: {e}"))?;
+    if !res.status().is_success() {
+        return Err(format!("minio stat failed for {key}: {}", res.status()));
+    }
+    Ok(res
+        .headers()
+        .get(reqwest::header::CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<i64>().ok())
+        .unwrap_or(0))
 }

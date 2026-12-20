@@ -79,15 +79,12 @@ pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
-            return respond(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &json!({ "detail": "unexpected credential" }),
-            );
+            return python_api::server_error("upload", "unexpected credential");
         }
     };
     match begin(&principal, &filename, size).await {
         Ok((status, body)) => respond(status, &body),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("upload", e),
     }
 }
 

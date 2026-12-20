@@ -9,7 +9,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use serde_json::{Value, json};
 
-use crate::python_api::{float_env, int_env, json as respond, optional_env};
+use crate::python_api::{self, float_env, int_env, json as respond, optional_env};
 
 /// The settings `settings/policy.py` reads once at import.
 fn console_settings() -> Result<Value, String> {
@@ -48,6 +48,6 @@ pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request
     match body {
         Ok(body) => respond(StatusCode::OK, &body),
         // Python fails at import on a malformed setting; the Rust route says why instead.
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("intake_formats", e),
     }
 }

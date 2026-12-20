@@ -322,3 +322,12 @@ UPDATE organizations SET plan = 'team', subscription_status = 'active', current_
        stripe_customer_id = 'cus_recording_example', stripe_subscription_id = 'sub_recording_example'
  WHERE id = '0a000000-0000-4000-8000-000000000001';
 COMMIT;
+
+-- artifacts (rust port recordings): a succeeded org A run's deliverables, incl. a 900 MB bundle and the hidden viewer payload
+BEGIN;
+INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
+('0aa00000-0000-4000-8000-000000000001', '0a10b000-0000-4000-8000-000000000001', 'mesh', 'mesh', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/mesh.msh', 2048, NULL, '2026-11-02 10:00:00+00', '2026-11-02 10:00:00+00'),
+('0aa00000-0000-4000-8000-000000000002', '0a10b000-0000-4000-8000-000000000001', 'mesh_bundle', 'bundle', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/Bracket mesh (FEA) "v2".zip', 900000000, NULL, '2026-11-02 10:00:01+00', '2026-11-02 10:00:01+00'),
+('0aa00000-0000-4000-8000-000000000003', '0a10b000-0000-4000-8000-000000000001', 'viewer_data', 'viewer', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/viewer.json', 512, NULL, '2026-11-02 10:00:02+00', '2026-11-02 10:00:02+00'),
+('0aa00000-0000-4000-8000-000000000004', '0a10b000-0000-4000-8000-000000000001', 'repair_report', 'repair', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/repair_report-ab12.json', 4096, NULL, '2026-11-02 10:00:03+00', '2026-11-02 10:00:03+00');
+COMMIT;

@@ -60,6 +60,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     match route {
         "GET /api/v1/projects" => list(req).await,
         "GET /api/v1/simulation" => list_runs(req).await,
+        "GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download" => {
+            download_link(params, req).await
+        }
         _ => one(route, params, req).await,
     }
 }
@@ -69,10 +72,7 @@ const NOT_FOUND: &str = "This project was not found.";
 /// The path's session id when it is a canonical (lowercase, hyphenated) UUID; any other spelling
 /// goes to Python, whose parser decides what it accepts and how it refuses.
 fn canonical_id(params: &HashMap<String, String>) -> Option<uuid::Uuid> {
-    let raw = params.get("session_id")?;
-    uuid::Uuid::parse_str(raw)
-        .ok()
-        .filter(|u| u.hyphenated().to_string() == *raw)
+    canonical_param(params, "session_id")
 }
 
 /// `RenameIn` as FastAPI reads a JSON body: `Some(name)` for an object whose `name` is absent
@@ -143,7 +143,7 @@ async fn one(route: &str, params: HashMap<String, String>, req: Request) -> Resp
     match got {
         Ok(Some(body)) => respond(StatusCode::OK, &body),
         Ok(None) => respond(StatusCode::NOT_FOUND, &json!({ "detail": NOT_FOUND })),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("projects", e),
     }
 }
 
@@ -224,7 +224,7 @@ async fn list(req: Request) -> Response {
     };
     match list_projects(&principal, limit.unwrap_or(PROJECTS_MAX)).await {
         Ok(body) => respond(StatusCode::OK, &body),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("projects", e),
     }
 }
 
@@ -705,7 +705,7 @@ async fn list_runs(req: Request) -> Response {
     };
     match runs_page(&principal, limit, before).await {
         Ok(body) => respond(StatusCode::OK, &body),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("projects", e),
     }
 }
 
@@ -794,4 +794,166 @@ async fn runs_page(
         _ => Value::Null,
     };
     Ok(json!({ "items": items, "next_cursor": next_cursor }))
+}
+
+/// A path parameter when it is a canonical (lowercase, hyphenated) UUID; FastAPI reads other
+/// spellings too, so those go to Python.
+fn canonical_param(params: &HashMap<String, String>, name: &str) -> Option<uuid::Uuid> {
+    let raw = params.get(name)?;
+    uuid::Uuid::parse_str(raw)
+        .ok()
+        .filter(|u| u.hyphenated().to_string() == *raw)
+}
+
+/// `job_service.DOWNLOAD_LINK_SLOW_BYTES_PER_S` and `DOWNLOAD_LINK_MAX_TTL_S`.
+const DOWNLOAD_LINK_SLOW_BYTES_PER_S: i64 = 125_000;
+const DOWNLOAD_LINK_MAX_TTL_S: i64 = 12 * 3600;
+
+/// `job_service.download_link_ttl`.
+fn download_link_ttl(size_bytes: i64) -> Result<i64, String> {
+    let floor = python_api::int_env("MINIO_SIGNED_URL_TTL", "900")?.max(1);
+    let size = size_bytes.max(0);
+    let needed = size / DOWNLOAD_LINK_SLOW_BYTES_PER_S
+        + i64::from(size % DOWNLOAD_LINK_SLOW_BYTES_PER_S != 0);
+    Ok(floor.max(needed).min(floor.max(DOWNLOAD_LINK_MAX_TTL_S)))
+}
+
+/// `job_service.download_name`.
+fn download_name(storage_key: &str) -> String {
+    let trimmed = storage_key.trim_end_matches('/');
+    let last = trimmed.rsplit('/').next().unwrap_or("");
+    if last.is_empty() {
+        "download".into()
+    } else {
+        last.into()
+    }
+}
+
+/// `minio.attachment_disposition`: an ASCII fallback plus the RFC 5987 UTF-8 form, the latter
+/// `urllib.parse.quote(raw, safe='')` (unreserved `A-Za-z0-9_.-~` kept, every other byte `%XX`).
+fn attachment_disposition(name: &str) -> String {
+    let raw = if name.is_empty() { "download" } else { name };
+    let ascii: String = raw
+        .chars()
+        .map(|c| {
+            if (32..127).contains(&u32::from(c)) && c != '"' && c != '\\' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    let quoted: String = raw
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{quoted}")
+}
+
+/// `GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download` (`api/v1/simulation.py`
+/// `download_link`): a newly signed link for one deliverable the job read lists.
+async fn download_link(params: HashMap<String, String>, req: Request) -> Response {
+    let (Some(job_id), Some(artifact_id)) = (
+        canonical_param(&params, "job_id"),
+        canonical_param(&params, "artifact_id"),
+    ) else {
+        return to_python(req).await;
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    match fresh_link(&principal, job_id, artifact_id).await {
+        Ok(Ok(body)) => respond(StatusCode::OK, &body),
+        Ok(Err(detail)) => respond(StatusCode::NOT_FOUND, &json!({ "detail": detail })),
+        Err(e) => python_api::server_error("projects download_link", e),
+    }
+}
+
+/// The job read (`get_for_owner`), the row the job read would list (never on a cancelled job, never
+/// the viewer's payload), then `fresh_download_link`. `Ok(Err(detail))` is a 404.
+async fn fresh_link(
+    p: &auth::Principal,
+    job_id: uuid::Uuid,
+    artifact_id: uuid::Uuid,
+) -> Result<Result<Value, &'static str>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("simulation_jobs", p);
+    let job = sqlx::query(&format!(
+        "SELECT simulation_jobs.status::text AS status FROM simulation_jobs \
+         WHERE simulation_jobs.id = $2::uuid AND {where_}"
+    ))
+    .bind(arg)
+    .bind(job_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(job) = job else {
+        return Ok(Err("Job not found"));
+    };
+    let status: Option<String> = job.try_get("status").map_err(|e| e.to_string())?;
+    if status.as_deref() == Some("cancelled") {
+        return Ok(Err("Download not found"));
+    }
+    let row = sqlx::query(
+        "SELECT artifacts.storage_key, artifacts.size_bytes FROM artifacts \
+         WHERE artifacts.job_id = $1 AND artifacts.id = $2 AND artifacts.artifact_type::text <> 'viewer_data'",
+    )
+    .bind(job_id)
+    .bind(artifact_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(row) = row else {
+        return Ok(Err("Download not found"));
+    };
+    let storage_key: String = row.try_get("storage_key").map_err(|e| e.to_string())?;
+    let size_bytes: Option<i64> = row.try_get("size_bytes").map_err(|e| e.to_string())?;
+    let recorded = size_bytes.unwrap_or(0);
+    // a row whose size was never recorded is measured in the store; an unmeasured file still gets
+    // a link (`_stored_size` logs and answers 0)
+    let measured = if recorded == 0 {
+        crate::storage::stat_size(&storage_key)
+            .await
+            .unwrap_or_else(|e| {
+                eprintln!("download link: could not measure {storage_key} ({e})");
+                0
+            })
+    } else {
+        recorded
+    };
+    let ttl = download_link_ttl(measured)?;
+    let key = crate::storage::normalize_key(&storage_key)
+        .map_err(|e| format!("minio signed url failed for {storage_key}: {e}"))?;
+    let url = crate::storage::presigned_with(
+        "GET",
+        &key,
+        ttl,
+        Utc::now(),
+        &[(
+            "response-content-disposition",
+            attachment_disposition(&download_name(&storage_key)),
+        )],
+    );
+    Ok(Ok(json!({
+        "artifact_id": artifact_id.hyphenated().to_string(),
+        "download_url": url,
+        "expires_in_seconds": ttl,
+        "size_bytes": recorded,
+    })))
 }

@@ -137,10 +137,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
-            return respond(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &json!({ "detail": "unexpected credential" }),
-            );
+            return python_api::server_error("api_key", "unexpected credential");
         }
     };
     let got = match ask {
@@ -156,7 +153,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     };
     match got {
         Ok((status, body)) => respond(status, &body),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("api_key", e),
     }
 }
 

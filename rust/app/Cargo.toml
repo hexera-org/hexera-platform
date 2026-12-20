@@ -11,7 +11,7 @@ path = "src/main.rs"
 
 [dependencies]
 axum = "0.8"
-reqwest = { version = "0.12.4", default-features = false, features = ["stream"] }
+reqwest = { version = "0.12.4", default-features = false, features = ["stream", "rustls-tls"] }
 tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time", "io-util"] }
 intake-formats-rs = { path = "../intake-formats-rs", default-features = false }
 serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }

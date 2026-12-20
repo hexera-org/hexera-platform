@@ -36,6 +36,19 @@ pub fn json(status: StatusCode, body: &serde_json::Value) -> Response {
     with_security_headers(res)
 }
 
+/// `api/app.py` `_unhandled_exception_handler`: a blameless 500. The real error is logged here and
+/// never sent to the client, as Python logs it and sends this fixed text.
+pub const BLAMELESS_500: &str =
+    "Internal server error - please try again. If it persists, this is on our side, not your request.";
+
+pub fn server_error(route: &str, e: impl std::fmt::Display) -> Response {
+    eprintln!("Unhandled error on {route}: {e}");
+    json(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        &serde_json::json!({ "detail": BLAMELESS_500 }),
+    )
+}
+
 /// `GZipMiddleware(minimum_size=8192)` (`api/app.py`) for the responses answered here: a body of at
 /// least 8192 bytes gets `Vary: Accept-Encoding`, and is gzipped (level 9) when the request accepts
 /// gzip. Proxied responses pass untouched.

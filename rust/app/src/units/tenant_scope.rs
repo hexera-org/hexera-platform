@@ -77,10 +77,7 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
-            return respond(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &json!({ "detail": "unexpected credential" }),
-            );
+            return python_api::server_error("tenant_scope", "unexpected credential");
         }
     };
     let got = match (route, allowed) {
@@ -95,7 +92,7 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
     };
     match got {
         Ok((status, body)) => respond(status, &body),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("tenant_scope", e),
     }
 }
 
@@ -290,10 +287,7 @@ async fn ws_ticket(req: Request) -> Response {
         Credential::Resolved(p) => p,
         Credential::Refused(res) => return res,
         Credential::Proxy => {
-            return respond(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &json!({ "detail": "unexpected credential" }),
-            );
+            return python_api::server_error("tenant_scope", "unexpected credential");
         }
     };
     if !v4_uuid(&job_id) {
@@ -303,10 +297,7 @@ async fn ws_ticket(req: Request) -> Response {
         );
     }
     let Some(pool) = crate::db::pool() else {
-        return respond(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &json!({ "detail": "database settings unreadable" }),
-        );
+        return python_api::server_error("tenant_scope", "database settings unreadable");
     };
     let (where_, arg) = match uuid::Uuid::parse_str(&p.organization_id) {
         Ok(org) => (
@@ -330,10 +321,7 @@ async fn ws_ticket(req: Request) -> Response {
             );
         }
         Err(e) => {
-            return respond(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                &json!({ "detail": e.to_string() }),
-            );
+            return python_api::server_error("tenant_scope", e);
         }
     }
     match issue_ticket(&p.owner_id, &job_id).await {

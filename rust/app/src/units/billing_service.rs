@@ -162,7 +162,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     };
     match got {
         Ok(body) => respond(StatusCode::OK, &body),
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("billing_service", e),
     }
 }
 
@@ -278,7 +278,7 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         Err(e) if e.starts_with("__404__") => {
             respond(StatusCode::NOT_FOUND, &json!({ "detail": &e[7..] }))
         }
-        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+        Err(e) => python_api::server_error("billing_service", e),
     }
 }
 
@@ -724,10 +724,7 @@ async fn admin_write(route: &str, params: HashMap<String, String>, req: Request)
         return refused;
     }
     let Some((amount, op, text)) = valid else {
-        return respond(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            &json!({ "detail": "unreachable" }),
-        );
+        return python_api::server_error("billing_service", "unreachable");
     };
     let org_param = params.get("organization_id").map_or("", String::as_str);
     let got = if grant {
@@ -737,6 +734,9 @@ async fn admin_write(route: &str, params: HashMap<String, String>, req: Request)
     };
     match got {
         Ok(body) => respond(StatusCode::OK, &body),
+        Err((StatusCode::INTERNAL_SERVER_ERROR, detail)) => {
+            python_api::server_error("billing_service", detail)
+        }
         Err((status, detail)) => respond(status, &json!({ "detail": detail })),
     }
 }
