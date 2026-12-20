@@ -20,7 +20,7 @@ from meshpipeline.engineer import tools as TL
 
 _NESTS = ("args", "arguments", "input", "parameters", "fields", "settings")
 _NAME_KEYS = ("op", "name", "tool", "command", "type")
-_JSON_TYPES = {"string": str, "number": (int, float), "integer": int, "boolean": bool, "array": list,
+_JSON_TYPES: dict[str, type | tuple[type, ...]] = {"string": str, "number": (int, float), "integer": int, "boolean": bool, "array": list,
                "object": Mapping}
 
 

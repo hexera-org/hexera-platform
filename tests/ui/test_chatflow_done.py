@@ -177,7 +177,7 @@ def _enter(live, *texts):
 
 
 def _push(live, d, tag=None):
-    live.evaluate(("window.__CF.tag = %s;" % json.dumps(tag) if tag else "") + f"window.__CF.push({json.dumps(d)})")
+    live.evaluate((f"window.__CF.tag = {json.dumps(tag)};" if tag else "") + f"window.__CF.push({json.dumps(d)})")
 
 
 def _end(live, key, reply, tag=None, **more):

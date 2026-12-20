@@ -595,12 +595,13 @@ def _reading_work(session_id: str, source: dict | None, stored: dict | None = No
         if size:
             out["size_bytes"] = int(size)
         facts = dict(stored.get("facts") or {})
-        validity = facts.get("validity") if isinstance(facts.get("validity"), dict) else {}
-        measured = validity.get("measured") if isinstance(validity.get("measured"), dict) else {}
+        validity: dict = facts["validity"] if isinstance(facts.get("validity"), dict) else {}
+        measured: dict = validity["measured"] if isinstance(validity.get("measured"), dict) else {}
         for key, name in (("faces", "faces"), ("edges", "edges"), ("open_edges", "open_edges"),
                           ("faces_outside_shells", "loose_faces")):
-            if isinstance(measured.get(key), (int, float)) and measured.get(key) >= 0:
-                out[name] = int(measured[key])
+            n = measured.get(key)
+            if isinstance(n, (int, float)) and n >= 0:
+                out[name] = int(n)
         open_reason = [r for r in validity.get("reasons") or []
                        if isinstance(r, dict) and r.get("code") in ("open_shell", "open_boundary")]
         if open_reason:
@@ -665,7 +666,10 @@ def _check_measured_s(progress: dict | None) -> float | None:
     got = [steps.get(k) for k in (GP.READING, GP.MEASURING)]
     if not all(isinstance(s, dict) and s.get("at") is not None and s.get("end") is not None for s in got):
         return None
-    return sum(max(0.0, float(s["end"]) - float(s["at"])) for s in got)  # type: ignore[index]
+    total = 0.0
+    for s in got:
+        total += max(0.0, float(s["end"]) - float(s["at"]))  # type: ignore[index]
+    return total
 
 
 def _check_fraction(progress: dict | None, work: dict, now: float) -> float | None:

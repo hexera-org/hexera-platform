@@ -450,7 +450,7 @@ def overdue(row: dict) -> bool:
 
 def going(row: dict | None) -> bool:
     """A slot (or the latest view) still queued or being answered, not past its limit."""
-    return bool(row) and str(row.get("status") or "") in GOING and not overdue(row)
+    return row is not None and bool(row) and str(row.get("status") or "") in GOING and not overdue(row)
 
 
 def busy(session_id: str) -> bool:

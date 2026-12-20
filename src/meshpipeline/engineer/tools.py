@@ -420,7 +420,7 @@ def _command_fields() -> dict[str, Any]:
     return out
 
 
-COMMAND = {"type": "object", "required": ["op"], "description": COMMAND_SHAPE, "properties": {
+COMMAND: dict[str, Any] = {"type": "object", "required": ["op"], "description": COMMAND_SHAPE, "properties": {
     "op": {"type": "string", "enum": list(COMMAND_OPS),
            "description": "the command's name as a plain string: 'size' for set_size, 'auto_refinement' for "
                           "set_automatic_refinement"},
