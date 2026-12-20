@@ -292,7 +292,7 @@ fn job_fields(r: &PgRow) -> Result<JobFields, String> {
 }
 
 /// `BuildRepository._lock_key`: `zlib.crc32(b"part_builds:" + str(session_id)) & 0x7FFFFFFF`.
-fn lock_key(sid: uuid::Uuid) -> i64 {
+pub(super) fn lock_key(sid: uuid::Uuid) -> i64 {
     let mut crc: u32 = 0xFFFF_FFFF;
     for b in format!("part_builds:{}", sid.hyphenated()).bytes() {
         crc ^= u32::from(b);

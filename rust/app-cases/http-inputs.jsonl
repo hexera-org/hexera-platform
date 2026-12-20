@@ -412,3 +412,12 @@
 {"name": "delete-api-key-already-revoked", "method": "DELETE", "path": "/api/v1/api-keys/0d0e0000-0000-4000-8000-000000000002", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-key-other-org", "method": "DELETE", "path": "/api/v1/api-keys/0d0e0000-0000-4000-8000-000000000004", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-key-upper-id", "method": "DELETE", "path": "/api/v1/api-keys/0D0E0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-version-wing-1-0", "method": "DELETE", "path": "/api/v1/versions/v-wing-1-0", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s1-1-after-delete", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/builds/1", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-version-wing-1-0-again", "method": "DELETE", "path": "/api/v1/versions/v-wing-1-0", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-version-wing-alt", "method": "DELETE", "path": "/api/v1/versions/v-wing-alt", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-build-s1-1-after-last-delete", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/builds/1", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-version-wing-1-2-no-build", "method": "DELETE", "path": "/api/v1/versions/v-wing-1-2", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-version-other-org", "method": "DELETE", "path": "/api/v1/versions/v-other-org", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-version-other-org-as-other", "method": "DELETE", "path": "/api/v1/versions/v-other-org", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-versions-s1-after-deletes", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/versions", "headers": {"X-User-Id": "recorder-user"}}

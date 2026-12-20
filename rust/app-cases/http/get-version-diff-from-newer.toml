@@ -6,7 +6,7 @@ path = "/api/v1/versions/v-wing-1-1/diff?from=v-wing-1-2"
 X-User-Id = "recorder-user"
 
 [response]
-status = 200
+status = 404
 optional_headers = []
 
 [response.headers]

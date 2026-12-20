@@ -4,7 +4,8 @@
 # number its study reserved, and a delivered study build with no 3D view, whose read asks a worker to
 # make one (a mark in the store, a Celery message). The same reads go to the Python API alone and to
 # the Rust front door, each from a fresh database; the ledger rows (ids aside, parents by number), the
-# answers (build ids masked) and what was queued must be the same.
+# answers (build ids masked) and what was queued must be the same. Deleting a version relabels its build
+# through the same ledger (part_builds.version), which the recording cannot observe across paths.
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -39,6 +40,9 @@ read_all() {  # $1 port $2 label
       | python3 -c 'import json,re,sys; b=json.load(sys.stdin); print(json.dumps(b, sort_keys=True))' \
       | sed -E 's/"b_[0-9a-f]{12}"/"b_[..]"/g'
   done > "$OUT/$2.answers"
+  # a version deleted from a build that keeps another: the build's label becomes the other's
+  curl -s -X DELETE -H 'X-User-Id: recorder-user' "http://127.0.0.1:$1/api/v1/versions/v-wing-1-0" >> "$OUT/$2.answers"
+  curl -s -X DELETE -H 'X-User-Id: recorder-user' "http://127.0.0.1:$1/api/v1/versions/v-wing-1-1" >> "$OUT/$2.answers"
   sleep 3   # the view backfill runs after the answer
   "${PG[@]}" -c "SELECT b.session_id, b.number, b.job_id, p.number AS parent, b.study_id, b.round, b.version, b.status, b.engine,
                         b.started_by, b.worker_mode, b.started_at, b.ended_at, b.facts, b.checks, b.steps, b.tries, b.pictures,

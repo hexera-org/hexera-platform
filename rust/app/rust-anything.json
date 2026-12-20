@@ -104,7 +104,8 @@
         "GET /api/v1/parts/{sid}/versions",
         "GET /api/v1/versions/{version_id}",
         "GET /api/v1/versions/{version_id}/diff",
-        "GET /api/v1/versions/{version_id}/bundle"
+        "GET /api/v1/versions/{version_id}/bundle",
+        "DELETE /api/v1/versions/{version_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_VERSION_SERVICE"
     },

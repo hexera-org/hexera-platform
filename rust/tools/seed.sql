@@ -354,6 +354,8 @@ INSERT INTO mesh_versions (id, session_id, name, major, minor, build_id, build_n
  'versions/v-wing-1-2/x.zip', '{"files": ["a"]}', '{"nodes": 12}', '{}',
  '{"base_size_mm": 3, "cells": 1000000, "nodes": 400000, "under_floor": 0}',
  NULL, NULL, NULL, '', '2026-11-07 09:00:00+00', NULL),
+('v-wing-alt', '0a5e0000-0000-4000-8000-000000000001', 'Wing alt', 1, 0, 'b1', 1, NULL, 'same build as Wing v1.0',
+ NULL, '{}', '{}', '{}', '{"cells": 812000}', NULL, NULL, NULL, 'Recorder', '2026-11-03 08:00:00+00', NULL),
 ('v-fam-c', '0a5e0000-0000-4000-8000-000000000001', 'Wing family', 1, 0, 'b5', 5, NULL, '',
  'versions/v-fam-c/f.zip', '{"bytes": 7}', '{}', '{}', '{"cells": 100000}',
  '{"role": "coarse", "ratio": 1.5}', 'st-1', NULL, 'Recorder', '2026-11-08 09:00:00+00', NULL),

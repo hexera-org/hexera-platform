@@ -6,7 +6,7 @@ path = "/api/v1/versions/v-wing-1-0/bundle"
 X-User-Id = "recorder-user"
 
 [response]
-status = 200
+status = 404
 optional_headers = []
 
 [response.headers]

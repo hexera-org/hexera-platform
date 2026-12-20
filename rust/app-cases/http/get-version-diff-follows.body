@@ -1,1 +1,1 @@
-{"from":"1.0","to":"1.1","settings":[{"field":"base_size_mm","old":4,"new":3.0},{"field":"first_layer_mm","old":null,"new":0.05}],"numbers":[{"field":"cells","old":812000,"new":1000000.0000000001},{"field":"mesh_volume_mm3","old":5000.5,"new":null},{"field":"zeta_extra","old":null,"new":"new"}]}
+{"detail":"The version to compare with is not there."}

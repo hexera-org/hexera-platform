@@ -68,6 +68,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         (Some(sid), _) => part_versions(&principal, sid).await,
         (None, Some(id)) if route.ends_with("/diff") => diff_route(&principal, &id, from).await,
         (None, Some(id)) if route.ends_with("/bundle") => bundle_route(&principal, &id).await,
+        (None, Some(id)) if route.starts_with("DELETE") => delete_route(&principal, &id).await,
         (None, Some(id)) => version_route(&principal, &id).await,
         (None, None) => Err("a versions route without its parameter".into()),
     };
@@ -502,4 +503,89 @@ async fn bundle_route(p: &auth::Principal, id: &str) -> Answer {
         _ => Value::Null,
     };
     Ok((StatusCode::OK, json!({ "url": url, "bytes": bytes })))
+}
+
+/// `DELETE /api/v1/versions/{version_id}` (`version_service.delete`): the soft delete in its own
+/// transaction, then the build's version label (`_label_build`: its newest live version's
+/// "Name v1.2", none when every one is deleted) through the ledger's `set_version`.
+async fn delete_route(p: &auth::Principal, id: &str) -> Answer {
+    let row = match owned_record(p, id).await? {
+        Ok(r) => r,
+        Err(detail) => return not_found(detail),
+    };
+    // `delete` reads the record again: the same 404 if it went in between
+    // (`version_service.NotFound` is not caught there: a 500, as in Python)
+    let Some(row) = get_version(text(&row, "id"))
+        .await?
+        .filter(|r| r["deleted_at"].is_null())
+    else {
+        return Err(format!("NotFound: {NO_VERSION}"));
+    };
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    sqlx::query("UPDATE mesh_versions SET deleted_at = $2 WHERE mesh_versions.id = $1 AND mesh_versions.deleted_at IS NULL")
+        .bind(text(&row, "id"))
+        .bind(Utc::now())
+        .execute(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let session = text(&row, "session_id").to_owned();
+    let build = int(&row, "build_number");
+    // newest by (created_at as _iso gives it, major, minor)
+    let newest = list_rows(&session)
+        .await?
+        .into_iter()
+        .filter(|r| int(r, "build_number") == build)
+        .max_by(|a, b| {
+            (text(a, "created_at"), int(a, "major"), int(a, "minor")).cmp(&(
+                text(b, "created_at"),
+                int(b, "major"),
+                int(b, "minor"),
+            ))
+        });
+    let label: Option<String> = newest.map(|n| {
+        format!("{} v{}", text(&n, "name"), number(&n))
+            .chars()
+            .take(128)
+            .collect()
+    });
+    if let Err(e) = set_version(&session, build, label).await {
+        // the version stands; the chip on the build is only its label
+        eprintln!("versions: build #{build}'s version label was not set ({e})");
+    }
+    Ok((StatusCode::OK, json!({ "ok": true })))
+}
+
+/// `DbLedger.aset_version`: under the part's ledger lock, the row's label; a row whose label is
+/// already that is left alone (the unit of work writes nothing for it).
+async fn set_version(session: &str, build: i64, label: Option<String>) -> Result<(), String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let sid = uuid::Uuid::parse_str(session).map_err(|e| e.to_string())?;
+    let mut tx = pool.begin().await.map_err(|e| e.to_string())?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(super::build_ledger_record::lock_key(sid))
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let found = sqlx::query("SELECT part_builds.id, part_builds.version FROM part_builds WHERE part_builds.session_id = $1 AND part_builds.number = $2")
+        .bind(sid)
+        .bind(i32::try_from(build).map_err(|e| e.to_string())?)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(found) = found else {
+        return Err(format!("part {session} has no build #{build}"));
+    };
+    let current: Option<String> = found.try_get("version").map_err(|e| e.to_string())?;
+    if current != label {
+        let id: uuid::Uuid = found.try_get("id").map_err(|e| e.to_string())?;
+        sqlx::query(
+            "UPDATE part_builds SET version = $2, updated_at = now() WHERE part_builds.id = $1",
+        )
+        .bind(id)
+        .bind(&label)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    tx.commit().await.map_err(|e| e.to_string())
 }
