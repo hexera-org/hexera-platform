@@ -6,7 +6,7 @@
 #   is collected.
 # Boundaries: the worker never touches the database: the tool only keeps the request. The API applies it to the user's
 #   message (purpose_map.with_route_set) once the turn's reply is collected (api/v1/chat._route_set, through
-#   application/engineer_chat.keep_route_set under the session's lock), where every reader of the route - the part
+#   agents/intake/message.keep_route_set under the session's lock), where every reader of the route - the part
 #   check's stage, the intake, engineer_chat.early_route / early_through - reads it. After the part check is
 #   confirmed, a change of analysis is reopen_part_check's (engineer/ws_tools/study_lead), never this tool's.
 # Collaborates with: engineer/ws_registry.py (loaded by load_all), application/purpose_map.py, application/card_rule.py

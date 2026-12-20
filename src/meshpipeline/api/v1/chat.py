@@ -179,7 +179,7 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
                         session_id)
             await asyncio.to_thread(RS.settled, sid, row, RS.FAILED)
             return None
-        got = await EC.keep_route_set(session_id, row, session_repo=repo, db_factory=get_db)
+        got = await msg.keep_route_set(session_id, row, session_repo=repo, db_factory=get_db)
         if got is None:
             logger.info("chat: the route Opus set is dropped - the part check is confirmed - session=%s", session_id)
             await asyncio.to_thread(RS.settled, sid, row, RS.FAILED)

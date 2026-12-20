@@ -2164,7 +2164,24 @@ def _reply_of(result: dict) -> str:
     return _extract_reply(result)
 
 
+async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> tuple[list, list] | None:
+    """THE ROUTE OPUS SET (its set_route request `row`, engineer/ws_tools/route_set) kept on the user's own message
+    (purpose_map.with_route_set), under the session's row lock: (the conversation before, after). None when the part
+    check was confirmed meanwhile (a change of analysis is then reopen_part_check's) or the session is gone."""
+    from meshpipeline.agents.intake import flow
+    from meshpipeline.application import purpose_map as pm
+    async with db_factory() as db:
+        locked = await session_repo.get_for_update(db, session_id)
+        messages = list(getattr(locked, "messages", None) or [])
+        if locked is None or flow.latest_declaration(messages):
+            return None
+        kept = pm.with_route_set(messages, str(row.get("analysis") or ""), opus=bool(row.get("opus", True)))
+        await session_repo.set_messages(db, session_id, kept)
+        await db.commit()
+    return messages, kept
+
+
 __all__ = ["STILL_RUNNING_REPLY", "GateChange", "GateTransition", "InboundMessage", "NoteStatus",
            "add_console_note", "ask_flow_kind", "keep_one_place_ask",
-           "MessageOutcome", "MessageStatus", "PreviousRun", "accept", "keep_reply_once", "arm_for_press",
+           "MessageOutcome", "MessageStatus", "PreviousRun", "accept", "keep_reply_once", "keep_route_set", "arm_for_press",
            "persist_turn", "take_back_turn_reply"]

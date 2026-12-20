@@ -39,16 +39,22 @@ def _render(live, text: str) -> dict:
 def test_an_fea_assembly_confirmation_is_a_short_card(live):
     out = _render(live, _declaration())
     assert out["bold"] == "✓ Confirmed: Helmet Model for FEA Simulation"
-    assert out["items"][:4] == ["FEA · solid mesh", "235 × 329 × 252 mm", "3 parts · bonded where they touch · 2 joints", "✓ Geometry clean"]
+    # 20 Dec: on Opus's solid the joins are Opus's call (its set_joints), so the declaration names none
+    assert out["items"][:4] == ["FEA · solid mesh", "235 × 329 × 252 mm", "3 parts · 2 joints", "✓ Geometry clean"]
     assert "input_kind" not in out["text"] and "(Unsaved)" not in out["text"] and len(out["text"]) < 260
     assert_clean(live, "an FEA confirmation card")
+
+
+def test_an_older_route_assembly_says_its_rule_join(live):
+    # the older route (a shell or shell + solid: engines/fea_driver) joins by its rule, and its card says so
+    out = _render(live, _declaration(joined_by_rule=True))
+    assert out["items"][2] == "3 parts · bonded where they touch · 2 joints", out
 
 
 def test_a_reloaded_declaration_without_its_mark_is_the_same_short_card(live):
     # 19 Dec: the history the page reads has the app's marks taken off and names the one it took (`check_mark`,
     # contracts/user_notes.for_browser): on a reload the declaration is the same card as live, never the intake's words
-    from meshpipeline.contracts.user_notes import for_browser
-    from meshpipeline.contracts.user_notes import SYSTEM_LEADS
+    from meshpipeline.contracts.user_notes import SYSTEM_LEADS, for_browser
     shown = for_browser({"role": "assistant", "content": _declaration()})
     assert not shown["content"].startswith(SYSTEM_LEADS) and shown["check_mark"] == "confirmed"
     js = """(async () => {
@@ -63,7 +69,7 @@ def test_a_reloaded_declaration_without_its_mark_is_the_same_short_card(live):
     })()""".replace("__M__", json.dumps(shown))
     out = live.evaluate(js, timeout=60)
     assert out["bold"] == "✓ Confirmed: Helmet Model for FEA Simulation", out
-    assert out["items"][:4] == ["FEA · solid mesh", "235 × 329 × 252 mm", "3 parts · bonded where they touch · 2 joints",
+    assert out["items"][:4] == ["FEA · solid mesh", "235 × 329 × 252 mm", "3 parts · 2 joints",
                                 "✓ Geometry clean"], out
     assert "input_kind" not in out["text"] and "GEOMETRY CHECK" not in out["text"], out
     assert_clean(live, "a reloaded FEA confirmation card")
