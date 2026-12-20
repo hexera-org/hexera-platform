@@ -12,7 +12,15 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.base import write_json
-from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, HexCore, _faces_of, _result, _wall_place, commands_only
+from meshpipeline.engineer.routes.hexcore import (
+    LAYER_BUILDERS,
+    NOT_INPUTS,
+    HexCore,
+    _faces_of,
+    _result,
+    _wall_place,
+    commands_only,
+)
 
 MODULE = "meshpipeline.engineer.routes.hexcore_internal"
 #: where a route with no staged run (a study worker's, a lab's) finds the fluid itself, under its run folder
@@ -84,9 +92,15 @@ class HexCoreInternal(HexCore):
 
     def _staged_base(self, run_dir: Path) -> tuple[str, str]:
         """(the staged workspace each build plans from, "" or the reason no fluid could be found)."""
-        from meshpipeline.engines.bodyfit.internal import read_staged, stage_fluid
+        from meshpipeline.engines.bodyfit.internal import read_staged, stage_fluid, staging_stop
         if self.base and read_staged(Path(self.base)) is not None:
             return self.base, ""
+        stop = staging_stop(Path(self.base)) if self.base else None
+        if stop:
+            # cfd.md R6: the run's staging found no fluid - its reason, said on every build (staging again gives the
+            # same answer); the engineer was told it before the first build
+            return "", (f"no fluid was found to mesh when the run started: {stop.get('words') or stop.get('why')} "
+                        "Nothing can be built until that is settled.")
         here = Path(run_dir) / STAGED_HERE
         if read_staged(here) is not None:
             return str(here), ""
@@ -184,6 +198,10 @@ def internal_defaults() -> dict[str, Any]:
     return {
         "wall_cells": {"rule": f"from the passages: about {IP.CELLS_ACROSS:g} cells across each passage at the wall, "
                        "finer at sharp edges and narrow places, never under the floor the budget allows"},
+        "cell_bounds": {"ceiling_divisions": IP.CEILING_DIVISIONS, "floor_divisions": IP.FLOOR_DIVISIONS,
+                        "rule": f"no cell larger than the widest opening over {IP.CEILING_DIVISIONS:g}, none smaller "
+                                f"than the narrowest opening over {IP.FLOOR_DIVISIONS:g} unless a passage needs it for "
+                                "its cells across; a size the engineer sets wins"},
         "growth_into_the_fluid": {"value": IP.SIZE_GROWTH, "rule": "each cell at most this times the one before it, "
                                   "from the wall in to the middle of the passages"},
         "layers": {"count": P.DEFAULT_LAYERS, "growth": P.DEFAULT_GROWTH,
@@ -192,7 +210,8 @@ def internal_defaults() -> dict[str, Any]:
         "openings": "each opening is its own patch, meshed flat across its mouth",
         "cells_without_asking": P.cell_aim(),
         "layer_routes": "the layer builders inside a part run in their own order (cell by cell, then grown on the "
-                        "wall); the best mesh is kept",
+                        "wall); the best mesh is kept. The layers command's builder (grown_on_wall, cell_by_cell) "
+                        "runs that one first",
         "shape_mend": "a few badly shaped cells are mended in place after the fill (always on)",
         "curved_faces": {"cells_a_turn": _curvature_points(),
                          "rule": f"a curved wall gets at least {_curvature_points()} cells round a full turn whatever "
@@ -340,6 +359,11 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                      "total_m": float(c["total_mm"]) * m if c.get("total_mm") else None,
                      "growth": float(c["growth"]) if c.get("growth") else None}
             cmd["layers"] = stack
+            builder = str(c.get("builder") or "")
+            if builder in LAYER_BUILDERS and stack["count"] != 0:
+                # the layer builder the engineer named runs first (internal_run: iA for grown_on_wall, the planned
+                # iP / iP1 for cell_by_cell); the others follow only when it gives no clean mesh
+                cmd["layer_route"] = LAYER_BUILDERS[builder]
             if stack["count"] == 0:
                 done("no layers on the wall")
             else:
@@ -352,7 +376,8 @@ def commands(controls: list[dict[str, Any]], scene: dict[str, Any], scene_npz: P
                     said.append(f"{stack['total_m'] / m:.3g} mm thick in all")
                 else:
                     said.append("the first layer from the wall cell (the last layer 0.4 of it)")
-                done(" ".join([said[0], "on the whole wetted wall,", ", ".join(said[1:])]))
+                done(" ".join([said[0], "on the whole wetted wall,", ", ".join(said[1:])])
+                     + (f"; {builder.replace('_', ' ')} first" if builder in LAYER_BUILDERS else ""))
         elif op == "growth":
             rate = float(c["rate"])
             cmd["size_growth"] = max(rate, 1.01)

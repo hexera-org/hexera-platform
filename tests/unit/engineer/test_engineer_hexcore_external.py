@@ -177,7 +177,7 @@ def test_a_cone_region_refines_the_cubes_and_the_tetrahedra_inside_it():
     how deep a point is in it and which cells it holds are the cone's."""
     from meshpipeline.engineer.controls import _region_problem
     from meshpipeline.engineer.mesh_facts import MeshFacts
-    from meshpipeline.engineer.routes.hexcore import _depth_inside, cone_volume, region_cells
+    from meshpipeline.engineer.routes.hexcore import _depth_inside, cone_volume
     from meshpipeline.engines.bodyfit import hexcore as HX
     from meshpipeline.engines.bodyfit import hexcore_block as HB
 
@@ -196,7 +196,6 @@ def test_a_cone_region_refines_the_cubes_and_the_tetrahedra_inside_it():
     # pi L (r1^2 + r1 r2 + r2^2) / 3
     assert cone_volume([0, 0, 0, 200, 0, 0, 30, 5]) == pytest.approx(3.141592653589793 * 200 * 1075 / 3)
     assert cone_volume([0, 0, 0, 10, 0, 0, 2, 2]) == pytest.approx(3.141592653589793 * 4 * 10)
-    assert abs(region_cells(plan["regions"]) - cone_volume([0, 0, 0, 0.2, 0, 0, 0.03, 0.005]) / 0.008 ** 3) <= 1
     spec = {**plan, "domain_min": [-1, -1, -1], "domain_max": [2, 1, 1], "growth_rate": 0.3}
     core = HX.plan_core(spec)
     assert core["region_levels"] == [4]
@@ -224,8 +223,8 @@ def test_a_cone_region_refines_the_cubes_and_the_tetrahedra_inside_it():
 def test_a_cube_at_the_asked_size_is_not_coarser_than_asked(tmp_path, monkeypatch):
     """The cubes are fitted to the domain: a 4 mm level builds 4.003 mm cubes. Those hold the ask (18 Dec, a 4 mm
     cone said "38.78% coarser" when every one of them was a 4.003 mm cube); an 8 mm cell inside does not."""
-    from meshpipeline.engines import cfd_cell_measures as CM
     from meshpipeline.engineer.routes.hexcore import _air_cells, region_built_words
+    from meshpipeline.engines import cfd_cell_measures as CM
 
     C = np.array([[1.0 + i, 5.0, 5.0] for i in range(8)] + [[50.0, 50.0, 50.0]]) * 1e-3
     h = np.array([4.003] * 8 + [9.0]) * 1e-3

@@ -1,10 +1,9 @@
 # Responsibility: Verify the two fixes to the hex core's wall layers that took the worst skewness back under the base
 # build: a pair of layer cells sharing a side written as stacked level faces gets one face (LAD-cfd-906), and a lowered
-# column keeps its first layer only down to the wall functions' y+ 30 (CFDREQ-904 amended).
+# column kept-first down to a floor share of its first layer keeps that floor (profile_table, CFDREQ-904 amended; the wall-function switch that chose the floor was off and is gone, 20 Dec).
 from __future__ import annotations
 
 import numpy as np
-import pytest
 
 from meshpipeline.engines.bodyfit import prism_layers as PL
 
@@ -64,17 +63,3 @@ def test_a_column_too_low_for_its_floor_layers_is_even_layers():
     r = _row(t, 0.3)
     assert np.allclose(np.diff(r), 0.3 * H[-1] / 5, rtol=1e-3)
 
-
-def test_the_floor_is_the_wall_functions_y_plus_30_over_the_plan(monkeypatch):
-    monkeypatch.setattr(PL, "KEEP_FIRST_ON", True)
-    assert PL.first_floor_of({"layer_treatment": "functions", "y_plus": 50}) == pytest.approx(0.6)
-    assert PL.first_floor_of({"layer_treatment": "functions"}) == pytest.approx(0.6)
-    assert PL.first_floor_of({"layer_treatment": "functions", "y_plus": 30}) == 1.0
-    assert PL.first_floor_of({"layer_treatment": "resolved"}) is None
-    assert PL.first_floor_of({}) is None
-
-
-def test_the_rule_is_off_by_default_so_lowered_columns_scale_whole():
-    # measured worse than the old wall with it on (kp505 whole stack, saenotch skewness): off until mended
-    assert PL.KEEP_FIRST_ON is False
-    assert PL.first_floor_of({"layer_treatment": "functions", "y_plus": 50}) is None

@@ -215,14 +215,6 @@ def curve_extra_triangles(cs: dict, h: float, floor: float, *, rate: float = EDG
     return float(max(0.0, (a / (TRI_AREA * s * s)).sum() - a.sum() / (TRI_AREA * float(h) ** 2)))
 
 
-def skin_edges(V: np.ndarray, F: np.ndarray, *, deg: float = SHARP_DEG) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """PLAN-cfd-10 on a triangle skin (a wrapped wall): (the sharp edges (k, 2), their two triangles (k, 2), the turn
-    in degrees), the same test as the CAD's curves."""
-    E, pairs, ang = _consistent_normals(np.asarray(V, float), F)
-    k = ang > float(deg)
-    return E[k], pairs[k], ang[k]
-
-
 def _face_width(gmsh, s: int, cache: dict) -> float:
     """A CAD face's width: 2 x its area / its perimeter (a strip of width t and any length reads about t)."""
     if s not in cache:
@@ -437,8 +429,6 @@ def clear_fields(gmsh) -> None:
 #: (PLAN-cfd-10) a fillet's fine curve cells met the flat face's wall cells head on, a 7.7x jump across one edge and a
 #: band of slivers along every smooth face boundary (lab, Windsor: neighbour size jump p99 2.68 -> 1.38, max 7.68 ->
 #: 2.22; smallest triangle angle p01 9.2 -> 36.7 deg; 209,392 -> 109,072 triangles).
-RULE_SMOOTH = "PLAN-cfd-901"
-RULE_ESTIMATE = "PLAN-cfd-902"
 CURVE_FLOOR_DIV = EDGE_FLOOR_DIV
 
 
@@ -508,4 +498,4 @@ def finest_edge(rec: dict | None) -> float | None:
 
 
 __all__ = ["SHARED_RETRIES", "clear_fields", "retry_rows", "shared_edge_curves", "finest_edge", "short_curve_rows", "short_fields", "EDGE_DIV", "EDGE_RATE", "EDGE_FLOOR_DIV", "RULE", "SHARP_DEG", "edge_cells_on", "edge_fields", "edge_size",
-           "extra_triangles", "set_background", "sharp_curves", "sharp_length", "skin_edges"]
+           "extra_triangles", "set_background", "sharp_curves", "sharp_length"]

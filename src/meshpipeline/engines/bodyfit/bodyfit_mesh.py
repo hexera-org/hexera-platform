@@ -84,9 +84,6 @@ def _wall_mesh(gmsh, wall: list[int] | None) -> tuple[np.ndarray, np.ndarray]:
 #: a wall that overshoots a small plan is held near it, its sharp-edge bands kept (the refit stops at the finest
 #: edge cell)
 REFIT_AT = 4_000_000
-#: PLAN-cfd-901 (engines/bodyfit/edge_sizing.RULE_SMOOTH): the wall's cells graded from its curves' cells; False = the
-#: old wall (each face's cells jump from its curves' sizes to the wall cell)
-SMOOTH_WALL = True
 
 
 def wall_cells(spec: dict, triangles: int) -> int:
@@ -188,16 +185,15 @@ def _mesh_wall(gmsh, spec: dict, rec: dict, wall: list[int] | None) -> None:
 #: candidate pairs past this: the search gives up (the wall is not judged; the record says so)
 CROSS_PAIRS_MAX = 40_000_000
 #: LAD-cfd-tmp8: wall_crossings also judges two triangles that share one corner (the far edge of either through the
-#: other's inside) - the test the layer stack's filler surface already had (prism_layers.SHARED_CORNER_CROSSING) and
+#: other's inside) - the test the layer stack's filler surface already had (prism_layers.crossing_triangles) and
 #: gmsh's fill applies. Without it a fold of three triangles round one corner passed the wrap's every check, and the
 #: wrapped wall stopped the fill ("PLC Error: Two facets intersect") on every route and round with nothing the layers
 #: could change (lab 4 Dec: a 17-piece vehicle, 3 triangles of 752,898, at most 1 mm across)
-WALL_SHARED_CORNER = True
 
 
 def _near_pairs(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> tuple[np.ndarray, np.ndarray] | None:
     """The wall triangles' candidate pairs (a, b) for a crossing: bounding spheres and boxes that meet, at most one
-    corner shared (WALL_SHARED_CORNER); None when there are more than CROSS_PAIRS_MAX (said in rec)."""
+    corner shared (LAD-cfd-tmp8); None when there are more than CROSS_PAIRS_MAX (said in rec)."""
     from scipy.spatial import cKDTree
 
     P3 = X[T]
@@ -230,7 +226,7 @@ def _near_pairs(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> tuple[
             k = np.all((lo[a_] <= hi[b_]) & (lo[b_] <= hi[a_]), axis=1)
             a_, b_ = a_[k], b_[k]
             Ta, Tb = T[a_], T[b_]
-            k = (Ta[:, :, None] == Tb[:, None, :]).sum(axis=(1, 2)) <= (1 if WALL_SHARED_CORNER else 0)
+            k = (Ta[:, :, None] == Tb[:, None, :]).sum(axis=(1, 2)) <= 1
             pa.append(a_[k])
             pb.append(b_[k])
     return np.concatenate(pa), np.concatenate(pb)
@@ -238,7 +234,7 @@ def _near_pairs(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> tuple[
 
 def wall_crossings(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> np.ndarray:
     """Indices of the wall triangles (points X, triangles T) that cross another triangle they share no corner with, or
-    one they share a single corner with whose far edge goes through the other (WALL_SHARED_CORNER) - the wall crosses
+    one they share a single corner with whose far edge goes through the other (LAD-cfd-tmp8) - the wall crosses
     itself there and no tetrahedral fill can have it as its boundary (gmsh's HXT: "PLC Error: A
     segment and a facet intersect"). prism_layers.crossing_triangles' test; the candidate pairs (bounding spheres that
     meet) from k-d trees over size classes (radii within a factor 2) instead of one locator query per triangle
@@ -287,13 +283,12 @@ def wall_crossings(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> np.
 #: corners within FLAT_TOL_SHARE x the median edge of the other's plane) that overlap there - an edge of one across an
 #: edge of the other, or a corner of one inside the other - cross each other with no segment through a facet: gmsh's
 #: "Two segments intersect at point" (b001_070 on its ground plane, at z = 0, in every route, the bare wall's too)
-RULE_FLAT_OVERLAP = "LAD-cfd-tmp79"
 FLAT_TOL_SHARE = 1e-3
 
 
 def flat_overlaps(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> np.ndarray:
     """LAD-cfd-tmp79: indices of the triangles that overlap another triangle lying in the same plane (see
-    RULE_FLAT_OVERLAP); pairs sharing an edge are the fold finder's (wall_spot_mend), not counted here."""
+    LAD-cfd-tmp79 above); pairs sharing an edge are the fold finder's (wall_spot_mend), not counted here."""
     from meshpipeline.engines.bodyfit import wall_spot_mend as WM
 
     none = np.zeros(0, dtype=np.int64)
@@ -407,9 +402,7 @@ def _crosses(gmsh, rec: dict, wall: list[int] | None) -> bool:
     return True
 
 
-#: the wall's needles and caps mended before any cell stands on them (engines/bodyfit/wall_clean); False: the wall as
-#: gmsh meshed it
-WALL_CLEAN = True
+#: the wall's needles and caps mended before any cell stands on them (engines/bodyfit/wall_clean)
 #: ...mended again with the nodes where it folded or crossed itself frozen, at most this many times in all
 WALL_CLEAN_TRIES = 3
 
@@ -421,7 +414,7 @@ def _clean_wall(X: np.ndarray, T: np.ndarray, spec: dict, rec: dict, fixed: np.n
     folds or crosses itself, the nodes there are frozen (no step touches them) and the wall is mended again from the
     meshed one, at most WALL_CLEAN_TRIES times in all; a wall still folding or crossing, or open where the meshed one
     is not, is kept as meshed. The record says what was done (wall_clean)."""
-    if not WALL_CLEAN or not len(T):
+    if not len(T):
         return None
     from meshpipeline.engines.bodyfit import wall_clean as WC
     from meshpipeline.engines.bodyfit.hexcore_band import boundary_edges
@@ -1511,17 +1504,15 @@ def surface(ws: Path, spec: dict, cad: dict, rec: dict) -> int:
                                                  scale=float(spec.get("edge_scale") or 1.0))
             gmsh.option.setNumber("Mesh.MeshSizeMin", size_min)
             gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 1)
-            if e_ids or SMOOTH_WALL:
-                # PLAN-cfd-10: the edge cells stay at the edges - gmsh's spreading of curve sizes across each face is
-                # off (a car panel bordered by sharp edges took the edge cell all over it: 0.96 -> 0.26 mm, 4x the
-                # cells), and the short curves keep the size that spreading gave them by fields of their own
-                s_ids, s_rec = ES.short_fields(gmsh, ES.short_curve_rows(gmsh, h=h, floor=hmin), h=h, rate=rate)
-                rec["edges"].update(s_rec)
-                e_ids += s_ids
-                gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
-                if SMOOTH_WALL:
-                    # PLAN-cfd-901: every face's cells grow from its curves' cells at the edge rate, never a jump
-                    e_ids.append(ES.grade_field(gmsh, h=h, floor=hmin))
+            # PLAN-cfd-10: the edge cells stay at the edges - gmsh's spreading of curve sizes across each face is
+            # off (a car panel bordered by sharp edges took the edge cell all over it: 0.96 -> 0.26 mm, 4x the
+            # cells), and the short curves keep the size that spreading gave them by fields of their own
+            s_ids, s_rec = ES.short_fields(gmsh, ES.short_curve_rows(gmsh, h=h, floor=hmin), h=h, rate=rate)
+            rec["edges"].update(s_rec)
+            e_ids += s_ids
+            gmsh.option.setNumber("Mesh.MeshSizeExtendFromBoundary", 0)
+            # PLAN-cfd-901: every face's cells grow from its curves' cells at the edge rate, never a jump
+            e_ids.append(ES.grade_field(gmsh, h=h, floor=hmin))
             ES.set_background(gmsh, e_ids)
             if not _mesh_wall_or_mend(gmsh, spec, rec):
                 # LAD-cfd-tmp6: faces the wall mesh cannot cover as drawn - the file is wrapped, the record says which
@@ -1713,9 +1704,8 @@ def _surface_grounded(gmsh, ws: Path, spec: dict, rec: dict) -> int:
         e_ids, rec["edges"] = ES.edge_fields(gmsh, rows, h=h, floor=hmin, rate=float(spec["growth_rate"]),
                                              scale=float(spec.get("edge_scale") or 1.0))
         fields += e_ids
-        if SMOOTH_WALL:
-            # PLAN-cfd-901: the wall faces' cells grow from their curves' cells (the box's faces keep their own sizes)
-            fields.append(ES.grade_field(gmsh, h=h, floor=hmin, surfaces=wall))
+        # PLAN-cfd-901: the wall faces' cells grow from their curves' cells (the box's faces keep their own sizes)
+        fields.append(ES.grade_field(gmsh, h=h, floor=hmin, surfaces=wall))
         if spec.get("wake_min") and spec.get("wake_max"):
             wl = [v * MM for v in spec["wake_min"]]
             wh = [v * MM for v in spec["wake_max"]]
@@ -2083,16 +2073,6 @@ def _wall_triangles(ws: Path) -> int:
     return int(np.frombuffer(head[80:84], dtype="<u4")[0]) if len(head) == 84 else 0
 
 
-def _memory_room() -> float | None:
-    """Bytes this machine has to spare: the memory guard's share of its limit, less what is in use (None: unknown).
-    LAD-cfd-tmp71: route P's plan no longer reads it (tier_room does); left for the wall's own aim (WALL-tmp2)."""
-    from meshpipeline.sandbox.liveness import MEMORY_GUARD_SHARE, memory_in_use
-    got = memory_in_use()
-    if got is None or got[1] <= 0:
-        return None
-    return MEMORY_GUARD_SHARE * got[1] - got[0]
-
-
 #: WALL-tmp21: the wall's aim is planned from a memory that is a number of the PLAN, never of the box it runs on, less
 #: this allowance for the stage itself.
 PLAN_SELF_BYTES = 1024.0 ** 3
@@ -2246,15 +2226,7 @@ def _p_fits(ws: Path, spec: dict, rec: dict) -> bool:
         return True
     layers = int(spec.get("layers") or 0)
     fill = p_fill_cells(spec, tris)
-    # LAD-cfd-tmp25: a wall counted per spot is priced on the layers each spot holds (as many as the asked count)
-    try:
-        kt = wrapped_layer_counts(*_read_wall(ws), spec)
-    except (OSError, ValueError):
-        kt = None
-
-    def eff(n_: int) -> float:
-        return float(n_) if kt is None else float(np.minimum(kt, n_).mean())
-    need, cells = p_memory_estimate(tris, eff(layers), fill)
+    need, cells = p_memory_estimate(tris, float(layers), fill)
     rec["p_memory_estimate_gb"] = round(need / 1e9, 2)
     rec["p_fill_cells_estimate"] = int(fill)
     room, tier = tier_room(spec, need)
@@ -2264,7 +2236,7 @@ def _p_fits(ws: Path, spec: dict, rec: dict) -> bool:
         # (LAD-cfd-tmp77: on a machine above the plan's own, when it takes that: the plan is kept)
         return True
     for n in range(layers - 1, 0, -1):
-        need_n, _cells_n = p_memory_estimate(tris, eff(n), fill)
+        need_n, _cells_n = p_memory_estimate(tris, float(n), fill)
         if need_n <= room:
             fit = {"rule": RULE_MEM, "layers_asked": layers, "layers_used": n, "need_gb": round(need / 1e9, 2),
                    "need_gb_used": round(need_n / 1e9, 2), "room_gb": round(room / 1e9, 2), "wall_triangles": tris,
@@ -2419,98 +2391,39 @@ def _read_wall(ws: Path) -> tuple[np.ndarray, np.ndarray]:
     return V, inv.reshape(-1, 3)
 
 
-#: LAD-cfd-tmp25: a wrapped wall's stack is counted per spot (prism_layers.RULE_STEPPED); off: one count for the wall
-STEPPED_ON = True
-#: LAD-cfd-tmp36: a wrapped wall keeps the asked count at every spot, its heights scaled to fit there
-#: (prism_layers.RULE_KEEP_COUNT) - before STEPPED_ON's whole layers at the asked heights; off: tmp25 as it was
-KEEP_COUNT_ON = True
-#: LAD-cfd-tmp40: ...and the stack's height set by the flow and held by the ROOM round it (the gap to a facing wall, an
-#: inside corner, the neighbours' heights), not by the width of the wall cell it stands on (prism_layers.RULE_ROOM_CAP);
-#: the width rule stays only where a built face breaks the limit. Off: tmp36's width cap everywhere
-ROOM_CAP_ON = True
+#: LAD-cfd-tmp36 + tmp40: a wrapped wall keeps the asked count at every spot, its heights scaled to fit there
+#: (prism_layers.RULE_KEEP_COUNT), and the stack's height is held by the ROOM round it (the gap to a facing wall, an
+#: inside corner, the neighbours' heights), not by the width of the wall cell it stands on (prism_layers.RULE_ROOM_CAP).
+#: tmp25's per-spot whole-layer count (stepped) is no longer chosen by the wall (LAY-tmp3's fewer-layers rebuild and
+#: CFDREQ-64's groups still build it).
 #: LAD-cfd-30 + tmp41: each column's built top (mm, one per wall node of _read_wall), beside the wall, for the bare
 #: rounds to tell a bad place in the layers from one in the band above them
 STACK_TOPS_FILE = "bodyfit_stack_tops.npy"
-#: LAD-cfd-tmp42: a lowered column re-spaced - first height kept, its last layer near TOP_REL of its face's width, the
-#: typed count kept or the plan's count free (prism_layers.RULE_TOP_PROFILE). Off until the runs decide
-TOP_PROFILE_ON = False
-#: LAD-cfd-tmp43: the gap rays of a wall, kept beside it so the cubes' cut and the layer build cast them once
-GAP_CACHE_FILE = "bodyfit_gap_rays.npz"
-
-
-def top_profile_of(spec: dict) -> dict | None:
-    """LAD-cfd-tmp42: build()'s `top_profile` for this spec's wall - {"typed": the user typed the layer count (the
-    plan's record, layers_typed)} when TOP_PROFILE_ON and the wall is not counted per spot by whole asked layers
-    (tmp25's stepped stack); None otherwise."""
-    if not TOP_PROFILE_ON or int(spec.get("layers") or 0) < 2 or layer_mode(spec)[0]:
-        return None
-    return {"typed": bool(spec.get("layers_typed"))}
-
-
 def layer_mode(spec: dict) -> tuple[bool, bool]:
-    """(stepped, keep_count) for this spec's wall: LAD-cfd-tmp36 on a wrapped wall when KEEP_COUNT_ON, else tmp25's
-    stepped stack when STEPPED_ON; neither on a wall that was not wrapped (its stack is scaled whole, as always)."""
-    wrapped = bool(spec.get("wrapped"))
-    keep = wrapped and KEEP_COUNT_ON
-    return (wrapped and STEPPED_ON and not keep), keep
+    """(stepped, keep_count) for this spec's wall: LAD-cfd-tmp36's count kept on a wrapped wall, never stepped; neither
+    on a wall that was not wrapped (its stack is scaled whole, as always)."""
+    return False, bool(spec.get("wrapped"))
 
 
 def room_capped(spec: dict) -> bool:
-    """LAD-cfd-tmp40: whether this spec's wall stack is held by its room alone (a count-kept wrapped wall, ROOM_CAP_ON)."""
-    return bool(layer_mode(spec)[1] and ROOM_CAP_ON)
+    """LAD-cfd-tmp40: whether this spec's wall stack is held by its room alone (a count-kept wrapped wall)."""
+    return bool(layer_mode(spec)[1])
 
 
 def planned_tops(V: np.ndarray, T: np.ndarray, spec: dict, ws: Path | None = None) -> np.ndarray | None:
     """LAD-cfd-tmp37: per wall node (V in mm) the tallest column the layer builder can give it - the asked stack under
     the wall's own room (local_plan_scale, the cap the builder puts on every node before its other rules, which only
     lower it), in mm. None where the builder has no such cap (a wall that was not wrapped: the planned stack holds).
-    LAD-cfd-tmp43 (hexcore.BAND_COUNTED_ON): held also by the builder's room rules (prism_layers.room_tops), the gap
-    rays kept beside the wall in `ws` for the layer build to read again."""
-    from meshpipeline.engines.bodyfit import hexcore as HX
+    `ws` is accepted for the callers and not read."""
     from meshpipeline.engines.bodyfit import prism_layers as PL
     n = int(spec.get("layers") or 0)
     first = float(spec.get("first_m") or 0.0) * MM
     if not spec.get("wrapped") or n <= 0 or first <= 0 or not len(T):
         return None
-    stepped, keep = layer_mode(spec)
-    g = float(spec.get("layer_growth") or 1.2)
-    stepped = stepped and n >= 2
-    if stepped:
-        g, _fit = PL.fit_growth(V, T, first=first, growth=g, n=n)
-    H = PL.stack_heights(first, g, n)
-    if room_capped(spec):
-        # LAD-cfd-tmp40: no cap on a column before the builder's own room rules - the planned stack is the tallest
-        tops = np.full(len(V), float(H[-1]))
-    else:
-        sp = PL.local_plan_scale(V, T, first=first, growth=g, n=n, stepped=stepped, mean_width=keep)
-        tops = PL.stepped_heights(H, sp)[:, -1] if stepped else np.clip(sp, 0.0, 1.0) * float(H[-1])
-    if HX.BAND_COUNTED_ON:
-        # LAD-cfd-tmp43: on the wall the layer build reads (the same nodes bit for bit, so its gap rays are read back)
-        Vr, Tr = V, T
-        if ws is not None and (Path(ws) / SURFACE_STL).is_file():
-            Vw, Tw = _read_wall(Path(ws))
-            span = float(np.ptp(V, axis=0).max()) if len(V) else 1.0
-            if Vw.shape == V.shape and np.array_equal(Tw, T) and np.allclose(Vw, V, rtol=0.0, atol=1e-6 * span):
-                Vr, Tr = Vw, Tw
-        cache = Path(ws) / GAP_CACHE_FILE if ws is not None else None
-        room = PL.room_tops(Vr, Tr, first=first, growth=g, n=n, floor=floor_mm(spec), gap_cache=cache)
-        tops = np.minimum(tops, room)
-    return tops
-
-
-def wrapped_layer_counts(V: np.ndarray, T: np.ndarray, spec: dict) -> np.ndarray | None:
-    """LAD-cfd-tmp25: per wall triangle, the most layers its corners' planned columns hold (local_plan_scale,
-    stepped) - what route P's memory is priced on; None when the wall is not counted per spot (LAD-cfd-tmp36: every
-    spot holds the asked count)."""
-    from meshpipeline.engines.bodyfit import prism_layers as PL
-    n = int(spec.get("layers") or 0)
-    if not layer_mode(spec)[0] or n < 2 or not len(T):
-        return None
-    first = float(spec.get("first_m") or 0.0) * MM
-    g, _fit = PL.fit_growth(V, T, first=first, growth=float(spec.get("layer_growth") or 1.2), n=n)
-    H = PL.stack_heights(first, g, n)
-    sp = PL.local_plan_scale(V, T, first=float(H[1]), growth=g, n=n, stepped=True)
-    return PL.stepped_count(H, sp)[np.asarray(T, np.int64)].max(axis=1)
+    H = PL.stack_heights(first, float(spec.get("layer_growth") or 1.2), n)
+    # LAD-cfd-tmp40: a wrapped wall is room-capped - no cap on a column before the builder's own room rules, so the
+    # planned stack is the tallest
+    return np.full(len(V), float(H[-1]))
 
 
 #: VER-mark10 built: the wall stage's record of the marks' first layers (engines/mark_rework reads it)
@@ -2562,7 +2475,6 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
     LAD-cfd-19). `.filler_surface()` is the closed triangle surface (layer top + step sides + bare wall, facing into
     the fluid) the volume filler - the tetrahedra here, or a hex-core band - starts from; `.prisms()` and
     `.split_sides()` are what prism_layers.write_polymesh stitches with the filler's cells."""
-    from meshpipeline.engines.bodyfit import hexcore as HX
     from meshpipeline.engines.bodyfit import prism_layers as PL
     V, T = _read_wall(ws)
     n = int(spec.get("layers") or 0)
@@ -2571,26 +2483,15 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
     # the gap rays on the stage's cores (each ray's answer is its own: the same on any count)
     PL.GAP_WORKERS = max(1, int(THREADS[0] or 1))
     bare = bare_mask(ws, V)
-    # CFDREQ-56: on a wrapped wall the plan follows the local wall size
-    # LAD-cfd-tmp25: ...each spot with the whole asked layers its cells hold, at their asked heights
-    # LAD-cfd-tmp36: ...or (on) each spot with every asked layer, its heights scaled to fit there
+    # LAD-cfd-tmp36: on a wrapped wall each spot keeps every asked layer, its heights scaled to fit there
     stepped, keep_count = layer_mode(spec)
-    if stepped and n >= 2:
-        # LAD-cfd-tmp35: the growth lowered (first height kept) where that holds more of the asked layers
-        growth, fit = PL.fit_growth(V, T, first=first, growth=growth, n=n)
-        if fit:
-            rec["growth_fit"] = fit
-    # LAD-cfd-tmp40: a room-capped wall has no width plan - the builder's room rules alone hold its columns
+    # LAD-cfd-tmp40: a room-capped (wrapped) wall has no width plan - the builder's room rules alone hold its columns
     room = room_capped(spec)
-    plan = (PL.local_plan_scale(V, T, first=first, growth=growth, n=n, stepped=stepped, mean_width=keep_count)
-            if spec.get("wrapped") and not room else None)
-    # CFDREQ-904 amended: a wall-function stack keeps its first layer down to the y+ band's floor; a resolved one scales
-    keep = PL.first_floor_of(spec)
+    plan = None
     # LAY-tmp1: the count asked before any fit lowered this route's count (a memory fit, a wrapped wall's count)
     fit_rec = rec.get("memory_fit") if isinstance(rec.get("memory_fit"), dict) else {}
     asked = int(fit_rec.get("layers_asked") or spec.get("layers_asked") or n)
     before = set(rec)
-    gap_cache = (ws / GAP_CACHE_FILE) if HX.BAND_COUNTED_ON else None
     first_at = layer_marks_at(spec, V)
     grouped = group_layers(ws, spec, V, T, first=first, growth=growth, n=n, rec=rec)
     if grouped is not None:
@@ -2606,17 +2507,15 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
         plan = g_scale if plan is None else np.minimum(plan, g_scale)
         bare = g_bare if bare is None else (bare | g_bare)
     stack = PL.build(V, T, first=first, growth=growth, n=n, rec=rec, floor=floor_mm(spec), bare_nodes=bare,
-                     plan_scale=plan, keep_first=keep is not None and grouped is None,
-                     first_floor=keep if keep is not None else 1.0, stepped=stepped, keep_count=keep_count,
-                     room_cap=room, top_profile=top_profile_of(spec) if grouped is None else None,
-                     gap_cache=gap_cache, asked=asked, first_at=first_at,
+                     plan_scale=plan, keep_first=False, stepped=stepped, keep_count=keep_count,
+                     room_cap=room, asked=asked, first_at=first_at,
                      own=g_own if grouped is not None else None,
                      taper_to=g_bare if grouped is not None else None)
     if grouped is not None:
         group_taper(spec, stack, g_bare, g_tri, rec)
     got_said = rec.get("layers_said")
     said: dict = got_said if isinstance(got_said, dict) else {}
-    if (FEWER_LAYERS_ON[0] and not stepped and grouped is None and n >= 2
+    if (not stepped and grouped is None and n >= 2
             and float(said.get("covered_share", 1.0)) < FEWER_TRY_BELOW):
         # LAY-tmp3: the stack missed much of the wall whole (every asked layer or none at a spot): the same wall built
         # again with each spot holding the asked layers it can (fewer, at their asked heights); kept when it covers more
@@ -2625,7 +2524,7 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
         plan2 = (PL.local_plan_scale(V, T, first=first, growth=g2, n=n, stepped=True)
                  if spec.get("wrapped") and not room else None)
         stack2 = PL.build(V, T, first=first, growth=g2, n=n, rec=rec2, floor=floor_mm(spec), bare_nodes=bare,
-                          plan_scale=plan2, stepped=True, gap_cache=gap_cache, asked=asked,
+                          plan_scale=plan2, stepped=True, asked=asked,
                           first_at=layer_marks_at(spec, V))
         take = prefer_fewer(said, rec2.get("layers_said") or {})
         note = fewer_note(said, rec2.get("layers_said") or {}, take)
@@ -2653,9 +2552,8 @@ def layered_wall(ws: Path, spec: dict, rec: dict):
 #: (scaled heights) and so leaves more than 1 - FEWER_TRY_BELOW of the wall bare is built again counted per spot - each
 #: spot the asked layers it holds at their asked heights (prism_layers.build(stepped=True)) - and that build is kept when
 #: it covers at least FEWER_GAIN more of the wall with layers; both are recorded (rec["fewer_layers"]) and the kept one
-#: is said by count against the asked (prism_layers.layers_said). FEWER_LAYERS_ON = [False]: one build, as before.
+#: is said by count against the asked (prism_layers.layers_said).
 RULE_FEWER = "LAY-tmp3"
-FEWER_LAYERS_ON = [True]
 FEWER_TRY_BELOW = 0.9
 FEWER_GAIN = 0.05
 
@@ -2946,16 +2844,8 @@ def wrap(ws: Path, spec: dict, rec: dict) -> int:
         out = run_wrap_wall(ws / "input.stl", ws / WRAP_DIR, hmax_mm=float(spec["wall_m"]) * MM,
                             hmin_mm=float(spec["min_m"]) * MM, timeout_s=float(info.get("seconds") or 2400.0),
                             reason=str(info.get("reason") or ""),
-                            # WRAP-4: the wall target is lifted when the user asked for the detail (a typed size, a finer
-                            # detail preference)
-                            lift_target=bool(info.get("budget_lifted")),
-                            # LAD-cfd-30: after mmgs's first pass, a wall the attempt cannot finish steps aside there
-                            # (WALL-tmp34: only with the old time fit switched on)
-                            early=_early_check(info),
-                            # WALL-tmp2: ...and the wall is aimed no larger than the attempt can layer and fill
-                            fit=_fit_triangles(info, spec) if TIME_FIT[0] else None,
-                            # WALL-tmp34: ...else the wall gets what its size field asks; only counts cap it
-                            cap=None if TIME_FIT[0] else wall_count_cap(spec),
+                            # WALL-tmp34: the wall gets what its size field asks; only counts cap it (no time fit)
+                            cap=wall_count_cap(spec),
                             # LAD-cfd-tmp14: a body on the ground - the wall cut at the floor, open along the contact
                             floor=floor_mm(spec),
                             # LAD-cfd-tmp15: a triangle file that is one clean closed surface is re-meshed, not wrapped
@@ -2991,34 +2881,9 @@ def wrap(ws: Path, spec: dict, rec: dict) -> int:
     return 0
 
 
-def _early_check(info: dict):
-    from meshpipeline.engines.bodyfit.wrapped_run import early_check
-    # WALL-tmp34: the step-aside after the first pass is a time rule - off with the time fit (only counts cap the wall)
-    return early_check(info) if TIME_FIT[0] and info.get("attempt_min") else None
-
-
 #: WALL-tmp2: a memory bound under this many wall triangles is not applied (the plan's own cells already pass the
 #: machine; a coarser wall cannot help route P, which says so itself)
 MEM_FIT_MIN_TRIANGLES = 100_000
-
-
-def _fit_triangles(info: dict, spec: dict | None = None, room: float | None = None) -> int | None:
-    """WALL-tmp2: the largest wrapped wall the attempt's minutes can layer and fill, and whose layers route P can hold
-    in this machine's memory (p_memory_estimate against `room`, _memory_room() when None). None: no bound (the attempt
-    has no minutes set and the memory is unknown, or the user lifted the cap - the wall is then not held to them).
-    Lab sweep batch 001: two wrapped walls of 956,000 triangles made in time were refused by route P's memory check
-    (about 21 GB on a 20 GB slot)."""
-    from meshpipeline.engines.bodyfit.wrapped_run import fit_triangles
-    if info.get("budget_lifted"):
-        return None
-    fits: list[int] = []
-    if TIME_FIT[0] and info.get("attempt_min"):
-        # WALL-tmp34: the old time fit, only with its switch on
-        fits.append(fit_triangles(float(info["attempt_min"])))
-    n = _memory_fit(spec, room)
-    if n is not None:
-        fits.append(n)
-    return min(fits) if fits else None
 
 
 def _memory_fit(spec: dict | None, room: float | None = None) -> int | None:
@@ -3041,10 +2906,9 @@ def _memory_fit(spec: dict | None, room: float | None = None) -> int | None:
     return n if n >= MEM_FIT_MIN_TRIANGLES else None
 
 
-#: WALL-tmp34 (cad/alpha_wrap/remesh.RULE_COUNT): THE OLD TIME FIT'S SWITCH, default OFF. Off: the wall gets the
-#: triangles its size field asks for, held only by counts (wall_count_cap); no time fit, no wall target, no step-aside
-#: after the first pass. On: exactly the WALL-tmp2/tmp7 time fit as before.
-TIME_FIT = [False]
+#: WALL-tmp34 (cad/alpha_wrap/remesh.RULE_COUNT): the wall gets the triangles its size field asks for, held only by
+#: counts (wall_count_cap); no time fit, no wall target, no step-aside after the first pass (the old time fit's switch
+#: was removed in the clean-out, 20 Dec)
 RULE_COUNT = "WALL-tmp34"
 #: the cubes' share of the ceiling taken before the wall exists: 0. The hex core's octree is built after the wall and
 #: its count is not known here (the plan's estimated_cells is tetrahedra everywhere and does not stand for it), so the
@@ -3291,7 +3155,6 @@ def _box_entities(gmsh, ws: Path, pts: np.ndarray, used: np.ndarray) -> dict[str
 #: interpolates the boundary's sizes across the coarse first tetrahedra of the empty mesh, so on a wrapped wall (its
 #: triangles far under the wall cell: board prop12 0.49 mm median against 1.25 mm) the wall's size reached metres into
 #: the air: 20.1 M tetrahedra where the plan expected 0.54 M cells, the glider 46.3 M against the cube fill's 3.0 M
-FILL_GRADED = True
 
 
 #: a cone region as this many gmsh Cylinder fields along its axis (gmsh has no cone field)
@@ -3356,7 +3219,7 @@ def region_fields(field, spec: dict, hfar: float) -> list[int]:
 
 def fill_sizes(gmsh, spec: dict, inner: list[int], rec: dict, *, graded: bool) -> None:
     """The plain fill's sizes (PLAN-cfd-9): the plan's wall cell growing by its growth rate with the distance from
-    `inner`, to the far-field size, finer in the near wake; with `graded` (route P, FILL_GRADED) also from the inner
+    `inner`, to the far-field size, finer in the near wake; with `graded` (route P) also from the inner
     surface's own triangles (_graded_from_wall) and nothing else - gmsh's extension from the boundary is off, as it
     would carry the boundary's sizes unchanged across its first, coarse tetrahedra."""
     h0, hmin, hfar = float(spec["wall_m"]) * MM, float(spec["min_m"]) * MM, float(spec["far_m"]) * MM
@@ -3388,7 +3251,7 @@ def fill_sizes(gmsh, spec: dict, inner: list[int], rec: dict, *, graded: bool) -
 
 
 def _graded_from_wall(gmsh, spec: dict, inner: list[int], rec: dict) -> int:
-    """The graded field (FILL_GRADED): gmsh's Extend field over `inner` - the nearest boundary triangle's size hb, then
+    """The graded field (route P): gmsh's Extend field over `inner` - the nearest boundary triangle's size hb, then
     hb + (far - hb) x distance / reach, reach = (far - wall cell) / growth rate: from the wall cell the plan's own
     grading, from a finer triangle the same growth to within (far - hb) / (far - wall cell). Returns its tag."""
     g = float(spec["growth_rate"])
@@ -3698,7 +3561,7 @@ def volume(ws: Path, spec: dict, route: str, rec: dict, stack=None, tries: int =
             geo.synchronize()
             vfl = geo.addVolume([geo.addSurfaceLoop(list(fc.values())), geo.addSurfaceLoop(inner)])
             geo.synchronize()
-        fill_sizes(gmsh, spec, inner, rec, graded=stack is not None and FILL_GRADED)
+        fill_sizes(gmsh, spec, inner, rec, graded=stack is not None)
         # HXT, except route P1: route P again with gmsh's Delaunay filler, for a fill HXT stopped on (the rotor,
         # lab 30 Nov: a memory fault inside HXT on the layer top)
         gmsh.option.setNumber("Mesh.Algorithm3D", 1 if route in DELAUNAY_FILL_ROUTES else 10)

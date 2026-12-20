@@ -114,7 +114,7 @@ def _string_list(node: ast.AST) -> bool:
 
 
 #: the platform's readers of the user's words (word lists and patterns) - the engineer reads meaning itself
-_WORD_READERS = {"consent", "is_yes", "stated_layers", "says_to_wait", "extents_in_text", "read_request_txt",
+_WORD_READERS = {"consent", "is_yes", "stated_layers", "extents_in_text", "read_request_txt",
                  "margins_from", "read_for_attempt", "requirements_for", "Ask", "notes_reader", "intent_terms"}
 _SRC = ENGINEER.parent
 

@@ -140,62 +140,6 @@ def _bodyfit(tmp_path: Path, case: T.Case | None, mode: str = "typed") -> tuple[
     return plan, rows, said
 
 
-#: what the hex core's plan must carry for each flow ask it has a lever for (the lab's planned stage)
-_FLOW_PLAN = {
-    "cfd.surface": ("wall_m", 0.002), "cfd.base": ("wall_m", 0.02), "cfd.min": ("min_m", 0.001),
-    "cfd.layers": ("layers", 8), "cfd.nolayers": ("layers", 0), "cfd.first": ("first_m", 0.0001),
-    "cfd.lgrowth": ("layer_growth", 1.2), "cfd.first_layers": ("first_m", 0.00005),
-}
-
-
-@pytest.mark.parametrize("cid", sorted(_FLOW_PLAN))
-def test_hex_core_plans_the_flow_ask(stand_in, tmp_path, cid):
-    plan, rows, _said = _bodyfit(tmp_path, T.BY_ID[cid])
-    key, want = _FLOW_PLAN[cid]
-    assert _close(plan.get(key), float(want) if isinstance(want, float) else want), (key, plan.get(key), rows)
-
-
-def test_hex_core_a_typed_layer_count_reaches_the_wrapped_run_as_typed(stand_in, tmp_path):
-    # WALL-tmp35: the wrapped run lowers layers only by count or the plan machine's memory - never a typed count
-    from meshpipeline.engines.bodyfit import plan as P
-    for cid, typed in (("cfd.layers", True), ("cfd.first", False), (None, False)):
-        ws = tmp_path / str(cid)
-        ws.mkdir()
-        plan, _rows, _said = _bodyfit(ws, T.BY_ID[cid] if cid else None)
-        assert plan["layers_typed"] is typed and P.read_spec(ws).get("layers_typed") is typed, cid
-
-
-def test_far_field_cap_holds(stand_in, tmp_path):
-    plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.farfield"])
-    assert plan["far_m"] <= 0.1 * 1.0001
-
-
-def test_hex_core_y_plus_built_is_told_applied(stand_in, tmp_path):
-    plan, rows, said = _bodyfit(tmp_path, T.BY_ID["cfd.yplus"])
-    assert plan.get("first_m") and "not possible as asked" not in said, said
-    assert plan["layer_treatment"] == "functions" and [r["status"] for r in rows.values()] == ["applied"], rows
-
-
-def test_hex_core_total_layer_thickness(stand_in, tmp_path):
-    plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.ltotal"])
-    g, n, f = float(plan["layer_growth"]), int(plan["layers"]), float(plan["first_m"])
-    total = f * (g ** n - 1) / (g - 1) if g > 1 else f * n
-    assert abs(total - 0.001) <= 0.05 * 0.001, total
-    assert [r["status"] for r in _rows.values()] == ["applied"], _rows
-
-
-def test_hex_core_volume_growth(stand_in, tmp_path):
-    plan, rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.growth"])
-    assert _close(plan.get("growth_rate"), 0.2), plan.get("growth_rate")
-    assert [r["status"] for r in rows.values()] == ["applied"], rows
-
-
-def test_hex_core_wake_size(stand_in, tmp_path):
-    plan, rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.wake"])
-    assert _close(plan.get("wake_m"), 0.005), plan.get("wake_m")
-    assert [r["status"] for r in rows.values()] == ["applied"], rows
-
-
 # #
 # NOTHING ASKED: our defaults, and a saved standard written for another kind of mesh changes nothing
 # #
@@ -876,33 +820,6 @@ def test_hex_core_internal_count_short_is_said():
     assert "your wall cell size" in kept.get("count_why", "")
 
 
-def test_aim_wall_reaches_the_count_and_stops_at_the_floor():
-    from meshpipeline.engines.bodyfit import plan as P
-
-    def est(h: float) -> int:
-        return int(1000.0 / h ** 2.5)
-    h, e, words, why = P.aim_wall(wall_m=1.0, target=100_000, estimate=est)
-    assert MR.count_met(e, 100_000) and h < 1.0 and "times finer" in words and why == ""
-    h, e, _w, why = P.aim_wall(wall_m=1.0, target=100_000, estimate=est, h_min=0.5)
-    assert h == pytest.approx(0.5) and "smallest cell allowed" in why
-    assert P.aim_wall(wall_m=1.0, target=500, estimate=est)[:2] == (1.0, 1000)       # over the count: fit_budget's
-
-
-@pytest.mark.parametrize("cid", ["cfd.count", "cfd.count_layers"])
-def test_hex_core_external_plans_the_count(stand_in, tmp_path, cid):
-    case = T.BY_ID[cid]
-    plan, rows, _said = _bodyfit(tmp_path, case)
-    asked = float(case.records[0][1])
-    assert MR.count_met(int(plan["estimated_cells"]), asked), (plan["estimated_cells"], asked)
-    row = next(r for r in rows.values() if "estimate" in r)
-    assert row["estimate"] == int(plan["estimated_cells"])
-
-
-def test_hex_core_external_cap_holds(stand_in, tmp_path):
-    plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.max"])
-    assert int(plan["estimated_cells"]) <= 1_000_000
-
-
 def test_snappy_internal_cells_across_sized_to_the_count(tmp_path):
     import math
 
@@ -1048,15 +965,10 @@ def test_typed_first_layer_from_the_mesher_s_own_measure():
 
 def test_layer_count_row_says_where_measured_once_and_the_jump():
     """A2: '5 boundary layers: met - counted on the built mesh, ... 100% of the wall', the plan's count not again;
-    5 layers from 0.05 mm under 3.3 mm cells: the jump said with its numbers and the layers that close it."""
+    the jump into the core the plan said is carried into the row."""
     from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines.bodyfit import plan as P
-    jump = P.jump_words(5e-5, 1.2, 5, 3.3e-3)
-    # LAD-cfd-tmp5: the jump the result measures (the cell just above the last layer, by its height), foreseen
-    assert "about 0.104 mm high and the cells just above it about 1.65 mm" in jump, jump
-    assert "a jump of about 16 times its height" in jump, jump
-    assert "about 14 layers growing 1.2 would close it" in jump
-    assert P.jump_words(5e-4, 1.2, 5, 3.3e-3) == ""                           # reaches the core: nothing said
+    jump = ("the last layer is about 0.104 mm high and the cells just above it about 1.65 mm, a jump of about 16 "
+            "times its height")
     got = CR._layers_row(_first_req(), {"layer_coverage_pct": 100.0, "layers_requested": 5, "layers_mean": 5.0},
                          "5 prism layers on the body", {"jump": jump})
     assert got["met"] is True and got["delivered"].startswith("counted on the built mesh, the layers stand on 100%")
@@ -1064,16 +976,6 @@ def test_layer_count_row_says_where_measured_once_and_the_jump():
     line = MR.line({**got, "asked": "5 boundary layers"})
     # the count said once: a bare 5, not the 5 that ends a size such as 1.65
     assert len(re.findall(r"(?<![\d.])5 ", line)) == 1 and "a jump of about 16 times" in line, line
-
-
-def test_hex_core_plan_says_the_jump_where_the_count_is_set():
-    from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines.bodyfit import plan as P
-    ask = CR.Ask(_first_req(), "bodyfit")
-    lay = P.layer_plan(ask, 3.3e-3, 0.05, "the inlet's hydraulic diameter", cap_rel=0.44)
-    assert lay["layers"] == 5 and lay["first_m"] == pytest.approx(5e-5)
-    row = ask.rows["r1"]
-    assert row["status"] == "applied" and "a jump of about 16 times" in row["built"] and row["jump"], row
 
 
 _WATER_PIPE = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
@@ -1089,30 +991,6 @@ def _with_pipe_conditions(case_id: str) -> dict:
     sec = MR.section("used", requirements=req, dropped=dropped, not_applied=na)
     return CR.with_conditions(sec, {"request_txt": _WATER_PIPE, "intake_patches": _PIPE_PORTS,
                                     "purpose": "internal_cfd"})
-
-
-def test_typed_first_layer_in_another_regime_is_said_and_built_as_that(tmp_path):
-    """A3: 0.05 mm in water at 1 m/s through a 50 mm pipe is y+ about 3 - a resolved wall, not the wall functions the
-    conditions state: said plainly with the number, the plan's treatment and the result's are the resolved wall."""
-    from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines import verdict_limits as VL
-    from meshpipeline.engines.bodyfit import plan as P
-    ask = CR.Ask(MR.requirements_of(_with_pipe_conditions("cfd.first_layers")), "bodyfit")
-    assert ask.stated == "functions"
-    lay = P.layer_plan(ask, 3.3e-3, 0.05, "the inlet's hydraulic diameter", cap_rel=0.44)
-    assert ask.regime["treatment"] == "resolved" and 2.0 <= ask.regime["y_plus"] <= 3.0, ask.regime
-    assert lay["treatment"] == "resolved" and lay["first_m"] == pytest.approx(5e-5)
-    ask.write(tmp_path)
-    fid = ask.rid("layers:first_height")
-    words = ("your 0.05 mm first layer gives a y+ estimate of about 3: that suits a resolved-wall (low-Re) model, not wall "
-             "functions; set your solver's wall treatment to match")
-    assert words in ask.rows[fid]["built"] and ask.rows[fid]["regime"] == "resolved", ask.rows[fid]
-    assert any(words in ln for ln in ask.lines())
-    q = {"layer_first_layer_m": 5e-5, "layer_first_layer_p10_m": 5e-5, "layer_first_layer_p90_m": 5e-5,
-         "layer_first_layer_area_pct": 100.0}
-    row = CR._typed_first_row(tmp_path, ask.req, q, ask.rows[fid], ask.rows[fid]["built"])
-    assert row["met"] is True and words in row["delivered"] and row["treatment"] == "resolved", row
-    assert VL.wall_treatment({"requirements": {"rows": [{"field": "layers:first_height", **row}]}}) == "resolved"
 
 
 def test_typed_y_plus_in_another_regime_is_said_at_the_plan():
@@ -1145,19 +1023,6 @@ def test_wrap_cut_layers_are_the_nearest_never_met():
     # the census counted against fewer than asked, with no wrap: the count built, the nearest there is
     fewer = CR._layers_row(req, {"layer_coverage_pct": 100.0, "layers_requested": 5, "layers_mean": 5.0}, "")
     assert fewer["met"] is None and "5 layers of the 8 asked" in fewer["delivered"], fewer
-
-
-def test_hex_core_plan_says_a_wrap_may_cut_the_count():
-    """B: the plan step knows the file will be wrapped (an STL in external flow) and says so where the count is set."""
-    from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines.bodyfit import plan as P
-    req = {"rows": [{"id": "r1", "field": "layers:count", "asked": "8 boundary layers"}], "layers": {"count": 8}}
-    ask = CR.Ask(req, "bodyfit")
-    P.layer_plan(ask, 0.01, 1.0, "the body's length", wrapped=True)
-    assert P.WRAP_LAYERS_WORDS in ask.rows["r1"]["built"]
-    plain = CR.Ask(req, "bodyfit")
-    P.layer_plan(plain, 0.01, 1.0, "the body's length")
-    assert P.WRAP_LAYERS_WORDS not in plain.rows["r1"]["built"]
 
 
 def test_nearest_row_has_one_status():

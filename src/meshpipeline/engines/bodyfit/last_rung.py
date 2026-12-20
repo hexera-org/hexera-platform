@@ -64,15 +64,12 @@ RESERVE_OFF = True
 
 
 #: LAD-cfd-tmp66, A LAST RUNG WITHOUT ITS LAYERS IS A SPARE: plain tetrahedra with no wall layers (or under half the asked
-#: layers) never count as an ok hex core mesh - the result carries "spare": true with this outcome class and the
-#: reason, its mesh is kept in SPARE_DIR, and the engine ladder (pipeline/engine_fallback: classify / decide /
-#: node_engine_fallback) still hands the run to the next engine, delivering the better of the two by the product's own
-#: verdict and the spare only when nothing better is made. A last rung WITH half the asked layers or more and sound
-#: cells is a normal delivery with its note.
+#: layers) never count as an ok hex core mesh - the result carries "spare": true with this outcome class, the reason and
+#: its words, which the hex core route hands to Opus with the build (engineer/routes/hexcore). A last rung WITH half the
+#: asked layers or more and sound cells is a normal delivery with its note. (The copy of the mesh kept for the engine
+#: ladder's next engine went on 20 Dec with that ladder: no reader opened it.)
 RULE_SPARE = "LAD-cfd-tmp66"
 SPARE_CLASS = "last rung: no wall layers"
-SPARE_DIR = "bodyfit_spare"
-SPARE_FILE = "bodyfit_spare.json"
 
 
 def is_spare(layers_asked: int, layers_built: int) -> bool:
@@ -81,30 +78,18 @@ def is_spare(layers_asked: int, layers_built: int) -> bool:
 
 
 def spare_words(words: str) -> str:
-    """The spare's own sentence (what the user reads when the spare is what is delivered)."""
-    return ("Only a spare mesh could be built by the hex core here: " + (words or "plain tetrahedra with no wall "
-            "layers.") + " Another mesher was tried for a better one; this spare is delivered only when nothing "
-            "better was made.")
+    """The spare's own sentence (what Opus and then the user read when the spare is the mesh built)."""
+    return ("Only a mesh with no wall layers could be built by the hex core here: "
+            + (words or "plain tetrahedra with no wall layers."))
 
 
-def keep_spare(ws: Path, record: dict, *, layers_asked: int, layers_built: int, words: str) -> dict:
-    """LAD-cfd-tmp66: the record's spare entry, with the mesh in constant/polyMesh copied to SPARE_DIR (its
-    constant/polyMesh, beside SPARE_FILE) where the engine ladder can pick it up. A normal delivery ({"spare": False})
-    when the layers make it one; a copy that fails leaves the mesh where it is and says so."""
-    import json
-    import shutil
+def spare_entry(record: dict, *, layers_asked: int, layers_built: int, words: str) -> dict:
+    """LAD-cfd-tmp66: the record's spare entry ({"spare": False} when the layers make it a normal delivery)."""
     if not is_spare(layers_asked, layers_built):
         return {"rule": RULE_SPARE, "spare": False}
-    out = {"rule": RULE_SPARE, "spare": True, "outcome_class": SPARE_CLASS, "reason": words or SPARE_CLASS,
-           "words": spare_words(words), "layers_asked": int(layers_asked), "layers_built": int(layers_built),
-           "route": (record.get("pick") or {}).get("route"), "dir": SPARE_DIR}
-    try:
-        shutil.rmtree(ws / SPARE_DIR, ignore_errors=True)
-        shutil.copytree(ws / "constant" / "polyMesh", ws / SPARE_DIR / "constant" / "polyMesh")
-        (ws / SPARE_DIR / SPARE_FILE).write_text(json.dumps(out, indent=1))
-    except OSError as exc:
-        out.update(dir=None, kept_why=f"the spare could not be copied ({type(exc).__name__}); it is in constant/polyMesh")
-    return out
+    return {"rule": RULE_SPARE, "spare": True, "outcome_class": SPARE_CLASS, "reason": words or SPARE_CLASS,
+            "words": spare_words(words), "layers_asked": int(layers_asked), "layers_built": int(layers_built),
+            "route": (record.get("pick") or {}).get("route")}
 
 
 def run(ws: Path, spec: dict, record: dict, *, route_fn: Callable[..., dict], bashrc: str, deadline: float,

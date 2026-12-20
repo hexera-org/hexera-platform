@@ -282,11 +282,20 @@ class InternalCfdJob(CfdJob):
     async def find(self, ws: Path, state: Any, *, publish: Any, job_id: str, source_path: str = "") -> str:
         from meshpipeline.engines.bodyfit.internal import stage_fluid
         got = await stage_fluid(ws, state, job_id=job_id, publish=publish, source_path=source_path)
-        return "" if got.get("ok") else str(got.get("words") or "The fluid inside the part could not be found, so "
-                                                                  "nothing was meshed.")
+        if got.get("ok") or self.staged(ws) is not None:
+            # cfd.md R6: a fluid not found is Opus's to tell and settle (turn_facts carries the stop, the builds say
+            # it): the run goes on to the engineer's session with the part read, never ends here on fixed words
+            return ""
+        return str(got.get("words") or "The fluid inside the part could not be found, so nothing was meshed.")
 
     def turn_facts(self, ws: Path) -> str:
-        from meshpipeline.engines.bodyfit.internal import staged_facts
+        from meshpipeline.engines.bodyfit.internal import staged_facts, staging_stop
+        stop = staging_stop(ws)
+        if stop:
+            return ("[The fluid inside the part could NOT be found when this run started, so no build can run until it "
+                    "is settled (every build says the same reason): " + json.dumps(stop, default=str)
+                    + ". Tell the user plainly what was found, where, and what they can do (the way_forward and "
+                    "choices, when given); do not promise a mesh.]")
         facts = staged_facts(ws)
         return ("[The fluid inside the part was found for this run (plan every build from it): "
                 + json.dumps(facts, default=str) + "]") if facts else ""

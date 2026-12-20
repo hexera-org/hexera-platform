@@ -6,7 +6,6 @@ import pytest
 
 from meshpipeline.cad.alpha_wrap import remesh as RM
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-from meshpipeline.engines.bodyfit import wrapped_run as WRP
 
 TOOL_NAMES = ("mmg", "cgal", "gmsh", "snappy", "openfoam", "octree", "alpha", "remesh", "wall-tmp", "wrap-",
               "traceback", "error", "exception", "p_band")
@@ -35,14 +34,6 @@ def _box(n: int = 6, size: float = 10.0) -> tuple[np.ndarray, np.ndarray]:
     return V, F
 
 
-@pytest.fixture(autouse=True)
-def _switch_off():
-    was = BM.TIME_FIT[0]
-    BM.TIME_FIT[0] = False
-    yield
-    BM.TIME_FIT[0] = was
-
-
 # ------------------------------------------------------------------------------------------- the cap from counts ----
 def test_the_cap_is_the_ceiling_over_the_cells_each_wall_triangle_brings():
     big_room = 1e15                                           # memory never binds here
@@ -69,29 +60,10 @@ def test_the_memory_bound_is_the_plan_machines_and_binds_when_smaller():
     assert BM.wall_count_cap(spec) == BM.wall_count_cap(dict(spec))
 
 
-def test_the_count_path_reads_no_time(monkeypatch):
-    def boom(*_a, **_k):
-        raise AssertionError("the time fit was read on the count path")
-    monkeypatch.setattr(WRP, "fit_triangles", boom)
-    monkeypatch.setattr(WRP, "early_check", boom)
-    info = {"attempt_min": 18.0, "cap_min": 60.0}
-    assert BM._early_check(info) is None
-    spec = {"layers": 5, "estimated_cells": 2_000_000}
-    assert BM._fit_triangles(info, spec, room=19e9) == BM._memory_fit(spec, room=19e9)
-    assert BM._fit_triangles(info) is None
-    # attempt minutes play no part in the cap
+def test_attempt_minutes_play_no_part_in_the_cap():
     a = BM.wall_count_cap({"layers": 5, "budget": 20_000_000}, room=1e15)
     b = BM.wall_count_cap({"layers": 5, "budget": 20_000_000, "wrap": {"attempt_min": 3.0}}, room=1e15)
     assert a == b
-
-
-def test_the_switch_on_restores_the_old_aim_exactly():
-    BM.TIME_FIT[0] = True
-    assert BM._fit_triangles({"attempt_min": 60.0}) == WRP.fit_triangles(60.0)
-    spec12 = {"layers": 5, "estimated_cells": 12_000_000}
-    assert BM._fit_triangles({"attempt_min": 60.0}, spec12, room=19e9) == 666_666
-    assert BM._fit_triangles({"attempt_min": 60.0, "budget_lifted": True}) is None
-    assert BM._early_check({"attempt_min": 60.0, "cap_min": 60.0}) is not None
 
 
 # ------------------------------------------------------------------------------------- coarsening when it binds ----

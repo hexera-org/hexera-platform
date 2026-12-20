@@ -175,7 +175,7 @@ ENGINE_FALLBACK_ENABLED: bool = optional_env("ENGINE_FALLBACK_ENABLED", "true").
 # whatever its plan predicts; the bound under it is set from the plan's cells and the machine
 CFD_RUN_TIME_CEILING_S: int = int(optional_env("CFD_RUN_TIME_CEILING_S", "5400"))
 # the hex core's WRAPPED attempt (engines/bodyfit/wrapped_run.py, LAD-cfd-30): at most this long of a user's time, on
-# top of its 60% share of the job, unless the user asked for the detail or said to wait
+# top of its 60% share of the job, unless the engineer set its own minutes on the build (set_time_allowance)
 BODYFIT_WRAPPED_ATTEMPT_MAX_S: int = int(optional_env("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600"))
 # the CAD fidelity checks (engines/cad_fidelity.py): a sound mesh that is not the part - its
 # boundary off the CAD, part of the CAD missing, the volume far off - is rebuilt (off = every

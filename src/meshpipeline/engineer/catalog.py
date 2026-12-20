@@ -30,7 +30,9 @@ ENGINES: dict[str, dict[str, Any]] = {
         "speed": "medium: minutes for most bodies",
         "good_for": "flow round a body or through a part; mostly hexahedra with a body-fitted wall and clean layers; the "
                     "default for CFD",
-        "limits": "needs one closed body; refinement inside the air steps in halvings of the hexahedra",
+        "limits": "a file that is not one closed solid (or a triangle file) is wrapped first, so the wall is the "
+                  "wrap's, not the CAD's own faces (each build's facts say which); refinement inside the air steps in "
+                  "halvings of the hexahedra",
     },
     "gmsh_cfd": {
         "name_user_reads": "gmsh only",

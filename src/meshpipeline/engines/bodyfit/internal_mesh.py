@@ -18,7 +18,6 @@ LAD-cfd-25: each route's tetrahedra are tried with HXT, then gmsh's Delaunay, th
 from __future__ import annotations
 
 import json
-import os
 import sys
 import time
 from pathlib import Path
@@ -59,7 +58,6 @@ MIN_SCALE = 0.05
 #: is the CFD board's own limit on fluid outside the part (CB-F3, 0.5%): at 0.2% route iA stepped aside on 140625 for
 #: a 1.37 mm outlet bulge the board passes, and route iB's mesh there had inverted cells.
 CAP_BULGE_SHARE = 0.005
-THREADS = [0]
 #: the wall as meshed held to the plan: at most this many re-meshes, each its smallest size at most MAX_COARSEN times
 WALL_REFITS = 3
 MAX_COARSEN = 4.0
@@ -74,7 +72,6 @@ PUT_BACK_REACH_CELLS = 1.0
 #: more than CAP_AREA_SLACK) and, where the record holds the face's rim box (fluid_solid's face_boxes), its own rim
 #: inside that box (within CAP_BOX_REACH of the box's size). A centre that merely coincides is not enough: a cyclone's
 #: flat lid round its outlet mouth, in the mouth's plane and on its axis, was named the outlet (24.6 times it).
-RULE_ON_CAP = "INT-tmp49"
 CAP_AREA_SLACK = 0.05
 CAP_BOX_REACH = 0.05
 
@@ -382,12 +379,6 @@ def size_law(ws: Path, spec: dict, lo: list[float] | None = None):
     # VER-mark7: the faces picked on the model keep their asked sizes whenever the wall is sized again
     from meshpipeline.engines.bodyfit import mark_sizing as MKS
     return MKS.over(cb)
-
-
-def _threads() -> int:
-    if THREADS[0] > 0:
-        return THREADS[0]
-    return max(1, len(os.sched_getaffinity(0)) if hasattr(os, "sched_getaffinity") else (os.cpu_count() or 4))
 
 
 def _start(gmsh, *, volume: bool = False) -> None:
@@ -1143,7 +1134,6 @@ def _volume_options(gmsh, spec: dict, ws: Path) -> None:
 #: is so thin that a first tetrahedron of the wall cell would put it under L3_FLOOR of it (never under TOP_MIN_SHARE of
 #: the wall cell), growing linearly to the wall cell within BAND_GRADE_CELLS wall cells. Before, the fill took the wall
 #: cell straight off the layer top: the cells over a thin stack stood 13-43 times its last layer
-TOP_BAND = True
 RULE_TOP_BAND = "LAD-cfd-tmp9"
 #: ...on a wall of at most this many triangles: the band costs cells (lab: tee +62%, exhaust +24%) and gmsh's size
 #: callback is asked per point; on a large wall that time is past what the part took before (the external batch: an
@@ -1414,9 +1404,8 @@ def route_a(ws: Path, spec: dict, rec: dict) -> int:
 #: run straight into the opening - the rim nodes keep their stack, turned into the cap's plane, the prisms' sides on
 #: the rim are the opening's own faces (a ring of quads per layer) and the cap is meshed anew inside the ring of their
 #: tops (no new point on the ring). The opening keeps its plane and its area to the last digit (the rim and the cap's
-#: outline are unchanged). False, a cap that is not flat, or a ring that cannot be meshed: the rim nodes have no layers
-#: and the staged cap closes the fill (as before: the stack tapers to the rim).
-RIM_IN_PLANE = True
+#: outline are unchanged). A cap that is not flat, or a ring that cannot be meshed: the rim nodes have no layers and
+#: the staged cap closes the fill (the stack tapers to the rim).
 #: a cap is flat when none of its nodes is further from its plane than this share of its width (square root of area)
 CAP_FLAT_SHARE = 1e-3
 
@@ -1539,9 +1528,9 @@ def cap_inside_rings(P: np.ndarray, loops: list[np.ndarray], normal) -> tuple[np
 def _stack_and_caps(X, allT, grp, n_ports, V, T, remap, h1, g, n, rec, first_at=None):
     """Route iP's stack and the triangles that close its filler surface at the openings: (stack, points (the stack's,
     then the caps' own), filler surface + caps, {sorted cap triangle: port}, port per point for the rim's prism sides
-    (0: none)). Flat caps meet the stack in their plane (RIM_IN_PLANE); the others close as staged, their rims bare."""
+    (0: none)). Flat caps meet the stack in their plane (ENG-15); the others close as staged, their rims bare."""
     from meshpipeline.engines.bodyfit import prism_layers as PL
-    planes = cap_planes(X, allT, grp, n_ports) if RIM_IN_PLANE else []
+    planes = cap_planes(X, allT, grp, n_ports)
     meet_ports = [i for i, c in enumerate(planes) if c["flat"]]
     rec["caps_flat"] = len(meet_ports)
     rec["rim_rule"] = PL.RULE_MEET
@@ -1777,10 +1766,10 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
         law = size_law(ws, spec)
         live = stack.live_nodes()
         rec["top_band_wall_triangles"] = int(len(T))
-        if TOP_BAND and len(live) and len(T) > TOP_BAND_MAX_WALL_TRIANGLES:
+        if len(live) and len(T) > TOP_BAND_MAX_WALL_TRIANGLES:
             rec["top_band_skipped"] = (f"wall of {len(T):,} triangles, over {TOP_BAND_MAX_WALL_TRIANGLES:,}: the fill "
                                        "keeps its own law (time)")
-        elif TOP_BAND and len(live):
+        elif len(live):
             # LAD-cfd-tmp9: the fill grows from the layer top as the hex core's band does
             ids = stack.column_ids()
             Hl = stack.heights(live)
@@ -1793,7 +1782,7 @@ def route_p(ws: Path, spec: dict, rec: dict, *, delaunay: bool = False, cubes: b
             # INT-tmp22: the band grades from the cubes' edge at the join as from the layer top
             law = join_size_law(law, join_xyz, cube_mm, float(spec.get("size_growth") or _IP.SIZE_GROWTH) - 1.0,
                                 float(spec["max_m"]) * MM)
-        if (TOP_BAND and len(live)) or cubes:
+        if len(live) or cubes:
             gmsh.model.mesh.setSizeCallback(law)
         gmsh.option.setNumber("Mesh.Algorithm3D", 1 if delaunay else 10)
         t0 = time.monotonic()
@@ -1913,8 +1902,6 @@ def _rim_loops(gmsh, top) -> list[list[int]]:
 
 def main(argv: list[str]) -> int:
     ws, stage = Path(argv[0]), argv[1]
-    if len(argv) > 2 and argv[2].isdigit():
-        THREADS[0] = int(argv[2])
     spec = json.loads((ws / "bodyfit_spec.json").read_text())
     rec: dict = {"stage": stage}
     t0 = time.monotonic()

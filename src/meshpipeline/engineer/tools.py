@@ -168,6 +168,10 @@ ACT = [
     _tool("set_count_target", "Aim for about this many elements: every size is scaled together to get near it "
           "(never exact). Above about 20 M needs the user's own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"]),
+    _tool("set_time_allowance", "CFD hex core: the minutes the wrapped attempt may take (a file that is not one clean "
+          "closed solid, or a triangle file, is wrapped first; look_engines gives the usual minutes). Set it only when "
+          "the user says to wait however long it takes, quoting them.",
+          {"minutes": {"type": "number"}, "sources": _sources("minutes")}, ["minutes", "sources"]),
     _tool("set_flow", "CFD: the way the air or water flows past the body, as an axis and sign. The far-field box "
           "is laid along it (inlet upstream, outlet downstream). Without it the route lays the flow along the "
           "body's longest side and says so - a wing's flow is along its chord, not its span.",

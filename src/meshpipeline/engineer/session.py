@@ -1697,6 +1697,9 @@ class EngineerSession:
     def _t_set_count_target(self, a, out):
         return self._add({"op": "count_target", "elements": a.get("elements"), "sources": a.get("sources")})
 
+    def _t_set_time_allowance(self, a, out):
+        return self._add({"op": "time_allowance", "minutes": a.get("minutes"), "sources": a.get("sources")})
+
     def _t_set_engine(self, a, out):
         name = str(a.get("engine") or "")
         # CONSENT IS YOURS TO READ (the audit, 16 Dec): no word list decides whether the user agreed to what you

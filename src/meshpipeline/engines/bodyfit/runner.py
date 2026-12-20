@@ -735,7 +735,7 @@ def _leave_out_rooms(ws: Path, spec: dict, *, bashrc: str, deadline: float, wrap
     """LAD-cfd-tmp63 on an external mesh (engines/bodyfit/enclosed_air; on a wrapped wall the openings' width is the
     wrap's sealed width); a step that stops never loses the mesh."""
     from meshpipeline.engines.bodyfit import enclosed_air as EA
-    if spec.get("flow") == "internal" or not EA.ENABLED:
+    if spec.get("flow") == "internal":
         return {}
     try:
         return EA.leave_out(ws, spec, foam=_foam, bashrc=bashrc, deadline=deadline,
@@ -1125,8 +1125,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         record["not_closed"] = {"loose_faces": int(surf.get("loose_faces") or 0),
                                 "open_edges": int(surf.get("open_edges") or 0), "why": surf.get("why")}
         (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
-        words = P.not_closed_words(record["not_closed"]["loose_faces"], record["not_closed"]["open_edges"],
-                                   user_named=False)
+        words = P.not_closed_words(record["not_closed"]["loose_faces"], record["not_closed"]["open_edges"])
         out = describe_native_result(returncode=NOT_CLOSED_RC, args=[MODULE], stage="bodyfit",
                                      output=f"[BODYFIT_NOT_CLOSED] {words}")
         out["bodyfit"] = record
@@ -1376,10 +1375,10 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
         record["built"] = {"route": built["route"], "cells": q.get("cells")}
         if t_rung is not None:
-            # LAD-cfd-tmp66: a last-rung mesh with no wall layers is a SPARE, never an ok hex core delivery - kept with
-            # its own outcome class where the engine ladder can pick it up, the run handed on to the next engine
-            record["spare"] = LR.keep_spare(ws, record, layers_asked=int(spec.get("layers") or 0),
-                                            layers_built=0, words=str(record["pick"].get("rung_words") or ""))
+            # LAD-cfd-tmp66: a last-rung mesh with no wall layers is a SPARE, never an ok hex core delivery - recorded
+            # with its own outcome class and words, which the hex core route hands to Opus with the build
+            record["spare"] = LR.spare_entry(record, layers_asked=int(spec.get("layers") or 0),
+                                             layers_built=0, words=str(record["pick"].get("rung_words") or ""))
     timing["total_s"] = round(time.monotonic() - t0, 1)
     record["timing"] = timing
     if built is None:

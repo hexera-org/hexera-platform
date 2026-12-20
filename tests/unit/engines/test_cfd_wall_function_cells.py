@@ -155,7 +155,7 @@ def test_a_thin_spot_is_refined_only_to_one_cell_across_when_two_would_squash_th
     # a 2.2 mm wall under a 3.42 mm wall cell and a 1.92 mm first layer: two across wanted 0.86 mm cells (+2)
     plain = thin_refinement_boxes(_plate(0.0022), cell_m=0.00342)
     assert plain and plain[0]["level_bump"] == 2 and plain.layer_note == ""
-    held = thin_refinement_boxes(_plate(0.0022), cell_m=0.00342, keep_cell_m=0.00192 / CR.WALL_FUNCTION_JUMP)
+    held = thin_refinement_boxes(_plate(0.0022), cell_m=0.00342, keep_cell_m=0.00192 / 2.0)
     assert held and held[0]["level_bump"] == 1                  # 1.71 mm: one across, the plate still captured
     assert 0.00342 / 2 <= 0.0022 and "one across" in held.layer_note and "finer than" not in held.layer_note
 
@@ -181,13 +181,13 @@ def test_the_keep_cell_is_the_wall_function_layer_over_the_jump_allowed():
 
 def test_the_keep_cell_leaves_the_cell_above_the_layer_no_jump():
     # snappy pushes the wall into the cell the layer stands on: the cell above is about that cell less the layer, so a
-    # cell of the keep size leaves it at least 1 / WALL_FUNCTION_JUMP of the layer (00157704: 1.57 mm on 1.31 mm cells)
+    # cell of the keep size leaves it at least half the layer (00157704: 1.57 mm on 1.31 mm cells)
     acc = _ask(typed=False)
     D, wall = 0.034, 0.002628
     keep = CR.wall_function_keep_cell(acc, bore_D=D, wall_cell_m=wall)
     layer = keep * CR.FIRST_CAP_REL
     assert keep <= wall * (1 + 1e-9)                         # never coarser than the wall cell the plan sized
-    assert (keep - layer) / layer >= 1.0 / CR.WALL_FUNCTION_JUMP
+    assert (keep - layer) / layer >= 1.0 / 2.0
     assert wall / 2 < keep                                   # the +1 level 00157704 took is under it
 
 

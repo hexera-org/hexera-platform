@@ -72,17 +72,6 @@ def test_on_the_largest_machine_the_wall_is_made_one_size_coarser_and_said(tmp_p
     assert "largest machine ran out of memory" in said and "29.8 GB" in said and "one size coarser" in said
 
 
-def test_the_old_way_retries_coarser_on_any_box_behind_its_switch(tmp_path, monkeypatch):
-    calls: list = []
-    monkeypatch.setattr(WRP, "_run_once", _once_out_of_memory(calls))
-    monkeypatch.setattr(WRP, "_bigger_machine", lambda ws: True)
-    monkeypatch.setattr(WRP, "MEMORY_COARSER", [True])
-    record: dict = {}
-    got = WRP.run(tmp_path, {"wrap": {"allowed": True}, "layers": 8}, record, deadline=time.monotonic() + 3600.0,
-                  **KW)
-    assert got and len(calls) == 2 and record["wrap"]["retry_coarser"]["rule"] == "WALL-tmp9"
-
-
 def test_the_same_stop_gives_the_same_record_every_time(tmp_path, monkeypatch):
     monkeypatch.setattr(WRP, "_bigger_machine", lambda ws: True)
     outs = []

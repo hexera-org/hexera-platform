@@ -47,8 +47,7 @@ def test_a_stalled_wrap_program_comes_back_stalled_with_the_watchs_words(tmp_pat
 
 # ------------------------------------------------------- INT-tmp34: one face, one opening on a fluid domain ----
 def test_a_ring_and_the_disc_it_rims_go_one_to_each_opening():
-    from meshpipeline.engines.bodyfit.fluid_solid import RULE_ONE_CLAIM, face_owners
-    assert RULE_ONE_CLAIM == "INT-tmp34"
+    from meshpipeline.engines.bodyfit.fluid_solid import face_owners
     ring, disc = 0.0478, 0.00203                                     # m2: a 247 mm ring round a 51 mm disc
     areas = {"outlet_1": ring, "outlet_2": disc, "inlet": 0.073}
     both = ["outlet_1", "outlet_2"]
@@ -91,8 +90,7 @@ def test_the_meshs_surface_step_tells_faces_with_one_centre_apart_by_area():
 def test_no_route_waits_on_a_floor():
     # INT-tmp35 as amended by INT-tmp48: no floor, no slice - the order is the plan's, from counts
     from meshpipeline.engines.bodyfit import runner as R
-    from meshpipeline.engines.bodyfit.internal_run import RULE_SHORT_TIME, ladder_order
-    assert RULE_SHORT_TIME == "INT-tmp35"
+    from meshpipeline.engines.bodyfit.internal_run import ladder_order
     assert not hasattr(R, "B_MIN_SECONDS") and not hasattr(R, "ROUTES_SHARE") and not hasattr(R, "PROBE_SECONDS")
     assert ladder_order({"layers": 2}) == ("iP", "iP1", "iB", "iA")
 

@@ -43,14 +43,6 @@ from meshpipeline.engines import verdict_limits as _VL
 
 logger = logging.getLogger(__name__)
 
-RULE_SEAM = "CFDREQ-1"
-RULE_SIZES = "CFDREQ-2"
-RULE_CELLS = "CFDREQ-3"
-RULE_LAYERS = "CFDREQ-4"
-RULE_LIMITS = "CFDREQ-5"
-RULE_REPORT = "CFDREQ-6"
-RULE_SAME = "CFDREQ-7"
-RULE_WALL = "CFDREQ-13"
 #: what the user asked steers the engine, among the engines valid for the part (steer)
 RULE_ASKS_ENGINE = "ENG-10"
 ROUTE = MR.FLOW
@@ -600,9 +592,6 @@ class Ask:
     def limit(self, measure: str) -> dict | None:
         return next((lim for lim in self.limits if lim["measure"] == measure), None)
 
-    def asks_layers(self) -> bool:
-        return any(v is not None for v in (self.n_layers, self.first_m, self.total_m, self.layer_growth, self.y_plus))
-
     def write(self, workspace) -> None:
         """The record beside the case: what this engine did with each requirement. A row it never decided is
         "not applied on this mesher" - told, never silently dropped."""
@@ -830,7 +819,6 @@ WALL_FUNCTIONS_BAND = (30.0, 100.0)
 #: where the error is still that of y+ 30 in practice. A hard edge at 30 turned a 32 mm water
 #: bore at 1 m/s - its thickest first cell at y+ 29, 3% under - into a resolved wall (lab, 4 Dec). Past 10% under it
 #: is the buffer layer, as before.
-RULE_WALL_FUNCTION_EDGE = "ENG-tmp8"
 WALL_FUNCTIONS_TOLERANCE = 0.10
 WALL_FUNCTIONS_FLOOR = WALL_FUNCTIONS_BAND[0] * (1.0 - WALL_FUNCTIONS_TOLERANCE)
 #: the resolved wall's y+ at the first cell centre
@@ -1528,11 +1516,6 @@ def wall_function_bore_cells(ask: Ask | None, *, bore_D: float, cells_across: in
     return n
 
 
-#: CFDREQ-24: the most a wall-function first layer may stand over the cell above it, as a height ratio (the census's
-#: GROWTH_MAX: the step a layer stack may take)
-WALL_FUNCTION_JUMP = 2.0
-
-
 def wall_function_keep_cell(ask: Ask | None, *, bore_D: float, wall_cell_m: float,
                             cap_rel: float = FIRST_CAP_REL) -> float | None:
     """CFDREQ-24, LOCAL REFINEMENT AT THE WALL SUITS THE WALL-FUNCTION LAYER: the smallest cell a local refinement (a
@@ -1554,7 +1537,7 @@ def wall_function_keep_cell(ask: Ask | None, *, bore_D: float, wall_cell_m: floa
     # CFDREQ-29: CELL HEIGHTS DO NOT SHRINK INTO A JUMP GOING AWAY FROM THE WALL. snappyHexMesh makes room for the
     # layer by pushing the snapped wall into the cell it stands on, so the cell above is about that cell less the
     # layer: the layer needs a cell at least built / cap_rel tall (the share wall_fit sizes the wall cell by; the cell
-    # above is then 0.67 of the layer). The keep cell was the layer over WALL_FUNCTION_JUMP, which let a 1.57 mm layer
+    # above is then 0.67 of the layer). The keep cell was once the layer over 2, which let a 1.57 mm layer
     # stand on 1.31 mm cells - the cell above read 0.33 of it on 61% of the wall (00157704, batch 7)
     return built / float(cap_rel)
 
@@ -3196,86 +3179,6 @@ def fit_stack_to_bands(ask: Ask | None, text: str, *, wall_cell_m: float, bands,
     return out
 
 
-#: CFDREQ-48's mode (lab comparison of 30 Nov): "relative" writes the whole stack on each face's own cells;
-#: "split" leaves the plain wall's stack in metres and gives the thin bands - their own patches of the body
-#: (thin_body.split_wall_bands), folded back into the wall after meshing - a stack in metres sized on their own cells
-BAND_FIT_MODE = "relative"
-#: split mode: a band's first layer is at most this share of its own cell
-BAND_FIRST_REL = 0.5
-
-
-def _block_end(text: str, start: int) -> int:
-    """The index just past the brace that closes the one opened at or after `start`."""
-    i = text.index("{", start)
-    depth = 0
-    for j in range(i, len(text)):
-        if text[j] == "{":
-            depth += 1
-        elif text[j] == "}":
-            depth -= 1
-            if depth == 0:
-                return j + 1
-    return len(text)
-
-
-def fit_band_patches(ask: Ask | None, text: str, *, wall_cell_m: float, band_cells: Mapping[str, float],
-                     wall_area_m2: float, band_areas: Mapping[str, float] | None = None) -> str:
-    """CFDREQ-48 split mode: the plain wall keeps the stack in metres as planned; each band patch (name -> its own
-    cell, metres) whose cell cannot hold the first layer gets a stack in metres sized on its own cell - first layer
-    BAND_FIRST_REL of it, the same count and growth, minThickness a tenth of it. The layers block is moved after the
-    global keys so every reader of the global first layer still reads the plain wall's."""
-    if ask is None or not band_cells or not wall_cell_m or band_fit_off(ask):
-        return text
-    m = re.search(r"addLayersControls\s*\{", text)
-    if not m or not re.search(r"\brelativeSizes\s+false\s*;", text[m.end():]):
-        return text
-    first = _num(text[m.end():], "firstLayerThickness")
-    if not first or first <= 0:
-        return text
-    total = _num(text[m.end():], "thickness")
-    tight = {n: float(c) for n, c in band_cells.items() if c and FIRST_CAP_REL * float(c) < first}
-    if not tight:
-        return text
-    end = _block_end(text, m.start())
-    block = text[m.start():end]
-    lm = re.search(r"\blayers\s*\{", block)
-    if not lm:
-        return text
-    lend = _block_end(block, lm.start())
-    layers = block[lm.start():lend]
-    for name, cell in tight.items():
-        f = BAND_FIRST_REL * cell
-        extra = f"firstLayerThickness {f:.6g}; minThickness {0.1 * f:.6g};"
-        if total is not None:
-            extra += f" thickness {total * f / first:.6g};"
-        layers = re.sub(rf"(\b{re.escape(name)}\s*\{{\s*nSurfaceLayers\s+\d+\s*;)", rf"\1 {extra}", layers, count=1)
-    rest = block[:lm.start()] + block[lend:]
-    close = rest.rstrip().rfind("}")
-    block = rest[:close] + " " + layers + " " + rest[close:]
-    out = text[:m.start()] + block + text[end:]
-    finest = min(tight.values())
-    share = (sum(float((band_areas or {}).get(n, 0.0)) for n in tight) / float(wall_area_m2)) if wall_area_m2 else 0.0
-    _yp = getattr(ask, "y_plus", None)
-    yp = float(_yp) if _yp else None
-    band_first = BAND_FIRST_REL * finest
-    words = (f"on the thin parts of your model the cells are smaller than the {_mm(first)} first layer"
-             + (f" y+ {MR._g(yp)} needs" if yp else "") + f", so their layers start thinner (down to {_mm(band_first)}"
-             + (f", a y+ estimate of about {MR._g(round(yp * band_first / first, 1))} there" if yp else "")
-             + ") and the solver should use a wall treatment that works at any y+; everywhere else the "
-             + (f"y+ {MR._g(yp)} layer" if yp else "first layer asked") + " stands")
-    rid = ask.rid("layers:y_plus") or ask.rid("layers:first_height")
-    if rid and rid in ask.rows:
-        row = ask.rows[rid]
-        row[BAND_FIT_KEY] = {"rule": RULE_BAND_FIT, "mode": "split", "share": round(share, 4),
-                             "finest_band_cell_m": finest, "wall_cell_m": float(wall_cell_m), "first_m": float(first),
-                             "band_first_m": band_first}
-        row["note"] = f"{row['note']}; {words}" if row.get("note") else words
-    ask.layer_note = f"{ask.layer_note}; {words}" if ask.layer_note else words
-    logger.warning("snappy: %s (split) - %d thin-band patch(es) get a stack sized on their own cells (finest first "
-                   "layer %.4g m); the plain wall keeps %.4g m", RULE_BAND_FIT, len(tight), band_first, first)
-    return out
-
-
 def _mark_relative_on_retry(text: str, wall_cell_m: float) -> str:
     """CFDREQ-33 amended: the stack stays in metres (relativeSizes false) and the dictionary says, in a comment, that
     it may be written relative on the plain wall cell - the layer-stack gate reads it (relative_on_retry) and the
@@ -3689,10 +3592,6 @@ def _settable(engine: str, ask: Mapping, *, functions: bool, conditions_y_plus: 
     if ask["field"] == "local" and place is not None and place.get("faces"):
         return engine in PICKED_SIZE_ENGINES             # VER-mark7
     return not _cannot(engine, str(ask["field"]))
-
-
-#: the rule an ask's place answers to before the engine is picked (docs/RULES.md)
-UNLOCATED_RULE = "ENG-tmp1"
 
 
 def place_resolved(ask: Mapping, regions=None) -> bool:
@@ -4208,9 +4107,6 @@ def _first_layer_row(workspace, req: Mapping, q: Mapping, p: Mapping) -> dict | 
 #: CFDREQ-new11: a typed first layer is met when the median first layer built is within this share of it, on at least
 #: Y_PLUS_WALL_SHARE of the wall
 FIRST_MET_BAND = 0.10
-#: the quality record's keys for the first layer as built (layer_census.first_layer_quality)
-_FIRST_LAYER_KEYS = ("layer_first_layer_m", "layer_first_layer_p10_m", "layer_first_layer_p90_m",
-                     "layer_first_layer_area_pct")
 
 
 def measured_first_layer(workspace, q: Mapping, planned_m: float) -> dict:
@@ -4607,7 +4503,6 @@ def unmeasured_words(q: Mapping) -> str:
 #: ...a fact on the first-layer facts of a stack sized on each face whose first cells were not measured
 RELATIVE_UNMEASURED = "relative_unmeasured"
 ASK_BAND_WORDS = "0.7 to 1.3 times it"
-RULE_ASK_SHARE = "CFDREQ-50"
 
 
 def ask_share_words(fl: Mapping, expected: float, *, relative: bool = False) -> str:
@@ -5041,8 +4936,6 @@ def _layers_row(req: Mapping, q: Mapping, built: str, p: Mapping | None = None) 
     return {"applied": True, "met": None, "delivered": said}
 
 
-#: a limit written for even cells is not judged on prism-layer cells (docs/RULES.md)
-LAYER_CELLS_RULE = "CFDREQ-11"
 #: CFDREQ-11: the shape limits written for even (isotropic) cells - judged on a mesh with prism layers, the layers'
 #: own thin cells count against them by design
 ISOTROPIC_MEASURES = ("aspect_ratio",)
@@ -5161,8 +5054,7 @@ def attach(workspace, quality: dict, engine: str) -> dict:
     return out
 
 
-__all__ = ["Ask", "CONSUMER", "DEFINITIONS", "ENGINES", "NU", "PLAN_FILE", "ROUTE", "RULE_CELLS", "RULE_LAYERS",
-           "RULE_LIMITS", "RULE_REPORT", "RULE_SAME", "RULE_SEAM", "RULE_SIZES", "SNAPPY_QUALITY", "attach",
+__all__ = ["Ask", "CONSUMER", "DEFINITIONS", "ENGINES", "NU", "PLAN_FILE", "ROUTE", "SNAPPY_QUALITY", "attach",
            "cells_between_levels", "flow_run", "level_for", "netgen_built", "netgen_inputs", "netgen_planned",
            "read_for_attempt", "relative_on_retry",
            "report", "requirements_for",

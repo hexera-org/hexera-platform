@@ -22,7 +22,7 @@ CUBE = ([0.0, 0.0, 0.0], [0.5, 0.5, 0.5])
 def test_no_declared_axis_a_long_body_flows_along_its_length():
     axis, words = D.flow_axis_said({}, *HULL)
     assert axis == "+z"
-    assert "+z" in words and "860 mm length" in words and "to change it" in words
+    assert "+z" in words and "860 mm length" in words and "set_flow changes it" in words and "check card" not in words
     # the reference length (the Reynolds number's length, so the first layer and the count) follows it
     assert FF.ruler_of(*HULL, axis, None) == pytest.approx(0.86)
     assert FF.ruler_of(*HULL, "+x", None) == pytest.approx(0.13)
@@ -129,5 +129,5 @@ def test_prefer_fewer():
     assert note["kept"] == "per_spot" and "fewer layers" in note["words"] and note["rule"] == BM.RULE_FEWER
 
 
-def test_fewer_layers_switch_exists():
-    assert BM.FEWER_LAYERS_ON == [True] and 0.0 < BM.FEWER_TRY_BELOW <= 1.0
+def test_fewer_layers_threshold_is_a_share():
+    assert 0.0 < BM.FEWER_TRY_BELOW <= 1.0

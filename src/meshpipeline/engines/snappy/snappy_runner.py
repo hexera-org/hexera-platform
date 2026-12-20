@@ -1185,7 +1185,6 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     # size the user typed wins: their levels stand, and the thin parts' cells across are said
     _thin_geom = _thin_refine = _thin_note = ""
     _thin_plan = None                    # CFDREQ-48 reads the plan's kept bands when the layers are written
-    _band_split: dict = {}               # CFDREQ-48 split mode: {band patch: area m2}
     from meshpipeline.engines import thin_body as _TB
     from meshpipeline.engines.workspace_facts import read_flow_topology as _flow_of
     _wall_stl = ws / "constant" / "triSurface" / f"{surface_name}.stl"
@@ -1234,21 +1233,6 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
                 # RUN-18: what this part needs, said plainly; held under it, the plan's note says what and what to type
                 _thin_note = _CN.write_need(ws, base_cells=_t_used, thin=_thin, limit=_t_lim,
                                             theirs=_CN.user_count(_ask) is not None) or _thin_note
-                from meshpipeline.engines import cfd_requirements as _CRb
-                if (_CRb.BAND_FIT_MODE == "split" and _thin.kept and not _names and _any_layers
-                        and not _CRb.band_fit_off(_ask)):
-                    # CFDREQ-48 split mode: the bands become patches of their own (folded back after meshing) so
-                    # their layers are sized on their own cells and the plain wall keeps its stack as planned
-                    _band_split = _TB.split_wall_bands(_thin, _wall_stl, surface_name,
-                                                       feature_dict=ws / "system" / "surfaceFeatureExtractDict")
-                    if _band_split:
-                        _names = [surface_name, *_band_split]
-                        _geo_regions = " regions { " + " ".join(f"{r} {{ name {r}; }}" for r in _names) + " }"
-                        _lv_of = dict.fromkeys(_names, (smin, smax))
-                        _ref_regions = (" regions { " + " ".join(
-                            f"{r} {{ level ({_lv_of[r][0]} {_lv_of[r][1]}); patchInfo {{ type wall; }} }}"
-                            for r in _names) + " }")
-                        _layers = " ".join(f"{r} {{ nSurfaceLayers {_n_for(r)}; }}" for r in _names)
             else:
                 # RUN-19: no thin parts - the plan's need is its base, carried to the delivered record all the same
                 _CN.write_need(ws, base_cells=_t_used, thin=None, limit=_t_lim,
@@ -1387,13 +1371,7 @@ mergeTolerance 1e-6; debug 0;
                                                                          if _gap is not None and _gap.spots
                                                                          else None)),
                               band=True)
-        if _band_split:
-            # CFDREQ-48 split mode: each band patch gets a stack in metres sized on its own cells
-            _shm = CR.fit_band_patches(
-                _ask, _shm, wall_cell_m=_body_cell,
-                band_cells={n: _body_cell / 2.0 ** int(n.rsplit(_TB.BAND_SPLIT_PREFIX, 1)[1]) for n in _band_split},
-                wall_area_m2=float(analysis.get("surface_area") or 0.0), band_areas=_band_split)
-        elif _thin_plan is not None and _thin_plan.kept:
+        if _thin_plan is not None and _thin_plan.kept:
             # CFDREQ-48: the layers fit the thin bands' cells - a first layer the band cells cannot hold, on a real
             # share of the wall, makes the stack relative to the plain wall cell from this attempt on
             _shm = CR.fit_stack_to_bands(
@@ -1430,7 +1408,7 @@ mergeTolerance 1e-6; debug 0;
     # "car_thin" on a multi-part surface meant two patches, and merging them would drop one.
     _synthetic = ([r for r in _names if r in (f"{surface_name}_thin", f"{surface_name}_razor",
                                               f"{surface_name}_repair")]
-                  if class_regions else []) + [r for r in _names if r in _band_split]   # CFDREQ-48 split mode
+                  if class_regions else [])
     _cp = ws / "system" / "createPatchDict"
     if _lh_split is not None:
         # CFDREQ-64: the picked regions folded back into the wall they were cut from (a class region's: the declared

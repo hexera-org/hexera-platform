@@ -272,7 +272,7 @@ def _sawtooth():
 
 
 def _level_reference(stack):
-    """LEVEL_FACE_CHECK as first written: every face measured (the earlier cell_angles) on the stack and on it squashed
+    """The level face check as first written: every face measured (the earlier cell_angles) on the stack and on it squashed
     flat; the wall nodes of the triangles with a level face past the limits, and how many."""
     ang, who, side, _skw = _cell_angles_reference(stack)
     flat_ang = _cell_angles_reference(replace(stack, s=stack.s * 1e-3))[0]
@@ -282,7 +282,7 @@ def _level_reference(stack):
 
 @pytest.mark.parametrize("limit", [68.0, 40.0, 20.0])
 def test_the_level_face_check_kept_between_passes_flags_what_measuring_every_face_flags(limit, monkeypatch):
-    # LEVEL_FACE_CHECK inside _FaceCheck: the level faces kept between passes and measured again only next to a
+    # the level face check inside _FaceCheck: the level faces kept between passes and measured again only next to a
     # changed column flag the same faces and columns as every face measured afresh, and as the check first written
     monkeypatch.setattr(PL, "LEVEL_ANGLE_MAX", limit)
     V, T = _sawtooth()
@@ -306,9 +306,6 @@ def test_the_level_face_check_kept_between_passes_flags_what_measuring_every_fac
         fc.update(st)
     if limit < 68.0:
         assert flagged > 0
-    monkeypatch.setattr(PL, "LEVEL_FACE_CHECK", False)
-    cols, nl = fc.level_bad(st.T)
-    assert nl == 0 and not len(cols)
 
 
 class _MeasureEveryFace(PL._FaceCheck):

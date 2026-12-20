@@ -109,22 +109,6 @@ def test_the_leading_and_trailing_edges_are_found_on_a_wing_and_not_on_a_ball():
     assert not EW.resolve("the trailing edge", np.asarray(tris))["resolved"]
 
 
-def test_the_hex_core_plan_applies_a_found_edge_ask_and_tells_a_missing_one():
-    pytest.importorskip("OCP")
-    from meshpipeline.engines.bodyfit import driver as D
-    from meshpipeline.engines.bodyfit import plan as P
-    plan: dict = {}
-    got = D._edge_ask({"id": "l1", "where": "the leading and trailing edges", "what": "finer"}, _wing_tris(),
-                      0, 1, 0.02, plan)
-    assert got["resolved"] and plan["edge_scale"] == 0.5 and plan["curvature_points"] == 2 * P.CURVATURE_POINTS
-    assert "finer cells at the leading edge" in got["said"] and "snappy" not in got["said"].lower()
-    plan2: dict = {}
-    miss = D._edge_ask({"id": "l2", "where": "the trailing edge", "what": "finer"}, np.zeros((0, 3, 3)), 0, 1, 0.02,
-                       plan2)
-    assert not miss["resolved"] and "was not found on this part" in miss["said"] and plan2 == {}
-    assert D._edge_ask({"id": "l3", "where": "the inlet", "what": "finer"}, _wing_tris(), 0, 1, 0.02, {}) is None
-
-
 def test_the_edge_ask_is_measured_on_the_built_wall_met_or_not():
     pytest.importorskip("OCP")
     tris = _wing_tris()

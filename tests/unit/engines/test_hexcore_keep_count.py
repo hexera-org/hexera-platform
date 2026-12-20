@@ -87,9 +87,8 @@ def test_tmp36_where_no_layer_fits_is_said_with_where_and_how_much():
     assert "near (" in w and "fewer on the rest" not in w
 
 
-def test_tmp37_the_cut_stands_on_the_local_stack(monkeypatch):
+def test_tmp37_the_cut_stands_on_the_local_stack():
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    monkeypatch.setattr(BM, "ROOM_CAP_ON", False)                  # the width cap (tmp36): its tops follow the cells
     nodes = np.array([[0.0, 0, 0], [1.0, 0, 0], [10.0, 0, 0]])
     tops = np.array([0.1, 0.5, 2.0])
     got = HX.local_stack(np.array([[0.2, 0.3, 0], [9.5, 0.2, 0]]), nodes, tops, k=2)
@@ -101,9 +100,7 @@ def test_tmp37_the_cut_stands_on_the_local_stack(monkeypatch):
     spec = {"wrapped": True, "layers": N, "first_m": FIRST / 1000.0, "layer_growth": GROWTH}
     t = BM.planned_tops(V, T, spec)
     total = float(PL.stack_heights(FIRST, GROWTH, N)[-1])
-    assert t.shape == (len(V),) and t.max() <= total + 1e-9
-    side = (V[:, 0] > 1e-9) & (V[:, 0] < 10.0 - 1e-9)               # the long sides, graded along x
-    assert t[side & (V[:, 0] < 0.2)].max() < 0.5 * t[side & (V[:, 0] > 6.0)].min()   # lower where the cells are small
+    assert t.shape == (len(V),) and np.allclose(t, total)          # a room-capped wall: the planned stack (tmp40)
     st = _kept(V, T)
     built = st.heights(np.arange(len(V)))[:, -1]
     assert (built <= t + 1e-9).all()                                # never under the real stack: the cut stays clear
@@ -159,7 +156,7 @@ def test_tmp39_a_thin_stack_is_said_as_a_problem():
     assert w.startswith("Problem to fix:") and "3 layers were asked" in w and "30% of the wall has at least 2" in w
     good = LC.built_layers({"body": {"area_m2": 1.0, "layers_by_area": {3: 0.7, 1: 0.3}}}, 3)
     assert good["median_built"] == 3 and P.thin_layers_words(good) == ""
-    assert P.RULE_THIN == "LAD-cfd-tmp39" and P.thin_layers_words({}) == ""
+    assert P.thin_layers_words({}) == ""
 
 
 def test_tmp40_the_room_holds_the_stack_not_the_cell_width():
@@ -186,11 +183,10 @@ def test_tmp40_room_capped_walls_have_no_width_plan():
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
     V, T = _graded_box()
     spec = {"wrapped": True, "layers": N, "first_m": FIRST / 1000.0, "layer_growth": GROWTH}
-    assert BM.room_capped(spec) == (BM.KEEP_COUNT_ON and BM.ROOM_CAP_ON)
+    assert BM.room_capped(spec) and BM.layer_mode(spec) == (False, True)
     assert not BM.room_capped({**spec, "wrapped": False})
-    if BM.room_capped(spec):
-        t = BM.planned_tops(V, T, spec)
-        assert np.allclose(t, float(PL.stack_heights(FIRST, GROWTH, N)[-1]))
+    t = BM.planned_tops(V, T, spec)
+    assert np.allclose(t, float(PL.stack_heights(FIRST, GROWTH, N)[-1]))
 
 
 def test_tmp41_a_bad_place_bares_only_the_column_it_is_in(tmp_path, monkeypatch):

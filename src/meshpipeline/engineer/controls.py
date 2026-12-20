@@ -247,6 +247,12 @@ class Checker:
                 if n > CELLS_NEED_OK and (c.get("sources") or {}).get("elements", {}).get("from") != "user":
                     add(f"{int(n):,} elements is above about {CELLS_NEED_OK:,}: that needs the user's OK - ask them")
                 w.append("counts are approximate: the mesher scales every size together to get near it")
+        elif op == "time_allowance":
+            m = _num(c.get("minutes"))
+            if m is None or m <= 0:
+                add("minutes: the wrapped attempt's minutes, above 0")
+            else:
+                add(self.source(c, "minutes"))
         elif op == "optimise":
             if str(c.get("method") or "") not in OPTIMISE_METHODS:
                 add("method: one of " + ", ".join(OPTIMISE_METHODS))

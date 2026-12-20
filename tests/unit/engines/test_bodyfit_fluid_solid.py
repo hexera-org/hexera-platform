@@ -254,7 +254,7 @@ def test_a_closed_valve_gives_two_fluids_and_steps_aside(tmp_path):
     rec = FS.build(_job(cad, ports), tmp_path)
     assert not rec["ok"]
     assert rec["code"] == "two_fluids"
-    assert "inlet" in rec["words"] and "outlet" in rec["words"] and "standard mesher" in rec["words"]
+    assert "inlet" in rec["words"] and "outlet" in rec["words"] and "standard mesher" not in rec["words"]
     # INS-53: the stage is told which inlet does not reach which outlet
     pb = rec["problem"]
     assert pb["kind"] == "not_connected" and pb["inlet"] == "inlet" and pb["not_reached"] == ["outlet"]
