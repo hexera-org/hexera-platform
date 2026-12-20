@@ -20,6 +20,7 @@ import logging
 import math
 import re
 import tempfile
+import threading
 import uuid
 import zipfile
 from collections.abc import Iterable, Mapping
@@ -976,6 +977,7 @@ def use_count_probe(probe: Any) -> Any:
     the one it replaces."""
     global _count_probe
     old, _count_probe = _count_probe, probe
+    _COUNT_TESTS.clear()          # (a new probe answers anew)
     return old
 
 
@@ -1007,9 +1009,33 @@ def count_test(session_id: str, commands: list[dict], ratio: float, cells: float
                engine: str | None, at: tuple[float, float] | None = None) -> tuple[dict | None, str]:
     """The probe on these commands (every size scaled together, the mesher's automatic sizes with them): (its fit with
     the two test meshes kept under "points", "") or (None, the plain reason). Never raises."""
-    from meshpipeline.application import family_probe as FP
     if _count_probe is None:
         return None, "no mesher here to run the test meshes"
+    # THE SAME TEST IS NEVER PAID TWICE (chat flow, 20 Dec: the ~3 min family turn of session a4bc4847 called
+    # propose_family again after a refusal, and each call read the part and built its test meshes anew): the answer
+    # for the same part, commands and aim is kept for this process
+    memo = json.dumps([str(session_id), commands, float(ratio), float(cells), base_as, engine, at], sort_keys=True,
+                      default=str)
+    with _COUNT_TESTS_LOCK:
+        if memo in _COUNT_TESTS:
+            return _COUNT_TESTS[memo]
+    got = _count_test(session_id, commands, ratio, cells, base_as=base_as, engine=engine, at=at)
+    with _COUNT_TESTS_LOCK:
+        _COUNT_TESTS[memo] = got
+        while len(_COUNT_TESTS) > _COUNT_TESTS_KEPT:
+            _COUNT_TESTS.pop(next(iter(_COUNT_TESTS)))
+    return got
+
+
+#: the count tests already run in this process, oldest first (count_test), and how many are kept
+_COUNT_TESTS: dict[str, tuple[dict | None, str]] = {}
+_COUNT_TESTS_LOCK = threading.Lock()
+_COUNT_TESTS_KEPT = 64
+
+
+def _count_test(session_id: str, commands: list[dict], ratio: float, cells: float, *, base_as: str,
+                engine: str | None, at: tuple[float, float] | None) -> tuple[dict | None, str]:
+    from meshpipeline.application import family_probe as FP
 
     def scaled(k: float) -> list[dict]:
         how = f"mesh family count test: the {base_as} mesh's size x {k:.4f}"
