@@ -11,13 +11,13 @@ from typing import Any
 
 import numpy as np
 
+from meshpipeline.contracts.quality_limits import NON_ORTHO_LIMIT
 from meshpipeline.engineer import pictures as PIC
 
 #: a cell counts as a layer cell when it is a prism (5 faces, 2 of them triangles): the hex core's layers are its own
 #: prisms (wing: 51,220 wall faces x 8 layers = 409,760 prisms, every prism of the mesh)
 LAYER_FACES, LAYER_TRIANGLES = 5, 2
-#: the limit a cell is outlined past when the user set none (OpenFOAM's checkMesh severe-face line)
-NON_ORTHO_LIMIT = 70.0
+# (the limit a cell is outlined past when the user set none: the product's own, contracts/quality_limits)
 LAYER_TOP = np.array([20, 30, 120], np.uint8)
 CAD_LINE = np.array([224, 20, 30], np.uint8)
 #: the edge of a redone area (local rework), and the case file saying which rework made each cell

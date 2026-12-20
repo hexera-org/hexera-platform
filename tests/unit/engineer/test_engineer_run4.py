@@ -361,16 +361,6 @@ def test_a_talk_during_a_run_says_plainly_which_of_the_two_happens(tmp_path):
         assert "if its first build has not started yet" not in text
 
 
-def test_a_run_status_line_has_no_check_labels_and_rounds_as_the_panel_does():
-    from meshpipeline.engines.size_claims import plain_status
-    lines = [{"id": "A3", "says": "plate kept"}, {"id": "N1", "says": "growth"}]
-    assert plain_status("“plate kept” A3: the largest element is 2.019 mm against a limit of 2.0 mm", lines) == \
-        "“plate kept” the largest element is 2.02 mm against a limit of 2.0 mm"
-    assert plain_status("A3: the largest element is 2.019 mm against a limit of 2.0 mm", lines) == \
-        "the largest element is 2.02 mm against a limit of 2.0 mm"
-    assert plain_status("the check line N1 misses: growth 1.934 (N1)", lines) == "a check misses: growth 1.93"
-
-
 # ------------------------------------------------------------------- 6. the checked reply is shown the moment it passes
 def test_the_checked_reply_is_handed_on_the_moment_reply_accepts_it(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
@@ -464,5 +454,3 @@ def test_a_reply_naming_faces_by_id_goes_back_then_says_them_as_faces(tmp_path):
     assert out.messages == ["The two tip-side blade edges get finer."]
     told = json.dumps(eng.requests[1][0])
     assert "never sees face, edge or part ids (F23, F24)" in told
-    from meshpipeline.engines.size_claims import without_place_ids
-    assert without_place_ids(said) == "The edges on face 23 and face 24 get finer."

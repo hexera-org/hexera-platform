@@ -372,7 +372,8 @@ async def compare_builds(session, args: Mapping):
 R.prompt(
     "CHECKS AND COMPARISONS. The part has one check list (set_checks); every build is marked against it: passed, "
     "failed, or not measured when the build did not measure that fact (never passed). Hexera's own limits are facts "
-    "you may adopt, not rules: a flow mesh up to 20 M cells needs no question. compare_builds(numbers, measure) gives "
+    "you may adopt, not rules: a flow mesh up to the cells built without asking (the number is in your system "
+    "prompt) needs no question. compare_builds(numbers, measure) gives "
     "the settings and numbers that differ and same-camera pictures; its card goes into the chat, and you say what "
     "matters. Say 'y+ estimate' for y_plus_est: it comes from the flow speed, not a solve.",
     roles=("lead",))

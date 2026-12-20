@@ -8,6 +8,9 @@ from typing import Any
 
 from meshpipeline.engineer.controls import EXPORTS_BUILT
 
+#: the longest run-box line decide's `status` may be (engineer/session holds Opus to it)
+STATUS_MAX = 110
+
 _PLACE = {"description": "a part 'P3', a face 'F12', an edge 'E7', 'all', or a region in mm: "
                          "{'box': [xmin,ymin,zmin,xmax,ymax,zmax]} | {'sphere': [x,y,z,r]} | {'point': [x,y,z], "
                          "'radius_mm': r} | {'cylinder': [x1,y1,z1,x2,y2,z2,r]} | {'cone': [x1,y1,z1,x2,y2,z2,r1,r2]} "
@@ -166,7 +169,8 @@ ACT = [
            "max_aspect_ratio": {"type": "number"}, "min_quality": {"type": "number"},
            "max_growth": {"type": "number"}, "sources": _sources("max_non_ortho")}, ["sources"]),
     _tool("set_count_target", "Aim for about this many elements: every size is scaled together to get near it "
-          "(never exact). Above about 20 M needs the user's own words.",
+          "(never exact). Above the cells built without asking (the system prompt gives the number) needs the user's "
+          "own words.",
           {"elements": {"type": "integer"}, "sources": _sources("elements")}, ["elements", "sources"]),
     _tool("set_time_allowance", "CFD hex core: the minutes the wrapped attempt may take (a file that is not one clean "
           "closed solid, or a triangle file, is wrapped first; look_engines gives the usual minutes). Set it only when "
@@ -323,7 +327,10 @@ FLOW = [
                                                       "so far, as the build results' best_so_far says"},
            "how_far_off": {"type": "string"}, "likely_gain": {"type": "string"},
            "build_time": {"type": "string"}, "user_waited": {"type": "string"},
-           "same_fix_failed_before": {"type": "string"}, "why": {"type": "string"}},
+           "same_fix_failed_before": {"type": "string"}, "why": {"type": "string"},
+           "status": {"type": "string", "description": "rebuild only: the run box's one short line while it builds "
+                                                       "again, shown as you write it - why, in plain words (at most "
+                                                       f"{STATUS_MAX} characters, no ids), e.g. 'the holes are too coarse'"}},
           ["action", "how_far_off", "likely_gain", "build_time", "user_waited", "same_fix_failed_before", "why"]),
     _tool("report", "Deliver: the ONE short chat message the user reads with the mesh: what was met with "
           "numbers (before -> after on a change), what was not and the closest thing done instead.",

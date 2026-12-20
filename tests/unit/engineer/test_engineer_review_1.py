@@ -183,7 +183,9 @@ def test_an_under_floor_mesh_goes_out_when_opus_decides_with_a_note_to_weigh_and
     assert {d["action"] for d in t["decisions"]} == {"deliver"} and t["rebuilds"] == 0
     assert not t.get("stopped_by")
     report = out.messages[-1]
-    assert report.startswith("Done: 5 mm everywhere.") and "0.0003" in report and "F3" in report
+    # (the code's own line says the spot in words, never its id: end_to_end R1)
+    assert report.startswith("Done: 5 mm everywhere.") and "0.0003" in report and "on a flat face" in report
+    assert "F3" not in report
 
 
 # ------------------------------------------------------------------------------------------ 5. one voice

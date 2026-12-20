@@ -96,7 +96,7 @@ def test_with_no_size_of_opus_the_safety_mesh_takes_the_size_measured_on_a_mesh_
     s.s["builds"]["b7"] = {"ok": True, "engine": "gmsh", "numbers": {"size_mm": {"median": 3.5}}}
     s.t = {"builds": []}
     size, how = s._safety_size("gmsh")
-    assert size == 3.5 and "measured on mesh b7" in how
+    assert size == 3.5 and "measured on an earlier mesh of this part" in how and "b7" not in how
     s.s["builds"].clear()
     size, how = s._safety_size("gmsh")
     assert size is None and "mesher's own sizes" in how
@@ -117,7 +117,8 @@ def test_an_unreviewed_safety_mesh_is_labelled_unreviewed_everywhere(tmp_path):
     # THE WORDS: plainly not reviewed, the mesher, the size and why - in the plain line, since Opus could not be asked
     said = " ".join(out.messages)
     assert "plain mesh of the whole part and it was not reviewed" in said
-    assert "gmsh meshed it at 6 mm" in said and "Opus could not be reached to review it" in said
+    assert "it was meshed as a tetrahedral or shell mesh at 6 mm" in said \
+        and "Opus could not be reached to review it" in said
     assert t["ending_by"] == "code" and t["unreviewed"]["build"] == "b2"
     # THE LEDGER
     ws = tmp_path / "ws"
@@ -202,7 +203,7 @@ def test_a_talk_turn_before_the_plan_step_that_opus_could_not_answer_is_told_in_
 def test_a_talk_turn_opus_cannot_answer_at_all_gets_a_plain_line(tmp_path):
     s, _route = _fea(tmp_path, Recorded([]))
     out = asyncio.run(s.talk("what size would you use here?"))
-    assert out.messages == ["I couldn't answer just now. Please send that again."]
+    assert out.messages == ["The engineer could not answer just now. Please send that again."]
     assert s.s["turns"][-1]["stopped_by"] == "the engineer could not be reached"
 
 

@@ -13,11 +13,14 @@ from meshpipeline.engineer.scene import NAMED_VIEWS, named_camera, view_basis
 
 #: candidates listed per kind (worst first)
 PER_KIND = 3
+# THE LISTING BARS ARE OPUS'S OWN WHEN ITS CHECKLIST SETS ONE (clean-out wave 3, end_to_end R20): a growth line's
+# at_most, a through_wall line's at_least, a layer_coverage line's at_least; the defaults below only when it set none,
+# and every spot's `why` says the bar it was listed at and where that bar came from.
 #: a growth jump listed when no growth line sets the bar: one element this many times its neighbour's size
 JUMP = 2.0
-#: elements across a thin wall below which the wall is short of elements (FEA)
+#: elements across a thin wall below which the wall is short of elements (FEA), when no through_wall line sets it
 ACROSS = 2.0
-#: a face whose layer cover (any layer) is under this share is listed (CFD)
+#: a face whose layer cover (any layer) is under this share is listed (CFD), when no layer_coverage line sets it
 LAYER_COVER_PCT = 90.0
 #: the most views drawn in one look
 MAX_VIEWS = 12
@@ -99,6 +102,21 @@ def _near_size(mesh, at, r: float) -> float:
         return 0.0
 
 
+def _bar(lines: list[dict[str, Any]], what: str, side: str, default: float) -> tuple[float, str]:
+    """(the bar a kind of spot is listed at, where it came from): the tightest of Opus's own checklist lines on
+    `what` with a `side` bar, else the default."""
+    got = []
+    for ln in lines:
+        if (ln.get("measure") or {}).get("what") == what and ln.get(side) is not None:
+            try:
+                got.append(float(ln[side]))
+            except (TypeError, ValueError):
+                continue
+    if not got:
+        return default, "the default, no checklist line sets it"
+    return (min(got) if side == "at_most" else max(got)), "your checklist's bar"
+
+
 def _face_view(scene, mesh, kind: str, ref: str, why: str) -> dict[str, Any] | None:
     got = place(scene, mesh, ref)
     if got is None:
@@ -164,33 +182,35 @@ def spots(scene, mesh, lines: list[dict[str, Any]], measured: dict[str, Any], *,
             add(_face_view(scene, mesh, "size missed the ask", ref,
                            f"{ref} of {ln.get('id')} \"{ln.get('says')}\": measured {_g(measured.get(ln['id']))} mm"))
     gaps = []
+    cover_bar, cover_from = _bar(lines, "layer_coverage", "at_least", LAYER_COVER_PCT)
     for g in f.get("layer_groups") or []:
         pct = g.get("any_pct")
-        if pct is not None and float(pct) < LAYER_COVER_PCT:
+        if pct is not None and float(pct) < cover_bar:
             gaps += [(float(pct), str(face), f"layer group {g.get('id')}: {_g(pct)}% of it has a layer")
                      for face in (g.get("faces") or [])[:1] if str(face).startswith("F")]
     for face, pct in (f.get("layer_cover") or {}).items():
-        if pct is not None and float(pct) < LAYER_COVER_PCT and str(face).startswith("F"):
+        if pct is not None and float(pct) < cover_bar and str(face).startswith("F"):
             gaps.append((float(pct), str(face), f"{face}: {_g(pct)}% of it has a layer"))
     for _pct, face, why in sorted(gaps)[:PER_KIND]:
-        add(_face_view(scene, mesh, "layer gap", face, why))
+        add(_face_view(scene, mesh, "layer gap", face, f"{why} (listed under {_g(cover_bar)}%: {cover_from})"))
     add(_layer_top_spot(scene, f))
     if fea:
         thin = []
+        across_bar, across_from = _bar(lines, "through_wall", "at_least", ACROSS)
         for row in scene.facts.get("faces") or []:
             wall = row.get("thinnest_mm") or row.get("thickness_mm")
             size = ((f.get("faces") or {}).get(row["id"]) or {}).get("median")
-            if wall and size and float(wall) / float(size) < ACROSS:
+            if wall and size and float(wall) / float(size) < across_bar:
                 thin.append((float(wall) / float(size), row["id"], float(wall), float(size)))
         for across, face, wall, size in sorted(thin)[:PER_KIND]:
             add(_face_view(scene, mesh, "thin wall", face,
-                           f"{face}: a {_g(wall)} mm wall with {_g(size)} mm elements, about {across:.1f} across"))
-    bar = next((float(ln["at_most"]) for ln in lines if (ln.get("measure") or {}).get("what") == "growth"
-                and ln.get("at_most") is not None), JUMP)
+                           f"{face}: a {_g(wall)} mm wall with {_g(size)} mm elements, about {across:.1f} across "
+                           f"(listed under {_g(across_bar)} across: {across_from})"))
+    bar, bar_from = _bar(lines, "growth", "at_most", JUMP)
     for j in [j for j in (f.get("growth") or {}).get("worst_at") or [] if float(j.get("ratio") or 0) >= bar][:PER_KIND]:
         small, big = (list(j.get("sizes_mm") or [0, 0]) + [0, 0])[:2]
         add({"kind": "growth jump", "why": f"one element {_g(j['ratio'])} times its neighbour's size "
-             f"({_g(small)} mm beside {_g(big)} mm)", "at_mm": j["at_mm"],
+             f"({_g(small)} mm beside {_g(big)} mm; listed at {_g(bar)} or more: {bar_from})", "at_mm": j["at_mm"],
              "radius_mm": round(max(8.0 * float(small or 0), 1e-3), 4), "label": [], "mark": True,
              "elements": [{"at_mm": p, "size_mm": s, **({"corners_mm": c} if c else {})}
                           for p, s, c in zip(j.get("pair_mm") or [], (small, big),

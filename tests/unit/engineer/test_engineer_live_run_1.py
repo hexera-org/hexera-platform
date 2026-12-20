@@ -420,6 +420,11 @@ def test_the_run_box_hears_each_step_and_why_a_mesh_is_built_again(tmp_path):
            "rebuilds": 0, "best": None}
     asyncio.run(s._call("look_parts", {}, S.TurnOutcome()))
     assert heard == [S.DOING["look_parts"]]
-    s.t.update(builds=["b1"], rebuild_why=S._short_why("The grading is 1.82 at the tip of b1, against 1.7. Then more."))
-    n = s.s.get("next_build", 1)
-    assert s.doing_words("build") == f"Building mesh {n} again: the grading is 1.82 at the tip of mesh 1, against 1.7"
+    # (the run box's line is Opus's own decide `status`, shown as written - clean-out wave 3, end_to_end R9)
+    s.t.update(builds=["b1"], decisions=[], stuck={})
+    s.s["builds"]["b1"] = {"ok": False}
+    got, _, _ = asyncio.run(s._call("decide", {"action": "rebuild", "status": "the grading is 1.82 at the tip, "
+                                               "against 1.7"}, S.TurnOutcome()))
+    assert got == {"ok": True, "next": "change the commands, then build"}, got
+    n = len(s._user_meshes()) + 1
+    assert s.doing_words("build") == f"Building mesh {n} again: the grading is 1.82 at the tip, against 1.7"

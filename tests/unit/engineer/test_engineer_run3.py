@@ -56,12 +56,6 @@ def test_a_face_group_whose_faces_face_opposite_ways_is_refused(tmp_path):
 
 
 # ---------------------------------------------------------------------------------------- the run box's words
-def test_a_rebuild_reason_ends_where_a_clause_does():
-    said = B.short_reason("Every line passes, but “whole-part median about 3.13 mm” only just does: the median is "
-                          "2.352 mm against a bar of 2.35-3.91 and a target of 3.13")
-    assert said == "every line passes, but “whole-part median about 3.13 mm” only just does", said
-
-
 def test_the_mesh_being_built_is_numbered_as_the_user_will_know_it(tmp_path):
     s = _session(tmp_path)
     s.s["turns"] = [{"delivered": "b2"}, {}, {"delivered": "b3"}, {"delivered": "b5"}]
@@ -90,7 +84,8 @@ def test_a_mesh_number_past_what_the_user_was_given_is_sent_back(tmp_path):
     assert "no mesh 8" in refused["refused"]
     assert s._claims("It looks like mesh 4.", "b8") == (None, "It looks like mesh 4.")
     s.t["number_refusals"] = S.NUMBER_REFUSALS
-    assert s._claims("It looks like b8.", "b8")[1] == "It looks like mesh 4."   # a build id said as the user's
+    # out of refusals none of it goes out, never rewritten (end_to_end R9): the caller asks Opus again from the facts
+    assert s._claims("It looks like b8.", "b8") == (None, "")
 
 
 def test_a_big_median_move_is_handed_to_the_report(tmp_path):

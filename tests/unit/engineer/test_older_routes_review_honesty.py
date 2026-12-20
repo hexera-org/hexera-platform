@@ -81,7 +81,7 @@ def test_steps_used_up_before_a_decide_is_not_reviewed_and_says_the_mesher_and_w
     assert "NOT REVIEWED" in note and "the best mesh so far" in note
     said = " ".join(out.messages)
     assert "This mesh was not reviewed: the run used up its steps before Opus finished reviewing it" in said
-    assert "built by gmsh" in said and "picked by the code" in said
+    assert "built as a tetrahedral or shell mesh" in said and "picked by the code" in said
     assert t["unreviewed"]["build"] == "b1"
     res, led = _files_say(tmp_path, s, out)
     assert res["reviewed"] is False and res["check"]["outcome"] == "note" and led["reviewed"] is False
@@ -96,7 +96,9 @@ def test_opus_unreachable_after_a_build_delivers_it_not_reviewed(tmp_path):
     t = s.s["turns"][-1]
     assert out.delivered == "b1" and t["ending_by"] == "code" and not s.reviewed("b1")
     said = " ".join(out.messages)
-    assert "This mesh was not reviewed: Opus could not be reached to review it. It is mesh b1, built by gmsh" in said
+    # (the mesh by the user's own number, the mesher by the product's name for it: no build id, no tool name)
+    assert "This mesh was not reviewed: Opus could not be reached to review it. It is mesh 1, built as a tetrahedral " \
+        "or shell mesh" in said and "b1" not in said
 
 
 @gmsh_needed
@@ -233,7 +235,8 @@ def test_steps_used_up_with_nothing_built_delivers_the_safety_mesh_labelled_not_
                 and "used its steps" in str(m.get("content")))
     assert "plain safety mesh b2" in note and "NOT REVIEWED" in note
     said = " ".join(out.messages)
-    assert "plain mesh of the whole part and it was not reviewed" in said and "gmsh meshed it" in said
+    assert "plain mesh of the whole part and it was not reviewed" in said \
+        and "it was meshed as a tetrahedral or shell mesh" in said
     assert "the run used up its steps before Opus finished reviewing it" in said
     assert t["unreviewed"]["build"] == "b2"
 
