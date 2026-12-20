@@ -205,49 +205,10 @@ def not_solid_message(facts: dict | None) -> str:
 #: never healed here - the CAD repair stage owns healing.
 SELF_OVERLAP = "{who} overlaps itself – it needs CAD repair before it can be meshed."
 WAY_OUT_REPAIR = "Fix it in your CAD and upload it again."
-WAY_OUT_REPAIR_PART = "Fix it in your CAD and upload it again, or remove that part and upload the rest."
 
 
 def _part_label(pid: str, name: str) -> str:
     return f"Part {name} ({pid})" if name else pid
-
-
-#: A SURFACE THAT FOLDS BACK ON ITSELF (cad/fold_back.py; car_vs_pole, 24 Oct): two faces lying on each
-#: other along an edge - a knife edge of almost no angle or a crack of almost no width - which no mesher
-#: can fill. A CAD defect like a self-overlap: found, named and stopped at the stage, never healed here.
-FOLD_BACK = ("{who} has a paper-thin fold: {faces} lie on top of each other along an edge {length} long. "
-             "It needs CAD repair before it can be meshed.")
-
-
-def _length_words(mm: float) -> str:
-    return f"{mm / 1000.0:.2g} m" if mm >= 1000.0 else f"{mm:.3g} mm"
-
-
-def fold_back_message(facts: dict | None) -> tuple[str, str]:
-    """(the plain message, the way on) for a part whose surface folds back on itself - ("", "") when
-    none does. The longest fold is named, with its part (an assembly's) and its two faces."""
-    from meshpipeline.cad.fea_assembly import FACT_KEY as ASM_KEY
-    from meshpipeline.cad.fea_measure import FACT_KEY
-
-    measured = (facts or {}).get(FACT_KEY)
-    folds = [f for f in (measured or {}).get("fold_back") or [] if isinstance(f, dict)] \
-        if isinstance(measured, dict) else []
-    if not folds:
-        return "", ""
-    worst = max(folds, key=lambda f: float(f.get("length_mm") or 0.0))
-    faces = " and ".join(str(x) for x in worst.get("faces") or []) or "two faces"
-    length = _length_words(float(worst.get("length_mm") or 0.0))
-    n = body_count(facts)
-    if n is None or n <= 1:
-        return FOLD_BACK.format(who="This part", faces=faces, length=length), WAY_OUT_REPAIR
-    rec = measured.get(ASM_KEY) if isinstance(measured, dict) else None
-    names = {str(p.get("id")): str(p.get("name") or "") for p in (rec or {}).get("parts") or []
-             if isinstance(p, dict)}
-    pid = f"Part_{int(worst.get('body') or 0)}"
-    who = _part_label(pid, names.get(pid, "")) if worst.get("body") else "A part"
-    parts = sorted({int(f.get("body") or 0) for f in folds})
-    more = f" Folds are found in {len(parts)} parts." if len(parts) > 1 else ""
-    return FOLD_BACK.format(who=who, faces=faces, length=length) + more, WAY_OUT_REPAIR_PART
 
 
 #: MESH-1: what the stage says beside a possible defect (Areen, 24 Oct: mesh first).
@@ -633,25 +594,6 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
     return out
 
 
-def plan_answer(value, facts: dict | None) -> str:
-    """The size choice the stage sent, checked against what the check offered: "full" or "quicker" when there
-    was a choice (the recommended one when the stage sent neither), "" when there was none to make."""
-    view = plan_view(facts)
-    if not view or not view.get("choice"):
-        return ""
-    v = str(value or "").strip().lower()
-    return v if v in (PLAN_FULL, PLAN_QUICKER) else str(view.get("recommended") or PLAN_FULL)
-
-
-def plan_words(answer: str, facts: dict | None) -> str:
-    """The size choice in the declaration's words."""
-    view = plan_view(facts) or {}
-    opt = next((o for o in view.get("options") or [] if o["key"] == answer), None)
-    if not opt:
-        return ""
-    return f"Mesh: {opt['label'].lower()} ({opt['words']})."
-
-
 def plans_object_key(session_id: str) -> str:
     """Where the check keeps the plans its sizing made (engines/fea_plan_options.PLANS_FILE); "" without a session."""
     if not session_id:
@@ -874,39 +816,6 @@ def pair_rows(rec: dict | None) -> list[dict]:
     return out
 
 
-def pairs_answer(raw, asm: dict | None, *, connection: str, gap_joins: bool) -> dict[str, dict]:
-    """What the stage sent for single pairs, checked against the assembly's pairs, and only where it
-    differs from the rule under the confirmed answers: a pair left as the rule had it follows the rule
-    when the run stages it."""
-    rows = list((asm or {}).get("pairs") or [])
-    if not rows or not raw:
-        return {}
-    rule = [{"key": r["key"], "kind": r["kind"], "parts": r["parts"],
-             "type": r["defaults"].get(f"{connection}|{'on' if gap_joins else 'off'}", r["type"]),
-             **({"keep": r["keep"]} if r.get("keep") else {})} for r in rows]
-    return FP.changes_only(FP.clean_overrides(raw), rule)
-
-
-def pairs_summary(changes: dict[str, dict], asm: dict | None) -> str:
-    """The pairs the user set on the stage, in one plain sentence for the declaration ("" for none)."""
-    if not changes:
-        return ""
-    label = {p["id"]: (f"{p['id']} ({p['name']})" if p.get("name") else p["id"]) for p in (asm or {}).get("parts") or []}
-    said = []
-    for key, c in list(changes.items())[:8]:
-        a, b = key.split("|")
-        bits = []
-        if c.get("type"):
-            bits.append(FP.TYPE_LABELS[c["type"]])
-        if c.get("keep"):
-            bits.append(f"{label.get(c['keep'], c['keep'])} keeps the overlap")
-        if c.get("reach_mm"):
-            bits.append(f"reach {c['reach_mm']:g} mm")
-        said.append(f"{label.get(a, a)} and {label.get(b, b)}: {', '.join(bits)}")
-    more = f" and {len(changes) - 8} more" if len(changes) > 8 else ""
-    return "Set for single pairs: " + "; ".join(said) + more + "."
-
-
 def confirmed_pairs(session_id: str) -> dict[str, dict]:
     """The single-pair choices confirmed on the stage (the stored confirmation's fea_pairs), checked;
     {} when nothing says - every pair then follows the rule."""
@@ -1125,9 +1034,9 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
     return out
 
 
-__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "FOLD_BACK", "fold_back_message", "SELF_OVERLAP", "WAY_OUT_REPAIR", "WAY_OUT_REPAIR_PART", "CONNECTION_OPTIONS", "CONNECTION_QUESTION", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
+__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "SELF_OVERLAP", "WAY_OUT_REPAIR", "CONNECTION_OPTIONS", "CONNECTION_QUESTION", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
            "QUESTION", "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
-           "PAIR_NOTE", "confirmed_pairs", "pair_rows", "pairs_answer", "pairs_summary", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
+           "PAIR_NOTE", "confirmed_pairs", "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "gap_joins_answer", "confirmed_gap_joins", "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "assembly_view",
            "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "confirmed_connection", "connection_answer", "fea_view",
            "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "stage_route"]

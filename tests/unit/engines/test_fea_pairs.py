@@ -252,18 +252,6 @@ def test_the_stage_lists_every_pair_with_what_was_measured_and_its_defaults():
     assert gap["defaults"]["bonded|off"] == "off" and gap["gap_mm"] == pytest.approx(0.2, abs=1e-3)
 
 
-def test_the_stage_keeps_only_the_pairs_the_user_changed_and_says_them():
-    from meshpipeline.application import fea_check
-
-    asm = fea_check.assembly_view(_facts(fx.welded_and_bolted()))
-    sent = {"Part_1|Part_2": {"type": "bonded"}, "Part_1|Part_3": {"type": "contact"}}
-    got = fea_check.pairs_answer(sent, asm, connection="bonded", gap_joins=True)
-    assert got == {"Part_1|Part_3": {"type": "contact"}}
-    # under Contact for the whole assembly the same choice is the rule, so nothing is kept
-    assert fea_check.pairs_answer(sent, asm, connection="contact", gap_joins=True) == {"Part_1|Part_2": {"type": "bonded"}}
-    assert fea_check.pairs_summary(got, asm) == "Set for single pairs: Part_1 and Part_3: Contact."
-
-
 def test_the_run_reads_the_pairs_off_the_stored_confirmation(monkeypatch):
     from meshpipeline.application import fea_check
 

@@ -33,12 +33,12 @@ import logging
 import shutil
 import uuid as _uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import PurePath
 from typing import TypedDict
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-import meshpipeline.agents.intake.settings as icfg
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.api.v1 import upload as _multipart
 from meshpipeline.contracts.intake_formats import (
@@ -371,7 +371,7 @@ async def finalize_direct_upload(
     await asyncio.to_thread(_multipart._enqueue_geometry_check, str(session_id), owner_id,
                             source_payload=source_payload, interpretation_payload=interpretation_payload)
 
-    greeting = _multipart.UPLOAD_ACKNOWLEDGEMENT if icfg.INTAKE_GREETING_ON_UPLOAD else ""
+    greeting = _multipart.upload_greeting(session_id, suffix=suffix, filename=filename)
     if greeting:
         try:
             from meshpipeline.persistence.repositories.session_repository import (
@@ -462,7 +462,7 @@ async def _replay(source_id, filename: str, owner_id: str,
                                                     "finish it again in a moment.") from exc
     if session is None:
         raise HTTPException(status_code=409, detail="This upload was already finished.")
-    greeting = _multipart.UPLOAD_ACKNOWLEDGEMENT if icfg.INTAKE_GREETING_ON_UPLOAD else ""
+    greeting = _multipart.upload_greeting(session.id, suffix=PurePath(filename).suffix.lower(), filename=filename)
     return _multipart.StepFileOut(session_id=str(session.id), step_filename=filename,
                                   intake_greeting=greeting, trace=[])
 

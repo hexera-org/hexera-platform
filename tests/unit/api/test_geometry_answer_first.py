@@ -7,17 +7,19 @@ from __future__ import annotations
 from pathlib import Path
 
 from meshpipeline.api.v1.geometry import (
-    CONTINUE_TEXT,
-    DRAWING_MARK,
-    HOLD_REPLY,
     ConfirmedOpening,
     ConfirmIn,
     confirmation_message,
     patches_from,
+)
+from meshpipeline.application import geometry_hold as gf_hold
+from meshpipeline.application.geometry_hold import (
+    CONTINUE_TEXT,
+    DRAWING_MARK,
+    HOLD_REPLY,
     purpose_from,
     should_hold,
 )
-from meshpipeline.application import geometry_hold as gf_hold
 from meshpipeline.contracts import geometry_fields as gf
 
 

@@ -85,7 +85,6 @@ async def test_a_refused_or_held_confirm_is_none_and_never_raises(monkeypatch):
 
 async def test_the_page_s_confirm_after_the_server_s_is_answered_as_done(monkeypatch):
     from meshpipeline.api.v1 import geometry as G
-    monkeypatch.setattr(G.gcfg, "GEOMETRY_CHECK_ENABLED", True)
     monkeypatch.setattr(G, "_owned_session", AsyncMock(return_value=SimpleNamespace(job_id=None,
                                                                                     geometry_source_id="src-1")))
     monkeypatch.setattr(G, "_read_json", lambda key: {"by": G.BY_SERVER, "source_id": "src-1",
@@ -102,7 +101,6 @@ async def test_the_page_s_confirm_after_the_server_s_is_answered_as_done(monkeyp
 async def test_only_the_server_s_confirm_of_this_upload_is_taken_as_done(monkeypatch, earlier):
     from meshpipeline.api.v1 import geometry as G
     from meshpipeline.application import geometry_confirmation as GCF
-    monkeypatch.setattr(G.gcfg, "GEOMETRY_CHECK_ENABLED", True)
     monkeypatch.setattr(G, "_owned_session", AsyncMock(return_value=SimpleNamespace(job_id=None,
                                                                                     geometry_source_id="src-2")))
     monkeypatch.setattr(G, "_read_json", lambda key: earlier)

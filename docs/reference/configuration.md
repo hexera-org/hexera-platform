@@ -666,7 +666,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (395 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (393 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -747,7 +747,6 @@ Every supported setting (395 entries). `template` settings are the ones `.env.ex
 | `LANGFUSE_HOST` | template | app |  |
 | `LANGFUSE_PUBLIC_KEY` | template | app |  |
 | `LANGFUSE_SECRET_KEY` | template | app | yes |
-| `GEOMETRY_CHECK_ENABLED` | template | app |  |
 | `GEOMETRY_CHECK_VISION_TIMEOUT_S` | internal | app |  |
 | `PART_UNDERSTANDING_ENABLED` | internal | app |  |
 | `PART_UNDERSTANDING_TIMEOUT_S` | internal | app |  |
@@ -966,7 +965,6 @@ Every supported setting (395 entries). `template` settings are the ones `.env.ex
 | `BUILDER_AUTO_SUBMIT_AFTER` | internal | app |  |
 | `BUILDER_NULL_CHOICES_SLEEP` | internal | app |  |
 | `BUILDER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
-| `INTAKE_GREETING_ON_UPLOAD` | internal | app |  |
 | `MAX_TOOL_OUTPUT_CHARS` | internal | app |  |
 | `MODEL_DEFAULT_CONCURRENCY_BUDGET` | internal | app |  |
 | `PLANNER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |

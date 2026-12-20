@@ -45,7 +45,10 @@ async def _upload(tmp_path, *, greeting_enabled: bool, spy=None):
             patch("meshpipeline.application.job_service.JobService", return_value=svc),
             patch("meshpipeline.contracts.object_storage.get_object_store", return_value=store),
             patch.object(upload_mod, "_JOBS_DIR", tmp_path),
-            patch.object(upload_mod.icfg, "INTAKE_GREETING_ON_UPLOAD", greeting_enabled),
+            # (greeting_enabled: the upload is one no Opus path owns - an ECXML thermal model - so the fixed sentence
+            # is said; else a STEP part, Opus's from the upload on, and nothing fixed is said: upload_greeting)
+            *((patch.object(upload_mod, "upload_greeting", lambda sid, **k: UPLOAD_ACKNOWLEDGEMENT),)
+              if greeting_enabled else ()),
         ):
             stack.enter_context(p)
         if spy is not None:
@@ -56,21 +59,21 @@ async def _upload(tmp_path, *, greeting_enabled: bool, spy=None):
                 files={"file": ("wing.step", _VALID_STEP, "application/octet-stream")})
 
 
-# the flag's two behaviours
+# who is greeted (clean-out, 20 Dec: Opus speaks after the read; the fixed sentence only where no Opus path owns)
 
 @pytest.mark.asyncio
-async def test_enabled_returns_the_one_canonical_acknowledgement(tmp_path):
+async def test_an_upload_no_opus_path_owns_gets_the_one_canonical_acknowledgement(tmp_path):
     resp = await _upload(tmp_path, greeting_enabled=True)
     assert resp.status_code == 200, resp.text
     assert resp.json()["intake_greeting"] == UPLOAD_ACKNOWLEDGEMENT
 
 
 @pytest.mark.asyncio
-async def test_disabled_returns_no_greeting_and_still_accepts_the_upload(tmp_path):
+async def test_an_opus_part_gets_no_fixed_greeting_and_the_upload_still_stands(tmp_path):
     resp = await _upload(tmp_path, greeting_enabled=False)
     assert resp.status_code == 200, resp.text
     body = resp.json()
-    assert body["intake_greeting"] == ""       # the flag is off; nothing is invented in its place
+    assert body["intake_greeting"] == ""       # Opus's part: nothing fixed is said, nothing invented in its place
     assert body["session_id"] == str(_SESSION_ID)   # the upload itself is unaffected
 
 
@@ -265,3 +268,10 @@ async def test_a_run_s_history_serves_the_plan_card_it_was_approved_with():
     assert history["brief"] == {**card, "job_id": str(run)} and history["job_id"] == str(run)
     store.row.intake_gate = {}
     assert (await _history(store))["brief"] is None
+
+
+def test_the_fixed_greeting_is_said_only_where_no_opus_path_owns_the_upload():
+    # before the plan step, nothing said yet: CAD and triangle files are Opus's; an ECXML thermal model keeps its own
+    for name in ("bracket.step", "car.stl", "pipe.igs", "plan.dxf"):
+        assert upload_mod.upload_greeting(_SESSION_ID, suffix=name[name.rindex("."):], filename=name) == "", name
+    assert upload_mod.upload_greeting(_SESSION_ID, suffix=".ecxml", filename="box.ecxml") == UPLOAD_ACKNOWLEDGEMENT

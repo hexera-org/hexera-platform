@@ -9,7 +9,6 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
 
-import meshpipeline.agents.intake.settings as icfg
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.cad.ingest.upload_check import STEP_HEADER_REFUSAL as _STEP_HEADER_REFUSAL
@@ -32,13 +31,34 @@ router = APIRouter()
 # RENDER FIRST (Areen, 10 Dec): the part is drawn the moment it lands and nothing is asked - the user types what
 # they want and clicks faces or bodies on the part, in any order. The greeting asks no question: it says what
 # they can do.
+#
+# OPUS SPEAKS AFTER THE READ (clean-out, 20 Dec): on a file Opus owns from the upload on (engineer_chat.owns - CAD or a
+# triangle file) no fixed sentence is said; Opus answers what the user says, from the part's reading. The sentence is
+# kept only for an upload no Opus path owns (an ECXML thermal model: its older intake reads it back as the first step).
 UPLOAD_ACKNOWLEDGEMENT = (
     "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them."
 )
-#: the greetings sessions opened before render-first still carry (read back as the same step)
-EARLIER_UPLOAD_ACKNOWLEDGEMENTS = (
-    "Geometry received. What are you meshing this for?",
-)
+
+
+def opus_owns_upload(session_id, *, suffix: str, filename: str) -> bool | None:
+    """Whether Opus owns the part just uploaded (engineer_chat.owns, read for the new session: the file and nothing
+    said yet); None when it could not be read."""
+    from types import SimpleNamespace
+
+    from meshpipeline.application import engineer_chat as EC
+    fresh = SimpleNamespace(id=str(session_id), job_id=None, purpose="", dimensionality="", intake_gate={},
+                            intake_patches=[], user_notes=[], messages=[],
+                            geometry_source=SimpleNamespace(suffix_hint=suffix, original_filename=filename))
+    try:
+        return bool(EC.owns(fresh))
+    except Exception:  # noqa: BLE001 - owns does not raise
+        return None
+
+
+def upload_greeting(session_id, *, suffix: str, filename: str) -> str:
+    """The upload's fixed greeting: UPLOAD_ACKNOWLEDGEMENT for an upload no Opus path owns, "" for one Opus owns.
+    Never raises: unknown is Opus's (no fixed sentence; the chat still answers the first message)."""
+    return UPLOAD_ACKNOWLEDGEMENT if opus_owns_upload(session_id, suffix=suffix, filename=filename) is False else ""
 
 _JOBS_DIR = Path(rtcfg.JOBS_DIR)
 _JOBS_DIR.mkdir(parents=True, exist_ok=True)
@@ -444,11 +464,10 @@ async def upload_step_file(
     await _asyncio.to_thread(_enqueue_geometry_check, str(session_id), owner_id, source_payload=_source_payload,
                              interpretation_payload=_interpretation_payload)
 
-    # An upload is an upload. Nothing has been parsed, measured or checked at this point, so the
-    # acknowledgement is a fixed server-owned sentence rather than a model turn: with no request
-    # text and no materialised file there is nothing for a model to reason about, and the only
-    # thing it could add is a claim about geometry nobody has looked at yet.
-    greeting = UPLOAD_ACKNOWLEDGEMENT if icfg.INTAKE_GREETING_ON_UPLOAD else ""
+    # An upload is an upload. Nothing has been parsed, measured or checked at this point: on a file Opus owns nothing
+    # fixed is said (Opus answers from the part's reading), and on one no Opus path owns the acknowledgement is a
+    # fixed server-owned sentence (upload_greeting).
+    greeting = upload_greeting(session_id, suffix=suffix, filename=filename)
     _greeting_trace: list = []   # no node executed on this path, so there is no turn to project
 
     if greeting:
@@ -471,12 +490,15 @@ async def upload_step_file(
 
 def _enqueue_geometry_check(session_id: str, owner_id: str, *, source_payload: dict,
                             interpretation_payload: dict | None) -> None:
-    import meshpipeline.settings.geometry_check as gcfg
+    from meshpipeline.application.geometry_check import keep_opus_stage, start_scout
 
-    if not gcfg.GEOMETRY_CHECK_ENABLED:
-        return
-    from meshpipeline.application.geometry_check import start_scout
-
+    # OPUS'S PART FROM THE UPLOAD ON: the marker the naming reads (a worker, no session) so it reads no user word by
+    # rule on Opus's part (geometry_check.OPUS_STAGE); every read of the check keeps it in step after this
+    src = source_payload or {}
+    owned = opus_owns_upload(session_id, suffix=str(src.get("suffix_hint") or ""),
+                             filename=str(src.get("original_filename") or ""))
+    if owned is not None:
+        keep_opus_stage(session_id, {} if owned else None)
     # The "pending" marker goes down before the task is published, and a scout nobody will run
     # is marked failed rather than left pending; the retry route starts the same way.
     start_scout(session_id, owner_id, source=source_payload, interpretation=interpretation_payload)

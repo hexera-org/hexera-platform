@@ -82,11 +82,6 @@ def test_the_stage_shows_both_meshes_with_the_recommended_one_picked(monkeypatch
     assert view["why"].endswith("A retry can take longer.")
     # RUN-10: the quicker mesh (3 million) runs on the faster machine
     assert "a faster machine (16 cores)" in quick["words"] and "1 zone made coarser" in quick["words"]
-    # the answer is checked against what was offered: the pick, else the recommended one
-    assert F.plan_answer("full", _facts(out)) == "full"
-    assert F.plan_answer("", _facts(out)) == "quicker"
-    assert F.plan_answer("bogus", _facts(out)) == "quicker"
-    assert F.plan_words("full", _facts(out)).startswith("Mesh: full accuracy (about 25.0 million elements")
 
 
 def test_no_choice_offered_means_no_answer(monkeypatch):
@@ -98,10 +93,8 @@ def test_no_choice_offered_means_no_answer(monkeypatch):
     std = F.plan_view(_facts(_options(monkeypatch, _plan(100_000))))
     assert std["words"].startswith("About ") and "machine" not in std["words"] and std["words"].endswith(".")
     assert std["why"] == "" and "retry" not in std["words"].lower()
-    assert F.plan_answer("quicker", _facts(out)) == ""
     assert F.plan_view({}) is None
     assert F.plan_view({F.PLAN_FACT_KEY: {"sizing": True, "token": "t"}})["state"] == "sizing"
-    assert F.plan_answer("quicker", {F.PLAN_FACT_KEY: {"sizing": True}}) == ""
     not_sized = F.plan_view({F.PLAN_FACT_KEY: {"sized": False, "why": "There was no time left"}})
     assert not_sized["state"] == "not_sized" and "takes the recommended mesh" in not_sized["words"]
     assert "without waiting for you" in not_sized["words"]

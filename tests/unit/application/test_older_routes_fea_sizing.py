@@ -14,13 +14,11 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.application import big_sizing as BS
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import fea_check
+from meshpipeline.application import fea_check, shell_check
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import purpose_map as pm
-from meshpipeline.application import shell_check
 from meshpipeline.cad.fea_measure import FACT_KEY
 from meshpipeline.contracts import object_storage
 
@@ -122,7 +120,6 @@ def stage(monkeypatch):
     from meshpipeline.engines import fea_feature_offers as FO
     from meshpipeline.persistence import session as dbmod
 
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=uuid.uuid4(), intake_gate={}, purpose="", dimensionality="",
                               intake_patches=[], user_notes=[], request_txt=None,
@@ -184,19 +181,27 @@ async def test_a_shell_part_keeps_its_older_card(stage):
 
 
 @pytest.mark.asyncio
-async def test_the_model_panel_drops_the_verdicts_on_every_part_opus_owns(stage, monkeypatch):
+async def test_the_model_panel_runs_no_word_reader_on_any_part_opus_owns(stage, monkeypatch):
+    from meshpipeline.application import card_read
+    from meshpipeline.application import model_spec as SPEC
     from meshpipeline.engines import cfd_engineer as CE
     panel = {"rows": [{"status": "next_best", "why": "the faces cannot be picked", "name": "Not found yet: blade tips"}]}
-    got = await stage.route._panel_for(stage.session, panel)                # an FEA solid, before the plan step
-    assert got["rows"][0]["status"] == "" and got["rows"][0]["name"] == "Blade tips"
+    monkeypatch.setattr(SPEC, "view", lambda s: panel)
+    monkeypatch.setattr(card_read, "read_shared", lambda s, **k: stage.seen.older.append("read") or dict(panel))
+    # an FEA solid, before the plan step: no panel, and the words are not read into one
+    assert (await stage.route.get_check_model(SID, "alice", "org-1")) == {"status": "none"}
+    assert (await stage.route.read_check_model(SID, "alice", "org-1")) == {"status": "none"}
+    assert stage.seen.older == []
     # a CFD part round a body, before the plan step: Opus's too (solid_path alone left it out)
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW, topology="external"))
     monkeypatch.setattr(CE, "engineer_upload", lambda ref: True)
-    flow = SimpleNamespace(**{**vars(stage.session), "messages": [{"role": "user", "content": "airflow around it"}]})
-    assert EC.owns(flow) and not EC.solid_path(flow)
-    got = await stage.route._panel_for(flow, panel)
-    assert got["rows"][0]["status"] == ""
-    # a shell is not Opus's: the reader's verdicts stay
+    stage.session.messages = [{"role": "user", "content": "airflow around it"}]
+    assert EC.owns(stage.session) and not EC.solid_path(stage.session)
+    assert (await stage.route.read_check_model(SID, "alice", "org-1")) == {"status": "none"}
+    assert stage.seen.older == []
+    # a shell is not Opus's: its panel is read and drawn, the reader's verdicts with it
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
     stage.seen.mesh_as = "shell"
-    assert (await stage.route._panel_for(stage.session, panel))["rows"][0]["status"] == "next_best"
+    assert (await stage.route.get_check_model(SID, "alice", "org-1"))["rows"][0]["status"] == "next_best"
+    assert (await stage.route.read_check_model(SID, "alice", "org-1"))["rows"][0]["status"] == "next_best"
+    assert stage.seen.older == ["read"]

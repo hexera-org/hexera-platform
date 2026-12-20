@@ -47,13 +47,11 @@ class _Store:
 def world(monkeypatch):
     """The tail plane at 05:56:41: measured (scouted, proposal kept), its naming picked up and its worker gone -
     the last heartbeat more than BEAT_STALE_S ago."""
-    import meshpipeline.settings.geometry_check as gcfg
     from meshpipeline.contracts import geometry_check as contract
     from meshpipeline.contracts import object_storage
 
     store = _Store()
     monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     queued: list[dict] = []
     contract.set_naming_enqueuer(lambda **kw: queued.append(kw))
     contract.set_scout_enqueuer(lambda **kw: queued.append({"scout": True, **kw}))

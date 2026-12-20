@@ -27,9 +27,6 @@ INTAKE_MIN_P: float       = float(optional_env("INTAKE_MIN_P",       "0.05"))
 # a reason, so an eleven-point brief needs more than INTAKE_MAX_TOKENS: at 2048 the answer was cut off mid-JSON and the
 # whole reading was lost (live test 2026-12-09, 3 of 6 briefs). An answer that is still cut off is read again in halves.
 INTAKE_BRIEF_MAX_TOKENS: int = int(optional_env("INTAKE_BRIEF_MAX_TOKENS", "12000"))
-# run the LLM intake greeting synchronously inside the upload request. False → a static
-# greeting returns immediately and intake runs on the first chat message.
-INTAKE_GREETING_ON_UPLOAD: bool = optional_env("INTAKE_GREETING_ON_UPLOAD", "true").lower() == "true"
 
 # the intake ROUTE
 # The MODEL IDENTITY of these roles used to live in settings/providers.py as DEEPSEEK_MODEL - a

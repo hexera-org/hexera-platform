@@ -156,7 +156,7 @@ def _upload_greeting() -> str:
 
 
 def is_upload_greeting(text: Any) -> bool:
-    """The upload's greeting."""
+    """The upload's greeting (said only on an upload no Opus path owns: api/v1/upload.upload_greeting)."""
     return str(text or "").strip() == _upload_greeting()
 
 

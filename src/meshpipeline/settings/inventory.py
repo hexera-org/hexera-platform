@@ -387,9 +387,7 @@ INVENTORY: list[Group] = [
         EnvVar("LANGFUSE_SECRET_KEY", "", secret=True),
         EnvVar("LANGFUSE_HOST", ""),
     ]),
-    Group("Geometry check", note="The labelled picture of an upload the user confirms before the intake asks: openings, kind of body, flow direction. Read by the API (whether to scout an upload and serve the result) and the worker (how long the picture-naming model may take).", vars=[
-        EnvVar("GEOMETRY_CHECK_ENABLED", "false", kind="bool",
-               help="scout every CAD upload on the worker and show the labelled picture to confirm"),
+    Group("Geometry check", note="The labelled picture of an upload the user confirms before the intake asks: openings, kind of body, flow direction. Read by the worker (how long the picture-naming model may take); every upload is scouted.", vars=[
         EnvVar("GEOMETRY_CHECK_VISION_TIMEOUT_S", "60", kind="int", exposure="internal",
                help="seconds the vision naming step may take before the check ships with the code's own names"),
         EnvVar("PART_UNDERSTANDING_ENABLED", "true", kind="bool", exposure="internal",
@@ -819,7 +817,6 @@ INVENTORY: list[Group] = [
         EnvVar("PLANNER_TOTAL_TIMEOUT_SECONDS", "1800", kind="int", exposure="internal"),
         EnvVar("MAX_TOOL_OUTPUT_CHARS", "16000", kind="int", exposure="internal", help="context-blowup guard on any single builder tool result"),
         EnvVar("MODEL_DEFAULT_CONCURRENCY_BUDGET", "8", kind="int", exposure="internal"),
-        EnvVar("INTAKE_GREETING_ON_UPLOAD", "true", kind="bool", exposure="internal"),
     ]),
 
     # INTERNAL: the snappy engine's thin-feature layer policy (engines/snappy/layer_policy.py).

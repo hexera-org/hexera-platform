@@ -20,7 +20,10 @@ from meshpipeline.contracts.geometry_fields import (
 #: Rule ids (docs/RULES.md, the SETUP family: placeholders until the rulebook numbers them).
 WORDS_RULE, LENGTH_RULE, PICTURES_RULE, GROUND_RULE, ASK_RULE = (
     "SETUP-1", "SETUP-2", "SETUP-3", "SETUP-4", "SETUP-5")
-#: Below this the direction is a guess: the card marks it "please check" and asks one question.
+#: Below this the direction is a guess: the card marks it "please check" and asks one question. NOT MEASURED: an
+#: owner-set rule threshold (SETUP-5), the same 0.6 as flow_kind.DECIDE_AT; no corpus scored the direction readings'
+#: stated sureness against it. On a part Opus owns it only marks the stage's proposal "please check" (Opus's
+#: set_stage_flow, engineer/ws_tools/stage_flow, settles a direction the user states).
 DIRECTION_SURE = 0.6
 #: A body this much longer than it is wide is SLENDER: its flow runs along its length (a car, a
 #: hull, a fuselage, a rocket). A squarer body says nothing by its plan alone.

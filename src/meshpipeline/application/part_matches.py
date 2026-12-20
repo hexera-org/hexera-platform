@@ -247,8 +247,22 @@ def before_run(session: Any, *, owner_id: str = "") -> str:
     return "read" if got and got.get("status") == "reading" else "go"
 
 
+def opus_reads(session: Any) -> bool:
+    """A PART OPUS OWNS (application/engineer_chat.owns, the one check; clean-out 20 Dec): Opus reads every word the
+    user says, so this checklist's reader never reads its notes, no count is read from them (fea_driver.typed_count)
+    and no cost of them is asked of the worker - view / finalize / before_run answer None, count_now / count_owed
+    None. A shell, a 2D part, an ECXML thermal model or a drawing keeps the checklist. Never raises."""
+    try:
+        from meshpipeline.application import engineer_chat as EC
+        return bool(EC.owns(session))
+    except Exception:  # noqa: BLE001 - unknown: the older route's checklist, as before
+        return False
+
+
 def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None = None) -> dict | None:
     from meshpipeline.application.geometry_check import read_check
+    if opus_reads(session):
+        return None
     sid = str(getattr(session, "id", "") or "")
     notes = notes_of(getattr(session, "user_notes", None), getattr(session, "request_txt", None))
     if not sid or not notes.strip():
@@ -1244,8 +1258,11 @@ def count_now(session: Any) -> dict | None:
     """NOTE-61: the count the run would plan with the notes as they stand - the cost of their current reading ("after",
     the run's own "Estimated before meshing", NOTE-26) - else, while it is not costed, the count the notes state in
     code (fea_driver.typed_count: the count the run aims at). {"elements", "at_least", ..., "source": "cost" | "asked",
-    "mode"} or None when the notes set no count and no cost has landed. Never raises."""
+    "mode"} or None when the notes set no count and no cost has landed, and on a part Opus owns (opus_reads). Never
+    raises."""
     try:
+        if opus_reads(session):
+            return None
         from meshpipeline.application.geometry_check import read_check
         sid = str(getattr(session, "id", "") or "")
         own = getattr(session, "user_notes", None)
@@ -1269,8 +1286,11 @@ def count_now(session: Any) -> dict | None:
 
 def count_owed(session: Any) -> dict | None:
     """NOTE-26: the cost of the reading of the notes as they stand, when it has landed and its line is not said yet:
-    {"key", "cost"}; None otherwise (still costing, nothing to say, said, or the notes changed). Never raises."""
+    {"key", "cost"}; None otherwise (still costing, nothing to say, said, the notes changed, or a part Opus owns:
+    opus_reads). Never raises."""
     try:
+        if opus_reads(session):
+            return None
         from meshpipeline.application.geometry_check import read_check
         sid = str(getattr(session, "id", "") or "")
         seen = parts_seen(read_check(sid))

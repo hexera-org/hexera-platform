@@ -191,10 +191,6 @@ API_ENV_PAIRS=(
   # resulting token, so the API is the only place this is a real gate.
   "CONSOLE_SIGNUP_ENABLED=${CONSOLE_SIGNUP_ENABLED:-true}"
   "SIGNUP_GRANT_CREDITS=${SIGNUP_GRANT_CREDITS:-100}"
-  # Whether an upload is scouted on the worker and shown to the user as a labelled picture to
-  # confirm before the intake asks about it. Off unless the environment says so: the check
-  # spends worker time and a vision-model call per upload.
-  "GEOMETRY_CHECK_ENABLED=${GEOMETRY_CHECK_ENABLED:-false}"
   # Carried so the API's own view of the environment matches the mesher's. It gates no route here
   # - it is the mesher that sizes a run - but an environment whose halves disagree is the thing
   # the frame switch's documentation warns about.

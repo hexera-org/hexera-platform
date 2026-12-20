@@ -161,7 +161,7 @@ def world(staging):
             patch("meshpipeline.persistence.repositories.session_repository.SessionRepository",
                   _fake_session_repo(w)),
             patch.object(upload_mod, "_JOBS_DIR", staging),
-            patch.object(upload_mod.icfg, "INTAKE_GREETING_ON_UPLOAD", True),
+            patch.object(upload_mod, "upload_greeting", lambda sid, **k: upload_mod.UPLOAD_ACKNOWLEDGEMENT),
             patch.object(upload_mod, "_enqueue_geometry_check",
                          lambda sid, owner, **kw: w.checks.append({"session": sid, **kw})),
         ):
@@ -556,7 +556,7 @@ def test_the_multipart_route_and_the_direct_route_share_one_set_of_checks():
 
     src = inspect.getsource(direct_mod)
     for shared in ("sanitised_upload_name", "name_gate", "checked_upload", "named_as_read",
-                   "_declared_unit_evidence", "_MAX_FILE_BYTES", "UPLOAD_ACKNOWLEDGEMENT"):
+                   "_declared_unit_evidence", "_MAX_FILE_BYTES", "upload_greeting"):
         assert f"_multipart.{shared}" in src, f"the direct upload has its own {shared}"
 
 
