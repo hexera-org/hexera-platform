@@ -133,8 +133,10 @@ def _no_mesh(ex, ws: Path, engine: str, runs: list[dict] | None) -> dict:
                                          "engine": engine, "intake_patches": []}))
 
 
-# snappy has no platform driver since the clean-out (20 Dec, Opus builds it): netgen is the deterministic one here
-@pytest.mark.parametrize("engine,deterministic", [("netgen", True), ("snappy", False), ("cfmesh", False)])
+# snappy and netgen have no platform driver since the clean-out (20 Dec, Opus builds them): snapgrid (the ECXML
+# placed-parts grid, a kept route) is the deterministic one here
+@pytest.mark.parametrize("engine,deterministic", [("snapgrid", True), ("netgen", False), ("snappy", False),
+                                                  ("cfmesh", False)])
 def test_no_mesher_started_is_told_as_not_built_never_a_crash(quiet_executor, tmp_path, engine,
                                                               deterministic):
     from meshpipeline.pipeline.graph import route_after_executor
@@ -255,9 +257,9 @@ def test_an_unknown_record_is_never_told_as_a_crash(quiet_executor, tmp_path):
 
 def test_the_closing_message_of_an_attempt_that_never_meshed(quiet_executor, tmp_path):
     from meshpipeline.application import final_result as fr
-    out = _no_mesh(quiet_executor, tmp_path, "netgen", [])
+    out = _no_mesh(quiet_executor, tmp_path, "snapgrid", [])
     result = fr.build_final_result(
-        job_id="j", owner_id="o", status=fr.TerminalStatus.failed, engine="netgen",
+        job_id="j", owner_id="o", status=fr.TerminalStatus.failed, engine="snapgrid",
         purpose="internal_cfd", dimensionality="3D", approved_snapshot_id="",
         executor_success=False, reviewer_verdict="", failed_gate=out["executor_failed_gate"],
         api_failure="", attempts=1, attempts_max=3, required_ready=False, delivered_types=[],

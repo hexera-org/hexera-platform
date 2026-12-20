@@ -24,8 +24,10 @@ _SCALES = {"diag": 1.0, "extent": [1.0, 1.0, 1.0], "min_feature": 0.01,
 # A COMPLETE, valid declared context for vmtk - so the node (which now blocks on ALL admit
 # rejections, declared or measured) sees no spurious declared rejection and the test isolates
 # the measured phase. Mirrors what intake threads into state.
+# (marked a kept-route run: on Opus's run - VMTK through a part is Opus's passage route since 20 Dec - a refusal goes
+# to Opus instead, test_older_routes_pipeline_runtime)
 _VMTK_STATE = {
-    "job_id": "t", "engine": "vmtk", "purpose": "internal_cfd",
+    "job_id": "t", "engine": "vmtk", "purpose": "internal_cfd", "run_owner": "kept",
     "input_kind": "body-surface", "dimensionality": "3D",
     "intake_patches": [{"name": "wall", "type": "wall"}, {"name": "inlet", "type": "inlet"},
                        {"name": "outlet", "type": "outlet"}],

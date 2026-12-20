@@ -131,7 +131,7 @@ def test_a_mesh_on_opus_s_run_that_opus_did_not_build_is_not_reviewed_and_never_
     ws = tmp_path / "ws"
     ws.mkdir()
     # a typed engine Opus has no route for yet: its own driver built the mesh, no engineer mark in the workspace
-    st = _cfd(purpose="internal_cfd", flow_topology="internal", engine="vmtk", engine_source="user_direct",
+    st = _cfd(purpose="internal_cfd", flow_topology="internal", engine="gmsh", engine_source="user_direct",
               executor_success=True, executor_failed_gate="", openfoam_workspace=str(ws))
     assert G.route_after_executor(st) == "node_reviewer"
     got = asyncio.run(visual.node_reviewer(st))
@@ -247,8 +247,8 @@ def test_an_admission_refusal_on_a_typed_engine_opus_has_no_route_for_is_said_ne
         said.append(text)
     monkeypatch.setattr(GA, "_publish", _pub)
     rejection = SimpleNamespace(message="The tube mesh takes a CAD solid.", phase="declared", code=GA.FORM_REFUSED)
-    st = _cfd(purpose="internal_cfd", flow_topology="internal", engine="vmtk", engine_source="system", retry_count=0)
-    out = asyncio.run(GA._refuse(st, "j", "vmtk", [rejection], analysis=None))
+    st = _cfd(purpose="internal_cfd", flow_topology="internal", engine="gmsh", engine_source="system", retry_count=0)
+    out = asyncio.run(GA._refuse(st, "j", "gmsh", [rejection], analysis=None))
     assert said and "Nothing was built" in said[0]
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1      # no ladder will move it: told, not waited on
 
