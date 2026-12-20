@@ -28,7 +28,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 516/516; fallback 99.6% |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 538/538; fallback 96.5% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -37,7 +37,7 @@ skill (`whole-app.md`).
 `rust/app` owns the API entry point and proxies what is not ported to the Python API. Shared pieces every
 Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
 and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
-answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`. Also `db.rs` (Postgres pool from the
+answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`. Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
 decided before counting so nothing is counted twice). Replay: `rust/capped.sh rust-anything app replay .`
 (local stack: `rust/tools/db_reset.sh`, `rust/tools/run_api.sh`).

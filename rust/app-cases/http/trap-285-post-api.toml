@@ -1,6 +1,6 @@
 [request]
 method = "POST"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/message"
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/plan"
 body = "{}"
 
 [request.headers]

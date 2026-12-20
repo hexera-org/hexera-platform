@@ -56,7 +56,153 @@ fn limit_param(query: Option<&str>) -> Result<Option<i64>, ()> {
     Ok(found)
 }
 
-pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    match route {
+        "GET /api/v1/projects" => list(req).await,
+        _ => one(route, params, req).await,
+    }
+}
+
+const NOT_FOUND: &str = "This project was not found.";
+
+/// The path's session id when it is a canonical (lowercase, hyphenated) UUID; any other spelling
+/// goes to Python, whose parser decides what it accepts and how it refuses.
+fn canonical_id(params: &HashMap<String, String>) -> Option<uuid::Uuid> {
+    let raw = params.get("session_id")?;
+    uuid::Uuid::parse_str(raw)
+        .ok()
+        .filter(|u| u.hyphenated().to_string() == *raw)
+}
+
+/// `RenameIn` as FastAPI reads a JSON body: `Some(name)` for an object whose `name` is absent
+/// (`""`) or a string; `None` for anything Python would refuse or read differently (it answers).
+fn rename_body(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<String> {
+    let content_type = headers
+        .get("content-type")?
+        .to_str()
+        .ok()?
+        .to_ascii_lowercase();
+    if content_type.split(';').next()?.trim() != "application/json" {
+        return None;
+    }
+    match serde_json::from_slice::<Value>(body).ok()? {
+        Value::Object(m) => match m.get("name") {
+            None => Some(String::new()),
+            Some(Value::String(s)) => Some(s.clone()),
+            Some(_) => None,
+        },
+        _ => None,
+    }
+}
+
+/// `GET` and `PATCH /api/v1/projects/{session_id}`.
+async fn one(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let Some(session_id) = canonical_id(&params) else {
+        return to_python(req).await;
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let (parts, body) = req.into_parts();
+    let bytes = match axum::body::to_bytes(body, 16 * 1024 * 1024).await {
+        Ok(b) => b,
+        Err(_) => {
+            return respond(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                &json!({ "detail": "body too large" }),
+            );
+        }
+    };
+    let rename = if route.starts_with("PATCH") {
+        match rename_body(&parts.headers, &bytes) {
+            Some(name) => Some(name),
+            None => {
+                return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+            }
+        }
+    } else {
+        None
+    };
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    let got = match rename {
+        Some(raw) => rename_project(&principal, session_id, &raw).await,
+        None => read_project(&principal, session_id).await,
+    };
+    match got {
+        Ok(Some(body)) => respond(StatusCode::OK, &body),
+        Ok(None) => respond(StatusCode::NOT_FOUND, &json!({ "detail": NOT_FOUND })),
+        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+    }
+}
+
+const PART_SQL: &str = "SELECT chat_sessions.id::text, chat_sessions.name, chat_sessions.domain, \
+    geometry_sources.original_filename AS file FROM chat_sessions \
+    LEFT OUTER JOIN geometry_sources ON geometry_sources.id = chat_sessions.geometry_source_id \
+    WHERE chat_sessions.id = $2 AND {scope}";
+
+/// `projects.read_project`.
+async fn read_project(
+    p: &auth::Principal,
+    session_id: uuid::Uuid,
+) -> Result<Option<Value>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("chat_sessions", p);
+    let row = sqlx::query(&PART_SQL.replace("{scope}", &where_))
+        .bind(arg)
+        .bind(session_id)
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let Some(row) = row else { return Ok(None) };
+    let col = |e: sqlx::Error| e.to_string();
+    let id: String = row.try_get("id").map_err(col)?;
+    let name: Option<String> = row.try_get("name").map_err(col)?;
+    let file: Option<String> = row.try_get("file").map_err(col)?;
+    let domain: Option<String> = row.try_get("domain").map_err(col)?;
+    let title = projects_rs::port::project_title(name.clone(), file.clone(), domain)?;
+    Ok(Some(
+        json!({ "id": id, "session_id": id, "name": name, "file": file, "title": title }),
+    ))
+}
+
+/// `projects.rename_project`: the new name (or NULL, called after its file again), keeping its
+/// place in the list (`updated_at` written back as it was); `None` when the part is not the caller's.
+async fn rename_project(
+    p: &auth::Principal,
+    session_id: uuid::Uuid,
+    raw: &str,
+) -> Result<Option<Value>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let name = projects_rs::port::clean_name(Value::String(raw.to_owned()))?;
+    let (where_, arg) = scope("chat_sessions", p);
+    let sql = format!(
+        "UPDATE chat_sessions SET name=$3, updated_at=chat_sessions.updated_at WHERE chat_sessions.id = $2 AND {where_}"
+    );
+    let done = sqlx::query(&sql)
+        .bind(arg)
+        .bind(session_id)
+        .bind(name)
+        .execute(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    if done.rows_affected() == 0 {
+        return Ok(None);
+    }
+    read_project(p, session_id).await
+}
+
+async fn list(req: Request) -> Response {
     // Requests Python answers are counted by Python's limiter: decide before counting here.
     let Ok(limit) = limit_param(req.uri().query()) else {
         return to_python(req).await;

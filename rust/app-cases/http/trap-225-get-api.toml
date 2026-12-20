@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/billing/organizations/00000000-0000-4000-8000-000000000001/ledger"
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/0a5e0000-0000-4000-8000-000000000006"
 
 [request.headers]
 X-User-Id = "recorder-user"

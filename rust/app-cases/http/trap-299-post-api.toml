@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/not-an-id/check/faces/at"
-body = '{"point_m": []}'
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/card/not-an-id/repair"
+body = '{"id": "00000000-0000-4000-8000-000000000001", "revision": 1, "choice": "direct"}'
 
 [request.headers]
 Content-Type = "application/json"

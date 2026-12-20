@@ -206,6 +206,28 @@
 {"name": "post-auth-session", "method": "POST", "path": "/auth/session", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "get-health", "method": "GET", "path": "/health", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-readyz", "method": "GET", "path": "/readyz", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-part-file", "method": "GET", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-name-only", "method": "GET", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000006", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-no-file-no-name", "method": "GET", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000007", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-other-org", "method": "GET", "path": "/api/v1/projects/0b5e0000-0000-4000-8000-000000000002", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-upper-id", "method": "GET", "path": "/api/v1/projects/0A5E0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-braced-id", "method": "GET", "path": "/api/v1/projects/{0a5e0000-0000-4000-8000-000000000001}", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-hyphenless-id", "method": "GET", "path": "/api/v1/projects/0a5e0000000040008000000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "patch-project-rename-spaced", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"  New   bracket\\tname \"}"}
+{"name": "patch-project-rename-empty", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000006", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"\"}"}
+{"name": "patch-project-rename-missing-field", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000008", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "patch-project-rename-other-org", "method": "PATCH", "path": "/api/v1/projects/0b5e0000-0000-4000-8000-000000000002", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"Stolen\"}"}
+{"name": "patch-project-rename-wrong-type", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000002", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": 5}"}
+{"name": "patch-project-rename-too-long", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000003", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}"}
+{"name": "patch-project-rename-unicode-extra", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000004", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"Ölkühler ✓\", \"extra\": 1}"}
+{"name": "patch-project-bad-json", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000005", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{not json"}
+{"name": "patch-project-no-content-type", "method": "PATCH", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000005", "headers": {"X-User-Id": "recorder-user"}, "body": "{\"name\": \"Plain\"}"}
+{"name": "get-project-after-rename", "method": "GET", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-project-after-empty-rename", "method": "GET", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000006", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-projects-after-renames", "method": "GET", "path": "/api/v1/projects", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-projects-limit-2", "method": "GET", "path": "/api/v1/projects?limit=2", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-projects-limit-0", "method": "GET", "path": "/api/v1/projects?limit=0", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-projects-limit-bad", "method": "GET", "path": "/api/v1/projects?limit=abc", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

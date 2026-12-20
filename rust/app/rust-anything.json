@@ -19,7 +19,9 @@
       "path": "../projects-rs",
       "commands": [],
       "routes": [
-        "GET /api/v1/projects"
+        "GET /api/v1/projects",
+        "GET /api/v1/projects/{session_id}",
+        "PATCH /api/v1/projects/{session_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     }

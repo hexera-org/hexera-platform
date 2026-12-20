@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/card/00000000-0000-4000-8000-000000000001/approve"
-body = '{"id": "00000000-0000-4000-8000-000000000001", "revision": 1}'
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/repair/jobs/00000000-0000-4000-8000-000000000001/decide"
+body = "{}"
 
 [request.headers]
 Content-Type = "application/json"
