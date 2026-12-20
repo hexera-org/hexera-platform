@@ -73,7 +73,7 @@ def bricks_said(hexa: int, penta: int) -> str:
 HEX_TETS = "{name} could not be meshed with hexahedra, so it is meshed with tetrahedra instead: {why}."
 #: NOTE-spec25: a part the file gives no name is "Your part" (the only one) or "Part 2" - never the id "Part_1"
 ONE_PART = "Your part"
-NO_SWEEP = "our hex mesh stacks one cross-section straight through a part, and this shape has none"
+NO_SWEEP = "the hex mesh stacks one cross-section straight through a part, and this shape has none"
 NO_FIT = "stacking one cross-section straight through it does not give its shape"
 #: NOTE-spec21: a size asked in one place, in a model whose bodies are all solids (bricks, or bricks and tetrahedra):
 #: each is built at one size here
@@ -206,7 +206,7 @@ def outcome(spec: Mapping, rec: Mapping) -> tuple[dict, list[str]]:
                         + (f" ({skipped} left out: no mesh nodes round the hole)" if skipped else "") + ".")
             if any("default" in str(x.get("source") or "") for x in bolts.get("stiffness") or []):
                 # NOTE-spec12: a default stiffness is said, never passed off as the customer's
-                told.append("Bolt stiffness is our default from each bolt's size and plates (a handbook estimate): "
+                told.append("Bolt stiffness is the default from each bolt's size and plates (a handbook estimate): "
                             "put in your own values if you have them.")
         else:
             out["connections"]["why"] = "no coaxial holes where the bodies meet"

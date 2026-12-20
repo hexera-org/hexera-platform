@@ -68,7 +68,7 @@ async def test_a_typed_analysis_is_said_back_before_the_plan_line(monkeypatch):
     assert "vibration (modal) analysis" in world.session.request_txt
     # RENDER FIRST: the analysis is typed at the plan (nothing asked it) - the plan changes and says so
     assert _last(world).endswith("\n\nOkay, a vibration (modal) analysis.\n\n" + ap.PROCEED_ASK)
-    assert FS.steps(world.session.messages)[-1] == flow.PLAN
+    assert FS.steps(world.session.messages)[-1] == FS.PLAN
 
 
 @pytest.mark.asyncio

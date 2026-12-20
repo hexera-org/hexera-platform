@@ -52,18 +52,3 @@ class PublicTraceSink:
 
     def session_events(self) -> list[dict[str, Any]]:
         return [{"type": "public_trace", "payload": e} for e in self.drain()]
-
-
-def project_all(events: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
-    from meshpipeline.trace.policy import project
-    out: list[dict[str, Any]] = []
-    for e in events or []:
-        if not isinstance(e, dict):
-            continue
-        wire = e.get("payload") if e.get("type") == "public_trace" else e
-        if not isinstance(wire, dict) or wire.get("type") not in E.EVENT_TYPES:
-            continue
-        projected = project(wire)
-        if projected is not None:
-            out.append(projected)
-    return out

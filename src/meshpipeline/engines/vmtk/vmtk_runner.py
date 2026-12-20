@@ -14,7 +14,6 @@ import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.contracts.intake_formats import is_cad
 from meshpipeline.contracts.mesh_units import COMPLETED_MESH_UNIT
 from meshpipeline.contracts.native_time import STALL_WINDOW_S
-from meshpipeline.engines.base import RunPolicy
 from meshpipeline.engines.determinism import note_guard_trip
 from meshpipeline.sandbox.safe_exec import (
     NativeOutcome,
@@ -1669,65 +1668,6 @@ def _caps_off_their_openings(ws: Path, patches: dict) -> list[str]:
     return [f"the '{m['name']}' cap covers {m['delivered_m2'] * 1e6:,.0f} mm2 where the opening is "
             f"{m['expected_m2'] * 1e6:,.0f} mm2 - the mesh fills a different region than the fluid "
             "(a wall piece was lost or an outer skin was meshed)" for m in misses]
-
-
-def _run_policy() -> RunPolicy:
-    from meshpipeline.engines.vmtk.spec import SPEC
-
-    policy = SPEC.run_policy
-    if policy is None:
-        raise RuntimeError(
-            "the vmtk engine spec has no run_policy; its run gate cannot phrase a verdict "
-            "without one")
-    return policy
-
-
-# run_mesh guidance (spec._load_run_enricher)
-
-def run_enricher(R, workspace, res: dict, q: dict, out: dict) -> None:
-    pol = _run_policy()
-    fatal = out.get("fatal_defects") or []
-    if out.get("success"):
-        out["guidance"] = pol.ok_guidance
-        return
-    staged = (Path(workspace) / "vmtk_staging.json").exists() if workspace else False
-    if staged and any(("self-intersect" in f.lower()) or ("invalid plc" in f.lower())
-                      or ("incomplete" in f.lower()) for f in fatal):
-        out["guidance"] = (
-            "TetGen did not complete the fill even after the engine's own repair ladder (thinner "
-            "layers, then no layers) - the staged wall itself is clean. ONE move per attempt: "
-            "nudge edge_length_factor (0.3 -> 0.35, then 0.25) so the surface remesh lands "
-            "differently at the junctions; keep everything else as staged. If that fails twice, "
-            "report the failure - do not permute other fields.")
-        return
-    if any(("self-intersect" in f.lower()) or ("invalid plc" in f.lower()) for f in fatal):
-        out["guidance"] = (
-            "STOP - do not reconfigure. The INPUT lumen surface self-intersects, so TetGen "
-            "refuses to bound a volume ('Invalid PLC'); vmtk still exits 0 and leaves inverted "
-            "tets. No strategy change - edge length, boundary layers, or capping - can fix a "
-            "geometry defect. The surface must be repaired or replaced upstream; report the "
-            "geometry as unmeshable rather than retrying the same surface.")
-        return
-    if any("inverted" in f.lower() or "non-positive volume" in f.lower() for f in fatal):
-        # REPAIR LADDER (live aorta run: the planner mutated unrelated knobs and one strategy
-        # crashed the mesher). Inverted tets on a NON-self-intersecting lumen are almost
-        # always the boundary layer folding into itself: the ONE move is dropping layers.
-        out["guidance"] = (
-            "INVERTED TETS with a clean input surface: this is the boundary layer folding "
-            "into itself, not a sizing problem. Repair ladder, ONE step per attempt, keeping "
-            "seeds and every other field UNCHANGED: (1) set boundary_layers=0 and re-run - a "
-            "plain radius-adaptive fill is a valid deliverable; (2) only if a LAYER-FREE mesh "
-            "still shows inverted tets, reduce edge_length_factor one step (e.g. 0.3 -> 0.2). "
-            "Do NOT change seeds, capping, or remeshing in response to this defect.")
-        return
-    if any("truncated" in f.lower() or "corrupt" in f.lower() for f in fatal)             or (out.get("rc") not in (0, None)):
-        out["guidance"] = (
-            "The mesher CRASHED on this strategy (nonzero exit / truncated output). Simplify "
-            "toward the known-good configuration rather than exploring: boundary_layers=0, "
-            "remesh_surface=true, cap_openings=true, seeds UNCHANGED. If the simplest "
-            "configuration also crashes, report the failure - do not keep permuting fields.")
-        return
-    out["guidance"] = f"Not valid ({fatal or pol.fail_label}). {pol.fail_hint}"
 
 
 # finalize: manifest (executor seam)

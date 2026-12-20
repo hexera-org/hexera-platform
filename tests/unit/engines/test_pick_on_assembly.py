@@ -93,10 +93,9 @@ def test_the_check_before_meshing_takes_the_bodies_off_and_keeps_the_faces():
     got = PK.build(req=req, spec=_spec(SAID), notes=[_note(SAID)])
     (p,) = got["promises"]                              # one ask: the faces, the bodies' reading overruled
     assert p["where"]["faces"] == IDS
-    results, mended = PK.check_solid(got["promises"], _sizes(SAID), req=req, part_ids=["Part_1", "Part_2", "Part_6"],
+    mended, changed = PK.check_solid(got["promises"], _sizes(SAID), part_ids=["Part_1", "Part_2", "Part_6"],
                                      body_names=NAMES.values())
-    (r,) = results
-    assert r["outcome"] == PK.MET and r.get("mended") and r["taken_off"] == 2
+    assert changed
     assert set(mended) == {"Pick_1"} and mended["Pick_1"]["faces"] == IDS
 
 
@@ -104,6 +103,6 @@ def test_the_check_before_meshing_keeps_a_body_the_words_name():
     said = "the block and y panel at 3 mm"
     req = _bound(said)
     got = PK.build(req=req, spec=_spec(said), notes=[_note(said)])
-    _results, mended = PK.check_solid(got["promises"], _sizes(said), req=req, part_ids=["Part_1", "Part_2", "Part_6"],
+    mended, _changed = PK.check_solid(got["promises"], _sizes(said), part_ids=["Part_1", "Part_2", "Part_6"],
                                       body_names=NAMES.values())
     assert {"Part_2", "Part_6"} <= set(mended)

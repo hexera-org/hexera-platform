@@ -46,12 +46,12 @@ REWORK_ENGINES = frozenset({"bodyfit", "cfmesh", "netgen", "snappy"})
 BUILT_MESH_KINDS = ("quality", "layers")
 
 #: VER-17: the new run is made from the upload; when the file is no longer kept nothing can start, and this is said
-UPLOAD_GONE = ("The file this run was made from is no longer kept, so I can't start a new run from it. "
-               "Upload the file again and ask for the change there.")
+UPLOAD_GONE = ("The file this run was made from is no longer kept, so no new run can start from it: a change needs "
+               "the file uploaded again.")
 
 #: VER-18: an accepted mesh is judged again against the bar the person stated; nothing is rebuilt
-ACCEPT_REPLY = ("On Proceed I'll check the same mesh again against what you said is good enough for your study, and "
-                "tell you what it finds. Nothing is rebuilt.")
+ACCEPT_REPLY = ("On Proceed the same mesh is checked again against what you said is good enough for your study, and "
+                "the result says what the check finds. Nothing is rebuilt.")
 #: A CHANGE STARTS ONLY BY ITS CARD'S PROCEED (Areen, 18 Dec): how every reply to one ends before that
 ON_THE_CARD = "It's on the card: press Proceed to start it"
 
@@ -533,7 +533,7 @@ def minutes_of(started, ended) -> int | None:
 #: measures it (engines/mark_measure.elsewhere)
 REST_OF_MESH = ("the rest of the mesh is meant to stay as it is, but the whole part is meshed again, so it can move a little; the result will measure it and say if it did")
 #: ...and the code sentence that says it (no promise before the run: what moved is measured after it, rule 6)
-REST_SAID = "The rest should stay as it is; I'll measure it and tell you if it moved."
+REST_SAID = "The rest should stay as it is; the result measures it and says if it moved."
 #: VER-any2: words read by the new run's own reader into the model (shell, solid, hex, left out, order, analysis...)
 READ_BY_RUN = ("their words go to the new run as they are; the run reads them into how the part is meshed (shell, "
                "solid, hex, a body left out, element order, analysis, sizes, counts) and meshes the whole part again; "
@@ -705,8 +705,8 @@ def spot_whole_face(flags: Sequence[Mapping], marks: Sequence, asks: Sequence, *
 def plain_reply(f: ChangeFacts) -> str:
     """The code sentence said when the model's reply is refused, fails or is slow (VER-12's fallback)."""
     if f.kind == KIND_ASK:
-        return ("I couldn't find the part under your marks, so nothing has started. Mark the spot on the part "
-                "itself and send it again.")
+        return ("No part was found under your marks, so nothing has started. A mark placed on the part's own "
+                "surface ties the change to it.")
     if f.kind == KIND_REVIEW:
         return _plain_review(f)
     rest = REST_SAID
@@ -716,27 +716,27 @@ def plain_reply(f: ChangeFacts) -> str:
     if f.each_mark:
         parts = [f"mark {m['mark']}: {m['asked']}" + (f" on {m['where']}" if m.get("where") else "")
                  for m in f.each_mark[:6]]
-        lead = "I'll read this into how your part is meshed - " if f.read_by_run else "I'll do this at your marks only - "
+        lead = "This is read into how your part is meshed - " if f.read_by_run else "This is done at your marks only - "
         out = [lead + "; ".join(parts) + ". " + (READ_SAID if f.read_by_run else rest)]
     elif f.faces and f.size_change:
         step = "coarser" if f.size_change == SIZE_STEP_COARSER else "finer"
         # CHAT-new2: what changes, never filler in front of it
         out = [f"{step.capitalize()} on {f.where()} only, {f.size_change}. {rest}"]
     elif f.faces and f.read_by_run:
-        out = [f"I'll read that into how your part is meshed, starting from {f.where()}. {READ_SAID}"]
+        out = [f"That is read into how your part is meshed, starting from {f.where()}. {READ_SAID}"]
     elif f.faces:
-        out = [f"I'll make that change on {f.where()} only. {rest}"]
+        out = [f"That change is made on {f.where()} only. {rest}"]
     elif f.read_by_run:
-        out = [f"I'll read that into how your part is meshed. {READ_SAID}"]
+        out = [f"That is read into how your part is meshed. {READ_SAID}"]
     else:
-        out = ["I've kept that as a requirement of the new run, and the result will say what came of it."]
+        out = ["That is kept as a requirement of the new run, and the result will say what came of it."]
     if f.marks_lost:
         out.append("Your marks were not used: the part's list of faces from the upload is no longer kept, so the "
-                   "change goes from your words alone. Name the place in words if it matters.")
+                   "change goes from your words alone.")
     if f.untied:
         n = len(f.untied)
-        out.append(f"{'One mark is' if n == 1 else f'{n} marks are'} not on the part, so I left "
-                   f"{'it' if n == 1 else 'them'} out.")
+        out.append(f"{'One mark is' if n == 1 else f'{n} marks are'} not on the part, so "
+                   f"{'it was' if n == 1 else 'they were'} left out.")
     if f.one_place and f.spots > 1:
         out.append(f"You marked {f.spots} separate spots, so it goes on all of them.")
     if f.whole_face_only:
@@ -804,12 +804,12 @@ def _plain_review(f: ChangeFacts) -> str:
     """VER-18: the second look's code sentence - where it looks, what the rebuild does, that the rest is kept."""
     many = f.spots > 1
     if f.faces:
-        out = [f"I'll take a second look at the {'spots' if many else 'spot'} you marked on {f.where()}.",
-               f"If nothing there is past a limit, I'll rebuild with a finer mesh at {'those spots' if many else 'that spot'}"
-               " and keep everything else you asked for."]
+        out = [f"A second look goes to the {'spots' if many else 'spot'} you marked on {f.where()}.",
+               f"If nothing there is past a limit, the mesh is rebuilt finer at {'those spots' if many else 'that spot'}"
+               ", with everything else you asked for kept."]
     else:
-        out = ["I'll take a second look at the mesh where you marked it, then rebuild it, keeping everything else you "
-               "asked for."]
+        out = ["A second look goes to the mesh where you marked it, then it is rebuilt, with everything else you "
+               "asked for kept."]
     if f.marks_lost:
         out.append("Your marks were not tied to faces: the part's list of faces from the upload is no longer kept, so "
                    "nothing will be made finer there unless the second look finds something.")

@@ -74,11 +74,11 @@ def _reload_policy(env: dict) -> tuple[bool, str]:
 def test_an_unset_environment_resolves_to_the_declared_defaults():
     # Not which way they ship - that is a product decision - but that an unconfigured deployment
     # lands exactly where the catalogue says it does, with no third answer in between.
-    from meshpipeline.settings.inventory import default_of
+    from meshpipeline.settings.inventory import get
     ok, modes = _reload_policy({})
     assert ok, modes
-    assert modes.trace_disclosure == default_of("PUBLIC_TRACE_MODE")
-    assert modes.data_collection_enabled is (default_of("DATA_COLLECTION_ENABLED") == "true")
+    assert modes.trace_disclosure == get("PUBLIC_TRACE_MODE").default
+    assert modes.data_collection_enabled is (get("DATA_COLLECTION_ENABLED").default == "true")
 
 
 def test_raw_with_the_acknowledgement_validates():

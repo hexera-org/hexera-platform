@@ -91,12 +91,9 @@ def _no_subprocess(monkeypatch):
         raise AssertionError("subprocess must not run on a rejected case")
 
     monkeypatch.setattr(_sp, "run", _boom)
-    # multiregion runs foam steps via run_guarded (Popen), not subprocess.run - block that too,
-    # at both its definition site and the name bound into the multiregion runner module.
+    # multiregion runs foam steps via run_guarded (Popen), not subprocess.run - block that too
     import meshpipeline.sandbox.safe_exec as _se
     monkeypatch.setattr(_se, "run_guarded", _boom, raising=False)
-    from meshpipeline.engines.snappy_multiregion import multiregion_runner as _mr
-    monkeypatch.setattr(_mr, "run_guarded", _boom, raising=False)
 
 
 def test_directive_in_constant_dir_is_scanned(tmp_path):

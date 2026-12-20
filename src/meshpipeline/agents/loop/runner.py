@@ -151,7 +151,6 @@ async def run_agent_loop(
                 raise outcome.raised
             if outcome.terminal:
                 payload = outcome.payload
-                acct.record_terminal_action()
                 terminated = True
                 break
             if outcome.ends_loop:
@@ -187,7 +186,6 @@ async def run_agent_loop(
             raise
         if closing is not None and closing.terminal:
             payload = closing.payload
-            acct.record_terminal_action()
             return _finish(LoopExit.terminal_action)
 
         # PROGRESS: the agent's own judgement of whether this round moved its work forward.

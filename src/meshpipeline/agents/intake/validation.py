@@ -51,12 +51,12 @@ _HARD_IMPOSSIBLE_CODES = frozenset({
     "patch_names_fixed_by_source",
 })
 
-# The two lines closing every impossible message: they preserve user intent, name NO alternative
-# engine, and gate recommendations behind an explicit request.
+# The two lines closing every impossible message: they preserve user intent and name NO alternative
+# engine - a plain question, never a promise of a typed action in the first person (wave-6 G, intake D11).
 _PRESERVED_LINE = "Nothing was changed - every value you declared is preserved exactly."
 _REVISE_QUESTION = (
     "Which would you like to revise: the engine, the purpose, the input kind, the dimensionality, "
-    "or the patches? Ask me to list the compatible engines and I will."
+    "or the patches?"
 )
 
 
@@ -118,8 +118,8 @@ def _admission(engine: str, purpose: str, input_kind: str, dimensionality: str |
     if missing:
         return {"verdict": ADMIT_INCOMPLETE, "selected_engine": _eng or None,
                 "missing_fields": missing, "preserved_declared_values": declared,
-                "safe_user_message": f"To check this I still need: {', '.join(missing)}. "
-                                     "Which is it? I will not guess a value."}
+                "safe_user_message": f"To check this, still needed: {', '.join(missing)}. "
+                                     "No value is guessed for it."}
 
     bad = []
     if _eng not in engine_names():
@@ -209,15 +209,15 @@ def _admission_message(rejection, engine: str, purpose: str, dim: str) -> str:
     msg = rejection.message
     if rejection.code == "purpose_incompatible":
         any_server = any(_is_compatible(get_spec(n), purpose) for n in engine_names())
-        msg += (" To proceed, change the engine, the purpose, or the input geometry - or ask me to "
-                "recommend an engine for this and I will."
+        msg += (" To proceed, change the engine, the purpose, or the input geometry; an implemented engine "
+                "meshes this purpose."
                 if any_server else f" No implemented engine can mesh {_vocab.to_display(_vocab.PURPOSE, purpose)} yet.")
     elif rejection.code == "dimensionality_unsupported":
         any_supporter = any(
             (get_spec(n).input_contract and dim in get_spec(n).input_contract.dimensionalities)
             for n in engine_names())
-        msg += (" To proceed, change the engine or the dimensionality - or ask me to recommend one "
-                "that meshes this and I will."
+        msg += (" To proceed, change the engine or the dimensionality; an implemented engine meshes "
+                "this dimensionality."
                 if any_supporter else f" No implemented engine meshes {dim} yet.")
     return msg
 

@@ -18,9 +18,9 @@ the hole: twice its radius over the cells across a passage, held between the sma
 could carry no flow on the mesh anyway: it is closed for this run - marked as a hole that is not an opening (the inside
 wrap lids it) and, for the surface staging, the leak size raised to it (INS-8) - the staging runs once more, and the
 delivered mesh carries "A hole of X mm at (a, b, c) mm was closed; mark it as an opening if flow should pass." as a
-problem to fix. A wider hole, or one that still leaks after the second staging, stops before meshing with its place,
-its width and two choices - use it as an opening, or close it - each the stage's own sticker at that place; its one
-click (INT-tmp45) shows the part again on the stage, where either is marked.
+told note on the result. A wider hole, or one that still leaks after the second staging, stops before meshing with its place,
+its width and two choices - use it as an opening, or close it - each the stage's own sticker at that place, recorded for
+Opus, who tells the user (cfd_engineer.InternalCfdJob.turn_facts); no fixed sentence or click is said here.
 """
 from __future__ import annotations
 
@@ -33,7 +33,6 @@ from pathlib import Path
 from typing import TypeVar
 
 from meshpipeline.cad.internal_surface import InternalSurfaceError
-from meshpipeline.contracts import one_click as OC
 
 logger = logging.getLogger(__name__)
 _R = TypeVar("_R")
@@ -43,7 +42,7 @@ RULE = "INT-tmp13"
 CHOICE_FILE = "leak_choice.json"
 #: what was closed on its own, beside the run
 CLOSED_FILE = "bodyfit_leak_closed.json"
-#: the told note's key when the problems-to-fix record is not there
+#: the told note's key (contracts/user_notes.record_remark)
 REMARK = "bodyfit_leak_closed"
 #: the inside wrap's report of the first try is kept under this name when it is tried again
 WRAP_REPORT_BEFORE = "inside_wrap_report.before_leak_close.json"
@@ -196,7 +195,7 @@ def closed_words(leak: dict) -> str:
 
 
 def choice_words(leak: dict, cell: float | None, *, tried: bool) -> str:
-    """What the stop found, in plain words (the way forward is its own sentence, LEAK_WAY)."""
+    """What the stop found, in plain words (no fixed way forward: Opus tells it, cfd_engineer.InternalCfdJob)."""
     head = (f"The fluid gets out through a hole about {_mm(leak['width_mm'])} mm wide at {_at(leak['at_mm'])} that is "
             "not marked as an opening")
     if tried:
@@ -209,21 +208,13 @@ def choice_words(leak: dict, cell: float | None, *, tried: bool) -> str:
     return head + why + "."
 
 
-#: INT-tmp45: the stop's way forward - one sentence and its one click (contracts/one_click): the stage shows the part
-#: again, where the hole is marked an opening or closed (the two stickers below, proposed there)
-LEAK_WAY = OC.way("and I will show your part again, so you can mark that hole as an outlet or as closed (closed for "
-                  "the mesh only - your file stays as it is)")
-
-
 def choice_record(leak: dict, cell: float | None, words: str) -> dict:
-    """The stop's record: its one-click way forward (LEAK_WAY, the product's click record) and the two stage stickers
-    at the hole it proposes (the confirmation's opening shape: role, centroid_mm, diameter_mm) - use it as an
+    """The stop's record: what was found and the two stage stickers at the hole it proposes (the confirmation's opening shape: role, centroid_mm, diameter_mm) - use it as an
     opening, or close it."""
     at = [round(float(v), 2) for v in leak["at_mm"]]
     size = round(float(leak["width_mm"]), 3)
     return {"rule": RULE, "at_mm": at, "width_mm": size, "wall_cell_mm": None if cell is None else round(cell, 3),
             "passage_mm": leak.get("passage_mm"), "from": leak.get("from"), "words": words,
-            OC.WAY_KEY: dict(LEAK_WAY), "choices": [dict(c) for c in LEAK_WAY["choices"]],
             "stickers": [{"role": "outlet", "centroid_mm": at, "diameter_mm": size},
                          {"role": "not_an_opening", "centroid_mm": at, "diameter_mm": size}]}
 
@@ -258,29 +249,21 @@ def close_for_run(ws: Path, leak: dict) -> dict:
     return done
 
 
-def tell_closed(ws: Path, leak: dict) -> tuple[str, bool]:
-    """The closed hole as a problem to fix on the delivered mesh (contracts/problems_to_fix, when present); else kept as
-    a told note for the result. (the sentence, whether it went as a problem)."""
+def tell_closed(ws: Path, leak: dict) -> str:
+    """The closed hole kept as a told note for the result. Returns the sentence."""
     words = closed_words(leak)
-    try:
-        from meshpipeline.contracts import problems_to_fix  # type: ignore[attr-defined]
-    except ImportError:
-        problems_to_fix = None
-    if problems_to_fix is not None:
-        problems_to_fix.add(ws, words, label="a hole was closed", where=_at(leak["at_mm"]))
-        return words, True
     from meshpipeline.contracts.user_notes import record_remark
     record_remark(ws, words, by=REMARK)
-    return words, False
+    return words
 
 
 def record_choice(ws: Path, leak: dict, cell: float | None, *, tried: bool) -> str:
-    """The stop with its way forward: the staging refusal (INS-44's record, its facts carrying the way and the choice)
-    and the choice file beside the run. Returns the words said live (what was found, then the way's sentence)."""
+    """The stop: the staging refusal (INS-44's record, its facts carrying the choice) and the choice file beside the
+    run, for Opus to tell. Returns what was found, in plain words."""
     from meshpipeline.cad.internal_surface import record_staging_stop
     words = choice_words(leak, cell, tried=tried)
     choice = choice_record(leak, cell, words)
-    record_staging_stop(ws, "hex core", words, way=LEAK_WAY)
+    record_staging_stop(ws, "hex core", words)
     try:
         from meshpipeline.engines.preflight import PREFLIGHT_RECORD
         p = Path(ws) / PREFLIGHT_RECORD
@@ -290,13 +273,14 @@ def record_choice(ws: Path, leak: dict, cell: float | None, *, tried: bool) -> s
     except (OSError, ValueError, ImportError):
         logger.warning("bodyfit internal (%s): the choice was not added to the staging refusal", RULE, exc_info=True)
     (Path(ws) / CHOICE_FILE).write_text(json.dumps(choice, indent=1), encoding="utf-8")
-    return f"{words} {LEAK_WAY['words']}"
+    return words
 
 
 async def staged(ws: Path, state, publish, again: Callable[[], _R]) -> _R:
     """INT-tmp13 round one staging call of the hex core's internal drive: its record; on a leak stop, a hole no wider
     than its wall cell is closed and the staging run once more (its record, or its own stop), a wider one raises
-    LeakAsked with the choice recorded and said. Any other stop is raised as it came."""
+    LeakAsked with the choice recorded - not said here: Opus is told the stop and says it. Any other stop is raised as
+    it came."""
     from meshpipeline.engines.bodyfit.driver import _tell
     ws = Path(ws)
     try:
@@ -311,24 +295,20 @@ async def staged(ws: Path, state, publish, again: Callable[[], _R]) -> _R:
     logger.info("bodyfit internal (%s): leak %s mm wide at %s; wall cell %s mm (%s)", RULE, leak["width_mm"],
                 leak["at_mm"], cell, why)
     if cell is None or float(leak["width_mm"]) > cell:
-        words = record_choice(ws, leak, cell, tried=False)
-        await _tell(publish, words, "bodyfit:leak-choice")
-        raise LeakAsked(words) from first
+        raise LeakAsked(record_choice(ws, leak, cell, tried=False)) from first
     done = close_for_run(ws, leak)
     try:
         rec = await asyncio.to_thread(again)
     except InternalSurfaceError as exc2:
         if leak_of(ws, exc2) is None and not isinstance(exc2, LeakAsked):
             raise
-        words = record_choice(ws, leak, cell, tried=True)
-        await _tell(publish, words, "bodyfit:leak-choice")
-        raise LeakAsked(words) from exc2
-    words, as_problem = tell_closed(ws, leak)
+        raise LeakAsked(record_choice(ws, leak, cell, tried=True)) from exc2
+    words = tell_closed(ws, leak)
     (ws / CLOSED_FILE).write_text(json.dumps({**done, "leak": leak, "wall_cell_mm": round(cell, 3), "cell_from": why,
-                                              "words": words, "as_problem": as_problem}, indent=1), encoding="utf-8")
+                                              "words": words}, indent=1), encoding="utf-8")
     await _tell(publish, words, "bodyfit:leak-closed")
     return rec
 
 
-__all__ = ["CHOICE_FILE", "CLOSED_FILE", "LEAK_WAY", "RULE_PLACED", "LeakAsked", "RULE", "choice_record", "choice_words",
+__all__ = ["CHOICE_FILE", "CLOSED_FILE", "RULE_PLACED", "LeakAsked", "RULE", "choice_record", "choice_words",
            "close_for_run", "closed_words", "leak_of", "past_a_lid", "staged", "tell_closed", "wall_cell_mm"]

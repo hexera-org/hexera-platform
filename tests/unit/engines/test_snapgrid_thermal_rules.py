@@ -182,8 +182,7 @@ def _surface_heater() -> Ecxml:
 def test_a_surface_heater_is_measured_like_a_heated_part():
     pl = _place(_surface_heater())
     f = TR.facts(pl)
-    if not f.heated_rects:
-        pytest.skip("this model places the 2D source on no rectangle record")
+    assert f.heated_rects, "the 2D source lands on a rectangle record"
     plan = _level("standard")
     lay = B.build_layout(pl, plan)
     res = TR.audit(pl, lay, lay.plan, plan)

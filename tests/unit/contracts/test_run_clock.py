@@ -54,17 +54,13 @@ def test_each_attempt_gets_a_share_and_the_last_keeps_what_is_left():
 
 def test_the_hex_core_can_never_spend_4830_s_before_it_steps_aside(job):
     from meshpipeline.contracts.native_time import CLOUD_RUN_WALL_S, held_short_of_the_wall, wall_for
-    from meshpipeline.pipeline.engine_fallback import remaining_seconds
     ws = job(1)
     RC.open_attempt(ws, engine="bodyfit")
     RC.plan(ws, cells=4_000_000)
     cap = wall_for(ws)
     assert cap <= RC.ceiling_s() * RC.FIRST_SHARE + 1 < CLOUD_RUN_WALL_S
     assert held_short_of_the_wall(ws)                                 # stopped there, never re-run on a VM
-    # the hex core's deadline is its share's end (TIME-tmp1 amended: told before it plans)
-    left = remaining_seconds({"job_id": "job-1"}, now=time.time())
-    assert left <= RC.ceiling_s() * RC.FIRST_SHARE + 1
-    assert left < 4830 and cap < 4830
+    assert cap < 4830
 
 
 def test_a_run_past_its_share_is_cut_over_while_the_next_engine_has_time(job):

@@ -36,6 +36,15 @@ from meshpipeline.contracts import user_notes as un
 SID = uuid.UUID("abab1111-2222-4222-b222-abababababab")
 
 
+def _sized_here(placement, *, budget_s: float | None = None, clock=None) -> dict:
+    """The three detail levels sized in this process (the check sizes them in a child: detail_levels_bounded)."""
+    import time as _t
+
+    from meshpipeline.application import thermal_view as tv
+    return {"default": tv.DEFAULT_LEVEL, **dict(tv._sized_levels(
+        placement, budget_s=tv.DETAIL_TIME_BUDGET_S if budget_s is None else budget_s, clock=clock or _t.monotonic))}
+
+
 @pytest.fixture(scope="module")
 def view(tmp_path_factory):
     """The set-top box's thermal view, as the check serves it."""
@@ -52,7 +61,7 @@ def view(tmp_path_factory):
     src.write_bytes(set_top_box().xml())
     canonical = canonicalise(src, work / "out", stem="geometry", ecxml_form="placed")
     placement = place(read_ecxml(src))
-    return tv.thermal_view(read_ecxml_sidecar(canonical.path), placement, detail=tv.detail_levels(placement))
+    return tv.thermal_view(read_ecxml_sidecar(canonical.path), placement, detail=_sized_here(placement))
 
 
 def _confirmed_body(view, detail="standard"):
@@ -88,8 +97,8 @@ def test_the_files_own_names_are_its_words_not_ours():
 def test_the_holding_line_is_the_models_own_headline(view):
     line = gh.hold_reply(True, view["headline"])
     assert line == (f"{gh.DRAWING_MARK} Set-top box, vented: a Flotherm thermal model with 8 parts, 8.7 W in "
-                    "total and 35 °C room air. The parts are beside this chat; it goes on by itself - tell me here if anything "
-                    "should change.")
+                    "total and 35 °C room air. The parts are beside this chat; it goes on by itself.")
+    assert not any(" me " in f" {t} " or "I'll" in t for t in (line, gh.hold_reply(True, ""), gh.wait_reply(True)))
     for said in (line, gh.hold_reply(True, ""), gh.wait_reply(True)):
         assert said.startswith(gh.DRAWING_MARK) and ("goes on by itself" in said or "go on by itself" in said)
         assert "Mesh this model" not in said and "Proceed" not in said
@@ -137,10 +146,6 @@ async def test_before_the_check_has_read_the_file_the_format_says_it_is_a_therma
 async def test_an_ordinary_upload_keeps_the_generic_holding_line(monkeypatch):
     out, _ = await _settle(monkeypatch, applies="queue", said="water through this elbow")
     assert out.reply == gh.HOLD_REPLY
-    # words that do not say what the mesh is for get the one purpose question first, with buttons
-    from meshpipeline.application import purpose_map as pm
-    out, _ = await _settle(monkeypatch, applies="queue")
-    assert out.status is msg.MessageStatus.purpose_question and out.reply == pm.DOMAIN_QUESTION
 
 
 # --------------------------------------------------------------------- the declaration ----

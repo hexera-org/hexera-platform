@@ -155,8 +155,27 @@ async def test_on_a_kept_route_the_change_card_s_press_starts_its_change_run(sto
 
 # ------------------------------------------------------------------------------------- side notes (build checks, clock)
 def test_a_typed_gmsh_cfd_build_is_a_flow_build():
-    assert BC.route_of("gmsh_cfd") == "cfd" and BC.route_of("gmsh") == "fea" and BC.route_of("netgen_fea") == "fea"
-    assert [d["field"] for d in BC.defaults_for("gmsh_cfd")] == ["cells"]
+    # a typed gmsh CFD run records engine "gmsh" (no "<x>_cfd" engine exists): the build's own record says it is a flow
+    # build - the ledger lists "Boundary layers" on a flow build only - so it gets the cell-limit check (end_to_end D1)
+    from meshpipeline.application.build_ledger_record import steps_of
+    flow_build = {"engine": "gmsh", "steps": steps_of([], flow=True)}
+    fea_build = {"engine": "gmsh", "steps": steps_of([], flow=False)}
+    assert BC.is_flow_build(flow_build) and not BC.is_flow_build(fea_build) and not BC.is_flow_build({"engine": "gmsh"})
+    assert BC.route_of("gmsh", flow=True) == "cfd" and BC.route_of("gmsh") == "fea" and BC.route_of("netgen_fea") == "fea"
+    assert [d["field"] for d in BC.defaults_for("gmsh", flow=True)] == ["cells"] and BC.defaults_for("gmsh") == []
+    assert not hasattr(BC, "CFD_SUFFIX")
+
+
+def test_check_build_gives_a_typed_gmsh_cfd_build_the_cell_limit(monkeypatch):
+    from meshpipeline.application import build_ledger as L
+    from meshpipeline.application.build_ledger_record import steps_of
+    build = {"number": 1, "engine": "gmsh", "facts": {"cells": 9_000_000_000}, "steps": steps_of([], flow=True)}
+    written: list = []
+    monkeypatch.setattr(L, "get_build", lambda sid, n: build)
+    monkeypatch.setattr(L, "part_checks", lambda sid: [])
+    monkeypatch.setattr(L, "set_checks", lambda sid, n, checks: written.append(checks))
+    rows = BC.check_build("sid", 1)
+    assert [r["field"] for r in rows] == ["cells"] and rows[0]["result"] == "failed" and written
 
 
 def test_the_default_cell_limit_reads_the_setting(monkeypatch):
@@ -167,6 +186,5 @@ def test_the_default_cell_limit_reads_the_setting(monkeypatch):
 
 
 def test_a_thinking_turn_is_not_lost_inside_its_own_clock():
-    assert not EC.overdue({"status": "thinking", "since": time.time() - (EC.TALK_LIMIT_S + 200)})
     assert not EC.overdue({"status": "thinking", "since": time.time() - (EC.TURN_STOP_S + 60)})
     assert EC.overdue({"status": "thinking", "since": time.time() - (EC.TURN_STOP_S + 200)})

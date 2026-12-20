@@ -114,7 +114,7 @@ def test_the_retired_inspection_is_catalogue_derived_and_sanctioned(m):
     insp = m["retired_inspections"]
     assert insp, "no retired-configuration inspection found - removed settings would be ignored"
     assert all(i["sanctioned"] for i in insp), f"unsanctioned inspection: {insp}"
-    assert {i["file"] for i in insp} == {"src/meshpipeline/runtime/startup.py"}
+    assert {i["file"] for i in insp} == {"src/meshpipeline/runtime/retired_names.py"}
 
 
 # exposure metadata explains every omission from the template

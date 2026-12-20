@@ -187,13 +187,20 @@ async def test_opus_s_route_overrides_the_word_patterns_before_the_plan_step(wor
 
 
 async def test_a_stage_open_on_another_route_opens_again(world):
+    # (wave 4, api R1: the stage before is Opus's - opus_stage -, never the flow a word rule reads from the message)
     world.row = _session(world.sid, ["air flowing around this road sign at 40 m/s"])
-    assert EC.early_route(world.row) == EC.EARLY_UNSAID       # (the stage opened on the flow its words read)
+    assert EC.early_route(world.row) == EC.EARLY_UNSAID       # no stage stands yet: the route is open
     key = (await _say(world, "air flowing around this road sign at 40 m/s")).engineer_reply
-    _opus_sets(world, key, "this road sign", "fea")
+    _opus_sets(world, key, "air flowing around this road sign", "external_cfd")
+    _answered(world, key, "That is the flow round the sign.")
+    got = await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
+    assert "restage" not in got and EC.early_route(world.row) == EC.EARLY_CFD   # nothing stood to open again
+    world.queued.clear()
+    key = (await _say(world, "no - it is the wind load on the sign I care about")).engineer_reply
+    _opus_sets(world, key, "the wind load on the sign", "fea")
     _answered(world, key, "That is a wind load on the sign: FEA.")
     got = await chat.engineer_reply(world.sid, key, owner_id="alice", organization_id="")
-    assert got["restage"] is True and got["awaiting_confirmation"] is False
+    assert got["restage"] is True and got["awaiting_confirmation"] is False   # the flow stage opens again as FEA
     assert EC.early_route(world.row) == EC.EARLY_FEA
 
 

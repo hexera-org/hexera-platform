@@ -59,7 +59,6 @@ def test_committed_fixture_exists():
     assert _FIXTURE.exists(), f"the committed 2D fixture is missing: {_FIXTURE}"
 
 
-@pytest.mark.skipif(not _FIXTURE.exists(), reason="fixture not generated")
 def test_driver_meshes_the_planar_fixture_end_to_end(tmp_path):
     pytest.importorskip("gmsh")
     shutil.copy2(_FIXTURE, tmp_path / "geometry.step")
@@ -77,7 +76,6 @@ def test_driver_meshes_the_planar_fixture_end_to_end(tmp_path):
     assert "CPS6" in (tmp_path / "mesh.inp").read_text()
 
 
-@pytest.mark.skipif(not _FIXTURE.exists(), reason="fixture not generated")
 def test_driver_rejects_a_spec_that_contradicts_the_declared_dimensionality(tmp_path):
     pytest.importorskip("gmsh")
     shutil.copy2(_FIXTURE, tmp_path / "geometry.step")
@@ -90,7 +88,6 @@ def test_driver_rejects_a_spec_that_contradicts_the_declared_dimensionality(tmp_
     assert "contradicts" in proc.stderr
 
 
-@pytest.mark.skipif(not _FIXTURE.exists(), reason="fixture not generated")
 def test_driver_rejects_unknown_curve_tags(tmp_path):
     pytest.importorskip("gmsh")
     shutil.copy2(_FIXTURE, tmp_path / "geometry.step")
@@ -103,7 +100,6 @@ def test_driver_rejects_unknown_curve_tags(tmp_path):
 
 
 @pytest.mark.external_fixture   # this ONE case needs the external elbow90 (3D); the rest use the committed 2D fixture
-@pytest.mark.skipif(not _FIXTURE.exists(), reason="fixture not generated")
 def test_driver_rejects_a_nonplanar_geometry_declared_2d(tmp_path):
     pytest.importorskip("gmsh")
     solid = REPO_DIR / "tests" / "fixtures" / "external" / "geometry" / "elbow90_fluid.step"

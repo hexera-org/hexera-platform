@@ -42,9 +42,10 @@ ENGINES = ("cfmesh", "gmsh", "snappy_multiregion")
 
 RULE = "AIG-1"
 
-#: gmsh's plan: first order, curvature points, optimised, no groups - and no size: the engine's own size from the
-#: part (engines/gmsh/driver: its factor of the diagonal, the passage field and the clamps) stands
-GMSH_SPEC = {"element_order": 1, "curvature_nodes": 24, "optimize": True, "groups": []}
+#: gmsh's plan: first order, optimised, no groups - and no size and no curvature points: the engine's own size from
+#: the part (engines/gmsh/driver: its factor of the diagonal, the passage field and the clamps) and its own curvature
+#: default stand (reviewer_render D2: the plan invents no number of its own)
+GMSH_SPEC = {"element_order": 1, "optimize": True, "groups": []}
 
 
 def covers(engine: str) -> bool:
@@ -106,7 +107,7 @@ class RulesBuilder:
         if "run_mesh" in names or last[1].get("mesh_already_production_grade"):
             # a run_mesh ran (or one before this plan already built a production-grade mesh):
             # submit it - submit_mesh and the gates judge it, never this plan
-            return self._result([("submit_mesh", {})])
+            return self._result([("submit_mesh", self.submit_args())])
         if last[0] in ("configure_mesh", "write_file") and last[1].get("success") is False:
             return self._result(text=f"The rules plan's {last[0]} was refused: "
                                      f"{str(last[1].get('error') or '')[:300]}")
@@ -133,6 +134,22 @@ class RulesBuilder:
                 return self._result([("configure_mesh", {"regions": regions})])
             return self._result([("run_mesh", {})])
         return self._result(text=f"There is no rules plan for the {e} engine.")
+
+    def submit_args(self) -> dict:
+        """submit_mesh's arguments: none - but on a user's dispute rebuild, the per-flag declaration submit_mesh
+        requires (contracts/human_flags.parse_flag_responses), said as what happened: the rules plan made no change
+        aimed at any flag and does not claim one addressed (wave 5 B, PROGRESS K4: an empty submit was refused, a dead
+        end on the kept route). The dispute's review then judges each flag on the mesh."""
+        from meshpipeline.contracts.human_flags import expected_ordinals
+        ordinals = expected_ordinals(self.state.get("user_dispute") or None)
+        if not ordinals:
+            return {}
+        return {"flag_responses": [
+            {"ordinal": n, "intended_correction": "the region the user flagged",
+             "change_made": "nothing aimed at this flag: the rules plan (no model) rebuilt the mesh with the "
+                            "engine's standard settings",
+             "affected_region": "", "believed_addressed": False}
+            for n in ordinals]}
 
     async def __call__(self, *, messages, tools=None, job_id="", user_id="", tool_choice="auto",
                        on_reasoning=None) -> ModelRoundResult:

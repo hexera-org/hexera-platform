@@ -231,7 +231,7 @@ def refusal_stands_over_mesh(refusal) -> bool:
         # TIME-tmp1: the mesher was stopped at its share of the run's clock - what it left on disk is no mesh
         return True
     if facts.get("launch_failed"):
-        # the mesher never started (engines/snappy/drivers._stop_on_launch_failure): whatever is on disk is no mesh
+        # the mesher never started (`launch_failed`, engines/snappy/native): whatever is on disk is no mesh
         return True
     # TIME-28: a cfMesh step stopped by its budget after the mesh was built, with nothing valid in hand - handed on
     return bool(facts.get("after_build") and (facts.get("port_region_dropped") or facts.get("fidelity_first")
@@ -565,7 +565,7 @@ async def _judge(state: PipelineState) -> dict:
         # semantics (gate crash = SystemFailure, never a mesh rejection) live in
         # run_gates, written once.
         from meshpipeline.cad.fluid_passages import openings_not_meshed
-        from meshpipeline.engines.gates import GateCtx, facts_of, run_gates
+        from meshpipeline.engines.gates import GateCtx, facts_of, run_gates, was_judged
         from meshpipeline.engines.registry import get_spec
         # INS-40: the openings the staging left unmeshed (a cavity no inlet opens into) were told before meshing;
         # the gates hold the mesh to the openings it was built for, and the verdict tells the rest (VER-13)
@@ -585,6 +585,8 @@ async def _judge(state: PipelineState) -> dict:
             if str(state.get("purpose") or "").strip() == "structural" else set()
 
         _gate_results: list[tuple[str, bool]] = []
+        # a gate that passed having measured nothing (engines/gates.not_judged) is never listed as a passed check
+        _unjudged: set[str] = set()
         # THE NOTE GATES that said no (engines/resolution_policy.NOTE_GATES, declared
         # blocking=False): their feedback, kept in _noted to become the sound mesh's notes below
 
@@ -593,6 +595,8 @@ async def _judge(state: PipelineState) -> dict:
             # in `except Exception`, which would swallow a lost claim, so publication happens
             # below where the refusal can propagate. The order is the gate order either way.
             _gate_results.append((key, ok))
+            if ok and not was_judged(_fb):
+                _unjudged.add(key)
             if not ok and _rp.is_note_gate(key):
                 _noted.append((key, _fb))
             # THE REVIEW'S COUNT (owner, 6 Dec: one caption format): "Running the checks · 6 of 11", said from the
@@ -625,7 +629,7 @@ async def _judge(state: PipelineState) -> dict:
                 # A NOTE, NOT A FAILED CHECK (LAD-cfd-3/4): never shown as a failed check - the
                 # run's result says it in full, and the router reads it
                 continue
-            if _ok and _key in _unlisted:
+            if _ok and (_key in _unlisted or _key in _unjudged):
                 continue
             if not _ok and not _gates_ok and _key == _gate_key:
                 # THE REFUSING GATE IS SAID ONCE, below, with what it measured: it was said here AND there,
@@ -718,12 +722,6 @@ async def _judge(state: PipelineState) -> dict:
             # of the wall ...") - so the review row says the number, not only what the check proves
             await _pub.acheck(_proves.get(_gate_key, _gate_key), ok=False,
                               detail=str((_refused_deliverable or {}).get("words") or ""))
-        # CFDREQ-33 (engines/snapped_keep): the attempt's choice is made - its kept snapped mesh stays only for the
-        # relative retry that adds the layers to it
-        from meshpipeline.engines.snapped_keep import settle as _settle_snapped
-        _settle_snapped(workspace, refused_gate=None if _gates_ok else _gate_key,
-                        facts=failure_facts if not _gates_ok and isinstance(failure_facts, dict) else None)
-
         if executor_success:
             # WHAT THE MEASUREMENT SAYS, on the run's live line: the executor's own record of the
             # mesh (the manifest's quality, or quality.json beside an FEA mesh), in plain words
@@ -986,16 +984,31 @@ async def _judge(state: PipelineState) -> dict:
     # (graph.node_engineer_refused): Opus fixes what the check found, or delivers its best mesh and says plainly what it
     # found. The refused mesh stays kept (LAD-cfd-8, below), so the run still ends on it when Opus's next attempt does
     # not deliver (graph._opus_end). Only with no attempt left is the mesh delivered here with the concern said.
+    # Wave 5 B (pipeline R1): ON OPUS'S RUN A CHECK'S CONCERN KEEPS ITS MEASURED WORDS ONLY - its fixed `way_on` ("ask
+    # for finer cells in your notes", "check the opening on the geometry stage and run again") names steps of the older
+    # routes; the user's next words go to Opus, which says the way on itself (fea_engineer.NEXT_STEP, its card).
+    _drop = ("also", "way_on") if _owned else ("also",)
+
+    def _said(c: dict) -> dict:
+        return {k: v for k, v in c.items() if k not in _drop}
+
     _engineer_kept = False
     _to_opus = _owned and _opus.attempts_left(state)
-    if (not executor_success and _refused_deliverable is not None and _opus.builds(state)
-            and not _to_opus):
+    # Wave 6 decision 7: A TYPED ENGINE OPUS HAS NO ROUTE FOR, ON OPUS'S RUN (gmsh CFD). Opus did not build the mesh and
+    # cannot take the refusal back (no Opus route drives this engine), and Opus's end delivers only a mesh Opus built
+    # (graph._opus_kept_mesh) - so a valid mesh a non-validity check refused was lost at `__end__` after one attempt.
+    # The never-fatal rail instead: it is delivered here with the refusal said, and recorded as not reviewed with the
+    # mesher named (agents/reviewer/visual.not_built_by_opus_words).
+    _typed_no_route = _owned and not _opus.builds(state) and not _opus.drives(state)
+    if (not executor_success and _refused_deliverable is not None
+            and (_opus.builds(state) and not _to_opus or _typed_no_route)):
         requirement_caveats = [*requirement_caveats, *[
-            {k: v for k, v in c.items() if k != "also"}
+            _said(c)
             for c in (_refused_deliverable, *(_refused_deliverable.get("also") or ()))
             if isinstance(c, dict) and (c.get("gate") != "cad_fidelity" or c.get("last_resort"))]]
-        logger.warning("Executor: the engineer's mesh is valid; %s refused it on our bar, so it is delivered with "
-                       "that said (NODE-1, one verdict per mesh) - job_id=%s", failed_gate, job_id)
+        logger.warning("Executor: the %s mesh is valid; %s refused it on one bar, so it is delivered with that said "
+                       "(NODE-1, one verdict per mesh) - job_id=%s",
+                       "typed engine's (no Opus route)" if _typed_no_route else "engineer's", failed_gate, job_id)
         executor_success, failed_gate, _refused_deliverable, _engineer_kept = True, "", None, True
 
     # A SOUND MESH SHORT OF ONE OF OUR OWN BARS (engines/resolution_policy): every blocking gate
@@ -1041,9 +1054,9 @@ async def _judge(state: PipelineState) -> dict:
         _concern_caveats = [*requirement_caveats,
                             *([] if _refused_deliverable.get("gate") == "cad_fidelity"
                               and not _refused_deliverable.get("last_resort")
-                              else [{k: v for k, v in _refused_deliverable.items() if k != "also"}]),
+                              else [_said(_refused_deliverable)]),
                             # ENG-tmp4: each later check's own concern, said beside it
-                            *[dict(c) for c in _refused_deliverable.get("also") or ()
+                            *[_said(c) for c in _refused_deliverable.get("also") or ()
                               if isinstance(c, dict) and (c.get("gate") != "cad_fidelity" or c.get("last_resort"))]]
         _last = next((str(c.get("last_resort")) for c in [_refused_deliverable, *(_refused_deliverable.get("also") or ())]
                       if isinstance(c, dict) and c.get("last_resort")), "")

@@ -287,10 +287,9 @@ gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gms
 def test_a_real_worker_turn_keeps_its_tries_numbers_spots_and_every_picture(tmp_path, store, registry_snapshot,
                                                                             monkeypatch):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, decide, derived
+    from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply
 
     from meshpipeline.application import study_service as SS
-    from meshpipeline.engineer.ports import Recorded, reply
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     from meshpipeline.engineer.session import EngineerSession
     registry_snapshot.load_all()
@@ -335,10 +334,9 @@ def test_a_real_worker_turn_keeps_its_tries_numbers_spots_and_every_picture(tmp_
 def test_a_worker_that_goes_straight_to_report_is_asked_once_for_its_lead_report(tmp_path, store, registry_snapshot,
                                                                                 monkeypatch):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, decide, derived
+    from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply
 
     from meshpipeline.application import study_service as SS
-    from meshpipeline.engineer.ports import Recorded, reply
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     from meshpipeline.engineer.session import EngineerSession
     registry_snapshot.load_all()

@@ -25,7 +25,6 @@ from typing import Any
 RULE = "VER-mark12"
 #: "unconfirmed": ON OPUS'S RUN, a mark (or words) no structured row of Opus's speaks of - not claimed done, nor
 #: claimed not made (final_result.marks_not_made_words counts only "not_done" and "partly"); Opus's report says
-STATUSES = ("done", "partly", "not_done", "unconfirmed")
 UNCONFIRMED = "unconfirmed"
 #: the lead every result line for an ask the user made starts with ("You asked for finer elements on your part: ...")
 ASKED_LEAD = "you asked for"
@@ -265,17 +264,18 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
 # ----------------------------------------------------------------------------------------- the words ----
 #: VER-mark24: a "Not done" row's one plain reason when no step said why
 NOT_ACTED = "Nothing in this run acted on this mark."
-#: VER-mark24: what the user can try after a "Not done" or "Partly done", by what the mark asked
+#: VER-mark24: what can still work after a "Not done" or "Partly done", by what the mark asked, said as a plain fact
+#: about what a mark does (wave 6: no line tells the user to type or say something; the way on is a mark and its card)
 #: (finer, coarser, even: said with an example size worked out from the size measured there - try_words; these are the
-#: tips when nothing was measured)
-TRY = {"finer": "You can try typing a size in mm here.",
-       "size": 'You can try a different size here, or mark a smaller spot.',
-       "coarser": "You can try typing a size in mm for this face.",
-       "quality": 'You can try "finer here": smaller elements there usually have better shapes.',
-       "layers": "You can try saying how many layers or how thin the first one should be, in mm.",
-       "even": "You can try a size in mm here, or mark a larger area so the size has room to blend.",
-       "smooth": "You can try marking a larger area, so the size has more room to change gently.",
-       "words": "You can try saying it again with a size or a place, or mark the spot on the part."}
+#: facts when nothing was measured)
+TRY = {"finer": "A mark that names a size in mm sets the size there directly.",
+       "size": "A different size, or a smaller marked spot, can come closer.",
+       "coarser": "A mark that names a size in mm sets the size on this face directly.",
+       "quality": "Smaller elements there usually have better shapes.",
+       "layers": "A mark that names the number of layers, or the first layer's thickness in mm, sets them directly.",
+       "even": "A size in mm here, or a larger marked area, gives the size room to blend.",
+       "smooth": "A larger marked area gives the size more room to change gently.",
+       "words": "A mark on the part whose words name a size or a place can be acted on."}
 
 
 #: VER-mark24: the size a "try" example suggests, from the size measured there now - twice it for coarser, half it for
@@ -304,10 +304,10 @@ def try_words(kind: str, row: Mapping) -> str:
     from meshpipeline.engines.mark_measure import _g
     mm = _g(now * TRY_STEP[kind])
     if kind == "coarser":
-        return f'You can try typing a size here, for example "{mm} mm on this face".'
+        return f"A mark that names a larger size, for example {mm} mm on this face, sets it directly."
     if kind == "finer":
-        return f'You can try typing a size here, for example "{mm} mm here".'
-    return f'You can try a size here, for example "{mm} mm here", or mark a larger area so the size has room to blend.'
+        return f"A mark that names a smaller size, for example {mm} mm here, sets it directly."
+    return f"A size here, for example {mm} mm, or a larger marked area, gives the size room to blend."
 
 
 def _sentence(s: str) -> str:
@@ -369,4 +369,4 @@ def _tidy(row: dict, *, opus: bool = False) -> dict:
     return row
 
 
-__all__ = ["RULE", "STATUSES", "UNCONFIRMED", "rows"]
+__all__ = ["RULE", "UNCONFIRMED", "rows"]

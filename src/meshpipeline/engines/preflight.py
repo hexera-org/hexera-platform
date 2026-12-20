@@ -52,9 +52,6 @@ class PreflightRefusal:
             logger.exception("pre-flight: could not write the refusal record - the executor will "
                              "report the missing mesh instead")
 
-    def as_feedback(self) -> GateFeedback:
-        return refuse(self.builder_text, self.cause, **self.facts)
-
 
 def read_refusal(workspace) -> PreflightRefusal | None:
     try:

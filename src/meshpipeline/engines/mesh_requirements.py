@@ -610,12 +610,12 @@ _NOT_MESH_HINTS: tuple[tuple[re.Pattern, str], ...] = (
     (re.compile(r"\b(?:ids?|numbering)\b|\b(?:node|element|cell|grid)s?\b.*\b(?:numbers?|offset|start\w*)\b", re.I),
      "node and element numbers start at 1; an offset is not a setting yet"),
     (re.compile(r"\b(?:mm|millimet\w+|cm|centimet\w+|metres?|meters?|inch\w*|units?)\b", re.I),
-     "every file we write is in metres and says so"),
+     "every file is written in metres and says so"),
     (re.compile(r"\b(?:cgns|ls-?dyna|optistruct|star-?ccm\+?|su2|exodus|med|unv|radioss|\.k)\b", re.I),
-     "we do not write that format yet; the formats we write are offered at download"),
+     "that format is not written yet; the formats that are written are offered at download"),
     (re.compile(r"\b(?:export\w*|files?|formats?|decks?|fluent|openfoam|nastran|abaqus|ansys|calculix|bdf|inp|cdb|"
                 r"ensight|solver)\b", re.I),
-     "every solver file we write comes with the mesh; pick the one you want at download"),
+     "every solver file comes with the mesh; pick the one you want at download"),
     (re.compile(r"\b(?:load\w*|forces?|pressure|supports?|fixed|clamp\w*|constrain\w*|materials?|steel|alumin\w*|"
                 r"modulus|densit\w*|temperature|heat|inlet|outlet|velocity|speed|turbulen\w*|k-?omega|k-?epsilon|"
                 r"sst|wall functions?|boundary conditions?|reynolds|viscosit\w*)\b", re.I),
@@ -1190,10 +1190,11 @@ _ONLY_THERE = re.compile(r"\b(?:no\s*where\s+else|not?\s+(?:any\s*where|elsewher
 
 
 def flow_sizes_picked_faces(engine: str) -> bool:
-    """NOTE-17: whether a FLOW engine sizes a picked face on its own triangles - snappyHexMesh and cfMesh do
-    (engines/cfd_requirements.snappy_picked / cfmesh_picked, CFDREQ-34); the others tell it with the next best
-    (VER-12 says so up front). VER-mark7: the body-fitted / hex-core engine too (engines/bodyfit/mark_sizing)."""
-    return str(engine or "").strip().lower() in ("snappy", "cfmesh", "bodyfit")
+    """NOTE-17: whether a FLOW engine sizes a picked face on its own triangles - cfMesh does on its 2D route
+    (engines/cfd_requirements.cfmesh_picked, CFDREQ-34); snappyHexMesh, built by the engineer's route, sizes the whole
+    wall only; the others tell it with the next best (VER-12 says so up front). VER-mark7: the body-fitted / hex-core
+    engine too (engines/bodyfit/mark_sizing)."""
+    return str(engine or "").strip().lower() in ("cfmesh", "bodyfit")
 
 
 #: NOTE-31: a whole-mesh word that only counts the user's own pick ("everything I've selected here", "all the faces I
@@ -1390,7 +1391,7 @@ _POINTS_AT_PICK = re.compile(
 #: the field of a row so moved: what it was, never applied anywhere (engines/*_requirements report it, unplaced_row)
 NOT_PLACED = "not_placed:"
 NOT_PLACED_WHY = ("this mesh cannot set that on some faces only, so it was not applied - and not applied to the whole "
-                  "mesh either; say it for the whole mesh to have it everywhere")
+                  "mesh either; a value asked for the whole mesh applies everywhere")
 
 
 def _unset(req: dict, row: Mapping) -> bool:
@@ -2621,7 +2622,11 @@ def _check(arguments: str, notes: str, route: str = "") -> tuple[dict, list[str]
 # #
 
 UNREAD_WORDS = ("If your notes asked for element sizes or quality limits for the whole mesh, they were not applied "
-                "this run: Opus, which reads them, gave no answer. This is our rules' own mesh.")
+                "this run: the step that reads them gave no answer. This mesh is built to the rules' own sizes.")
+#: how a row nobody typed (`proposed`) is led on the result ("Default: ...", "Defaults, not typed by you: ..."); records
+#: from before 20 Dec led it "Our default", and every reader of the lead still takes that (DEFAULT_LEADS)
+DEFAULT_LEAD = "Default"
+DEFAULT_LEADS = (DEFAULT_LEAD, "Our default")
 
 
 def section(status: str, *, requirements: Mapping | None = None, dropped=None, not_applied=None, note: str = "",
@@ -2801,7 +2806,7 @@ def decided_asks(sec: Mapping | None, *, skip: tuple[str, ...] = ()) -> list[str
     out = [str(r["asked"]) for r in req.get("rows") or []
            if isinstance(r, Mapping) and r.get("asked") and not str(r.get("field") or "").startswith(skip)]
     out += [str(d) for d in sec.get("dropped") or [] if str(d).strip()]
-    out += [f'"{_short(str(q))}" (no setting of ours matches it)' for q in sec.get("not_applied") or [] if str(q).strip()]
+    out += [f'"{_short(str(q))}" ({NO_SETTING_MATCHES})' for q in sec.get("not_applied") or [] if str(q).strip()]
     # NOTE-15: an ask the product acted on outside the reading (the engine the notes name) is decided too
     out += [f'"{_short(str(q))}" ({str(e["line"]).removeprefix("From your notes: ").rstrip(".")})'
             for e in sec.get("acted") or [] if isinstance(e, Mapping) and e.get("line")
@@ -2866,6 +2871,18 @@ def strictness_unnamed(sec: Mapping | None) -> bool:
 
 #: NOTE-12: how a line that is no mesh setting starts
 NOT_MESH_LEAD = "Not a mesh setting"
+#: WORDS NO MESH SETTING MATCHES, told back (wave 6 J, decision 3: plain, no product "ours" and no "yet" promise). The
+#: readers of these lines match the 'Not applied: "<quote>"' head only (not_applied_words, model_route), so a stored
+#: line in the older wording ("- no mesh setting of ours matches it yet.") still reads the same.
+NO_SETTING_MATCHES = "no mesh setting matches it"
+
+
+def not_applied_line(quote) -> str:
+    """The one line that tells back words no mesh setting matches: 'Not applied: "<quote>" - no mesh setting matches
+    it.'"""
+    return f'Not applied: "{_short(str(quote))}" - {NO_SETTING_MATCHES}.'
+
+
 #: STD-6: how a line of the team's standard that is no setting is told (engines/meshing_standard.guidance_line)
 GUIDANCE_WORDS = "kept as guidance for the mesh planning"
 GUIDANCE_LEAD = f"From your settings, {GUIDANCE_WORDS}"
@@ -2938,8 +2955,8 @@ def words(sec: Mapping | None) -> list[str]:
         if why:
             out.append(f"{NOT_HERE_LEAD}: {r['asked']} - {why}.")
         elif r.get("proposed") is True:
-            # NOTE-xx: a row nobody typed is ours, never "from your notes"
-            out.append(f"Our default: {r['asked']}.")
+            # NOTE-xx: a row nobody typed is the default, never "from your notes"
+            out.append(f"{DEFAULT_LEAD}: {r['asked']}.")
         else:
             out.append(f"From your notes: {r['asked']}.")
     out += strictness_words(sec.get("requirements"))
@@ -2947,7 +2964,7 @@ def words(sec: Mapping | None) -> list[str]:
         out.append(str(sec["note"]))
     out += acted
     out += [f"Not applied: {d}." for d in sec.get("dropped") or []]
-    out += [f'Not applied: "{_short(q)}" - no mesh setting of ours matches it yet.' for q in sec.get("not_applied") or []]
+    out += [not_applied_line(q) for q in sec.get("not_applied") or []]
     out += not_mesh_words((sec.get("requirements") or {}).get("not_mesh"))
     return out
 
@@ -3528,10 +3545,10 @@ def told_status(r: Mapping) -> tuple[str, str, str]:
 
 def _asked_label(r: Mapping) -> str:
     """A row's label in the result's list: where it came from - the stage, the notes or settings, or (NOTE-xx, a row
-    nobody typed: `proposed`) our own default, never "You asked"."""
+    nobody typed: `proposed`) the default, never "You asked"."""
     came = str(r.get("from") or "")
     if r.get("proposed") is True:
-        return f"Our default: {r.get('asked')}"
+        return f"{DEFAULT_LEAD}: {r.get('asked')}"
     return (f"Chosen on the stage: {r.get('asked')}" if came == "stage"
             else f"Your {came} ask: {r.get('asked')}" if came else f"You asked: {r.get('asked')}")
 
@@ -3706,13 +3723,13 @@ def summary(rep: Mapping | None, *, kind: str = "mesh", not_applied: int | list 
 
 
 def defaults_said(rows: list) -> str:
-    """NOTE-xx: the rows nobody typed (`proposed`), said apart as our own defaults ("Our defaults, not typed by you:
+    """NOTE-xx: the rows nobody typed (`proposed`), said apart as the defaults ("Defaults, not typed by you:
     inlet velocity 2 m/s; outlet pressure 0 Pa."); "" with none. Pure."""
     asked = [str(r.get("asked") or "").strip().rstrip(".") for r in rows if isinstance(r, Mapping)]
     asked = [a for a in asked if a]
     if not asked:
         return ""
-    return f"Our default{'' if len(asked) == 1 else 's'}, not typed by you: {'; '.join(asked)}."
+    return f"{DEFAULT_LEAD}{'' if len(asked) == 1 else 's'}, not typed by you: {'; '.join(asked)}."
 
 
 #: the most lines said live before meshing (the rest are in the plan's words on the result)
@@ -3864,7 +3881,7 @@ async def decide(state: Mapping, *, route: str = "", job_id: str = "", run=None,
     return got if got is not None else without("invalid", "it gave no reading")
 
 
-__all__ = ["CONSUMER", "FILE", "KINDS", "KIND_WORDS", "PREFERRED_WORDS", "kind_in_words",
+__all__ = ["NO_SETTING_MATCHES", "not_applied_line", "CONSUMER", "FILE", "KINDS", "KIND_WORDS", "PREFERRED_WORDS", "kind_in_words",
            "prefers_quads", "MAX_LIVE", "asked_rows", "change_of", "not_applied_words", "finish_report", "limit_row", "line", "live_words",
            "pct", "report_words", "share_words", "summary", "MEASURES", "RULE_NOTHING", "RULE_NOT_APPLIED", "RULE_READ", "SHAPES", "SIZES", "SYSTEM",
            "TOOL", "UNITS_MM", "UNREAD_WORDS", "check", "decide", "decisions", "empty", "is_empty", "limit_words",

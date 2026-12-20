@@ -25,19 +25,6 @@ export const PROBLEM_WORDS = {
   unknown: "problem we couldn't identify",
 };
 
-/** The plural of each plain name, for counts ("3 thin gaps"). */
-const PLURAL = {
-  "thin gap": "thin gaps",
-  "overlapping parts": "overlapping parts",
-  "intersecting surfaces": "intersecting surfaces",
-  "folded surface": "folded surfaces",
-  "tiny or sliver feature": "tiny or sliver features",
-  "hole or open surface": "holes or open surfaces",
-  "damaged geometry": "areas of damaged geometry",
-  "seam problem": "seam problems",
-  "problem we couldn't identify": "problems we couldn't identify",
-};
-
 /** The plain name of a problem type: the table's for every type it knows. A type it does not know is named by the
  *  server's own display words (`type_text`) only when they read as words; never by the key itself. */
 export function problemName(type, typeText) {
@@ -51,12 +38,6 @@ export function aProblem(type) {
   if (n === "overlapping parts" || n === "intersecting surfaces") return n;
   if (n === "damaged geometry") return "damaged geometry";
   return (/^[aeiou]/.test(n) ? "an " : "a ") + n;
-}
-
-/** "3 thin gaps", "1 seam problem". */
-export function countOf(type, n, typeText) {
-  const one = problemName(type, typeText);
-  return `${n} ${n === 1 ? one : PLURAL[one] || one}`;
 }
 
 /* THE WORDS THE CUSTOMER MAY NEVER READ. Internal search vocabulary, internal step names and every class

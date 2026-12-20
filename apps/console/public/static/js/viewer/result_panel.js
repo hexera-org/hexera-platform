@@ -49,8 +49,8 @@ export function verdictOf(opts = {}, fea = null) {
     const missed = asksWords(opts.asks) || "something you asked for was not met";
     return { cls: "warn", head: `Delivered, but ${missed}.`, sub: "" };
   }
-  // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed"): the
-  // mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
+  // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed", or no
+  // outcome at all): the mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
   if (notReviewed(opts.outcome))
     return { cls: "warn", head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
       ? "The review could not finish; check the mesh before you rely on it." : "Check the mesh before you rely on it." };
@@ -487,16 +487,6 @@ export function solverChecks(surf = {}) {
   return ((s && s.solvers) || []).filter((x) => x && x.key && Array.isArray(x.checks) && x.checks.length);
 }
 
-/** The solver the user's own words named ("for Nastran", "Abaqus deck"), when the result can be checked against it;
- *  "" otherwise. `texts`: the run's notes as the notes reader wrote them. */
-export function namedSolver(texts = [], solvers = []) {
-  const said = (texts || []).map((t) => String((t && t.text) || t || "")).join(" ");
-  const names = { nastran: /\b(msc\s*)?nastran\b/i, abaqus: /\babaqus\b/i, ansys: /\b(ansys|mapdl)\b(?!\s*fluent)/i,
-                  openfoam: /\bopen\s*foam\b/i };
-  const hit = solvers.find((s) => names[s.key] && names[s.key].test(said));
-  return hit ? hit.key : "";
-}
-
 const OP_WORDS = { "<": "at least", "<=": "above", ">": "at most", ">=": "under" };
 const fig = (v) => (typeof v === "number" && Number.isFinite(v) ? String(Number(v.toPrecision(4))) : "-");
 
@@ -524,12 +514,12 @@ export function presetRows(solver) {
   const ok = checks.length - past.length;
   // (only the checks measured here: never read as every check the solver has)
   if (ok) rows.push({ met: true, text: past.length
-    ? `The other ${ok} ${solver.name} check${ok === 1 ? "" : "s"} we measure ${ok === 1 ? "is" : "are"} met`
-    : `Every ${solver.name} check we measure is met (${ok})` });
+    ? `The other ${ok} ${solver.name} check${ok === 1 ? "" : "s"} measured here ${ok === 1 ? "is" : "are"} met`
+    : `Every ${solver.name} check measured here is met (${ok})` });
   return rows;
 }
 
-/** The quiet choice above the Notes: "Check against: Our limits / Nastran / ...", and when a solver is chosen one
+/** The quiet choice above the Notes: "Check against: Hexera limits / Nastran / ...", and when a solver is chosen one
  *  line saying the result itself is unchanged. "" when the result holds no solver's counts. */
 export function checkChoiceHtml(job, solvers = [], chosen = "") {
   if (!solvers.length) return "";

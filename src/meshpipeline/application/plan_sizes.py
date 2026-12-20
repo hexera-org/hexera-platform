@@ -323,20 +323,3 @@ def _stand_or(session_id: str, plan: dict) -> dict:
         return {**stand, "no_notes": True} if stand else plan
     except Exception:  # noqa: BLE001 - the check's own
         return plan
-
-
-def payload(session_id: str) -> dict | None:
-    """The Sizes view from the plan kept for a session (mesh_lookup.kept_plan), with no session to read the notes'
-    state from - for a caller off the request path; the stage is served `next_payload`. None when the plan or the
-    face map is missing (a flow part: no plan face by face; a check still sizing). Never raises."""
-    try:
-        from meshpipeline.application import face_pick
-        from meshpipeline.application.mesh_lookup import kept_plan
-        plan = kept_plan(str(session_id))
-        if not plan:
-            return None
-        fm, scale = face_pick.current(str(session_id))
-        return build(plan, fm, scale)
-    except Exception:  # noqa: BLE001 - no Sizes view for this part
-        return None
-

@@ -109,7 +109,7 @@ async def _read_surfaces(SL, job_id: str) -> dict:
         # `get_internal`. A terminal surface the owner cannot read is not a delivered surface,
         # so scoping belongs in the assertion rather than being bypassed for convenience.
         row = await repo.get_for_owner(s, uuid.UUID(job_id), OWNER)
-        stored_fr = await repo.get_final_result(s, uuid.UUID(job_id))
+        stored_fr = row.final_result if row is not None else None
         artifacts = await arepo.get_by_job(s, uuid.UUID(job_id))
     rest_msg = render_message(FinalResult.from_dict(stored_fr)) if stored_fr else None
     ws_msg = render_message(FinalResult.from_dict(row.final_result)) if row.final_result else None

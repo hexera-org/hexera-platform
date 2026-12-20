@@ -42,7 +42,7 @@ def test_an_internal_plan_over_its_budget_is_made_coarser_before_it_runs(tmp_pat
     assert out["planned_cells"] == plan["estimated_cells"]
     note = out["budget_note"]
     assert note.startswith(f"The wall cells were made {plan['coarsened_levels']} levels coarser")
-    assert "so the mesh fits the 8 M cells one job builds" in note and "ask for a cell count" in note
+    assert "so the mesh fits the 8 M cells one job builds" in note and "A higher cell count keeps the finer wall." in note and "notes" not in note
     dic = (tmp_path / "system" / "meshDict").read_text()
     assert f"wall {{ cellSize {out['wall_cell_size']:.4g}" in dic or "wall { cellSize" in dic
 

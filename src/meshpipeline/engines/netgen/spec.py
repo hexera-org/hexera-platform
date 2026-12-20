@@ -14,7 +14,6 @@ from meshpipeline.engines.base import (
     FlowSupport,
     InputContract,
     MeshCapability,
-    ParamSpec,
     RunPolicy,
     TurfRow,
 )
@@ -138,14 +137,6 @@ SPEC = EngineSpec(
             "much of the wall got every layer.",
             "Tetrahedra need about twice the cells hexahedra do for the same resolution, so a long, "
             "thin passage costs more cells than on a hex-dominant mesher.",
-        ),
-        intake_params=(
-            ParamSpec(
-                key="wall_layers", values=("on", "off"), default="on",
-                ask="Should the mesh grow NEAR-WALL prism layers on the wall (needed whenever wall "
-                    "shear stress or the near-wall gradient matters), or is a plain tetrahedral "
-                    "fill enough?",
-            ),
         ),
         capabilities=(MeshCapability("body-surface", "fluid-volume", topologies=("internal",)),
                       MeshCapability("fluid-domain", "fluid-volume", topologies=("internal",))),

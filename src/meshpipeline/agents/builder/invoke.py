@@ -7,7 +7,7 @@ import logging
 from dataclasses import dataclass, field
 
 from meshpipeline.agents.builder.attempt import BuilderAttempt
-from meshpipeline.agents.builder.driver_run import STOP_REVIEWED_CASE_REPEATS, BuilderDriverRun
+from meshpipeline.agents.builder.driver_run import BuilderDriverRun
 from meshpipeline.application.execution_publisher import StaleExecutionPublish
 from meshpipeline.contracts.agent_loop import LoopExit
 from meshpipeline.contracts.event_stream import ExecutionEventPublisher
@@ -39,10 +39,6 @@ class TurnOutcome:
         return bool(self.api_failure)
 
     @property
-    def repeats_reviewed_case(self) -> bool:
-        return self.driver_stop == STOP_REVIEWED_CASE_REPEATS
-
-    @property
     def asked_user(self) -> bool:
         return self.driver_stop == STOP_ASKED_USER
 
@@ -53,7 +49,7 @@ class TurnOutcome:
 STOP_ASKED_USER = "engineer_asked_user"
 
 #: The driver markers that are stops the graph acts on - every other marker stays diagnostics only.
-_DRIVER_STOPS = frozenset({STOP_REVIEWED_CASE_REPEATS, STOP_ASKED_USER})
+_DRIVER_STOPS = frozenset({STOP_ASKED_USER})
 
 
 async def _run_engine_driver(driver, attempt: BuilderAttempt, state, *, job_id: str,
@@ -278,11 +274,9 @@ async def run_attempt(attempt: BuilderAttempt, state, *, job_id: str,
         if opus_run.owns(state):
             # A RUN OPUS OWNS ON A TYPED ENGINE OPUS HAS NO ROUTE FOR YET (gmsh CFD; lead decision 1, 20 Dec): no
             # builder model reads the user's words on Opus's part - the engine's own rules plan builds it, said as that
-            # engine's build, never as Opus's review (pipeline/graph, agents/reviewer)
-            if not rb.covers(attempt.engine):
-                logger.error("Builder: %s has neither an Opus route nor a rules plan on this run - nothing built "
-                             "- job_id=%s", attempt.engine, job_id)
-                return TurnOutcome()
+            # engine's build, never as Opus's review (pipeline/graph, agents/reviewer). Every engine with no driver on
+            # Opus's run is one the rules plan covers: snappy, VMTK and Netgen take Opus's driver wherever their
+            # admission lets them run, bodyfit and snap-grid always have one
             return await _run_rules_plan(attempt, state, job_id=job_id, publish=publish, timeout_s=timeout_s,
                                          why=f"the {attempt.engine} engine you asked for has no Opus route yet")
         if not rb.covers(attempt.engine):

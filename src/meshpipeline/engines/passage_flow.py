@@ -700,8 +700,9 @@ def judge_resolution(quality: dict | None, floor: float = PASSAGE_FLOOR_CELLS) -
 
 def refuse_under_resolved(verdict: ResolutionVerdict, advice: str, **facts):
     """The resolution floor's rejection, in one wording for every flow engine; `advice` is the
-    engine's own repair instruction for the builder. The facts carry the figure the verdict rests
-    on (`cells_across`, `needed`) and which passages it judged (`scope`)."""
+    engine's own lever (empty where the engine has no knob to name: the facts say it). The facts
+    carry the figure the verdict rests on (`cells_across`, `needed`) and which passages it judged
+    (`scope`)."""
     from meshpipeline.contracts.failure_cause import FailureCause
     from meshpipeline.engines.gates import refuse
 
@@ -721,7 +722,7 @@ def refuse_under_resolved(verdict: ResolutionVerdict, advice: str, **facts):
                  f"{verdict.median})")
     return refuse(
         f"[RESOLUTION] undermeshed: {x:g} {where} - a CFD mesh needs at least {verdict.floor:g} "
-        f"everywhere (industry practice is 20-40). {advice}",
+        f"everywhere (industry practice is 20-40)." + (f" {advice}" if advice else ""),
         FailureCause.UNDER_RESOLVED, cells_across=x, needed=verdict.floor, scope=verdict.scope,
         **facts)
 

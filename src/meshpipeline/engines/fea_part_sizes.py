@@ -456,7 +456,7 @@ def finer_words(row: Mapping) -> str:
     if row.get("chosen") and not row.get("marked"):
         said += (f" We took {row['chosen']} as the holes a bolt would use"
                  + (f"; {row['left']} are as they were" if row.get("left") else "")
-                 + " - say if you meant other holes.")
+                 + "; other holes can be named instead.")
     return said
 
 

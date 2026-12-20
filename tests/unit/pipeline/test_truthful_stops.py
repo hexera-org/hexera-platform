@@ -252,7 +252,7 @@ def test_an_unknown_record_is_never_told_as_a_crash(quiet_executor, tmp_path):
     assert "meshers_started" not in out["executor_failure_facts"]
     what, nxt = describe(out["executor_failure_cause"], out["executor_failure_facts"])
     assert "stopped before it finished writing" not in what and "on our side" in what
-    assert "run it again" in nxt
+    assert "Proceed on its card" in nxt
 
 
 def test_the_closing_message_of_an_attempt_that_never_meshed(quiet_executor, tmp_path):
@@ -267,7 +267,7 @@ def test_the_closing_message_of_an_attempt_that_never_meshed(quiet_executor, tmp
         failure_facts=out["executor_failure_facts"])
     text = fr.render_message(result)
     assert "No mesh was built: " in text and "stopped while preparing the mesh" in text
-    assert "We did not try again" in text
+    assert "Not tried again" in text
     for lie in ("stopped before it finished writing", "usually on our side", "crash"):
         assert lie not in text, text
 
@@ -299,13 +299,18 @@ def test_every_new_cause_has_words_and_a_ladder_class():
 
 
 def test_the_ladder_records_why_each_attempt_stopped():
-    f = lad.classify({"engine": "snappy", "executor_failed_gate": "finalize",
+    # a kept route's run (re-audit 3 tests R14): a 2D flow round a section on cfMesh - a 3D flow run is Opus's and
+    # never reaches the ladder
+    kept = {"engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D"}
+    from meshpipeline.pipeline import opus_run
+    assert not opus_run.owns(kept)
+    f = lad.classify({**kept, "executor_failed_gate": "finalize",
                       "executor_failure_cause": "not_built",
                       "executor_failure_facts": {"meshers_started": 0, "deterministic": True}})
     assert f.stop == "refused_by_design" and f.reason == "it stopped before its mesher started"
     # not retryable on this engine, and still an ENGINE failure: another engine may build it
     assert f.kind == lad.ENGINE
-    review = lad.classify({"engine": "snappy", "executor_success": True,
+    review = lad.classify({**kept, "executor_success": True,
                            "reviewer_verdict": "FAIL"})
     assert review.stop == "review_rebuild"
 

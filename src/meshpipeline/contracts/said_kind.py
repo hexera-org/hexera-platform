@@ -204,13 +204,4 @@ async def read(items: Iterable[Any], *, session_id: str = "", user_id: str = "",
     return [k or by_code(rows[i].get("text")) for i, k in enumerate(out)]
 
 
-def read_sync(items: Iterable[Any], **kw) -> list[str]:
-    """read() from a thread with no event loop (the code's reading when even that fails)."""
-    items = list(items)
-    try:
-        return asyncio.run(read(items, **kw))
-    except Exception:  # noqa: BLE001
-        return [by_code(w.get("text") if isinstance(w, Mapping) else w) for w in items]
-
-
-__all__ = ["ASK", "CHAT", "KINDS", "QUESTION", "RULE", "asks", "by_code", "clause_kind", "known", "of", "read", "read_sync", "remember"]
+__all__ = ["ASK", "CHAT", "KINDS", "QUESTION", "RULE", "asks", "by_code", "clause_kind", "known", "of", "read", "remember"]

@@ -252,7 +252,7 @@ def count_words(t: Mapping | None) -> str:
         return ""
     built = int(t.get("built") or 0)
     if t.get("kept_rules"):
-        return f"Your count ({asked:,} elements) was already met by our rules' own sizes."
+        return f"Your count ({asked:,} elements) was already met by the rules' own sizes."
     mode = str(t.get("mode") or "about")
     if built and mode in ("about", "at_most", "at_least") and not count_met(built, {"elements": asked, "mode": mode}):
         # NOTE-xx: a count the mesh missed is said as NOT MET, with the share that counts as met - never "sized to"
@@ -267,7 +267,7 @@ def count_words(t: Mapping | None) -> str:
             said += " That was as far as the sizes could go."
     rules = int(t.get("rules_elements") or 0)
     if t.get("scale", 1.0) > 1.0 and rules:
-        said += f" This is coarser than our accuracy rules ask for (about {rules:,} elements): results may be less exact."
+        said += f" This is coarser than the accuracy rules ask for (about {rules:,} elements): results may be less exact."
     if t.get("under_floor"):
         said += " Some elements are smaller than half the wall, finer than a shell usually needs."
     return said

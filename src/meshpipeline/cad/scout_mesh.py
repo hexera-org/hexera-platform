@@ -231,7 +231,7 @@ def scout_mesh(path: Path, *, scale_to_m: float, mapped: bool = True) -> ScoutRe
         notes.append("the mesh is open; its rims are read as the openings")
     elif rim_openings:
         body_kind, input_kind, flow, pool, conf = "surface", "solid-body", "external", rim_openings, 0.45
-        notes.append("the mesh is open on one side only, so it reads as a body in a flow; say if it is a passage")
+        notes.append("the mesh is open on one side only, so it reads as a body in a flow, not a passage")
         # AN OPEN LUMEN WITH ONE MOUTH (an airway tree cut at the trachea, its branches closed): its
         # other openings are its tubes' closed ends (cad/lumen), read on the skin with its open end
         # lidded - so "the fluid flows through it" has somewhere to leave by (INS-2)

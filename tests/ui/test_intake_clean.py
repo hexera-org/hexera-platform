@@ -81,8 +81,8 @@ def test_the_engine_is_chosen_with_no_card_and_the_plan_names_it_in_one_line(liv
 
 
 def test_an_engine_named_at_the_plan_step_is_typed_in_the_chat_as_said(live):
-    """NOTE-18: there is no notes box; "use cfMesh please" at the plan step is the user's own message in the chat (the
-    server's intake takes the engine from it)."""
+    """NOTE-18: there is no notes box; "use cfMesh please" at the plan step is the user's own message in the chat (Opus
+    reads it on Opus's part)."""
     session = "clean-note"
     live.evaluate("""(async () => {
       __JSON__

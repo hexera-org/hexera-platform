@@ -191,11 +191,6 @@ function materialWords(m) {
   return bits.join(" · ");
 }
 
-function sentenceOf(text) {
-  const t = String(text || "").trim().replace(/\.+$/, "");
-  return t ? t.charAt(0).toUpperCase() + t.slice(1) + "." : "";
-}
-
 /* -------------------------------------------------------------------------------- the panel */
 function tile(value, label, sub) {
   return `<div class="tm-tile"><b class="num">${esc(value)}</b><span>${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;

@@ -16,7 +16,7 @@ from meshpipeline.application.final_result import (
 from meshpipeline.engines import cell_need as CN
 
 WORDS = CN.over_words(44_300_000, 20_000_000, theirs=False,
-                      short="the thin parts (down to 1.37 mm thick) got about 1.2 cells across, not the 2 we aim for")
+                      short="the thin parts (down to 1.37 mm thick) got about 1.2 cells across, not the 2 the rule asks for")
 
 
 def _q(held: bool) -> dict:
@@ -32,7 +32,7 @@ def test_a_held_plan_is_delivered_with_what_the_part_needs_and_what_to_type():
     text = render_message(fr)
     assert text.startswith("Delivered with a note on its size:")
     assert "A good mesh of this part needs about 44 million cells (roughly 8 hours)" in text
-    assert "type a cell count in your notes, for example 45 million" in text
+    assert "Building it fully takes a run of about 45 million cells." in text
 
 
 def test_a_plan_that_got_what_it_needs_or_an_unsound_mesh_carries_no_note():

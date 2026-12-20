@@ -33,7 +33,7 @@ def test_reviewer_model_agrees_across_every_source():
     # the route is the one source the review call and the job record both read (no copy of the name)
     from meshpipeline.agents.reviewer.settings import VISUAL_REVIEWER_ROUTE
     sources = {
-        "generated .env": inventory.default_of("VISUAL_REVIEWER_MODEL"),
+        "generated .env": inventory.get("VISUAL_REVIEWER_MODEL").default,
         "the reviewer's route": VISUAL_REVIEWER_ROUTE.primary.model,
     }
     assert all(v is not None for v in sources.values()), f"a source is missing the key: {sources}"
@@ -65,7 +65,7 @@ def test_a_provider_key_with_a_trailing_newline_is_read_without_it(monkeypatch, 
 def test_the_authoritative_bucket_default_is_mesh_artifacts():
     # The settings inventory is the authority; the generated .env must carry the same value, or a
     # fresh clone comes up pointing at a different bucket than the one the code defaults to.
-    assert inventory.default_of("MINIO_BUCKET") == "mesh-artifacts"
+    assert inventory.get("MINIO_BUCKET").default == "mesh-artifacts"
     assert re.search(r"^MINIO_BUCKET=mesh-artifacts$", ENV_RENDERED, re.M), (
         "the generated .env does not carry the authoritative MINIO_BUCKET default")
 

@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import CHECKMESH_FATAL, fatal_defects
+from meshpipeline.engines.checkmesh_validity import fatal_defects
 from meshpipeline.sandbox.safe_exec import run_guarded
 
 logger = logging.getLogger(__name__)
@@ -46,8 +46,6 @@ _CM = {
     # (the sentence's full stop is not part of the number)
     "total_volume": re.compile(r"Total volume\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)"),
 }
-# checkMesh's validity failures: ONE reading for every OpenFOAM engine (engines/checkmesh_validity)
-_FATAL = CHECKMESH_FATAL
 
 
 def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") -> dict:
@@ -91,20 +89,3 @@ def check_mesh(workspace, *, bashrc: str = _DEFAULT_BASHRC, region: str = "") ->
         except Exception:
             pass
     return q
-
-
-def export_volume_vtk(workspace, *, bashrc: str = _DEFAULT_BASHRC, timeout: int = 300) -> str | None:
-    ws = Path(workspace)
-    reason = scan_case_dicts(ws)
-    if reason:
-        logger.warning("export_volume_vtk: %s", reason)
-        return None
-    cmd = f"source {bashrc} >/dev/null 2>&1 && foamToVTK -constant -noFaceZones"
-    try:
-        run_guarded(["bash", "-lc", cmd], cwd=str(ws), env=_foam_env(),
-                    capture_output=True, text=True, timeout=timeout)
-    except Exception:
-        logger.exception("export_volume_vtk: foamToVTK failed")
-        return None
-    hits = sorted(ws.glob("VTK/**/internal.vtu"))
-    return str(hits[0].relative_to(ws)) if hits else None

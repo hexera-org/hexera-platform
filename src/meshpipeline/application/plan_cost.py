@@ -684,9 +684,7 @@ def _measured(session_id: str, stored: Mapping, work: Path) -> tuple[dict, Any, 
     import copy
     import json
 
-    from meshpipeline.application import fea_check as FC
-    k = json.dumps([session_id, stored.get("source"), (stored.get("facts") or {}).get("scale_to_m"),
-                    FC.confirmed_connection(session_id), FC.confirmed_gap_joins(session_id)], sort_keys=True,
+    k = json.dumps([session_id, stored.get("source"), (stored.get("facts") or {}).get("scale_to_m")], sort_keys=True,
                    default=str)
     now = time.time()
     for old in [x for x, v in _MEASURED.items() if now - v[0] > MEASURED_KEEP_S]:
@@ -703,7 +701,6 @@ def _measure(session_id: str, stored: Mapping, work: Path) -> tuple[dict, Any, f
     """The uploaded part staged and measured as the run stages it (fea_plan_options.plan_staged: read at the check's
     unit, closed shells as solids, an assembly prepared with the user's answers), and the key the stage's kept plans
     must have been made for (fea_plan_options.plans_key, as fea_driver.drive reads it before anything restages)."""
-    from meshpipeline.application import fea_check as FC
     from meshpipeline.application.geometry_check import _fetch
     from meshpipeline.cad.ingest import canonicalise
     from meshpipeline.contracts.geometry_source import GeometrySourceRef
@@ -718,8 +715,9 @@ def _measure(session_id: str, stored: Mapping, work: Path) -> tuple[dict, Any, f
     ws = work / "staged"
     ws.mkdir()
     PO.stage_file(canonical.path, ws, to_metres=float((stored.get("facts") or {}).get("scale_to_m") or 0.001))
-    connection = FD.connection_of({"fea_connection": FC.confirmed_connection(session_id)})
-    gap_joins = FC.confirmed_gap_joins(session_id)
+    # (the run sets no fea_connection / fea_gap_joins: fea_driver's own defaults, as the run reads them)
+    connection = FD.connection_of({})
+    gap_joins = FD.gap_joins_of({})
     try:
         key = PO.plans_key(ws, connection=connection, gap_joins=gap_joins)
     except Exception:  # noqa: BLE001 - no key: the stage's plans are not reused, as in the run

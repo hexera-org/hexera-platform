@@ -41,7 +41,7 @@ def test_a_merge_or_a_rename_is_refused_with_the_way_out():
     assert found, "four sides merged into one patch must be refused before meshing"
     msg = found[0].message
     assert "keeps the file's 6 domain sides as separate patches" in msg
-    assert "set each one's role" in msg and "merging or renaming them isn't possible" in msg
+    assert "Each one's role (inlet, outlet or wall) can be set" in msg and "merging or renaming them isn't possible" in msg
     renamed = [("front", "inlet")] + [(s, "outlet") for s in SIDES[1:]]
     assert _admit(renamed)
 

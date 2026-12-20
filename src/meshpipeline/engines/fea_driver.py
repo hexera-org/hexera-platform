@@ -1284,8 +1284,7 @@ def run_plan(record: dict, surface, diag_m: float, *, ceiling_s, ai, kept: dict 
     """The plan the requirements make, for the plan card's cost (fea_plan_options.requirements_plan): the user's own
     count or sizes planned when they named one (PLAN-fea-27/29); with neither, the full-accuracy plan - the stage's
     kept one reused when it was made for this staged solid and this code and the AI changed nothing in it, held under
-    the size built without asking (RUN-18). No size picked on the stage and no "recommended" quicker mesh is applied:
-    no run reads either (clean-out, 20 Dec 2026)."""
+    the size built without asking (RUN-18)."""
     from meshpipeline.engines import fea_plan_options as PO
 
     if (target and not target.get("unread")) or sizes:
@@ -1297,7 +1296,7 @@ def run_plan(record: dict, surface, diag_m: float, *, ceiling_s, ai, kept: dict 
     # 5656805e reused the stage's plan and meshed 2 through the walls for "5 elements through the thickness")
     from meshpipeline.engines import control_appliers as CA
     reuse = kept if (unchanged and not CA.asked(record.get(CA.RECORD_KEY))) else None
-    got = PO.kept_plan(reuse, key, PO.FULL)
+    got = PO.kept_plan(reuse, key)
     # RUN-18: a kept plan past the size built without asking is planned again under it
     if got is not None and int((got.get("estimate") or {}).get("elements") or 0) <= ask_above():
         if _used(ai) is not None:
@@ -1597,29 +1596,6 @@ def _group_floors(zone_list: list[dict], floors_done: dict[str, float], group) -
         last = got
         floors.append(floor)
     return floors
-
-
-def could_fit(record: dict, surface, diag_m: float, *, cap: int, ai: dict | None = None, sizes: dict | None = None) -> bool:
-    """PLAN-fea-22 / TIME-12: whether a plan under `cap` can fit at all - every kind coarsened to its validity
-    minimums, the plan PLAN-fea-8's coarsening ends on when no kind fits (choose_plan), counted only as far as it
-    takes to tell (fits_only). False: choose_plan under `cap` would end at the minimums, still over - the quicker
-    mesh would not be offered, so it need not be planned. (Exact as far as a coarser floor never counts more
-    elements than a finer one: the coarsening's own search reads the counts so too.)"""
-    if FA.refines(_used(ai)):
-        ai = FA.without_refines(ai or {})       # AI-fea-5, as choose_plan coarsens
-    zone_list, _ = FA.apply_zones(P.zones(record), _used(ai), record, diag_m=diag_m)
-    if sizes:
-        zone_list = P.user_sized(zone_list, sizes)
-    floors_done: dict[str, float] = {}
-    for group in COARSEN_ORDER:
-        if not any(z["kind"] in group for z in zone_list):
-            continue
-        floors = _group_floors(zone_list, floors_done, group)
-        if floors:
-            floors_done = {**floors_done, **dict.fromkeys(group, floors[-1])}
-    plan = make_plan(record, surface, diag_m, limit=int(cap), ai=ai, sizes=sizes, recount=False,
-                     zone_floors=floors_done or None, fits_only=True)
-    return bool(plan["fits"])
 
 
 def _coarsen_group(record: dict, surface, diag_m: float, *, limit: int, ai, group,
@@ -2007,14 +1983,13 @@ def target_plan(record: dict, surface, diag_m: float, *, ai: dict | None, target
 
 
 def choose_plan(record: dict, surface, diag_m: float, *, ceiling_s: float | None = None, ai: dict | None = None, target: dict | None = None,
-                sizes: dict | None = None, correction: float | None = None, cap: int | None = None,
-                guard: bool = True) -> dict:
+                sizes: dict | None = None, correction: float | None = None, guard: bool = True) -> dict:
     """_choose_plan, its passes sharing the counting processes and the surface distances (TIME-12)."""
     from meshpipeline.engines import fea_size_field as SF
 
     with SF.sizing():
         return _choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, target=target,
-                            sizes=sizes, correction=correction, cap=cap, guard=guard)
+                            sizes=sizes, correction=correction, guard=guard)
 
 
 def ask_above() -> int:
@@ -2030,23 +2005,22 @@ def _millions(n: float) -> str:
 
 
 def held_words(needed: int, built: int, limit: int) -> str:
-    """RUN-18's line for a plan held under the size built without asking: what the full mesh needs, what is built, the
-    way to go finer."""
+    """RUN-18's line for a plan held under the size built without asking: what the full mesh needs and what is built
+    (a plain notice: no promised word action, wave 4 decision 2)."""
     return (f"The full-accuracy mesh needs about {_millions(needed)} elements, more than the {_millions(limit)} built "
-            f"without asking, so this mesh is about {_millions(built)}. To build the full one, type an element count "
-            "or pick the full-accuracy mesh.")
+            f"without asking, so this mesh is about {_millions(built)}. A run with an element count set builds to "
+            "that count instead.")
 
 
 def ask_words(needed: int, limit: int) -> str:
     """RUN-18's question when even the coarsest valid plan is past the size built without asking: nothing is meshed."""
     return (f"This part needs about {_millions(needed)} elements even at the coarsest sizes that keep every element "
-            f"valid. That is more than the {_millions(limit)} built without asking, so nothing was meshed. To go "
-            "ahead, type an element count, or a coarser element size for the whole part.")
+            f"valid. That is more than the {_millions(limit)} built without asking, so nothing was meshed. A run with "
+            "an element count, or a coarser element size for the whole part, goes ahead.")
 
 
 def _choose_plan(record: dict, surface, diag_m: float, *, ceiling_s: float | None = None, ai: dict | None = None, target: dict | None = None,
-                 sizes: dict | None = None, correction: float | None = None, cap: int | None = None,
-                 guard: bool = True) -> dict:
+                 sizes: dict | None = None, correction: float | None = None, guard: bool = True) -> dict:
     """PLAN-fea-8, NEVER A STOP BEFORE MESHING (Areen, 21 Oct): the rules' own plan when it fits under
     the limit; else the finest zones coarsened until it fits, never past what keeps elements valid,
     what that leaves short named (resolution_short); else - every zone at its validity minimum and
@@ -2054,19 +2028,14 @@ def _choose_plan(record: dict, surface, diag_m: float, *, ceiling_s: float | Non
     `target`: the element count the user named (element_target): PLAN-fea-27 scales the whole plan to it,
     both ways, inside the minimums and the largest machine; only a scaled plan that still does not fit the
     machine goes on to PLAN-fea-8's coarsening, as any plan over its limit does.
-    `guard` (RUN-18): with no count or sizes typed and no cap, the plan is held to ask_above() - the next-best plan
+    `guard` (RUN-18): with no count or sizes typed, the plan is held to ask_above() - the next-best plan
     under it by the same coarsening, said (`held`); when even every zone at its validity minimum is past it, the plan
-    carries `ask` and the run asks instead of meshing. Off only for the full-accuracy mesh the user picked (and the
-    stage's own full row, which shows that mesh's size so it can be picked)."""
+    carries `ask` and the run asks instead of meshing. Off only for the stage's own full row, which shows that mesh's
+    size."""
     limit, why = element_limit(record, ceiling_s)
-    if cap is not None and int(cap) < limit:
-        # PLAN-fea-22: THE QUICKER MESH THE USER PICKED - sized to the standard mesh job, the low-stress zones
-        # coarsened first (COARSEN_ORDER)
-        limit, why = int(cap), (f"the quicker mesh you picked: what the standard machine holds "
-                                f"({MESH_JOB_MEMORY_GIB:g} GiB)")
     held = 0
     user_led = bool(target and not target.get("unread")) or bool(sizes)
-    if guard and cap is None and not user_led and ask_above() < limit:
+    if guard and not user_led and ask_above() < limit:
         # RUN-18: THE PART DECIDES UP TO THE SIZE BUILT WITHOUT ASKING - past it, the next-best plan under it (the
         # low-stress zones coarsened first, COARSEN_ORDER), said; a count or sizes the user typed win over it
         held = ask_above()
@@ -2494,9 +2463,10 @@ SOLID_INSTEAD = "fea_solid_instead"
 
 def solid_instead_words(why: str) -> str:
     """NODE-2's line when the shell route stops before meshing: what stopped it, and that the part is meshed as one
-    solid by Opus instead - the next best, said (never a dead end)."""
+    solid by Opus instead - the next best, said (never a dead end). A plain notice: no first person, no promised
+    word action (wave 4, decision 2)."""
     return (f"The shell mesh could not be planned: {why}. So Opus meshes the part as a solid instead, and the result "
-            "says how it went. To try the shell again, tell me what to change first.")
+            "says how it went.")
 
 
 async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run, source_path: str = "",

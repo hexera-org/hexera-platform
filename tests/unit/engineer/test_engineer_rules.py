@@ -62,9 +62,9 @@ def test_the_best_mesh_is_kept_unless_a_rebuild_is_better_where_it_failed_and_no
 def test_engines_are_offered_by_what_they_do_and_the_plan_line_is_short():
     cfd = {r["engine"] for r in CAT.describe("cfd")}
     assert {"bodyfit", "snappy", "cfmesh", "vmtk", "netgen"} <= cfd and "gmsh" not in cfd
-    # no row the engineer can never build (clean-out, 20 Dec): no gmsh-only CFD route; snapgrid is the ECXML
-    # electronics mesher, never offered for CFD
-    assert "gmsh_cfd" not in CAT.ENGINES and "snapgrid" not in cfd
+    # no row the engineer can never build (clean-out, 20 Dec): no gmsh-only CFD route; snapgrid (the ECXML
+    # electronics mesher, its own pipeline) is no engine of the engineer's
+    assert "gmsh_cfd" not in CAT.ENGINES and "snapgrid" not in CAT.ENGINES
     assert CAT.default_engine("cfd") == "bodyfit" and CAT.default_engine("fea") == "gmsh"
     assert CAT.line("vmtk", True) == "Engine: VMTK, as you asked"
     assert CAT.line("bodyfit", False) == "Engine: hex core"
@@ -72,6 +72,15 @@ def test_engines_are_offered_by_what_they_do_and_the_plan_line_is_short():
     assert not ok and "not connected" in why
     assert not CAT.check_choice("netgen", "fea", {"gmsh", "netgen"})[0]
     assert not CAT.check_choice("snapgrid", "cfd", {"bodyfit", "snapgrid"})[0]
+
+
+def test_gmsh_on_a_cfd_part_is_told_as_no_opus_route_yet_never_as_unable_to_mesh_flow():
+    # end_to_end R3 (wave 6): a typed gmsh CFD run is built by gmsh's own plan, so Opus reads that fact
+    ok, why = CAT.check_choice("gmsh", "cfd", {"bodyfit", "gmsh"})
+    assert not ok and why == CAT.GMSH_CFD_NO_ROUTE
+    assert "no Opus CFD route yet" in why and "does not make" not in why and "gmsh's own plan" in why
+    # another engine outside its job keeps its own reason
+    assert "does not make FEA" in CAT.check_choice("snappy", "fea", {"snappy"})[1]
 
 
 def test_the_hex_core_takes_the_engineers_wall_size_layers_flow_and_says_what_it_cannot_do():

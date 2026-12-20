@@ -12,8 +12,7 @@ _STL = {"ref": {"original_filename": "phantom.stl", "suffix_hint": ".stl"}}
 
 
 def _request(**kw) -> dict:
-    s = {"purpose": "internal_cfd", "input_kind": "body-surface", "geometry": _STL,
-         "engine_ladder": {"passages": 2, "passages_source": lad.PASSAGES_STAGED}}
+    s = {"purpose": "internal_cfd", "input_kind": "body-surface", "geometry": _STL}
     s.update(kw)
     return s
 

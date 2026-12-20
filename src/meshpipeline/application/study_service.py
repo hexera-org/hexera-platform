@@ -24,11 +24,15 @@ from datetime import UTC, datetime
 from typing import Any
 
 from meshpipeline.application.study_store import MemoryStudyStore, StudyStore, now_iso
+from meshpipeline.engineer.routes.base import STALL_S
 from meshpipeline.settings import study as cfg
 
 logger = logging.getLogger(__name__)
 
 RULE = "WS-04"
+#: a working worker that has said nothing for this long is stalled: the engineer's own stall rule (STALL_S) doubled - a
+#: build may be quiet for a whole stall window and still be alive
+WORKER_SILENT_S = 2 * STALL_S
 
 
 class StudyError(Exception):
@@ -520,9 +524,9 @@ def pump() -> list[tuple[str, int, int]]:
 
 
 def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]]) -> bool:
-    """A working worker silent for longer than the engineer's own stall rule allows (settings/study.WORKER_SILENT_S) is
+    """A working worker silent for longer than the engineer's own stall rule allows (WORKER_SILENT_S) is
     recorded as Not delivered, so its round can end. True when one was."""
-    limit = _ports.clock().timestamp() - cfg.WORKER_SILENT_S
+    limit = _ports.clock().timestamp() - WORKER_SILENT_S
     stale = []
     for r in rounds:
         for w in r["workers"]:
@@ -532,7 +536,7 @@ def reap(st: Mapping[str, Any], rounds: list[dict[str, Any]]) -> bool:
                 if t < limit:
                     stale.append(int(w["build"]))
     for b in stale:
-        minutes = int(cfg.WORKER_SILENT_S // 60)
+        minutes = int(WORKER_SILENT_S // 60)
         worker_finished(st["id"], b, ok=False, status="not_delivered",
                         reason=f"Its worker said nothing for over {minutes} minutes, so it was taken as stalled.")
         _finish_ledger(st, b, status="not_delivered",

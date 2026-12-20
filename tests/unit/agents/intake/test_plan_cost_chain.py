@@ -167,7 +167,6 @@ def _wire(monkeypatch, part):
     monkeypatch.setattr(PC, "stage_sized", lambda sid: True)
     monkeypatch.setattr(GC, "read_check", lambda sid: {"source": {"x": 1}, "facts": {}})
     monkeypatch.setattr(PC, "_measured", lambda sid, stored, work: (part["record"], part["surface"], part["diag"], ""))
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: "")
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {})
 
 
@@ -240,7 +239,7 @@ def test_the_replies_and_count_lines_read_right():
                                "parts_text": PM.REST_OF_PART}])
     c1 = {"before": {"elements": 900_000}, "after": {"elements": 400_000}, "bigger_machine": False}
     v1 = view(whole, c1)
-    assert PT.reply_for({"text": GLOBAL}, v1, note_id="n1") == "I've set 3 mm elements on the whole part."
+    assert PT.reply_for({"text": GLOBAL}, v1, note_id="n1") == "Done: set 3 mm elements on the whole part."
     assert PT.cost_line(c1) == "That takes it from about 0.9 million to about 0.4 million elements."
     face = {"note": "n2", "quote": FACE, "size": "2 mm", "parts": [], "picked": True,
             "faces": [{"id": "f", "label": "Face 67 · round 92 mm"}], "parts_text": "the face you picked"}
@@ -248,7 +247,7 @@ def test_the_replies_and_count_lines_read_right():
     c2 = {"before": {"elements": 400_000}, "after": {"elements": 420_000}, "bigger_machine": False}
     v2 = view(both, c2)
     assert PT.reply_for({"text": FACE, "faces": face["faces"]}, v2, note_id="n2") == (
-        "I've set 2 mm elements on Face 67 (round 92 mm).")
+        "Done: set 2 mm elements on Face 67 (round 92 mm).")
     assert PT.cost_mine(v2, [face]) is None                 # under a quarter: no count line
     holes = {"note": "n3", "quote": HOLES, "size": "finer", "parts": ["Feature_1"], "parts_text": "4 areas"}
     c3 = {"before": {"elements": 420_000}, "after": {"elements": 857_000}, "bigger_machine": False}
@@ -383,11 +382,8 @@ def test_the_card_count_is_asked_for_once_and_follows_its_sizing_and_standard(mo
 
 
 def test_the_part_is_measured_once_for_the_costings_of_one_upload(monkeypatch, tmp_path):
-    from meshpipeline.application import fea_check as FC
     calls: list = []
     monkeypatch.setattr(PC, "_measure", lambda sid, stored, work: calls.append(1) or ({"faces": {}}, "S", 0.2, "k"))
-    monkeypatch.setattr(FC, "confirmed_connection", lambda sid: "")
-    monkeypatch.setattr(FC, "confirmed_gap_joins", lambda sid: True)
     monkeypatch.setattr(PC, "_MEASURED", {})
     stored = {"source": {"x": 1}, "facts": {"scale_to_m": 0.001}}
     first = PC._measured("s1", stored, tmp_path)
@@ -404,10 +400,3 @@ def test_nothing_typed_before_is_the_card_count():
     assert PC.nothing_typed(("planned", kept))
     typed = PC.inputs({"status": "used", "entries": [{"ask": "size"}]}, None, [])
     assert not PC.nothing_typed(("planned", typed)) and not PC.nothing_typed(("chained", {"elements": 5}))
-
-
-def test_the_why_follows_the_machine_the_count_names():
-    assert PO.nothing_to_choose({"standard": True}) == "The full-accuracy mesh fits the standard machine: there is nothing to choose."
-    said = PO.nothing_to_choose({"standard": False, "cores": 16, "where": "gce", "machine": "c2d-standard-32"})
-    assert said.startswith("The full-accuracy mesh fits in the standard machine's memory, so there is nothing to choose; "
-                           "it runs on ") and said.endswith(" to finish sooner.")

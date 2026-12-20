@@ -37,13 +37,8 @@
   "snappy": [
    "read_file",
    "list_directory",
-   "web_search",
-   "geometry_report",
    "submit_mesh",
-   "measure_scales",
-   "run_mesh",
-   "run_python",
-   "configure_mesh"
+   "run_mesh"
   ],
   "snappy_multiregion": [
    "read_file",
@@ -59,13 +54,8 @@
   "vmtk": [
    "read_file",
    "list_directory",
-   "web_search",
-   "geometry_report",
    "submit_mesh",
-   "measure_scales",
-   "run_mesh",
-   "run_python",
-   "configure_mesh"
+   "run_mesh"
   ]
  },
  "registry": [

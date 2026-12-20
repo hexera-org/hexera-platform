@@ -140,15 +140,17 @@ async def test_no_orphan_capture_row_can_be_created(SessionLocal):
 async def test_secret_shaped_values_are_redacted_before_they_reach_postgresql(SessionLocal,
                                                                               monkeypatch,
                                                                               tmp_path):
+    from tests.capture_authority import capture_scope
+
     import meshpipeline.settings.runtime as rtcfg
-    from meshpipeline.capture import scope, trace
+    from meshpipeline.capture import trace
 
     job_id = await _job(SessionLocal)
     monkeypatch.setenv("MY_PROVIDER_KEY", SECRETS["api_token"])
     monkeypatch.setattr(rtcfg, "JOBS_DIR", str(tmp_path), raising=False)
     set_modes(monkeypatch, collection=True)
 
-    with scope.capture_scope(OWNER, job_id):
+    with capture_scope(OWNER, job_id):
         trace.add_event(job_id, "executor_run",
                         {"stderr": f"failed with {SECRETS['api_token']} while reading "
                                    f"{SECRETS['local_path']}"},

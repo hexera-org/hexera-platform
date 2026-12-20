@@ -63,7 +63,6 @@ def test_the_review_line_counts_the_points_never_a_key_a_failure_title_or_a_prom
     assert line == "The review found one point to fix."
     many = N.review_line(passed=False, failed_axes=("a_b", "c_d", "e_f", "g_h", "i_j"))
     assert many == "The review noted 5 points; the result lists them." and not N.leaks(many)
-    assert N.pass_words(2, 6) == "Pass 2 of up to 6"
 
 
 def test_the_review_verdict_is_said_on_the_live_line():

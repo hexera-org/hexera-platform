@@ -25,7 +25,7 @@ AILOOP-9 THE PLAN. Before any local decision, one look at the whole part (three 
 big problems and the order to work on the areas; each local decision is given that plan.
 
 AILOOP-10 SET ASIDE, SAID. An area the model calls a mid-surface defect is listed for the mid-surface stage and costs
-no tool call; an area that needs a tool we lack is listed with the action wanted.
+no tool call; an area that needs a tool not built yet is listed with the action wanted.
 
 AILOOP-7 THE RECORD. One log per run: the summaries before and after, and per attempt the region, its pictures,
 the decision (and whether the model, the record or the code made it), the tool's own words, every check with its
@@ -573,9 +573,10 @@ async def run(mesh: ShellMesh, cad, *, geometry: str, notes: str = "", settings:
                     words = f"Area {region.label} is a mid-surface defect, sent back: {dec.defect or dec.reason}"
                 else:
                     wanted.append({**item, "wanted": dec.wanted})
-                    done[sig] = "needs a tool we lack"
-                    ev.update(outcome="needs a tool we lack", why=dec.wanted)
-                    words = f"Area {region.label} needs a tool we lack: {dec.wanted}"
+                    from meshpipeline.engines.shell_ai_fix import NEEDS_TOOL
+                    done[sig] = NEEDS_TOOL
+                    ev.update(outcome=NEEDS_TOOL, why=dec.wanted)
+                    words = f"Area {region.label} {NEEDS_TOOL}: {dec.wanted}"
                 events.append(ev)
                 entries.append(_entry(rule=RULE_ASIDE, decided="region", value=dec.verdict, source=_src(dec),
                                       inputs={"region": sig, "facts": region.facts}, words=words))
@@ -771,7 +772,7 @@ def _cite(job_id: str, entries: list[dict]) -> None:
 HOOK_ON: bool | None = None
 #: what the user reads when the loop could not run at all
 NOT_RUN_WORDS = {
-    "reach": "The mesh was not tidied: Opus could not be reached, so it is as first made.",
+    "reach": "The mesh was not tidied: the AI check could not be reached, so it is as first made.",
     "time": "The mesh was not tidied: no time was left for it, so it is as first made.",
     "error": "The mesh was not tidied: something went wrong, so it is as first made.",
 }

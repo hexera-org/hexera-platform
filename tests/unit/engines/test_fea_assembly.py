@@ -159,7 +159,7 @@ def test_the_estimate_holds_a_parts_base_at_its_centre():
     faces = [f"Part_2_Face_{j}" for j in range(1, 7)]
     zone = {"id": "P2", "kind": "part", "faces": faces, "size_m": 1.0e-3, "reach_m": 0.0, "part": "Part_2"}
     field = SizeField(surf, [zone], growth=1.3)
-    h = field.zone_size(np.array([[105e-3, 5e-3, 5e-3], [130e-3, 5e-3, 5e-3]]))
+    h = field.sizes(np.array([[105e-3, 5e-3, 5e-3], [130e-3, 5e-3, 5e-3]]))[0]
     assert h[0] == pytest.approx(1.0e-3)                                   # the centre: the part's own size
     assert h[1] == pytest.approx(1.0e-3 + 0.3 * 20e-3)                     # outside: grows from its faces
 
@@ -185,7 +185,7 @@ def test_the_pruned_size_field_equals_measuring_every_zone_everywhere():
     field = SizeField(surf, zones, growth=1.3)
     rng = np.random.default_rng(0)
     pts = rng.uniform([-5e-3, -5e-3, -5e-3], [55e-3, 65e-3, 45e-3], size=(4000, 3))
-    got = field.zone_size(pts)
+    got = field.sizes(pts)[0]
     want = np.full(len(pts), np.inf)
     for g in field.groups:
         if g.inside:

@@ -1,14 +1,14 @@
-// Responsibility: Let the user attach pictures and text files to the chat box and the notes box - the paper-clip,
+// Responsibility: Let the user attach pictures and text files to the chat box - the paper-clip,
 //   Ctrl+V of a picture, a drop on the box - upload each one and show it as a chip; and open what was sent.
 // Boundaries: the chip row itself is shell/chips.js; the send (composer.js, render/stage.js) only reads its payload.
 
-/* ATTACHING, JUST LIKE A CHAT APP. Each box gets one paper-clip button and nothing else until something is attached.
+/* ATTACHING, JUST LIKE A CHAT APP. The box gets one paper-clip button and nothing else until something is attached.
  *
- *   wire(name, {input, row, msg})  - the box `name` ("chat" | "notes"): `input` its textarea, `row` the element the
+ *   wire(name, {input, row, msg})  - the box `name` ("chat"): `input` its textarea, `row` the element the
  *                                    clip goes into (before the textarea), `msg` the one plain line under the box.
  *   idle(name)                     - resolves once no file in that box is still uploading (the send waits on it).
- *   mountAttach()                  - once, from the composer: the chat box, the notes box each time the plan card
- *                                    draws it again, and the sent pictures/files in the conversation and the notes.
+ *   mountAttach()                  - once, from the composer: the chat box and the sent pictures/files in the
+ *                                    conversation.
  *
  * A sent picture or file is drawn by the renderer as `[data-att]` markup (render/stage.js attHtml): this module fills
  * a picture's thumbnail and opens the stored file on a click. The route is owner-scoped, so the bytes are fetched
@@ -226,13 +226,6 @@ export function fill(root) {
   });
 }
 
-function wireNotes(root) {
-  root.querySelectorAll(".rc-notes-in").forEach((inp) => {
-    const box = inp.closest(".rc-notes-box");
-    wire("notes", { input: inp, row: inp.parentElement, msg: box && box.querySelector(".rc-notes-msg") });
-  });
-}
-
 let _mounted = false;
 export function mountAttach() {
   if (_mounted) return;
@@ -249,8 +242,8 @@ export function mountAttach() {
   }
   const stage = document.getElementById("stage");
   if (!stage) return;
-  const look = () => { wireNotes(stage); fill(stage); };
-  // the conversation and the plan card are drawn by the renderer at any time: what it draws is filled as it lands
+  const look = () => { fill(stage); };
+  // the conversation is drawn by the renderer at any time: what it draws is filled as it lands
   new MutationObserver(look).observe(stage, { childList: true, subtree: true });
   look();
 }

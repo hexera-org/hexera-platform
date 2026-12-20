@@ -1,5 +1,5 @@
 # Responsibility: Verify how an assembly's ties are settled for every solver (engines/fea_assembly_deck.settle_ties): never a node tied to a face it already lies on (a fused joint), only nodes within the tolerance, one master per node, no loop of ties, ADJUST=NO and the same tolerance and slave in the CalculiX, Nastran and Ansys files.
-# Boundaries: small hand-built tet meshes; no CAD, no mesher, no solver (tests/unit/engines/test_fea_textbook.py solves a fused-and-tied joint in CalculiX).
+# Boundaries: small hand-built tet meshes; no CAD, no mesher, no solver.
 from __future__ import annotations
 
 import re

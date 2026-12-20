@@ -238,15 +238,14 @@ def test_the_plan_stop_reaches_the_user_s_result_with_the_opening_the_gap_and_th
     # declared came out of the mesher with no faces ... run it again" from a plan that never started a mesher
     from meshpipeline.application.final_result import _cause_account
     from meshpipeline.engines.cfmesh.cfmesh_runner import neck_stop_refusal
-    from meshpipeline.engines.gates import cause_of, facts_of
     from meshpipeline.engines.preflight import read_refusal
     ws = tmp_path / "case"
     ws.mkdir()
     stop = _render(ws, 8_000)["neck_stop"]
     neck_stop_refusal(stop).write(ws)
-    fb = read_refusal(ws).as_feedback()
-    assert facts_of(fb)["port_region_dropped"] and facts_of(fb)["before_meshing"]   # still no wrap (LAD-cfd-12)
-    cause, what, next_step = _cause_account("finalize", cause_of(fb), facts_of(fb), "cfmesh")
+    fb = read_refusal(ws)
+    assert fb.facts["port_region_dropped"] and fb.facts["before_meshing"]   # still no wrap (LAD-cfd-12)
+    cause, what, next_step = _cause_account("finalize", fb.cause, fb.facts, "cfmesh")
     assert cause == "patch_not_captured"
     assert what.startswith("The plan stopped before meshing: outlet reaches the rest of its passage only through "
                            "a gap about 0.3 mm wide")
@@ -353,7 +352,6 @@ def test_a_built_mesh_that_lost_an_opening_ends_in_the_plan_stop_s_words_not_a_m
     (the opening, the narrowest gap on its way and where, what WAS built, the three ways out)."""
     from meshpipeline.application.final_result import _cause_account
     from meshpipeline.engines.cfmesh.cfmesh_runner import NECK_WAYS_OUT, after_build_refusal, neck_words
-    from meshpipeline.engines.gates import cause_of, facts_of
     from meshpipeline.engines.preflight import read_refusal
     ws = tmp_path / "case"
     ws.mkdir()
@@ -364,10 +362,10 @@ def test_a_built_mesh_that_lost_an_opening_ends_in_the_plan_stop_s_words_not_a_m
     ref = after_build_refusal(ws)
     assert ref is not None
     ref.write(ws)
-    fb = read_refusal(ws).as_feedback()
-    facts = facts_of(fb)
+    fb = read_refusal(ws)
+    facts = fb.facts
     assert facts["port_region_dropped"] and facts["after_build"] and not facts["before_meshing"]
-    cause, what, next_step = _cause_account("finalize", cause_of(fb), facts, "cfmesh")
+    cause, what, next_step = _cause_account("finalize", fb.cause, facts, "cfmesh")
     assert cause == "patch_not_captured"
     head = neck_words(["outlet_3"], 1.0e-4, [-0.00998, 0.15628, -0.00802])
     assert what.startswith("The mesh was not delivered: " + head)

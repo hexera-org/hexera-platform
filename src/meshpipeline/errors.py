@@ -9,6 +9,8 @@ import json
 import logging
 from datetime import UTC, datetime
 
+from meshpipeline.contracts.failure_cause import GO_AGAIN
+
 logger = logging.getLogger(__name__)
 
 
@@ -198,36 +200,31 @@ def classify_api_failure(api_failure: str) -> FailureClass:
 # User-facing (blameless) + operator (precise) + DB (coarse) mappings.
 # #
 _USER_MESSAGES: dict[FailureClass, str] = {
+    # (wave 6 J, decision 3: no "please try again" - a plain notice of what happened and whose it is, then the one
+    # way on, failure_cause.GO_AGAIN: the chat takes what to change and the new run starts on its card's Proceed)
     FailureClass.REVIEW_EVIDENCE_MISSING: (
-        "The review did not produce findings for all required quality criteria, so we could "
-        "not verify your mesh. This is on our side, not a problem with your geometry or "
-        "request. Please try again - we apologise for the inconvenience."
+        "The review did not produce findings for all required quality criteria, so the review could not "
+        "verify the mesh. This is on our side, not a problem with your geometry or request. " + GO_AGAIN
     ),
     FailureClass.PROVIDER_TRANSIENT: (
-        "Some of our systems are temporarily experiencing issues, so we couldn't "
-        "complete your mesh job right now. This is on our side, not a problem with "
-        "your geometry or request. Please try again in a few minutes - we apologise "
-        "for the inconvenience."
+        "Some of our systems were temporarily experiencing issues, so the mesh job did not "
+        "complete. This is on our side, not a problem with your geometry or request. " + GO_AGAIN
     ),
     FailureClass.PROVIDER_DOWN: (
-        "Opus, which this pipeline depends on, is currently unavailable, "
-        "so we couldn't complete your mesh job. This is on our side. Please try "
-        "again shortly - we apologise for the inconvenience."
+        "Opus, which this pipeline depends on, was unavailable, so the mesh job did not "
+        "complete. This is on our side, not a problem with your geometry or request. " + GO_AGAIN
     ),
     FailureClass.DEPENDENCY_DOWN: (
-        "We're having trouble reaching part of our infrastructure right now, so we "
-        "couldn't complete your mesh job. This is a temporary issue on our side - "
-        "please try again in a few minutes."
+        "Part of our infrastructure could not be reached, so the mesh job did not complete. "
+        "This is a temporary issue on our side, not a problem with your geometry or request. " + GO_AGAIN
     ),
     FailureClass.RESOURCE: (
-        "Your mesh job ran into a resource limit on our side before it could finish. "
-        "This is not a problem with your request. Please try again shortly; if it "
-        "keeps happening, let us know."
+        "The mesh job ran into a resource limit on our side before it could finish. This is "
+        "not a problem with your request; if it keeps happening, let us know. " + GO_AGAIN
     ),
     FailureClass.INTERNAL: (
-        "Something went wrong on our side while processing your mesh job. This is not "
-        "a problem with your geometry or request. Please try again in a few minutes - "
-        "we apologise for the inconvenience."
+        "Something went wrong on our side while processing the mesh job. This is not a "
+        "problem with your geometry or request. " + GO_AGAIN
     ),
     FailureClass.NOT_AUTHORIZED: (
         "That geometry isn't available on this account, so we couldn't start the mesh "
@@ -238,17 +235,15 @@ _USER_MESSAGES: dict[FailureClass, str] = {
         "so we stopped rather than mesh the wrong thing. This is on our side. Please "
         "upload the geometry again - we apologise for the inconvenience."
     ),
-    # Both next steps name what exists since the same conversation takes the next run once
-    # this one has ended (agents/intake/message.py): the words the console offers for it.
+    # Both next steps name what exists: the chat takes what to change and the new run starts on its card's
+    # Proceed (contracts/failure_cause.GO_AGAIN, lead decision 2) - never a typed "run it again", which starts nothing.
     FailureClass.WORKER_LOST: (
         "The worker running this job was lost before it finished, so the run was marked "
-        "failed. This is on our side, not your geometry or request - please try again: say "
-        "\"run it again\" in this chat to start a new run."
+        "failed. This is on our side, not your geometry or request. " + GO_AGAIN
     ),
     FailureClass.NEVER_STARTED: (
         "No worker picked this run up, so it never started and was marked failed. This is on "
-        "our side, not your geometry or request - please try again: say \"run it again\" in "
-        "this chat to start it again."
+        "our side, not your geometry or request. " + GO_AGAIN
     ),
 }
 

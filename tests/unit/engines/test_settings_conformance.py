@@ -229,13 +229,12 @@ def _asked(cid: str, mode: str, mesh_as: str = "solid") -> dict | None:
     return MR.requirements_of(MS.merge(s, MR.section("none"), route="fea", here=mesh_as))
 
 
-@pytest.mark.parametrize("mode", ["typed", "saved"])
-@pytest.mark.parametrize("cid", ["solid.linear", "solid.combo"])
+@pytest.mark.parametrize(("cid", "mode"), [(c, m) for c in ("solid.linear", "solid.combo")
+                                            for m in ("typed", "saved") if m == "typed" or T.BY_ID[c].saved])
 def test_linear_tets_are_built_and_said_as_applied(cid, mode):
-    """FEAW-new1: linear typed or saved on a solid sets the plan's order to 1, and is said as applied."""
+    """FEAW-new1: linear typed or saved on a solid sets the plan's order to 1, and is said as applied (saved only on
+    the rows the team can save: a typed-only row has no saved case)."""
     from meshpipeline.engines import fea_plan as P
-    if mode == "saved" and not T.BY_ID[cid].saved:
-        pytest.skip("a typed-only row")
     plan = P.with_order({"element": {"family": "tetrahedra", "order": 2, "solid_only": True}}, _asked(cid, mode))
     assert plan["element"]["order"] == 1, plan
     lines = _plan_lines(cid, "solid", mode)
@@ -960,7 +959,7 @@ def test_nearest_row_has_one_status():
 
 def test_assumed_conditions_are_never_called_accepted():
     """D: silence is not acceptance - the conditions row says the conditions are ours (assumed, our default), with the
-    fluid and speed. (One wording with the s07/s09 fix: "From the flow conditions we assumed", the row `proposed`.)"""
+    fluid and speed. (One wording with the s07/s09 fix: "From the default flow conditions", the row `proposed`.)"""
     from meshpipeline.engines import cfd_requirements as CR
     sec = CR.with_conditions(MR.section("none"), {"request_txt": _WATER_PIPE, "intake_patches": _PIPE_PORTS,
                                                   "purpose": "internal_cfd"})
@@ -968,4 +967,4 @@ def test_assumed_conditions_are_never_called_accepted():
     assert f"(wall functions, y+ 30-300, {FC.DEFAULT_WORDS})" in row["asked"], row["asked"]
     assert row["asked"].endswith("for water at 20 °C at 1 m/s") and row["proposed"] is True, row
     assert "accepted" not in " ".join(MR.words(sec))
-    assert MR.words(sec)[0].startswith("From the flow conditions we assumed:"), MR.words(sec)[0]
+    assert MR.words(sec)[0].startswith("From the default flow conditions (none were given):"), MR.words(sec)[0]

@@ -94,7 +94,6 @@ DEEPINFRA_READ_TIMEOUT: float    = float(optional_env("DEEPINFRA_READ_TIMEOUT", 
 DEEPINFRA_WRITE_TIMEOUT: float   = float(optional_env("DEEPINFRA_WRITE_TIMEOUT",   "30"))
 
 # search-result summarizer (a cheap model)
-SEARCH_SUMMARIZER_MODEL: str         = optional_env("SEARCH_SUMMARIZER_MODEL", "gpt-5.6-luna")
 SEARCH_SUMMARIZER_MAX_TOKENS: int    = int(optional_env("SEARCH_SUMMARIZER_MAX_TOKENS", "700"))
 SEARCH_SUMMARIZER_TEMPERATURE: float = float(optional_env("SEARCH_SUMMARIZER_TEMPERATURE", "0.2"))
 
@@ -187,7 +186,7 @@ DB_SSL_REQUIRED: bool = False
 if DATABASE_URL:
     POSTGRES_DSN, DB_SSL_REQUIRED = normalize_database_url(DATABASE_URL)
 
-# connection budgeting (see persistence/connection_budget.py)
+# connection budgeting (persistence/session._make_engine reads these)
 # Pool per PROCESS. Conservative production defaults, ROLE-specialised via env: the API service
 # keeps a modest pool; the pipeline JOB (one job, one graph) overrides these to a tiny pool in its
 # manifest so 20 concurrent one-shot jobs cannot each hold a large general-purpose pool.

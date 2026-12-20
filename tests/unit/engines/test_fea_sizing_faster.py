@@ -2,7 +2,6 @@
 
 - a recount with more cubes goes on from where the last count of the same field stopped (same histogram to the bit);
 - a pass that only asks whether the plan fits stops counting once it cannot (a plan that fits: same histogram);
-- the quicker mesh is not planned when it would not be offered (the size choice: the same words);
 - the joins' face pairs are measured only where the two faces can come within the gap limit (same joints).
 """
 from __future__ import annotations
@@ -14,7 +13,6 @@ import pytest
 
 from meshpipeline.engines import fea_driver as FD
 from meshpipeline.engines import fea_plan as P
-from meshpipeline.engines import fea_plan_options as PO
 from meshpipeline.engines import fea_size_field as SF
 
 
@@ -105,60 +103,6 @@ def test_a_fits_only_count_gives_the_same_answer(limit):
         _same(full, quick)
     else:
         assert quick.cubes <= full.cubes
-
-
-def _full_plan(elements: int) -> dict:
-    return {"estimate": {"elements": elements}, "zones": [], "coarsened": {}}
-
-
-def test_the_quicker_mesh_is_not_planned_when_it_would_not_be_offered(monkeypatch):
-    """Over the standard machine, with the quicker mesh unable to fit it even at the minimums: one choice, the same
-    words as when the quicker mesh was planned to its minimums - and its passes never run."""
-    record: dict = {"faces": {}, "hot_spots": []}
-    full = _full_plan(40_000_000)
-    planned: list = []
-
-    def choose(record, surface, diag_m, *, ai=None, cap=None, **_k):
-        planned.append(cap)
-        return full if cap is None else {**_full_plan(9_000_000), "coarsened": {"at_minimums": True}}
-
-    monkeypatch.setattr(FD, "choose_plan", choose)
-    monkeypatch.setattr(FD, "could_fit", lambda *a, **k: False)
-    out, plans = PO.options_and_plans(record, None, 1.0)
-    assert planned == [None]                                   # the quicker mesh was never planned
-    assert plans[PO.QUICKER] is None
-    # today's answer, the quicker mesh planned to its minimums
-    today, _q = PO.decide(record, full, {**_full_plan(9_000_000), "coarsened": {"at_minimums": True}})
-    assert out == today and out["choice"] is False
-
-
-def test_the_quicker_mesh_is_planned_when_it_may_be_offered(monkeypatch):
-    record: dict = {"faces": {}, "hot_spots": []}
-    planned: list = []
-
-    def choose(record, surface, diag_m, *, ai=None, cap=None, **_k):
-        planned.append(cap)
-        return _full_plan(40_000_000) if cap is None else _full_plan(1_000_000)
-
-    monkeypatch.setattr(FD, "choose_plan", choose)
-    monkeypatch.setattr(FD, "could_fit", lambda *a, **k: True)
-    out, plans = PO.options_and_plans(record, None, 1.0)
-    assert planned == [None, PO.standard_elements()] and out["choice"] is True
-
-
-def test_the_quicker_mesh_is_not_planned_when_the_full_one_fits_the_standard_machine(monkeypatch):
-    record: dict = {"faces": {}, "hot_spots": []}
-    planned: list = []
-    checked: list = []
-
-    def choose(record, surface, diag_m, *, ai=None, cap=None, **_k):
-        planned.append(cap)
-        return _full_plan(100_000)
-
-    monkeypatch.setattr(FD, "choose_plan", choose)
-    monkeypatch.setattr(FD, "could_fit", lambda *a, **k: checked.append(1) or True)
-    out, _plans = PO.options_and_plans(record, None, 1.0)
-    assert planned == [None] and not checked and out["choice"] is False
 
 
 def _cells_before(tris: np.ndarray, size: float) -> list[np.ndarray]:

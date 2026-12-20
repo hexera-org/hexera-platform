@@ -49,4 +49,3 @@ onPush("card", (m) => {
   if (m && m.card && m.card.kind === "build") view.refreshSoon();
 });
 
-export { view as pipelineView };

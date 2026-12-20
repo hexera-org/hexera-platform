@@ -202,7 +202,8 @@ export function createRunProgress(now = () => Date.now()) {
         const at = steps.find((s) => s.state === "failed");
         return { state: "failed", live: false, steps: shown,
           current: at ? `Stopped while ${at.doing.replace(/…$/, "").replace(/^./, (c) => c.toLowerCase())}.` : "The run ended without a mesh.",
-          advice: "Tell me what to change, or run it again.", can_retry: false };
+          // (no line of its own on the way on: the run's closing message says it - final_result.GO_AGAIN / Opus)
+          advice: "", can_retry: false };
       }
       const active = steps.find((s) => s.state === "active");
       if (!active) {

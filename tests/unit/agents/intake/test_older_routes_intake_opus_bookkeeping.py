@@ -245,6 +245,5 @@ def test_the_plan_verifies_whatever_was_typed_since_and_carries_no_engine_choice
     snap = ap.create(owner_id="alice", session_id=str(SID), selection_id=sel["id"], token_id="engineer",
                      canonical={}, fingerprint="fp", payload={"mesh_engine": "gmsh"}, summary="s",
                      proposal_revision="r", proposal_msg_count=1)
-    for typed in (2, 5, 40):
-        assert ap.verify(snap, owner_id="alice", session_id=str(SID), selection=sel, user_msg_count=typed) == (True, "")
+    assert ap.verify(snap, owner_id="alice", session_id=str(SID), selection=sel) == (True, "")   # (no message count)
     assert ap.engineer_payload("fea")["engine_params"] == {}

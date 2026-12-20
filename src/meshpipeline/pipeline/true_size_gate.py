@@ -78,7 +78,9 @@ def _corrected_words(state: Mapping) -> str:
         unit = UNIT_WORDS[LengthUnit(str(interp.get("unit")))]
     except (KeyError, ValueError):
         unit = str(interp.get("unit") or "")
-    return f"I read the file in {unit} so the mesh is built at the size confirmed on the check."
+    # a plain notice (pipeline_runtime R1): the unit was settled by code (application/true_size.settle), so the line
+    # never reads as anybody's first person
+    return f"The file was read in {unit} so the mesh is built at the size confirmed on the check."
 
 
 def _unit_that_fits(v: SizeVerdict, state: Mapping | None) -> str:
@@ -98,20 +100,21 @@ def _unit_that_fits(v: SizeVerdict, state: Mapping | None) -> str:
 
 
 def reason(v: SizeVerdict, state: Mapping | None = None) -> str:
-    """The stop's words: both sizes, and the way on - the unit that fits (say it and run it again), else check the
-    size on the part check and run it again. Never a dead end."""
+    """The stop's words on a kept route: both sizes, and what settles it - the unit that fits, else the size on the
+    part check. Plain notices (lead decision 2): no first person and no typed phrase to say; the next step is the
+    cause's own (contracts/failure_cause.GO_AGAIN). Never a dead end."""
     said = (f"Your part was confirmed at {mm_words(v.confirmed_mm)}, but the mesh came out "
             f"{mm_words(v.measured_mm)}")
     if v.status == "unit_factor" and v.factor:
         k = v.factor if v.factor >= 1 else 1.0 / v.factor
-        said += f", {k:.4g} times {'larger' if v.factor >= 1 else 'smaller'} - a unit mix-up, so I did not deliver it."
+        said += (f", {k:.4g} times {'larger' if v.factor >= 1 else 'smaller'} - a unit mix-up, so it was not "
+                 "delivered.")
         fits = _unit_that_fits(v, state)
         if fits:
-            return said + (f" Read in {fits}, the file is your part's size: say \"the file is in {fits}\" and run it "
-                           "again, and it is built at that size.")
-        return said + " Check the unit beside the size on the part check, then run it again."
-    return (said + ", so it is not your part and I did not deliver it. Check the size on the part check (it is the "
-            "size that gets meshed), then run it again.")
+            return said + f" Read in {fits}, the file is your part's size."
+        return said + " The unit beside the size on the part check sets the size that gets meshed."
+    return (said + ", so it is not your part and it was not delivered. The size on the part check is the size that "
+            "gets meshed.")
 
 
 def check(state: Mapping, workspace, manifest: Mapping | None) -> SizeVerdict:
@@ -133,8 +136,9 @@ def check(state: Mapping, workspace, manifest: Mapping | None) -> SizeVerdict:
     if fixed:
         words = (words + " " + fixed).strip()
     try:
-        (Path(workspace) / FILE).write_text(json.dumps({**v.as_dict(), "words": words,
-                                                        **({"reason": reason(v, st)} if v.wrong else {})}))
+        # (no "reason" entry: the record's one reader, said() via application/final_result, reads the verdict and
+        # the words; the executor takes the stop's sentence from reason() itself - pipeline_runtime D1)
+        (Path(workspace) / FILE).write_text(json.dumps({**v.as_dict(), "words": words}))
     except (OSError, TypeError):
         logger.warning("true size (%s): record not written", RULE, exc_info=True)
     logger.info("true size (%s): %s - confirmed %s, wall %s", RULE, v.status,

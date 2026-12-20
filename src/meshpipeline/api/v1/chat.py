@@ -10,18 +10,14 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake.agent import _extract_reply
-from meshpipeline.api import pagination
-from meshpipeline.api.schemas import listing
 from meshpipeline.api.schemas.chat import AttachmentOut, ChatMessageIn, ChatResponse
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application.intake_brief import build_brief
-from meshpipeline.application.job_service import JobService
 from meshpipeline.errors import classify_api_failure, user_message_for
 from meshpipeline.persistence.session import get_db
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-svc = JobService()
 
 
 class ChatMessageWithContext(ChatMessageIn):
@@ -136,14 +132,18 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
         row = await asyncio.to_thread(RS.pending, sid, str(key))
         if row is None:
             return None
+        # THE STAGE BEFORE AND AFTER ARE OPUS'S (api R1, wave 4): the stage the part stood on (opus_stage, the route
+        # ownership stands on) against the route Opus set now - never a word rule over the conversation
+        async with get_db() as db:
+            was = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
+        before = await asyncio.to_thread(fea_check.opus_stage, was) if was is not None else ""
         got = await msg.keep_route_set(session_id, row, session_repo=repo, db_factory=get_db)
         if got is None:
             logger.info("chat: the route Opus set is dropped - the part check is confirmed - session=%s", session_id)
             await asyncio.to_thread(RS.settled, sid, row, RS.FAILED)
             return None
-        messages, kept = got
         await asyncio.to_thread(RS.settled, sid, row, RS.DONE)
-        before, after = fea_check.stage_route(None, messages), fea_check.stage_route(None, kept)
+        after = _set_stage(str(row.get("analysis") or ""))
         logger.info("chat: Opus set the route (%s, %s) - session=%s", row.get("analysis"),
                     "Opus meshes it" if row.get("opus", True) else "an older route answers", session_id)
         follow = RS.follow_text(row)
@@ -157,6 +157,15 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
     except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the request stays kept; the next read applies it
         logger.warning("chat: the route Opus set was not applied - session=%s", session_id, exc_info=True)
         return None
+
+
+def _set_stage(analysis: str) -> str:
+    """The stage the route Opus set opens on (fea_check.STAGE_FEA / STAGE_FLOW), read from its set_route analysis
+    (purpose_map.SET_ANALYSES); "" for one that names neither."""
+    from meshpipeline.application import fea_check
+    from meshpipeline.application import purpose_map as pm
+    route = (pm.SET_ANALYSES.get(analysis) or ("",))[0]
+    return fea_check.STAGE_FEA if route == pm.ROUTE_FEA else fea_check.STAGE_FLOW if route == pm.ROUTE_FLOW else ""
 
 
 def _follow_due(session_id: str, key: str, row: dict) -> bool:
@@ -237,38 +246,12 @@ async def _brief(session, owner_id: str, card: dict | None = None):
     return brief
 
 
-@router.get("")
-async def list_sessions(limit: int = pagination.DEFAULT_LIMIT, cursor: str | None = None,
-                        owner_id: str = Depends(owner_dep),
-                        organization_id: str = Depends(org_dep)) -> dict:
-    # DECLARED BEFORE `/history/{session_id}`. FastAPI matches in declaration order, so a
-    # collection route placed after that one would never be reached.
-    bounded = pagination.clamp_limit(limit)
-    async with get_db() as db:
-        # ONE MORE ROW THAN THE PAGE - see listing.look_ahead.
-        rows = await svc.list_conversations(db, owner_id, organization_id=organization_id,
-                                            limit=listing.look_ahead(bounded),
-                                            before=pagination.decode_cursor(cursor))
-    return listing.page(
-        rows, limit=bounded,
-        item=lambda row: {
-        "id": str(row.id),
-        # The JSON key is "task_label" though the column is `ChatSession.domain`: `domain` is
-        # documented on the model as "DESCRIPTIVE task label from intake ('elbow internal
-        # flow')" - it IS the task label, under the name the schema actually gives it. Task 1's
-        # `job_repository.list_for_owner` reads the same column for the same reason.
-        "task_label": row.domain,
-        "job_id": str(row.job_id) if row.job_id else None,
-        "message_count": len(row.messages or []),
-        "created_at": row.created_at.isoformat() if row.created_at else None,
-        "updated_at": row.updated_at.isoformat() if row.updated_at else None,
-        },
-        key=lambda row: (row.created_at, row.id))
-
-
 @router.get("/history/{session_id}")
 async def get_chat_history(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                            organization_id: str = Depends(org_dep)):
+    import asyncio
+
+    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.persistence.repositories.session_repository import SessionRepository
 
     # CONSTRUCTED HERE, not held at module scope. The import is function-local because
@@ -320,6 +303,9 @@ async def get_chat_history(session_id: uuid.UUID, owner_id: str = Depends(owner_
         "engineer_reply": owed_key,
         # THE PART CHECK IS OPEN AGAIN (another analysis, or the openings marked again): the page opens its stage
         "restage": await _stage_open_again(session_id, session.messages),
+        # WHETHER OPUS OWNS THE PART (engineer_chat.owns, the one check), so a reloaded page keeps it (console R1, wave
+        # 4): after a run the brief is None on Opus's part, and the page read ownership from nothing else
+        "opus": await asyncio.to_thread(EC.owns, session),
     }
 
 
@@ -818,9 +804,9 @@ async def _after_the_check(session_repo, owner_id: str, session_id, organization
 
 
 async def _before_route_reply(session_repo, owner_id: str, session_id, organization_id, *, text: str,
-                             faces=(), unit: str = "") -> str:
-    """CHAT-llm12: words before any route, answered by the reply writer and kept in the conversation. `unit`: the unit
-    question, when the part check waits for nothing but its answer."""
+                             unit: str) -> str:
+    """Words while the part check waits for nothing but the file's unit, answered by the reply writer and kept in the
+    conversation, the unit question (`unit`) after them."""
     from meshpipeline.agents.intake import reply_writer as RW
     messages: list = []
     try:
@@ -829,8 +815,7 @@ async def _before_route_reply(session_repo, owner_id: str, session_id, organizat
         messages = list(getattr(held, "messages", None) or [])
     except Exception:  # noqa: BLE001 - answered without the conversation
         pass
-    reply = await RW.unit_holds(messages, text, question=unit, session_id=str(session_id), user_id=owner_id) if unit \
-        else await RW.before_route(messages, text, session_id=str(session_id), user_id=owner_id, faces=faces)
+    reply = await RW.unit_holds(messages, text, question=unit, session_id=str(session_id), user_id=owner_id)
     try:
         async with get_db() as db:
             await session_repo.append_message(db, session_id, "assistant", reply)
@@ -861,9 +846,9 @@ async def _send_back(change: dict, faces: list, *, session_id, owner_id: str, or
                                     owner_id=owner_id, plan=plan, organization_id=organization_id, from_chat=True)
     except HTTPException as exc:
         why = str(exc.detail or "")
-    except Exception as exc:  # noqa: BLE001 - never fatal: said, nothing started
+    except Exception:  # noqa: BLE001 - never fatal: said, nothing started
         logger.exception("chat: the change on run %s could not be sent - session=%s", of_job, session_id)
-        why = f"it could not be sent just now ({type(exc).__name__})"
+        why = "it could not be sent just now"
     if not why:
         logger.info("chat: a change on run %s sent from the chat -> %s (%d face(s)) - session=%s", of_job,
                     out.job_id or "nothing started", len(flags), session_id)
@@ -871,7 +856,7 @@ async def _send_back(change: dict, faces: list, *, session_id, owner_id: str, or
                             change_of=out.dispute_of if out.job_id else None,
                             change_faces=[f.id for f in out.faces] if out.job_id else [])
     from meshpipeline.agents.intake import reply_writer as RW
-    plain = f"I couldn't start that change: {why.rstrip('.')}. Your mesh stays as it is."
+    plain = f"The change could not be started: {why.rstrip('.')}. Your mesh stays as it is."
     b = RW.brief(words=str(words or ""), stage="a finished mesh: they asked for a change on it",
                  did=[RW.item("no new run", RW.NOT_POSSIBLE, why=why)], faces=list(faces or ()),
                  next_step=RW.AFTER_RUN_NEXT, plain=plain)
@@ -968,12 +953,7 @@ async def _chat_turn(body: ChatMessageWithContext, owner_id: str, organization_i
         # the part check waits for the file's unit: their words answered, then the question itself
         return ChatResponse(session_id=session_id, awaiting_confirmation=False,
                             reply=await _before_route_reply(session_repo, owner_id, session_id, organization_id,
-                                                            text=body.content, faces=faces, unit=outcome.reply))
-    if getattr(outcome, "write_reply", "") == msg.STAGE_BEFORE_ROUTE:
-        # CHAT-llm12: words before any route that choose none: the writer answers them as a person would
-        return ChatResponse(session_id=session_id, awaiting_confirmation=outcome.awaiting_confirmation,
-                            reply=await _before_route_reply(session_repo, owner_id, session_id, organization_id,
-                                                            text=body.content, faces=faces))
+                                                            text=body.content, unit=outcome.reply))
     if outcome.answered:
         # A turn the authority settled with no model call: the deferral question, or the units
         # question. The reply is the authority's; the route only carries it.

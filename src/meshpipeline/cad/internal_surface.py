@@ -156,33 +156,27 @@ STAGING_GATE = "staging"
 EMPTY_WALL = (
     "every face of the file was named an opening, so the fluid has no wall left to flow along: "
     "with nothing but inlets and outlets there is no passage to mesh. Only the ends the fluid "
-    "enters and leaves by are openings - leave the faces it runs along as wall, then run again.")
+    "enters and leaves by are openings - leave the faces it runs along as wall.")
 
 
 #: docs/RULES.md: a staging stop's own words are what the run's closing message says
 STAGING_STOP_SAID_RULE = "INS-44"
 
 
-def record_staging_stop(workspace, engine: str, reason: str, *, way=None) -> None:
+def record_staging_stop(workspace, engine: str, reason: str) -> None:
     """INS-44: THE STAGING STOP IS WHAT THE USER READS AT THE END. A port binding the geometry refuses, or a surface
     whose openings cannot close the fluid in (a surface that passes through itself: a CAD repair), was said on the
     live line only; the run then closed on "stopped while preparing the mesh ... the notes above say what it stopped
     on" (abc 140801). Recorded here as the attempt's staging refusal, in its own words - deterministic, from the file,
-    before any mesher - so the closing message (contracts/failure_cause, NOT_BUILT) says it. `way`, when given, is the
-    stop's way forward (INT-tmp45, contracts/one_click.way): kept in the facts, where the engine ladder makes it the
-    run's one offer. Never raises."""
+    before any mesher - so the closing message (contracts/failure_cause, NOT_BUILT) says it. Never raises."""
     try:
         from meshpipeline.contracts.failure_cause import FailureCause
-        from meshpipeline.contracts.one_click import WAY_KEY, way_of
         from meshpipeline.engines.preflight import PreflightRefusal
         words = " ".join(str(reason or "").split())
         if not words:
             return
         facts = {"engine": engine, "stage": "staging", "reason": words, "deterministic": True, "ours": False,
                  "before_meshing": True, "rule": STAGING_STOP_SAID_RULE}
-        checked = way_of(way) if way is not None else None
-        if checked is not None:
-            facts[WAY_KEY] = checked
         # INS-54: the inside wrap found no way from the inlet to an outlet (or separate spaces) - a fact about the
         # part that holds for every engine: the run ends on it (pipeline/graph.route_after_executor)
         from meshpipeline.cad.alpha_wrap.inside_stage import PART_CLOSED_RULE, part_closed
@@ -492,7 +486,7 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
         raise InternalSurfaceError(
             "the openings confirmed on the picture do not close the fluid in: the passage reaches the "
             f"outside of the part some other way{where}. Add the missing opening on the picture (or mark it "
-            "as not an opening so it is sealed), then run again.")
+            "as not an opening so it is sealed).")
     lids = {id(o): _lid_for(mesh, o) for o in lidded}
     V, F, L, is_lid, lid_report, sealed = _assemble(mesh, pieces, chosen, lidded, caps, wall, lids)
     F = _orient(V, F)
@@ -535,7 +529,7 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
         raise InternalSurfaceError(
             f"the confirmed opening(s) {', '.join(empty)} did not become a surface of their own on the "
             "closed fluid boundary, so the mesh could not carry them. Move each onto an open end or a "
-            "bore's mouth on the picture, then run again.")
+            "bore's mouth on the picture.")
     decisions.append({"stage": "fluid_region", "decided": "port patches", "value": len(matched), "rule": "INS-6",
                       "inputs": {p: facts["patches"][p]["faces"] for p in sorted(matched)},
                       "words": "every confirmed opening is its own patch on the closed fluid boundary."})
@@ -618,8 +612,8 @@ def _stage_triangles(tris, *, intake_patches: list | None, input_kind: str, surf
             "the closed fluid boundary leaks: the space flooded from the point inside the flow gets out at "
             f"about ({leak.point[0] * 1000:.1f}, {leak.point[1] * 1000:.1f}, {leak.point[2] * 1000:.1f}) mm"
             + (f", through a gap about {leak.width * 1000:.3g} mm wide" if math.isfinite(leak.width) else "")
-            + ". If an opening is there, it is not closed: add it on the picture (or mark it as not an opening), then "
-            "run again. If no opening is there, the surface has a gap: "
+            + ". If an opening is there, it is not closed: add it on the picture (or mark it as not an opening). "
+            "If no opening is there, the surface has a gap: "
             + (f"leaks up to {float(close_leaks) * 1000:.3g} mm were closed and this one is wider - raise the leak "
                "size on the picture, or this needs CAD repair." if close_leaks else "this needs CAD repair."))
         # INT-tmp12: the way out's place, width and the passage beside it (mm), for the engine that settles it
@@ -1251,10 +1245,9 @@ def write_left_as_wall(ws, told: dict[str, str]) -> None:
     """INT-tmp9: keep the openings left as wall beside the run (none: the file is removed)."""
     import json
     f = Path(ws) / LEFT_AS_WALL_FILE
-    as_problem = bool(told) and _as_problems_to_fix(ws, told)
     try:
         if told:
-            f.write_text(json.dumps({"rule": RULE_LEFT_AS_WALL, "openings": told, "as_problem": as_problem}))
+            f.write_text(json.dumps({"rule": RULE_LEFT_AS_WALL, "openings": told}))
         else:
             f.unlink(missing_ok=True)
     except OSError:
@@ -1272,41 +1265,10 @@ def leave_as_wall(ws, told: dict[str, str]) -> dict[str, str]:
         return {}
     f = Path(ws) / LEFT_AS_WALL_FILE
     try:
-        prior = json.loads(f.read_text()) if f.exists() else {}
-    except (OSError, ValueError):
-        prior = {}
-    as_problem = _as_problems_to_fix(ws, new)
-    try:
-        f.write_text(json.dumps({"rule": RULE_LEFT_AS_WALL, "openings": {**old, **new},
-                                 "as_problem": bool(as_problem or (prior or {}).get("as_problem"))}))
+        f.write_text(json.dumps({"rule": RULE_LEFT_AS_WALL, "openings": {**old, **new}}))
     except OSError:
         logger.warning("internal staging: the openings left out were not recorded", exc_info=True)
     return new
-
-
-def _as_problems_to_fix(ws, told: dict[str, str]) -> bool:
-    """INT-tmp9: each opening left as wall as a problem to fix on the delivered mesh ("Delivered with 1 problem to fix:
-    an opening was left as wall"), when the result's problems-to-fix record exists; False without it, and the opening
-    is told on the verdict as an opening not meshed instead. (contracts/problems_to_fix comes with the local-fix
-    branch; the bundle merge supplies it - until then the verdict's row is the way it is said.)"""
-    try:
-        from meshpipeline.contracts import problems_to_fix  # type: ignore[attr-defined]
-    except ImportError:
-        return False
-    for name, said in told.items():
-        problems_to_fix.add(ws, said[:1].upper() + said[1:] + ".", label="an opening was left as wall", where=name)
-    return True
-
-
-def openings_as_problems(ws) -> list[str]:
-    """INT-tmp9: the openings left as wall that the problems-to-fix record carries (the verdict does not say them
-    twice); [] when none or without that record."""
-    import json
-    try:
-        rec = json.loads((Path(ws) / LEFT_AS_WALL_FILE).read_text())
-    except (OSError, TypeError, ValueError):
-        return []
-    return sorted(rec.get("openings") or {}) if isinstance(rec, dict) and rec.get("as_problem") else []
 
 
 def openings_left_as_wall(ws) -> dict[str, str]:

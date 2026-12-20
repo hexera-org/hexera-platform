@@ -173,7 +173,7 @@ def test_no_thickness_given_still_delivers_with_the_thickness_plainly_not_set(br
         assert f"{mark} WALL THICKNESS NOT SET: the file is a surface and no thickness was given." in head, name
     assert "$ Femap Property 1 : Part_1_thickness_not_set" in (tmp_path / "shell.bdf").read_text()
     assert "No thickness was given, so none is set in the files" in rec["words"]
-    assert 'add it to your notes (for example "1.2 mm thick")' in rec["words"]
+    assert 'give one (for example "1.2 mm thick") with the next run' in rec["words"] and "run again" not in rec["words"]
 
 
 def test_with_no_thickness_a_mesh_past_nastrans_limits_is_sized_again_for_a_thicker_sheet(tmp_path, monkeypatch):
@@ -359,7 +359,7 @@ def test_what_the_words_left_unread_and_a_thick_sheet_are_said_never_refused(tmp
                           unread="a gauge number (16 gauge)")
     assert rec["made"] and rec["walls_mm"] == [8.0]
     assert "Your notes also name 1.5 mm: one thickness is used for the whole file" in rec["words"]
-    assert "A gauge number (16 gauge) was not read as a thickness: say it in mm." in rec["words"]
+    assert "A gauge number (16 gauge) was not read as a thickness: only a thickness in mm is read." in rec["words"]
     assert "At 8 mm the sheet is thick for its size" in rec["words"]
 
 

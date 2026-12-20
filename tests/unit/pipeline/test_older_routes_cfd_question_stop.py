@@ -48,7 +48,6 @@ def test_the_question_stop_is_a_declared_stop_and_a_real_failure_is_not(monkeypa
     assert invoke.STOP_ASKED_USER in invoke._DRIVER_STOPS
     assert _stop_of(invoke.STOP_ASKED_USER, monkeypatch, tmp_path) == invoke.STOP_ASKED_USER
     assert invoke.TurnOutcome(driver_stop=invoke.STOP_ASKED_USER).asked_user
-    assert not invoke.TurnOutcome(driver_stop=invoke.STOP_ASKED_USER).repeats_reviewed_case
     # the engineer's real failure is diagnostics only: the attempt is a failure the ladder reads
     assert _stop_of(CE.BUILD_FAILED, monkeypatch, tmp_path) == ""
 

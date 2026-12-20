@@ -195,6 +195,7 @@ def _render_plain(tmp_path, *, plan_cells: int | None = None):
     """render_snappy_case on a small external body with nothing that raises its budget (no wake, no thin parts)."""
     import json
 
+    from meshpipeline.engines import far_field as FF
     from meshpipeline.engines.snappy import snappy_runner as R
     analysis = {"bbox_min": [0.0, 0.0, 0.0], "bbox_max": [1.0, 0.4, 0.3], "L": 1.0,
                 "extent": [1.0, 0.4, 0.3]}
@@ -204,7 +205,7 @@ def _render_plain(tmp_path, *, plan_cells: int | None = None):
     if plan_cells:
         strategy["_plan_cells"] = plan_cells
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-    dmin, dmax = R.domain_from_strategy(analysis, strategy, flow_axis="+x")
+    dmin, dmax = FF.far_field_box(analysis["bbox_min"], analysis["bbox_max"], strategy["domain_margin"], flow_axis="+x")
     R.render_snappy_case(tmp_path, surface_name="body", feature_file="body.eMesh", analysis=analysis,
                          recommendation=rec, domain_min=dmin, domain_max=dmax, strategy=strategy)
     return json.loads((tmp_path / SB.PLAN_CELLS_FILE).read_text())

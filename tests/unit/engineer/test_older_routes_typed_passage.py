@@ -1,7 +1,7 @@
 # Responsibility: Verify A TYPED VMTK OR NETGEN GOES THROUGH OPUS (clean-out wave 2, 20 Dec): each is an engineer route
 #   (engineer/routes/vmtk_cfd, netgen_cfd over passage_cfd) whose builds take Opus's commands only - a size, the layers,
-#   a count - and say plainly what the mesher has no setting for; the run's job checks the engine's staging before
-#   Opus reads the part and delivers the chosen case; a run Opus owns never reaches the builder model or the notes
+#   a count - and say plainly what the mesher has no setting for; the run's job tells Opus the engine's staging when
+#   it reads the part and delivers the chosen case; a run Opus owns never reaches the builder model or the notes
 #   reader (a typed engine Opus has no route for yet, gmsh CFD, is built by its rules plan alone); the catalog offers
 #   what the engineer can build and nothing it cannot.
 # Boundaries: the routes' command mapping, their build with the mesh machine and the measure child faked, the job, the
@@ -42,7 +42,7 @@ def test_the_registry_names_the_passage_routes_and_their_job():
     for name in ("vmtk", "netgen"):
         job = passage_job(name)
         assert isinstance(job, PC.PassageCfdJob) and isinstance(job, CE.CfdJob) and job.route_name == name
-        assert "you asked for" in job.no_mesh and "hex core" in job.no_mesh
+        assert not hasattr(job, "no_mesh")           # (no cause guessed per kind: engineer/session.no_mesh_words)
     assert passage_job("snappy") is None and passage_job(None) is None
 
 
@@ -261,19 +261,26 @@ def test_vmtk_s_case_is_its_openfoam_export_and_the_delivery_takes_the_whole_cas
 
 
 # ------------------------------------------------------------------------------------------------------ the job
-def test_the_job_checks_the_engine_s_staging_before_opus_reads_the_part(tmp_path, monkeypatch):
+def test_a_staging_that_failed_is_told_to_opus_never_a_stop_in_fixed_words(tmp_path, monkeypatch):
+    # re-audit #3 end_to_end R2: the job never ends the run before Opus reads the part; the reason goes to Opus
+    # (turn_facts) and every build says it (as InternalCfdJob, cfd.md R6)
     import meshpipeline.cad.internal_surface as IS
     job = passage_job("netgen")
     monkeypatch.setattr(IS, "staging_failure", lambda ws: "")
-    said = asyncio.run(job.find(tmp_path, {}, publish=None, job_id="j"))
-    assert said.startswith("The fluid inside the part could not be found") and "inlets and outlets" in said
+    assert asyncio.run(job.find(tmp_path, {}, publish=None, job_id="j")) == ""
+    facts = job.turn_facts(tmp_path)
+    assert "could NOT be staged" in facts and "nothing was staged" in facts and "do not promise a mesh" in facts
     (tmp_path / "netgen_staging.json").write_text(json.dumps({"openings": {"in": {"area": 3.1}},
                                                               "wall_name": "pipe"}))
     assert asyncio.run(job.find(tmp_path, {}, publish=None, job_id="j")) == ""
     assert '"wall_name": "pipe"' in job.turn_facts(tmp_path)
+    (tmp_path / "netgen_staging.json").unlink()
     monkeypatch.setattr(IS, "staging_failure", lambda ws: "the outlet face is not on the part")
-    said = asyncio.run(job.find(tmp_path, {}, publish=None, job_id="j"))
-    assert "could not be opened at its declared openings" in said and "outlet face" in said
+    assert asyncio.run(job.find(tmp_path, {}, publish=None, job_id="j")) == ""
+    facts = job.turn_facts(tmp_path)
+    assert "could not be opened at its declared openings" in facts and "outlet face" in facts
+    got = _route(NetgenCfd, tmp_path).build(_run_dir(tmp_path), "B1", [])
+    assert not got.ok and "outlet face is not on the part" in got.error
 
 
 def test_the_job_builds_on_the_typed_route_with_the_run_s_workspace(tmp_path):
@@ -338,7 +345,8 @@ def test_before_the_plan_step_opus_is_offered_vmtk_and_netgen_and_never_a_row_it
     # start builds it
     for engine in ("snappy", "cfmesh", "vmtk", "netgen"):
         assert rows[engine]["connected"] is True, engine
-    assert CAT.ENGINES["snapgrid"]["purposes"] == ["thermal"]
+    # (re-audit #3 end_to_end D3: snapgrid, the ECXML thermal mesher, is no engine of the engineer's at all)
+    assert "snapgrid" not in CAT.ENGINES
 
 
 @pytest.mark.parametrize("engine", ["vmtk", "netgen", "snappy", "cfmesh"])
@@ -391,7 +399,6 @@ def test_the_run_s_own_inside_route_builds_only_itself(tmp_path):
 
 
 def test_a_typed_vmtk_before_the_plan_step_leaves_the_part_opus_s():
-    pytest.importorskip("meshpipeline.application.study_service")
     from types import SimpleNamespace
 
     from tests._geometry_support import source_ref, source_row
@@ -412,7 +419,7 @@ def test_a_typed_passage_mesher_through_a_part_starts_on_opus_with_that_mesher(e
     from meshpipeline.engines.registry import get_spec
     assert CE.start_engine("internal_cfd", None, engine, "user_direct") == (engine, CE.typed_line(engine))
     st = {**INT, "engine": engine}
-    assert CE.driver_for(st) is CE.drive and CE.engineer_reads_words(engine, st)
+    assert CE.driver_for(st) is CE.drive
     assert isinstance(CE.job_for(st), PC.PassageCfdJob) and CE.job_for(st).route_name == engine
     assert get_spec(engine).build_driver_for(st) is CE.drive
     # neither builds a far field: round a body it is no route of Opus's

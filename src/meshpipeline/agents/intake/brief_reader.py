@@ -304,12 +304,12 @@ def _known_path(path: str, bodies: set[str], faces_ok: Callable[[str], bool]) ->
 
 
 #: NOTE-31: why a row whose every setting pointed at something the part does not have set nothing
-NOT_PLACED_WHY = "that place could not be matched on your part, so nothing was set there - pick it on the part and say it again"
+NOT_PLACED_WHY = "that place could not be matched on your part, so nothing was set there - a pick on the part places it"
 
 
 #: NOTE-37: why a row only some of whose places were matched is the next best
-PART_PLACED_WHY = ("some of the places it names could not be matched on your part, so it was set on the rest - pick the "
-                   "others on the part and say it again")
+PART_PLACED_WHY = ("some of the places it names could not be matched on your part, so it was set on the rest - a pick "
+                   "on the part places the others")
 
 
 def checked_rows(raw_rows: Any, items: Sequence[Mapping], facts: Mapping) -> tuple[list[dict], dict]:

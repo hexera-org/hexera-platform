@@ -319,6 +319,19 @@ async def test_a_refused_check_is_published_once(quiet, monkeypatch, tmp_path, _
     assert "detail" not in checks[-1], "a refusal that is not delivered carries no delivery words"
 
 
+async def test_a_check_that_measured_nothing_is_never_published_as_passed(quiet, monkeypatch, tmp_path,
+                                                                        _execution_publisher):
+    # wave 5 decision 3: a gate that passes with nothing to judge (engines/gates.not_judged) is no passed check
+    from meshpipeline.engines.gates import GateSpec, not_judged
+    _arm(monkeypatch, tmp_path)
+    _with_gates(monkeypatch, (GateSpec(key="measured", check=lambda ctx: (True, "")),
+                              GateSpec(key="layer_stack", check=lambda ctx: (True, not_judged("no planned stack")))))
+    out = await ex.node_executor(_state(tmp_path))
+    said = [c["statement"] for c in _checks(_execution_publisher)]
+    assert "measured" in said and not any("layer_stack" in s for s in said), said
+    assert out.get("executor_success") is not False
+
+
 async def test_a_refusal_kept_deliverable_says_what_it_measured(quiet, monkeypatch, tmp_path, _execution_publisher):
     _arm(monkeypatch, tmp_path)
     _with_gates(monkeypatch, (_refusing(
@@ -338,3 +351,45 @@ async def test_a_flow_mesh_past_the_solver_hard_bar_is_not_kept(quiet, monkeypat
         {"key": "max_non_ortho", "measured": 86.56, "op": "<=", "threshold": 85.0}]),))
     out = await ex.node_executor(_state(tmp_path))
     assert out["executor_success"] is False and not out.get("sound_attempts")
+
+
+# WAVE 5 B (pipeline R1): ON OPUS'S RUN A CHECK'S CONCERN CARRIES ITS MEASURED WORDS ONLY - never the older routes'
+# fixed way on ("check the opening on the geometry stage ... and run again", "ask ... in your notes"); the user's next
+# words go to Opus. A kept run still carries it.
+
+def _owned_run(monkeypatch, *, attempts_left: bool):
+    from meshpipeline.pipeline import opus_run
+    monkeypatch.setattr(opus_run, "owns", lambda state: True)
+    monkeypatch.setattr(opus_run, "builds", lambda state: True)
+    monkeypatch.setattr(opus_run, "attempts_left", lambda state: attempts_left)
+
+
+def _port_refusal(monkeypatch, tmp_path):
+    _arm(monkeypatch, tmp_path)
+    _with_gates(monkeypatch, (_refusing(
+        "port_areas", "patch_not_captured",
+        misses=[{"name": "outlet", "delivered_m2": 2e-3, "expected_m2": 1e-3}]),))
+
+
+async def test_a_kept_run_s_concern_keeps_its_way_on(quiet, monkeypatch, tmp_path):
+    _port_refusal(monkeypatch, tmp_path)
+    out = await ex.node_executor(_state(tmp_path))
+    (concern,) = out["sound_attempts"][0]["requirement_caveats"]
+    assert concern.get("way_on")
+
+
+async def test_on_opus_s_last_attempt_the_delivered_concern_has_no_way_on(quiet, monkeypatch, tmp_path):
+    _port_refusal(monkeypatch, tmp_path)
+    _owned_run(monkeypatch, attempts_left=False)
+    out = await ex.node_executor(_state(tmp_path))
+    assert out["executor_success"] is True
+    (concern,) = [c for c in out["requirement_caveats"] if c.get("kind") == "gate_concern"]
+    assert "'outlet'" in concern["words"] and "way_on" not in concern
+
+
+async def test_on_opus_s_run_the_kept_refused_mesh_has_no_way_on(quiet, monkeypatch, tmp_path):
+    _port_refusal(monkeypatch, tmp_path)
+    _owned_run(monkeypatch, attempts_left=True)
+    out = await ex.node_executor(_state(tmp_path))
+    (row,) = out["sound_attempts"]
+    assert row["requirement_caveats"] and all("way_on" not in c for c in row["requirement_caveats"])

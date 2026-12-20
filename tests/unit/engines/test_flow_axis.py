@@ -48,35 +48,6 @@ class TestTheGateMeasuresAlongTheDeclaredAxis:
         assert v.status == "pass"          # exactly the old behaviour, documented
 
 
-class TestTheBoxBuilderOrientsByTheDeclaredAxis:
-    ANALYSIS = {"bbox_min": [0.0, 0.0, 0.0], "bbox_max": [0.08, 0.06, 0.036], "L": 0.08,
-                "extent": [0.08, 0.06, 0.036]}
-
-    def _box(self, flow_axis):
-        from meshpipeline.engines.snappy.snappy_runner import domain_from_strategy
-        strategy = {"domain_margin": {"up": 5, "down": 12, "side": 5, "vert": 5}}
-        return domain_from_strategy(self.ANALYSIS, strategy, None, flow_axis=flow_axis)
-
-    def test_plus_y_flow_puts_the_wake_room_on_ymax(self):
-        dmin, dmax = self._box("+y")
-        ref = 0.06                                    # streamwise extent along y
-        assert abs((dmax[1] - 0.06) - 12 * ref) < 1e-9   # downstream on +y
-        assert abs((0.0 - dmin[1]) - 5 * ref) < 1e-9     # upstream on -y side
-
-    def test_minus_x_flow_puts_the_wake_room_on_xmin(self):
-        dmin, dmax = self._box("-x")
-        ref = 0.08
-        assert abs((0.0 - dmin[0]) - 12 * ref) < 1e-9    # downstream on the -x side
-        assert abs((dmax[0] - 0.08) - 5 * ref) < 1e-9    # upstream on +x
-
-    def test_no_axis_keeps_todays_box_exactly(self):
-        from meshpipeline.engines.snappy.snappy_runner import domain_from_strategy
-        strategy = {"domain_margin": {"up": 5, "down": 12, "side": 5, "vert": 5}}
-        legacy = domain_from_strategy(self.ANALYSIS, strategy, None)
-        with_kwarg = domain_from_strategy(self.ANALYSIS, strategy, None, flow_axis=None)
-        assert legacy == with_kwarg
-
-
 class TestIntakeRequiresTheAxisWithExtents:
     def _errs(self, **over):
         from meshpipeline.agents.intake.validation import validate_submission

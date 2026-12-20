@@ -45,9 +45,8 @@ def checked(route, monkeypatch):  # noqa: F811
     async def _confirm(session, session_repo, owner_id, session_id, **kw):
         locked = route.repo.row
         gate = dict(locked.intake_gate or {})
-        users = len([m for m in locked.messages if isinstance(m, dict) and m.get("role") == "user"])
         ok, why = ap.verify(gate.get("approval"), owner_id=owner_id, session_id=str(session_id),
-                            selection=gate.get("selection"), user_msg_count=users)
+                            selection=gate.get("selection"))
         if not ok:
             return SimpleNamespace(ok=False, job_id=None, status=ap.ConfirmStatus.refused,
                                    message=f"I did not start anything: {why}.")

@@ -110,7 +110,6 @@ def test_the_checks_all_solid_numbers_are_never_said_for_a_mix(monkeypatch):
 
     facts = {FC.PLAN_FACT_KEY: {"sized": True, "recommended": "full",
                                 "full": {"elements": 8_300_000, "at_least": True, "minutes": 65}}}
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: "")
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {"full": {"base_size_m": 0.005, "zones": [
         {"kind": "wall", "size_m": 0.001}]}})
     monkeypatch.setattr(PC, "mix_of", lambda sid: None)

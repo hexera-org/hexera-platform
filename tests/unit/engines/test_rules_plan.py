@@ -171,3 +171,18 @@ def test_a_run_mesh_that_did_not_hand_on_still_gets_the_rules_plan(tmp_path, mon
 
     _, seen = _run(tmp_path, monkeypatch, _failed)
     assert seen == ["ai", "rules"]
+
+
+def test_a_dispute_rebuild_by_the_rules_plan_declares_every_flag_so_submit_mesh_takes_it():
+    # wave 5 B (PROGRESS K4): an empty submit on a dispute rebuild was refused for missing flag responses - a dead end
+    # on the kept route. The plan declares each flag, honestly: no change aimed at it, not claimed addressed.
+    from meshpipeline.contracts import human_flags as HF
+    dispute = {"mode": "rebuild", "flags": [{"note": "the wing root"}, {"note": "the fuselage"}]}
+    b = rb.RulesBuilder("cfmesh", {"user_dispute": dispute})
+    (name, args), = _calls(b.next_round(_conv(("configure_mesh", {}), ("run_mesh", {}))))
+    assert name == "submit_mesh"
+    responses, problems = HF.parse_flag_responses(args["flag_responses"], user_dispute=dispute)
+    assert problems == () and [r.ordinal for r in responses] == [1, 2]
+    assert not any(r.believed_addressed for r in responses)
+    # an ordinary attempt submits with no arguments, as before
+    assert rb.RulesBuilder("cfmesh", {}).submit_args() == {}

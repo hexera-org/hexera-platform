@@ -28,6 +28,8 @@ OP_REPORT = "fea:engineer:report"
 OP_STOPPED = "fea:engineer:stopped"
 #: the line saying how a triangle file was made to close (cad/triangle_solid)
 OP_TRIANGLES = "fea:engineer:triangles"
+#: the line saying Opus handed the part to the kept shell route (lead decision 5, re-audit #3 fea R1)
+OP_HANDOFF = "fea:engineer:handoff"
 #: the engineer's thread restored for a change is looked for under the parent job's workspace on this machine
 _ATTEMPT_GLOB = "generation_*/attempt_*"
 
@@ -773,7 +775,9 @@ async def _say(publish: Any, text: str, op_id: str, quoted: list[str]) -> None:
 class EngineerJob:
     """What one kind of job gives the engineer's run (engines/fea_engineer.drive_with): its purpose, the staged part
     it reads, the route that builds it, the final code check, the first words when nothing was said, how the chosen
-    mesh is delivered, and the plain sentences when no mesh can be made. FEA's below; CFD's in engines/cfd_engineer."""
+    mesh is delivered, and the plain sentences when the part cannot reach the mesher. A run that built no mesh is said
+    as facts (engineer/session.no_mesh_words), never a cause guessed per kind. FEA's below; CFD's in
+    engines/cfd_engineer."""
 
     purpose = "fea"
     route_name = "gmsh"
@@ -786,8 +790,6 @@ class EngineerJob:
     no_part = ("The part's solid did not reach the mesher, so no mesh was made. Please upload the file again.")
     unreadable = ("gmsh could not read this part, so no mesh was made. Re-exporting it from your CAD tool as STEP "
                   "usually fixes this.")
-    no_mesh = ("gmsh could not mesh this part, not even with one plain size everywhere. That usually means the CAD has "
-               "a defect, such as faces that overlap or do not close. Repairing or re-exporting it should fix it.")
     #: a triangle file that could be neither closed nor wrapped (cad/triangle_solid): the reason follows
     triangles_open = ("Your triangle file does not close into a solid, and it could not be closed here: {why}. Export "
                       "it again as a closed (watertight) STL, or as a STEP, and upload it in this chat.")
@@ -855,6 +857,10 @@ class EngineerJob:
 NEXT_STEP = "Opus reads your next message here and puts its plan on the part's card; the card's Proceed builds it."
 FAULT_BEFORE_BUILD = ("Opus stopped because of a fault on our side before any mesh was built, so nothing was "
                       "delivered. " + NEXT_STEP)
+#: OPUS HANDED THE PART TO THE SHELL ROUTE (lead decision 5, re-audit #3 fea R1): which mesher builds it and why, and
+#: that Opus neither builds nor reviews it - its result is never read as Opus's work
+SHELL_HANDOFF = ("This part goes to the shell route: a shell mesh was asked for, and Opus has no shell route yet. The "
+                 "shell route builds the mesh with gmsh's shell mesher; Opus does not build or review it.")
 WRITE_FAILED = ("The mesh was built but writing its files failed on our side, so nothing was delivered. "
                 + NEXT_STEP)
 
@@ -1151,6 +1157,11 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         # decision 3 (20 Dec): the hand-off is recorded on the run, so the shell route owns it from here (opus_run.owns)
         from meshpipeline.pipeline.opus_run import note_handoff
         note_handoff(workspace, mesh_as="shell", by="engineer_handoff", why="the user's words ask for a shell")
+        # SAID PLAINLY (wave 4 decision 5): the user is told which route builds it and that Opus does not review it -
+        # in the chat now and in the delivery's remarks
+        await _tell(SHELL_HANDOFF, OP_HANDOFF)
+        from meshpipeline.contracts.user_notes import record_remark
+        record_remark(workspace, SHELL_HANDOFF, by="engineer_handoff")
         return await FD.drive(workspace, {**s, "fea_mesh_as": "shell"}, job_id=job_id, publish=publish, run=run,
                               source_path=source_path)
     if not out.mesh_path or not Path(out.mesh_path).exists():
@@ -1159,11 +1170,13 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
             # the run says - never "the CAD has a defect" over a part nobody tried to mesh - and the last mesh stays
             from meshpipeline.agents.builder.invoke import STOP_ASKED_USER
             return await _stop(asked_words(session), "the engineer asked the user", STOP_ASKED_USER)
-        if session.t.get("ending_by") == "engineer" and out.messages:
-            # OPUS WROTE THE ENDING (session._fallback_end -> _ending_words) and it is in the chat already: it is the
-            # run's reason, never a guessed cause in code words over it (clean-out end_to_end R14)
+        if session.t.get("ending_by") in ("engineer", "code") and out.messages:
+            # THE ENDING IS IN THE CHAT ALREADY - Opus's own (session._fallback_end -> _ending_words), or, when Opus's
+            # could not go out, the code's facts (session.no_mesh_words): it is the run's reason, never a guessed cause
+            # in code words said over it (clean-out end_to_end R14; re-audit 4 end_to_end R1)
             return await _stop(str(out.messages[-1]), "the engineer delivered no mesh", shown=True)
-        return await _stop(kind.no_mesh, "the engineer delivered no mesh")
+        from meshpipeline.engineer.session import no_mesh_words
+        return await _stop(no_mesh_words(session.s, session.t), "the engineer delivered no mesh")
     build = session.s["builds"].get(str(out.delivered), {})
     report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")
     misses = list(build.get("final_check") or [])

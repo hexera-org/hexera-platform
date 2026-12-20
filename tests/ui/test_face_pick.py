@@ -1,6 +1,6 @@
 # Responsibility: Verify face picking on the settled intake model in a real browser (NOTE-17): no pick while the stage
 # panel is open; after Proceed a plain click asks the server for the face there, lights it and puts one chip
-# "Face 12 · round Ø15 mm ✕" under the box used last; a second click on it or its ✕ drops it; a drag is not a click; a
+# "Face 12 · round Ø15 mm ✕" under the chat box; a second click on it or its ✕ drops it; a drag is not a click; a
 # click on no face does nothing; at most 20 faces, the 21st told in one line; the send's chip clear takes the light with
 # it; a face and a file go in one message, a refused send keeps both lit and typed; a face chip looks the same under
 # the box, in the user's bubble and on a saved note.
@@ -79,7 +79,6 @@ def _click(live, sid: str, move: float = 0.0) -> None:
 def _state(live) -> dict:
     return live.evaluate("""(() => ({
       chat: window.__chips.items('chat').filter((i) => i.kind === 'face').map((i) => i.label),
-      notes: window.__chips.items('notes').filter((i) => i.kind === 'face').map((i) => i.label),
       shown: [...document.querySelectorAll('.box-chips[data-box="chat"] .box-chip-face .box-chip-label')].map((e) => e.textContent),
       lit: window._vdbg.facepick.lit(), picked: window._vdbg.facepick.picked(), asked: window.__asked.length,
       faces: window.__chips.payload('chat').faces}))()""")
@@ -123,23 +122,21 @@ def test_a_click_on_the_settled_part_picks_the_face(live):
     assert_clean(live, "a face picked on the settled stage")
 
 
-def test_the_notes_box_the_cap_and_the_send(live):
+def test_the_send_the_cap_and_the_run_start(live):
     sid = "facepick2"
     _open(live, sid)
     _proceed(live, sid)
     live.wait_for(f"document.getElementById('gstage-{sid}').classList.contains('iv-plain')", timeout=10,
                   what="the stage to settle")
-    # THE NOTES BOX was the last one used: the chip goes under it
-    live.evaluate("window.__chips.setActive('notes')")
+    # the chip goes under the chat box (the plan step has no notes box: NOTE-18)
     _click(live, sid)
     live.wait_for("window._vdbg.facepick.lit() === 1", timeout=10, what="the face lit")
-    s = _state(live)
-    assert s["notes"] == ["Face 12 · round Ø15 mm"] and s["chat"] == []
+    assert _state(live)["chat"] == ["Face 12 · round Ø15 mm"]
     # SENT: the box's chips are cleared without a word to them - the light goes with them
-    live.evaluate("window.__chips.clear('notes')")
+    live.evaluate("window.__chips.clear('chat')")
     live.wait_for("window._vdbg.facepick.lit() === 0", timeout=5, what="the light to go with the sent chip")
-    # AT MOST 20 faces under one box
-    live.evaluate("window.__chips.setActive('chat'); window.__seq = 1")
+    # AT MOST 20 faces under the box
+    live.evaluate("window.__seq = 1")
     hit = {"point": SPOT, "normal": [0, -S, S]}
     got = live.evaluate(f"""(async () => {{ const out = [];
       for (let k = 0; k < 21; k++) out.push(await window._vdbg.facepick.pickAt({json.dumps(hit)}));
@@ -152,7 +149,7 @@ def test_the_notes_box_the_cap_and_the_send(live):
     live.evaluate(f"window.__stages['{sid}'].release()")
     s = _state(live)
     assert s["chat"] == [] and s["lit"] == 0 and s["picked"] == []
-    assert_clean(live, "face picks under the notes box, the cap and the send")
+    assert_clean(live, "face picks: the send, the cap and the run start")
 
 
 def test_a_face_and_a_file_go_together_a_refused_send_keeps_both_and_the_face_looks_the_same_everywhere(live):
@@ -224,7 +221,7 @@ def test_a_face_and_a_file_go_together_a_refused_send_keeps_both_and_the_face_lo
     assert u["dot"] == b["dot"] == "7px" and abs(u["h"] - b["h"]) < 0.5, out
 
 
-def test_the_checklist_shows_a_picked_face_and_a_click_in_the_parts_view_with_no_row_open_picks_a_face(live):
+def test_a_click_in_the_parts_view_picks_a_face_never_a_part(live):
     from test_brief_part_matches import MODEL, SEEN_AT, _stage_under
 
     from meshpipeline.application import part_matches as PM
@@ -261,14 +258,8 @@ def test_the_checklist_shows_a_picked_face_and_a_click_in_the_parts_view_with_no
                    faces: [{id: 'Face_12', label: 'Face 12 · round Ø15 mm'}]}], part_matches: done}, async () => {}, parts);
     })()""".replace("__MODEL__", MODEL).replace("__SERVED__", json.dumps(served)), timeout=40)
     live.wait_for("window.__view && window.__view.debug.ready()", timeout=40, what="the parts model to be drawn")
-    # THE CHECKLIST, BEFORE APPROVAL: the size typed with the pick shows the face's own chip, not a part
-    card = live.evaluate("""(() => { const f = document.querySelector('.rc-pm-item.face');
-      return f && {size: f.querySelector('.rc-pm-s').textContent, chip: f.querySelector('.box-chip-face .box-chip-label').textContent,
-                   parts: f.querySelectorAll('.rc-pm-chip').length}; })()""")
-    assert card == {"size": "2 mm", "chip": "Face 12 · round Ø15 mm", "parts": 0}, card
-    live.evaluate("document.querySelector('.rc-pm-item.face .rc-pm-row').click()")
-    assert live.evaluate("document.querySelectorAll('.rc-pm-item.active').length") == 0, "a face row is never re-tied"
-    # NO ROW OPEN: a click on the parts view picks the face there (not a part for a row)
+    # a click on the parts view picks the face there, never a part for a request (no list of requests to open:
+    # wave 5, console D9)
     assert live.evaluate("window._vdbg.facepick.ready()"), "the stage under the parts is settled"
     # THE ID PICTURE IS RE-TAKEN after every move of the view (a resize as the page settles is one): until it is, the
     # parts view answers "nothing here" everywhere - so the probe waits for it, as the sibling test does after its
@@ -278,6 +269,6 @@ def test_the_checklist_shows_a_picked_face_and_a_click_in_the_parts_view_with_no
     assert xy, "part 2 is seen on the model"
     live.click(xy[0], xy[1])
     live.wait_for("window._vdbg.facepick.picked().length === 1", timeout=10, what="the face to be picked")
-    out = live.evaluate("""({asked: window.__asked, picks: window.__picks, active: document.querySelectorAll('.rc-pm-item.active').length,
+    out = live.evaluate("""({asked: window.__asked, picks: window.__picks,
       chat: window.__chips.items('chat').filter((i) => i.kind === 'face').map((i) => i.label)})""")
-    assert out == {"asked": 1, "picks": [], "active": 0, "chat": ["Face 4 · flat 1 × 1 mm"]}, out
+    assert out == {"asked": 1, "picks": [], "chat": ["Face 4 · flat 1 × 1 mm"]}, out

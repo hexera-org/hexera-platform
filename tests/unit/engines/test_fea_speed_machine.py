@@ -201,6 +201,5 @@ def test_the_estimate_row_names_the_machine_the_run_uses_and_its_time_on_those_c
     r = PO.row(record, {"estimate": {"elements": 857_000}, "zones": []}, PO.FULL)
     eight = FD.planned_seconds({"estimate": {"elements": 857_000}}, rate)
     assert r["minutes"] == int(-(-eight / 1.3 // 60))             # the measured 1.3x of 32 threads against 8
-    assert r["fits_standard"] is True and r["standard"] is False
-    assert PO._machine_words(r) == "on a faster machine (16 cores)"
+    assert r["standard"] is False and r["cores"] == 16
 

@@ -1912,7 +1912,7 @@ def gate_cad_fidelity(ctx) -> tuple[bool, str]:
         return False, refuse(
             f"[FIDELITY] {detail}. Check the openings on the geometry stage: the fluid is the space your "
             "inlets and outlets open into. If the part itself is the fluid (a duct modelled as a solid), "
-            "say so in your notes. Every engine meshes the same staged region, so no other engine was tried.",
+            "its kind there is a fluid volume. Every engine meshes the same staged region, so no other engine was tried.",
             FailureCause.PATCH_NOT_CAPTURED, detail=detail, wrong_region=True,
             fidelity={k: rec.get(k) for k in ("verdicts", "surface", "volume")})
     detail = f"the mesh does not follow your CAD: {said}"

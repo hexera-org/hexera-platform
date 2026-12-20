@@ -85,7 +85,7 @@ def test_a_lost_worker_record_renders_the_honest_sentence_and_round_trips():
     msg = render_message(back)
     assert "did not complete successfully" in msg
     assert "worker" in msg and "lost" in msg
-    assert "on our side" in msg and "run it again" in msg
+    assert "on our side" in msg and "Proceed on its card" in msg and "run it again" not in msg
     assert "No downloadable mesh deliverable" in msg
     # it invents nothing it does not know
     assert back.engine == "" and back.attempts == 2 and back.attempts_max == 0
@@ -105,7 +105,7 @@ def test_a_reaped_job_closes_with_the_lost_worker_sentence_not_job_already_faile
                           final_result=worker_lost_result(job_id="j", owner_id="o").to_dict())
     text = terminal_closing_text(job)
     assert "Job already" not in text
-    assert "worker" in text and "lost" in text and "run it again" in text
+    assert "worker" in text and "lost" in text and "Proceed on its card" in text and "run it again" not in text
 
 
 def test_a_failed_job_without_a_record_still_says_what_to_do():
@@ -143,7 +143,7 @@ def test_a_never_started_record_says_no_worker_picked_it_up_and_round_trips():
     msg = render_message(back)
     assert "No worker picked this run up" in msg and "never started" in msg
     assert "lost" not in msg
-    assert "run it again" in msg and "No downloadable mesh deliverable" in msg
+    assert "Proceed on its card" in msg and "run it again" not in msg and "No downloadable mesh deliverable" in msg
 
 
 def test_a_class_owned_outcome_states_its_cause_once():

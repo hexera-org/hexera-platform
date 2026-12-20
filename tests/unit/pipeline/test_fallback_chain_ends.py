@@ -14,7 +14,6 @@ import pytest
 from meshpipeline.contracts import narration as N
 from meshpipeline.engines import size_brake as SB
 from meshpipeline.engines.gates import GateCtx, GateSpec, refuse
-from meshpipeline.pipeline import engine_fallback as lad
 from meshpipeline.pipeline.executor import rest_deliverable
 
 
@@ -48,12 +47,6 @@ def test_a_later_refusal_that_is_not_deliverable_still_drops_it(tmp_path):
 def test_no_later_refusal_keeps_it_with_nothing_more(tmp_path):
     ok, key, _why, also = rest_deliverable((_gate("cad_fidelity", True),), GateCtx(workspace=tmp_path), {})
     assert ok and not key and also == []
-
-
-def test_the_wall_layer_refusal_is_one_a_sound_mesh_is_delivered_on():
-    c = lad.deliverable_refusal("wall_function_layer", {}, {"under_jump_pct": 58.0})
-    assert c is not None and "58% of the wall" in c["words"]
-    assert "wall_function_layer" in lad.EXTERNAL_STAYS
 
 
 # ENG-tmp5: the same failure, bounded

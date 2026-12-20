@@ -1,4 +1,6 @@
 # Responsibility: Verify the breaker, the retry policy and the failure taxonomy behave as declared.
+import re
+
 import pytest
 
 import meshpipeline.adapters._shared.resilience as R  # noqa: E402
@@ -110,7 +112,10 @@ def test_user_message_is_blameless():
     for fc in FailureClass:
         if fc.is_system:
             msg = user_message_for(fc).lower()
-            assert "try again" in msg
+            # every system class names the real way on (failure_cause.GO_AGAIN: the card's Proceed; a stored file
+            # that is not the approved one: a new upload), never "try again" (wave 6 J, decision 3)
+            way_on = "upload the geometry again" if fc is FailureClass.DATA_INTEGRITY else "go again"
+            assert way_on in msg and not re.search(r"\btry again\b", msg)
             assert "our side" in msg or "on our side" in msg
 
 

@@ -56,7 +56,7 @@ SAME_CAUSE_RUNS_MAX = BUILDER_NO_PROGRESS_THRESHOLD
 #: ...and this many submissions in a row with no mesh built to submit.
 EMPTY_SUBMITS_MAX = 2
 #: run_mesh result keys that name WHY a run made no mesh, in the order they are read (the first present is the cause)
-_RUN_CAUSES = ("oversize", "untangle_not_converging", "layers_not_converging", "patch_contract_mismatch",
+_RUN_CAUSES = ("oversize", "untangle_not_converging", "patch_contract_mismatch",
                "out_of_memory", "stalled", "timed_out", "budget_tripped")
 
 
@@ -64,7 +64,6 @@ _RUN_CAUSES = ("oversize", "untangle_not_converging", "layers_not_converging", "
 _CAUSE_WORDS = {
     "oversize": "each time the mesh grew far past the size planned for it before it was finished",
     "untangle_not_converging": "each time the mesh would not untangle",
-    "layers_not_converging": "each time the wall layers would not untangle",
     "patch_contract_mismatch": "each time the boundaries did not match the ones you confirmed",
     "out_of_memory": "each time it ran out of memory",
     "stalled": "each time it stopped making progress",
@@ -325,9 +324,6 @@ class BuilderLoopPolicy:
             self.run_mesh_calls += 1
             if result.get("mesh_ok") or result.get("success"):
                 self.run_mesh_successes += 1
-
-    def note_authored(self) -> None:
-        self.authored_spec = True
 
     def note_truncated(self) -> None:
         self.truncated_rounds += 1

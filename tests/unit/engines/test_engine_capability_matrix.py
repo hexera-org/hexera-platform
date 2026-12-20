@@ -550,7 +550,7 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
     assert st["executor_failure_cause"] == "geometry_rejected"
     assert f"{label} cannot mesh {cap.flow_words(flow)} from a surface mesh" in text
     assert "Nothing was built" in text
-    assert "We did not try again" in text
+    assert "Not tried again" in text
     for lie in ("crash", "stopped before", "on our side", "Mesh built"):
         assert lie not in text, f"{lie!r} in the message for a refusal by design:\n{text}"
     # the attempt that never built is recorded as attempt 0, refused before building

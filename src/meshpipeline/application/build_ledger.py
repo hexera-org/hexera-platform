@@ -1,12 +1,13 @@
 # Responsibility: THE BUILD LEDGER (workspace A1, spec F3): one row per build the user sees - a first mesh, a rebuild after
 #   a send-back or a chat change, a study point - numbered per part (chat session) and never reused, with its parent, its
 #   status, its facts (every setting Opus used and every measured number), checks, steps, tries and pictures.
-# Owns: the ledger's calls every package uses (list_builds, get_build, reserve_build, attach_job, finish_build, add_facts,
-#   set_checks, set_version, part_checks, set_part_checks), and the backend they go to (use()).
+# Owns: the ledger's calls every package uses (list_builds, get_build, reserve_build, finish_build, set_checks,
+#   set_version, part_checks, set_part_checks), and the backend they go to (use()). A build's job comes from the
+#   database ledger's sync (application/build_ledger_db.sync), never from a call here.
 # Boundaries: it decides nothing. It records what was built and measured; a key that was not measured is absent, never
 #   null or 0. The backend is the database (application/build_ledger_db.DbLedger) unless one is installed with use();
-#   tests install tests/unit/workspace/conftest.fake_ledger. Every call has an async twin (alist_builds ...) for async
-#   callers: the endpoints, Opus's tools and the job-end writer.
+#   tests install tests/unit/workspace/conftest.fake_ledger. The async callers (the endpoints, Opus's tools) have
+#   async calls for what they read and the facts they add (alist_builds, aget_build, aadd_facts, apart_checks).
 # Collaborates with: contracts/workspace.py (Build, Check), engineer/ws_tools/builds.py (look_builds, look_build),
 #   api/v1/workspace/builds.py, packages 03 (checks), 04 and 05 (study builds), 06 (versions).
 from __future__ import annotations
@@ -66,19 +67,9 @@ def reserve_build(session_id: str, *, parent: int | None, study_id: str | None, 
                                   started_by=started_by, worker_mode=worker_mode, engine=engine)
 
 
-def attach_job(session_id: str, number: int, job_id: str) -> None:
-    """The pipeline job this build runs in."""
-    backend().attach_job(str(session_id), int(number), str(job_id))
-
-
 def finish_build(session_id: str, number: int, **fields: Any) -> None:
     """The build's end: status, facts, steps, summary, tries, pictures, ended_at ... (Build's own field names)."""
     backend().finish_build(str(session_id), int(number), **fields)
-
-
-def add_facts(session_id: str, number: int, facts: dict) -> None:
-    """Merge measured numbers into the build's facts; a key not measured stays absent (None values are dropped)."""
-    backend().add_facts(str(session_id), int(number), dict(facts or {}))
 
 
 def set_checks(session_id: str, number: int, checks: list[Check]) -> None:
@@ -110,38 +101,13 @@ async def aget_build(session_id: str, number: int) -> Build | None:
     return await _twin("get_build", str(session_id), int(number))
 
 
-async def areserve_build(session_id: str, *, parent: int | None, study_id: str | None, round: int | None,
-                         started_by: str, worker_mode: str | None, engine: str | None) -> int:
-    return await _twin("reserve_build", str(session_id), parent=parent, study_id=study_id, round=round,
-                       started_by=started_by, worker_mode=worker_mode, engine=engine)
-
-
-async def aattach_job(session_id: str, number: int, job_id: str) -> None:
-    await _twin("attach_job", str(session_id), int(number), str(job_id))
-
-
-async def afinish_build(session_id: str, number: int, **fields: Any) -> None:
-    await _twin("finish_build", str(session_id), int(number), **fields)
-
-
 async def aadd_facts(session_id: str, number: int, facts: dict) -> None:
+    """Merge measured numbers into the build's facts; a key not measured stays absent (None values are dropped)."""
     await _twin("add_facts", str(session_id), int(number), dict(facts or {}))
-
-
-async def aset_checks(session_id: str, number: int, checks: list[Check]) -> None:
-    await _twin("set_checks", str(session_id), int(number), list(checks or []))
-
-
-async def aset_version(session_id: str, number: int, label: str | None) -> None:
-    await _twin("set_version", str(session_id), int(number), label)
 
 
 async def apart_checks(session_id: str) -> list[dict]:
     return await _twin("part_checks", str(session_id))
-
-
-async def aset_part_checks(session_id: str, checks: list[dict]) -> None:
-    await _twin("set_part_checks", str(session_id), [dict(c) for c in checks or []])
 
 
 def read_builds(session_id: str) -> list[Build]:
@@ -154,6 +120,6 @@ def read_builds(session_id: str) -> list[Build]:
         return []
 
 
-__all__ = ["aadd_facts", "aattach_job", "afinish_build", "aget_build", "alist_builds",
-           "apart_checks", "areserve_build", "aset_checks", "aset_part_checks", "aset_version", "add_facts", "attach_job", "backend", "finish_build", "get_build", "list_builds",
-           "part_checks", "read_builds", "reserve_build", "set_checks", "set_part_checks", "set_version", "use"]
+__all__ = ["aadd_facts", "aget_build", "alist_builds", "apart_checks", "backend", "finish_build", "get_build",
+           "list_builds", "part_checks", "read_builds", "reserve_build", "set_checks", "set_part_checks",
+           "set_version", "use"]

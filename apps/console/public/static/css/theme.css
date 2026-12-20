@@ -204,23 +204,7 @@ th,td{border-color:var(--border)}
 .req-card .rc-ck.bad .ic{background:var(--danger-soft);color:var(--danger)}
 .req-card .rc-ck.bad{color:var(--text)}
 .req-card .rc-d{color:var(--text-faint);font-size:var(--fs-sm)}
-/* the parts the notes mean: one picture, a quiet row per phrase that opens the part list */
-.rc-pm:empty{display:none}
-.rc-pm{padding:6px 16px 2px}
-/* a flow mesh's notes as they were read (NOTES-CFD-1): the reader's own lines, quiet */
-.rc-pm-lines{margin:2px 0 6px;padding:0;list-style:none}
-.rc-pm-lines li{padding:2px 0;color:var(--text-muted);font-size:var(--fs-md);line-height:1.5;overflow-wrap:anywhere}
-.rc-pm-h{margin:2px 0 6px;color:var(--text-faint);font-size:var(--fs-sm)}
-.rc-pm-wait{padding:2px 0 4px;color:var(--text-faint);font-size:var(--fs-md);
-  animation:rc-pm-pulse 1.6s ease-in-out infinite}
-@keyframes rc-pm-pulse{50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.rc-pm-wait{animation:none}}
-.rc-pm-fig{position:relative;margin:4px 0 10px;text-align:center}
-.rc-pm-pic{display:inline-block;max-width:100%;max-height:250px;vertical-align:top}
-/* the model in 3D: drag turns it, the wheel zooms; the tags ride on it */
-.rc-pm-fig.rc-pm-3d{height:300px;overflow:hidden;cursor:grab;touch-action:none}
-.rc-pm-fig.rc-pm-3d:active{cursor:grabbing}
-.rc-pm-3d canvas{display:block}
+/* the parts the notes mean, on the model (viewer/parts_view.js): their numbers, rings and names */
 .pv-tags{position:absolute;inset:0;pointer-events:none;z-index:1}
 .pv-tag{position:absolute;left:0;top:0;margin:-9px 0 0 0;translate:-50% 0;height:18px;min-width:18px;
   padding:0 5px;box-sizing:border-box;border:1.5px solid var(--c);border-radius:9px;background:rgba(255,255,255,.94);
@@ -234,36 +218,6 @@ th,td{border-color:var(--border)}
   white-space:nowrap;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
 /* a reply on its way: quiet, the way a status line is */
 .im.im-pending .txt{color:var(--text-faint);font-size:var(--fs-sm)}
-/* an older reading's rows wait, quiet, while the notes changed since */
-.rc-pm-body.stale .rc-pm-rows{opacity:.55}
-/* a row per size request: its colour, its words and its size, its parts as small chips under it. Hovered it lights
-   its parts on the model; the active one (clicked) carries its colour on the edge and takes clicks on the model. */
-.rc-pm-item{margin:0 -8px;padding:1px 8px 3px;border-radius:var(--r-md);transition:background .12s,box-shadow .12s}
-.rc-pm-item:hover,.rc-pm-item.hot{background:var(--surface-2)}
-.rc-pm-item.active{background:var(--surface-2);box-shadow:inset 2px 0 0 var(--pm-c)}
-.rc-pm-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:10px;
-  padding:5px 0;color:var(--text);font:var(--fs-md)/1.45 var(--sans);cursor:pointer;outline:none}
-.rc-pm-item.face .rc-pm-row{cursor:default}
-.rc-pm-item.face .att-list{margin:0}
-.rc-pm-row:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px;border-radius:var(--r-sm)}
-.rc-pm-dot{width:8px;height:8px;border-radius:50%;background:var(--pm-c)}
-.rc-pm-dot.none{box-sizing:border-box;background:transparent;border:1.5px dashed var(--warn)}
-.rc-pm-q{min-width:0;overflow-wrap:anywhere;color:var(--text)}
-.rc-pm-s{white-space:nowrap;color:var(--text-muted);font-variant-numeric:tabular-nums}
-.rc-pm-est{margin:2px 0 0 18px;color:var(--text-muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
-.rc-pm-item.unk .rc-pm-q{color:var(--warn)}
-.rc-pm-chips{display:flex;flex-wrap:wrap;gap:4px;padding:0 0 4px 18px;max-height:84px;overflow-y:auto}
-.rc-pm-chip{display:inline-flex;align-items:center;gap:1px;height:22px;padding:0 1px 0 8px;box-sizing:border-box;
-  border:1px solid var(--border);border-radius:11px;background:var(--surface-1);color:var(--text-muted);
-  font:500 var(--fs-xs)/1 var(--sans);white-space:nowrap;font-variant-numeric:tabular-nums}
-.rc-pm-item.active .rc-pm-chip{border-color:color-mix(in srgb,var(--pm-c) 45%,var(--border))}
-.rc-pm-x{display:inline-grid;place-items:center;width:18px;height:18px;padding:0;border:0;border-radius:50%;
-  background:transparent;color:var(--text-faint);font:9px/1 var(--sans);cursor:pointer;transition:background .12s,color .12s}
-.rc-pm-x:hover{background:var(--surface-raised);color:var(--text)}
-.rc-pm-x:focus-visible{outline:2px solid var(--accent-line);outline-offset:0}
-.rc-pm-hint{padding:0 0 4px 18px;color:var(--text-faint);font-size:var(--fs-sm)}
-.rc-pm-msg{display:block;color:var(--danger);font-size:var(--fs-sm)}
-.rc-pm-msg:empty{display:none}
 .req-card .rc-ck code{font-family:var(--mono);font-size:.9em;color:var(--stone-bright)}
 
 /* ----------------------------------------------------------------- run ---- */
@@ -1493,8 +1447,6 @@ button.rp-kind:focus-visible{outline:2px solid var(--accent-line,var(--accent));
 /* "and N more" opens the row: a quiet text button */
 .rr-open{padding:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .rr-open:hover{color:var(--text)}
-/* the way back to the runs list under "I could not open that run" */
-.back-link{display:inline-block;margin-top:6px;color:var(--text);text-underline-offset:2px}
 
 /* ------------------------------------------------------------ CAD repair ---- */
 /* THE CHOICE in the geometry check (render/repair_choice.js): the form's own rows and hint type, three options */

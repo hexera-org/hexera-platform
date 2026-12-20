@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 #: What the chat says of the size before any run has measured it.
 SIZE_NOT_COMPUTED = (
     "The mesh's size is not computed yet: the run works it out from your measured part when it starts, "
-    "and its estimate then shows in the run box (\"I expect about ... {what}\"). I do not guess it "
+    "and its estimate then shows in the run box (\"I expect about ... {what}\"). It is not guessed "
     "beforehand.")
 
 # #

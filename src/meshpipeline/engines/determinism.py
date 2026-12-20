@@ -597,25 +597,11 @@ def read_stamp(workspace) -> dict | None:
     return data if isinstance(data, dict) else None
 
 
-def comparable(a: dict, b: dict) -> list[str]:
-    """What differs between two stamps that should make their meshes differ (inputs, tools,
-    threads, ranks) - [] when two runs were set up the same and any difference is the mesher's."""
-    diffs = []
-    for key in ("engine", "deterministic", "inputs", "tools", "threads", "pinned"):
-        if (a.get(key) or {}) != (b.get(key) or {}):
-            diffs.append(key)
-    sa = {k: (v or {}).get("value") for k, v in (a.get("settings") or {}).items()}
-    sb = {k: (v or {}).get("value") for k, v in (b.get("settings") or {}).items()}
-    if sa != sb:
-        diffs.append("settings")
-    return diffs
-
-
 __all__ = [
     "GMSH_RANDOM_SEED", "GMSH_THREADS", "GUARD_TRIPS_FILE", "MAX_GMSH_THREADS", "MAX_NATIVE_THREADS",
     "MESH_CFMESH_THREADS", "MESH_GMSH_THREADS", "cpu_quota", "machine_threads",
     "MESH_DETERMINISTIC", "MESH_SNAPPY_RANKS", "MESH_THREADS", "SMALL_FILL_CELLS", "SNAPPY_DECOMPOSITION", "STAMP_FILE",
-    "clear_guard_trips", "comparable", "drain_process_guard_trips", "drain_process_notes", "drop_attempt_start", "guard_trips", "mark_attempt_start",
+    "clear_guard_trips", "drain_process_guard_trips", "drain_process_notes", "drop_attempt_start", "guard_trips", "mark_attempt_start",
     "native_environment",
     "note_guard_trip", "note_setting", "note_time_limit", "restore_attempt_start",
     "write_guard_trips",

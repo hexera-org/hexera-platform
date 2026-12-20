@@ -84,11 +84,11 @@ def speed_ms(speed_words: str, fluid: str, patches: Iterable[Mapping] | None = N
     m = re.match(r"mach\s*(\d+(?:\.\d+)?)", t)
     if m:
         if fluid != "air":
-            return None, "a Mach number needs the speed of sound, which we only have for air"
+            return None, "a Mach number needs the speed of sound, which is known here only for air"
         return float(m.group(1)) * SOUND_AIR, ""
     m = re.match(r"(\d+(?:[.,]\d+)?)\s*(\S+)", t)
     if not m:
-        return None, f"{speed_words} is not a speed we can read"
+        return None, f"{speed_words} is not a speed that can be read"
     value, unit = float(m.group(1).replace(",", ".")), m.group(2)
     if unit in SPEEDS:
         return value * SPEEDS[unit], ""
@@ -99,9 +99,9 @@ def speed_ms(speed_words: str, fluid: str, patches: Iterable[Mapping] | None = N
         if unit in FLOWS:
             return value * FLOWS[unit] / area, ""
         if fluid not in RHO:
-            return None, f"a mass flow needs the fluid's density, which we do not have for {fluid}"
+            return None, f"a mass flow needs the fluid's density, which is not known here for {fluid}"
         return value * MASS_FLOWS[unit] / RHO[fluid] / area, ""
-    return None, f"{speed_words} is not a speed we can read"
+    return None, f"{speed_words} is not a speed that can be read"
 
 
 def conditions(fluid_words: str, speed_words: str, wall: str,
@@ -111,7 +111,7 @@ def conditions(fluid_words: str, speed_words: str, wall: str,
     fluid = fluid_key(fluid_words)
     v, why_v = speed_ms(speed_words, fluid, patches)
     nu = NU.get(fluid)
-    why = why_v or ("" if nu is not None else f"we have no viscosity for {fluid}")
+    why = why_v or ("" if nu is not None else f"no viscosity is known for {fluid}")
     wall = wall if wall in WALL_Y_PLUS else "functions"
     return {"fluid": fluid, "fluid_words": str(fluid_words), "speed_words": str(speed_words),
             "velocity_ms": float(f"{v:.6g}") if v is not None else None, "nu_m2s": nu, "wall": wall,
@@ -138,9 +138,11 @@ ACCEPTED_LEAD = "Not chosen by the user, so the application's default:"
 #: the words older plans carry, still read back
 _OLD_ACCEPTED_LEAD = "Left to the application's proposal, which the user accepted:"
 _ACCEPTED = re.compile("(?:" + re.escape(ACCEPTED_LEAD) + "|" + re.escape(_OLD_ACCEPTED_LEAD) + r")([^.]*)\.")
-#: what a value the user did not choose is called wherever it is shown ("wall functions, y+ 30-300, our default"); the
+#: what a value the user did not choose is called wherever it is shown ("wall functions, y+ 30-300, the default"); the
 #: result's plan rows say "as planned" for it (contracts/user_notes.PLAN_LEAD), never "as asked"
-DEFAULT_WORDS = "our default"
+DEFAULT_WORDS = "the default"
+#: what records from before 20 Dec called it, still read back (application/final_result._plan_said)
+OLD_DEFAULT_WORDS = "our default"
 #: everything the conditions step can leave to the proposal, in `accepted`'s words
 LEFT_ALL = frozenset({"the fluid", "its speed", "the wall treatment"})
 
@@ -194,6 +196,6 @@ def read(request_txt: str, patches: Iterable[Mapping] | None = None) -> dict | N
     return out
 
 
-__all__ = ["ACCEPTED_LEAD", "DEFAULT_WORDS", "LEFT_ALL", "FLOWS", "FLUIDS", "MASS_FLOWS", "NU", "PROPOSED_WORDS", "RHO", "RULE", "SPEED", "SPEEDS",
+__all__ = ["ACCEPTED_LEAD", "DEFAULT_WORDS", "OLD_DEFAULT_WORDS", "LEFT_ALL", "FLOWS", "FLUIDS", "MASS_FLOWS", "NU", "PROPOSED_WORDS", "RHO", "RULE", "SPEED", "SPEEDS",
            "WALL_FUNCTIONS", "WALL_RESOLVED", "WALL_WORDS", "WALL_Y_PLUS", "accepted", "conditions", "fluid_key", "read",
            "sentence", "sizing_words", "speed_ms", "without"]

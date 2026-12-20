@@ -80,9 +80,10 @@ class VmtkCfd(PassageCfd):
         for c in controls:
             if c.get("op") == "count_target" and c.get("elements"):
                 s["max_cells"] = int(c["elements"])
+                from meshpipeline.engines.vmtk.criteria import PASSAGE_MIN_CELLS_ACROSS
                 _rows(applied, c, True, f"the fill is fitted to about {int(c['elements']):,} cells (VMTK coarsens "
-                                        "the inside first, then the layers, never under 12 cells across a passage; "
-                                        "the built count is measured)")
+                                        f"the inside first, then the layers, never under {PASSAGE_MIN_CELLS_ACROSS} "
+                                        "cells across a passage; the built count is measured)")
         for c in controls:
             if c.get("op") != "layers":
                 continue

@@ -1,7 +1,7 @@
 # Responsibility: Build the snap grid of a placed model: grid lines on every plane the model states, graded cells between them, every cell painted with the part that owns it.
-# Owns: the per-axis size field (local refinement, growth limit, cell budget), the grid lines, the cell-to-part paint and the air's connected spaces.
+# Owns: the per-axis size field (local refinement, growth limit, cell budget), the grid lines and the cell-to-part paint of one grid (engines/snapgrid/blocks.py paints block by block with it).
 # Boundaries: pure numpy on a Placement; it writes no file and runs no mesher. Which part wins an overlap is the placement's paint order, never decided here.
-# Collaborates with: cad/ingest/ecxml_place.py (the placement), engines/snapgrid/polymesh.py (writes the grid), engines/snapgrid/mesher.py (drives both).
+# Collaborates with: cad/ingest/ecxml_place.py (the placement), engines/snapgrid/blocks.py (paints each block), engines/snapgrid/mesher.py (drives both; the air's connected spaces are its own).
 """The Cartesian snap grid (Flotherm's "grid snapped to objects").
 
 1. Every plane the model states becomes a grid line: each part's faces, each vent's outline,
@@ -17,8 +17,8 @@
 3. Each cell is painted with the part whose material holds its centre, parts in paint order
    (lowest precedence first, cad/ingest/ecxml_place._paint_order). Boxes are exact; a cylinder
    or a round vent is staircased (its volume error is reported, never hidden).
-4. The cells no part owns are the air, split into its connected spaces (a sealed enclosure keeps
-   its own air).
+4. The cells no part owns are the air (engines/snapgrid/mesher.py splits it into its connected
+   spaces: a sealed enclosure keeps its own air).
 
 A tensor grid refines along one axis across the whole domain: a 50 um layer adds a few planes of
 cells through the whole model, not a 50 um cube everywhere (an octree's cost). That is the trade
@@ -471,16 +471,6 @@ def plane_tolerance(placement: Placement) -> float:
     return max(PLANE_RUN * placement.tol.noise, 1e-12 * placement.size)
 
 
-def paint(placement: Placement, grid: Grid) -> np.ndarray:
-    """The part index owning each cell (z, y, x order; AIR where no part does)."""
-    tol = plane_tolerance(placement)
-    zone = np.full((grid.shape[2], grid.shape[1], grid.shape[0]), AIR, dtype=np.int32)
-    for k in placement.paint:
-        p = placement.parts[k]
-        if not p.dropped:
-            paint_part(zone, grid, p, k, tol)
-    return zone
-
 def _span(subs, d: int) -> slice:
     return slice(min(s_[d].start for s_ in subs), max(s_[d].stop for s_ in subs))
 
@@ -566,27 +556,9 @@ def _cut_slice(grid: Grid, cut: _Box, axis: int, tol: float, within) -> tuple | 
     return tuple(idx)
 
 
-def air_spaces(zone: np.ndarray, volumes: np.ndarray | None = None) -> tuple[np.ndarray, int]:
-    """The air split into its connected spaces (face neighbours), largest first: labels 0..n-1 on
-    air cells, -1 elsewhere."""
-    from scipy import ndimage
-
-    labels, n = ndimage.label(zone == AIR)
-    if n == 0:
-        return np.full(zone.shape, -1, dtype=np.int32), 0
-    flat = labels.ravel()
-    weights = volumes.ravel() if volumes is not None else None
-    size = np.bincount(flat, weights=weights, minlength=n + 1)[1:]
-    order = np.argsort(-size, kind="stable")
-    remap = np.full(n + 1, -1, dtype=np.int32)
-    remap[order + 1] = np.arange(n, dtype=np.int32)
-    return remap[labels], n
-
-
 def cell_volumes(grid: Grid) -> np.ndarray:
     dx, dy, dz = (grid.widths(i) for i in range(3))
     return dz[:, None, None] * dy[None, :, None] * dx[None, None, :]
 
 
-__all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "air_spaces", "cell_volumes",
-           "cluster", "paint"]
+__all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "cell_volumes", "cluster", "paint_part"]

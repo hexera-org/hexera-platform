@@ -31,9 +31,6 @@ from meshpipeline.engines.bodyfit.foam_exec import (  # noqa: F401
 )
 from meshpipeline.engines.bodyfit.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.bodyfit.staging import stage_cad
-from meshpipeline.engines.domain_extent_gate import (  # noqa: F401  (engine-adapter seam)
-    extent_gate_for_request as check_domain_extents,
-)
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.mesher_stage import note as note_stage
 from meshpipeline.render.review_artifacts import build_review_msh  # noqa: F401

@@ -228,7 +228,7 @@ def test_the_extension_carries_public_safe_engineering_facts_only():
     p = _policy()
     _round(p, ("configure_mesh", {"secret": "sk-live-x"}, {"success": True}))
     _round(p, ("run_mesh", {}, {"mesh_ok": True}))
-    p.note_authored()
+    p.authored_spec = True
     p.note_truncated()
     ext = p.extension()
     assert ext.engine == "snappy" and ext.mode == "initial"

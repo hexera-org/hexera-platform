@@ -9,7 +9,7 @@ from pathlib import Path
 
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.contracts.failure_cause import FailureCause
-from meshpipeline.engines.gates import GateCtx, GateSpec, refuse
+from meshpipeline.engines.gates import GateCtx, GateSpec, not_judged, refuse
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +154,8 @@ def _gate_interfaces_conformal(ctx: GateCtx) -> tuple[bool, str]:
 def _gate_multiregion_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
     from meshpipeline.engines.contract import check_contract, contract_applicable
     if not contract_applicable(ctx.intake_patches):
-        return True, ""   # no user boundary contract to enforce (direct dispatch)
+        # no user boundary contract to enforce (direct dispatch): nothing compared
+        return True, not_judged("no boundaries named at intake to compare the mesh against")
     manifest = ctx.manifest_or_load()
     delivered = manifest.get("patch_types", {}) if isinstance(manifest, dict) else {}
     delivered = {k: v for k, v in delivered.items() if isinstance(k, str) and isinstance(v, str)}
@@ -177,7 +178,8 @@ def _gate_cht_region_contract(ctx: GateCtx) -> tuple[bool, str]:
     declared = ctx.engine_params.get("_regions") if isinstance(ctx.engine_params, dict) else None
     regions = q.get("regions") or []
     if not declared or not regions:
-        return True, ""   # nothing to compare against (direct dispatch) - skip, other gates cover validity
+        # nothing to compare against (direct dispatch): other gates cover validity, this one judged nothing
+        return True, not_judged("no declared regions, or none recorded on the mesh, to compare")
     want = {str(r.get("name")): str(r.get("type")) for r in declared if isinstance(r, dict)}
     got = {str(r.get("name")): str(r.get("type")) for r in regions}
     missing = sorted(set(want) - set(got))

@@ -11,10 +11,17 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
-from tests.unit.engineer.recorded import checker_passes, decide, derived, result, session  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402  # noqa: E402
+    Recorded,
+    checker_passes,
+    decide,
+    derived,
+    reply,
+    result,
+    session,
+)
 
 from meshpipeline.engineer import numbers as NUM  # noqa: E402
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
 
 PROCEED = "[The user pressed Proceed: build the plan you told them.]"
 SAY = [

@@ -8,7 +8,7 @@ import pytest
 from tests._geometry_support import materialized
 
 from meshpipeline.cad.analysis import AmbiguousSurfaceUnits, analyze_surface
-from meshpipeline.cad.prepared_surface import PreparedSurface, SurfaceAlreadyPrepared
+from meshpipeline.cad.prepared_surface import PreparedSurface
 from meshpipeline.cad.staging import prepare_surface
 from meshpipeline.contracts.geometry_units import LengthUnit
 
@@ -77,7 +77,7 @@ def test_a_ten_unit_cube_is_prepared_at_its_true_physical_size(unit, tmp_path):
     assert _extent(surface.path) == pytest.approx([expected] * 3, rel=1e-6), (
         f"a {EDGE} {unit.value} cube must be {expected} m")
     assert surface.unit == "m"
-    assert surface.scale_applied == pytest.approx(expected / EDGE)
+    assert surface.consumed.to_metres == pytest.approx(expected / EDGE)
 
 
 def test_confirmed_metres_keeps_the_users_exact_bytes(tmp_path):
@@ -87,7 +87,7 @@ def test_confirmed_metres_keeps_the_users_exact_bytes(tmp_path):
     surface = prepare_surface(geom, tmp_path / "ws" / "input.stl")
 
     assert surface.path.read_bytes() == original
-    assert surface.scale_applied == 1.0
+    assert surface.consumed.to_metres == 1.0
 
 
 @pytest.mark.parametrize("unit", [LengthUnit.millimetre, LengthUnit.centimetre, LengthUnit.inch])
@@ -104,21 +104,18 @@ def test_scaling_preserves_topology_and_solid_naming(unit, tmp_path):
     after = read_stl_triangles(surface.path)
     assert list(after_solids) == list(before_solids) == ["body"]
     assert len(after) == len(before) == 12
-    factor = surface.scale_applied
+    factor = surface.consumed.to_metres
     for tri_before, tri_after in zip(before, after):
         for v_before, v_after in zip(tri_before, tri_after):
             for c_before, c_after in zip(v_before, v_after):
                 assert c_after == pytest.approx(c_before * factor, rel=1e-6, abs=1e-12)
 
 
-def test_preparation_is_exactly_once(tmp_path):
+def test_preparing_the_source_again_is_idempotent(tmp_path):
     geom = _source(tmp_path, LengthUnit.millimetre)
     surface = prepare_surface(geom, tmp_path / "ws" / "input.stl")
 
-    with pytest.raises(SurfaceAlreadyPrepared):
-        surface.refuse_second_normalisation()
-
-    # and preparing the SOURCE again is idempotent - it reads the source, never its own output
+    # preparing the SOURCE again is idempotent - it reads the source, never its own output
     again = prepare_surface(geom, tmp_path / "ws2" / "input.stl")
     assert _extent(again.path) == pytest.approx(_extent(surface.path), rel=1e-6)
 

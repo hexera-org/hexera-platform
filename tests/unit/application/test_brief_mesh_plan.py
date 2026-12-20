@@ -55,7 +55,7 @@ def test_a_typed_2_mm_linear_tets_changes_the_plan_card(bracket):
     after = build_brief(_Session(), part_matches=_costed(bracket, "2 mm elements, linear tets", asked),
                         stage_plan=_stage(bracket))["mesh_plan"]
     assert set(before) <= _KEYS and set(after) <= _KEYS
-    assert before["base_size_why"] == "our default" and before["base_size_mm"] > 2.0
+    assert before["base_size_why"] == "the default" and before["base_size_mm"] > 2.0
     assert after["base_size_mm"] == 2.0 and after["base_size_why"] == "from you"
     assert after != before and after["noun"] == "elements" and after["planned"] > 0
     # the element is the plan's own (what the mesher is handed): the plan step says the linear ask is not applied
@@ -75,7 +75,7 @@ def test_the_stage_plan_alone_fills_the_card_with_our_defaults():
     got = mesh_plan_of({"purpose": "structural"}, None, {"known": True, "coarsest_mm": 7.62, "finest_mm": 0.6,
                                                          "planned": 213_000, "element_order": 2})
     assert got == {"noun": "elements", "elements": "10-node tets", "base_size_mm": 7.62,
-                   "base_size_why": "our default", "finest_size_mm": 0.6, "planned": 213_000}
+                   "base_size_why": "the default", "finest_size_mm": 0.6, "planned": 213_000}
     # nothing held yet: no card rows, never a made-up number
     assert mesh_plan_of({"purpose": "structural"}, None, {"known": False}) is None
 

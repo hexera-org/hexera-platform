@@ -98,3 +98,23 @@ async def test_the_unit_is_the_one_thing_missing(older, monkeypatch):
     with pytest.raises(HTTPException):
         await older.press(card["id"], card["revision"])
     assert older.jobs == []
+
+
+async def test_a_start_that_breaks_says_so_plainly_with_no_class_name(older, monkeypatch):
+    """application R7: a start that raises is said in plain words - nothing runs, press again - and the Python class of
+    the exception stays in the log, never in the user's words."""
+    async def breaks(ask, session, row):
+        raise KeyError("internal")
+    monkeypatch.setitem(CP._STARTS, "plan", breaks)
+    card = await older.card()
+    with pytest.raises(HTTPException) as no:
+        await older.press(card["id"], card["revision"])
+    said = str(no.value.detail.get("message") if isinstance(no.value.detail, dict) else no.value.detail)
+    assert said == CP.NOT_STARTED.format(why="something went wrong on our side") and "KeyError" not in said
+    assert older.jobs == []
+
+
+def test_the_card_s_missing_lines_promise_nothing_from_typed_words():
+    """application R8: what the card lacks and why a press was refused are plain notices, never "say X"."""
+    for line in (CP.UNIT_FIRST, CP.NO_CARD):
+        assert "Say " not in line and "say " not in line and "Opus will" not in line

@@ -17,10 +17,9 @@ from meshpipeline.engines import fea_plan_options as PO
 
 SID = "s-vm-1"
 TOKEN = "tok1"
-#: what the sizing child answers (a two-option size choice) and the plans it keeps
-OPTIONS = {"version": PO.VERSION, "rule": "PLAN-fea-22", "choice": True, "recommended": "quicker", "why": "w",
-           "full": {"elements": 3_000_000, "standard": False}, "quicker": {"elements": 900_000, "standard": True}}
-PLANS = {"key": "k1", "full": {"base_size_m": 0.004, "zones": []}, "quicker": {"base_size_m": 0.006, "zones": []}}
+#: what the sizing child answers (the stage's sizing) and the plan it keeps
+OPTIONS = {"version": PO.VERSION, "rule": "PLAN-fea-22", "full": {"elements": 3_000_000, "standard": False}}
+PLANS = {"key": "k1", "full": {"base_size_m": 0.004, "zones": []}}
 #: a part like the customer assembly (1,764 hot spots, 95k triangles) and one like a knuckle
 BIG = {"measured": True, "basis": "cad", "bodies": 3, "hot_spots": [{}] * 1764, "surface_triangles": 95_000}
 SMALL = {"measured": True, "basis": "cad", "bodies": 1, "hot_spots": [{}] * 40, "surface_triangles": 60_000}

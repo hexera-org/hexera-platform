@@ -1,5 +1,11 @@
-# Responsibility: Verify the parts checklist under the notes on the request card (NOTE-4/5 before approval): nothing is read until Finalize notes, which shows "Reading your notes…", then the rows and the approval question again; the model is drawn on the intake's ONE viewer beside the conversation (never a second one in the card; the picture in the card only as the fallback) with the rows' numbers on their parts; "Reading your notes…" until the reading lands (polled), then one row per size request with its parts as chips and a row per phrase that could not be placed; a row is made active, a click on the model then puts a part in or takes it out (the chip follows at once, kept at once, no save button), ✕ takes a part out, the viewer goes when the run starts, and nothing at all shows when the notes name no part.
-# Boundaries: the console's own modules in the page; the network is a stub object handed to the card. It reads the DOM, never pixels.
+# Responsibility: Verify the notes' reading on a kept route's plan step (NOTE-4/5, before approval), information only
+#                 (wave 5, console D9): its poll follows the reading and brings the chat's replies, nothing of it is
+#                 drawn in the page (no rows, chips or "Reading your notes…" in a hidden box), the parts the notes mean
+#                 are coloured on the intake's ONE viewer beside the conversation (never a second one in the card), a
+#                 click on that model never picks a part for a request, the viewer goes when the run starts, and
+#                 nothing at all shows when the notes name no part.
+# Boundaries: the console's own modules in the page; the network is a stub object handed to the card. It reads the DOM,
+#             never pixels.
 from __future__ import annotations
 
 import pytest
@@ -16,64 +22,28 @@ VIEW = """{status:'done', picture:'', parts:[{id:'Part_1', n:'1', name:'Bolt', c
            text:'Couldn\\u2019t tell which part is “Refine the bracket”', size:'finer'}]}"""
 
 
-def test_reading_then_rows_then_a_pick_kept_at_once(live):
+#: what of the reading the page draws: nothing - no hidden host, no rows, chips, picture or "Reading your notes…"
+DRAWN = "document.querySelectorAll('#plan-notes, .rc-pm, .rc-pm-row, .rc-pm-chip, .rc-pm-wait, .rc-pm-pic').length"
+
+
+def test_the_reading_is_polled_and_its_reply_comes_to_the_chat_with_nothing_drawn(live):
     out = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
-      const done = __VIEW__;
-      let gets = 0; const picks = [];
-      const parts = {get: async () => (++gets < 2 ? {status: 'reading'} : done),
-                     pick: async (i, ids) => { picks.push([i, ids]);
-                       return {...done, rows: [...done.rows, {phrase: i, words: 'Refine the bracket', quote: '',
-                               parts: ids, parts_text: 'part 2', size: 'finer'}], unsure: []}; }};
+      const done = {...__VIEW__, reply: 'Noted for the frame rail.'};
+      let gets = 0;
+      const parts = {get: async () => (++gets < 2 ? {status: 'reading'} : done)};
       Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
                    part_matches:{status:'reading'}}, async () => {}, parts);
-      const wait = document.querySelector('.rc-pm-wait').textContent;
+      const waiting = Stage.chat('assistant', 'Reading…'); Stage.replyLater(waiting);
       await new Promise(r => setTimeout(r, 6500));
-      const rows = [...document.querySelectorAll('.rc-pm-row')].map(r => r.textContent.trim());
-      const chips = [...document.querySelectorAll('.rc-pm-chip')].map(c => c.textContent.trim());
-      const save = document.querySelectorAll('.rc-pm button:not(.rc-pm-x)').length;
-      // the unsure phrase made active, then a part of the model clicked: its chip is there at once
-      document.querySelectorAll('.rc-pm-row')[1].click();
-      const active = document.querySelector('.rc-pm-item.active').dataset.phrase;
-      Stage._pmClick('Part_2');
-      const now = [...document.querySelectorAll('.rc-pm-item[data-phrase="1"] .rc-pm-chip')].map(c => c.textContent.trim());
-      await new Promise(r => setTimeout(r, 700));
-      return {wait, rows, chips, save, active, now, picks,
-              after: [...document.querySelectorAll('.rc-pm-item')].map(r => r.textContent.trim())};
-    })()""".replace("__VIEW__", VIEW), timeout=40)
-    assert out["wait"] == "Reading your notes…"
-    assert out["rows"][0] == "3-4 mm for the frame rail3–4 mm", out["rows"]
-    assert out["rows"][1] == "Couldn’t tell which part is “Refine the bracket”finer", out["rows"]
-    assert out["chips"] == ["Part 3 · Rail✕"], "a row's parts are chips under it"
-    assert out["save"] == 0, "no save or confirm button: the yes takes the pick"
-    assert out["active"] == "1"
-    assert out["now"] == ["Part 2✕"], "the chip follows the click at once, before the server answers"
-    assert out["picks"] == [[1, ["Part_2"]]]
-    assert any("Refine the bracket" in r and "Part 2" in r and "finer" in r for r in out["after"])
-
-
-def test_the_x_on_a_chip_takes_the_part_out(live):
-    out = live.evaluate("""(async () => {
-      const { Stage } = await import('/static/js/render/stage.js');
-      Stage.mount();
-      const done = {status: 'done', order: ['Part_1', 'Part_2'],
-        parts: [{id: 'Part_1', n: '1', name: 'Bolt'}, {id: 'Part_2', n: '2', name: ''}],
-        rows: [{phrase: 0, words: 'chassis', quote: 'chassis 3-4 mm', parts: ['Part_1', 'Part_2'], size: '3–4 mm'}], unsure: []};
-      const picks = [];
-      const parts = {get: async () => done, pick: async (i, ids) => { picks.push([i, ids]); return null; }};
-      Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'chassis 3-4 mm'}], part_matches: done},
-                  async () => {}, parts);
-      const before = [...document.querySelectorAll('.rc-pm-chip')].map(c => c.textContent.trim());
-      document.querySelector('.rc-pm-x[data-part="Part_1"]').click();
-      const after = [...document.querySelectorAll('.rc-pm-chip')].map(c => c.textContent.trim());
-      await new Promise(r => setTimeout(r, 700));
-      return {before, after, picks, active: !!document.querySelector('.rc-pm-item.active')};
-    })()""")
-    assert out["before"] == ["Part 1 · Bolt✕", "Part 2✕"]
-    assert out["after"] == ["Part 2✕"]
-    assert out["picks"] == [[0, ["Part_2"]]]
-    assert out["active"] is False, "✕ takes the part out without making the row active"
+      return {gets, drawn: __DRAWN__, said: [...document.querySelectorAll('#cc .im .txt')].map(t => t.textContent.trim()),
+              waiting: waiting.isConnected};
+    })()""".replace("__VIEW__", VIEW).replace("__DRAWN__", DRAWN), timeout=40)
+    assert out["gets"] >= 2, out
+    assert out["drawn"] == 0, "nothing of the reading is drawn in the page"
+    assert out["said"][-1] == "Noted for the frame rail.", out["said"]
+    assert out["waiting"] is False and "Reading…" not in out["said"], out
 
 
 def test_no_parts_in_the_notes_shows_nothing(live):
@@ -81,37 +51,31 @@ def test_no_parts_in_the_notes_shows_nothing(live):
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
       Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'static stress'}]}, async () => {});
-      return document.querySelector('.rc-pm').children.length + document.querySelectorAll('.rc-pm-row').length;
-    })()""")
+      return __DRAWN__ + document.querySelectorAll('.iv-parts').length;
+    })()""".replace("__DRAWN__", DRAWN))
     assert out == 0
 
 
-def test_a_reading_the_card_is_handed_shows_then_the_rows_with_no_finalize_button(live):
+def test_a_reading_the_card_is_handed_is_followed_with_no_finalize_button(live):
     """NOTE-18: each message at the plan step is read as it is sent - the card has no Finalize notes; a reading still
-    going when the reply came is followed ("Reading your notes…"), then its rows, and nothing is said again."""
+    going when the reply came is followed (polled), nothing of it is drawn, and nothing is said again."""
     out = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
       const done = __VIEW__;
       let polls = 0;
-      const parts = {get: async () => { polls++; return done; }, pick: async () => done};
+      const parts = {get: async () => { polls++; return done; }};
       Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
                    proceed_ask: 'Shall I proceed with mesh generation?', part_matches:{status:'ready'}}, null, parts);
-      const before = {btn: document.querySelectorAll('.rc-fin-btn').length, rows: document.querySelectorAll('.rc-pm-row').length,
-                      text: document.querySelector('.req-card').innerText};
+      const text = document.querySelector('.req-card').innerText;
       Stage.brief({purpose:'structural', mesh_as:'shell', engine:'gmsh', user_notes:[{text:'3-4 mm for the frame rail'}],
                    proceed_ask: 'Shall I proceed with mesh generation?', part_matches:{status:'reading'}}, null, parts);
-      await new Promise(r => setTimeout(r, 100));
-      const wait = (document.querySelector('.rc-pm-wait') || {}).textContent;
       await new Promise(r => setTimeout(r, 3200));
       const lines = [...document.querySelectorAll('#cc .im .txt')].map(t => t.textContent.trim());
-      return {before, polls, wait, rows: document.querySelectorAll('.rc-pm-row').length,
-              btn: document.querySelectorAll('.rc-fin-btn').length, lines};
-    })()""".replace("__VIEW__", VIEW), timeout=30)
-    assert out["before"]["btn"] == 0 and out["before"]["rows"] == 0, out
-    assert "Finalize notes" not in out["before"]["text"], out
-    assert out["polls"] >= 1 and out["wait"] == "Reading your notes…"
-    assert out["rows"] == 2 and out["btn"] == 0
+      return {text, polls, drawn: __DRAWN__, btn: document.querySelectorAll('.rc-fin-btn').length, lines};
+    })()""".replace("__VIEW__", VIEW).replace("__DRAWN__", DRAWN), timeout=30)
+    assert "Finalize notes" not in out["text"], out
+    assert out["polls"] >= 1 and out["drawn"] == 0 and out["btn"] == 0, out
     assert out["lines"] == [], "the plan step is never asked twice"
 
 
@@ -162,6 +126,7 @@ def _mount_on_the_viewer(live):
       __MODEL__
       window.__picks = []; window.__view = null;
       const parts = {get: async () => done, model: async () => model,
+                     // (a pick the card would ask for is recorded: none is ever asked for)
                      pick: async (i, ids) => { window.__picks.push([i, ids]); return null; },
                      mount: async (h, m, o) => (window.__view = await mountPartsView(h, m, o)),
                      host: () => partsHost(), drop: (el) => dropPartsHost(el)};
@@ -199,28 +164,20 @@ SEEN_AT = """(() => {
 })()"""
 
 
-def test_an_active_row_takes_a_part_clicked_on_the_model(live):
-    # the parts are drawn on the stage's own viewer: the stage under them must not take the clicks
-    _stage_under(live)
+def test_a_click_on_the_model_never_picks_a_part_for_a_request(live):
+    # wave 5 (console D9): a click on a part of the intake's viewer once made an unseen row active, and the next clicks
+    # changed which parts a size request applied to - with no row in view. The model is information only now.
     _mount_on_the_viewer(live)
-    assert live.evaluate("document.querySelectorAll('#workbench .viewer').length") == 1, "one viewer"
-    assert live.evaluate("!!document.querySelector('#gstage-pm-under > .iv-parts')"), "the parts on the stage's viewer"
-    live.evaluate("document.querySelector('.rc-pm-row').click()")
-    live.wait_for("document.querySelector('.rc-pm-item.active') && window.__view.debug.ready()", timeout=10)
     xy = live.evaluate(SEEN_AT.replace("__SLOT__", "2"))
     assert xy, "part 2 is seen on the model"
-    live.click(xy[0], xy[1])
-    live.wait_for("document.querySelectorAll('.rc-pm-chip').length === 2", timeout=10,
-                  what="the clicked part's chip")
-    chips = live.evaluate("[...document.querySelectorAll('.rc-pm-chip')].map(c => c.textContent.trim())")
-    assert chips == ["Part 1✕", "Part 2✕"]
-    live.wait_for("window.__picks.length === 1", timeout=10, what="the pick to be kept")
-    assert live.evaluate("window.__picks") == [[0, ["Part_1", "Part_2"]]]
-    # and clicked again, it goes back out
-    live.wait_for("window.__view.debug.ready()", timeout=10)
-    xy = live.evaluate(SEEN_AT.replace("__SLOT__", "2"))
-    live.click(xy[0], xy[1])
-    live.wait_for("document.querySelectorAll('.rc-pm-chip').length === 1", timeout=10, what="the chip to go")
+    for _ in range(3):
+        live.wait_for("window.__view.debug.ready()", timeout=10)
+        live.click(xy[0], xy[1])
+    live.evaluate("new Promise(r => setTimeout(r, 900))")
+    assert live.evaluate("window.__picks") == [], "no part is picked for a request"
+    assert live.evaluate(DRAWN) == 0
+    # the requests' colours stay on the model: the rail's part carries its number
+    assert live.evaluate("window.__view.debug.tags()") == ["1"]
 
 
 def test_the_viewer_goes_when_the_run_starts(live):
@@ -253,7 +210,7 @@ def test_a_change_typed_on_a_finished_mesh_keeps_the_mesh_on_screen(live):
         rows: [{phrase: 0, words: 'fine on the edges', quote: 'fine on the edges', parts: ['Part_1'],
                 parts_text: 'part 1', size: 'finer'}], unsure: []};
       let mounted = 0;
-      const parts = {get: async () => done, pick: async () => done, model: async () => ({}),
+      const parts = {get: async () => done, model: async () => ({}),
                      host: () => IV.partsHost(), mount: async () => { mounted++; return null; },
                      drop: (el) => IV.dropPartsHost(el)};
       Stage.brief({purpose: 'structural', mesh_as: 'shell', engine: 'gmsh', user_notes: [{text: 'fine on the edges'}],
@@ -261,32 +218,27 @@ def test_a_change_typed_on_a_finished_mesh_keeps_the_mesh_on_screen(live):
       await new Promise(r => setTimeout(r, 2000));
       return {meshShown: mesh.isConnected && !mesh.hidden, mounted,
               shown: [...wb.querySelectorAll('.viewer')].filter(v => !v.hidden).length,
-              drawn: document.querySelectorAll('.iv-parts, .rc-pm-fig, .rc-pm-pic, .rc-pm canvas').length};
+              drawn: document.querySelectorAll('.iv-parts, .rc-pm-fig, .rc-pm canvas').length};
     })()""", timeout=30)
     # the mesh stays the one viewer shown, and the parts model is drawn nowhere (not even out of sight)
     assert out == {"meshShown": True, "mounted": 0, "shown": 1, "drawn": 0}, out
 
 
-def test_a_flow_card_shows_how_its_notes_were_read_with_no_finalize_button(live):
-    """NOTES-CFD-1 with NOTE-18: a CFD request card with notes and no parts to name follows its reading - "Reading your
-    notes…", then the CFD reader's lines - as on FEA, with no Finalize notes to press."""
+def test_a_flow_cards_reading_is_followed_with_nothing_drawn_and_no_finalize_button(live):
+    """NOTES-CFD-1 with NOTE-18: a CFD request card with notes and no parts to name follows its reading (polled) as on
+    FEA, with no Finalize notes to press; the reader's lines are the server's to say in the chat, never a hidden list."""
     out = live.evaluate("""(async () => {
       const { Stage } = await import('/static/js/render/stage.js');
       Stage.mount();
       const done = {status: 'done', rows: [], unsure: [],
                     lines: ['From your notes: 5 boundary layers on the wall.', 'From your notes: at most 2 million cells.']};
-      const parts = {get: async () => done, pick: async () => null};
+      let polls = 0;
+      const parts = {get: async () => { polls++; return done; }};
       Stage.brief({purpose: 'internal flow', dimensionality: '2D', engine: 'snappy', user_notes: [{text: '5 layers, under 2M cells'}],
                    proceed_ask: 'Shall I proceed with mesh generation?', part_matches: {status: 'reading'}}, null, parts);
-      await new Promise(r => setTimeout(r, 100));
-      const wait = (document.querySelector('.rc-pm-wait') || {}).textContent;
       await new Promise(r => setTimeout(r, 3200));
-      return {wait, btn: document.querySelectorAll('.rc-fin-btn').length,
-              lines: [...document.querySelectorAll('.rc-pm-lines li')].map(l => l.textContent),
-              rows: document.querySelectorAll('.rc-pm-row').length,
+      return {polls, btn: document.querySelectorAll('.rc-fin-btn').length, drawn: __DRAWN__,
               said: [...document.querySelectorAll('#cc .im .txt')].map(t => t.textContent.trim()).pop()};
-    })()""", timeout=30)
-    assert out["wait"] == "Reading your notes…"
-    assert out["btn"] == 0 and out["rows"] == 0
-    assert out["lines"] == ["From your notes: 5 boundary layers on the wall.", "From your notes: at most 2 million cells."]
+    })()""".replace("__DRAWN__", DRAWN), timeout=30)
+    assert out["polls"] >= 1 and out["btn"] == 0 and out["drawn"] == 0, out
     assert out.get("said") is None, "the plan step is never asked twice, as on FEA"

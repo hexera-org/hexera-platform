@@ -192,6 +192,8 @@ def run(input_uri: str, output_uri: str, engine: str, timeout: int, contract: st
 
 
 if __name__ == "__main__":
+    from meshpipeline.runtime.retired_names import warn as _warn_retired
+    _warn_retired("mesh job")
     from meshpipeline.runtime.mesh_invocation import from_environment
     _inv = from_environment()
     _r = run(_inv.input_uri, _inv.output_uri, _inv.engine, _inv.timeout_seconds, _inv.contract)

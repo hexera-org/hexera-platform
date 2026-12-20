@@ -84,7 +84,7 @@ def _resp(tool_calls=None, content=""):
         assistant_text=content, finish_reason="tool_calls" if tool_calls else "stop")
 
 
-def _run(messages, responses):
+def _run(messages, responses, **state_over):
     import meshpipeline.adapters.model_inference.router as llm_router
     seen: list = []
     it = iter(responses)
@@ -92,7 +92,7 @@ def _run(messages, responses):
     async def _call(**kw):
         seen[:] = [m for m in (kw.get("messages") or []) if isinstance(m, dict) and m.get("role") == "tool"]
         return next(it)
-    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": messages}
+    state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": messages, **state_over}
     with patch.object(llm_router, "call_intake_model", _call):
         out = asyncio.run(intake.node_intake(state))
     return out, seen
@@ -130,6 +130,14 @@ def test_a_proposal_of_an_engine_the_user_moved_away_from_takes_the_users_engine
 
 
 # ------------------------------------------- an engine that cannot mesh what was confirmed ----
+# (re-audit 3 tests ROUTE 6: these turns stand on the kept 2D flow route - a STEP upload of a 2D section, its flow
+# confirmed - so the real ownership check (agent._opus_part: engineer_chat.owns) says the older intake's)
+def _kept_2d(flow: str) -> dict:
+    from tests.unit.agents.intake import kept_part as KP
+    return {"dimensionality": "2D", "purpose": "internal_cfd" if flow == "through" else "external_cfd",
+            "geometry": {"ref": KP.upload_ref("section.step")}}
+
+
 def _confirmed(kind: str, flow: str) -> dict:
     from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
     return {"role": "assistant", "content": f"{CONFIRMED_MARK} the file is the fluid volume itself, input_kind "
@@ -147,7 +155,7 @@ def test_the_model_never_proposes_an_engine_that_cannot_mesh_the_confirmed_geome
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "cfmesh"}))]),
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="unreached"),
-    ])
+    ], **_kept_2d("around"))
     assert "Not proposed: even-layer cube mesh cannot mesh what the user confirmed" in seen[0]["content"]
     assert "tetrahedral or shell mesh" in seen[0]["content"] and "even-layer cube mesh" not in seen[0]["content"].split("Engines that can:")[1]
     assert out["intake_gate"]["selection"]["engine"] == "gmsh"
@@ -159,7 +167,7 @@ def test_an_engine_the_user_named_is_theirs_even_when_it_cannot_mesh_it():
     out, seen = _run(messages, [
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "cfmesh"}))]),
         _resp(content="cfMesh it is - checking it against your file next."),
-    ])
+    ], **_kept_2d("around"))
     assert out["intake_gate"]["selection"]["engine"] == "cfmesh"
 
 
@@ -169,7 +177,7 @@ def test_an_engine_that_can_mesh_the_confirmed_geometry_is_proposed_as_before(ki
     out, _ = _run([_confirmed(kind, flow), {"role": "user", "content": "which one do you suggest?"}], [
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": engine}))]),
         _resp(content="What flow speed?"),
-    ])
+    ], **_kept_2d(flow))
     # chosen for the user, with no question (Areen, 2026-11-13)
     sel = out["intake_gate"]["selection"]
     assert sel["state"] == es.CONFIRMED and sel["engine"] == engine and sel["via"] == es.VIA_AUTO
@@ -195,7 +203,7 @@ def test_only_a_ranking_on_the_measured_geometry_overrides_the_models_capable_pi
         monkeypatch.setattr(intake, "_measured_recommendation", _rec)
         out, _ = _run([_confirmed("fluid-domain", "through"), {"role": "user", "content": "which one do you suggest?"}],
                       [_resp([_tool_call("propose_engine_selection", json.dumps({"engine": other}))]),
-                       _resp(content="What flow speed?")])
+                       _resp(content="What flow speed?")], **_kept_2d("through"))
         sel = out["intake_gate"]["selection"]
         assert sel["state"] == es.CONFIRMED and sel["engine"] == expected, (mc.measured(rec), sel["engine"])
 

@@ -1,6 +1,6 @@
 # Responsibility: Say WHERE a mesh runs - the Cloud Run mesh job, or a Compute Engine VM sized to fit - from the memory the plan needs, or (RUN-9) from a flow plan's cell count past the standard machine's, or from a big FEA (RUN-10) or flow (RUN-13) plan's size, for speed, before anything is meshed; and one size up when a run still runs out of memory.
 # Boundaries: engine-neutral and pure: no provider call. A driver writes the decision into its workspace; the mesh executor (adapters/mesh_execution) reads it and dispatches there.
-# Collaborates with: engines/fea_driver.py (writes it from the FEA memory model), engines/snappy/drivers.py and engines/cfmesh/cfmesh_runner.py (a user's cell count, RUN-9; a big flow plan, RUN-13), adapters/mesh_execution/cloud_run_client.py and gce_vm.py (read it, run there), docs/RULES.md RUN-1..10, RUN-13.
+# Collaborates with: engines/fea_driver.py (writes it from the FEA memory model), engines/cfmesh/cfmesh_runner.py (a user's cell count, RUN-9; a big flow plan, RUN-13), engineer/routes/foam_cfd.py (each snappy / cfMesh build of the engineer's: route_build), adapters/mesh_execution/cloud_run_client.py and gce_vm.py (read it, run there), docs/RULES.md RUN-1..10, RUN-13.
 """THE MACHINE A MESH RUNS ON (Areen, 24 Oct: a bigger machine replaces shrinking a mesh to fit).
 
 The plan is sized by the accuracy rules alone. Its memory need is then routed:
@@ -402,6 +402,30 @@ def route_cells(workspace, cells: float, *, why: str = "cell count") -> dict | N
     return want
 
 
+def route_build(workspace, cells: float | None, *, engine: str, job_id: str = "") -> dict | None:
+    """RUN-9 / RUN-13 FOR ONE OF THE ENGINEER'S OPENFOAM BUILDS (engineer/routes/foam_cfd), after its case is written and
+    before it meshes: `cells`, the build's planned cells (snappy's maxGlobalCells, the engineer's count included), route
+    the case (route_cells); None leaves the decision the engine's own plan already wrote (cfMesh's run plan,
+    cfmesh_runner.machine_for_plan). Returns the decision when the case runs on a VM - cited in the why record
+    (`<engine>_machine`) with its own words - else None (the standard machine)."""
+    if cells:
+        route_cells(workspace, float(cells), why="the planned cells")
+    d = read(workspace)
+    if not d or d.get("where") != "gce":
+        return None
+    why = str(d.get("why") or "")
+    rule = "RUN-13" if why in FAST_WHYS else "RUN-5" if why == "time" else "RUN-9"
+    try:
+        from meshpipeline.contracts import decision_record as _dr
+        _dr.cite(str(job_id or ""), stage=f"{engine}_machine",
+                 decided="faster machine" if rule == "RUN-13" else "big machine", value=d.get("machine"), rule=rule,
+                 inputs={"engine": engine, "cells": int(float(cells or 0)), "cpus": cpus_of(d)},
+                 words=str(d.get("words") or ""))
+    except Exception:  # noqa: BLE001 - the why record never stops a mesh
+        pass
+    return {**d, "rule": rule}
+
+
 #: The decisions a run FELL BACK to when its VM could not be started (fallback): the machine it really ran on.
 FELL_BACK_WHYS = frozenset({"vm_unavailable", "speed_fallback"})
 
@@ -426,4 +450,4 @@ __all__ = ["CEILING", "CLOUD_RUN_CPUS", "CLOUD_RUN_GIB", "FELL_BACK_WHYS", "SPEE
            "SPEED_MACHINE_NAME", "adopt_ran_on", "cpus_of", "fallback",
            "speed_machine", "SPEED_MACHINE", "SPEED_FALLBACK_NAME", "speed_fallback", "cores_of", "phrase", "FAST_WHYS", "FLOW_GIB_PER_MCELL", "MACHINES", "MACHINE_FILE", "TIME_MARGIN", "Machine",
            "ceiling_cells", "ceiling_gib", "cells_carried", "choose", "for_cells", "for_time", "normal_cells",
-           "off_the_wall", "read", "route_cells", "step_up", "usable_gib", "write"]
+           "off_the_wall", "read", "route_build", "route_cells", "step_up", "usable_gib", "write"]

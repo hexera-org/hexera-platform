@@ -268,34 +268,27 @@ def _is_area(e: Mapping) -> bool:
     return bool(e.get("faces"))
 
 
-def check_solid(promises: list[dict], sizes: dict, *, req: Mapping | None, part_ids: Iterable[str],
-                known_faces: Iterable[str] | None = None, gone: Iterable[str] = (), names=None,
-                fm=None, body_names: Iterable[str] = ()) -> tuple[list[dict], dict]:
-    """NOTE-36 on the solid route: each promise against the planner's sizes (`sizes`, PLAN-fea-29's part / area ->
-    {min_m, max_m, faces?, whole?, quote?}) and the reading (`req`: order, growth, controls). Returns (one result per
-    promise {id, outcome, said, mended?}, the sizes MENDED where that is exact: a size on picked faces forced onto
-    them - and the same words taken off a whole part, whose own size the caller gives back (fea_requirements
-    .whole_sizes). `gone`: the lines the parts reader told for faces no longer on the model (never mended by id)."""
-    from meshpipeline.engines import fea_plan as P
+def check_solid(promises: list[dict], sizes: dict, *, part_ids: Iterable[str],
+                known_faces: Iterable[str] | None = None, gone: Iterable[str] = (), fm=None,
+                body_names: Iterable[str] = ()) -> tuple[dict, bool]:
+    """NOTE-36 on the solid route: each size promise against the planner's sizes (`sizes`, PLAN-fea-29's part / area ->
+    {min_m, max_m, faces?, whole?, quote?}), MENDED where that is exact: a size on picked faces forced onto them - and
+    the same words taken off a whole part, whose own size the caller gives back (fea_requirements.whole_sizes); a
+    body's promised size put back on it. `gone`: the lines the parts reader told for faces no longer on the model
+    (never mended by id). Returns (the sizes, whether a pick's words were taken off a part or a picked face was lost -
+    the caller then gives the whole mesh's size back). Pure: no result rows (nothing showed them)."""
     sizes = {k: dict(v) for k, v in (sizes or {}).items()}
     parts = [str(p) for p in part_ids] or ["Part_1"]
     known = set(known_faces) if known_faces is not None else None
     gone_lines = [str(x) for x in gone or ()]
-    results: list[dict] = []
+    changed = False
     face_promises = [p for p in promises if p["kind"] == "size" and (p.get("where") or {}).get("faces")]
     # part entries a promise stands behind (a body's size from the spec or the checklist): never taken off
     claimed = {str(b) for p in promises if p["kind"] == "size" for b in (p.get("where") or {}).get("bodies") or []}
-
-    def res(p, outcome, said="", **kw):
-        results.append({"id": p["id"], "kind": p["kind"], "outcome": outcome, "said": said, "quote": p["quote"],
-                        "told_as": p["told_as"], **({"row": p["row"]} if p.get("row") else {}), **kw})
-
     # sizes on picked faces first: they may take a whole part's entry made of the same words off it
     for p in face_promises:
         faces, v = [str(f) for f in p["where"]["faces"]], p["value"]
-        here = where_words(p["where"])
         if v is None:
-            res(p, AFTER)
             continue
         lost = _lost_faces(fm, faces, p.get("sigs") or {})
         if lost:
@@ -306,10 +299,7 @@ def check_solid(promises: list[dict], sizes: dict, *, req: Mapping | None, part_
                     sizes.pop(k)
             faces = [f for f in faces if f not in lost]
             if not faces:
-                one = len(lost) == 1
-                res(p, NOT_MET, f"You asked {p['told_as']}: not done - {'that face' if one else 'those faces'} could "
-                                "not be found on the part as meshed, so no size was set there (no other face was "
-                                f"guessed). Pick {'it' if one else 'them'} again.", lost=len(lost))
+                changed = True
                 continue
         held = [k for k, e in sizes.items() if _is_area(e) and set(map(str, e["faces"])) & set(faces)
                 and _near(_mid_mm(e), v)]
@@ -325,110 +315,29 @@ def check_solid(promises: list[dict], sizes: dict, *, req: Mapping | None, part_
                      and not sizes[k].get("whole") and k not in claimed and _near(_mid_mm(sizes[k]), v)]
         for k in wide:
             sizes.pop(k)                      # the pick's words never size a whole part (NOTE-31)
-        if set(faces) <= covered and lost:
-            res(p, DIFFERENTLY, f"You asked {p['told_as']}: set on the {len(faces)} still found; {len(lost)} could not "
-                                "be found on the part as meshed, so no size was set there. Pick "
-                                + ("it" if len(lost) == 1 else "them") + " again.", lost=len(lost))
-            continue
         if set(faces) <= covered:
-            res(p, MET, mended=bool(wide), **({"taken_off": len(wide)} if wide else {}))
+            changed = changed or bool(wide) or bool(lost)
             continue
         if any(_same_words(p["quote"], line.split('":', 1)[0]) for line in gone_lines):
-            res(p, NOT_MET, f"You asked {p['told_as']}: not done - the faces you picked are not on the part as it "
-                            "was meshed, so no size was set there (no other face was guessed). Pick them again.")
-            continue
+            continue                          # the faces picked are not on the part as meshed: no other face guessed
         missing = [f for f in faces if f not in covered and (known is None or f in known)]
         if not missing:
-            res(p, NOT_MET, f"You asked {p['told_as']}: not done - the faces you picked could not be found on the "
-                            "part as it was meshed, so no size was set there. Pick them again.")
             continue
-        key = f"Promise_{p['id']}"
         mm = float(v) * 1e-3
-        sizes[key] = {"min_m": mm, "max_m": mm, "faces": missing, "name": here, "quote": p["quote"],
-                      "rule": RULE_CHECK}
-        res(p, MET, mended=True, **({"taken_off": len(wide)} if wide else {}))
+        sizes[f"Promise_{p['id']}"] = {"min_m": mm, "max_m": mm, "faces": missing, "name": where_words(p["where"]),
+                                       "quote": p["quote"], "rule": RULE_CHECK}
+        changed = True
     for p in promises:
-        if p in face_promises:
+        w, v = p.get("where") or {}, p["value"]
+        if p in face_promises or p["kind"] != "size" or not w.get("bodies") or v is None:
             continue
-        w, v, kind = p.get("where") or {}, p["value"], p["kind"]
-        if p.get("after") or kind in ("other", "count"):
-            res(p, AFTER)
-        elif kind == "size" and w.get("whole") and v is not None:
-            # NOTE-41: the parts reader's "the rest" (on a one-part file: the part) and a part at the same size are
-            # this same ask read twice - one ask, one row - never a replacement of it (F01, 11 Dec)
-            own = [k for k in parts if k in sizes and not (sizes[k].get("whole") or sizes[k].get("rest")
-                                                           or _near(_mid_mm(sizes[k]), v))]
-            if own and len(own) == len(parts):
-                by = sizes[own[0]]
-                q = " ".join(str(by.get("quote") or "").split())[:200]
-                res(p, DIFFERENTLY if own[0] in claimed else NOT_MET,
-                    f"You asked {_g(v)} mm for the whole mesh: "
-                    + (f"the part has its own size, {_g(_mid_mm(by) or 0)} mm" if own[0] in claimed else
-                       f"not done - the part was given {_g(_mid_mm(by) or 0)} mm instead"
-                       + (f", read from your words \"{q}\"" if q else "")) + ".")
-            elif any(e.get("whole") and not e.get("rel_scale") and not _near(_mid_mm(e), v) for e in sizes.values()):
-                res(p, NOT_MET, f"You asked {_g(v)} mm for the whole mesh: not done - the parts were held at another "
-                                "size.")
-            else:                             # (a part with no entry takes it: fea_requirements.whole_sizes)
-                res(p, MET)
-        elif kind == "size" and w.get("bodies") and v is not None:
-            bad = [b for b in w["bodies"] if not _near(_mid_mm(sizes.get(b) or {}), v)]
-            for b in bad:
-                if b in parts:
-                    sizes[b] = {"min_m": float(v) * 1e-3, "max_m": float(v) * 1e-3, "quote": p["quote"],
-                                "rule": RULE_CHECK}
-            res(p, MET, mended=bool(bad))
-        elif kind == "size" and not w.get("faces") and not w.get("bodies"):
-            res(p, AFTER)                     # a named place: the parts reader's, measured by the report (NOTE-33)
-        elif kind in ("finer", "coarser"):
-            res(p, AFTER)
-        elif kind == "order":
-            asked = P.asked_order(req)
-            if v == 1 and asked == 1:
-                res(p, MET)
-            elif v == 1:
-                from meshpipeline.contracts.model_spec import SOLID_ORDER_NEXT_BEST
-                res(p, DIFFERENTLY, f"You asked {p['told_as']}: {SOLID_ORDER_NEXT_BEST}.")
-            elif v == 2 and asked == 1:
-                res(p, NOT_MET, f"You asked {p['told_as']}: not done - 4-node elements were asked in other words, "
-                                "and those were built.")
-            else:
-                res(p, MET)
-        elif kind == "treatment":
-            from meshpipeline.contracts.model_spec import LEAVE_OUT_ON_SOLID
-            if v == "solid":
-                res(p, MET)
-            elif v == "leave_out":
-                res(p, DIFFERENTLY, f"You asked {p['told_as']}: {LEAVE_OUT_ON_SOLID}.")
-            elif v == "solid_hex":
-                # NOTE-spec21: a hex ask reaches this route only when no brick could be made (engines/model_route
-                # to_solid): the next best, said - never "this run meshes every part as a solid, say shell"
-                # (`row_said`: the row's own words - its "asked" already says what was asked)
-                how = "it could not be meshed with hexahedra, so it is meshed with tetrahedra, with the sizes you set"
-                res(p, DIFFERENTLY, f"You asked {p['told_as']}: {how}.", row_said=how)
-            else:
-                res(p, NOT_MET, f"You asked {p['told_as']}: not done - this run meshes every part as a solid. Say "
-                                "\"mesh it as a shell\" (or set it on Your model) to have that part a shell.")
-        elif kind == "thickness":
-            res(p, NOT_MET, f"You asked {p['told_as']}: not done - a solid mesh keeps the walls of your CAD; a "
-                            "thickness is set on a shell.")
-        elif kind == "growth":
-            got = ((req or {}).get("sizes") or {}).get("growth")
-            res(p, MET if _near(got, v) else NOT_MET,
-                "" if _near(got, v) else f"You asked {p['told_as']}: not done - no growth rate reached the planner.")
-        elif kind == "wall_elements":
-            got = (((req or {}).get("controls") or {}).get("wall_elements") or {}).get("value")
-            res(p, MET if got == v else NOT_MET,
-                "" if got == v else f"You asked {p['told_as']}: not done - the count did not reach the planner.")
-        elif kind in ("max_edge", "min_edge"):
-            key = "cap_mm" if kind == "max_edge" else "floor_m"
-            ok = any(e.get("whole") and e.get(key) is not None for e in sizes.values()) or kind == "min_edge"
-            res(p, MET if ok else NOT_MET, "" if ok else f"You asked {p['told_as']}: not done - no part holds it.")
-        else:
-            res(p, AFTER)
-    order = {p["id"]: i for i, p in enumerate(promises)}
-    results.sort(key=lambda r: order.get(r["id"], 0))
-    return results, sizes
+        bad = [b for b in w["bodies"] if not _near(_mid_mm(sizes.get(b) or {}), v)]
+        changed = changed or bool(bad)
+        for b in bad:
+            if b in parts:
+                sizes[b] = {"min_m": float(v) * 1e-3, "max_m": float(v) * 1e-3, "quote": p["quote"],
+                            "rule": RULE_CHECK}
+    return sizes, changed
 
 
 #: the planner's area made from a face the model spec sized (engines/fea_driver.spec_sizes)
@@ -453,10 +362,9 @@ def _lost_faces(fm, faces: Iterable[str], sigs: Mapping) -> list[str]:
 
 
 def mend_solid(state: Mapping | None, asked: Mapping | None, part_sizes: Mapping | None, sizes: dict | None,
-               record: Mapping, surface, diag_m: float) -> tuple[dict | None, dict | None]:
-    """NOTE-36's check on the solid route, with no workspace: (the sizes to plan with, {promises, disagreements,
-    results} or None when nothing was promised). THE ONE COPY the plan step's cost
-    (engines/fea_plan_options.requirements_plan) both use, so the count on the plan card is the run's own. Raises
+               record: Mapping, surface, diag_m: float) -> dict | None:
+    """NOTE-36's check on the solid route, with no workspace: the sizes to plan with. THE ONE COPY the plan step's
+    cost (engines/fea_plan_options.requirements_plan) uses, so the count on the plan card is the run's own. Raises
     only what its callers guard."""
     from meshpipeline.engines import fea_plan as P
     from meshpipeline.engines import fea_requirements as FR
@@ -465,19 +373,19 @@ def mend_solid(state: Mapping | None, asked: Mapping | None, part_sizes: Mapping
     built = build(req=req, spec=state.get("model_spec"), checklist=state.get("part_matches"),
                   notes=state.get("user_notes") or [])
     if not built["promises"]:
-        return sizes, None
+        return sizes
     parts = FR.part_ids(P.zones(record))
     names = getattr(surface, "names", None)
-    results, mended = check_solid(built["promises"], sizes or {}, req=req, part_ids=parts,
+    mended, changed = check_solid(built["promises"], sizes or {}, part_ids=parts,
                                   known_faces=list(names) if names else None,
                                   gone=[str(d) for d in (part_sizes or {}).get("dropped") or []], fm=surface,
                                   body_names=[str((b or {}).get("name") or "") for b in
                                               ((state.get("model_spec") or {}).get("bodies") or {}).values()
                                               if isinstance(b, Mapping)])
-    if any(r.get("mended") or r.get("lost") for r in results):
+    if changed:
         # the whole mesh's own size back on every part a pick's words were taken off (PLAN-fea-33)
         mended = FR.whole_sizes(mended, req, parts, base_m=P.base_size(diag_m))
-    return mended, {**built, "results": results}
+    return mended
 
 
 #: what became of one ask of a chat turn (turn_outcome)

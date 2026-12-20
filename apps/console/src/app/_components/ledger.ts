@@ -40,8 +40,3 @@ export function ledgerReason(reason: string): { text: string; runId: string | nu
   }
   return { text: raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : "", runId: null };
 }
-
-/** The short name a run gets when the list has no label for it: the first 8 characters of its id. */
-export function shortRunId(id: string): string {
-  return id.slice(0, 8);
-}

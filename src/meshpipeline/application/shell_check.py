@@ -990,6 +990,12 @@ def _stored_choice(session_id: str) -> tuple[str, bool]:
     return pm.MESH_SOLID, str(record.get("fea_mesh_as_picked") or "").startswith(pm.MESH_SHELL)
 
 
+def stage_settled(session_id: str) -> tuple[str, bool]:
+    """The stage's choice and whether it is settled ((mesh_as, settled), as _stored_choice): engineer_chat.handed_off
+    reads it - a solid the stage settled (a shell it found could not be made) is Opus's again."""
+    return _stored_choice(session_id)
+
+
 def stage_choice(session_id: str) -> str:
     """SHELL OR SOLID AS THE STAGE SETTLED IT, AND NOTHING ELSE (decision 3, 20 Dec): "shell", "mixed" or "solid"
     ("solid" when nothing was confirmed). No word of the user's is read - the ownership check
@@ -1031,6 +1037,6 @@ def confirmed_choice(session_id: str, notes=None) -> tuple[str, str]:
 __all__ = ["MIX_HEAD", "mix_declaration_words", "CARD_LABELS", "MEASURING", "MIXED_ELEMENTS", "NOTHING_TO_SHELL", "QUESTION", "READY", "SHELL_CHECK_LIMIT_S",
            "SHELL_ELEMENTS", "SHELL_SUMMARY", "TET_WORDS", "TRIA_ELEMENTS", "TRIA_SHELL_SUMMARY", "TRIANGLES_WHY",
            "UNAVAILABLE", "card_elements", "card_engine_settings", "shell_summary",
-           "card_mesh_as", "declared_shell", "confirmed_choice", "stage_choice",
+           "card_mesh_as", "declared_shell", "confirmed_choice", "stage_choice", "stage_settled",
            "declaration_words", "is_cad", "opus_owned", "not_shelled", "solid_short", "read_status", "run_shell_check", "said_of", "settle",
            "shell_view", "start", "start_if_asked", "state_of", "summarise", "view_for", "wants_shell"]

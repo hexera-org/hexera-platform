@@ -25,8 +25,8 @@ from meshpipeline.contracts.unit_plausibility import (
 
 #: Asked once, when a session's geometry has no confirmed scale and the part was not measured.
 QUESTION = (
-    "Before meshing I need to know what one unit in your geometry means, because this file does "
-    "not state it. Are the coordinates in millimetres, centimetres, metres, or inches?"
+    "Meshing needs to know what one unit in your geometry means, and this file does not state it. "
+    "Are the coordinates in millimetres, centimetres, metres, or inches?"
 )
 
 #: The unit the question proposes for a file that carries none, once the part is measured: what
@@ -107,8 +107,8 @@ _UNIT_UNKNOWN = re.compile(r"\b(?:not\s+sure|unsure|no\s+clue|not\s+known|unknow
 #: stage shows the part's length and proposes a unit from it, and its Proceed records the unit -
 #: the way an FEA part's unit is settled. Asked again in the chat instead, the user who did not
 #: know had no way on: the check waited for the unit, and the unit waited for the check.
-ON_STAGE = ("The file does not say its unit, so I'll propose one from the part's size: it is shown "
-            "beside the part with its length - check it there and change the unit if it is wrong.")
+ON_STAGE = ("The file does not say its unit, so one is proposed from the part's size: it is shown "
+            "beside the part with its length, where the unit can be changed if it is wrong.")
 
 
 def leaves_unit_to_us(message: str) -> bool:
@@ -163,7 +163,7 @@ def proposal_for(size_mm, words: str = "", inference: dict | None = None) -> Len
 
 
 #: What the question adds after the reading, by how sure the reading is.
-_SURE = {"high": "", "medium": " I am fairly, not fully, sure of that.",
+_SURE = {"high": "", "medium": " That reading is fairly, not fully, sure.",
          "low": " The shape alone does not settle it, so please check."}
 
 
@@ -180,9 +180,10 @@ def question_for(size_mm, proposal: LengthUnit | None = None, inference: dict | 
     reading = ""
     if inference and str(inference.get("unit")) == take.value and inference.get("words"):
         reading = f"{inference['words']}{_SURE.get(str(inference.get('confidence')), '')} "
-    return ("This file does not say what one unit of its coordinates means, and I need to know "
-            f"before meshing. {reading}{size_hint(size_mm)} I'll take {_UNIT_WORDS[take]} - say ok, or "
-            "name the unit: millimetres, centimetres, metres, or inches.")
+    others = [_UNIT_WORDS[u] for u in _CANDIDATES if u != take]
+    return ("This file does not say what one unit of its coordinates means, and meshing needs it. "
+            f"{reading}{size_hint(size_mm)} The proposal is {_UNIT_WORDS[take]}: is it that, or "
+            f"{', '.join(others[:-1])} or {others[-1]}?")
 
 
 def before_run(size_mm, proposal: LengthUnit | None, inference: dict | None = None) -> str:
@@ -190,21 +191,22 @@ def before_run(size_mm, proposal: LengthUnit | None, inference: dict | None = No
     proposal when the part was measured, and why it cannot wait."""
     body = question_for(size_mm, proposal, inference)
     if not size_mm and proposal is not None:
-        body += f" Or say ok to take {_UNIT_WORDS[proposal]}."
-    return "One thing before I start the run. " + body
+        body += f" The proposal is {_UNIT_WORDS[proposal]}."
+    return "One thing is open before the run starts. " + body
 
 
 def holding(size_mm, proposal: LengthUnit | None = None, inference: dict | None = None) -> str:
     """The question when the unit is the ONE thing the part check waits for (session f7da0adf: "Proceed" was answered
     "I'm still drawing your part"): what is holding things up, then the question with the part's sizes."""
     if not size_mm:
-        return ("Your part is measured. I only need one thing before I go on: what unit is the file in - millimetres, "
-                "centimetres, metres, or inches?")
+        return ("Your part is measured. One thing is open before the check goes on: what unit is the file in - "
+                "millimetres, centimetres, metres, or inches?")
     take = proposal or PROPOSED
     reading = f"{inference['words']} " if inference and str(inference.get("unit")) == take.value \
         and inference.get("words") else ""
-    return ("Your part is measured. I only need one thing before I go on: what unit the file is in, because it does not "
-            f"say. {reading}{size_hint(size_mm)} Say ok for {_UNIT_WORDS[take]}, or name the unit.")
+    return ("Your part is measured. One thing is open before the check goes on: what unit the file is in, because it "
+            f"does not say. {reading}{size_hint(size_mm)} The proposal is {_UNIT_WORDS[take]}: is it that, or "
+            "another unit?")
 
 
 def holds_check(intake_gate) -> bool:

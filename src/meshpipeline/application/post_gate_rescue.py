@@ -4,7 +4,9 @@
 # Owns: running the graph, finishing it from its last saved state on a late crash, and the rescue rule.
 # Boundaries: decides nothing about the mesh. The rescued state goes through the ordinary terminal
 # path, where final_result.review_inconclusive_caveat delivers it with a note that the review did
-# not conclude.
+# not conclude - on a kept route. On Opus's run it carries what the reviewer step records there
+# (agents/reviewer/visual.node_reviewer): Opus's own review of a mesh it built, else the plain
+# not-reviewed line - never the older visual reviewer's marker (application R4).
 """lp_base, dev-areen 25 Oct: a valid mesh three hours in the making passed every gate, then the
 reviewer raised (`f"{None:g}"` in agents/reviewer/visual.py) and the job failed. kart_chassis the
 same night: a reviewer PASS, then a checkpoint write met a dead connection, and the job failed. In
@@ -13,8 +15,10 @@ both the mesh was fine and was thrown away.
 THE RULE: once the executor has passed the mesh, an exception in a later step never fails the job.
 The run is finished from the latest state the graph saved (the checkpoint of the last step that
 completed; in memory on a MemorySaver run), and delivered:
-  - with no review verdict yet: marked `reviewer_crashed`, which the terminal path delivers as a
-    mesh whose review did not conclude, saying so (final_result.review_inconclusive_caveat);
+  - with no review verdict yet, on a kept route: marked `reviewer_crashed`, which the terminal path
+    delivers as a mesh whose review did not conclude, saying so (final_result.review_inconclusive_caveat);
+  - with no review verdict yet, on Opus's run: what the reviewer step would have recorded (_opus_review):
+    Opus's own review when Opus built and looked at the mesh, else the plain not-reviewed line;
   - with a verdict already in hand (the crash came after the review): as that verdict says.
 Never rescued: a run whose executor did not pass, a mesh a gate failed, a dispute (the engineer's
 flags need a judgement), and a fence refusal or a drain (another owner, or a hand-back, decides
@@ -53,8 +57,36 @@ def rescue(state: dict | None, exc: BaseException) -> dict | None:
     # note and no rebuild follows it, so the mesh the gates passed is delivered as the limits say.
     out = dict(state)
     if not verdict:
-        out["api_failure"] = REVIEWER_CRASHED
+        opus = _opus_review(state)
+        if opus is None:
+            out["api_failure"] = REVIEWER_CRASHED
+        else:
+            out.update(opus)
     return out
+
+
+def _opus_review(state: dict) -> dict | None:
+    """On Opus's run, the review fields the reviewer step records there (agents/reviewer/visual.node_reviewer's Opus
+    branches): a not-reviewed line already recorded stays; a mesh Opus built and looked at carries Opus's own review;
+    a safety mesh Opus never looked at, or a mesh another mesher built, carries its plain not-reviewed line. None off
+    Opus's run (the kept route's `reviewer_crashed` marker). Nothing is shown as reviewed when it was not."""
+    from meshpipeline.pipeline import opus_run
+    if not opus_run.owns(state):
+        return None
+    from meshpipeline.agents.reviewer.visual import _ENGINEER_REVIEWED, _NOT_REVIEWED, not_built_by_opus_words
+    done = str(state.get("review_not_done") or "")
+    if done:
+        return {**_NOT_REVIEWED, "review_not_done": done}
+    if opus_run.builds(state):
+        from meshpipeline.engines.fea_engineer import unreviewed_said
+        unreviewed = unreviewed_said(str(state.get("openfoam_workspace") or ""))
+        if not unreviewed:
+            return dict(_ENGINEER_REVIEWED)
+        words = unreviewed
+    else:
+        words = not_built_by_opus_words(str(state.get("engine") or ""))
+    return {**_NOT_REVIEWED, "reviewer_result": f"NOT REVIEWED\n(not reviewed: {words})",
+            "reviewer_feedback": words, "review_not_done": words}
 
 
 async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
@@ -77,6 +109,7 @@ async def run_to_end(graph, graph_input, config, *, jlog: Any = logger) -> dict:
         if rescued is None:
             raise
         how = ("its review marked as not concluded" if rescued.get("api_failure") == REVIEWER_CRASHED
+               else "marked not reviewed" if rescued.get("review_not_done")
                else f"with its {rescued.get('reviewer_verdict')} verdict")
         jlog.error("A step after the executor passed the mesh failed (%s: %s) - the mesh is "
                    "delivered from the last saved state, %s", type(exc).__name__, exc, how)

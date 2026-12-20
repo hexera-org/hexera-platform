@@ -59,7 +59,7 @@ def test_opus_stage_is_the_ownership_check_s_own_route(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_on_opus_s_part_the_poll_opens_the_stage_opus_set(stage, monkeypatch):  # noqa: F811
-    session, _ = stage(["stress testing"])                      # the words say FEA; Opus set CFD
+    session, _ = stage(["stress testing"], kept=None)          # the words say FEA; Opus set CFD
     _opus(monkeypatch, fea_check.STAGE_FLOW)
     served = await route.get_check(SID, "alice", "org-1")
     assert served["route"] == "flow" and "fea" not in served
@@ -72,7 +72,7 @@ async def test_on_opus_s_solid_the_word_shell_starts_no_mid_surface_and_settles_
     from meshpipeline.application import shell_check
     from meshpipeline.contracts import geometry_check as seam
 
-    session, store = stage(["FEA, shell meshing"])
+    session, store = stage(["FEA, shell meshing"], kept=None)
     _cad(store, None)
     _named(store)
     _opus(monkeypatch, fea_check.STAGE_FEA)
@@ -95,13 +95,19 @@ async def test_on_opus_s_solid_the_word_shell_starts_no_mid_surface_and_settles_
 @pytest.mark.asyncio
 @pytest.mark.parametrize("owned", [True, False])
 async def test_the_unit_box_reads_the_words_only_off_opus_s_part(stage, monkeypatch, owned):  # noqa: F811
-    stage(["CFD of this wind turbine blade"])
+    # off Opus's part: a 2D flow Opus handed to the kept 2D route (the real owns is False)
+    session, _ = stage(["CFD of this wind turbine blade"], kept=None if owned else "cfd", two_d=True)
     if owned:
         _opus(monkeypatch, fea_check.STAGE_FLOW)
+    else:
+        assert not EC.owns(session)
     seen = []
     monkeypatch.setattr(gc, "unit_suggestion", lambda proposal, interpretation, words: seen.append(words))
     await route.get_check(SID, "alice", "org-1")
-    assert seen == ["" if owned else "CFD of this wind turbine blade"]
+    if owned:
+        assert seen == [""]
+    else:                                                       # the words, with the route line Opus set
+        assert len(seen) == 1 and seen[0].startswith("CFD of this wind turbine blade")
 
 
 # ------------------------------------------------------------- the flow said / the missing inside (ROUTE-5/6) ----
@@ -109,7 +115,7 @@ async def test_the_unit_box_reads_the_words_only_off_opus_s_part(stage, monkeypa
 async def test_on_opus_s_flow_part_proceed_is_never_refused_by_a_word_rule_or_a_fixed_question(stage, monkeypatch):  # noqa: F811
     from meshpipeline.application import geometry_confirmation as GCF
 
-    session, _ = stage(["water flows through it"])
+    session, _ = stage(["water flows through it"], kept=None)
     _opus(monkeypatch, fea_check.STAGE_FLOW)
     monkeypatch.setattr(GCF, "said_flow_held", _refuse("said_flow_held"))
     monkeypatch.setattr(GCF, "flow_question", _refuse("flow_question"))
@@ -124,7 +130,8 @@ async def test_off_opus_s_part_the_flow_said_in_words_still_holds_proceed(stage,
 
     from meshpipeline.application import geometry_confirmation as GCF
 
-    stage(["water flows through it"])
+    session, _ = stage(["water flows through it"], kept="internal_cfd", two_d=True)   # the kept 2D flow
+    assert not EC.owns(session)
     monkeypatch.setattr(GCF, "said_flow_held", lambda *a, **k: "held by the words")
     with pytest.raises(HTTPException) as got:
         await route.confirm_check(SID, route.ConfirmIn(unit="mm", input_kind="solid-body", flow="external"),
@@ -171,4 +178,4 @@ def test_on_opus_s_part_a_rule_direction_is_a_guess_and_asks_nothing():
     p = gc._proposal(copy.deepcopy(CAR), dict(VISION), words="", opus={})
     assert p["flow_axis_by"] != "words" and p["flow_axis_check"] is True and p["flow_axis_guessed"] is True
     assert "flow_axis_question" not in p and p["setup_question"] == ""
-    assert any(line["source"] == "a guess - please check" for line in p["setup_lines"] if line["key"] == "flow_axis")
+    assert "setup_lines" not in p

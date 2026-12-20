@@ -22,10 +22,6 @@ PHRASES = [
 ROUTES = [("fea solid", False, "elements"), ("fea shell", False, "elements"), ("flow", True, "cells")]
 
 
-def test_the_rule_id_is_cited():
-    assert PT.COUNT_RULE == "NOTE-24" and PM.COUNT_RULE == "NOTE-24"
-
-
 @pytest.mark.parametrize("text,what,value,typed", PHRASES)
 def test_a_count_in_the_words_is_read_with_its_bound_and_its_number_as_typed(text, what, value, typed):
     got = PT.count_asks(text)
@@ -62,8 +58,8 @@ def test_a_count_is_a_checklist_row_and_the_reply_says_it(monkeypatch, route, fl
     assert row["note"] == nid and row["parts_text"] == "the whole mesh" and row["count"]["value"] == value
     assert row["size"] == f"{PT._C_CARD[what]} {typed} {noun}"
     plain = PT.reply_for(notes[-1], view, note_id=nid)
-    assert plain == {"ceiling": f"I'll keep it under {typed} {noun}.", "floor": f"I'll make it at least {typed} {noun}.",
-                     "target": f"I'll aim for about {typed} {noun}."}[what], route
+    assert plain == {"ceiling": f"The mesh stays under {typed} {noun}.", "floor": f"The mesh gets at least {typed} {noun}.",
+                     "target": f"The mesh aims for about {typed} {noun}."}[what], route
     assert PT.NOT_READ not in plain and "couldn't" not in plain
 
 
@@ -83,15 +79,9 @@ def test_a_count_beside_a_typed_size_is_told_which_wins_and_never_promised(monke
     nid = str(UN.own_notes(notes)[-1]["id"])
     view = _view(notes, flow=flow, rows=[_sized(str(UN.own_notes(notes)[0]["id"]))])
     plain = PT.reply_for(notes[-1], view, note_id=nid)
-    assert plain.startswith("I'll keep it under 1.5 million") and wins in plain and "result will say" in plain
+    assert plain.startswith("The mesh stays under 1.5 million") and wins in plain and "result will say" in plain
     f = PR.facts(notes[-1], view, note_id=nid)
     assert f["count_may_not_hold"] and f["already_on_the_checklist"][0]["what"] == "3 mm elements"
-    assert PR.check("Sure, I'll keep it under 1.5 million elements, guaranteed.", f).startswith(
-        "a count that may not hold said as sure")
-    assert PR.check("Sure, I'll keep it under 1.5 million elements.", f).startswith(
-        "a count that may not hold said as sure")
-    assert PR.check("Okay, I'll keep it under 1.5 million elements. Your 3 mm size comes first, so if both can't "
-                    "fit, the result will say so.", f) == ""
 
 
 def _count_facts(text="keep it under 1.5 million elements"):
@@ -101,12 +91,8 @@ def _count_facts(text="keep it under 1.5 million elements"):
     return notes[-1], view, nid, PR.facts(notes[-1], view, note_id=nid)
 
 
-def test_the_guard_takes_a_natural_count_reply_and_refuses_a_wrong_one(monkeypatch):
+def test_the_count_facts_carry_the_bound_and_the_number_as_typed():
     _note, _view_, _nid, f = _count_facts()
     assert f["applied"][0]["count"] == {"bound": "at most", "number_as_typed": "1.5 million", "noun": "elements"}
-    assert PR.check("Will do, I'll keep the mesh under 1.5 million elements.", f) == ""
-    assert PR.check("Will do, at least 1.5 million elements.", f).startswith("a count said with another bound")
-    assert PR.check("Will do, I'll keep the count down.", f).startswith("the count not said as typed")
-    assert PR.check("Will do, I'll keep it under 2 million elements.", f).startswith("a number not in the facts")
 
 

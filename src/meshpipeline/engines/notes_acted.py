@@ -466,7 +466,7 @@ def _apply(sec: dict, notes: str, facts: Mapping) -> dict:
     kept_not = []
     for q in sec.get("not_applied") or []:
         if absorbed(str(q)):
-            gone_lines.append(f'Not applied: "{MR._short(str(q))}" - no mesh setting of ours matches it yet.')
+            gone_lines.append(MR.not_applied_line(q))
         else:
             kept_not.append(q)
     kept_drop = []

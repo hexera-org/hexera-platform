@@ -2,7 +2,7 @@
 # Boundaries: pure measurement over a triangle array in metres. It reads no file, meshes nothing
 # and knows no engine; the domain builder asks it for the floor height and the contact line.
 # Collaborates with: engines/ground_plane.py (what the ground is), the snappy domain builder and
-# case renderer (snappy_runner.domain_from_strategy, render_snappy_case) and the snappy driver.
+# case renderer (snappy_runner.configure_mesh's floor, _lay_floor, and render_snappy_case).
 from __future__ import annotations
 
 from dataclasses import dataclass, field

@@ -46,12 +46,12 @@ def test_the_rough_time_is_said_in_plain_words(cells, words):
 
 def test_past_the_size_the_run_says_what_the_part_needs_what_is_short_and_what_to_type():
     said = CN.over_words(44_300_000, 20_000_000, theirs=False,
-                         short="the thin parts (down to 1.37 mm thick) got about 1.2 cells across, not the 2 we aim for")
+                         short="the thin parts (down to 1.37 mm thick) got about 1.2 cells across, not the 2 the rule asks for")
     assert said.startswith("A good mesh of this part needs about 44 million cells (roughly 8 hours).")
-    assert "This run was built to 20 million cells, the size we build without asking: the thin parts" in said
-    assert said.endswith("To build it fully, type a cell count in your notes, for example 45 million.")
+    assert "This run was built to 20 million cells, the size built without asking: the thin parts" in said
+    assert said.endswith("Building it fully takes a run of about 45 million cells.")
     mine = CN.over_words(12_000_000, 5_000_000, theirs=True, short="")
-    assert "built to the 5 million cells you set." in mine and "for example 12 million" in mine
+    assert "built to the 5 million cells you set." in mine and "about 12 million cells" in mine
 
 
 def test_the_need_is_said_plainly():
@@ -91,8 +91,8 @@ def test_a_plan_held_under_the_need_says_what_is_short_and_what_to_type(tmp_path
     live = CN.write_need(tmp_path, base_cells=4_000_000, thin=_Thin(16_000_000, 40_000_000, True), limit=20_000_000,
                          theirs=False)
     assert live.startswith("A good mesh of this part needs about 44 million cells (roughly 8 hours). This run was "
-                           "built to 20 million cells, the size we build without asking: the thin parts (down to "
-                           "about 1.37 mm thick) got about 0.7 cells across the thinnest, not the 2 we aim for.")
-    assert live.endswith("for example 44 million.")
+                           "built to 20 million cells, the size built without asking: the thin parts (down to "
+                           "about 1.37 mm thick) got about 0.7 cells across the thinnest, not the 2 the rule asks for.")
+    assert live.endswith("a run of about 44 million cells.")
     assert CN.read_need(tmp_path)["held"] is True
     assert CN.write_need(tmp_path, base_cells=1.0, thin=None, limit=1.0, theirs=False) == ""

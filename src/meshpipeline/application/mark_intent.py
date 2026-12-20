@@ -35,7 +35,6 @@ MODEL_NAME = "MarkIntent"
 #: the model's answer is waited for this long at most; past it the word rules' reading stands
 TIMEOUT_S = 90.0
 MAX_TOKENS = 2_000
-ROUTES = ("solid", "shell", "flow")
 #: the asks a mark can carry on each route (application/mark_asks kinds), as the model is told them
 CAN: dict[str, tuple[str, ...]] = {
     "solid": ("finer", "coarser", "size", "quality", "even", "smooth"),
@@ -66,9 +65,9 @@ ALONG = ('- on a "finer" or "size" ask only, add "along": "edge" when they want 
          'through the mark, not just at the spot ("finer along this edge", "refine the trailing edge", "the whole '
          'rim", "all along here"): it is then made in bands parallel to that whole edge, as far in from it as the mark '
          'is big. Leave it out for a spot ("finer here").')
-#: what a person can say at a mark instead, when their words map to nothing a mark can do
-SAY_INSTEAD = ('You can say "finer here", "coarser here", a size such as "2 mm here", "better shapes here", "even it out '
-               'with the cells around it" or "smoother sizes here".')
+#: what a mark can do, said when their words map to nothing a mark can do (wave 6: a plain fact, no phrase to type)
+MARK_CAN = ("A mark can make the mesh finer or coarser there, set a size in mm, give better element shapes, even the "
+            "cells out with those around them, or smooth how the sizes change.")
 CANNOT = "That can't be done at a spot yet, so nothing was changed there."
 #: a size measured round a mark within this share of the size at it: the area is already the size round it
 EVEN_SAME = 0.15
@@ -463,7 +462,7 @@ def with_understood(row: dict, ask: Mapping | None) -> dict:
     u = understood(ask)
     if (ask or {}).get("cannot"):
         row.update(status="not_done", said=(f"Understood: {u[:1].lower() + u[1:]} " if u else "") + CANNOT,
-                   measured=[], **{"try": SAY_INSTEAD})
+                   measured=[], **{"try": MARK_CAN})
         row.pop("why_not", None)
         return row
     a = ask or {}
@@ -492,6 +491,6 @@ SMOOTH_NEXT_BEST = ("This kind of mesh has no tool to smooth the sizes at a spot
 EVEN_SAID = "The size asked there was the size measured round it on the last mesh, {mm:.2g} mm."
 
 
-__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "ROUTES", "RULE", "SAY_INSTEAD",
+__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "RULE", "MARK_CAN",
            "checked", "fold", "items_of", "messages", "parse", "read", "read_sync", "resolve", "size_around_mm",
            "understood", "with_understood"]

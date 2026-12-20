@@ -303,9 +303,9 @@ def also_measured(quality: Mapping) -> str:
         if v is None or (v >= limit if op == ">=" else v <= limit):
             continue
         lab = LABELS.get(key, key).split(' (')[0]
-        said.append(f"{lab[:1].lower() + lab[1:]} {v:.4g} (our target {'at least' if op == '>=' else 'at most'} "
+        said.append(f"{lab[:1].lower() + lab[1:]} {v:.4g} (the usual target {'at least' if op == '>=' else 'at most'} "
                     f"{limit:g})")
-    return ("Also measured against our usual shell targets, not judged while your own limits are in force: "
+    return ("Also measured against the usual shell targets, not judged while your own limits are in force: "
             + "; ".join(said) + ".") if said else ""
 
 
@@ -714,7 +714,7 @@ def results(workspace, q: Mapping, plan: Mapping) -> dict:
     for key, label, file, element, tested in SHELL_SOLVERS:
         ok = within if key == "nastran" else not q.get("fatal")
         solvers.append({"solver": key, "label": label, "file": file, "element": element, "tested": bool(tested),
-                        "tested_words": "solved in CalculiX in our tests" if tested else "not yet tested in the real solver",
+                        "tested_words": "solved in CalculiX in the product's tests" if tested else "not yet tested in the real solver",
                         "outcome": "pass" if ok else "warnings",
                         "words": f"{label}: {_element_words(element, tria, str(rec.get('calculix_triangle') or ''))} plates"
                                  + ("" if ok else " (some elements past its own checks)") + ".",

@@ -34,7 +34,7 @@ def test_our_own_proposed_length_along_the_flow_gives_way_but_a_typed_one_stands
 
 
 def test_a_body_long_along_the_flow_is_unchanged():
-    assert FF.chosen_ruler(*CAR, "+x", {}) == (None, False, "the body's length along the flow (our default)")
+    assert FF.chosen_ruler(*CAR, "+x", {}) == (None, False, "the body's length along the flow (the default)")
     assert FF.margins_from(None, None, None) == FF.DEFAULT_MARGINS
     # the same rotor with the flow across its disc is not flat across the flow
     assert not FF.is_flat_across(*ROTOR, "+x")

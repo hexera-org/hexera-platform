@@ -103,13 +103,6 @@ def _registry() -> dict[str, WireProtocol]:
 _CACHE: dict[str, WireProtocol] | None = None
 
 
-def registered() -> list[str]:
-    global _CACHE
-    if _CACHE is None:
-        _CACHE = _registry()
-    return sorted(_CACHE)
-
-
 def protocol_for(provider: str) -> WireProtocol:
     global _CACHE
     if _CACHE is None:

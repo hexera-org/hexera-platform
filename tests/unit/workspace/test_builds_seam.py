@@ -8,8 +8,7 @@ import asyncio
 import json
 
 import pytest
-
-from meshpipeline.engineer.ports import reply
+from tests.unit.engineer.recorded import reply
 
 
 def _session(tmp_path, eng, **kw):
@@ -34,7 +33,7 @@ def talk_effort(monkeypatch):
 
 # ------------------------------------------------------------------------------------------------- tools and hooks
 def test_a_registered_tool_and_every_talk_hook_run_in_a_real_turn(tmp_path, registry_snapshot):
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
     R = registry_snapshot
     seen: list = []
 
@@ -137,7 +136,7 @@ def test_after_build_gets_the_builds_record_with_its_job(tmp_path, registry_snap
     def kept(session, build):
         got.append((session.session_id, build["id"], build["job_id"], build["ok"]))
 
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
     s = _session(tmp_path, Recorded([]), session_id="sid-2", job_id="job-9")
     s.s["builds"]["b1"] = {"ok": True, "elements": 12}
     asyncio.run(s._after_build("b1"))
@@ -145,7 +144,7 @@ def test_after_build_gets_the_builds_record_with_its_job(tmp_path, registry_snap
 
 
 def test_between_calls_true_ends_the_turn_cleanly(tmp_path, registry_snapshot):
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
     R = registry_snapshot
     R.hook("between_calls")(lambda session: True)
     eng = Recorded([reply(("reply", {"message": "never sent"}))])
@@ -169,7 +168,8 @@ def test_job_end_runs_its_hooks_and_never_raises(registry_snapshot):
 
 
 def test_prompt_fragments_join_the_system_prompt_in_module_order(tmp_path, registry_snapshot):
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
+
     from meshpipeline.engineer.session import WS_PROMPT_MARK
     R = registry_snapshot
     R.prompt("Say build numbers as #N.")

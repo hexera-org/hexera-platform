@@ -132,7 +132,7 @@ def test_tiers_are_in_ladder_order():
 def test_tier2_default_timeout_equals_the_hard_cap():
     """The session's existing probes read the setting; its default is the ladder's cap, so the
     two policies agree out of the box."""
-    assert float(inventory.default_of("CAD_REPAIR_MESH_PROBE_TIMEOUT_S")) == oracle.TIER2_HARD_CAP_S
+    assert float(inventory.get("CAD_REPAIR_MESH_PROBE_TIMEOUT_S").default) == oracle.TIER2_HARD_CAP_S
 
 
 def test_the_oracle_is_pure_policy():

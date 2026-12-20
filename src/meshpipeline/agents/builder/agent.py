@@ -21,7 +21,6 @@ from meshpipeline.agents.builder import attempt as attempt_mod
 from meshpipeline.agents.builder import attempt_capture, invoke, no_progress, turn_patch
 from meshpipeline.agents.builder import budget as budget_mod
 from meshpipeline.agents.builder import noop as noop_mod
-from meshpipeline.agents.builder.driver_run import STOP_REVIEWED_CASE_REPEATS, review_caused_retry
 
 
 def _hold_for_handback(workspace, state) -> None:
@@ -183,9 +182,10 @@ async def node_builder(state: PipelineState) -> dict:
     authored_before = (noop_mod.authored_digest(attempt.workspace, attempt.engine)
                        if attempt.is_retry else "")
 
-    # BUILDER_MAX_TOTAL_ATTEMPTS is the TRUE ceiling (incl. the reviewer-feedback bonus), so the
-    # denominator is honest and constant across attempts - no "5 of 4", no goalpost that jumps
-    # partway through.
+    # BUILDER_MAX_TOTAL_ATTEMPTS is the TRUE ceiling on every route, Opus's included: the regular
+    # attempts (MAX_BUILDER_RETRIES + 1, opus_run.attempts_left) plus one more - a kept route's
+    # LAD-cfd-2 rung after a switch, or the job's one MESH-2 repair re-mesh (Opus's next build) - so
+    # the denominator is honest and constant across attempts: no "5 of 4", no goalpost that jumps.
     if not attempt.retry_count:
         from meshpipeline.pipeline.engine_select import open_choosing
         await open_choosing(state)
@@ -257,16 +257,9 @@ async def node_builder(state: PipelineState) -> dict:
         return _patch(retry_count=attempt.retry_count, noop_count=state.get("builder_noop_count", 0),
                       stop=outcome.driver_stop)
 
-    # A STOP: the retry a review rejection caused wrote exactly the case that review rejected, so
-    # the driver built nothing. No attempt is spent - the attempt counter and the workspace stay on
-    # the reviewed mesh, so the run ends on the verdict, findings and mesh that review actually
-    # judged, not on an empty workspace the executor would report as a mesher crash.
-    stopped = outcome.repeats_reviewed_case
-    verdict: noop_mod.NoopVerdict | None = None
-    if stopped:
-        logger.warning("Builder stop: retry %d would rebuild the mesh the review rejected - "
-                       "ending on that review - job_id=%s", attempt.retry_count, job_id)
-    elif _staging is not None:
+    # (wave 5 B, reviewer D1: the "review's retry wrote the reviewed case again" stop is gone - since VER-5 no review
+    # sends a validated mesh back to the builder but a user's dispute, and a dispute asks for a new mesh)
+    if _staging is not None:
         # an ordinary turn that authored nothing - never a no-op of the builder's making
         verdict = noop_mod.NoopVerdict(
             repeated=False, consecutive=int(state.get("builder_noop_count", 0) or 0),
@@ -282,15 +275,7 @@ async def node_builder(state: PipelineState) -> dict:
             logger.warning("Builder retry no-op: authored mesh spec unchanged - hash=%s "
                            "consecutive_noops=%d - job_id=%s",
                            authored_before, verdict.consecutive, job_id)
-            if review_caused_retry(state):
-                # THE SAME STOP, for any engine: the retry a review asked for authored exactly the
-                # case that review saw. An engine without a pre-mesh check (the tool loop) has
-                # already re-run its mesher by now, but its mesh is the one already reviewed - the
-                # run ends on that review instead of validating and judging it again.
-                stopped, verdict = True, None
-                logger.warning("Builder stop: review retry %d authored the reviewed case again - "
-                               "ending on that review - job_id=%s", attempt.retry_count, job_id)
-        if verdict is not None and verdict.budget_exhausted:
+        if verdict.budget_exhausted:
             logger.error("Builder: %d consecutive no-ops - exhausting retry budget - job_id=%s",
                          verdict.consecutive, job_id)
         logger.info("Builder finished - job_id=%s mode=%s attempt=%d workspace=%s",
@@ -303,24 +288,18 @@ async def node_builder(state: PipelineState) -> dict:
     _steps = len(attempt.tool_calls)
     # THE DESIGN THIS ATTEMPT MESHED, for every engine (contracts/mesh_design): the engine's own
     # path says it as its mesher starts; this catches a path that never did.
-    if _staging is None and not stopped:
+    if _staging is None:
         from meshpipeline.engines.live_estimate import planned_live_count
         await mesh_design.apublish(_publish, job_id=job_id, workspace=attempt.workspace,
                                    planned=planned_live_count(attempt.engine, attempt.workspace),
                                    attempt=attempt.retry_count, unsaid_only=True)
     await _publish.anote(
-        _REVIEWED_CASE_REPEATS_NOTE if stopped
-        else _staging_note(attempt, _staging) if _staging is not None
+        _staging_note(attempt, _staging) if _staging is not None
         else _closing_note(attempt, _steps,
                            meshers_started(native_runs(attempt.workspace))),
-        op_id=f"{'review-repeat-stop' if stopped else 'built'}:{attempt.retry_count}")
+        op_id=f"built:{attempt.retry_count}")
 
     attempt_capture.record_attempt(job_id, attempt=attempt, outcome=outcome, noop=verdict)
-    if verdict is None:
-        return _patch(retry_count=int(state.get("retry_count", 0) or 0),
-                      noop_count=state.get("builder_noop_count", 0),
-                      workspace=str(state.get("openfoam_workspace") or ""),
-                      stop=STOP_REVIEWED_CASE_REPEATS)
     return _patch(retry_count=verdict.retry_count, noop_count=verdict.consecutive)
 
 
@@ -352,10 +331,3 @@ def _closing_note(attempt, steps: int, started: int | None) -> str:
     if started == 0:
         return "No mesh was built: the mesher was not started in this attempt"
     return "No mesh came out of this attempt"
-
-
-#: What the user reads when a review's retry would have rebuilt the mesh that review rejected.
-_REVIEWED_CASE_REPEATS_NOTE = (
-    "Stopping: the review asked for changes this rebuild cannot make - the revised plan writes "
-    "exactly the mesh the review just rejected. Building it again would only repeat that mesh, "
-    "so this run ends on that review.")

@@ -117,11 +117,21 @@ def test_contract_rejection_is_labelled_groups_across_engines():
         assert section_for_gate(engine, "patch_contract") == FailureSection.GROUPS
 
 
-# reviewer path
+# reviewer path - on a kept route's run (re-audit 3 tests R13): a 2D flow round a section on cfMesh. A 3D flow run is
+# Opus's and never reaches node_classifier (pipeline/graph routes an owned run past it).
 
 def _axis(name: str, passed: bool) -> dict:
-    return {"axis_key": name, "owner": "engine:snappy", "passed": passed,
+    return {"axis_key": name, "owner": "engine:cfmesh", "passed": passed,
             "finding": "…", "evidence_ids": ["m-001"], "attempt": 0}
+
+
+def _kept(over: dict) -> dict:
+    # a validated mesh a review sent here: since VER-5 only a user's dispute does (wave 5 B, reviewer D1)
+    from meshpipeline.pipeline import opus_run
+    state = {"job_id": "t", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+             "executor_success": True, "user_dispute": {"mode": "rebuild"}, **over}
+    assert not opus_run.owns(state)
+    return state
 
 
 def test_failed_axes_reads_the_canonical_list_verdict():
@@ -137,14 +147,12 @@ def test_failed_axes_reads_the_canonical_list_verdict():
 
 def test_reviewer_rejection_routes_on_the_declared_rebuild_flag_not_on_prose():
     prose = "It would be completely wrong to say the topology is bad; only the layers failed."
-    out = _run({
-        "job_id": "t", "engine": "snappy", "purpose": "external_cfd",
-        "executor_success": True,
+    out = _run(_kept({
         "reviewer_feedback": prose,
         "reviewer_axis_findings": [_axis("surface_capture", True),
                                    _axis("prism_layer_coverage", False)],
         "reviewer_rebuild_required": False,
-    })
+    }))
     assert out["builder_mode"] == "retry"               # NOT rebuild
     assert out["classifier_result"]["failed_axes"] == ["prism_layer_coverage"]
     assert out["classifier_result"]["summary"] == prose  # handed over verbatim
@@ -152,9 +160,7 @@ def test_reviewer_rejection_routes_on_the_declared_rebuild_flag_not_on_prose():
 
 def test_reviewer_fail_with_multiple_failed_axes_reaches_classifier_with_those_exact_axes():
     feedback = "prism layers thin; far-field too tight"
-    out = _run({
-        "job_id": "t", "engine": "snappy", "purpose": "external_cfd",
-        "executor_success": True,
+    out = _run(_kept({
         "reviewer_verdict": "FAIL",
         "reviewer_feedback": feedback,
         "reviewer_axis_findings": [
@@ -163,7 +169,7 @@ def test_reviewer_fail_with_multiple_failed_axes_reaches_classifier_with_those_e
             _axis("farfield_clearance", False),
         ],
         "reviewer_rebuild_required": False,
-    })
+    }))
     assert out["classifier_result"]["failed_axes"] == ["farfield_clearance", "prism_layer_coverage"]
     assert out["classifier_result"]["error_source"] == "reviewer_fail"
     assert out["classifier_result"]["summary"] == feedback   # verbatim to the Builder advisory block
@@ -171,42 +177,37 @@ def test_reviewer_fail_with_multiple_failed_axes_reaches_classifier_with_those_e
 
 
 def test_reviewer_declaring_rebuild_routes_to_rebuild():
-    out = _run({
-        "job_id": "t", "engine": "snappy", "purpose": "external_cfd",
-        "executor_success": True,
+    out = _run(_kept({
         "reviewer_feedback": "A 3D far-field box was built for a 2D section.",
         "reviewer_axis_findings": [_axis("domain_enclosure", False)],
         "reviewer_rebuild_required": True,
-    })
+    }))
     assert out["builder_mode"] == "rebuild"
     assert out["classifier_result"]["section"] == FailureSection.TOPOLOGY
 
 
 def test_reviewer_section_derives_from_the_failing_axis_validation_axis():
     # farfield_clearance is a CONFORMANCE axis of the external_cfd purpose -> GROUPS
-    out = _run({
-        "job_id": "t", "engine": "snappy", "purpose": "external_cfd",
-        "executor_success": True, "reviewer_feedback": "too tight",
+    out = _run(_kept({
+        "reviewer_feedback": "too tight",
         "reviewer_axis_findings": [_axis("farfield_clearance", False)],
         "reviewer_rebuild_required": False,
-    })
+    }))
     assert out["classifier_result"]["section"] == FailureSection.GROUPS
     # domain_enclosure is an INTEGRITY axis -> GEOMETRY
-    out = _run({
-        "job_id": "t", "engine": "snappy", "purpose": "external_cfd",
-        "executor_success": True, "reviewer_feedback": "clipped",
+    out = _run(_kept({
+        "reviewer_feedback": "clipped",
         "reviewer_axis_findings": [_axis("domain_enclosure", False)],
         "reviewer_rebuild_required": False,
-    })
+    }))
     assert out["classifier_result"]["section"] == FailureSection.GEOMETRY
 
 
 def test_reviewer_with_no_named_axes_still_classifies_and_retries():
-    out = _run({
-        "job_id": "t", "engine": "snappy", "purpose": "external_cfd",
-        "executor_success": True, "reviewer_feedback": "bad",
+    out = _run(_kept({
+        "reviewer_feedback": "bad",
         "reviewer_axis_findings": [], "reviewer_rebuild_required": False,
-    })
+    }))
     assert out["classifier_result"]["section"] == FailureSection.MESH
     assert out["builder_mode"] == "retry"
 

@@ -981,8 +981,7 @@ def lines(settings: Mapping, notes: Mapping, merged: Mapping, *, told_s=(), told
             out.append(str(sec["note"]))
     if n_used:
         out += [f"Not applied: {d}." for d in notes.get("dropped") or []]
-        out += [f'Not applied: "{MR._short(q)}" - no mesh setting of ours matches it yet.'
-                for q in notes.get("not_applied") or []]
+        out += [MR.not_applied_line(q) for q in notes.get("not_applied") or []]
         out += MR.not_mesh_words((notes.get("requirements") or {}).get("not_mesh"))
     out += [f"Not applied: {d}." for d in told_n]
     if s_used:
@@ -1041,7 +1040,7 @@ def told_not_applied(workspace, words: str) -> None:
 def remark(sec: Mapping | None, line: str) -> str:
     """The result's one closing line ("all 5 things you asked for are met"), led by where the things asked came
     from: unchanged with no standard (the result says "From your notes: ..." as it always has)."""
-    if not line or not isinstance(sec, Mapping) or not sec.get("standard") or line.startswith("Our default"):
+    if not line or not isinstance(sec, Mapping) or not sec.get("standard") or line.startswith(MR.DEFAULT_LEADS):
         return line                     # (NOTE-xx: our own defaults alone are nobody's notes or settings)
     got = set(((sec.get("standard") or {}).get("from") or {}).values())
     # STD-5: the standard (or its lines) written for another kind of mesh, said with the result too

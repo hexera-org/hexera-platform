@@ -8,7 +8,7 @@ import json
 import numpy as np
 import pytest
 
-from meshpipeline.engines.snappy_multiregion.surface_solids import is_closed, shell_facts, split_shells
+from meshpipeline.engines.snappy_multiregion.surface_solids import shell_facts, split_shells
 
 
 def _box_tris(x0, y0, z0, x1, y1, z1, *, inward=False):
@@ -28,7 +28,7 @@ def test_two_solids_sharing_a_face_come_apart_each_with_its_copy():
     for second in (right, right[:, ::-1]):       # and whichever way the file wound the copy
         shells = split_shells(np.concatenate([left, second]))
         assert len(shells) == 2
-        assert all(is_closed(s) for s in shells)
+        assert all(len(s) == len(left) for s in shells)   # each solid keeps its whole box
         vols = sorted(round(shell_facts(s)["signed_volume"], 6) for s in shells)
         assert vols == [1.0, 1.0]
 

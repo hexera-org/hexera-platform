@@ -260,24 +260,32 @@ case "${WORKER_ENV_URI}" in
    everyone who can read the bucket." ;;
 esac
 
-# THE SETTINGS OBJECT ITSELF, PUBLISHED HERE WHEN NOTHING ELSE HAS.
+# THE SETTINGS OBJECT, WRITTEN ON EVERY FLEET DEPLOY.
 #
-# This used to be done once, at creation, by a script an owner ran on a laptop before the first
-# deploy. There is no such step any more: an environment is created BY the deploy that asks for
-# it, so the first run to reach this line may be looking at a bucket that does not exist and a
-# path nothing has ever written. startup.sh fetches this object on every instance boot, so the
-# fleet would come up and fail to configure itself - on an environment that otherwise looks
-# finished, which is the worst version of this failure.
+# startup.sh copies this object into /etc/hexera/worker.env on every instance boot, so it is the
+# workers' settings: where Opus's turns, builds and studies run. An environment is created BY the
+# deploy that asks for it, so the first run to reach this line may find no bucket and no object;
+# without one the fleet would come up and fail to configure itself.
 #
 # WHAT THE CONTENT IS. .env.example, which is not a stand-in for real settings: it is GENERATED
 # from src/meshpipeline/settings/inventory.py, the one authority on what a setting is and what it
-# defaults to, and it is what shared dev's own worker.env was made from. It carries policy, model
-# routing and limits and NO credential - which is required rather than incidental, because both a
-# bucket object and instance metadata are readable by anyone who can describe the instance.
-# Endpoints and credentials are injected at boot from metadata and Secret Manager respectively.
+# defaults to. It carries policy, model routing and limits and NO credential - which is required
+# rather than incidental, because both a bucket object and instance metadata are readable by anyone
+# who can describe the instance. Endpoints, the AI models and the behaviour flags are appended at
+# boot from metadata, credentials from Secret Manager (startup.sh). ENV and GCP_REGION are stated
+# here from this deploy, as create-api-service.sh states them for the API.
 #
-# AN EXISTING OBJECT IS LEFT ALONE. It may carry settings an operator changed deliberately, and
-# overwriting those from a checked-in template on every deploy would silently revert them.
+# WHY IT IS REWRITTEN AND NOT LEFT ALONE (clean-out, 20 Dec). The object used to be published once,
+# when it was missing, and never touched again. A copy of .env.example made when an environment was
+# first deployed then stayed on its workers for good: the settings the clean-out retired
+# (inventory.REMOVED) were never dropped, and a changed default (the route CONCURRENCY_BUDGETs raised
+# to 256 on 18 Dec) never reached them, overriding the code on every worker without telling anyone.
+# The API drops the retired names on every rollout (create-api-service.sh, OPT_IN_DROPPABLE); the
+# fleet now does the same by writing the object afresh. A value an operator wants on the workers is
+# stated through the deploy (the workflow's inputs and the template's metadata), never by editing
+# this object, which the next fleet deploy replaces. The object it replaces is kept beside it as
+# <object>.previous, and the names whose lines changed are logged (names only), so a hand edit that
+# the rewrite dropped can be found and restated.
 _worker_env_path="${WORKER_ENV_URI#gs://}"
 _worker_env_bucket="${_worker_env_path%%/*}"
 if ! bucket_exists "${_worker_env_bucket}"; then
@@ -291,16 +299,76 @@ if ! bucket_exists "${_worker_env_bucket}"; then
    settings from. Without it every instance boots and fails to configure itself."
   log "transfer bucket ${_worker_env_bucket}  (created)"
 fi
+_worker_env_dir="$(mktemp -d)"
+_worker_env_new="${_worker_env_dir}/worker.env"
+_worker_env_old="${_worker_env_dir}/worker.env.previous"
+cp "${REPO_ROOT}/.env.example" "${_worker_env_new}"
+{
+  echo ""
+  echo "# Stated by create-worker-fleet.sh on this deploy, as create-api-service.sh states them for the API."
+  echo "ENV=${APP_ENV:-dev}"
+  echo "GCP_REGION=${GCP_REGION}"
+} >> "${_worker_env_new}"
+# NO RETIRED NAME IS PUBLISHED. .env.example is generated from the inventory and carries none; this
+# holds the object to that even when the template was edited by hand. The inventory module is loaded
+# from its file (it imports nothing of the application), so this needs only python3.
+_worker_env_retired="$(python3 - "${REPO_ROOT}/src/meshpipeline/settings/inventory.py" "${_worker_env_new}" <<'PY'
+import importlib.util
+import re
+import sys
+
+spec = importlib.util.spec_from_file_location("_settings_inventory", sys.argv[1])
+inv = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = inv
+spec.loader.exec_module(inv)
+names = set()
+with open(sys.argv[2], encoding="utf-8") as fh:
+    for line in fh:
+        m = re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)=", line)
+        if m:
+            names.add(m.group(1))
+print(" ".join(sorted(n for n in names if inv.retired_reason(n))))
+PY
+)" || die "could not read src/meshpipeline/settings/inventory.py to check the worker settings for
+   retired names. Nothing was written to ${WORKER_ENV_URI}."
+[ -z "${_worker_env_retired}" ] || die "the worker settings would carry retired settings:
+   ${_worker_env_retired}. settings/inventory.REMOVED retires them; regenerate .env.example
+   (devtools/quality/config_inventory.py) and deploy again. Nothing was written to ${WORKER_ENV_URI}."
 if gcloud storage objects describe "${WORKER_ENV_URI}" --project "${GCP_PROJECT_ID}" >/dev/null 2>&1; then
-  log "worker settings ${WORKER_ENV_URI}  (present - left untouched)"
-else
-  info "Publishing the worker settings object to ${WORKER_ENV_URI}"
-  gcloud storage cp "${REPO_ROOT}/.env.example" "${WORKER_ENV_URI}" \
-    --project "${GCP_PROJECT_ID}" --quiet \
-    || die "could not write ${WORKER_ENV_URI}. startup.sh fetches this object on every boot, so
-   the fleet would roll onto instances that cannot configure themselves."
-  log "worker settings ${WORKER_ENV_URI}  (published from .env.example)"
+  gcloud storage cp "${WORKER_ENV_URI}" "${_worker_env_old}" --project "${GCP_PROJECT_ID}" --quiet \
+    || die "could not read the current ${WORKER_ENV_URI}, so it cannot be kept before it is replaced.
+   Nothing was written."
+  gcloud storage cp "${_worker_env_old}" "${WORKER_ENV_URI}.previous" --project "${GCP_PROJECT_ID}" --quiet \
+    || die "could not keep the current worker settings as ${WORKER_ENV_URI}.previous. Nothing was written."
+  # Names only: the object holds no credential by design, but a log line is not the place for values.
+  _worker_env_changed="$(python3 - "${_worker_env_old}" "${_worker_env_new}" <<'PY'
+import re
+import sys
+
+
+def lines(path):
+    out = {}
+    with open(path, encoding="utf-8") as fh:
+        for line in fh:
+            m = re.match(r"\s*([A-Za-z_][A-Za-z0-9_]*)=(.*)$", line.rstrip("\n"))
+            if m:
+                out[m.group(1)] = m.group(2)     # the last line for a name is the one docker keeps
+    return out
+
+
+old, new = lines(sys.argv[1]), lines(sys.argv[2])
+print(" ".join(sorted(n for n in old.keys() | new.keys() if old.get(n) != new.get(n))))
+PY
+)" || _worker_env_changed="(could not be compared)"
+  log "worker settings: the previous object is kept as ${WORKER_ENV_URI}.previous; names changed: ${_worker_env_changed:-none}"
 fi
+info "Writing the worker settings object ${WORKER_ENV_URI} from .env.example"
+gcloud storage cp "${_worker_env_new}" "${WORKER_ENV_URI}" \
+  --project "${GCP_PROJECT_ID}" --quiet \
+  || die "could not write ${WORKER_ENV_URI}. startup.sh fetches this object on every boot, so
+   the fleet would roll onto instances that cannot configure themselves."
+rm -rf "${_worker_env_dir}"
+log "worker settings ${WORKER_ENV_URI}  (written from .env.example)"
 
 # WHERE THE WORKERS' DATABASE IS, checked before anything rolls (#541). The template's postgres-host
 # (step 3, from MIGRATE_DB_HOST) wins over the env object; without one the object's POSTGRES_HOST is
@@ -480,10 +548,11 @@ if [ "${WORKER_SELF_RETIRE}" = true ]; then
 fi
 
 # 2) the credentials the instance will fetch, BY NAME. Each entry is
-#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the six
+#    `METADATA_KEY:ENV_VAR_HOLDING_THE_SECRET_NAME`, and the metadata keys are exactly the five
 #    deploy/gcp/worker/startup.sh already reads. A credential this deployment does not use has no
 #    key at all - startup.sh treats an absent key as "not used here" and carries on. (The Anthropic
-#    key, AILOOP-11, is named only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
+#    key - the AI mesh engineer's and the shell AI fix's where a route is set to anthropic - is named
+#    only once ANTHROPIC_API_KEY_SECRET is set - empty by default.)
 WORKER_SECRET_METADATA=()
 WORKER_SECRET_NAMES=()
 for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
@@ -738,9 +807,8 @@ WORKER_METADATA=(
   # ...and the talk container's (TALK_WORKER_SLOTS above).
   "talk-worker-slots=${TALK_WORKER_SLOTS}"
   # THE OBJECT STORE AND THE DEPLOYMENT'S OWN NAMES, from the same variables create-api-service.sh
-  # gives the API. The env object above is published once, from .env.example, the first time a
-  # personal environment's fleet is created and never again - so without these a dev-<slug> worker
-  # dialled localhost:9000: it took each geometry check off the queue, could not fetch the upload,
+  # gives the API. The env object above is .env.example, which names localhost for every endpoint -
+  # so without these a dev-<slug> worker dialled localhost:9000: it took each geometry check off the queue, could not fetch the upload,
   # could not store the failure either, and the check stayed "pending" until the API gave up
   # (dev-areen, 2026-10-11). startup.sh appends each non-empty one to the worker's env, exactly as it
   # does the database and the broker. The ACCESS KEY ID is the public half of the HMAC pair, a plain

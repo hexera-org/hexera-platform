@@ -146,7 +146,6 @@ def route(fake_ledger, fake_session, monkeypatch):
     monkeypatch.setattr(EC, "ask", _ask)
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "card_state", lambda sid: EC.UP)       # (Opus's plan has been shown)
-    monkeypatch.setattr(EC, "plan_of", lambda sid: {"lines": []})
     monkeypatch.setattr(CX, "keep_context", lambda *a, **k: None)
     monkeypatch.setattr(msg, "keep_asks_since_run", _nothing)
     monkeypatch.setattr(intake_agent, "node_intake", _never)

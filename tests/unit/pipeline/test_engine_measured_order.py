@@ -138,15 +138,15 @@ def test_a_kept_run_logs_its_ladder_at_the_start(tmp_path, gmsh_best, monkeypatc
     # the kept 2D run's start still tells the corpus who chose the engine and the rungs it could fall back to
     events = []
     monkeypatch.setattr(select_mod, "_log_selection", lambda j, p, op_id="engine-select": events.append(p))
-    st = _tube_state(tmp_path, engine="gmsh", engine_source=lad.SOURCE_USER)
+    st = _tube_state(tmp_path, engine="gmsh", engine_source="user_direct")
     asyncio.run(select_mod.node_engine_select(st))
-    assert events[0]["engine_source"] == lad.SOURCE_USER
+    assert events[0]["engine_source"] == "user_direct"
     assert [r["engine"] for r in events[0]["ladder"]] == ["gmsh"]
 
 
 def test_the_users_engine_stays_first_and_the_measured_order_follows_it(tmp_path, gmsh_best, monkeypatch):
     monkeypatch.setattr(select_mod, "_log_selection", lambda *a, **k: None)
-    st = _tube_state(tmp_path, engine="gmsh", engine_source=lad.SOURCE_USER)
+    st = _tube_state(tmp_path, engine="gmsh", engine_source="user_direct")
     out = asyncio.run(select_mod.node_engine_select(st))
     assert "engine" not in out                                   # the pin is never changed
     assert out["engine_ladder"]["order"][0] == "gmsh"           # the order measured for the kept run

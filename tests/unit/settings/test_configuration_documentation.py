@@ -242,12 +242,20 @@ def test_a_retired_family_name_refuses_and_names_its_replacement(name, family):
     assert SENTINEL not in r.stderr
 
 
-@pytest.mark.parametrize("value", ["1,2,3", "garbage", ""])
+@pytest.mark.parametrize("value", ["1,2,3", "garbage"])
 def test_a_retired_family_refuses_whatever_its_value_looks_like(value):
     # A malformed legacy value must refuse for the same reason a well-formed one does: the NAME is
     # retired. Parsing it would imply the old form still means something.
     r = _boot(MODEL_PRICE_DEEPSEEK_X=value)
     assert r.returncode != 0, f"a legacy price variable with value {value!r} was accepted"
+
+
+@pytest.mark.parametrize("name", ["MODEL_PRICE_DEEPSEEK_X", "DEEPSEEK_API_KEY", "REVIEWER_MODEL"])
+def test_a_blank_retired_name_configures_nothing_and_is_not_refused(name):
+    # every developer's .env was copied from an older .env.example that listed retired names blank
+    # (lead decision 7, 20 Dec): a blank value sets nothing, so the API still starts
+    r = _boot(**{name: ""})
+    assert r.returncode == 0 and "STARTED" in r.stdout, r.stderr[-400:]
 
 
 @pytest.mark.parametrize("name,value", [

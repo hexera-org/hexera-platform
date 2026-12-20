@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from conftest import TYPED, assert_clean
@@ -121,7 +122,8 @@ def test_an_older_route_says_its_way_on_when_the_check_brings_nothing(live):
     chat = live.evaluate("document.getElementById('cc').innerText")
     assert "Confirmed" not in chat, chat
     # (no magic word to type: any message is the way on)
-    assert "Send any message to carry on." in chat and "Type go" not in chat, chat
+    assert "Send any message to carry on." in chat and not re.search(r"\b(Say|Type|Tell)\b", chat), chat
+    assert live.evaluate("document.getElementById('chat-input').disabled") is False
     assert_clean(live, "a lost turn after the check, on an older route")
 
 
@@ -172,7 +174,7 @@ def test_the_flow_panel_shows_what_opus_sets_and_takes_none_of_it_on_its_part(li
     # set_stage_inputs): the flow, its direction, the ground, the far field, the file kind, the reference length, adding
     # an opening - none is taken on the panel
     assert got["said"] >= 9 and got["saidOff"] == got["said"], got
-    assert got["titles"] == ["Say it in the chat to change it."], got
+    assert got["titles"] == ["Set by Opus from the chat."], got
     assert got["axis"] == "+x", got                       # still shown, as the check measured it
     assert got["kept"] == 3 and got["keptOff"] == 3 and got["addHint"] is False, got
     assert_clean(live, "the flow panel on Opus's part")
@@ -259,6 +261,29 @@ def test_the_far_field_is_never_a_number_written_in_the_console(live):
     assert_clean(live, "the far field")
 
 
+def test_the_far_field_box_drawn_is_the_one_set_never_five_lengths_from_the_page(live):
+    """Wave 5 (console R1): the stage draws the far field the server sent (shown in the boxes, on Opus's part too, where
+    nothing is sent back) - and while any side has no number it draws no box and says so, never 5 part lengths."""
+    out = live.evaluate("""(async () => {
+      const F = await import('/static/js/render/geometry_form.js');
+      const P = {...__P__, flow: 'external'};
+      const box = (p, opus) => { const d = document.createElement('div'); d.innerHTML = F.formHtml(p);
+        document.body.appendChild(d); F.chatOnly(d, opus); return d; };
+      const set = box(P, true), blank = box({...P, extents: {}}, true), part = box({...P, extents: {upstream: 3}}, false);
+      const note = blank.querySelector('.gc-ext-none');
+      return {set: F.drawnFarField(set), blank: F.drawnFarField(blank), part: F.drawnFarField(part),
+              note: note ? {hidden: note.hidden, text: note.textContent} : null, sent: 'extents' in F.readForm(set, P)};
+    })()""".replace("__P__", json.dumps(PROPOSAL)))
+    assert out["set"] == {"upstream": 5, "downstream": 10, "lateral": 5, "vertical": 5}, out
+    assert out["blank"] is None and out["part"] is None, out
+    assert out["note"] == {"hidden": True, "text": "No far-field box is drawn: its size is not set yet. It is set when "
+                                                   "the mesh is planned."}, out
+    assert out["sent"] is False, "on Opus's part the boxes are drawn, never sent"
+    src = live.evaluate("(async () => (await (await fetch('/static/js/viewer/geometry_stage.js')).text()))()")
+    assert "|| 5" not in src, "no far-field length is picked by the page"
+    assert_clean(live, "the far field drawn")
+
+
 def test_this_is_acceptable_goes_to_the_chat_on_opus_part(live):
     out = live.evaluate("""(async () => {
       window.__disputes = 0;
@@ -283,7 +308,7 @@ def test_this_is_acceptable_goes_to_the_chat_on_opus_part(live):
 
 
 def test_this_is_acceptable_with_the_chat_box_closed_still_starts_nothing_on_opus_part(live):
-    """R3: the chat box is not open (toChat answers false): on Opus's part the page says to type it in the chat - no
+    """R3: the chat box is not open (toChat answers false): on Opus's part the page says plainly the reason goes to Opus in the chat - no
     box of its own, nothing posted, no run started; an older route keeps its box."""
     out = live.evaluate("""(async () => {
       window.__disputes = 0;
@@ -295,7 +320,7 @@ def test_this_is_acceptable_with_the_chat_box_closed_still_starts_nothing_on_opu
       D.acceptMesh('job-held-closed', ['worst shape']);
       const m = document.querySelector('.v-modal');
       const got = {modal: !!m, text: m ? m.innerText : '', box: !!(m && m.querySelector('textarea')),
-                   go: !!(m && m.querySelector('#v-acc-go')), said: D.SAY_IN_CHAT};
+                   go: !!(m && m.querySelector('#v-acc-go')), said: D.ACCEPT_NOTE};
       m?.querySelector('#v-acc-ok')?.click();
       got.closed = !document.querySelector('.v-modal'); got.reruns = reruns;
       D.configureDispute({});
@@ -346,10 +371,11 @@ def test_a_chat_reply_naming_a_run_or_a_change_attaches_nothing_on_opus_part(liv
     assert_clean(live, "a chat reply naming a run on Opus's part")
 
 
-@pytest.mark.parametrize("outcome", ["review_inconclusive", "delivered_not_reviewed"])
+@pytest.mark.parametrize("outcome", ["review_inconclusive", "delivered_not_reviewed", ""])
 def test_nothing_is_shown_as_reviewed_when_the_review_was_inconclusive(live, outcome):
     """R8: a run delivered with its review inconclusive - or that nobody reviewed (application/final_result
-    "delivered_not_reviewed": a safety mesh, another mesher's build on Opus's run) - is never "Passed." (nor a tick),
+    "delivered_not_reviewed": a safety mesh, another mesher's build on Opus's run), or with no review outcome at all
+    (review_outcome_of None: no verdict was given; wave 5, console R2) - is never "Passed." (nor a tick),
     and a run the review found for the wrong problem is a fail - on the result panel, the review row, its verdict word
     and the run box."""
     out = live.evaluate("""(async () => {
@@ -385,7 +411,7 @@ def test_a_press_that_starts_nothing_says_why_on_the_box_never_as_opus_speaking(
       return {ok, bubbles: document.querySelectorAll('#cc .im').length - before,
               under: document.querySelector('#input-bar > .box-msg').textContent};
     })()""")
-    assert got == {"ok": False, "bubbles": 0, "under": "Nothing is waiting for Proceed. Say in the chat what to mesh."}, got
+    assert got == {"ok": False, "bubbles": 0, "under": "Nothing is waiting for Proceed."}, got
     assert_clean(live, "a press with nothing waiting")
 
 
@@ -450,3 +476,164 @@ def test_a_join_the_server_did_not_state_is_shown_as_none(live):
               ruled: pairDefault({defaults: {'bonded|on': 'bonded'}, type: 'contact'}, 'bonded', true)};
     })()""")
     assert got == {"none": "", "stated": "contact", "ruled": "bonded"}, got
+
+
+# ---------------------------------------------------------------------------------------------- wave 4 (console R1-R6)
+
+def test_a_reloaded_conversation_before_the_plan_step_keeps_opus_ownership_from_the_history(live):
+    """R1, BEFORE THE PLAN STEP: a reload mid-intake on Opus's part reads the history's own `opus` flag (no Opus card
+    yet) - no question buttons from a stored `choices`, and the page knows the part is Opus's."""
+    sid = "or-reload-intake"
+    got = live.evaluate("""(async () => {
+      const st = await import('/static/js/core/state.js');
+      const C = await import('/static/js/shell/composer.js');
+      C.resumeSession('__S__', {session_id: '__S__', job_id: null, opus: true, brief: null, messages: [],
+                                choices: __CHOICES__}, {watch: false});
+      return {opus: st.get.opus(), buttons: document.querySelectorAll('#cc .qc-btn').length};
+    })()""".replace("__S__", sid).replace("__CHOICES__", json.dumps(CHOICES)))
+    assert got == {"opus": True, "buttons": 0}, got
+    assert_clean(live, "a reloaded intake on Opus's part")
+
+
+def test_a_missing_owner_flag_never_brings_the_older_inputs_back_on_a_part_known_as_opus(live):
+    """R1: what the server said of a conversation's owner is kept per conversation on the page. Switching to another
+    part and back, or an answer with no `opus` flag and no card, leaves an Opus part Opus's (no Run again chip); only
+    the server's own `opus: false` (a hand-off to a kept route) turns it off."""
+    got = live.evaluate("""(async () => {
+      const st = await import('/static/js/core/state.js');
+      const C = await import('/static/js/shell/composer.js');
+      const chip = () => { C.enableInput(); C.offerNewRun(); return !!document.getElementById('rerun-again'); };
+      const out = {};
+      st.set.sessionId('or-known-opus'); C.noteOwner({opus: true});
+      st.set.sessionId('or-other-part'); out.other = st.get.opus();
+      st.set.sessionId('or-known-opus'); out.back = st.get.opus();
+      C.continueSession('or-known-opus'); C.noteOwner({session_id: 'or-known-opus', messages: []});
+      out.missing = st.get.opus(); out.chip = chip();
+      // the flag wins over a card that says otherwise
+      C.noteOwner({opus: true, brief: {title: 'Mesh plan'}}); out.flagWins = st.get.opus();
+      C.noteOwner({opus: false}); out.handedOff = st.get.opus(); out.chipAfter = chip();
+      C.clearNewRunOffer();
+      return out;
+    })()""")
+    assert got == {"other": False, "back": True, "missing": True, "chip": False, "flagWins": True,
+                   "handedOff": False, "chipAfter": True}, got
+    assert_clean(live, "the owner kept per conversation")
+
+
+@pytest.mark.parametrize("opus", [True, False])
+def test_a_reloaded_run_page_reads_the_owner_from_the_history(page, base_url, opus):
+    """R1: a finished run's page reloaded by link (main.openRun -> continueSession) reads ownership from the history's
+    `opus` flag (api/v1/chat history, after the run the brief is gone): on Opus's part no "Run again" chip sends
+    "Run it again with the same requirements." in the user's name; a kept route keeps its chip."""
+    from test_run_in_chat import _history, _job, _stub
+    job, session = f"or-reload-{int(opus)}", f"or-reload-sess-{int(opus)}"
+    said = [{"role": "user", "content": "static stress", "job_id": job}]
+    hist = {**_history(session, said), "job_id": job, "last_job_id": job, "opus": opus, "brief": None}
+    cfg = {"jobs": {job: _job(job, session, status="succeeded")}, "history": {session: hist}, "replies": []}
+    sid = page._send("Page.addScriptToEvaluateOnNewDocument", {"source": _stub(cfg)})["identifier"]
+    try:
+        page.open(f"{base_url}/ui?job={job}", ready="!!document.querySelector('#cc .proc')")
+        page.wait_for("document.getElementById('chat-input').placeholder === 'Message Opus'", timeout=40,
+                      what="the box open for the next word")
+        page.settle(0.5)
+        got = page.evaluate("""(async () => ({opus: (await import('/static/js/core/state.js')).get.opus(),
+          chip: !!document.getElementById('rerun-again')}))()""")
+        assert got == {"opus": opus, "chip": not opus}, got
+    finally:
+        page._send("Page.removeScriptToEvaluateOnNewDocument", {"identifier": sid})
+
+
+def test_a_build_nobody_reviewed_is_never_said_to_have_passed(live):
+    """R2: a build delivered that no review passed (status "not_reviewed", build_ledger_record.status_of) reads "Not
+    reviewed" in the build list, its header, the study rows and the pipeline's words - never "Passed", never the ok
+    colour - and a server's own status words still win."""
+    got = live.evaluate("""(async () => {
+      const F = await import('/static/js/workspace/frame/format.js');
+      const { statusWords } = await import('/static/js/workspace/studies/words.js');
+      const { buildHeaderHtml } = await import('/static/js/workspace/builds/header.js');
+      const { renderBuilds } = await import('/static/js/workspace/builds/list.js');
+      const host = document.createElement('div'); document.body.appendChild(host);
+      const b = {number: 4, status: 'not_reviewed', started_at: new Date().toISOString(), steps: []};
+      renderBuilds(host, {builds: [b]});
+      const word = host.querySelector('.bl-word');
+      const out = {role: F.statusRole('not_reviewed'), word: F.statusWord('not_reviewed'), mesh: F.WITH_MESH.has('not_reviewed'),
+                   study: statusWords('not_reviewed'), header: buildHeaderHtml(b), list: word && word.textContent,
+                   listRole: word && word.dataset.role, said: F.statusWord('not_reviewed', 'Delivered, not reviewed')};
+      host.remove();
+      return out;
+    })()""")
+    assert got["role"] == "warn" and got["word"] == "Not reviewed" and got["mesh"], got
+    assert got["study"] == ["Not reviewed", "warn"] and got["list"] == "Not reviewed" and got["listRole"] == "warn", got
+    assert "Not reviewed" in got["header"] and "Passed" not in got["header"], got
+    assert got["said"] == "Delivered, not reviewed", got
+
+
+def test_a_build_delivered_with_concerns_is_never_said_to_have_passed_with_notes(live):
+    """Wave-6 A1: a build delivered with a check or an ask left open (status "concerns", build_ledger_record.status_of)
+    reads "Delivered with concerns" in the build list, the study rows and its header, has a mesh, and its viewer
+    verdict is "Delivered with concerns." - never "Passed with notes"."""
+    got = live.evaluate("""(async () => {
+      const F = await import('/static/js/workspace/frame/format.js');
+      const { statusWords } = await import('/static/js/workspace/studies/words.js');
+      const { buildHeaderHtml } = await import('/static/js/workspace/builds/header.js');
+      const { verdictOf } = await import('/static/js/viewer/result_panel.js');
+      const b = {number: 5, status: 'concerns', started_at: new Date().toISOString(), steps: []};
+      return {role: F.statusRole('concerns'), word: F.statusWord('concerns'), mesh: F.WITH_MESH.has('concerns'),
+              study: statusWords('concerns'), header: buildHeaderHtml(b),
+              verdict: verdictOf({metrics: {pass: true}, outcome: 'delivered_with_concerns'}).head};
+    })()""")
+    assert got["role"] == "warn" and got["word"] == "Delivered with concerns" and got["mesh"], got
+    assert got["study"] == ["Delivered with concerns", "warn"], got
+    assert "Delivered with concerns" in got["header"] and "Passed" not in got["header"], got
+    assert got["verdict"] == "Delivered with concerns.", got
+
+
+def test_a_failed_run_box_promises_no_typed_word_and_says_no_first_person(live):
+    """R4: a failed run's box carries no "Tell me what to change, or run it again." - the run's closing message says the
+    way on (final_result.GO_AGAIN, or Opus)."""
+    got = live.evaluate("""(async () => {
+      const { createRunProgress } = await import('/static/js/render/run_progress.js');
+      let t = 0; const m = createRunProgress(() => t);
+      m.final({pass: false, totalMs: 60000}, 0);
+      return m.view();
+    })()""")
+    assert got["state"] == "failed" and not got.get("advice"), got
+
+
+def test_the_consoles_own_failure_lines_are_plain_notices(live):
+    """R5/R6: the console's own lines have no first person and promise nothing that may not come: a stop the API
+    refused is said in its dialog (never as the assistant), a face that could not be read, and a geometry check that
+    could not read the file points at the chat (no fixed questions follow on Opus's part)."""
+    got = live.evaluate("""(async () => {
+      const { STOP_FAILED } = await import('/static/js/shell/cancel.js');
+      const { FACE_FAILED } = await import('/static/js/viewer/mesh_pick.js');
+      const { CHECK_UNREAD } = await import('/static/js/shell/composer.js');
+      return [STOP_FAILED, FACE_FAILED, CHECK_UNREAD];
+    })()""")
+    import re
+    for line in got:
+        assert not re.search(r"\b(I|I'll|I've|me|we)\b|couldn't", line), line
+    assert "questions" not in got[2] and "in the chat" in got[2], got
+    assert_clean(live, "the console's own failure lines")
+
+
+def test_a_refused_stop_is_said_in_its_dialog_never_as_the_assistant(live):
+    """R5: the stop dialog's refusal stays in the dialog (main.js passes no onError that drew an assistant bubble)."""
+    got = live.evaluate("""(async () => {
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => String(u).includes('/cancel')
+        ? Promise.resolve(new Response('{"detail": "no"}', {status: 500, headers: {'Content-Type': 'application/json'}}))
+        : real(u, o);
+      const { confirmCancel, STOP_FAILED } = await import('/static/js/shell/cancel.js');
+      const before = document.querySelectorAll('#cc .im.assistant').length;
+      confirmCancel('or-stop-run');
+      document.getElementById('c-go').click();
+      for (let i = 0; i < 50 && !document.querySelector('.v-modal .v-acc-err'); i++) await new Promise((r) => setTimeout(r, 100));
+      const err = document.querySelector('.v-modal .v-acc-err');
+      const out = {err: err && err.textContent, want: STOP_FAILED,
+                   bubbles: document.querySelectorAll('#cc .im.assistant').length - before};
+      document.querySelector('.v-modal').remove();
+      window.fetch = real;
+      return out;
+    })()""", timeout=30)
+    assert got["err"] == got["want"] and got["bubbles"] == 0, got

@@ -1383,8 +1383,9 @@ def crossed_words(zs: list[dict], *, why: str) -> list[str]:
 
 #: PLAN-fea-45: the walls a size the user typed holds coarser than 2 elements through - said as held, everywhere
 RULE_HELD_WALLS = "PLAN-fea-45"
-#: PLAN-fea-45: what the user can say to have the walls' own count back (control:wall_elements, NOTE-13)
-HELD_WALLS_WAY_BACK = "say \"2 elements through the thin walls\" to get the finer size there"
+#: PLAN-fea-45: the way the walls' own count comes back (control:wall_elements, NOTE-13), said as a plain notice with
+#: no word formula to type (wave 4, decision 2)
+HELD_WALLS_WAY_BACK = "a run asking for 2 elements through the thin walls gets the finer size there"
 
 
 def held_walls(zones) -> dict | None:
@@ -1411,7 +1412,7 @@ def held_walls(zones) -> dict | None:
 def held_walls_words(h: Mapping | None) -> str:
     """PLAN-fea-45: the held walls in one plain sentence, said before the run as a warning the user can act on - "2 mm
     held on the thin walls as you asked: about 0.76 elements through the 1.52 mm wall at Face_7 (57 walls get fewer than
-    2); say ... to get the finer size there". "" with none. Pure."""
+    2); a run asking for ... gets the finer size there". "" with none. Pure."""
     if not h:
         return ""
     at = f" at {h['faces'][0]}" if h.get("faces") else ""
@@ -1444,7 +1445,7 @@ def held_walls_built_words(h: Mapping | None, built: Mapping | None) -> str:
             if isinstance(n, int) and not isinstance(n, bool) and n > 1 else "")
     from meshpipeline.contracts.narration import wall_count
     return (f"your {size} mm was held, so the thinnest gets about {wall_count(got)} elements through{place}{many}. "
-            f"Say \"{WALL_ELEMENTS} elements through the thin walls\" to refine them.")
+            f"A run asking for {WALL_ELEMENTS} elements through the thin walls refines them.")
 
 
 def held_walls_card(h: Mapping | None) -> str:
@@ -1630,7 +1631,7 @@ def target_words(plan: Mapping) -> list[str]:
                     "(below)."]
         return []
     said = asked_words(t)
-    src = {"ai": " (read from your notes by Opus)", "settings": " (from your team's settings)"}.get(
+    src = {"ai": " (read from your notes by the AI step)", "settings": " (from your team's settings)"}.get(
         str(t.get("source") or ""), "")
     out: list[str] = []
     est = int((plan.get("estimate") or {}).get("elements") or 0)

@@ -276,7 +276,7 @@ def test_the_coarser_warning_is_told_from_the_built_elements_and_a_smaller_mesh_
     row = SR.report(_mesh(), req, None, places=got)["rows"][0]        # built at 3 mm there
     assert row["delivered"].startswith("bracket: elements are about 3 mm (25 elements); smaller near holes, bends "
                                        "and finer faces beside it, so shapes stay true and sizes change smoothly")
-    said = f"coarser than the {SP._g(p['before_mm'])} mm our accuracy rules use there"
+    said = f"coarser than the {SP._g(p['before_mm'])} mm the accuracy rules use there"
     assert said not in row["delivered"] and p["before_mm"] == 5.0
     # built at the size asked, over our own 5 mm: the warning names both
     xyz, quads, mid = _grid(200, 3, 6.0, "Mid_3")
@@ -284,7 +284,7 @@ def test_the_coarser_warning_is_told_from_the_built_elements_and_a_smaller_mesh_
                     mid=mid, part=["Part_2"] * len(mid))
     row = SR.report(at6, req, None, places=got)["rows"][0]
     assert row["delivered"] == ("bracket: elements are about 6 mm (9 elements); its largest are about 6 mm, coarser "
-                                "than the 5 mm our accuracy rules use there, so results may be less exact")
+                                "than the 5 mm the accuracy rules use there, so results may be less exact")
 
 
 def test_finer_is_told_with_the_size_it_had_and_the_size_it_got():

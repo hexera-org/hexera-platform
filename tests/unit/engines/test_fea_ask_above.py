@@ -62,7 +62,8 @@ def test_past_it_the_next_best_plan_under_it_is_made_and_said(plate, monkeypatch
     assert plan["estimate"]["elements"] <= n // 3
     assert plan["coarsened"] and not plan.get("ask")
     assert plan["held"]["words"] in plan["words"] and "built without asking" in plan["held"]["words"]
-    assert "type an element count" in plan["held"]["words"]
+    # a plain notice (wave 4, decision 2): what a run with a count does, no word formula to type
+    assert "type" not in plan["held"]["words"] and "element count set" in plan["held"]["words"]
 
 
 def test_past_it_even_at_the_coarsest_valid_sizes_the_run_is_asked(plate, monkeypatch):
@@ -112,6 +113,6 @@ def test_a_kept_stage_plan_past_it_is_planned_again_under_it(plate, monkeypatch)
     full = FD.choose_plan(record, surface, diag, guard=False)
     n = int(full["estimate"]["elements"])
     monkeypatch.setattr(FD, "ask_above", lambda: n // 3)
-    monkeypatch.setattr(PO, "kept_plan", lambda kept, key, which: full if which == PO.FULL else None)
+    monkeypatch.setattr(PO, "kept_plan", lambda kept, key: full)
     plan = FD.run_plan(record, surface, diag, ceiling_s=None, ai=None, kept={"x": 1}, key="k")
     assert plan["estimate"]["elements"] <= n // 3 and plan.get("held")

@@ -893,10 +893,10 @@ def test_with_the_probe_off_the_walk_keeps_no_reserve(monkeypatch):
 
 
 def test_the_default_probe_timeout_is_below_the_run_timeout():
-    from meshpipeline.settings.inventory import default_of
+    from meshpipeline.settings.inventory import get
 
-    probe = float(default_of("CAD_REPAIR_MESH_PROBE_TIMEOUT_S"))
-    assert probe == 60.0 and probe < float(default_of("CAD_REPAIR_TIMEOUT_S"))
+    probe = float(get("CAD_REPAIR_MESH_PROBE_TIMEOUT_S").default)
+    assert probe == 60.0 and probe < float(get("CAD_REPAIR_TIMEOUT_S").default)
 
 
 def test_the_author_is_shown_the_current_shape_after_a_commit(monkeypatch):

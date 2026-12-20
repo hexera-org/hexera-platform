@@ -525,20 +525,6 @@ class IntakeToolExecutor:
         return then != current_purpose(self.state)
 
 
-    def _geometry_facts(self) -> dict:
-        # What the uploaded CAD actually distinguishes, read from the staged file beside the
-        # session. Without it a refusal can only describe the engine, so a user whose export named
-        # nothing is told the system cannot do what they asked - when the missing part is theirs.
-        # Never fatal and never blocking: no file, or a file this cannot describe, simply says
-        # nothing and the verdict is what it always was.
-        try:
-            from meshpipeline.cad.regions import regions_for_file
-
-            return regions_for_file(self._staged_upload()).as_facts()
-        except Exception as exc:
-            logger.debug("Intake: geometry regions unavailable (%s)", exc)
-            return {}
-
     def _measured_setup_errors(self, args: dict) -> list[str]:
         # WHAT THE MEASURED PART CANNOT CARRY, said before the summary is put to the user: a
         # symmetry plane on a whole body, the ground taken for a half model's cut, a reference
@@ -1098,7 +1084,8 @@ class IntakeToolExecutor:
                                  dimensionality=args.get("dimensionality"),
                                  patches=args.get("patches"),
                                  engine_params=args.get("engine_params"),
-                                 geometry_facts=self._geometry_facts(),
+                                 # (no measured facts: a chat turn never reads the upload, API-NO-CAD - None
+                                 # is "not measured", never "measured: no regions", re-audit PROGRESS L)
                                  geometry_form=self._geometry_form(),
                                  source_patches=self._source_patches(eng))
         logger.info("Intake: preview_selected_admission(%s,%s,%s,patches=%d) -> %s(%s) - job_id=%s",

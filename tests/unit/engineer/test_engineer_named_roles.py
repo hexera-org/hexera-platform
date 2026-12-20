@@ -72,13 +72,12 @@ gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gms
 
 def _env(tmp_path, monkeypatch, replies):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes
+    from tests.unit.engineer.recorded import Recorded, checker_passes
     from tests.unit.engineer.test_engineer_live import _stage
 
     import meshpipeline.settings.runtime as rtcfg
     from meshpipeline.contracts import narration
     from meshpipeline.engineer import ports
-    from meshpipeline.engineer.ports import Recorded
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", str(tmp_path / "base"))
     said = []
 
@@ -95,9 +94,7 @@ def _env(tmp_path, monkeypatch, replies):
 
 
 def _replies(groups):
-    from tests.unit.engineer.recorded import QUALITY, decide, user
-
-    from meshpipeline.engineer.ports import reply
+    from tests.unit.engineer.recorded import QUALITY, decide, reply, user
     lines = [{"id": "A1", "says": "about 6 mm", "kind": "asked", "measure": {"what": "element_size", "where": ["all"]},
               "target": 6.0, "tolerance_pct": 40}, *QUALITY]
     first = [("set_size", {"where": ["all"], "size_mm": 6.0, "sources": {"size_mm": user("6 mm")}}),
@@ -177,10 +174,10 @@ def test_a_build_without_a_named_group_is_caught_and_never_ends_the_run(tmp_path
 def test_opus_asking_before_it_builds_says_its_question_not_a_cad_defect(tmp_path, monkeypatch):
     # a mark Opus could not place (it fell in a bore): it asks, builds nothing, and the run says the question - never
     # "gmsh could not mesh this part ... the CAD has a defect" over a part nobody tried to mesh
+    from tests.unit.engineer.recorded import reply
     from tests.unit.engineer.test_engineer_live import _Run
 
     from meshpipeline.contracts.user_notes import read_remarks
-    from meshpipeline.engineer.ports import reply
     ask = reply(("ask_user", {"question": "Did you mean the bore wall or the flat face around it?",
                               "readings": ["The bore wall, finer than now", "The flat face around the bore"]}))
     ws, eng = _env(tmp_path, monkeypatch, [ask])

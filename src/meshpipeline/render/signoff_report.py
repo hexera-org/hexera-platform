@@ -13,8 +13,6 @@ from html import escape
 from typing import Any
 
 RULE = "RESULT-5"
-#: the page's name in the workspace and in the Download menu's file
-REPORT_FILE = "signoff_report.html"
 #: the compact copy of the viewer payload the report reads at the end of the run (artifact_uploader writes it)
 VIEW_FILE = "signoff_view.json"
 
@@ -399,5 +397,5 @@ def signoff_html(facts: Mapping) -> str:
             + "</main></body></html>\n")
 
 
-__all__ = ["AGAINST_OWN", "REPORT_FILE", "RULE", "STATUS_WORDS", "VIEW_FILE", "asks_of", "facts_of", "no_empty_leads",
+__all__ = ["AGAINST_OWN", "RULE", "STATUS_WORDS", "VIEW_FILE", "asks_of", "facts_of", "no_empty_leads",
            "none_past_words", "past_words", "signoff_html", "view_facts", "with_check"]

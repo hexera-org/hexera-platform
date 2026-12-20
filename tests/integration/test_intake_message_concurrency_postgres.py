@@ -135,9 +135,8 @@ async def _dispatch(SessionLocal, sid) -> str:
         if (approval or {}).get("status") == ap.DISPATCHED:
             await db.commit()
             return "idempotent"
-        umc = len([m for m in (locked.messages or []) if m.get("role") == "user"])
         ok, why = ap.verify(approval, owner_id=OWNER, session_id=str(sid),
-                            selection=selection, user_msg_count=umc)
+                            selection=selection)
         if not ok:
             await db.commit()
             return f"refused: {why[:40]}"
@@ -227,7 +226,7 @@ async def test_4_5_every_kind_of_correction_invalidates(SessionLocal, correction
     sid, _, _ = await _seed(SessionLocal)
     out = await _accept(SessionLocal, sid, correction)
     after = await _state(SessionLocal, sid)
-    assert out.transition.invalidated_approval, f"{correction!r} left the approval live"
+    assert out.transition.change is msg.GateChange.approval_invalidated, f"{correction!r} left the approval live"
     assert after["approval_live"] is False
     assert await _dispatch(SessionLocal, sid) != "dispatched"
 
@@ -262,7 +261,7 @@ async def test_7_the_same_message_twice_invalidates_once_and_stays_invalid(Sessi
     second = await _accept(SessionLocal, sid, "no, change the engine")
 
     after = await _state(SessionLocal, sid)
-    assert first.transition.invalidated_approval
+    assert first.transition.change is msg.GateChange.approval_invalidated
     # The second message finds no LIVE approval, so it is an ordinary message - and critically it
     # does not resurrect, re-invalidate or overwrite the audit record of the first.
     assert second.status is msg.MessageStatus.proceed
@@ -283,7 +282,7 @@ async def test_8_two_concurrent_messages_serialize_on_the_row_lock(SessionLocal)
     assert after["user_messages"] == 3, "a concurrent message was lost"
     assert after["approval_status"] == ap.INVALIDATED
     # Exactly one of them saw the live approval; the other arrived after it was already withdrawn.
-    invalidated = [r for r in results if r.transition.invalidated_approval]
+    invalidated = [r for r in results if r.transition.change is msg.GateChange.approval_invalidated]
     assert len(invalidated) == 1, f"{len(invalidated)} messages each invalidated the same snapshot"
     assert await _dispatch(SessionLocal, sid) != "dispatched"
 
@@ -379,7 +378,7 @@ async def test_8c_the_lock_covers_the_READ_so_two_messages_cannot_classify_the_s
     assert locked_out, (
         "a second message read the intake gate while the first held the row - the lock does not "
         "cover the read, so both classify against the same snapshot")
-    invalidated = [o for o in (out_a, out_b) if o.transition.invalidated_approval]
+    invalidated = [o for o in (out_a, out_b) if o.transition.change is msg.GateChange.approval_invalidated]
     assert len(invalidated) == 1, f"{len(invalidated)} messages acted on one snapshot"
     after = await _state(SessionLocal, sid)
     assert after["approval_status"] == ap.INVALIDATED
@@ -406,7 +405,7 @@ async def test_9_a_correction_racing_a_confirmation_never_lets_the_stale_snapsho
         assert correction.status is msg.MessageStatus.already_dispatched
     else:
         # The correction took the lock first, so the snapshot was already withdrawn.
-        assert correction.transition.invalidated_approval
+        assert correction.transition.change is msg.GateChange.approval_invalidated
         assert after["jobs"] == 0, "a withdrawn approval still created a job"
         assert after["approval_live"] is False
     assert after["jobs"] <= 1

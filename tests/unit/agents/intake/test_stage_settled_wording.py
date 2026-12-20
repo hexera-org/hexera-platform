@@ -1,6 +1,10 @@
 # Responsibility: Verify a run the stage (or the facts) already make valid is never refused for the model's choice of word.
 # Boundaries: the executor's tool boundary and the real admission gate; the selection, the staged file's form and
 # its facts stood in for. The same class as the FEA fixes in test_fea_part_kind.py (dev-areen, 12-13 Nov 2026).
+# The executor's stories stand on the kept routes whose turns the older intake still has (re-audit 3 tests ROUTE 7; wave
+# 3 decision 10): the 2D flow (cfMesh / Gmsh on a 2D section, its front and back an empty patch) and the ECXML thermal
+# pair. A 3D flow is Opus's from the upload (engineer_chat.owns) and no intake turn - nor this executor - runs on it;
+# snappy is 3D only. The pure admission and vocabulary checks below are shared and stay on their own inputs.
 from __future__ import annotations
 
 import asyncio
@@ -28,6 +32,9 @@ from meshpipeline.agents.intake.vocabulary import (
 EXTERNAL = [{"name": "car", "type": "wall"}, {"name": "farfield", "type": "farfield"}]
 INTERNAL = [{"name": "wall", "type": "wall"}, {"name": "inlet", "type": "inlet"},
             {"name": "outlet", "type": "outlet"}]
+#: the same on a 2D section: its front and back are the empty patch a true 2D case needs
+EMPTY = [{"name": "frontAndBack", "type": "empty"}]
+EXTERNAL_2D, INTERNAL_2D = EXTERNAL + EMPTY, INTERNAL + EMPTY
 
 
 def _executor(monkeypatch, *, engine: str, declared, form: str = "cad"):
@@ -38,7 +45,6 @@ def _executor(monkeypatch, *, engine: str, declared, form: str = "cad"):
     st = IntakeExecutionState(session_id="s", owner_id="u", revision="r1", user_msg_count=1,
                               declared_case=declared, selection=sel)
     monkeypatch.setattr(IntakeToolExecutor, "_geometry_form", lambda self: form)
-    monkeypatch.setattr(IntakeToolExecutor, "_geometry_facts", lambda self: {})
     monkeypatch.setattr(IntakeToolExecutor, "_source_patches", lambda self, eng: ())
     return st, IntakeToolExecutor(state=st, job_id="j", implemented_engines=[engine],
                                   search_tool=lambda *a, **k: "")
@@ -50,51 +56,48 @@ def _preview(ex, **args):
 
 
 # THE STAGE'S KIND: what the user confirmed stands over the model's word, where the word was refused
-@pytest.mark.parametrize("engine,declared,model_kind,patches,form", [
-    # a car the air flows around, called "fluid-domain" by the model ("we mesh the fluid around it")
-    ("snappy", ("external_cfd", "solid-body"), "fluid-domain", EXTERNAL, "cad"),
-    ("cfmesh", ("external_cfd", "body-surface"), "fluid-domain", EXTERNAL, "surface"),
-    # a CAD solid OF THE FLUID itself, called "solid-body" by the model - Gmsh takes only the fluid
-    ("gmsh", ("internal_cfd", "fluid-domain"), "solid-body", INTERNAL, "cad"),
-    ("gmsh", ("internal_cfd", "fluid-domain"), "body-surface", INTERNAL, "cad"),
+@pytest.mark.parametrize("engine,declared,model_kind,patches,form,dim", [
+    # a section the air flows around, called "fluid-domain" by the model ("we mesh the fluid around it")
+    ("cfmesh", ("external_cfd", "solid-body"), "fluid-domain", EXTERNAL_2D, "cad", "2D"),
+    ("cfmesh", ("external_cfd", "body-surface"), "fluid-domain", EXTERNAL_2D, "surface", "2D"),
+    # a CAD face OF THE FLUID itself, called "solid-body" by the model - Gmsh takes only the fluid
+    ("gmsh", ("internal_cfd", "fluid-domain"), "solid-body", INTERNAL_2D, "cad", "2D"),
+    ("gmsh", ("internal_cfd", "fluid-domain"), "body-surface", INTERNAL_2D, "cad", "2D"),
     # a confirmed assembly (thermal panel, or the stage's multi-region sentence), called a solid body
-    ("snappy_multiregion", ("conjugate_heat_transfer", "solid-assembly"), "solid-body", INTERNAL, "cad"),
-    ("snapgrid", ("conjugate_heat_transfer", "solid-assembly"), "solid-body", [], "cad"),
-    # a CFD request on a part of several bodies, called an assembly by the model (the knee-implant word)
-    ("snappy", ("external_cfd", "solid-body"), "solid-assembly", EXTERNAL, "cad"),
-    ("snappy", ("internal_cfd", "fluid-domain"), "solid-assembly", INTERNAL, "cad"),
+    ("snappy_multiregion", ("conjugate_heat_transfer", "solid-assembly"), "solid-body", INTERNAL, "cad", "3D"),
+    ("snapgrid", ("conjugate_heat_transfer", "solid-assembly"), "solid-body", [], "cad", "3D"),
 ])
 def test_a_kind_the_stage_settled_is_not_refused_for_the_models_word(monkeypatch, engine, declared,
-                                                                     model_kind, patches, form):
+                                                                     model_kind, patches, form, dim):
     purpose, kind = declared
-    before = preview_admission(engine, purpose, model_kind, dimensionality="3D", patches=patches,
+    before = preview_admission(engine, purpose, model_kind, dimensionality=dim, patches=patches,
                                geometry_form=form)
     assert before["verdict"] == "impossible", before          # the reproduction: refused today
     st, ex = _executor(monkeypatch, engine=engine, declared=declared, form=form)
     res, out = _preview(ex, selected_engine=engine, purpose=purpose, input_kind=model_kind,
-                        dimensionality="3D", patches=patches)
+                        dimensionality=dim, patches=patches)
     assert out["verdict"] != "impossible", out
     assert st.admission_refusal is None
     assert "as the user confirmed on the geometry stage" in res.content
 
 
 @pytest.mark.parametrize("engine,declared,model_kind,params", [
-    ("snappy", ("external_cfd", "solid-body"), "fluid-domain", {}),        # the gate refused the word
-    ("gmsh", ("external_cfd", "fluid-domain"), "body-surface", {"element_order": "1"}),  # it accepted it
+    ("cfmesh", ("external_cfd", "solid-body"), "fluid-domain", {}),        # the gate refused the word
+    ("gmsh", ("external_cfd", "fluid-domain"), "body-surface", {"element_order": "1"}),
 ])
 def test_the_submission_reads_the_same_kind_so_the_token_matches(monkeypatch, engine, declared,
                                                                  model_kind, params):
     st, ex = _executor(monkeypatch, engine=engine, declared=declared)
     _res, out = _preview(ex, selected_engine=engine, purpose="external_cfd", input_kind=model_kind,
-                         dimensionality="3D", patches=EXTERNAL, engine_params=params)
+                         dimensionality="2D", patches=EXTERNAL_2D, engine_params=params)
     assert out["verdict"] == "supported", out
     assert st.pending["canonical"]["input_kind"] == declared[1]
     sub = asyncio.run(ex.run("submit_requirements", {
         "mesh_engine": engine, "purpose": "external_cfd", "input_kind": model_kind,
-        "dimensionality": "3D", "patches": EXTERNAL, "engine_params": params,
-        "engine_source": "suggested_confirmed", "domain": "car external aerodynamics",
-        "request_txt": "External aerodynamics of the uploaded car body in a far-field box, one wall "
-                       "patch for the car and one far field, a full 3D mesh at the standard detail.",
+        "dimensionality": "2D", "patches": EXTERNAL_2D, "engine_params": params,
+        "engine_source": "suggested_confirmed", "domain": "car section external aerodynamics",
+        "request_txt": "External aerodynamics of the uploaded car section in a far-field box, one wall "
+                       "patch for the car and one far field, a 2D mesh at the standard detail.",
         "review_brief_txt": "The car surface is captured cleanly, the far field is far enough away, "
                             "and the cells near the body are of good quality.",
         "preview_token": out["preview_token"]}))
@@ -103,27 +106,28 @@ def test_the_submission_reads_the_same_kind_so_the_token_matches(monkeypatch, en
 
 
 # THE STAGE WINS ALWAYS: a word the gate would accept is replaced too, because it meshes the wrong thing
-@pytest.mark.parametrize("declared,model_kind,patches", [
-    # the stage confirmed the file IS the fluid around the body; "body-surface" passes on Gmsh, which
-    # would then build a far-field box around the fluid box
-    (("external_cfd", "fluid-domain"), "body-surface", EXTERNAL),
+@pytest.mark.parametrize("engine,declared,model_kind,patches,params", [
+    # the stage confirmed the file is the section's outline as a surface; "solid-body" passes on cfMesh too, but the
+    # stage's word is what the file is
+    ("cfmesh", ("external_cfd", "body-surface"), "solid-body", EXTERNAL_2D, {}),
     # the stage confirmed the file is the PART (the metal, flow through its bore); "fluid-domain"
     # passes on Gmsh, which would then mesh the metal as the fluid
-    (("internal_cfd", "solid-body"), "fluid-domain", INTERNAL),
+    ("gmsh", ("internal_cfd", "solid-body"), "fluid-domain", INTERNAL_2D, {"element_order": "1"}),
 ])
-def test_a_word_the_gate_accepts_still_gives_way_to_the_stage(monkeypatch, declared, model_kind, patches):
+def test_a_word_the_gate_accepts_still_gives_way_to_the_stage(monkeypatch, engine, declared, model_kind, patches,
+                                                              params):
     purpose, kind = declared
-    before = preview_admission("gmsh", purpose, model_kind, dimensionality="3D", patches=patches,
-                               engine_params={"element_order": "1"}, geometry_form="cad")
+    before = preview_admission(engine, purpose, model_kind, dimensionality="2D", patches=patches,
+                               engine_params=params, geometry_form="cad")
     assert before["verdict"] == "supported", before          # the reproduction: the wrong mesh admitted
-    st, ex = _executor(monkeypatch, engine="gmsh", declared=declared)
-    res, out = _preview(ex, selected_engine="gmsh", purpose=purpose, input_kind=model_kind,
-                        dimensionality="3D", patches=patches, engine_params={"element_order": "1"})
+    st, ex = _executor(monkeypatch, engine=engine, declared=declared)
+    res, out = _preview(ex, selected_engine=engine, purpose=purpose, input_kind=model_kind,
+                        dimensionality="2D", patches=patches, engine_params=params)
     assert "as the user confirmed on the geometry stage" in res.content
     if out["verdict"] == "supported":
         assert st.pending["canonical"]["input_kind"] == kind
     else:
-        # the confirmed kind is one Gmsh cannot take for this flow: refused for the real reason,
+        # the confirmed kind is one the engine cannot take for this flow: refused for the real reason,
         # never meshed as the model's word
         assert out["verdict"] == "impossible" and st.pending is None
         assert st.admission_refusal["preserved_declared_values"]["input_kind"] == kind
@@ -180,9 +184,9 @@ def test_nothing_is_changed_without_a_standing_stage_declaration_or_for_another_
 
 
 def test_without_a_stage_the_unsettled_refusal_still_reaches_the_model(monkeypatch):
-    st, ex = _executor(monkeypatch, engine="snappy", declared=None)
-    _res, out = _preview(ex, selected_engine="snappy", purpose="external_cfd", input_kind="fluid-domain",
-                         dimensionality="3D", patches=EXTERNAL)
+    st, ex = _executor(monkeypatch, engine="cfmesh", declared=None)
+    _res, out = _preview(ex, selected_engine="cfmesh", purpose="external_cfd", input_kind="fluid-domain",
+                         dimensionality="2D", patches=EXTERNAL_2D)
     assert out["verdict"] == "impossible"
     assert st.admission_refusal is not None
 
@@ -239,14 +243,11 @@ def test_a_structural_request_called_fea_keeps_the_part_rule():
     ("gmsh", {"element_order": 2.0}, {"element_order": "2"}),
     ("gmsh", {"element_order": "second-order"}, {"element_order": "2"}),
     ("gmsh", {"element_order": "linear"}, {"element_order": "1"}),
-    ("vmtk", {"wall_layers": True}, {"wall_layers": "on"}),
-    ("netgen", {"wall_layers": "no"}, {"wall_layers": "off"}),
     ("snappy_multiregion", {"fluid_topology": "Internal flow"}, {"fluid_topology": "internal"}),
     ("snappy", {"narrow_gaps": "within limit"}, {"narrow_gaps": "within_limit"}),
 ])
 def test_a_parameter_value_in_other_words_is_the_engines_value(engine, params, want):
-    purpose, kind = {"gmsh": ("structural", "solid-body"), "vmtk": ("internal_cfd", "fluid-domain"),
-                     "netgen": ("internal_cfd", "fluid-domain"),
+    purpose, kind = {"gmsh": ("structural", "solid-body"),
                      "snappy_multiregion": ("conjugate_heat_transfer", "solid-assembly"),
                      "snappy": ("internal_cfd", "fluid-domain")}[engine]
     patches = [] if purpose in ("structural", "conjugate_heat_transfer") else INTERNAL

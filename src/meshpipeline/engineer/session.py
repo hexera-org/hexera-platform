@@ -14,7 +14,7 @@ import json
 import logging
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -252,6 +252,22 @@ def _built(engine: str) -> tuple[str, str]:
     if engine in NAMED_ENGINES:
         return f"by the {engine_words(engine)}", f"the {engine_words(engine)}"
     return f"as {engine_words(engine, article='a')}", ""
+
+
+def no_mesh_words(s: Mapping[str, Any], t: Mapping[str, Any]) -> str:
+    """NO MESH WAS BUILT ON THIS RUN, said as facts only (re-audit 4 end_to_end R1): which meshers this turn's builds
+    tried, and the way on (fea_engineer.NEXT_STEP). No cause is guessed - the builds' own errors are in the record."""
+    from meshpipeline.contracts.engine_text import engine_words
+    from meshpipeline.engines.fea_engineer import NEXT_STEP
+    builds = s.get("builds") or {}
+    tried: list[str] = []
+    for bid in t.get("builds") or []:
+        engine = str((builds.get(bid) or {}).get("engine") or "")
+        said = engine_words(engine) if engine else ""
+        if said and said not in tried:
+            tried.append(said)
+    where = f" (tried: {'; '.join(tried)})" if tried else ""
+    return f"No mesh could be built for this part{where}, so nothing was delivered. {NEXT_STEP}"
 
 
 def _card_claims(text: str) -> bool:
@@ -570,7 +586,7 @@ class EngineerSession:
 
         def get(row: Any, k: str) -> Any:
             return row.get(k) if isinstance(row, dict) else getattr(row, k, None)
-        done = [r for r in rows if str(get(r, "status") or "") in ("passed", "notes") and get(r, "number") is not None]
+        done = [r for r in rows if str(get(r, "status") or "") in ("passed", "notes", "concerns", "not_reviewed") and get(r, "number") is not None]
         if not done:
             return None
         top = max(done, key=lambda r: int(get(r, "number")))
@@ -1749,6 +1765,12 @@ class EngineerSession:
         if dropped:
             out_["commands_not_used"] = (f"the shell route takes the user's words, not commands: {', '.join(dropped)} "
                                          "will not be used; put what matters in the plan you state")
+        if name == "shell":
+            # A SHELL HAND-OFF IS SAID PLAINLY (wave 4 decision 5): before Proceed, in Opus's plan; the run says it again
+            # (engines/fea_engineer.SHELL_HANDOFF)
+            out_["tell_the_user"] = ("say plainly in your plan that the shell route builds this mesh with gmsh's "
+                                     "shell mesher, and that you do not build or review it (you have no shell route "
+                                     "yet) - never that you will look at it or fix it")
         if proposed and proposed != name:
             out_["you_proposed"] = (f"{proposed}, last turn - if the user's reply agreed to that, it is {proposed} "
                                     "they agreed to")
@@ -2814,7 +2836,11 @@ class EngineerSession:
                 self.t["report_unfixed"] = True
             elif seen is None:
                 self.t["report_unfixed"] = True
-        if not message:
+        if message:
+            # OPUS'S OWN REPORT IS THE ENDING (re-audit #3 end_to_end R1): on a turn that built no mesh it is the run's
+            # reason (engines/fea_engineer.drive_with), never a guessed cause in code words over it
+            self.t["ending_by"] = "engineer"
+        else:
             # OPUS WRITES THE ENDING BEFORE ANY CANNED WORDS (clean-out R9, 20 Dec): its report could not go out as
             # written, so it is asked once more from the facts; the code's own words only when that fails too
             message = await self._ending_words("deliver", "the report's words could not be checked against the record")
@@ -3164,22 +3190,22 @@ class EngineerSession:
         self.live.append({"role": "user", "content": note})
 
     def _record_reply(self) -> str:
-        """A reply made only of record numbers, for when the engineer's own words could not be checked."""
+        """A reply made only of record numbers, for when the engineer's own words could not be checked. It ends on the
+        way on (fea_engineer.NEXT_STEP), never on an action promised from typed words (re-audit 4 end_to_end R3)."""
+        from meshpipeline.engines.fea_engineer import NEXT_STEP
         lead = "The answer could not be checked against the measured record, so it was not sent."
         last = self._last_delivered()
         if last and last.get("elements"):
-            return (f"The mesh you have now has {int(last['elements']):,} elements. {lead} Say what to change and it "
-                    "is measured before more numbers are given.")
+            return f"The mesh you have now has {int(last['elements']):,} elements. {lead} {NEXT_STEP}"
         if self.t.get("part_builds"):
             # (a family's or study's lead has no mesh of its own: the part's builds are where its numbers are)
-            return (f"{lead} Every build of this part is in the Builds list with its measured numbers: ask about any "
-                    "of them by its number.")
-        return f"{lead} Say what you need from the mesh, and the numbers come from the mesh once it is built."
+            return f"{lead} Every build of this part is in the Builds list with its measured numbers. {NEXT_STEP}"
+        return f"{lead} {NEXT_STEP}"
 
     def _fallback_words(self, why: str) -> str:
         best = self.t.get("best")
         if not best:
-            return "No mesh could be built for this part. Nothing was delivered."
+            return no_mesh_words(self.s, self.t)
         b = self.s["builds"][best]
         met: list[str] = []
         missed: list[str] = []

@@ -1,5 +1,10 @@
 # Responsibility: Verify the unit question is asked once, only when needed, that nothing but an
 # answer settles it, and that a reply which is not one is an ordinary turn the intake answers.
+# The session is a kept route's (re-audit 3 tests ROUTE 17; wave 3 decision 10), as
+# test_intake_message_concurrency_postgres.py's is: a real STEP upload of a 2D duct section whose flow is written (2D
+# internal CFD), which no Opus path owns (engineer_chat.owns is False on a 2D flow). On a generic 3D upload the part is
+# Opus's from the upload on: no unit question is asked by code, the unit is Opus's set_unit
+# (application/unit_change.engineer_unit_change) and chat._opus_turn answers.
 from __future__ import annotations
 
 import os
@@ -30,6 +35,7 @@ def _no_model(monkeypatch):
 
 
 async def _session_with_unresolved_geometry(db, tmp_path, store):
+    """A real upload's session whose file states no unit, on the kept 2D flow route."""
     from tests._geometry_support import persisted_source
 
     from meshpipeline.application.job_service import JobService
@@ -40,7 +46,10 @@ async def _session_with_unresolved_geometry(db, tmp_path, store):
     await db.commit()                       # the source must exist before anything references it
     session = await SessionRepository().get_internal(db, session_id)
     session.geometry_source_id = uuid.UUID(ref.source_id)
+    session.purpose, session.dimensionality = "internal_cfd", "2D"
     await db.commit()
+    from meshpipeline.application import engineer_chat as EC
+    assert not EC.owns(await _session(session_id)), "the fixture is a part Opus owns: no unit question is asked there"
     return session_id, ref
 
 
@@ -83,7 +92,7 @@ def test_anything_that_is_not_an_answer_is_refused(answer):
 async def test_the_question_is_asked_once_and_stored_in_the_session_history(db, store, tmp_path):
     session_id, _ = await _session_with_unresolved_geometry(db, tmp_path, store)
 
-    reply = await _say(session_id, "Mesh this duct for 5 m/s inlet flow.")
+    reply = await _say(session_id, "Mesh this 2D duct section for 5 m/s inlet flow.")
 
     assert reply.reply == uc.QUESTION
     assert reply.awaiting_confirmation

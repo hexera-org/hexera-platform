@@ -315,7 +315,9 @@ def reconcile_accepted(*, job_id, execution_generation: int, worker_token,
                        provider_reference: str,
                        semantic_operation: str = NATIVE_MESH_SUBMISSION) -> Disposition | None:
     # The ONLY route out of `indeterminate`, and only into `accepted`: it takes a provider
-    # reference, so it can never be used to decide that nothing was submitted.
+    # reference, so it can never be used to decide that nothing was submitted. Nothing in the
+    # product calls it yet (clean-out re-audit, 20 Dec): an indeterminate claim stays indeterminate
+    # for its execution generation; the integration tests hold the route's fencing.
     if not provider_reference:
         raise ValueError("reconciliation requires the provider's operation reference")
     return _transition(job_id=job_id, execution_generation=execution_generation,

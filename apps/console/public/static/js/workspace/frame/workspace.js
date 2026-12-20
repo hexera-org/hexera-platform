@@ -18,6 +18,7 @@ import { renderBuildHeader } from "../builds/header.js";
 import { renderBuilds } from "../builds/list.js";
 import { openOutputs, renderOutputs } from "../builds/outputs.js";
 import { mountCrumbs, partName, setCrumbFile } from "./crumbs.js";
+import { statusWord } from "./format.js";
 import { iconWindows, mountWindows } from "./windows.js";
 
 const $ = (id) => document.getElementById(id);
@@ -136,7 +137,6 @@ function refreshSoon(ms = 800) { clearTimeout(ws.refreshT); ws.refreshT = setTim
 
 /* ---------------------------------------------------------------- study and worker pushes (contract 8.7) */
 
-const WORDS = { passed: "Passed", notes: "Passed with notes", not_delivered: "Not delivered", building: "Building", stopped: "Stopped" };
 
 reg.onPush("study", (msg) => {
   const s = msg && msg.study;
@@ -174,8 +174,10 @@ function liveRow(study, round, w) {
     if (known.status === "building" && (w.state === "done" || w.state === "failed")) refreshSoon();
     return;
   }
-  const status = w.state === "done" ? (w.status || "passed") : (w.state === "failed" ? (w.status || "not_delivered") : "building");
-  ws.live.set(w.build, { number: w.build, status, status_words: WORDS[status] || status, study_id: study.id,
+  // (a finished worker whose push names no status is never said to have passed: it reads as building until its record,
+  // asked for as the push lands, is read)
+  const status = w.state === "done" ? (w.status || "building") : (w.state === "failed" ? (w.status || "not_delivered") : "building");
+  ws.live.set(w.build, { number: w.build, status, status_words: statusWord(status), study_id: study.id,
                          round: round ? round.n : null, started_by: "opus", started_at: w.since || null, ended_at: null,
                          step: w.step || null, facts: {}, checks: [], fails: 0 });
 }
@@ -519,6 +521,10 @@ function viewerOpts(b) {
   } else {
     o.metrics = { pass: true };
     if (b.status === "notes") o.outcome = "passed_with_notes";
+    // a mesh delivered that no review passed: the result panel says "Delivered, not reviewed.", never "Passed."
+    if (b.status === "not_reviewed") o.outcome = "delivered_not_reviewed";
+    // a mesh delivered with a check or an ask left open: "Delivered with concerns.", never "Passed with notes."
+    if (b.status === "concerns") o.outcome = "delivered_with_concerns";
   }
   return o;
 }

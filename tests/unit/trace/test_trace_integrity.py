@@ -109,13 +109,7 @@ async def _run(driver, rounds, pub):
         trace=TraceContext(publisher=pub, job_id="j", role="builder", attempt=1))
 
 
-@pytest.fixture
-def safe(monkeypatch):
-    import meshpipeline.settings.policy as P
-    monkeypatch.setattr(P, "PUBLIC_TRACE_MODE", "safe", raising=False)
-
-
-async def test_one_call_produces_exactly_one_authoritative_result(safe):
+async def test_one_call_produces_exactly_one_authoritative_result():
     pub, d = _Pub(), _Driver()
     await _run(d, [_round(("write_file", "{not json"), ("read_file", '{"p":"a"}'),
                           ("submit_mesh", "{}"))], pub)
@@ -132,7 +126,7 @@ async def test_one_call_produces_exactly_one_authoritative_result(safe):
     assert not bad, f"a single call reported more than one outcome: {bad}"
 
 
-async def test_malformed_arguments_are_blocked_and_never_reach_the_handler(safe):
+async def test_malformed_arguments_are_blocked_and_never_reach_the_handler():
     pub, d = _Pub(), _Driver()
     await _run(d, [_round(("write_file", "{not json"), ("submit_mesh", "{}"))], pub)
     assert pub.of("tool_call")[0]["status"] == "blocked"
@@ -144,7 +138,7 @@ async def test_malformed_arguments_are_blocked_and_never_reach_the_handler(safe)
     assert d.handler_ran == ["submit_mesh"]
 
 
-async def test_a_valid_call_still_executes_and_reports_one_success(safe):
+async def test_a_valid_call_still_executes_and_reports_one_success():
     pub, d = _Pub(), _Driver()
     await _run(d, [_round(("read_file", '{"p":"a"}'), ("submit_mesh", "{}"))], pub)
     assert d.handler_ran == ["read_file", "submit_mesh"]
@@ -153,7 +147,7 @@ async def test_a_valid_call_still_executes_and_reports_one_success(safe):
     assert len(results) == 2
 
 
-async def test_a_mixed_round_preserves_order_and_cardinality(safe):
+async def test_a_mixed_round_preserves_order_and_cardinality():
     pub, d = _Pub(), _Driver()
     await _run(d, [_round(("read_file", '{"p":"a"}'), ("write_file", "{bad"),
                           ("list_directory", '{"p":"."}'), ("submit_mesh", "{}"))], pub)
@@ -165,7 +159,7 @@ async def test_a_mixed_round_preserves_order_and_cardinality(safe):
     assert d.handler_ran == ["read_file", "list_directory", "submit_mesh"]
 
 
-async def test_replay_carries_the_same_single_authoritative_result(safe):
+async def test_replay_carries_the_same_single_authoritative_result():
     pub, d = _Pub(), _Driver()
     await _run(d, [_round(("write_file", "{not json"), ("submit_mesh", "{}"))], pub)
     stored = pub.of("tool_result")
@@ -218,10 +212,7 @@ def test_legitimate_engineering_vocabulary_survives_untouched(text):
 
 @pytest.mark.parametrize("text", MUST_REDACT)
 @pytest.mark.parametrize("m", [SAFE, RAW])
-def test_model_and_provider_identity_never_crosses_in_either_mode(text, m, monkeypatch):
-    import meshpipeline.settings.policy as P
-    monkeypatch.setattr(P, "PUBLIC_TRACE_MODE", m, raising=False)
-    monkeypatch.setattr(P, "ALLOW_PUBLIC_RAW_TRACE", True, raising=False)
+def test_model_and_provider_identity_never_crosses_in_either_mode(text, m):
     out = project({"type": "reasoning", "stage": "builder", "id": "r", "agent": "builder",
                    "phase": "completed", "status": "success", "duration_ms": 10,
                    "content": f"routed via {text} now"}, m)
@@ -250,10 +241,7 @@ def test_nested_payloads_keep_domain_content_and_lose_identity():
     assert "SENTINEL" not in str(out["api_key"])
 
 
-def test_reasoning_text_keeps_its_engineering_and_loses_its_identity(monkeypatch):
-    import meshpipeline.settings.policy as P
-    monkeypatch.setattr(P, "PUBLIC_TRACE_MODE", "raw", raising=False)
-    monkeypatch.setattr(P, "ALLOW_PUBLIC_RAW_TRACE", True, raising=False)
+def test_reasoning_text_keeps_its_engineering_and_loses_its_identity():
     out = project({"type": "reasoning", "stage": "builder", "id": "r", "agent": "builder",
                    "phase": "completed", "status": "success", "duration_ms": 10,
                    "content": "As GLM 5.2 I set div(phi,U) to linearUpwind and grew "

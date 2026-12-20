@@ -362,14 +362,6 @@ class MeshRenderBackend:
                 out[name] = tuple(float(v) for v in tuple(b)[:6])
         return out
 
-    def get_patch_colour_legend(self) -> str:
-        parts = [
-            f"{name}={review_palette.to_hex(rgb)}"
-            for name, rgb in self._patch_rgb.items()
-            if name in self._entity_tags_by_name
-        ]
-        return ", ".join(parts) if parts else "see mesh colours"
-
     def get_navigation_context(self) -> dict:
         return {
             "bbox_mm":     self._bbox,

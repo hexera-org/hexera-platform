@@ -87,7 +87,7 @@ def test_incompatibility_message_names_no_replacement_engine():
     assert "cannot produce a structural mesh" in msg
     assert not any(n in msg for n in engine_names() if n != "cfmesh"), \
         f"the rejection named a replacement engine unsolicited: {msg!r}"
-    assert "ask me to recommend" in msg      # recommendation offered only on request
+    assert "an implemented engine meshes this purpose" in msg and "ask me" not in msg   # no named engine, no "I will"
 
 
 def test_supported_unusual_gmsh_external_cfd_is_still_accepted():

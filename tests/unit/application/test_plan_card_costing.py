@@ -28,7 +28,7 @@ def test_the_default_is_not_shown_as_the_plan_while_typed_words_are_costed():
 
 def test_nothing_typed_shows_the_stage_plan_as_it_is():
     plan = IB.mesh_plan_of(BRIEF, {"status": "ready"}, STAGE, costing=IB.costing_now({"status": "ready"}, typed=False))
-    assert plan["base_size_why"] == "our default" and plan["planned"] == 360_324
+    assert plan["base_size_why"] == "the default" and plan["planned"] == 360_324
 
 
 def test_the_costed_plan_once_it_lands():
@@ -71,3 +71,13 @@ def test_asks_kept_before_the_plan_are_read_once_it_stands():
     assert _run_kept(plan_made, {"status": "reading"}) == []            # already being read
     assert _run_kept(SimpleNamespace(**{**vars(plan_made), "user_notes": []}), {"status": "ready"}) == []
     assert _run_kept(SimpleNamespace(**{**vars(plan_made), "job_id": "j"}), {"status": "ready"}) == []
+
+
+def test_a_base_size_nobody_set_is_called_the_default():
+    # wave 6 J (decision 3): "the default" (contracts/flow_conditions.DEFAULT_WORDS), never "our default"
+    import inspect
+
+    from meshpipeline.application import intake_brief
+    from meshpipeline.contracts import flow_conditions as FC
+    assert FC.DEFAULT_WORDS == "the default"
+    assert '"our default"' not in inspect.getsource(intake_brief)

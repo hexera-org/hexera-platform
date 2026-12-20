@@ -36,8 +36,8 @@ def test_the_declared_admission_no_longer_rejects_the_input_kind():
 
 
 def test_cfmesh_admits_a_fluid_domain_for_internal_flow_only():
-    # cartesianMesh fills a closed surface from the inside: a fluid domain's skin is exactly that
-    # (tests/unit/engines/test_cfmesh_fluid_domain.py proves the staging delivers it)
+    # cartesianMesh fills a closed surface from the inside: a fluid domain's skin is exactly that (only the
+    # admission is proved here; no unit test stages a fluid domain's skin for cfMesh any more)
     cfmesh = ec.get_spec("cfmesh")
     assert is_compatible(cfmesh, "internal_cfd", input_kind="fluid-domain")
     assert not is_compatible(cfmesh, "external_cfd", input_kind="fluid-domain")

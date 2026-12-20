@@ -378,20 +378,6 @@ def test_one_object_that_cannot_be_read_never_ends_the_upload(tmp_path, monkeypa
     assert canonical.notes == ("1 of 2 objects could not be read at all and is left out (left)",)
 
 
-def test_the_bodies_names_are_known_before_anything_is_converted(tmp_path):
-    r3 = pytest.importorskip("rhino3dm")
-    from meshpipeline.cad.regions import regions_of
-
-    m = _model(r3)
-    for name, x in (("left", 0), ("right", 20)):
-        m.Objects.AddBrep(r3.Brep.CreateFromBox(r3.Box(r3.BoundingBox(x, 0, 0, x + 10, 10, 10))),
-                          _attrs(r3, name))
-    src = tmp_path / "named.3dm"
-    m.Write(str(src), 7)
-    got = regions_of(src)
-    assert got.names == ("left", "right") and got.source_format == "3dm"
-
-
 def test_a_rhino_file_of_curves_only_is_refused_at_upload_in_plain_words(tmp_path):
     r3 = pytest.importorskip("rhino3dm")
     from meshpipeline.cad.ingest import check_upload

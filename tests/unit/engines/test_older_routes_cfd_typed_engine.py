@@ -35,7 +35,7 @@ def test_a_typed_engine_round_a_body_goes_to_opus_with_that_engine(engine, sourc
     from meshpipeline.contracts.display_names import engine_builds
     assert got[1].startswith(f"Mesh engine: {engine_builds(engine)} - you asked for this mesher")
     st = {**EXT, "engine": engine}
-    assert CE.driver_for(st) is CE.drive and CE.engineer_reads_words(engine, st)
+    assert CE.driver_for(st) is CE.drive
     assert CE.job_for(st).route_name == engine
 
 
@@ -44,7 +44,7 @@ def test_a_typed_gmsh_cfd_run_is_said_as_gmsh_s_own_build_never_opus_s():
     got = CE.start_engine("external_cfd", None, "gmsh", "user_direct")
     assert got == ("gmsh", CE.GMSH_TYPED_LINE) and "Opus does not build or review" in got[1]
     st = {**EXT, "engine": "gmsh"}
-    assert CE.driver_for(st) is None and not CE.engineer_reads_words("gmsh", st)
+    assert CE.driver_for(st) is None
 
 
 @pytest.mark.parametrize("engine", ["vmtk", "netgen", "snapgrid", "snappy_multiregion"])
@@ -58,13 +58,13 @@ def test_a_typed_engine_that_cannot_mesh_this_flow_starts_on_the_hex_core_said_p
     if engine in CE.ONLY_THROUGH_A_PART:
         assert "flow through a part only" in got[1]
     st = {**EXT, "engine": got[0]}
-    assert CE.driver_for(st) is CE.drive and CE.engineer_reads_words(got[0], st)
+    assert CE.driver_for(st) is CE.drive
 
 
 def test_a_typed_engine_on_a_2d_case_keeps_its_own_route():
     st = {**EXT, "dimensionality": "2D", "engine": "snappy"}
     assert CE.start_engine("external_cfd", None, "snappy", "user_direct", dimensionality="2D") is None
-    assert CE.driver_for(st) is None and not CE.engineer_reads_words("snappy", st)
+    assert CE.driver_for(st) is None
 
 
 def test_the_typed_engines_spec_drives_through_opus_round_a_body_and_through_a_part():
@@ -80,9 +80,10 @@ def test_through_a_part_is_the_hex_core_job():
 
 
 def test_a_typed_job_says_its_own_mesher_when_it_makes_no_mesh():
-    job = CE.CfdJob("snappy")
-    assert "you asked for" in job.no_mesh and "hex core" in job.no_mesh
-    assert CE.CfdJob().no_mesh.startswith("The hex core")
+    # re-audit 4 end_to_end R1: the stop names the meshers the builds tried, and guesses no cause
+    from meshpipeline.engineer.session import no_mesh_words
+    said = no_mesh_words({"builds": {"b1": {"engine": "snappy"}}}, {"builds": ["b1"]})
+    assert "snapped cube mesh" in said and "usually" not in said and not hasattr(CE.CfdJob("snappy"), "no_mesh")
 
 
 # ------------------------------------------------------------------------------------------ settled with Opus in chat

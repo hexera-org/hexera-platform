@@ -965,13 +965,6 @@ def read(shape, *, mm_per_unit: float, said_shell: bool = False, stitch: bool = 
     return reading, (sewn if kind in ("surface", "gap") else None)
 
 
-def read_file(path: Path | str, *, mm_per_unit: float, said_shell: bool = False) -> dict:
-    """read() on a STEP, IGES or BREP file: the reading alone (no faces kept)."""
-    from meshpipeline.cad.scout import read_cad
-
-    return read(read_cad(Path(path)), mm_per_unit=mm_per_unit, said_shell=said_shell)[0]
-
-
 def _face_width_kind(face, mm: float) -> tuple[float, str]:
     from OCP.BRepAdaptor import BRepAdaptor_Surface
 
@@ -1072,5 +1065,5 @@ def write(rec: dict, surface, out_dir: Path | str) -> None:
     (out / ms.RECORD_FILE).write_text(json.dumps(rec, indent=1, sort_keys=True))
 
 
-__all__ = ["GAP_SHARE", "NEAR_SEW", "Sewn", "classify", "has_solid", "imprint", "measure", "read", "read_file", "record", "sew",
+__all__ = ["GAP_SHARE", "NEAR_SEW", "Sewn", "classify", "has_solid", "imprint", "measure", "read", "record", "sew",
            "write"]

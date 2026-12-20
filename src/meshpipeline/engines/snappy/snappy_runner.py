@@ -30,9 +30,6 @@ from meshpipeline.cad.stl_io import (  # noqa: F401
 # cfmesh_runner - these were never cfMesh-specific). Re-exported (F401) so the
 # snappy engine adapter in engines.runtime can getattr them off this module.
 from meshpipeline.contracts.mesh_limits import NON_ORTHO_LIMIT as _NON_ORTHO_BAR
-from meshpipeline.engines.domain_extent_gate import (
-    extent_gate_for_request as check_domain_extents,  # noqa: F401  (engine-adapter seam; cross-engine-neutral case-level gate)
-)
 from meshpipeline.engines.ground_contact import GroundContact, measure_contact
 from meshpipeline.engines.ground_plane import (
     DEFAULT_FLOOR,
@@ -160,6 +157,9 @@ MIN_VOL_MARGIN = 1e-3
 #: meshes (production image): Camaro 2.32 -> 2.44 mean layers of 3, F1 wing 2.36 -> 2.53, Supra
 #: 1.83 -> 1.91, with the same maximum non-orthogonality and skewness.
 LAYER_TERMINATION_ANGLE = -180
+#: the internal-skewness bar of every snappyHexMeshDict this runner writes (meshQualityControls and its relaxed set);
+#: engineer/routes/foam_cfd tells Opus a skewness ask at or over it is held by these controls
+MAX_INTERNAL_SKEWNESS = 4
 
 
 def balanced_quality() -> tuple[str, int, int, float, str]:
@@ -460,45 +460,6 @@ def symmetry_box_faces(symmetry: dict | None) -> list[dict]:
     return [{"patch": str(symmetry["name"]), "axis": ax, "side": str(symmetry["side"])}]
 
 
-def _extent_of(analysis: dict) -> list[float]:
-    ext = analysis.get("extent")
-    if ext:
-        return [float(v) for v in ext]
-    lo, hi = analysis["bbox_min"], analysis["bbox_max"]
-    return [float(hi[i]) - float(lo[i]) for i in range(3)]
-
-
-def axis_roles(analysis: dict, symmetry: dict | None = None) -> tuple[int, int, int] | None:
-    """(streamwise, vertical, spanwise) axis indices, or None when they cannot be told apart.
-
-    The margins below are named for a body's flow directions, but were applied by fixed index -
-    axis 0 up/down, axis 1 side, axis 2 vert. That is a guess about how the CAD happens to be
-    oriented. A NACA 0012 exported with chord on X, THICKNESS on Y and span on Z gets the
-    "side" margin applied to its vertical direction and the "vert" margin applied to its span,
-    where the slab clamp then discards it: a 20-chord brief produced 2 chords of clearance above
-    and below the aerofoil. The mesh is clean and the lift computed on it is wrong, which is the
-    expensive kind of wrong.
-
-    Only answerable when the spanwise axis is known independently - which is exactly what a
-    declared symmetry gives us. Without it, return None and leave the historical mapping alone
-    rather than guess: for a bare body, the thinnest axis is as likely to be a wing's thickness
-    as its span.
-    """
-    if not symmetry:
-        return None
-    span = int(symmetry["axis"])
-    # bbox is the authority; "extent" is a convenience analyze_surface happens to publish and not
-    # every caller carries it. Deriving keeps this readable from any analysis that can describe a
-    # box at all, which is the only thing it needs to answer the question.
-    ext = _extent_of(analysis)
-    rest = [i for i in range(3) if i != span]
-    # Of the two non-span axes, the longer is the streamwise one - chord exceeds thickness on any
-    # body worth wrapping in a far field.
-    stream = max(rest, key=lambda i: float(ext[i]))
-    vert = rest[0] if rest[1] == stream else rest[1]
-    return stream, vert, span
-
-
 def _lay_floor(dmin: list, bmin, contact: GroundContact | None = None, *,
                dmax: list | None = None, bmax=None, floor: tuple[int, str] = DEFAULT_FLOOR) -> None:
     """A body ON THE GROUND stands on the box's floor: the z-min face moves up to the body's
@@ -524,6 +485,23 @@ def _lay_floor(dmin: list, bmin, contact: GroundContact | None = None, *,
         dmax[ax] = -float(contact.floor_z) if contact is not None else float(bmax[ax])
 
 
+def fit_box(dmin: list, dmax: list, bbox_min, *, ground: bool, contact: GroundContact | None = None,
+            symmetry: dict | None = None) -> None:
+    """The far-field box given to configure_mesh, fitted to the body in place: a grounded body stands on its floor
+    (_lay_floor), a symmetry plane is the face on the cut, and a slab's two planes are its two end caps."""
+    if ground:
+        _lay_floor(dmin, bbox_min, contact)
+    if symmetry and symmetry.get("slab"):
+        ax = int(symmetry["axis"])
+        dmin[ax], dmax[ax] = symmetry["pos_lo"], symmetry["pos_hi"]
+    elif symmetry:
+        ax = int(symmetry["axis"])
+        if symmetry["side"] == "min":
+            dmin[ax] = symmetry["pos"]
+        else:
+            dmax[ax] = symmetry["pos"]
+
+
 #: The feature-edge file the renderer writes for the line where a raised floor cuts the body.
 #: The hyphen keeps it apart from every surfaceFeatureExtract output, whose names are the wall
 #: patch's, which never carry one.
@@ -537,136 +515,6 @@ def _contact_line_emesh(contact: GroundContact) -> str:
     edges = "".join(f"({a} {b})\n" for a, b in contact.line_edges)
     return (_HDR.format(cls="featureEdgeMesh", obj=CONTACT_LINE_FILE)
             + f"{len(contact.line_points)}\n(\n{pts})\n{len(contact.line_edges)}\n(\n{edges})\n")
-
-
-def domain_from_strategy(analysis: dict, strategy: dict | None = None,
-                         symmetry: dict | None = None,
-                         flow_axis: str | None = None,
-                         ruler_m: float | None = None,
-                         ground: bool = False,
-                         contact: GroundContact | None = None,
-                         floor: tuple[int, str] = DEFAULT_FLOOR,
-                         frontal_m2=None, blockage: dict | None = None) -> tuple[list, list]:
-    """The far-field box. `frontal_m2`: the body's projected areas along x, y, z (far_field.projected_areas) - with
-    it the box's cross-section is widened until the body blocks at most 3% of it (PLAN-cfd-6), the planned margins
-    kept as the minimum, the record put in `blockage`; None: the box as the margins give it."""
-    dmin, dmax, i_s, ref = _domain_box(analysis, strategy, symmetry, flow_axis, ruler_m, ground, contact, floor)
-    if frontal_m2 is not None:
-        from meshpipeline.engines.far_field import grow_for_blockage
-        fixed: set = set()
-        if symmetry and symmetry.get("slab"):
-            fixed |= {(int(symmetry["axis"]), "min"), (int(symmetry["axis"]), "max")}
-        elif symmetry:
-            fixed.add((int(symmetry["axis"]), str(symmetry["side"])))
-        if ground:
-            fixed.add((int(floor[0]), str(floor[1])))
-        try:
-            rec = grow_for_blockage(dmin, dmax, i_s, float(frontal_m2[i_s]), fixed=fixed, ruler_m=ref)
-        except (TypeError, ValueError, IndexError):
-            rec = None
-        if rec is not None:
-            logger.info("far field: widened %.4g m on each open side for blockage %.3g -> %.3g",
-                        rec["grown_m"], rec["blockage_before"], rec["blockage"])
-            if blockage is not None:
-                blockage.update(rec)
-    return dmin, dmax
-
-
-def _domain_box(analysis: dict, strategy, symmetry, flow_axis, ruler_m, ground, contact,
-                floor) -> tuple[list, list, int, float]:
-    """(domain_min, domain_max, the streamwise axis, the ruler the margins multiply) - the box the margins give."""
-    bmin, bmax, L = analysis["bbox_min"], analysis["bbox_max"], analysis["L"]
-    if ground and flow_axis and flow_axis.strip().lower()[-1:] == "xyz"[int(floor[0])]:
-        raise ValueError(f"a ground plane lies across {'xyz'[int(floor[0])]}, so the flow cannot "
-                         f"travel along {flow_axis} as well")
-    m = (strategy or {}).get("domain_margin") or {}
-    m = m if isinstance(m, dict) else {}
-    up, dn = plan_float(m, "up", 2.0), plan_float(m, "down", 4.0)
-    side, vert = plan_float(m, "side", 2.0), plan_float(m, "vert", 2.0)
-    # THE RULER the margins multiply. When the approved intent carries a reference length -
-    # the unit the user quoted the far-field in, and the unit the extent gate judges the
-    # delivered box in - the margins are multiples of THAT, so the number in the request is
-    # the number in the plan is the number the judge measures. Sized in streamwise extent
-    # and judged in the reference length, a rotor (hub thickness an eighth of the diameter
-    # it was quoted in) came out at 0.5-0.6 of every margin asked and seven blocked at
-    # domain_extent on every attempt. Without a stated ruler the streamwise extent - a
-    # wing's chord - stays the unit the planner is briefed in, exactly as before.
-    ruler = float(ruler_m or (strategy or {}).get("reference_length_m") or 0.0) or None
-    if ruler:
-        L = ruler
-
-    if flow_axis:
-        # The user DECLARED the flow direction - the wake room goes downwind of it, whatever
-        # the CAD's orientation. Run 12 shipped a +Y-flow part with 16L of wake room on X and
-        # 6.67L on Y because this function assumed X; a declaration now binds the box.
-        ax = flow_axis.strip().lower()
-        sign, letter = (ax[0], ax[1]) if ax[0] in "+-" else ("+", ax[0])
-        i_s = {"x": 0, "y": 1, "z": 2}[letter]
-        rest = [j for j in range(3) if j != i_s]
-        ref = ruler or float((analysis.get("extent") or
-                              [bmax[k] - bmin[k] for k in range(3)])[i_s]) or L
-        dmin, dmax = list(bmin), list(bmax)
-        lo_m, hi_m = (up, dn) if sign == "+" else (dn, up)
-        dmin[i_s], dmax[i_s] = bmin[i_s] - lo_m * ref, bmax[i_s] + hi_m * ref
-        dmin[rest[0]], dmax[rest[0]] = bmin[rest[0]] - side * ref, bmax[rest[0]] + side * ref
-        dmin[rest[1]], dmax[rest[1]] = bmin[rest[1]] - vert * ref, bmax[rest[1]] + vert * ref
-        if symmetry and symmetry.get("slab"):
-            axx = symmetry["axis"]
-            dmin[axx], dmax[axx] = symmetry["pos_lo"], symmetry["pos_hi"]
-        elif symmetry:
-            axx = symmetry["axis"]
-            if symmetry["side"] == "min":
-                dmin[axx] = symmetry["pos"]
-            else:
-                dmax[axx] = symmetry["pos"]
-        if ground:
-            _lay_floor(dmin, bmin, contact, dmax=dmax, bmax=bmax, floor=floor)
-        return dmin, dmax, i_s, float(ref)
-
-    roles = axis_roles(analysis, symmetry)
-    i_s, ref = 0, float(L)
-    if roles is None:
-        dmin = [bmin[0] - up * L, bmin[1] - side * L, bmin[2] - vert * L]
-        dmax = [bmax[0] + dn * L, bmax[1] + side * L, bmax[2] + vert * L]
-    else:
-        # REFERENCE LENGTH is the STREAMWISE extent, not the largest bbox dimension. Far-field
-        # distances are quoted in chords by every text and every reviewer, and the planner is
-        # briefed in "body-lengths L" meaning exactly that. With L = max(extent), a 2 m span on a
-        # 1 m chord silently doubled every margin: a 20-chord brief became 40 chords upstream and
-        # 60 downstream - paid for in background cells - while the direction that actually needed
-        # the room got the smallest multiplier.
-        i_s, i_v, i_p = roles
-        # A brief cannot bind a model. The planner is told which direction each key names, and it
-        # still emitted vert=0 while reasoning "vert: 0 (spanwise, no padding)" - it had the key
-        # meaning the span. That put the far-field boundary flat on the aerofoil's suction and
-        # pressure surfaces: 809k cells, 29,657 of them skewed, and a lift number that would have
-        # been meaningless had anything downstream accepted it. SPANWISE may legitimately be zero
-        # for a slab; the direction a lifting body develops its pressure field in may not.
-        _VERT_FLOOR = 2.0
-        if vert < _VERT_FLOOR:
-            logger.warning("domain_margin vert=%.3g is below the %.3g-body-length floor for external "
-                           "flow - raising it. A zero here puts the far-field on the body's own "
-                           "surface; only the SPANWISE margin may be zero.", vert, _VERT_FLOOR)
-            vert = _VERT_FLOOR
-        ref = ruler or float(_extent_of(analysis)[i_s]) or L
-        dmin, dmax = list(bmin), list(bmax)
-        dmin[i_s], dmax[i_s] = bmin[i_s] - up * ref,   bmax[i_s] + dn * ref
-        dmin[i_v], dmax[i_v] = bmin[i_v] - vert * ref, bmax[i_v] + vert * ref
-        dmin[i_p], dmax[i_p] = bmin[i_p] - side * ref, bmax[i_p] + side * ref
-    if symmetry and symmetry.get("slab"):
-        # Both ends of the sweep axis ARE the domain: a 2.5D slab is not padded spanwise, or the
-        # symmetry planes would sit out in the far field with fluid between them and the body.
-        ax = symmetry["axis"]
-        dmin[ax], dmax[ax] = symmetry["pos_lo"], symmetry["pos_hi"]
-    elif symmetry:
-        ax = symmetry["axis"]
-        if symmetry["side"] == "min":
-            dmin[ax] = symmetry["pos"]
-        else:
-            dmax[ax] = symmetry["pos"]
-    if ground:
-        _lay_floor(dmin, bmin, contact, dmax=dmax, bmax=bmax, floor=floor)
-    return dmin, dmax, i_s, float(ref)
 
 
 #: The background box's budget: total cells before refinement, and a per-axis sanity bound.
@@ -984,7 +832,8 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
 
     # quality vs coverage: "balanced" buys layer coverage with relaxed cell quality (some
     # high-skew cells); "strict" enforces a real tet quality + tighter relaxed bounds so
-    # checkMesh passes (skew < 4), trading a few % coverage. The builder flips this on high skew.
+    # checkMesh passes (skew < MAX_INTERNAL_SKEWNESS), trading a few % coverage. Opus's quality_limits pick it
+    # (engineer/routes/foam_cfd: a max_skewness at or under that bar).
     # "balanced" splits the bars by STAGE (balanced_quality): the snap keeps the tet check, the
     # layers alone get it relaxed.
     if strategy.get("quality") == "strict":
@@ -1235,10 +1084,10 @@ addLayersControls {{ relativeSizes true; layers {{ {_layers} }}
   maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio {medial}; minMedialAxisAngle 90;
   layerTerminationAngle {LAYER_TERMINATION_ANGLE};
   nBufferCellsNoExtrude 0; nLayerIter 50; nRelaxedIter {n_relaxed}; }}
-meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness 4; maxConcave 80;
+meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g}; maxConcave 80;
   minVol {_min_vol:.3g}; minTetQuality {min_tet}; minArea -1; minTwist 0.02; minDeterminant 0.001;
   minFaceWeight 0.02; minVolRatio 0.01; minTriangleTwist -1; nSmoothScale 4; errorReduction 0.75;
-  relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness 4;{relaxed_tet} }} }}
+  relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g};{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
     (ws / PLAN_CELLS_FILE).write_text(json.dumps(_plan_rec))
@@ -1324,20 +1173,12 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
                 "whole body without symmetry, or upload the half-model")}
     if args.get("domain_min") and args.get("domain_max"):
         dmin, dmax = list(args["domain_min"]), list(args["domain_max"])
-        if ground:
-            _lay_floor(dmin, analysis["bbox_min"], contact)
-        if symmetry and symmetry.get("slab"):
-            ax = int(symmetry["axis"])
-            dmin[ax], dmax[ax] = symmetry["pos_lo"], symmetry["pos_hi"]
-        elif symmetry:
-            ax = int(symmetry["axis"])
-            if symmetry["side"] == "min":
-                dmin[ax] = symmetry["pos"]
-            else:
-                dmax[ax] = symmetry["pos"]
+        fit_box(dmin, dmax, analysis["bbox_min"], ground=bool(ground), contact=contact, symmetry=symmetry)
     else:
-        dmin, dmax = domain_from_strategy(analysis, strategy, symmetry, ground=bool(ground),
-                                          contact=contact)
+        # the far-field box is laid by the engineer's route (engineer/routes/foam_cfd.far_box, the platform's one
+        # far-field rule); no builder loop sizes one here any more
+        return {"success": False, "error": "no far-field box was given: the engineer's snappyHexMesh route lays it "
+                                           "(engineer/routes/foam_cfd.far_box) before this call."}
     prep = prepare_surface(
         workspace, geometry_file=geometry_file, domain_min=dmin, domain_max=dmax,
         wall_patch=wall_patch, farfield_patch=farfield,
@@ -1400,7 +1241,7 @@ NEAR_BAND_EXTENT_FRACTION = 0.02
 
 
 def default_near_band_depth(wall_cell: float, bbox_min, bbox_max) -> float:
-    """The band depth render_internal_case uses when no other is given (metres)."""
+    """The near-wall band depth render_internal_case uses (metres)."""
     maxext = max(float(bbox_max[i]) - float(bbox_min[i]) for i in range(3))
     return max(NEAR_BAND_WALL_CELLS * float(wall_cell), NEAR_BAND_EXTENT_FRACTION * maxext)
 
@@ -1415,15 +1256,13 @@ from meshpipeline.engines.resolution_policy import PORT_CELLS_ACROSS as PORT_MIN
 
 def _port_levels(*, base_cell: float, default_level: int, smin: int,
                  port_sizes: dict[str, float] | None,
-                 sealed_before: frozenset[str] | set[str] = frozenset(),
                  hard_max: int = 10) -> dict[str, int]:
     """Per-port refinement levels sized from EACH port's own opening diameter.
 
     The base cell is sized from the inlet bore, so a part whose other ports are much
     smaller gets port cells bigger than those openings - castellation then seals them.
     Each port's level is raised until its local cell (base_cell / 2^level) puts at least
-    PORT_MIN_CELLS_ACROSS cells across ITS diameter. A port that still sealed on the
-    previous attempt in this workspace gets one level more. Clamped to smin+4 so a
+    PORT_MIN_CELLS_ACROSS cells across ITS diameter. Clamped to smin+4 so a
     pinhole cannot detonate the cell budget - the clamp is logged as unmet need.
     """
     ceiling = min(hard_max, smin + 4)
@@ -1433,8 +1272,6 @@ def _port_levels(*, base_cell: float, default_level: int, smin: int,
         if dia and dia > 0:
             needed = math.ceil(math.log2(max(base_cell * PORT_MIN_CELLS_ACROSS / dia, 1.0)))
             lvl = max(default_level, needed)
-        if key in sealed_before:
-            lvl += 1
         clamped = max(1, min(ceiling, lvl))
         if clamped < lvl:
             logger.warning("_port_levels: port '%s' (Ø%.2g m) needs level %d but is clamped "
@@ -1452,10 +1289,7 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                          feature_level: int, n_layers: int, last_layer_rel: float = 0.3,
                          max_cells: int = 8_000_000, quality: str = "balanced",
                          wall_key: str = "wall", port_sizes: dict[str, float] | None = None,
-                         sealed_before: frozenset[str] | set[str] = frozenset(),
                          thin_regions: list | None = None,
-                         near_band_depth: float | None = None,
-                         distance_regions: list | None = None,
                          expansion_ratio: float = 1.2) -> dict:
     ws = Path(workspace)
     ext = [float(bbox_max[i] - bbox_min[i]) for i in range(3)]
@@ -1490,16 +1324,13 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
     # sized from its own diameter so castellation cannot seal it. Sized against the
     # background cell the mesher will ACTUALLY use, not the pre-clamp intent.
     port_lvls = _port_levels(base_cell=base_actual, default_level=port_level, smin=smin,
-                             port_sizes=port_sizes, sealed_before=sealed_before,
+                             port_sizes=port_sizes,
                              hard_max=_HARD_MAX_LEVEL)
     # The near-wall band exists to give the wall a few FINE cells of depth. Scaling it by
     # base_cell made it 3 base cells deep - with an inflated base_cell that was most of
     # the domain at max level (the same detonation). Scale by the actual WALL cell.
     wall_cell_actual = base_actual / (2 ** smin)
-    # ... unless the caller gives a depth: a band deeper than the passage is wide fills it, and 0
-    # means no band at all - the wall at its level
-    near_dist = (default_near_band_depth(wall_cell_actual, bbox_min, bbox_max)
-                 if near_band_depth is None else max(0.0, float(near_band_depth)))
+    near_dist = default_near_band_depth(wall_cell_actual, bbox_min, bbox_max)
     near_level = min(_HARD_MAX_LEVEL, smax + 1) if near_dist > 0.0 else smax
     near_region = (f"{names[wall_key]} {{ mode distance; levels (({near_dist:.6g} {near_level})); }} "
                    if near_dist > 0.0 else "")
@@ -1562,16 +1393,6 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                  f"min ({_lo[0]:.6g} {_lo[1]:.6g} {_lo[2]:.6g}); "
                  f"max ({_hi[0]:.6g} {_hi[1]:.6g} {_hi[2]:.6g}); }} ")
         thin_refine += f"thinZone{_i} {{ mode inside; levels ((1e15 {_lvl})); }} "
-    # NARROW SPOTS BY DISTANCE (engines/gap_sizing): each level's narrow wall, as its own
-    # refinement surface, refines the cells within a passage width of it - the passage, on both
-    # sides of the wall, not a box round it. Never a refinementSurface, so never a patch.
-    _dist = list(distance_regions or [])
-    for _dr in _dist:
-        _lvl = min(_HARD_MAX_LEVEL, smin + int(_dr.get("level_bump", 1)))
-        geom += (f"{_dr['name']} {{ type triSurfaceMesh; file \"{_dr['file']}\"; "
-                 f"name {_dr['name']}; }} ")
-        thin_refine += (f"{_dr['name']} {{ mode distance; "
-                        f"levels (({float(_dr['distance_m']):.6g} {_lvl})); }} ")
     # a small port's rim must be feature-snapped at least as finely as its surface is
     # refined, or snapping re-opens the very cells the refinement just won
     feat_entries = "".join(
@@ -1607,7 +1428,7 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
     # millimetres across has layer cells far below the tutorials' absolute 1e-13 m^3
     _top = max([smax, flevel, near_level, *port_lvls.values(),
                 *(min(_HARD_MAX_LEVEL, smin + int(r.get("level_bump", 1)))
-                  for r in [*_thin, *_dist])])
+                  for r in _thin)])
     _min_vol = layer_min_vol(min(dext[i] / max(div[i], 1) for i in range(3)) / (2 ** _top),
                              n_layers=n_layers, min_thickness_rel=0.05)
     _shm = (
@@ -1627,10 +1448,10 @@ addLayersControls {{ relativeSizes true; layers {{ {_wall_layers} }}
   maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio {medial}; minMedialAxisAngle 90;
   layerTerminationAngle {LAYER_TERMINATION_ANGLE};
   nBufferCellsNoExtrude 0; nLayerIter 50; nRelaxedIter {n_relaxed}; }}
-meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness 4; maxConcave 80;
+meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g}; maxConcave 80;
   minVol {_min_vol:.3g}; minTetQuality {min_tet}; minArea -1; minTwist 0.02; minDeterminant 0.001;
   minFaceWeight 0.02; minVolRatio 0.01; minTriangleTwist -1; nSmoothScale 4; errorReduction 0.75;
-  relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness 4;{relaxed_tet} }} }}
+  relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness {MAX_INTERNAL_SKEWNESS:g};{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
     (ws / "system" / "snappyHexMeshDict").write_text(_shm)
@@ -1651,7 +1472,7 @@ mergeTolerance 1e-6; debug 0;
         if p != wall_key:
             _lv = port_lvls.get(p, port_level)
             _plan.append(CRec.entry(f"opening {names[p]}", _lv, "PLAN-cfd-2", cell_m=_cell(_lv)))
-    for _r in [*_thin, *_dist]:
+    for _r in _thin:
         _lv = min(_HARD_MAX_LEVEL, smin + int(_r.get("level_bump", 1)))
         _thin_plate = "thinnest_m" in _r
         _plan.append(CRec.entry("thin plates" if _thin_plate else "narrow passages", _lv,
@@ -1663,9 +1484,6 @@ mergeTolerance 1e-6; debug 0;
             "n_layers": n_layers, "domain_min": [round(x, 4) for x in dmin],
             "domain_max": [round(x, 4) for x in dmax], "patches": list(names.values()),
             "port_levels": {names[p]: port_lvls[p] for p in port_lvls if p in names},
-            "narrow_surfaces": [{"name": d["name"], "distance_m": round(float(d["distance_m"]), 7),
-                                 "level": min(_HARD_MAX_LEVEL, smin + int(d.get("level_bump", 1)))}
-                                for d in _dist],
             "thin_regions": [{"level": min(_HARD_MAX_LEVEL,
                                            smin + int(r.get("level_bump", 1))),
                               "thinnest_m": r.get("thinnest_m"),

@@ -9,10 +9,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.engineer import acceptance as ACC
 from meshpipeline.engineer import numbers as NUM
-from meshpipeline.engineer.ports import Recorded, reply
 
 
 # ------------------------------------------------------------------------------------------------ pure rules

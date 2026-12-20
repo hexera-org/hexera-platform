@@ -608,8 +608,21 @@ def _keys_of(key_numbers: Any) -> list[str]:
     return [str(k) for k in key_numbers or []]
 
 
+#: the build statuses with a delivered mesh (contracts/workspace.BuildStatus; build_mesh.WITH_MESH reads the same)
+WITH_MESH = ("passed", "notes", "concerns", "not_reviewed")
+#: why a build with a mesh can't be tagged or be a family's base, by its status: only a mesh nobody reviewed (the true
+#: reason, never "no delivered mesh")
+NOT_A_BASE = {"not_reviewed": "its mesh was delivered without a review"}
+
+
 def _delivered(build: Any) -> bool:
-    return str(_g(build, "status") or "") in ("passed", "notes")
+    """A build with a delivered mesh - reviewed or not (its status says which)."""
+    return str(_g(build, "status") or "") in WITH_MESH
+
+
+def _not_a_base(build: Any) -> str:
+    """Why this build's mesh can't be tagged or be a family's base ("" when it can)."""
+    return NOT_A_BASE.get(str(_g(build, "status") or ""), "")
 
 
 # -------------------------------------------------------------------------------------------------------- the version
@@ -627,6 +640,8 @@ async def propose(session_id: str, *, name: str, build: int, number: str, note: 
         raise NotFound(f"there is no build #{int(build)} on this part")
     if not _delivered(b):
         raise VersionError(f"build #{int(build)} has no delivered mesh to tag (it is {_g(b, 'status') or 'not done'})")
+    if _not_a_base(b):
+        raise VersionError(f"build #{int(build)} can't be tagged: {_not_a_base(b)}")
     rows = await store().list_versions(session_id)
     if any((r["major"], r["minor"]) == (major, minor) for r in _live_of(rows, name)):
         raise VersionError(f"{name} v{major}.{minor} already exists; the next free number is "
@@ -1161,9 +1176,10 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         b = await _build(session_id, base_build)
         if b is None:
             raise NotFound(f"there is no build #{int(base_build)} on this part")
-        if not _delivered(b):
-            raise VersionError(f"build #{int(base_build)} delivered no mesh, so it can't be a member. Leave base_build "
-                               "out: the family then builds all three from the commands you give")
+        if not _delivered(b) or _not_a_base(b):
+            why = _not_a_base(b) if _delivered(b) else "it delivered no mesh"
+            raise VersionError(f"build #{int(base_build)} can't be a member: {why}. Leave base_build out: the family "
+                               "then builds all three from the commands you give")
         facts = _facts_of(b)
         n_cells = _num(facts.get("cells"))
         if not n_cells:
@@ -1991,7 +2007,8 @@ async def finish_family(study_id: str) -> dict | None:
             try:
                 row = await _write_version(sid, name=pay["version_name"], major=int(pay["set_number"]), minor=0,
                                            build=int(n), note=f"{role.capitalize()} of {pay['set']} "
-                                                              f"(ratio {pay['ratio']:.2f}).",
+                                                              f"(ratio {pay['ratio']:.2f})."
+                                                              + (" Not reviewed." if _not_a_base(b) else ""),
                                            item_refs=refs, key_numbers=numbers,
                                            family={"role": role, "set": pay["set"]}, study_id=str(study_id),
                                            proposal_id=p["id"])
@@ -2056,102 +2073,24 @@ def family_card_done(study_id: str, pay: Mapping, members: list[dict]) -> dict:
             "buttons": []}
 
 
-# ------------------------------------------------------------------------------------- the version at a study's end
+# ------------------------------------------------------------------------------------------- a family at its end
 async def study_ended(study_id: str) -> list[tuple[str, dict]]:
-    """A study ended or stopped. A family saves its set; any other study with a best build gets a version offer, unless
-    the lead proposed one for that build during the study. A stopped study's offer is sent now; an ended one waits for
-    the lead's turn to end (the lead usually proposes its own as it ends the study). Returns (session_id, card) pairs
-    to send now."""
+    """A study ended or stopped. A family saves its set and its table card is returned to send now; any other study
+    puts up nothing here: the version of its winner is Opus's to offer (propose_version, from study_lead's closing
+    facts), never a card code makes (lead decision 4, application R6). Returns (session_id, card) pairs."""
     S = _studies()
     st = await asyncio.to_thread(S.get_study, str(study_id))
-    if st is None:
+    if st is None or str(_g(st, "kind") or "study") != "family":
         return []
-    kind = str(_g(st, "kind") or "study")
-    if kind == "family":
-        fam = await store().find_proposals(study_id=str(study_id), kind="family")
-        card = await finish_family(str(study_id))
-        return [(fam[-1]["session_id"], card)] if card is not None and fam else []
-    sid = await _study_session(S, str(study_id), st)
-    best = _plain(_g(st, "best")) or {}
-    n = best.get("build") if isinstance(best, Mapping) else None
-    if not n or not sid:
-        return []
-    if await _proposed_for(sid, int(n), since=_g(st, "started_at")):
-        return []
-    if await store().find_proposals(study_id=str(study_id), kind="offer"):
-        return []
-    now = _now()
-    oid = f"vo_{uuid.uuid4().hex}"
-    await store().insert_proposal({"id": oid, "session_id": sid, "kind": "offer", "status": "pending",
-                                   "study_id": str(study_id), "build_number": int(n),
-                                   "payload": {"why": str(best.get("why") or ""), "name": str(_g(st, "name") or ""),
-                                               "card_numbers": list(_g(st, "card_numbers") or [])},
-                                   "version_id": None, "created_at": now, "updated_at": now})
-    if str(_g(st, "status") or "") == "stopped":
-        return await flush_offers(sid)
-    return []
-
-
-async def _study_session(S: Any, study_id: str, st: Any) -> str:
-    """The part a study belongs to: the contract's Study does not carry it, the study engine's record does."""
-    sid = _g(st, "session_id")
-    if not sid and hasattr(S, "study_record"):
-        rec = await asyncio.to_thread(S.study_record, study_id)
-        sid = _g(rec, "session_id")
-    return str(sid or "")
-
-
-async def _proposed_for(session_id: str, build: int, *, since: Any = None) -> bool:
-    cutoff = since if isinstance(since, datetime) else _parse_time(since)
-    for p in await store().find_proposals(session_id=str(session_id), kind="version"):
-        if int(p.get("build_number") or 0) != int(build):
-            continue
-        at = p["created_at"]
-        if cutoff is None or (isinstance(at, datetime) and at >= cutoff):
-            return True
-    return False
-
-
-def _parse_time(text: Any) -> datetime | None:
-    if not text:
-        return None
-    try:
-        return datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-async def flush_offers(session_id: str) -> list[tuple[str, dict]]:
-    """The pending study-end offers of this part become version cards, unless the lead proposed one for the same build
-    after the offer was noted. Defaults, as facts Opus or the user may change before Proceed: the part's newest version
-    name (else the study's name), the next number of that name, the study's own why as the note, every file the build
-    delivered, and the study's card numbers."""
-    out: list[tuple[str, dict]] = []
-    for o in await store().find_proposals(session_id=str(session_id), kind="offer", status="pending"):
-        n = int(o["build_number"])
-        if await _proposed_for(session_id, n, since=o["created_at"]):
-            await store().update_proposal(o["id"], status="skipped", updated_at=_now())
-            continue
-        pay = o["payload"] or {}
-        rows = await store().list_versions(session_id)
-        name = _latest_name(rows) or str(pay.get("name") or "") or "Part"
-        try:
-            got = await propose(session_id, name=name, build=n, number=next_minor(rows, name),
-                                note=str(pay.get("why") or ""), bundle=["all"],
-                                key_numbers=pay.get("card_numbers") or [], study_id=o.get("study_id"))
-        except VersionError:
-            logger.warning("versions: the study-end offer for build #%s was not made", n, exc_info=True)
-            await store().update_proposal(o["id"], status="skipped", updated_at=_now())
-            continue
-        await store().update_proposal(o["id"], status="offered", version_id=got["proposal"], updated_at=_now())
-        out.append((str(session_id), got["card"]))
-    return out
+    fam = await store().find_proposals(study_id=str(study_id), kind="family")
+    card = await finish_family(str(study_id))
+    return [(fam[-1]["session_id"], card)] if card is not None and fam else []
 
 
 __all__ = ["level_band", "FIELDS", "LINK_LIFE", "PROPOSALS", "ROLES", "VERSIONS", "Item", "MemoryStore", "NotFound", "SqlStore",
            "VersionError", "available_items", "bundle_link", "bundle_prefix", "count_words", "delete", "diff",
            "family_budget_words", "family_facts", "family_fix_briefs", "family_fix_started", "family_members",
-           "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words", "flush_offers",
+           "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words",
            "get_record", "get_version", "level_fix", "level_scaled", "list_versions", "make", "next_minor",
            "parse_number", "count_test", "probed_plan", "propose", "propose_family", "shape", "shared_fix", "start_family", "store",
            "study_ended", "use_count_probe", "value_words", "version_card", "with_fix"]

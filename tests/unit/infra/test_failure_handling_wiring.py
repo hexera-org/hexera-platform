@@ -123,7 +123,7 @@ async def test_the_reaper_marks_a_stalled_running_job_failed_not_requeued(monkey
     # ... and the live closing says the same thing as the record
     assert published and published[0][0] == "job-stalled"
     text = published[0][1]
-    assert "worker" in text and "lost" in text and "run it again" in text
+    assert "worker" in text and "lost" in text and "Proceed on its card" in text
 
 
 def test_delivery_counter_increments_and_fails_open():
@@ -161,6 +161,8 @@ async def test_reviewer_without_a_renderable_mesh_is_a_system_failure_not_a_verd
         "job_id": "job-novis", "openfoam_workspace": str(tmp_path),
         "engine": "snappy", "purpose": "external_cfd",
         "mesh_manifest": {}, "retry_count": 0,
+        # a kept route's run: on Opus's run the older reviewer never runs here (reviewer_render R1)
+        "run_owner": "kept",
     })
 
     # A pre-loop failure now ALSO leaves the canonical run record - that is what makes an

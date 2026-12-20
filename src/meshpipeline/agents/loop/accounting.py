@@ -69,7 +69,6 @@ class AgentRunAccountant:
         self._since_progress = 0
         self._since_run = 0
         self._last_signature: str | None = None
-        self._terminal_action_done = False
 
     # observation
     def record_round(self, result: ModelRoundResult) -> RoundRecord:
@@ -120,9 +119,6 @@ class AgentRunAccountant:
         self._since_progress += 1
         self._since_run += 1
 
-    def record_terminal_action(self) -> None:
-        self._terminal_action_done = True
-
     # readings
     def tally(self) -> LoopTally:
         return LoopTally(
@@ -140,10 +136,6 @@ class AgentRunAccountant:
 
     def stage(self) -> LoopStage:
         return self.tally().stage(self.limits)
-
-    @property
-    def terminal_action_done(self) -> bool:
-        return self._terminal_action_done
 
     def report(self, *, exit: LoopExit, extension: RunExtension,
                failure_marker: str = "") -> Any:

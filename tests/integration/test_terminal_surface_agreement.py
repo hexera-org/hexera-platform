@@ -118,7 +118,7 @@ async def test_rest_redis_and_ws_replay_report_the_same_terminal_result(
  # surface 1: REST - exactly what api/v1/simulation.py does with the durable row
     async with SessionLocal() as s:
         row = await repo.get_internal(s, jid)
-        stored = await repo.get_final_result(s, jid)
+        stored = row.final_result if row is not None else None
     assert stored is not None, f"{label}: final_result did not persist"
     rest_message = render_message(FinalResult.from_dict(stored))
 

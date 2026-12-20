@@ -164,39 +164,6 @@ class EventLog:
         self.execution_generation = execution_generation
         self._events: list[TrainingEvent] | None = None
 
-    @classmethod
-    def from_records(cls, job_id: str, records: list[dict]) -> EventLog:
-        log = cls(job_id)
-        log._events = [ev for ev in (cls._event_from_record(job_id, r) for r in records)
-                       if ev is not None]
-        return log
-
-    @staticmethod
-    def _event_from_record(job_id: str, obj: dict) -> TrainingEvent | None:
-        # content rides on span_event records; span_start/span_end are timeline markers
-        if obj.get("record_type") != "span_event":
-            return None
-        attrs = obj.get("attributes") or {}
-        ts = obj.get("ts")
-        try:
-            stamp = datetime.fromisoformat(ts) if isinstance(ts, str) else ts
-        except ValueError:
-            stamp = None
-        if not isinstance(stamp, datetime):
-            # A record we cannot place in time is dropped, not exported with a fabricated stamp
-            # and not allowed to abort the export: one unreadable row must not decide the fate of
-            # every other operation in the job.
-            logger.warning("EventLog: dropping record %r for job %s - unusable timestamp %r",
-                           obj.get("name"), job_id, ts)
-            return None
-        return TrainingEvent(
-            timestamp=stamp,
-            job_id=obj.get("trace_id", "") or job_id,
-            event_type=obj["name"],
-            attempt=attrs.get("attempt"),
-            payload=obj.get("payload", {}),
-        )
-
     def load(self) -> list[TrainingEvent]:
         if self._events is not None:
             return self._events
@@ -233,16 +200,6 @@ class EventLog:
             return []
         from meshpipeline.persistence.repositories import capture_repository as cap
         return cap.conflicted_operations(owner_id=self.owner_id, job_id=self.job_id)
-
-    def events_of_type(self, event_type: str) -> list[TrainingEvent]:
-        return [e for e in self.load() if e.event_type == event_type]
-
-    def events_by_attempt(self) -> dict[int, list[TrainingEvent]]:
-        groups: dict[int, list[TrainingEvent]] = {}
-        for event in self.load():
-            key = event.attempt if event.attempt is not None else 0
-            groups.setdefault(key, []).append(event)
-        return groups
 
     def validate_completeness(self) -> CompletenessReport:
         events = self.load()

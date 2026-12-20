@@ -42,8 +42,8 @@ def test_speeds_are_turned_into_metres_per_second_or_the_reason_is_said():
     assert v is None and "inlet" in why
     # a fluid we have no viscosity for: the plan says the first layer keeps the mesher's sizing, and why
     said = FC.sentence("oil", "3 m/s", "functions", internal=True)
-    assert "keeps the mesher's own sizing, because we have no viscosity for oil" in said
-    assert FC.read(said)["why"] == "we have no viscosity for oil"
+    assert "keeps the mesher's own sizing, because no viscosity is known for oil" in said
+    assert FC.read(said)["why"] == "no viscosity is known for oil"
 
 
 def test_no_conditions_sentence_leaves_the_reading_untouched():

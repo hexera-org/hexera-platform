@@ -27,6 +27,7 @@ from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application import spend_gate
 from meshpipeline.application.job_service import JobService
 from meshpipeline.contracts import engineering_text
+from meshpipeline.contracts.failure_cause import GO_AGAIN
 from meshpipeline.persistence.models import ArtifactType
 from meshpipeline.persistence.session import get_db
 
@@ -510,10 +511,9 @@ def geometry_filename_of(job) -> str | None:
     return name if isinstance(name, str) and name else None
 
 
-#: The kinds of mesh the runs list tells apart. "fea" is an FEA run whose mesh form is not stored yet: the
-#: row says shell or solid only once a mesh was delivered (the final record's count noun). "mixed" has no
-#: stored source on the job row (the choice lives in the session's confirmation), so it is never returned.
-MESH_KINDS = ("cfd_external", "cfd_internal", "fea_solid", "shell", "mixed", "fea")
+#: The kinds of mesh the runs list tells apart (mesh_kind_of): "cfd_external", "cfd_internal", "fea_solid", "shell" and
+#: "fea" - an FEA run whose mesh form is not stored yet: the row says shell or solid only once a mesh was delivered (the
+#: final record's count noun).
 _FLOW_KIND = {"external_cfd": "cfd_external", "internal_cfd": "cfd_internal"}
 
 
@@ -792,6 +792,15 @@ async def get_repair_report(job_id: uuid.UUID, owner_id: str = Depends(owner_dep
 #: contract gains no new shape from the retry policy.
 _DISPATCH_FAILED = "Failed to enqueue dispute job"
 
+#: A RUN WITH NOTHING TO LOOK AT (wave 6, voice): a plain notice of what is true and the one way on (GO_AGAIN, the
+#: card's Proceed) - never "start a new run in the chat" or "describe the change": typed words start nothing
+CANCELLED_NO_MESH = f"This run was cancelled, so there is no mesh to review. {GO_AGAIN}"
+NO_VALID_MESH = f"This run produced no valid mesh to review. {GO_AGAIN}"
+#: THE RUN'S CONVERSATION IS GONE (its session row): no chat to say anything in and no card to put a change on, so
+#: GO_AGAIN ("say so in this chat") would not be true - what is true, and where a new run comes from
+CHAT_GONE = ("This run's conversation is no longer kept, so the change can't be started from here. "
+             "A new run of this part starts from a new upload.")
+
 
 async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id: str, *,
                            needs_the_mesh: bool = True, failed_ok: bool = False):
@@ -811,8 +820,7 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
     # the whole point of the human-in-the-loop). Only a run with NOTHING to look
     # at is refused.
     if parent.status == _JS.cancelled:
-        raise HTTPException(409, "This run was cancelled, so there is no mesh to review - "
-                                 "start a new run in the chat instead")
+        raise HTTPException(409, CANCELLED_NO_MESH)
     if parent.status not in (_JS.succeeded, _JS.failed):
         raise HTTPException(409, "This job has not finished yet")
     if parent.status == _JS.failed and not failed_ok:
@@ -825,8 +833,7 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
         _dv = await _viewer_data_or_empty(job_id, owner_id, db,
                                           organization_id=organization_id)
         if not (_dv.get("mesh_available") and _dv.get("review")):
-            raise HTTPException(409, "This run produced no valid mesh to review - "
-                                     "describe the change in the chat instead")
+            raise HTTPException(409, NO_VALID_MESH)
     # A WORKER'S OWN COPY going (worker_disk marks it purged) is not the mesh going: the delivery kept a
     # seed of it in the object store, and any worker restores it from there (VER-17)
     _kept = any(str(getattr(a, "logical_key", "") or "") == SEED_LOGICAL_KEY for a in (getattr(parent, "artifacts", None) or []))
@@ -1022,8 +1029,7 @@ async def _on_the_card(session_id: str, job_id: uuid.UUID, body: DisputeIn, fact
     from meshpipeline.application import card_rule as CARD
     from meshpipeline.application import change_request as CR
     if not session_id:
-        raise HTTPException(409, "This run's chat is no longer kept, so the change can't be started from here. "
-                                 "Upload the part again and say it there.")
+        raise HTTPException(409, CHAT_GONE)
     rows = CR.card_rows(facts) if not about else [["Check", about]]
     sent = body.model_dump(mode="json", exclude_none=True)
     prev = await asyncio.to_thread(CARD.front, str(session_id))
@@ -1202,6 +1208,19 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
     return "\n".join(lines)
 
 
+def _run_is_opus(payload) -> bool:
+    """WHOSE RUN A SEND-BACK WITH NO SESSION ROW IS (lead decision 4, wave 6; the mirror of
+    engineer_chat._unknown_owner): the run's own answer (pipeline/opus_run.owns - its recorded owner, a hand-off, its
+    kind) when its payload can be read; Opus's when it cannot. Never raises."""
+    if not isinstance(payload, dict) or not payload:
+        return True
+    try:
+        from meshpipeline.pipeline import opus_run as OR
+        return bool(OR.owns(payload))
+    except Exception:  # noqa: BLE001 - unknown owner on a run with an upload: Opus's
+        return True
+
+
 async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: str, organization_id: str,
                    from_chat: bool, pressed: bool = False) -> DisputeOut | None:
     """A SEND-BACK ON OPUS'S PART IS A TURN OF OPUS'S (19 Dec: Opus governs every step; send-back is conversational -
@@ -1231,7 +1250,16 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
                                                    organization_id=organization_id)
             except ValueError:
                 session = None
-    if session is None or not await asyncio.to_thread(EC.owns, session):
+    if session is None:
+        # THE SESSION ROW IS GONE (lead decision 4, wave 6): whose part it was is read from the run itself
+        # (pipeline/opus_run.owns on its payload: the owner recorded at its start); unknown is Opus's, since a finished
+        # run had an upload. On Opus's run no older word rule or reviewer answers - and with no conversation there is
+        # nothing to send to Opus either, so that is said plainly
+        if not await asyncio.to_thread(_run_is_opus, payload):
+            return None
+        logger.info("send-back on run %s: Opus's run with no conversation kept - said plainly, nothing sent", job_id)
+        return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS, reply=CHAT_GONE)
+    if not await asyncio.to_thread(EC.owns, session):
         return None
     sid = str(session.id)
     flags = [f.model_dump(exclude_none=True) for f in body.flags]

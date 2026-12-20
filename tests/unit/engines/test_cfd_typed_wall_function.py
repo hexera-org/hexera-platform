@@ -1,6 +1,6 @@
 # Responsibility: Verify CFDREQ-52 on a TYPED wall-function y+ (the aircraft of 30 Nov, job 4655ada4: y+ 30 from the
-# settings) and RUN-19: the plan row carries the wall-function facts, the first cells are measured on the mesher and
-# read home, and first cells that could not be measured are said - never judged on the layer count.
+# settings) and RUN-19: the plan row carries the wall-function facts, and first cells that could not be measured are
+# said - never judged on the layer count.
 # Boundaries: the case as the dict writer leaves it (snappy_dict, the plan files), a small ascii polyMesh, the quality
 # record as finalize builds it; then the readers the delivery takes (report rows, the verdict's layer row).
 from __future__ import annotations
@@ -71,27 +71,6 @@ def test_a_typed_wall_function_y_plus_plans_a_wall_function_row(tmp_path):
     assert lo.rows[lo.rid("layers:y_plus")].get("treatment") is None
 
 
-def test_the_first_cells_measured_on_the_mesher_judge_the_wall_at_home(tmp_path, monkeypatch):
-    ws, ask, written = _case(tmp_path)
-    got = CR.measure_first_cells(ws)                   # on the mesher, beside the mesh
-    rec = got[CR.FIRST_CELLS_KEY]
-    assert rec["planned_m"] == pytest.approx(written) and rec["figures"]["layer_area_treated_pct"] == 100.0
-    _no_walk_here(monkeypatch)                         # at home: the worker could not walk it
-    q = {"cells": 15_000_000, "layer_coverage_pct": 19.0, "layer_coverage_source": "overall", **got}
-    q.update(CR.wall_function_cover(ws, q))            # snappy finalize
-    assert q["layer_coverage_basis"] == CR.WF_BASIS and q["layer_coverage_pct"] == 100.0
-    assert q["layer_coverage_layers_pct"] == 19.0
-    rows = _rows(ws, q)
-    y = rows["layers:y_plus"]
-    assert y["rule"] == CR.RULE_WF_COVER and y["met"] is True
-    assert "on 100% of the wall as asked" in y["delivered"]
-    lay = CR._layers_row(ask.req, q, "3 layers on every wall")   # the count row as the plan applied it
-    assert lay.get("rule") == CR.RULE_WF_COVER and "at the height asked on 100% of the wall" in lay["delivered"]
-    v = _layer_row(q)
-    assert v["measured"] == 100.0 and v["label"].startswith("Wall with its first cell at the height asked")
-    assert v["said"].startswith("Wall functions need the first cell at the height asked")
-
-
 def test_first_cells_not_measured_are_said_and_never_judged_on_the_layer_count(tmp_path, monkeypatch):
     ws, ask, _written = _case(tmp_path)
     _no_walk_here(monkeypatch)                         # no record from the mesher, and no walk here
@@ -111,20 +90,3 @@ def test_first_cells_not_measured_are_said_and_never_judged_on_the_layer_count(t
     assert "prism layers stand on 19% of the wall" in v["said"]
     # the CFDREQ-28 stack check never reads the layer count of such a wall either
     assert CR.stack_lost(ws, q) is None
-
-
-def test_a_mesher_that_could_not_walk_it_is_said_as_its_reason(tmp_path, monkeypatch):
-    ws, _ask, written = _case(tmp_path)
-    q = {"layer_coverage_pct": 19.0, CR.FIRST_CELLS_KEY: {"planned_m": written, "why": "not walked: too big"}}
-    q.update(CR.wall_function_cover(ws, q))
-    assert q["layer_coverage_basis"] == CR.WF_UNMEASURED
-    assert q["layer_first_cells_note"] == "not walked: too big (on the machine that built it)"
-
-
-def test_the_mesher_measures_nothing_without_a_wall_function_plan_or_a_mesh(tmp_path):
-    ws, _ask, _w = _case(tmp_path, typed_y_plus=None)  # no y+ typed: the conditions' own y+
-    assert CR.measure_first_cells(tmp_path / "empty") == {}
-    (ws / "constant" / "polyMesh" / "owner").unlink()
-    assert CR.measure_first_cells(ws) in ({},)
-
-

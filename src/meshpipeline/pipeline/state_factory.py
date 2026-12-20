@@ -132,7 +132,7 @@ def make_pipeline_state(
 # engine the intake PROPOSED and the user confirmed may be replaced mid-run by another that
 # delivers the SAME approved mesh - said in the run's stream and its closing message, never behind
 # anyone's back. A user-named engine, a dispute's engine, or one whose provenance is unknown is
-# never replaced; its failure ends in an offer the user accepts in one sentence.
+# never replaced; its failure ends in an offer whose way on is the card's Proceed (final_result.GO_AGAIN).
 # #
 
 

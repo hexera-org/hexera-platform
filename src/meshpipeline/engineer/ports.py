@@ -1,4 +1,4 @@
-# Responsibility: How the engineer and the checker reach a model: the product's router (contracts/model_inference), or recorded replies for tests.
+# Responsibility: How the engineer and the checker reach a model: the product's router (contracts/model_inference). (The recorded-reply fake the tests use lives in tests/unit/engineer/recorded.py.)
 # Boundaries: a port takes the conversation and the tools and returns one normalized round; nothing else.
 # Collaborates with: contracts/model_inference.py, engineer/session.py, engineer/checker.py, tests/unit/engineer/*.
 from __future__ import annotations
@@ -11,7 +11,7 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
+from meshpipeline.contracts.model_inference import ModelRoundResult
 
 ModelPort = Callable[..., Awaitable[ModelRoundResult]]
 logger = logging.getLogger(__name__)
@@ -106,38 +106,3 @@ def router_checker(job_id: str = "", user_id: str = "") -> ModelPort:
         return await llm.call_reviewer_with_tools(messages, tools, job_id=job_id, user_id=user_id)
 
     return call
-
-
-def reply(*calls: tuple[str, dict[str, Any]], text: str = "") -> ModelRoundResult:
-    """A model round made by hand (recorded replies)."""
-    return ModelRoundResult(
-        tool_calls=tuple(ToolCallRequest(id=f"call_{i}_{name}", name=name, arguments=json.dumps(args))
-                         for i, (name, args) in enumerate(calls)),
-        assistant_text=text)
-
-
-class Recorded:
-    """Plays back recorded model replies in order. An entry is a ModelRoundResult, or a function of the
-    conversation so far that returns one (for replies that use numbers the tools returned). Every request is kept
-    for the test to read."""
-
-    def __init__(self, replies: list[Any], *, when_empty: ModelRoundResult | None = None):
-        self.replies = list(replies)
-        self.requests: list[tuple[list[dict[str, Any]], list[str]]] = []
-        #: the effort each request was asked at ("" = the route's own), in order
-        self.efforts: list[str] = []
-        #: each request's whole conversation as the provider would get it, serialized (the prefix tests read it)
-        self.sent: list[str] = []
-        self.when_empty = when_empty
-
-    async def __call__(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
-                       effort: str = "") -> ModelRoundResult:
-        self.requests.append(([dict(m) for m in messages], [t["function"]["name"] for t in tools]))
-        self.efforts.append(effort)
-        self.sent.append(json.dumps({"tools": tools, "messages": messages}, sort_keys=True, default=str))
-        if not self.replies:
-            if self.when_empty is not None:
-                return self.when_empty
-            return ModelRoundResult(failure_marker="no more recorded replies")
-        nxt = self.replies.pop(0)
-        return nxt(messages) if callable(nxt) else nxt

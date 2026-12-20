@@ -74,7 +74,8 @@ def test_the_report_holds_everything_the_result_screen_leaves_out():
     html = mesh_report_html(_fea_payload())
     text = _text(html)
     assert REPORT_FILE == "mesh_report.html"
-    assert "Passed with notes" in text
+    # the kept FEA block's own limits past their mark: notes, and which ones are open (WORD-tmp1, wave 6 A2)
+    assert "Passed with notes" in text and "Not met: 2 element(s) at a cusp in the CAD" in text
     # every limit, with its measured number
     assert "Worst scaled Jacobian (1 is a perfect element)" in text and "0.31" in text and "at least 0.2" in text
     # the cusp and micro-detail coordinates, every one

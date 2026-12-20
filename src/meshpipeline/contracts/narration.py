@@ -232,19 +232,6 @@ def soften(text: str) -> str:
     return text
 
 
-def plan_lines(decisions: list[dict] | None, *, limit: int = 3) -> list[str]:
-    """Up to `limit` commentary lines from a plan's decision records: their own words, softened, and
-    only those that pass the guard. The records are the source of truth; nothing here is invented."""
-    out: list[str] = []
-    for d in decisions or []:
-        words = plain(soften(str((d or {}).get("words") or "")))
-        if words and words not in out:
-            out.append(words)
-        if len(out) >= limit:
-            break
-    return out
-
-
 #: a CAD face's OWN name, never said to the user: "Face_12", "Part_2_Face_14", "Region_3" (owner, 10 Dec: "next near
 #: face 12" named a face no screen shows; the face picker says "flat 143 x 112 mm face")
 _FACE_ID = re.compile(r"^(?:part_?\d+_)?(?:face|region)_?\d+$", re.I)
@@ -619,14 +606,8 @@ def _points(keys) -> str:
     return "one point" if n == 1 else f"{n} points"
 
 
-def pass_words(n: int, most: int) -> str:
-    """A counted pass: "Pass 2 of up to 6"."""
-    return f"Pass {int(n)} of up to {int(most)}"
-
-
 __all__ = ["KINDS", "MAX_CHARS", "QUALITY_TITLE",
            "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
-           "machine_words",
-           "pass_words", "plain", "plan_lines", "quality_line", "review_line",
+           "machine_words", "plain", "quality_line", "review_line",
            "grid_plan_lines", "layer_cover_words", "soften",
            "stage_words", "still_words"]

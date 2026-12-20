@@ -146,6 +146,23 @@ def _last_review(ws: Path) -> dict:
         return {}
 
 
+def _not_reviewed(ws: Path) -> str:
+    """The plain line of a delivered mesh no reviewer looked at, or "" (reviewer_render R2)."""
+    from meshpipeline.render.mesh_report import NOT_REVIEWED_FILE
+    try:
+        said = (ws / NOT_REVIEWED_FILE).read_text(encoding="utf-8").strip()
+    except OSError:
+        said = ""
+    if said:
+        return said
+    try:
+        from meshpipeline.engines.fea_engineer import unreviewed_said
+        return unreviewed_said(ws)
+    except Exception:  # noqa: BLE001 - an unreadable mark is absent evidence; the result screen still says it
+        logger.info("viewer payload: the engineer's review mark was not read", exc_info=True)
+        return ""
+
+
 def build_viewer_payload(workspace: Path) -> dict[str, Any]:
     ws = Path(workspace)
     try:
@@ -163,6 +180,11 @@ def build_viewer_payload(workspace: Path) -> dict[str, Any]:
         "quality": _quality_block(manifest),
         "review": _last_review(ws),
     }
+    # reviewer_render R2: a delivered mesh nobody reviewed says so in the Mesh report too - the reviewer's own mark
+    # (agents/reviewer/visual._mark_not_reviewed), else the engineer's safety mesh read from its delivery files
+    said = _not_reviewed(ws)
+    if said:
+        payload["not_reviewed"] = said
     # CFDREQ-6: the user's own asks against what the flow mesh delivers, for the mesh report's "You asked" rows (the
     # FEA block carries its own); absent when the notes asked nothing
     mq = manifest.get("quality")

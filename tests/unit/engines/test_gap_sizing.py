@@ -109,15 +109,18 @@ def test_over_the_limit_it_meshes_what_the_limit_holds_and_still_offers_the_choi
     assert base + G.box_cost(plan.regions, cell) * G.BUDGET_HEADROOM <= plan.limit + 1
     assert plan.floor() == G.GAP_FLOOR_CELLS          # not lowered: nobody chose fewer
     assert "as many as the limit holds" in plan.words() and "still checked for 12" in plan.words()
-    # what the user can do - never a choice of ours to pick (Areen, 14 Nov): a count in their notes, or a
-    # smaller piece; "a bigger machine" only for a count past the standard machine's
+    # what would hold the rule, as facts (wave 6, decision 3: no "ask for ... in your notes" - on Opus's run the
+    # facts go to Opus): the count the rule needs, or a smaller piece; "a bigger machine" only past the standard one
     opts = plan.options()
     assert len(opts) == 2
-    assert "ask for about" in opts[0] and "cells in your notes" in opts[0] and "bigger machine" not in opts[0]
+    assert "cells across every gap needs about" in opts[0] and "bigger" not in opts[0]
     assert "Accept" not in " ".join(opts) and "raised" not in " ".join(opts)
     assert "smaller piece" in opts[1]
+    for o in opts:
+        assert not any(w in o.lower() for w in ("ask for", "in your notes", "say", "type", "run again"))
     big = G.GapPlan(G.LIMITED, full_cost=2.0e7, base_cells=1.0e6, limit=8_000_000)
-    assert "ask for about 24.1 M cells in your notes - it is meshed on a bigger machine." in big.options()[0]
+    assert big.options()[0] == ("13 cells across every gap needs about 24.1 M cells - more than the standard "
+                                "machine holds, so it is meshed on a bigger one.")
 
 
 def test_when_not_even_the_fewest_cells_fit_the_run_still_meshes_as_planned_never_stops():
@@ -136,7 +139,7 @@ def test_when_not_even_the_fewest_cells_fit_the_run_still_meshes_as_planned_neve
     assert "not meshed" not in words and "refined only as far as the planned cell budget" in words
     assert "still checked for 12" in words
     opts = plan.options()
-    assert len(opts) == 2 and "cells in your notes" in opts[0] and "smaller piece" in opts[1]
+    assert len(opts) == 2 and "cells across every gap needs about" in opts[0] and "smaller piece" in opts[1]
     assert plan.record()["resolution_short"] is True
 
 

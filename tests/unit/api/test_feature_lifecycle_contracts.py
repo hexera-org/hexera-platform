@@ -125,7 +125,6 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/api-keys"),             # the caller's own keys, minus the secret half
         ("POST", "/api/v1/api-keys"),            # mints a key; console session only
         ("DELETE", "/api/v1/api-keys/{key_id}"), # revokes a key; console session only
-        ("GET", "/api/v1/chat"),                 # the caller's own conversations, keyset paged
         ("GET", "/api/v1/chat/history/{session_id}"),
         ("POST", "/api/v1/chat/message"),
         ("GET", "/api/v1/chat/engineer/{session_id}/{key}"),  # the console polls the AI mesh engineer's reply
@@ -227,10 +226,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("POST", "/api/v1/geometry/{session_id}/check/confirm"),  # what the user confirmed on the picture
         ("GET", "/api/v1/geometry/{session_id}/check/skin"),      # the part's skin, for the 3D stage
         ("GET", "/api/v1/geometry/{session_id}/check/parts"),     # which parts the notes mean (the checklist)
-        ("POST", "/api/v1/geometry/{session_id}/check/parts"),    # the parts the user picked for one phrase
-        ("GET", "/api/v1/geometry/{session_id}/check/parts/{name}.png"),  # the checklist card's pictures
         ("GET", "/api/v1/geometry/{session_id}/check/parts/model"),  # the checklist's model, turned in 3D
-        ("POST", "/api/v1/geometry/{session_id}/check/parts/finalize"),  # Finalize notes: read the parts they name
         ("POST", "/api/v1/geometry/{session_id}/check/faces/at"),  # NOTE-17: the face under a click on the stage
         ("GET", "/api/v1/geometry/{session_id}/check/shell-surface"),  # SHSTAGE-4: the mid-surface over the part
         ("GET", "/api/v1/geometry/{session_id}/check/edge-health"),  # VIEW-1: the part's edges by class

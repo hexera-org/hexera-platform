@@ -184,8 +184,8 @@ def test_the_result_lines_say_what_was_not_fixed_and_why(stop):
            "stop": stop}
     first, second = SAF.result_lines(log, 120, 30)
     assert first == "Tidying the mesh: looked at 4 areas and fixed 1; triangles 120 to 30."
-    assert second.startswith("Not fixed: 1 area needs a change to the mid-surface, 1 area needs a kind of fix we do "
-                             "not have yet, 1 area could not be made tidier.")
+    assert second.startswith("Not fixed: 1 area needs a change to the mid-surface, 1 area needs a kind of fix not "
+                             "built yet, 1 area could not be made tidier.")
     assert second.endswith(SAF.STOP_WORDS[stop])
     for line in (first, second):
         assert not N.leaks(line), line

@@ -22,7 +22,7 @@ import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getSh
 import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
 import { applyFlow, bindAxis, bindUnit, changedAnswers, chatOnly, CLOSED, extentAlong, followOpenings, followSuggestion,
-  followUnit, formHtml, goesOnLater, noteDrawn, markConfirmed, readExternal, readForm, rowHtml, shown, sizeWords, tableHead, unitOf } from "../render/geometry_form.js";
+  drawnFarField, followUnit, formHtml, goesOnLater, noteDrawn, markConfirmed, readExternal, readForm, rowHtml, shown, sizeWords, tableHead, unitOf } from "../render/geometry_form.js";
 import { bindFeaPanel, bindMeasure, effectiveMeshAs, feaHolds, feaPanelHtml, featureOf, followPartPanel, partPanelHtml, followAssembly, followClean, followMeasure,
   followMeshAs, followReading, readFeaForm, interfaceMarks, lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
 import { bindThermalPanel, partDetails, thermalPanelHtml, watts } from "../render/thermal_form.js";
@@ -290,7 +290,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
       : previewShown && !holdOver ? esc(HOLD_WORDS)
       : stalled ? "The naming is taking longer than usual: the measured names below are used."
       : failedWhy ? esc(`The naming step gave up${failedWhy === "-" ? "" : ` (${failedWhy})`}: the measured names below are used.`)
-      : unitNeeded ? esc(`The file does not say its unit: ${unitOf(p) === "mm" ? "millimetres" : unitOf(p)} assumed. Say the unit in the chat if it is another.`)
+      : unitNeeded ? esc(`The file does not say its unit: ${unitOf(p) === "mm" ? "millimetres" : unitOf(p)} assumed.`)
       : "";
     if (info.innerHTML !== line) info.innerHTML = line;
   }
@@ -314,7 +314,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
   async function amend() {
     if (!box.isConnected || saved === null) return;
     const blank = [...form.querySelectorAll(".gc-table tbody tr:not([hidden]) .gc-dia")].find((i) => !(Number(i.value) > 0));
-    if (blank) { sayAmend(`Type how many ${unitOf(p)} across opening ${blank.closest("tr").dataset.id} is to keep it.`, "warn"); return; }
+    if (blank) { sayAmend(`Opening ${blank.closest("tr").dataset.id} has no size across, so the change is not saved.`, "warn"); return; }
     const body = readForm(form, p), text = JSON.stringify(body);
     if (text === saved) return;
     sayAmend("Saving your change…", "busy");
@@ -325,8 +325,8 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
     } catch (e) {
       const why = (e && e.message) || "";
       sayAmend(/dispatched|already started/i.test(why)
-        ? "The run has already started, so this change was not used. Say it in the chat to change the next run."
-        : `Not saved: ${why || "try again"}`, "warn");
+        ? "The run has already started, so this change was not used."
+        : (why ? `Not saved: ${why}` : "Not saved: the change did not reach the server."), "warn");
     }
   }
   // A CHANGE ON THE PANEL (a name, a role, an opening added or removed, the flow direction, the far field, the ground)
@@ -1268,14 +1268,19 @@ function initScene(sessionId, box, surf, p) {
     arrowNow = flowArrow(partBounds, axis);
     lineActor(arrowNow.pts, arrowNow.lines, SEL, 3);
     reframe(frameBounds(partBounds, arrowNow));       // the arrow is framed with the part, never cut off
-    const e = ex.extents || {};
+    // THE FAR FIELD AS SET (the server's margins, or a kept route's typed ones), never a length picked here: with no
+    // number for a side no box is drawn, and the panel says so (wave 5, console R1)
+    const e = drawnFarField(form);
+    const none = form.querySelector(".gc-ext-none");
+    if (none) none.hidden = !!e;
+    if (!e) { rw.render(); return; }
     const lo = partBounds.filter((_, i) => i % 2 === 0), hi = partBounds.filter((_, i) => i % 2 === 1);
-    const up = (sign > 0 ? e.upstream : e.downstream) || 5, down = (sign > 0 ? e.downstream : e.upstream) || 5;
+    const up = sign > 0 ? e.upstream : e.downstream, down = sign > 0 ? e.downstream : e.upstream;
     lo[k] -= up * L; hi[k] += down * L;
     const vert = k === 2 ? 1 : 2, side = [0, 1, 2].find((i) => i !== k && i !== vert);
-    lo[side] -= (e.lateral || 5) * L; hi[side] += (e.lateral || 5) * L;
-    hi[vert] += (e.vertical || 5) * L;
-    if (!ex.grounded) lo[vert] -= (e.vertical || 5) * L;
+    lo[side] -= e.lateral * L; hi[side] += e.lateral * L;
+    hi[vert] += e.vertical * L;
+    if (!ex.grounded) lo[vert] -= e.vertical * L;
     const P = [[lo[0], lo[1], lo[2]], [hi[0], lo[1], lo[2]], [hi[0], hi[1], lo[2]], [lo[0], hi[1], lo[2]],
                [lo[0], lo[1], hi[2]], [hi[0], lo[1], hi[2]], [hi[0], hi[1], hi[2]], [lo[0], hi[1], hi[2]]];
     const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];

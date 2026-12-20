@@ -152,11 +152,16 @@ def _plural(n: int, one: str, many: str | None = None) -> str:
     return f"{n:,} {one if n == 1 else (many or one + 's')}"
 
 
+#: AILOOP: the outcome of an area that needs a kind of fix not built yet (engines/shell_ai_loop writes it); logs from
+#: before 20 Dec said "needs a tool we lack", still counted
+NEEDS_TOOL = "needs a tool not built yet"
+_NEEDS_TOOL_OLD = "needs a tool we lack"
+
 #: the loop's stop, as the user reads it ("" when it ended on its own)
 STOP_WORDS = {
     "time budget spent": "It stopped at its time limit.",
-    "model call limit reached": "It stopped at its limit of Opus checks.",
-    "the AI could not answer": "It stopped early because Opus could not answer; the mesh is kept as it stood.",
+    "model call limit reached": "It stopped at its limit of AI checks.",
+    "the AI could not answer": "It stopped early because the AI check could not answer; the mesh is kept as it stood.",
     "stopped by an error": "It stopped early on a problem; the mesh is kept as it stood.",
 }
 
@@ -176,7 +181,7 @@ def result_lines(log: dict, trias_before: int, trias_after: int, *, undone_all: 
             fixed += 1
         elif outs[-1].startswith("sent back"):
             mid += 1
-        elif outs[-1] == "needs a tool we lack":
+        elif outs[-1] in (NEEDS_TOOL, _NEEDS_TOOL_OLD):
             lack += 1
         elif outs[-1] == "undone":
             stuck += 1
@@ -194,7 +199,7 @@ def result_lines(log: dict, trias_before: int, trias_after: int, *, undone_all: 
     if mid:
         not_fixed.append(f"{_plural(mid, 'area')} need{'s' if mid == 1 else ''} a change to the mid-surface")
     if lack:
-        not_fixed.append(f"{_plural(lack, 'area')} need{'s' if lack == 1 else ''} a kind of fix we do not have yet")
+        not_fixed.append(f"{_plural(lack, 'area')} need{'s' if lack == 1 else ''} a kind of fix not built yet")
     if stuck:
         not_fixed.append(f"{_plural(stuck, 'area')} could not be made tidier")
     if not_fixed:

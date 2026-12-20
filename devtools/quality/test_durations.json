@@ -871,7 +871,6 @@
 "tests/unit/platform/test_durable_checkpointer.py": 0.0,
 "tests/unit/platform/test_exchange_collection_recovery.py": 0.5,
 "tests/unit/platform/test_fea_valid_mesh_never_lost.py": 3.4,
-"tests/unit/platform/test_fluent_repair.py": 0.0,
 "tests/unit/platform/test_inference_telemetry_sink.py": 0.6,
 "tests/unit/platform/test_mesh_access_check.py": 0.0,
 "tests/unit/platform/test_mesh_execution_backends.py": 0.1,

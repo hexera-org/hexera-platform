@@ -28,10 +28,7 @@ PROPOSAL = {"part": "Abc 00000007 b33a step 000", "file": "abc_00000007_b33a_ste
             "grounded": False, "unit": "m", "unit_basis": "file_declared", "scale_to_m": 1.0,
             "repair_auto_accept_allowed": False,
             "notes": ["The flow is proposed along +x: the part is longest along x. Please confirm it on the picture."],
-            "setup_lines": [{"key": "flow_axis", "text": "Air flows along the 18.2 cm length (+x)", "source": "",
-                             "check": True}, {"key": "grounded", "text": "In free air", "source": "", "check": False}],
-            "setup_question": "Which way does the air flow: along the 18.2 cm length (x) or across it?",
-            "flow_axis_choices": ["+x", "+y"]}
+            "setup_question": ""}
 
 FEA = {"question": "Is this your part and are the units right?", "bodies": 1, "clean": True,
        "clean_summary": "watertight", "single_part_only": "", "can_proceed": True}

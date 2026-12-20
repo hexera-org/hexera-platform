@@ -92,7 +92,7 @@ def test_the_bricks_are_built_at_the_whole_size_the_notes_set(tmp_path):
     assert (rec["bodies"]["Part_1"]["size_mm"], rec["bodies"]["Part_1"]["size_from"]) == (5.0, "your model")
     # and with nothing said: ours, said ours
     _m, rec = MB.build(None, tmp_path / "c", names=["Part_1"], spec_raw=HEX, solids=[_plate()])
-    assert rec["bodies"]["Part_1"]["size_from"] == "our default"
+    assert rec["bodies"]["Part_1"]["size_from"] == "the default"
 
 
 def test_the_route_choice_follows_the_hand_over():

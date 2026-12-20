@@ -2,7 +2,8 @@
 #   part check found open edges, gaps or overlapping bodies; changed at once on the card (POST /chat/card/{sid}/repair)
 #   or by the user's words through Opus, never by an older revision; shown as text only on a version, a change, a study
 #   and a family; Proceed sends what the card shows, whatever the form chose before; and a direct run whose CAD could not
-#   be meshed brings its card back with "repair" chosen and why, starting nothing.
+#   be meshed brings its card back with "repair" chosen and why, starting nothing - on a kept route only (on Opus's run
+#   the card is Opus's plan and is left to it).
 # Boundaries: the harness is test_study_lead_proceed_route's (the real route, authority, card, press and gate).
 # ruff: noqa: F811 - the fixtures `live` and `route` are imported from the harness
 from __future__ import annotations
@@ -161,8 +162,10 @@ async def test_opus_cannot_set_it_without_the_users_words(live, monkeypatch):
 
 
 # ---------------------------------------------------------------------------- a direct run whose CAD could not be meshed
-def _job(repair_goal: str, category: str, detail: str = "The surface intersects itself near the flange.") -> object:
-    return SimpleNamespace(id=JOB, status="failed", dispatch_payload={"session_id": str(SID), "repair_goal": repair_goal},
+def _job(repair_goal: str, category: str, detail: str = "The surface intersects itself near the flange.",
+         **payload) -> object:
+    return SimpleNamespace(id=JOB, status="failed",
+                           dispatch_payload={"session_id": str(SID), "repair_goal": repair_goal, **payload},
                            final_result={"failure_category": category, "failure_detail": detail})
 
 
@@ -201,5 +204,18 @@ async def test_other_failures_leave_the_card_as_it_is(live, monkeypatch, goal, c
     await live.press()
     before = await live.card()
     _jobs(monkeypatch, _job(goal, category))
+    await TOOL.repair_card_after_refused_cad(str(JOB), str(SID))
+    assert await live.card() == before
+
+
+async def test_on_opus_run_the_card_is_left_to_opus(live, monkeypatch):
+    # re-audit #3 end_to_end R4: on Opus's run the card is Opus's plan - code never rewrites it with its own repair
+    # choice and words (Opus reads the run's end and sets the repair itself)
+    from meshpipeline.pipeline import opus_run as OR
+    _check_found(monkeypatch)
+    await _up(live, "plan")
+    await live.press()
+    before = await live.card()
+    _jobs(monkeypatch, _job("off", TOOL.CAD_REFUSED, **{OR.RUN_OWNER: OR.OWNER_OPUS}))
     await TOOL.repair_card_after_refused_cad(str(JOB), str(SID))
     assert await live.card() == before

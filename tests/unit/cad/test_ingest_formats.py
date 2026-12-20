@@ -103,12 +103,10 @@ def test_a_gmsh_written_mesh_becomes_its_named_boundary_surface(box, tmp_path, w
 
 
 def test_named_solids_reach_the_readers_downstream_as_patches(box, tmp_path):
-    from meshpipeline.cad.regions import regions_of
     from meshpipeline.cad.stl_io import read_stl_solids
 
     canonical = canonicalise(box["files"]["msh"], tmp_path, stem="source")
     assert set(read_stl_solids(canonical.path)) == GROUPS
-    assert set(regions_of(canonical.path).names) == GROUPS
 
 
 def test_a_volume_mesh_without_named_faces_keeps_its_volume_regions(box, tmp_path):

@@ -1,5 +1,5 @@
 # Responsibility: Pin the far-field extent check for boxes whose faces lie on the body by design: a half model on its symmetry plane, a slab between two, a car on the ground - and that a box which really touches the body, or a symmetry plane on the wrong face, is still refused.
-# Boundaries: the typed extent verdict on a planned box, the legacy prose gate, the snappy box builder, and the manifest record the post-mesh gate reads. No mesher runs.
+# Boundaries: the typed extent verdict on a planned box, the legacy prose gate, snappy's box fit, and the manifest record the post-mesh gate reads. No mesher runs.
 from __future__ import annotations
 
 import json
@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from meshpipeline.contracts.failure_cause import FailureCause, describe
+from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.domain_extent_gate import (
     check_domain_extents,
     evaluate_domain_extents,
@@ -59,13 +60,21 @@ def check_domain(*, requested, reference_length_m, strict: bool, flow_axis, body
     return None
 
 
+def _domain(analysis, sym, ruler_m):
+    """The far-field box the engineer's route lays (engines/far_field), fitted as snappy's configure_mesh fits it."""
+    dmin, dmax = FF.far_field_box(analysis["bbox_min"], analysis["bbox_max"], MARGINS["domain_margin"],
+                                  flow_axis="+x", reference_length_m=ruler_m)
+    R.fit_box(dmin, dmax, analysis["bbox_min"], ground=False, symmetry=sym)
+    return dmin, dmax
+
+
 def _crm_box():
     sym = R.detect_symmetry_plane(CRM, "symmetry")
-    dmin, dmax = R.domain_from_strategy(CRM, MARGINS, sym, flow_axis="+x", ruler_m=RULER)
+    dmin, dmax = _domain(CRM, sym, RULER)
     return sym, dmin, dmax
 
 
-# the snappy box builder puts the plane on the cut and the far field everywhere else
+# the fitted box puts the plane on the cut and the far field everywhere else
 
 class TestTheHalfModelBox:
     def test_the_cut_is_found_on_y_min(self):
@@ -89,7 +98,7 @@ class TestTheHalfModelBox:
         a = {"bbox_min": [0.0, -0.0004, -0.5], "bbox_max": [2.0, 0.8, 0.5], "L": 2.0}
         sym = R.detect_symmetry_plane(a, "symmetry", flow_axis="+x")
         assert sym is not None and sym["pos"] == -0.0004
-        dmin, dmax = R.domain_from_strategy(a, MARGINS, sym, flow_axis="+x", ruler_m=1.0)
+        dmin, dmax = _domain(a, sym, 1.0)
         assert dmin[1] == -0.0004
         assert check_domain(requested=ASKED, reference_length_m=1.0, strict=True, flow_axis="+x",
                             body_min=a["bbox_min"], body_max=a["bbox_max"], domain_min=dmin,
@@ -191,7 +200,7 @@ class TestAPlaneOnTheWrongFace:
         assert ("the box touches the body on the lateral side (y-min), but the symmetry plane "
                 "'symmetry' is on the y-max face - it has to be on the face the model was cut "
                 "on") in what
-        assert "which face the model was cut on" in nxt and "without a symmetry plane" in nxt
+        assert "the face the model was cut on" in nxt and "meshed without one" in nxt
 
     def test_the_pre_flight_refuses_it_before_meshing(self):
         _sym, dmin, dmax = _crm_box()
@@ -234,7 +243,7 @@ class TestAPlaneOnTheWrongFace:
         assert v.status == "block" and "upstream" in v.detail and "across the flow" in v.detail
         what, nxt = describe(FailureCause.DOMAIN_EXTENT, {"misses": v.misses})
         assert "'symmetry' was put across the flow, on the upstream side" in what
-        assert "which face the model was cut on" in nxt
+        assert "the face the model was cut on" in nxt
 
 
 # a 2.5D slab: a symmetry plane on each end of the sweep
@@ -251,7 +260,7 @@ class TestASlabBetweenTwoPlanes:
     def test_the_slab_box_passes_with_no_margin_owed_along_the_sweep(self):
         slab = R.detect_slab_symmetry(self.SEC, "front", "back")
         assert slab is not None and slab["axis"] == 2
-        dmin, dmax = R.domain_from_strategy(self.SEC, MARGINS, slab, flow_axis="+x", ruler_m=1.0)
+        dmin, dmax = _domain(self.SEC, slab, 1.0)
         assert (dmin[2], dmax[2]) == (0.0, 0.5)                  # the planes are the end caps
         faces = R.symmetry_box_faces(slab)
         assert faces == self.ENDS
@@ -316,7 +325,7 @@ class TestAFullModelThatTouchesIsRefused:
         assert "lateral: the domain box touches or clips the body on its y-min face" in v.detail
         what, nxt = describe(FailureCause.DOMAIN_EXTENT, {"misses": v.misses})
         assert "the box touches the body on the lateral side" in what
-        assert "symmetry" not in what and "run it again" in nxt
+        assert "symmetry" not in what and "Proceed on its card" in nxt
 
     def test_a_symmetry_record_on_a_face_the_body_is_not_on_excuses_nothing(self):
         # a full model whose recorded plane stands off the body: that face is measured like any

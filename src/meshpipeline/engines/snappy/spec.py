@@ -46,21 +46,6 @@ def _gates() -> tuple:
     return FLOW_GATES
 
 
-def _authoring_tool():
-    from meshpipeline.engines.snappy.authoring import AUTHORING_TOOL
-    return AUTHORING_TOOL
-
-
-def _authoring_validate():
-    from meshpipeline.engines.snappy.authoring import validate
-    return validate
-
-
-def _recommend():
-    from meshpipeline.engines.snappy.authoring import recommend
-    return recommend
-
-
 def _planned_cells_on_record():
     from meshpipeline.engines.snappy.snappy_runner import planned_cells_on_record
     return planned_cells_on_record
@@ -245,7 +230,7 @@ SPEC = EngineSpec(
         # the cut (the driver detects the plane and rejects a full-span body up front).
         supports_symmetry_plane=True,
         # a body on the ground: the box floor sits at the body's lowest z and blockMesh writes it
-        # as the wall patch the user declared as ground (snappy_runner.domain_from_strategy and
+        # as the wall patch the user declared as ground (snappy_runner.configure_mesh._lay_floor and
         # render_snappy_case); the other five faces stay far field.
         supports_ground_plane=True,
         # An input whose parts are separate named STL solids keeps them: prepare_surface stages
@@ -253,11 +238,6 @@ SPEC = EngineSpec(
         # with per-region patchInfo and layer entries, and snappyHexMesh returns them as separate
         # wall patches carrying their prism layers.
         supports_multiple_wall_patches=True,
-        # ...but a CAD file is tessellated as ONE surface (cad_tessellate.tessellate_to_stl), so
-        # the parts a STEP assembly names never reach the mesher apart. Only STL solids are kept.
-        keeps_regions_from=("stl-solids",),
-        # every staged part is a wall patch, so with several walls each part must be one of them
-        parts_become_walls=True,
         # What this case writer builds. EXTERNAL: blockMesh's far field is one box, written as ONE
         # patch under the declared far-field name; a symmetry plane is a half-model's cut (one) or
         # a slab's two ends (two). INTERNAL: the carve delivers one wall and the declared ports -
@@ -283,9 +263,6 @@ SPEC = EngineSpec(
             "layer_coverage and checkMesh metrics."
         ),
         _load_gates=_gates,
-        _load_authoring_tool=_authoring_tool,
-        _load_authoring_validate=_authoring_validate,
-        _load_recommend=_recommend,
         _load_planned_cells_on_record=_planned_cells_on_record,
         _load_review_rubric=_review_rubric,
         _load_criteria=_criteria,
