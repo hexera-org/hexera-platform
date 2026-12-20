@@ -205,6 +205,13 @@
 {"name": "get-studies-s2-none", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000002/studies", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-studies-other-org", "method": "GET", "path": "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/studies", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-studies-as-other", "method": "GET", "path": "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/studies", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-study-st-1", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-1", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-st-2", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-st-3", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-3", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-st-9", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-9", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-study-stop-st-1-ended", "method": "POST", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-1/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-study-stop-st-3-foreign", "method": "POST", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-3/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-study-stop-st-9-missing", "method": "POST", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-9/stop", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-study-picture-ok", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/3/pictures/look.png", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-study-picture-missing", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/3/pictures/none.png", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-study-picture-bad-name", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/3/pictures/look.jpg", "headers": {"X-User-Id": "recorder-user"}}
@@ -456,3 +463,5 @@
 {"name": "delete-version-other-org", "method": "DELETE", "path": "/api/v1/versions/v-other-org", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-version-other-org-as-other", "method": "DELETE", "path": "/api/v1/versions/v-other-org", "headers": {"X-User-Id": "other@example.com"}}
 {"name": "get-versions-s1-after-deletes", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/versions", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-study-stop-st-2-running", "method": "POST", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-st-2-after-stop", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2", "headers": {"X-User-Id": "recorder-user"}}
