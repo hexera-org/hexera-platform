@@ -222,6 +222,12 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
     let limit = match route {
         "GET /api/v1/admin/ops/activity" => int_query(&req, "limit", 50),
         "GET /api/v1/admin/ops/organizations" => int_query(&req, "limit", 250),
+        "GET /api/v1/admin/billing/organizations" => int_query(&req, "limit", 100),
+        "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
+            int_query(&req, "limit", 50)
+        }
+        "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
+        "GET /api/v1/admin/billing/plans" => Ok(0),
         _ => return to_python(req).await,
     };
     let counted = crate::rate_limit::plan(&req);
@@ -245,13 +251,22 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    let got = if route == "GET /api/v1/admin/ops/organizations" {
-        list_organizations(limit.unwrap_or(250)).await
-    } else {
-        read_activity(limit.unwrap_or(50)).await
+    let n = limit.unwrap_or(0);
+    let got = match route {
+        "GET /api/v1/admin/ops/organizations" => list_organizations(n).await,
+        "GET /api/v1/admin/billing/organizations" => billing_organizations(n).await,
+        "GET /api/v1/admin/billing/plans" => read_plans(),
+        "GET /api/v1/admin/billing/usage" => read_usage(n).await,
+        "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
+            read_ledger(_params.get("organization_id").map_or("", String::as_str), n).await
+        }
+        _ => read_activity(n).await,
     };
     match got {
         Ok(body) => respond(StatusCode::OK, &body),
+        Err(e) if e.starts_with("__404__") => {
+            respond(StatusCode::NOT_FOUND, &json!({ "detail": &e[7..] }))
+        }
         Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
     }
 }
@@ -397,4 +412,96 @@ async fn list_organizations(limit: i64) -> Result<Value, String> {
         }));
     }
     Ok(json!({ "billing_enabled": billing_enabled(), "organizations": organizations }))
+}
+
+/// `admin_billing.list_organizations`.
+async fn billing_organizations(limit: i64) -> Result<Value, String> {
+    let all = list_organizations(1.max(limit.min(500))).await?;
+    let organizations: Vec<Value> = all["organizations"]
+        .as_array()
+        .map(|orgs| {
+            orgs.iter()
+                .map(|o| {
+                    json!({
+                        "id": o["id"], "name": o["name"], "slug": o["slug"], "plan": o["plan"], "status": o["status"],
+                        "included_credits": o["included_credits"], "balance": o["balance"],
+                        "has_billing_account": o["has_billing_account"], "stripe_customer_id": o["stripe_customer_id"],
+                        "current_period_end": o["current_period_end"], "created_at": o["created_at"],
+                    })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Ok(json!({ "organizations": organizations, "billing_enabled": billing_enabled() }))
+}
+
+/// `read_usage` (`ledger_repo.usage_by_period`, `ledger_repo.unmetered_total`).
+async fn read_usage(months: i64) -> Result<Value, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query(
+        "SELECT date_trunc('month', credit_ledger.created_at) AS period, \
+         coalesce(sum(CASE WHEN (credit_ledger.entry_type = 'grant') THEN credit_ledger.amount ELSE 0 END), 0)::bigint AS granted, \
+         coalesce(sum(CASE WHEN (credit_ledger.entry_type = 'debit') THEN -credit_ledger.amount ELSE 0 END), 0)::bigint AS spent, \
+         count(*) AS entries FROM credit_ledger GROUP BY date_trunc('month', credit_ledger.created_at) ORDER BY period DESC LIMIT $1",
+    )
+    .bind(1.max(months.min(36)))
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut periods = Vec::with_capacity(rows.len());
+    for r in &rows {
+        periods.push(json!({
+            "period": iso_opt(r.try_get("period").map_err(col)?),
+            "granted": r.try_get::<i64, _>("granted").map_err(col)?,
+            "spent": r.try_get::<i64, _>("spent").map_err(col)?,
+            "entries": r.try_get::<i64, _>("entries").map_err(col)?,
+        }));
+    }
+    let (entries, credits): (i64, i64) = sqlx::query_as(
+        "SELECT count(*), coalesce(sum(credit_ledger.overage), 0)::bigint FROM credit_ledger \
+         WHERE credit_ledger.metered_at IS NULL AND credit_ledger.overage > 0",
+    )
+    .fetch_one(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(json!({ "periods": periods, "pending_meter": { "entries": entries, "credits": credits } }))
+}
+
+/// `admin_billing.read_ledger`: the organisation's newest entries (`_parse`: an id `uuid.UUID`
+/// refuses is "organisation not found").
+async fn read_ledger(organization_id: &str, limit: i64) -> Result<Value, String> {
+    let parsed = tenant_scope_rs::port::parsed_organization_id(organization_id.to_owned())?;
+    let Some(org) = parsed.and_then(|v| {
+        v["$uuid"]
+            .as_str()
+            .and_then(|s| uuid::Uuid::parse_str(s).ok())
+    }) else {
+        return Err("__404__organisation not found".into());
+    };
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query(
+        "SELECT credit_ledger.id, credit_ledger.entry_type::text AS entry_type, credit_ledger.amount, credit_ledger.reason, \
+         credit_ledger.created_at, credit_ledger.metered_at, credit_ledger.overage FROM credit_ledger \
+         WHERE credit_ledger.organization_id = $1::uuid ORDER BY credit_ledger.created_at DESC, credit_ledger.id DESC LIMIT $2",
+    )
+    .bind(org)
+    .bind(1.max(limit.min(500)))
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut entries = Vec::with_capacity(rows.len());
+    for r in &rows {
+        entries.push(json!({
+            "id": r.try_get::<uuid::Uuid, _>("id").map_err(col)?.to_string(),
+            "entry_type": r.try_get::<String, _>("entry_type").map_err(col)?,
+            "amount": r.try_get::<i64, _>("amount").map_err(col)?,
+            "reason": r.try_get::<String, _>("reason").map_err(col)?,
+            "created_at": iso_opt(r.try_get("created_at").map_err(col)?),
+            "metered_at": iso_opt(r.try_get("metered_at").map_err(col)?),
+            "overage": r.try_get::<i64, _>("overage").map_err(col)?,
+        }));
+    }
+    Ok(json!({ "entries": entries }))
 }

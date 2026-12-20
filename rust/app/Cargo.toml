@@ -26,7 +26,7 @@ uuid = { version = "1", features = ["v4"] }
 pagination-rs = { path = "../pagination-rs", default-features = false }
 api-key-rs = { path = "../api-key-rs", default-features = false }
 getrandom = "0.3"
-tenant-scope-rs = { path = "../tenant-scope-rs", default-features = false }
+tenant-scope-rs = { path = "../tenant-scope-rs", default-features = false, version = "0.1.0" }
 upload-rs = { path = "../upload-rs", default-features = false }
 hyper = { version = "1", features = ["http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
