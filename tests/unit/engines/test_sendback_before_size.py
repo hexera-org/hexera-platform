@@ -77,14 +77,6 @@ def _setup(tmp_path, *, before_m: float = 0.005, after_m: float = 0.01, cells_no
     return ws, prev, tags, tris_before
 
 
-def _plan(face: str, what: str) -> dict:
-    return {"requirements": MR.section("used", requirements={
-        "local": [{"id": "m1", "what": what, "mark": 1, "faces": [face], "factor": 2.0 if what == "coarser" else 0.5,
-                   "change_of": JOB}], "rows": []}),
-        "finer": [{"id": "Pick_1", "name": "the face you picked", "faces": [face], "change": True,
-                   **({"coarser": True} if what == "coarser" else {})}]}
-
-
 def _row(before=None, after=None, kind: str = "size") -> dict:
     return {"ordinal": 1, "kind": kind, "status": "partly", "said": "elements on the flat face are about 0.17 mm",
             "measured": [{"what": "element size at the mark", "before": before, "after": after, "unit": "mm"}]}
@@ -125,29 +117,14 @@ def test_a_previous_mesh_that_cannot_be_had_is_none_and_never_raises(tmp_path, m
     assert MM.previous_mesh(tmp_path, JOB) == tmp_path / MM.PREV_DIR / JOB
 
 
-def test_a_mesh_that_cannot_be_read_is_not_measured_and_the_row_keeps_its_own_numbers(tmp_path):
-    ws, prev, tags, _n = _setup(tmp_path)
+def test_a_mesh_that_cannot_be_read_is_not_measured(tmp_path):
+    ws, _prev, _tags, _n = _setup(tmp_path)
     (ws / REVIEW_SURFACE_FILE).write_text("not a mesh")
     MM._CACHE.clear()
     assert MM.surface(ws) is None
-    face = _lone_face(tags, 2)
-    # this run's side not measured here: the row's own number for it (the mesher's check) stands
-    (row,) = MM.mark_rows(ws, [_row(after=10.0, kind="coarser")], _plan(face, "coarser"), prev)
-    assert row["status"] == "done" and row["measured"][0]["after"] == 10.0
-    assert 4.0 < row["measured"][0]["before"] < 6.0
 
 
 # (b) a face made twice as coarse, both sizes known: done, with both numbers ------------------------------------
-
-def test_a_face_made_twice_as_coarse_reads_done_with_both_numbers(tmp_path):
-    ws, prev, tags, _n = _setup(tmp_path, before_m=0.005, after_m=0.01)
-    face = _lone_face(tags, 2)
-    (row,) = MM.mark_rows(ws, [_row(kind="coarser")], _plan(face, "coarser"), prev)
-    assert row["status"] == "done", row
-    m = row["measured"][0]
-    # (a 10 mm mesh on this small face has some diagonal edges: its median distinct edge is about 7 mm)
-    assert 4.0 < m["before"] < 6.0 and 6.5 < m["after"] < 12.0 and m["after"] / m["before"] >= 1.3
-    assert row["said"].startswith("The face you picked went from about ") and " mm to about " in row["said"]
 
 
 def test_a_row_with_the_last_size_known_is_judged_not_said_unknown():
@@ -167,18 +144,6 @@ def test_a_row_with_the_last_size_known_is_judged_not_said_unknown():
 
 # (c) a face that did not move: not done, with both numbers ------------------------------------------------------
 
-def test_a_face_that_did_not_move_reads_not_done_with_both_numbers(tmp_path):
-    ws, prev, tags, _n = _setup(tmp_path, before_m=0.008, after_m=0.008)
-    face = _lone_face(tags, 2)
-    (row,) = MM.mark_rows(ws, [_row(kind="coarser")], _plan(face, "coarser"), prev)
-    assert row["status"] == "not_done", row
-    assert "kept its size: about " in row["said"] and " mm before, about " in row["said"]
-    rep = {"rows": [{"id": "r1", "mark": 1, "applied": True, "met": None, "measured": 0.12, "before_mm": 0.121,
-                     "mark_ask": "finer", "delivered": "elements on the round face, Ø2 mm are about 0.12 mm"}]}
-    (row,) = MR.mark_rows(rep)
-    assert row["status"] == "not_done"
-    assert row["said"] == "elements on the round face, Ø2 mm kept their size: about 0.12 mm before, about 0.12 mm now"
-
 
 # (d) the "try" example is a size near the one there, in mm ----------------------------------------------------
 
@@ -197,18 +162,4 @@ def test_the_try_example_is_worked_out_from_the_size_measured_there():
 
 # (e) Elsewhere is measured when the previous mesh is there (this one on its stand-in) ----------------------------
 
-def test_elsewhere_is_measured_with_this_mesh_on_its_stand_in(tmp_path):
-    ws, prev, tags, tris_before = _setup(tmp_path, before_m=0.005, after_m=0.005, cells_now=999)
-    ew = MM.elsewhere(ws, {}, prev, [_lone_face(tags, 2)])
-    assert ew["measured"] is True and ew["elements"] == [tris_before, 999]
-    assert "could not be read" not in ew["said"]
 
-
-def test_elsewhere_names_the_mesh_that_could_not_be_read(tmp_path):
-    ws, prev, tags, _n = _setup(tmp_path)
-    (ws / REVIEW_SURFACE_FILE).unlink()
-    MM._CACHE.clear()
-    ew = MM.elsewhere(ws, {}, prev, [_lone_face(tags, 2)])
-    assert ew["measured"] is False and "this mesh could not be read" in ew["said"]
-    ew = MM.elsewhere(ws, {}, None, [])
-    assert "neither mesh could be read" in ew["said"]

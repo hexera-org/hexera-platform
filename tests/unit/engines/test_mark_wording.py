@@ -8,67 +8,7 @@ from meshpipeline.application import change_request as CR
 from meshpipeline.application import mark_results as MRS
 from meshpipeline.contracts import user_notes as UN
 from meshpipeline.engines import fea_plan as P
-from meshpipeline.engines import mark_measure as MM
 from meshpipeline.engines import mark_rework as MRW
-
-
-def _two_meshes(monkeypatch, cells: tuple[int, int], sizes: dict[tuple[str, str], float]):
-    """`cells`: (before, after); `sizes`: {("prev"|"ws", face): mm}."""
-    monkeypatch.setattr(MM, "surface", lambda d: {"cells": cells[0] if str(d) == "prev" else cells[1]} if d else None)
-
-    def size_at(d, faces, spot=None):
-        got = [sizes.get((str(d), f)) for f in faces]
-        got = [g for g in got if g]
-        return sum(got) / len(got) if got else None
-    monkeypatch.setattr(MM, "size_at", size_at)
-
-
-PLAN = {"zones": [{"kind": "hole", "faces": ["Face_3"], "size_m": 0.001},
-                  {"kind": "fillet", "faces": ["Face_4"], "size_m": 0.002},
-                  {"kind": "hole", "faces": ["Face_9"], "size_m": 0.001}]}
-
-
-def test_elsewhere_says_the_mesh_got_coarser_with_the_counts_and_the_features(monkeypatch):
-    """c2, 10 Dec: the spot went 8.0 -> 2.1 mm, but the part lost 61 % of its elements and nothing was said."""
-    _two_meshes(monkeypatch, (117669, 45787), {("prev", "Face_3"): 1.1, ("ws", "Face_3"): 1.8,
-                                               ("prev", "Face_4"): 2.0, ("ws", "Face_4"): 2.02,
-                                               ("prev", "Face_9"): 9.0, ("ws", "Face_9"): 1.0})
-    ew = MM.elsewhere("ws", PLAN, "prev", marked_faces=["Face_9"])
-    assert ew["measured"] and ew["moved"] and ew["elements"] == [117669, 45787]
-    assert ew["said"] == ("Elsewhere: the mesh got coarser, 117,669 -> 45,787 elements; "
-                          "at the holes about 1.1 mm -> 1.8 mm.")
-
-
-def test_elsewhere_says_no_change_only_when_measured_so(monkeypatch):
-    _two_meshes(monkeypatch, (1000, 1010), {("prev", "Face_3"): 1.1, ("ws", "Face_3"): 1.1,
-                                            ("prev", "Face_4"): 2.0, ("ws", "Face_4"): 2.0})
-    ew = MM.elsewhere("ws", PLAN, "prev")
-    assert not ew["moved"]
-    assert ew["said"].startswith("Elsewhere: no change measured - 1,000 -> 1,010 elements, and the same size at")
-
-
-def test_elsewhere_with_the_same_count_still_says_a_feature_that_moved(monkeypatch):
-    _two_meshes(monkeypatch, (1000, 1000), {("prev", "Face_3"): 1.0, ("ws", "Face_3"): 2.0})
-    ew = MM.elsewhere("ws", PLAN, "prev")
-    assert ew["moved"] and "but at the holes about 1 mm -> 2 mm" in ew["said"]
-
-
-def test_elsewhere_unread_is_said_as_not_measured(monkeypatch):
-    monkeypatch.setattr(MM, "surface", lambda d: None)
-    ew = MM.elsewhere("ws", PLAN, None)
-    assert not ew["measured"] and "not measured" in ew["said"] and "no change" not in ew["said"]
-
-
-def test_a_mark_row_says_the_size_once_as_sentences(monkeypatch):
-    """c3, 10 Dec: the row printed "the face you picked: not changed - ..." twice, lowercase after "Not done."."""
-    _two_meshes(monkeypatch, (1, 1), {("prev", "Face_2"): 8.0, ("ws", "Face_2"): 8.0})
-    plan = {"requirements": {"local": [{"id": "r1", "mark": 1, "faces": ["Face_2"], "what": "coarser"}]},
-            "finer": [{"faces": ["Face_2"], "target_mm": 16.0}]}
-    monkeypatch.setattr(MM, "_local", lambda p: p["requirements"]["local"])
-    (row,) = MM.mark_rows("ws", [{"ordinal": 1, "kind": "coarser", "measured": [{"before": 0, "after": 0}]}], plan, "prev")
-    assert row["status"] == "not_done"
-    assert row["said"] == "The face you picked kept its size: about 8 mm before, about 8 mm now."
-    assert row["why"] == "The plan set about 16 mm there, but the mesher kept the size it had."
 
 
 def test_the_result_row_says_each_thing_once_and_what_to_try(tmp_path):

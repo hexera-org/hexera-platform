@@ -19,6 +19,9 @@ MODULE = "meshpipeline.engineer.routes.gmsh_fea"
 #: a count target is met by scaling every size together; this many tries, keeping the closest
 COUNT_TRIES = 3
 COUNT_TOLERANCE = 0.15
+#: gmsh's pass that untangles quadratic midside nodes curved onto the CAD (Mesh.HighOrderOptimize: 2 = elastic +
+#: optimisation), told to the engineer in defaults()
+HIGH_ORDER_OPTIMIZE = 2
 
 
 class GmshFea:
@@ -69,7 +72,19 @@ class GmshFea:
                 "volume_mesher": {"value": DEFAULT_VOLUME_MESHER, "words": "gmsh's Delaunay fills the volume unless "
                                   "set_volume_mesher picks hxt or frontal"},
                 "shape_pass": "none unless set (set_optimise: netgen, relocate, untangle, gmsh, mmg); the build "
-                              "says the worst linear shape before any pass"}
+                              "says the worst linear shape before any pass",
+                # (numbers the build applies on its own, told: clean-out fea R1, 20 Dec)
+                "curved_elements": {"high_order_optimize": HIGH_ORDER_OPTIMIZE,
+                                    "words": "quadratic elements are curved onto the CAD and gmsh's elastic + "
+                                             f"optimisation pass (Mesh.HighOrderOptimize={HIGH_ORDER_OPTIMIZE}) "
+                                             "untangles their midside nodes; set_optimise straight_midsides keeps "
+                                             "them straight instead"},
+                "count_target": {"tries": COUNT_TRIES, "tolerance": COUNT_TOLERANCE,
+                                 "words": f"a count target scales every size together, up to {COUNT_TRIES} builds, "
+                                          f"stopping within {COUNT_TOLERANCE:.0%} of the count and keeping the "
+                                          "closest"},
+                "rework_growth": {"words": "a rework regrades its area to the kept elements at the growth set with "
+                                           "set_growth (the same default rate otherwise)"}}
 
     def scene(self, run_dir: Path) -> Path:
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(run_dir / "scene"),
@@ -556,6 +571,10 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
                       "(a size on those faces refines them in a full rebuild)")
     mesh.xyz = np.asarray(mesh.xyz, dtype=float) * 1e-3          # the tools work in metres
     cad = RT.Cad(job["cad"], scale=k * 1e-3)
+    # the rework regrades at the growth Opus set (set_growth), else the sizer's default - the rate every other size
+    # on this mesh grows at (clean-out fea R1, 20 Dec: it was the region tools' own 1.3 whatever Opus set)
+    from meshpipeline.engines.fea_engineer import build_growth
+    rate = build_growth(controls)
     try:
         for c in reworks:
             if str(c.get("base")) != base:
@@ -576,7 +595,8 @@ def _rework(gmsh, job: dict[str, Any], out: Path, controls: list[dict[str, Any]]
                                                  float(w["radius_mm"]) * 1e-3)
                     where = (f"{float(w['radius_mm']):g} mm round (" + ", ".join(f"{float(v):g}" for v in w["point"])
                              + ")")
-                got = RT.apply_tool(mesh, cad, str(c.get("tool")), {**(c.get("args") or {}), "region": region})
+                got = RT.apply_tool(mesh, cad, str(c.get("tool")),
+                                    {**(c.get("args") or {}), "region": region, "growth": rate})
             except Exception as exc:  # noqa: BLE001 - an area the tools cannot rework stays as it was; never fatal
                 result["applied"].append({"id": c.get("id"), "op": "rework", "done": False,
                                           "note": f"{c.get('tool')} could not rework that area ({type(exc).__name__}: "
@@ -895,7 +915,7 @@ def _build(job: dict[str, Any]) -> None:
             gmsh.option.setNumber("Mesh.Optimize", 1)
             # curved (second order) elements: the elastic + optimisation pass that untangles midside nodes moved
             # onto the CAD
-            gmsh.option.setNumber("Mesh.HighOrderOptimize", 2)
+            gmsh.option.setNumber("Mesh.HighOrderOptimize", HIGH_ORDER_OPTIMIZE)
             # quadratic hexahedra, prisms and pyramids as the solvers take them (20, 15 and 13 nodes, no face or
             # centre nodes); a quadratic tetrahedron has 10 nodes either way
             gmsh.option.setNumber("Mesh.SecondOrderIncomplete", 1)

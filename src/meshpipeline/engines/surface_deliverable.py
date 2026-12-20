@@ -8,7 +8,6 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 SURFACE_MSH = "surface_mesh.msh"
-VER_NEWEST_CASE = "VER-8"
 # VER-8 (docs/RULES.md): the mesh on disk is read from the case written last.
 
 

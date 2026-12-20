@@ -295,7 +295,7 @@ def test_never_into_a_joint_a_hot_spot_or_another_cfd_group(tmp_path):
         assert s not in T.plan_merges(gmsh, _plan(), groups=groups)["faces"]
         # ...but a face whose group has others may fold into the wall beside it (its area joins the wall)
         far = next(int(t) for _d, t in gmsh.model.getEntities(2)
-                   if int(t) != s and int(t) not in T._faces_near(gmsh, s))
+                   if int(t) != s and int(t) not in others)
         groups[far] = "inlet"
         assert s in T.plan_merges(gmsh, _plan(), groups=groups)["faces"]
         assert n in free["faces"].values()

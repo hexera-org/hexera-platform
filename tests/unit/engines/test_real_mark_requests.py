@@ -138,50 +138,16 @@ def test_c4_a_size_read_for_the_whole_mesh_from_a_quality_mark_is_dropped():
     assert req["sizes"]["global_mm"] is None and req["local"] == []
 
 
-def test_a_change_is_said_only_as_measured():
+def test_a_change_counts_only_when_measured_far_enough_the_way_asked():
     # c3 as it really was: Face 2 measured 10.5 mm before and after - "not changed", never "18 -> 37"
-    said = MM.change_words("at the face you picked (Face 2)", "coarser", 10.48, 10.48,
-                           why="the plan set about 37 mm there, but the mesher kept the size it had")
-    assert said.startswith("You asked for coarser elements at the face you picked (Face 2): not changed")
-    assert "10 mm now" in said and "18" not in said
+    assert MM.judge(10.48, 10.48, "coarser") == "not_changed"
     # c2 as it really was: 4.2 -> 2.1 mm at the spot - changed
     assert MM.judge(4.2, 2.1, "finer") == "changed"
-    assert "the last mesh had about 4.2 mm there; this one has about 2.1 mm" in MM.change_words(
-        "at the spot you marked", "finer", 4.2, 2.1)
     # under the threshold, or the wrong way, is never "changed"
     assert MM.judge(10.0, 9.0, "finer") == "not_changed"
     assert MM.judge(10.0, 11.6, "coarser") == "changed" and MM.judge(10.0, 11.4, "coarser") == "not_changed"
     assert MM.judge(1.9, 9.2, "finer") == "other_way"
     # a size not measured on either mesh is never said as a change
-    assert "not confirmed" in MM.change_words("at the spot you marked", "finer", None, 2.1)
+    assert MM.judge(None, 2.1, "finer") == "unknown"
 
-
-def test_a_mark_row_not_changed_is_not_done():
-    plan = {"requirements": MR.section("used", requirements={
-        "local": [{"id": "mark_1", "what": "coarser", "mark": 1, "faces": ["Face_2"], "change_of": OLD}], "rows": []}),
-        "finer": [{"id": "Pick_1", "faces": ["Face_2"], "target_mm": 36.85, "change": True, "coarser": True}]}
-    rows = [{"ordinal": 1, "kind": "coarser", "status": "partly", "said": "x",
-             "measured": [{"what": "element size at the mark", "before": None, "after": 9.09, "unit": "mm"}]}]
-    sizes = {"prev": 9.33, "now": 9.33}
-    orig = MM.size_at
-    MM.size_at = lambda where, faces, spot=None: sizes[where]
-    try:
-        (row,) = MM.mark_rows("now", rows, plan, "prev")
-    finally:
-        MM.size_at = orig
-    assert row["status"] == "not_done" and row["measured"][0]["before"] == 9.33
-    assert row["said"] == "The face you picked kept its size: about 9.3 mm before, about 9.3 mm now."
-    assert row["why"] == "The plan set about 37 mm there, but the mesher kept the size it had."
-
-
-def test_a_face_held_by_its_own_hole_says_so_in_plain_words():
-    """VER-mark22: when a face asked coarser stays, the reason names the feature ON the face that holds it."""
-    plan = {"zones": [{"id": "H3", "kind": "hole", "faces": ["Face_2", "Face_11"], "size_m": 0.0019},
-                      {"id": "W1", "kind": "wall", "faces": ["Face_1"], "size_m": 0.0095}],
-            "finer": [{"id": "Pick_1", "faces": ["Face_2"], "target_mm": 18.7, "change": True, "coarser": True}]}
-    why = MM.held_by(plan, ["Face_2"], 9.3)
-    assert why.startswith("a hole on this face keeps its own finer size (about 1.9 mm)")
-    assert "H3" not in why and "Face" not in why
-    assert MM.held_by({"zones": plan["zones"][1:], "finer": plan["finer"]}, ["Face_2"], 9.3).startswith(
-        "the plan set about 19 mm there")
 

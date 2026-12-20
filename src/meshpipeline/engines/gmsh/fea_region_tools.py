@@ -70,9 +70,18 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-#: the route's growth per element layer (engines/fea_plan.GROWTH); VER-mark27: the new elements are sized with it and
-#: with_room gives the area the room it needs, so the size meets the kept elements' at the seam
+#: the route's growth per element layer when the caller sets none (engines/fea_plan.GROWTH); VER-mark27: the new
+#: elements are sized with it and with_room gives the area the room it needs, so the size meets the kept elements' at
+#: the seam
 GROWTH = 1.3
+#: the growth this tool call grades at: the caller's own (apply_tool's "growth" arg - Opus's set_growth on its rework,
+#: clean-out fea R1, 20 Dec), else GROWTH
+_GROWTH: ContextVar[float] = ContextVar("region_growth", default=GROWTH)
+
+
+def growth_now() -> float:
+    """The growth per element layer the running tool grades at (apply_tool's "growth", else GROWTH)."""
+    return float(_GROWTH.get())
 #: the 6 edges of a tetrahedron in the solver's midside order
 EDGES = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))
 #: a tetrahedron's faces, face k opposite corner k
@@ -369,9 +378,11 @@ def _edge_len(X: np.ndarray, C: np.ndarray) -> np.ndarray:
     return np.stack([np.linalg.norm(X[C[:, a]] - X[C[:, b]], axis=1) for a, b in EDGES], axis=1)
 
 
-def graded_reach(h_a, h_b, growth: float = GROWTH):
-    """VER-mark27: the distance a size needs to grade from h_a to h_b (either way) at `growth` a layer: n whole layers
-    from the smaller to the larger, h_small x (growth^n - 1) / (growth - 1). Element-wise on arrays."""
+def graded_reach(h_a, h_b, rate: float | None = None):
+    """VER-mark27: the distance a size needs to grade from h_a to h_b (either way) at `rate` a layer (the running
+    tool's growth() when None): n whole layers from the smaller to the larger, h_small x (rate^n - 1) / (rate - 1).
+    Element-wise on arrays."""
+    growth = growth_now() if rate is None else float(rate)
     a, b = np.maximum(np.asarray(h_a, float), 1e-12), np.maximum(np.asarray(h_b, float), 1e-12)
     lo, hi = np.minimum(a, b), np.maximum(a, b)
     n = np.ceil(np.log(hi / lo) / np.log(growth) - 1e-9)
@@ -1260,7 +1271,7 @@ def _kept_faces(ix: _Ix, on_r: np.ndarray, core_pts: np.ndarray | None, hs: np.n
         return None, None
     h_marked = float(np.median(hs[np.unique(ix.T[rt[np.isin(ix.tag[rt], marked)]].ravel())]))
     finer = [t for t in np.unique(ix.tag[rt]).tolist() if t not in set(marked.tolist())
-             and float(np.median(hs[np.unique(ix.T[rt[ix.tag[rt] == t]].ravel())])) < h_marked / GROWTH]
+             and float(np.median(hs[np.unique(ix.T[rt[ix.tag[rt] == t]].ravel())])) < h_marked / growth_now()]
     keep = rt[np.isin(ix.tag[rt], finer)]
     if not len(keep):
         return None, None
@@ -1290,7 +1301,7 @@ def _sizing(ix: _Ix, sel: np.ndarray, target: float | None, core_pts: np.ndarray
     edge_nodes = np.flatnonzero(on_k & on_r)
     hs, _e = node_sizes(ix.X, ix.C)
     hs = _surface_capped(ix, hs)
-    g = GROWTH - 1.0
+    g = growth_now() - 1.0
     tb = cKDTree(ix.X[edge_nodes]) if len(edge_nodes) else None
     hb = hs[edge_nodes] if len(edge_nodes) else np.zeros(0)
     tc = cKDTree(core_pts) if core_pts is not None and len(core_pts) else None
@@ -1839,12 +1850,12 @@ def _run(mesh, cad, rows: np.ndarray, *, target_m, mode, core_rows, surface, opt
             status = "partly" if moved_right else "not_done"
             said = (f"; reached {_mm(a)} mm there, not {_mm(target_m)} mm: the region gives the size "
                     f"{_mm(target_m)} mm too little room to grade from the kept elements round it at "
-                    f"{GROWTH}x a layer" if moved_right else
+                    f"{growth_now():g}x a layer" if moved_right else
                     f"; the size there is {_mm(a)} mm, the {_mm(target_m)} mm asked was not reached")
     jb, ja = ch["jump"]
-    if ja is not None and jb is not None and ja > max(jb, round(GROWTH * 1.15, 3)) + JUMP_SLACK:
+    if ja is not None and jb is not None and ja > max(jb, round(growth_now() * 1.15, 3)) + JUMP_SLACK:
         lim_note = (f"; the size steps by up to {ja:.2f}x between neighbours at the region's edge (it was "
-                    f"{jb:.2f}x; the route's rule is {GROWTH}x a layer)")
+                    f"{jb:.2f}x; the route's rule is {growth_now():g}x a layer)")
         if status == "done":
             status = "partly"
     grown = ch["elements"][0] - len(rows)
@@ -2942,7 +2953,7 @@ def plan_edge_band(mesh, args: dict) -> dict | str:
             return "no wall was found along the edge, so no size could be set from it"
         bands[-1] = (reach, bands[-1][1])
     R, S = np.array([r for r, _ in bands]), np.array([v for _, v in bands])
-    g = GROWTH - 1.0
+    g = growth_now() - 1.0
 
     def law_at(f: float) -> Callable:
         """The size wanted at any point, every band at `f` times its size."""
@@ -3091,6 +3102,7 @@ def apply_tool(mesh, cad, name: str, args: dict) -> ToolResult:
             return ToolResult(False, mesh, note=f"no tool named {name!r}; tools: {', '.join(REGION_TOOLS)}")
         args = dict(args or {})
         _MOST.set(int(args.pop("most_elements")) if args.get("most_elements") else None)
+        _GROWTH.set(float(args.pop("growth")) if args.get("growth") else GROWTH)
         if "region" in spec["args"] and name != "improve_quality" and not len(_rows(args.get("region"))):
             return ToolResult(False, mesh, note="the region is empty")
         return spec["run"](mesh, cad, args)

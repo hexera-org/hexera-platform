@@ -86,11 +86,6 @@ def _volumes_of(gmsh, s: int) -> tuple[int, ...]:
     return tuple(sorted(int(v) for v in gmsh.model.getAdjacencies(2, int(s))[0]))
 
 
-def _faces_near(gmsh, s: int) -> set[int]:
-    """The faces sharing a curve with face s."""
-    return {n for c in _curves(gmsh, s) for n in _faces_of(gmsh, c) if n != s}
-
-
 def outward_signs(gmsh) -> dict[int, int]:
     """Each surface's orientation in the one solid it bounds (+1: its own normal points out of it)."""
     sign: dict[int, int] = {}

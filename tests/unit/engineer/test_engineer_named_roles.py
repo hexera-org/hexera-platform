@@ -188,4 +188,5 @@ def test_opus_asking_before_it_builds_says_its_question_not_a_cad_defect(tmp_pat
     assert not ok
     said = [str(r.get("text") or "") for r in read_remarks(ws, raw=True) if r.get("by") == "mesh_engineer"]
     assert said and "Did you mean the bore wall" in said[-1] and "- The flat face around the bore" in said[-1]
-    assert "Answer here" in said[-1] and "defect" not in said[-1]
+    # (what an answer leads to, as it really happens: clean-out end_to_end R7)
+    assert said[-1].endswith(FE.NEXT_STEP) and "defect" not in said[-1]
