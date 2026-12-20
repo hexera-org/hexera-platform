@@ -154,9 +154,10 @@ def _method(name, positions, names, json_result):
     call.__name__ = name
     return call
 
+render_message_dict = _native.render_message_dict
 asks_of = _native.asks_of
 review_outcome_of = _native.review_outcome_of
 review_concerns_of = _native.review_concerns_of
 review_notes_of = _native.review_notes_of
 
-__all__ = ['asks_of', 'review_outcome_of', 'review_concerns_of', 'review_notes_of']
+__all__ = ['render_message_dict', 'asks_of', 'review_outcome_of', 'review_concerns_of', 'review_notes_of']

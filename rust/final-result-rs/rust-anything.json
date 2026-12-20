@@ -7,6 +7,24 @@
   "crate_name": "final-result-rs",
   "exports": [
     {
+      "name": "render_message_dict",
+      "file": "src/meshpipeline/application/final_result.py",
+      "line": 1010,
+      "params": [
+        {
+          "name": "fr",
+          "ts_type": "Record<string, unknown>",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
       "name": "asks_of",
       "file": "src/meshpipeline/application/final_result.py",
       "line": 1807,
@@ -230,12 +248,6 @@
       "file": "src/meshpipeline/application/final_result.py",
       "line": 946,
       "reason": "no ported route calls it yet"
-    },
-    {
-      "name": "render_message_dict",
-      "file": "src/meshpipeline/application/final_result.py",
-      "line": 1010,
-      "reason": "its closing message reads constants and message templates of eight other modules (display_names, failure_cause, repair_held, engine_fallback, cfd_wrap, resolution_policy, cell_census, cell_need); gate's literals check reads only this file for a Python unit, so a faithful port fails it (23 values)"
     },
     {
       "name": "signoff_lines",

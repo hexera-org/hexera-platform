@@ -4,6 +4,7 @@ Rust port of `src/meshpipeline/application/final_result.py`, bridged with PyO3. 
 
 ## Functions
 
+- `render_message_dict` (`src/meshpipeline/application/final_result.py:1010`)
 - `asks_of` (`src/meshpipeline/application/final_result.py:1807`)
 - `review_outcome_of` (`src/meshpipeline/application/final_result.py:2654`)
 - `review_concerns_of` (`src/meshpipeline/application/final_result.py:2692`)
@@ -36,7 +37,6 @@ Rust port of `src/meshpipeline/application/final_result.py`, bridged with PyO3. 
 - `checked_before_line` (`src/meshpipeline/application/final_result.py:913`): no ported route calls it yet
 - `with_review_truncated` (`src/meshpipeline/application/final_result.py:922`): no ported route calls it yet
 - `render_message` (`src/meshpipeline/application/final_result.py:946`): no ported route calls it yet
-- `render_message_dict` (`src/meshpipeline/application/final_result.py:1010`): its closing message reads constants and message templates of eight other modules (display_names, failure_cause, repair_held, engine_fallback, cfd_wrap, resolution_policy, cell_census, cell_need); gate's literals check reads only this file for a Python unit, so a faithful port fails it (23 values)
 - `signoff_lines` (`src/meshpipeline/application/final_result.py:1015`): no ported route calls it yet
 - `render_standalone` (`src/meshpipeline/application/final_result.py:1034`): no ported route calls it yet
 - `render_change_review` (`src/meshpipeline/application/final_result.py:1074`): no ported route calls it yet
