@@ -35,6 +35,18 @@
         "GET /api/v1/credits/history"
       ],
       "switch": "RUST_ANYTHING_UNIT_PAGINATION"
+    },
+    {
+      "name": "api-key",
+      "crate": "api-key-rs",
+      "path": "../api-key-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/api-keys",
+        "POST /api/v1/api-keys",
+        "DELETE /api/v1/api-keys/{key_id}"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_API_KEY"
     }
   ],
   "kind": "http",

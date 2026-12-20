@@ -28,7 +28,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 551/551; fallback 94.4% |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 566/566; fallback 92.0% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -37,7 +37,8 @@ skill (`whole-app.md`).
 `rust/app` owns the API entry point and proxies what is not ported to the Python API. Shared pieces every
 Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
 and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
-answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`. Also `db.rs` (Postgres pool from the
+answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`, the three API-key routes. `audit.rs` writes
+`application/audit.py`'s stdout line. Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
 decided before counting so nothing is counted twice). Replay: `rust/capped.sh rust-anything app replay .`
 (local stack: `rust/tools/db_reset.sh`, `rust/tools/run_api.sh`).
@@ -57,7 +58,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/display_names.py` | `rust/display-names-rs` | **done**: gate passed (565 recorded, 165 held-out) | |
 | `contracts/true_size.py` | `rust/true-size-rs` | **done**: gate passed (91 recorded, 41 held-out) | `SizeVerdict`, `judge` kept in Python (return a dataclass). `float()` of non-ASCII digit strings not ported (ASCII only) |
 | `contracts/body_names.py` | `rust/body-names-rs` | **parked**: 1444/1444 recorded, 331 held-out match; clippy, tests pass; gate fails only `size` | Uses the shared `rust/py-compat` crate (Python str/repr, truthiness, iteration, `re` semantics), whose 449 lines the gate counts against each small unit. Waiting on the owner decision below |
-| `contracts/api_key.py` | `rust/api-key-rs` | **done**: gate passed (515 recorded, 164 held-out) | `hash_secret`, `secret_matches` (constant-time, Python's non-ASCII `TypeError`); `mint` (random) and `parse` (returns a dataclass) kept in Python |
+| `contracts/api_key.py` | `rust/api-key-rs` | **done + wired** (`GET`/`POST /api/v1/api-keys`, `DELETE /api/v1/api-keys/{key_id}`; mint, insert, revoke and audit lines in the glue): gate passed (515 recorded, 164 held-out) | `hash_secret`, `secret_matches` (constant-time, Python's non-ASCII `TypeError`); `mint` (random) and `parse` (returns a dataclass) kept in Python |
 | `contracts/intake_formats.py` | `rust/intake-formats-rs` | **done + wired**: gate passed (1345 recorded, 332 held-out); answers `GET /api/v1/client-config` in the front door | Dataclass/enum-returning lookups kept in Python |
 | `application/projects.py` | `rust/projects-rs` | **done + wired**: gate passed with patches 0001-0005 (583 recorded, 168 held-out); answers `GET /api/v1/projects` | Glue `rust/app/src/units/projects.rs` holds the SQL (as SQLAlchemy compiles it), `group`/`run_item`/`mark`, `review_outcome_of`, `mesh_kind_of`; proven by replay against `rust/tools/seed.sql` |
 | `api/pagination.py` | `rust/pagination-rs` | **done + wired**: gate passed (132 recorded; `encode_cursor` recordings reach only its error paths because the recorder passes `$datetime` input markers as dicts); answers `GET /api/v1/credits`, `GET /api/v1/credits/history` | `decode_cursor` kept in Python; the glue decodes only cursors that re-encode identically and hands the rest to Python |

@@ -19,7 +19,7 @@ const DEFAULT_LIMIT: i64 = 25;
 
 /// A query string's pairs, raw. `None` when a key or value is percent- or plus-encoded: FastAPI
 /// decodes those, and Python then answers the request.
-fn query_pairs(query: Option<&str>) -> Option<Vec<(&str, &str)>> {
+pub(crate) fn query_pairs(query: Option<&str>) -> Option<Vec<(&str, &str)>> {
     let mut out = Vec::new();
     for pair in query.unwrap_or("").split('&').filter(|p| !p.is_empty()) {
         let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
@@ -32,7 +32,7 @@ fn query_pairs(query: Option<&str>) -> Option<Vec<(&str, &str)>> {
 }
 
 /// The one value of `name`, `Ok(None)` when absent, `Err` when repeated.
-fn single<'a>(pairs: &[(&'a str, &'a str)], name: &str) -> Result<Option<&'a str>, ()> {
+pub(crate) fn single<'a>(pairs: &[(&'a str, &'a str)], name: &str) -> Result<Option<&'a str>, ()> {
     let mut found = pairs.iter().filter(|(k, _)| *k == name).map(|(_, v)| *v);
     let first = found.next();
     if found.next().is_some() {
@@ -43,7 +43,7 @@ fn single<'a>(pairs: &[(&'a str, &'a str)], name: &str) -> Result<Option<&'a str
 }
 
 /// `datetime.isoformat()` of an aware UTC value.
-fn iso(t: DateTime<Utc>) -> String {
+pub(crate) fn iso(t: DateTime<Utc>) -> String {
     if t.nanosecond() / 1000 == 0 {
         t.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
     } else {
@@ -51,7 +51,7 @@ fn iso(t: DateTime<Utc>) -> String {
     }
 }
 
-fn cursor_for(t: DateTime<Utc>, id: uuid::Uuid) -> Result<String, String> {
+pub(crate) fn cursor_for(t: DateTime<Utc>, id: uuid::Uuid) -> Result<String, String> {
     pagination_rs::port::encode_cursor(
         json!({ "$datetime": iso(t) }),
         json!({ "$uuid": id.to_string() }),
@@ -60,7 +60,7 @@ fn cursor_for(t: DateTime<Utc>, id: uuid::Uuid) -> Result<String, String> {
 
 /// `decode_cursor` for a cursor in the exact form this API mints (UTC `isoformat`, `|`, a UUID):
 /// `Some` only when re-encoding gives the same string; every other cursor is Python's to read.
-fn canonical_cursor(cursor: &str) -> Option<(DateTime<Utc>, uuid::Uuid)> {
+pub(crate) fn canonical_cursor(cursor: &str) -> Option<(DateTime<Utc>, uuid::Uuid)> {
     const A: &str = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
     let digits: Vec<u32> = cursor
         .trim_end_matches('=')

@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
-use axum::routing::get;
+use axum::routing::{delete, get};
 
 use crate::original::{self, Original};
 
+mod api_key;
 mod intake_formats;
 mod pagination;
 mod projects;
@@ -89,6 +90,14 @@ fn decode(text: &str) -> String {
 pub fn router() -> Router<Original> {
     Router::new()
         .route(
+            "/api/v1/api-keys",
+            get(route_6).post(route_7).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/api-keys/{key_id}",
+            delete(route_8).fallback(original::proxy),
+        )
+        .route(
             "/api/v1/client-config",
             get(route_0).fallback(original::proxy),
         )
@@ -155,4 +164,30 @@ async fn route_5(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     pagination::handle("GET /api/v1/credits/history", HashMap::new(), req).await
+}
+
+async fn route_6(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("API_KEY") {
+        return original::proxy(State(original), req).await;
+    }
+    api_key::handle("GET /api/v1/api-keys", HashMap::new(), req).await
+}
+
+async fn route_7(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("API_KEY") {
+        return original::proxy(State(original), req).await;
+    }
+    api_key::handle("POST /api/v1/api-keys", HashMap::new(), req).await
+}
+
+async fn route_8(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("API_KEY") {
+        return original::proxy(State(original), req).await;
+    }
+    api_key::handle(
+        "DELETE /api/v1/api-keys/{key_id}",
+        path_params("/api/v1/api-keys/{key_id}", req.uri().path()),
+        req,
+    )
+    .await
 }
