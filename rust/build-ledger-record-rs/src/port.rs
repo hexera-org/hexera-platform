@@ -75,76 +75,72 @@ const MARKERS: [&str; 24] = [
 /// The marker a value is written as; `$instance` for `{"$object": name, "attrs": ...}`.
 fn marker(v: &Value) -> Option<(&str, &Value)> {
     let Value::Object(m) = v else { return None };
-    if m.len() == 2 && m.contains_key("$object") && m.contains_key("attrs") {
-        return Some(("$instance", v));
-    }
-    if m.len() == 2 && m.contains_key("$repr") && m.contains_key("text") {
-        return Some(("$repr", v));
+    let pair = |a, b| m.len() == 2 && m.contains_key(a) && m.contains_key(b);
+    if pair("$object", "attrs") || pair("$repr", "text") {
+        return Some((
+            if m.contains_key("$repr") {
+                "$repr"
+            } else {
+                "$instance"
+            },
+            v,
+        ));
     }
     let (k, x) = m.iter().next().filter(|_| m.len() == 1)?;
     MARKERS.contains(&k.as_str()).then_some((k.as_str(), x))
 }
 
-/// A `dict` (`isinstance(v, Mapping)`): string keys, or `$dict` key/value pairs.
-#[derive(Clone, Copy)]
-enum Mapping<'a> {
-    Str(&'a Map<String, Value>),
-    Pairs(&'a [Value]),
-}
+/// A `dict` (`isinstance(v, Mapping)`): its items in order, keys as values.
+#[derive(Default)]
+struct Dict<'a>(Vec<(Value, &'a Value)>);
 
-static EMPTY: LazyLock<Map<String, Value>> = LazyLock::new(Map::new);
-
-impl<'a> Mapping<'a> {
+impl<'a> Dict<'a> {
     fn of(v: &'a Value) -> Option<Self> {
+        let pair = |kv: &'a Value| match kv.as_array()?.as_slice() {
+            [k, x] => Some((k.clone(), x)),
+            _ => None,
+        };
         match (marker(v), v) {
-            (Some(("$object", Value::Object(m))), _) => Some(Self::Str(m)),
-            (Some(("$dict", Value::Array(p))), _) => Some(Self::Pairs(p)),
-            (None, Value::Object(m)) => Some(Self::Str(m)),
+            (Some(("$dict", Value::Array(p))), _) => {
+                Some(Self(p.iter().filter_map(pair).collect()))
+            }
+            (Some(("$object", Value::Object(m))), _) | (None, Value::Object(m)) => Some(Self(
+                m.iter()
+                    .map(|(k, x)| (Value::String(k.clone()), x))
+                    .collect(),
+            )),
             _ => None,
         }
     }
     /// `v if isinstance(v, Mapping) else {}`.
     fn or_empty(v: Option<&'a Value>) -> Self {
-        v.and_then(Self::of).unwrap_or(Self::Str(&EMPTY))
+        v.and_then(Self::of).unwrap_or_default()
     }
-    fn items(self) -> Vec<(&'a Value, &'a Value)> {
-        match self {
-            Self::Str(_) => Vec::new(),
-            Self::Pairs(p) => p
-                .iter()
-                .filter_map(|kv| match kv.as_array()?.as_slice() {
-                    [k, v] => Some((k, v)),
-                    _ => None,
-                })
-                .collect(),
-        }
+    /// `d.get(key)` for a `str` key.
+    fn get(&self, key: &str) -> Option<&'a Value> {
+        self.0
+            .iter()
+            .find_map(|(k, x)| (k.as_str() == Some(key)).then_some(*x))
     }
-    fn get(self, key: &str) -> Option<&'a Value> {
-        match self {
-            Self::Str(m) => m.get(key),
-            Self::Pairs(_) => self
-                .items()
-                .into_iter()
-                .find_map(|(k, v)| (k.as_str() == Some(key)).then_some(v)),
-        }
-    }
-    /// `m.get(key)` as a value that is not None.
-    fn some(self, key: &str) -> Option<&'a Value> {
+    /// `d.get(key)` when it is not None.
+    fn some(&self, key: &str) -> Option<&'a Value> {
         self.get(key).filter(|v| !v.is_null())
     }
-    fn sub(self, key: &str) -> Option<Mapping<'a>> {
+    fn sub(&self, key: &str) -> Option<Dict<'a>> {
         self.get(key).and_then(Self::of)
+    }
+    /// `bool(d.get(key))`.
+    fn truthy(&self, key: &str) -> bool {
+        self.get(key).is_some_and(truthy)
     }
 }
 
 /// `type(v).__name__`.
 fn type_name(v: &Value) -> String {
     let name = match (marker(v), v) {
-        (Some(("$instance", Value::Object(m))), _) => {
-            return m["$object"].as_str().unwrap_or("object").into();
-        }
-        (Some(("$repr", Value::Object(m))), _) => {
-            return m["$repr"].as_str().unwrap_or("object").into();
+        (Some(("$instance" | "$repr", Value::Object(m))), _) => {
+            let name = m.get("$object").or(m.get("$repr")).and_then(Value::as_str);
+            return name.unwrap_or("object").into();
         }
         (Some(("$tuple", _)), _) => "tuple",
         (Some(("$set", _)), _) => "set",
@@ -152,12 +148,11 @@ fn type_name(v: &Value) -> String {
         (Some(("$int", _)), _) => "int",
         (Some(("$num", _)), _) => "float",
         (Some(("$path", _)), _) => "PosixPath",
-        (Some(("$utf16" | "$codepoints", _)), _) => "str",
+        (Some(("$utf16" | "$codepoints", _)), _) | (_, Value::String(_)) => "str",
         (_, Value::Null) => "NoneType",
         (_, Value::Bool(_)) => "bool",
         (_, Value::Number(n)) if n.is_f64() => "float",
         (_, Value::Number(_)) => "int",
-        (_, Value::String(_)) => "str",
         (_, Value::Array(_)) => "list",
         (_, Value::Object(_)) => "dict",
     };
@@ -180,29 +175,35 @@ fn truthy(v: &Value) -> bool {
     }
 }
 
-/// `str(v)`.
-fn to_str(v: &Value) -> Result<String, String> {
+/// `isinstance(v, str)`.
+fn is_str(v: &Value) -> bool {
+    v.is_string() || matches!(marker(v), Some(("$utf16" | "$codepoints", _)))
+}
+
+/// `str(v)`; `key` where `v` is a dict key, so a set in it is a `frozenset`.
+fn to_str(v: &Value, key: bool) -> Result<String, String> {
     match (marker(v), v) {
-        (Some(("$path", Value::String(p))), _) => Ok(p.clone()),
-        (_, Value::String(s)) => Ok(s.clone()),
-        _ => repr(v, false),
+        (Some(("$path", Value::String(p))), _) | (_, Value::String(p)) => Ok(p.clone()),
+        (Some(("$utf16" | "$codepoints", _)), _) => Err(LONE.into()),
+        _ => repr(v, key),
     }
+}
+
+/// A `str()` result used only for equality with a `str` the port holds: a string with a lone
+/// surrogate equals none of them, so it reads as "", which equals none of those compared.
+fn compared(text: Result<String, String>) -> Result<String, String> {
+    text.or_else(|e| if e == LONE { Ok(String::new()) } else { Err(e) })
 }
 
 /// `str(v or "")`.
 fn str_or_empty(v: Option<&Value>) -> Result<String, String> {
     v.filter(|x| truthy(x))
-        .map_or_else(|| Ok(String::new()), to_str)
+        .map_or_else(|| Ok(String::new()), |x| to_str(x, false))
 }
 
 /// `repr(v)`; `frozen` where a set must be a `frozenset` (a dict key, or inside one).
 fn repr(v: &Value, frozen: bool) -> Result<String, String> {
-    let seq = |a: &[Value], f: bool| -> Result<String, String> {
-        Ok(a.iter()
-            .map(|x| repr(x, f))
-            .collect::<Result<Vec<_>, _>>()?
-            .join(", "))
-    };
+    let seq = |a: &[Value], f: bool| joined(a.iter().map(|x| repr(x, f)));
     Ok(match (marker(v), v) {
         (Some(("$tuple", Value::Array(a))), _) if a.len() == 1 => {
             format!("({},)", repr(&a[0], frozen)?)
@@ -214,138 +215,118 @@ fn repr(v: &Value, frozen: bool) -> Result<String, String> {
             (false, true) => "set()".into(),
             (false, false) => format!("{{{}}}", seq(a, false)?),
         },
-        (Some(("$bytes", Value::Array(a))), _) => repr_bytes(a),
-        (Some(("$int", Value::String(d))), _) => d.clone(),
-        (Some(("$num", Value::String(s))), _) => match s.as_str() {
-            "NaN" => "nan".into(),
-            "Infinity" => "inf".into(),
-            "-Infinity" => "-inf".into(),
-            _ => "-0.0".into(),
-        },
-        (Some(("$path", Value::String(p))), _) => format!("PosixPath({})", repr_str(p)),
-        (Some(("$utf16" | "$codepoints", _)), _) => return Err(LONE.into()),
-        (Some(("$dict" | "$object", _)), _) | (None, Value::Object(_))
-            if Mapping::of(v).is_some() =>
-        {
-            let body = match Mapping::of(v) {
-                Some(Mapping::Str(m)) => m
-                    .iter()
-                    .map(|(k, x)| Ok(format!("{}: {}", repr_str(k), repr(x, false)?)))
-                    .collect::<Result<Vec<_>, String>>()?,
-                Some(m) => m
-                    .items()
-                    .into_iter()
-                    .map(|(k, x)| Ok(format!("{}: {}", repr(k, true)?, repr(x, false)?)))
-                    .collect::<Result<Vec<_>, String>>()?,
-                None => Vec::new(),
-            };
-            format!("{{{}}}", body.join(", "))
+        (Some(("$bytes", Value::Array(a))), _) => {
+            let text: String = a
+                .iter()
+                .filter_map(|x| Some(char::from(u8::try_from(x.as_u64()?).ok()?)))
+                .collect();
+            quoted(&text, "b", |c| (' '..='~').contains(&c))
         }
-        (Some(_), _) => {
-            return Err(format!(
-                "TypeError: the repr of a {} is not known here",
-                type_name(v)
-            ));
+        (Some(("$int", Value::String(d))), _) => d.clone(),
+        (Some(("$num", Value::String(s))), _) => {
+            [("NaN", "nan"), ("Infinity", "inf"), ("-Infinity", "-inf")]
+                .iter()
+                .find(|(k, _)| k == s)
+                .map_or("-0.0", |(_, r)| r)
+                .into()
+        }
+        (Some(("$path", Value::String(p))), _) => {
+            format!("PosixPath({})", quoted(p, "", printable))
+        }
+        (Some((kind @ ("$utf16" | "$codepoints"), Value::Array(a))), _) => {
+            quoted_points(&points(kind, a), "", printable)
+        }
+        _ if Dict::of(v).is_some() => {
+            let items = Dict::or_empty(Some(v)).0.into_iter();
+            let body = items.map(|(k, x)| Ok(format!("{}: {}", repr(&k, true)?, repr(x, false)?)));
+            format!("{{{}}}", joined(body)?)
+        }
+        (Some(_), _) | (_, Value::Object(_)) => {
+            return Err(format!("TypeError: no repr for {}", type_name(v)));
         }
         (_, Value::Null) => "None".into(),
         (_, Value::Bool(b)) => if *b { "True" } else { "False" }.into(),
-        (_, Value::Number(n)) => match n.as_i64() {
-            Some(i) => i.to_string(),
-            None => repr_float(n.as_f64().unwrap_or(f64::NAN)),
-        },
-        (_, Value::String(s)) => repr_str(s),
+        (_, Value::Number(n)) => n.as_i64().map_or_else(
+            || repr_float(n.as_f64().unwrap_or(f64::NAN)),
+            |i| i.to_string(),
+        ),
+        (_, Value::String(s)) => quoted(s, "", printable),
         (_, Value::Array(a)) => format!("[{}]", seq(a, false)?),
-        (_, Value::Object(_)) => return Err("TypeError: unknown value".into()),
     })
 }
 
+/// `", ".join(parts)`.
+fn joined(parts: impl Iterator<Item = Result<String, String>>) -> Result<String, String> {
+    Ok(parts.collect::<Result<Vec<_>, _>>()?.join(", "))
+}
+
 /// `str.isprintable` for one character (Unicode 15.0, as CPython 3.12).
+#[rustfmt::skip]
 fn printable(c: char) -> bool {
-    c == ' '
-        || !matches!(
-            get_general_category(c),
-            Gc::Control
-                | Gc::Format
-                | Gc::Surrogate
-                | Gc::PrivateUse
-                | Gc::Unassigned
-                | Gc::LineSeparator
-                | Gc::ParagraphSeparator
-                | Gc::SpaceSeparator
-        )
-}
-
-fn repr_str(s: &str) -> String {
-    quoted(s, "", printable)
-}
-
-fn repr_bytes(a: &[Value]) -> String {
-    let text: String = a
-        .iter()
-        .filter_map(|x| Some(char::from(u8::try_from(x.as_u64()?).ok()?)))
-        .collect();
-    quoted(&text, "b", |c| (' '..='~').contains(&c))
+    let hidden = [Gc::Control, Gc::Format, Gc::Surrogate, Gc::PrivateUse, Gc::Unassigned,
+        Gc::LineSeparator, Gc::ParagraphSeparator, Gc::SpaceSeparator];
+    c == ' ' || !hidden.contains(&get_general_category(c))
 }
 
 /// Python's quoting for `repr` of `str` and `bytes`: escapes for `\\`, the quote, `\n`, `\r`, `\t`
 /// and what is not printable.
 fn quoted(s: &str, prefix: &str, printable: fn(char) -> bool) -> String {
-    let quote = if s.contains('\'') && !s.contains('"') {
-        '"'
-    } else {
-        '\''
-    };
+    quoted_points(&s.chars().map(Ok).collect::<Vec<_>>(), prefix, printable)
+}
+
+/// [`quoted`] for code points, a lone surrogate as `Err(unit)`.
+fn quoted_points(s: &[Result<char, u32>], prefix: &str, printable: fn(char) -> bool) -> String {
+    let has = |q: char| s.contains(&Ok(q));
+    let quote = if has('\'') && !has('"') { '"' } else { '\'' };
     let mut out = format!("{prefix}{quote}");
-    for c in s.chars() {
+    for &c in s {
         match c {
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            c if c == quote => out.extend(['\\', c]),
-            c if printable(c) => out.push(c),
-            c if (c as u32) < 0x100 => out.push_str(&format!("\\x{:02x}", c as u32)),
-            c if (c as u32) < 0x10000 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push_str(&format!("\\U{:08x}", c as u32)),
+            Err(u) => out.push_str(&format!("\\u{u:04x}")),
+            Ok('\\') => out.push_str("\\\\"),
+            Ok('\n') => out.push_str("\\n"),
+            Ok('\r') => out.push_str("\\r"),
+            Ok('\t') => out.push_str("\\t"),
+            Ok(c) if c == quote => out.extend(['\\', c]),
+            Ok(c) if printable(c) => out.push(c),
+            Ok(c) if (c as u32) < 0x100 => out.push_str(&format!("\\x{:02x}", c as u32)),
+            Ok(c) if (c as u32) < 0x10000 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            Ok(c) => out.push_str(&format!("\\U{:08x}", c as u32)),
         }
     }
     out.push(quote);
     out
 }
 
-/// `repr(x)` for a float: shortest round-trip digits; fixed notation for exponents -4..16.
+/// The code points of a `$utf16` (code units) or `$codepoints` string.
+fn points(kind: &str, a: &[Value]) -> Vec<Result<char, u32>> {
+    let n = a.iter().filter_map(|x| u32::try_from(x.as_u64()?).ok());
+    if kind == "$codepoints" {
+        return n.map(|u| char::from_u32(u).ok_or(u)).collect();
+    }
+    let units = n.filter_map(|u| u16::try_from(u).ok());
+    char::decode_utf16(units)
+        .map(|c| c.map_err(|e| u32::from(e.unpaired_surrogate())))
+        .collect()
+}
+
+/// `repr(x)` for a finite float: the shortest round-trip digits, fixed notation for a decimal
+/// exponent in -4..16 (with a fraction), else `1e+16` style.
 fn repr_float(x: f64) -> String {
-    if x.is_nan() {
-        return "nan".into();
-    }
-    if x.is_infinite() {
-        return if x > 0.0 { "inf" } else { "-inf" }.into();
-    }
+    let sign = if x.is_sign_negative() { "-" } else { "" };
     let sci = format!("{:e}", x.abs());
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
-    let digits: String = mant.chars().filter(char::is_ascii_digit).collect();
-    let sign = if x.is_sign_negative() { "-" } else { "" };
-    let body = if (-4..16).contains(&exp) {
-        let point = usize::try_from(exp + 1).unwrap_or(0);
-        if exp < 0 {
-            format!(
-                "0.{}{digits}",
-                "0".repeat(usize::try_from(-exp - 1).unwrap_or(0))
-            )
-        } else if digits.len() <= point {
-            format!("{digits}{}.0", "0".repeat(point - digits.len()))
-        } else {
-            format!("{}.{}", &digits[..point], &digits[point..])
-        }
-    } else {
-        format!("{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs())
-    };
-    format!("{sign}{body}")
+    let esign = if exp < 0 { '-' } else { '+' };
+    if !(-4..16).contains(&exp) {
+        return format!("{sign}{mant}e{esign}{:02}", exp.abs());
+    }
+    let fixed = format!("{}", x.abs());
+    let tail = if fixed.contains('.') { "" } else { ".0" };
+    format!("{sign}{fixed}{tail}")
 }
 
-/// `list(iter(v))`; strings whose code units cannot be held come back as `None` items, which
-/// equal no step key and are no mapping.
+/// `list(iter(v))`; the characters of a string with a lone surrogate come back as `None` items,
+/// which equal no step key and are no mapping, as those characters are.
 fn iterate(v: &Value) -> Result<Vec<Value>, String> {
     match (marker(v), v) {
         (Some(("$tuple" | "$set" | "$bytes", Value::Array(a))), _) | (None, Value::Array(a)) => {
@@ -353,9 +334,8 @@ fn iterate(v: &Value) -> Result<Vec<Value>, String> {
         }
         (Some(("$utf16" | "$codepoints", Value::Array(a))), _) => Ok(vec![Value::Null; a.len()]),
         (None, Value::String(s)) => Ok(s.chars().map(|c| Value::String(c.into())).collect()),
-        _ => match Mapping::of(v) {
-            Some(Mapping::Str(m)) => Ok(m.keys().map(|k| Value::String(k.clone())).collect()),
-            Some(m) => Ok(m.items().into_iter().map(|(k, _)| k.clone()).collect()),
+        _ => match Dict::of(v) {
+            Some(d) => Ok(d.0.into_iter().map(|(k, _)| k).collect()),
             None => Err(format!(
                 "TypeError: '{}' object is not iterable",
                 type_name(v)
@@ -374,12 +354,24 @@ fn iterate_or_empty(v: Option<&Value>) -> Result<Vec<Value>, String> {
 fn hashable(v: &Value) -> Result<(), String> {
     match (marker(v), v) {
         (Some(("$tuple", Value::Array(a))), _) => a.iter().try_for_each(hashable),
-        (Some(("$set", _)), _) => Err("TypeError: unhashable type: 'set'".into()),
-        (Some(("$dict" | "$object", _)), _)
-        | (None, Value::Object(_))
-        | (None, Value::Array(_)) => Err(format!("TypeError: unhashable type: '{}'", type_name(v))),
+        (Some(("$set" | "$dict" | "$object", _)), _)
+        | (None, Value::Object(_) | Value::Array(_)) => {
+            Err(format!("TypeError: unhashable type: '{}'", type_name(v)))
+        }
         _ => Ok(()),
     }
+}
+
+/// `str.isspace` for one character.
+fn is_space(c: char) -> bool {
+    c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)
+}
+
+fn attr_error(v: &Value, attr: &str) -> String {
+    format!(
+        "AttributeError: '{}' object has no attribute '{attr}'",
+        type_name(v)
+    )
 }
 
 // ------------------------------------------------------------------------------------ numbers
@@ -425,69 +417,50 @@ fn n_value(n: N<'_>) -> Value {
 fn dec_cmp(a: &str, b: &str) -> Ordering {
     let (na, da) = a.strip_prefix('-').map_or((false, a), |d| (true, d));
     let (nb, db) = b.strip_prefix('-').map_or((false, b), |d| (true, d));
-    match (na, nb) {
-        (true, false) => Ordering::Less,
-        (false, true) => Ordering::Greater,
-        _ => {
-            let m = da.len().cmp(&db.len()).then_with(|| da.cmp(db));
-            if na { m.reverse() } else { m }
-        }
-    }
+    let m = da.len().cmp(&db.len()).then_with(|| da.cmp(db));
+    nb.cmp(&na).then(if na { m.reverse() } else { m })
 }
 
-/// 2**63, the first float above every i64.
-#[expect(clippy::cast_precision_loss, reason = "-2**63 converts exactly")]
-const TWO_63: f64 = -(i64::MIN as f64);
-
-/// Python's exact comparison of ints and floats (no NaN reaches it).
+/// Python's exact comparison of ints and finite floats: the integer parts as decimal digits,
+/// then what a float has past its integer part.
 fn cmp(a: N<'_>, b: N<'_>) -> Ordering {
-    match (a, b) {
-        (N::Int(x), N::Int(y)) => x.cmp(&y),
-        (N::Float(x), N::Float(y)) => x.partial_cmp(&y).unwrap_or(Ordering::Equal),
-        (N::Int(i), N::Float(f)) => {
-            if f >= TWO_63 {
-                Ordering::Less
-            } else if f < -TWO_63 {
-                Ordering::Greater
-            } else {
-                let t = f.trunc();
-                #[expect(
-                    clippy::cast_possible_truncation,
-                    reason = "f is integral and inside i64 here"
-                )]
-                let ti = t as i64;
-                i.cmp(&ti)
-                    .then_with(|| 0.0_f64.partial_cmp(&(f - t)).unwrap_or(Ordering::Equal))
-            }
-        }
-        (N::Big(d), N::Float(f)) if f.abs() < TWO_63 => {
-            if d.starts_with('-') {
-                Ordering::Less
-            } else {
-                Ordering::Greater
-            }
-        }
-        (N::Big(d), N::Float(f)) => dec_cmp(d, &format!("{f:.0}")),
-        (N::Big(d), N::Int(i)) => dec_cmp(d, &i.to_string()),
-        (N::Big(x), N::Big(y)) => dec_cmp(x, y),
-        (x, y) => cmp(y, x).reverse(),
+    if let (N::Float(x), N::Float(y)) = (a, b) {
+        return x.partial_cmp(&y).unwrap_or(Ordering::Equal);
+    }
+    let split = |n: N<'_>| match n {
+        N::Int(i) => (i.to_string(), 0.0),
+        N::Big(d) => (d.to_string(), 0.0),
+        N::Float(f) if f.trunc() == 0.0 => ("0".to_string(), f),
+        N::Float(f) => (format!("{:.0}", f.trunc()), f - f.trunc()),
+    };
+    let ((ia, fa), (ib, fb)) = (split(a), split(b));
+    dec_cmp(&ia, &ib).then(fa.partial_cmp(&fb).unwrap_or(Ordering::Equal))
+}
+
+/// `n >= 0`.
+fn non_negative(n: N<'_>) -> bool {
+    cmp(n, N::Int(0)) != Ordering::Less
+}
+
+/// `digits * 10**exp` as the nearest float (halves to even), as Python's int to float and
+/// int / int; `OverflowError` with `message` past the largest float.
+fn decimal_float(digits: &str, exp: i32, message: &str) -> Result<f64, String> {
+    let f: f64 = format!("{digits}e{exp}")
+        .parse()
+        .map_err(|e| format!("ValueError: {e}"))?;
+    if f.is_finite() {
+        Ok(f)
+    } else {
+        Err(format!("OverflowError: {message}"))
     }
 }
 
 /// `float(n)`.
 fn to_float(n: N<'_>) -> Result<f64, String> {
     match n {
-        #[expect(
-            clippy::cast_precision_loss,
-            reason = "int to float rounds to nearest, as Python"
-        )]
-        N::Int(i) => Ok(i as f64),
+        N::Int(i) => decimal_float(&i.to_string(), 0, ""),
         N::Float(x) => Ok(x),
-        N::Big(d) => d
-            .parse::<f64>()
-            .ok()
-            .filter(|f| f.is_finite())
-            .ok_or_else(|| "OverflowError: int too large to convert to float".to_string()),
+        N::Big(d) => decimal_float(d, 0, "int too large to convert to float"),
     }
 }
 
@@ -496,26 +469,22 @@ fn round1(x: f64) -> f64 {
     format!("{x:.1}").parse().unwrap_or(x)
 }
 
-/// `min(values)`: the first value no later one is smaller than.
-fn min_of<'a>(values: &[N<'a>]) -> Option<N<'a>> {
-    let (&first, rest) = values.split_first()?;
-    Some(rest.iter().fold(
-        first,
-        |m, &x| if cmp(x, m) == Ordering::Less { x } else { m },
-    ))
+/// `_put(out, key, v)`: the number, when `v` is one.
+trait Put {
+    fn put(&mut self, key: &str, v: Option<&Value>);
 }
 
-fn put(out: &mut Map<String, Value>, key: &str, v: Option<&Value>) {
-    if let Some(n) = v.and_then(number) {
-        out.insert(key.into(), n_value(n));
+impl Put for Map<String, Value> {
+    fn put(&mut self, key: &str, v: Option<&Value>) {
+        if let Some(n) = v.and_then(number) {
+            self.insert(key.into(), n_value(n));
+        }
     }
 }
 
-fn get_attr_error(v: &Value, attr: &str) -> String {
-    format!(
-        "AttributeError: '{}' object has no attribute '{attr}'",
-        type_name(v)
-    )
+/// `a if isinstance(a, Mapping) else (b if isinstance(b, Mapping) else {})`.
+fn either<'a>(a: Option<Dict<'a>>, b: Option<Dict<'a>>) -> Dict<'a> {
+    a.or(b).unwrap_or_default()
 }
 
 // --------------------------------------------------------------------------------------- port
@@ -526,29 +495,24 @@ pub fn status_of(
 ) -> Result<String, String> {
     // getattr(job_status, "value", job_status): only an instance carries attributes.
     let v = match (marker(&job_status), &job_status) {
-        (Some(("$instance", Value::Object(m))), _) => Mapping::or_empty(m.get("attrs"))
-            .get("value")
-            .unwrap_or(&job_status),
-        _ => &job_status,
-    };
+        (Some(("$instance", Value::Object(m))), _) => Dict::or_empty(m.get("attrs")).get("value"),
+        _ => None,
+    }
+    .unwrap_or(&job_status);
     // Only a str (or a path, whose str is its text) can have the str of a status word.
     let s = match (marker(v), v) {
-        (Some(("$path", Value::String(p))), _) => p.as_str(),
-        (None, Value::String(s)) => s.as_str(),
+        (Some(("$path", Value::String(p))), _) | (None, Value::String(p)) => p.as_str(),
         _ => "",
     };
     Ok(match s {
         "succeeded" => {
-            let fr = Mapping::or_empty(final_result.as_ref());
-            let size = Mapping::or_empty(fr.get("mesh_size"));
-            let noted = [
-                fr.get("requirement_caveats"),
-                size.get("held"),
-                fr.get("lead"),
-            ]
-            .into_iter()
-            .any(|x| x.is_some_and(truthy));
-            if noted { "notes" } else { "passed" }
+            let fr = Dict::or_empty(final_result.as_ref());
+            let held = Dict::or_empty(fr.get("mesh_size")).truthy("held");
+            if fr.truthy("requirement_caveats") || held || fr.truthy("lead") {
+                "notes"
+            } else {
+                "passed"
+            }
         }
         "failed" => "not_delivered",
         "cancelled" => "stopped",
@@ -562,25 +526,32 @@ pub fn status_of(
 /// `own_id` defaults to `""` in the source.
 pub fn parent_job_of(
     payload: Option<serde_json::Value>,
-    own_id: String,
+    own_id: Option<serde_json::Value>,
 ) -> Result<Option<String>, String> {
-    let p = Mapping::or_empty(payload.as_ref());
+    // str(own_id), only compared: a lone surrogate equals no `of`, so it reads as "".
+    let own = || {
+        compared(
+            own_id
+                .as_ref()
+                .map_or(Ok(String::new()), |v| to_str(v, false)),
+        )
+    };
+    let p = Dict::or_empty(payload.as_ref());
     if let Some(d) = p.sub("user_dispute") {
         if d.get("mode").is_some_and(|m| m.as_str() != Some("rebuild")) {
             return Ok(None);
         }
         return match d.get("of_job_id") {
-            Some(Value::String(of)) if !of.is_empty() && *of != own_id => Ok(Some(of.clone())),
-            Some(of) if matches!(marker(of), Some(("$utf16" | "$codepoints", _))) => {
-                Err(LONE.into())
-            }
+            Some(Value::String(of)) if !of.is_empty() && *of != own()? => Ok(Some(of.clone())),
+            Some(of) if is_str(of) && !of.is_string() => Err(LONE.into()),
             _ => Ok(None),
         };
     }
     // change_request.changed_from(dict(p), str(own_id))
+    let own_id = own()?;
     let mut stamps = Vec::new();
     for n in iterate_or_empty(p.get("user_notes"))? {
-        if let Some(n) = Mapping::of(&n) {
+        if let Some(n) = Dict::of(&n) {
             stamps.push(str_or_empty(n.get("change_of"))?);
         }
     }
@@ -590,7 +561,7 @@ pub fn parent_job_of(
         .find(|s| !s.is_empty())
         .unwrap_or_default();
     let brief = str_or_empty(p.get("review_brief_txt"))?;
-    let re = HEAD_RE.as_ref().map_err(|e| e.to_string())?;
+    let re = HEAD_RE.as_ref().map_err(|e| format!("re.error: {e}"))?;
     let last = re.captures_iter(&brief).filter_map(|c| c.get(1)).last();
     Ok(match last {
         Some(h) if !of.is_empty() && of.starts_with(h.as_str()) && of != own_id => Some(of),
@@ -600,18 +571,15 @@ pub fn parent_job_of(
 
 /// Port of `study_of` (`src/meshpipeline/application/build_ledger_record.py:65`).
 pub fn study_of(payload: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
-    let p = Mapping::or_empty(payload.as_ref());
     let mut out = Map::new();
-    let Some(st) = p.sub("study") else {
-        return Ok(Value::Object(out));
-    };
+    let st = Dict::or_empty(payload.as_ref())
+        .sub("study")
+        .unwrap_or_default();
     let Some(id) = st.get("id").filter(|v| truthy(v)) else {
         return Ok(Value::Object(out));
     };
-    out.insert(
-        "id".into(),
-        Value::String(to_str(id)?.chars().take(64).collect()),
-    );
+    let id: String = to_str(id, false)?.chars().take(64).collect();
+    out.insert("id".into(), Value::String(id));
     for k in ["round", "build"] {
         if let Some(v) = st
             .get(k)
@@ -633,16 +601,17 @@ pub fn num(v: serde_json::Value) -> Result<serde_json::Value, String> {
     Ok(number(&v).map_or(Value::Null, n_value))
 }
 
+/// `_all_place(where)`.
 fn all_place(place: Option<&Value>) -> bool {
     let one = [place.cloned().unwrap_or(Value::Null)];
-    let places = match place {
-        Some(Value::Array(a)) => a.as_slice(),
-        _ => &one,
+    let places = if let Some(Value::Array(a)) = place {
+        a.as_slice()
+    } else {
+        &one
     };
-    let space = |c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c);
     places.iter().any(|w| {
         w.as_str()
-            .is_some_and(|s| s.trim_matches(space).to_lowercase() == "all")
+            .is_some_and(|s| s.trim_matches(is_space).to_lowercase() == "all")
     })
 }
 
@@ -650,27 +619,23 @@ fn settings(controls: Option<&Value>) -> Result<Map<String, Value>, String> {
     let mut out = Map::new();
     let mut local = 0_i64;
     for c in iterate_or_empty(controls)? {
-        let Some(c) = Mapping::of(&c) else { continue };
-        match str_or_empty(c.get("op"))?.as_str() {
-            "size" if all_place(c.get("where")) => put(&mut out, "base_size_mm", c.get("size_mm")),
+        let Some(c) = Dict::of(&c) else { continue };
+        match compared(str_or_empty(c.get("op")))?.as_str() {
+            "size" if all_place(c.get("where")) => out.put("base_size_mm", c.get("size_mm")),
             "size" | "graded_size" | "expression_size" => local += 1,
-            "growth" => put(&mut out, "growth", c.get("rate")),
+            "growth" => out.put("growth", c.get("rate")),
             "layers" => {
-                put(&mut out, "layers", c.get("count"));
-                put(&mut out, "first_layer_mm", c.get("first_mm"));
-                put(&mut out, "layer_growth", c.get("growth"));
-                put(&mut out, "layer_total_mm", c.get("total_mm"));
+                out.put("layers", c.get("count"));
+                out.put("first_layer_mm", c.get("first_mm"));
+                out.put("layer_growth", c.get("growth"));
+                out.put("layer_total_mm", c.get("total_mm"));
             }
-            "count_target" => put(
-                &mut out,
-                "count_target",
-                c.some("count").or(c.get("elements")),
-            ),
+            "count_target" => out.put("count_target", c.some("count").or(c.get("elements"))),
             "elements" => {
                 if let Some(kind) = c.get("kind").filter(|k| is_str(k) && truthy(k)) {
                     out.insert("element_kind".into(), kind.clone());
                 }
-                put(&mut out, "element_order", c.get("order"));
+                out.put("element_order", c.get("order"));
             }
             "volume_mesher" => {
                 if let Some(a) = c.get("algorithm").filter(|a| is_str(a)) {
@@ -686,10 +651,11 @@ fn settings(controls: Option<&Value>) -> Result<Map<String, Value>, String> {
     Ok(out)
 }
 
-/// `isinstance(v, str)`.
-fn is_str(v: &Value) -> bool {
-    v.is_string() || matches!(marker(v), Some(("$utf16" | "$codepoints", _)))
-}
+#[rustfmt::skip]
+const CFD: [(&str, &str); 5] = [
+    ("coverage_pct", "layer_cover_pct"), ("layer_cover_pct", "layer_cover_pct"), ("y_plus_max", "y_plus_est_max"),
+    ("y_plus_min", "y_plus_est_min"), ("first_layer_mm", "first_layer_built_mm"),
+];
 
 /// Port of `settings_of` (`src/meshpipeline/application/build_ledger_record.py:108`).
 pub fn settings_of(controls: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
@@ -697,72 +663,47 @@ pub fn settings_of(controls: Option<serde_json::Value>) -> Result<serde_json::Va
 }
 
 fn measured(numbers: Option<&Value>, summary: Option<&Value>) -> Map<String, Value> {
-    let n = Mapping::or_empty(numbers);
-    let s = Mapping::or_empty(summary);
+    let (n, s) = (Dict::or_empty(numbers), Dict::or_empty(summary));
     let mut out = Map::new();
-    put(&mut out, "cells", n.some("elements").or(s.get("elements")));
-    put(&mut out, "nodes", n.some("nodes").or(s.get("nodes")));
-    let q = n
-        .sub("quality")
-        .or(s.sub("quality"))
-        .unwrap_or(Mapping::Str(&EMPTY));
-    put(&mut out, "worst_shape", q.get("min"));
-    put(&mut out, "inverted", q.get("inverted"));
-    put(
-        &mut out,
+    out.put("cells", n.some("elements").or(s.get("elements")));
+    out.put("nodes", n.some("nodes").or(s.get("nodes")));
+    let q = either(n.sub("quality"), s.sub("quality"));
+    out.put("worst_shape", q.get("min"));
+    out.put("inverted", q.get("inverted"));
+    out.put(
         "under_floor",
         n.some("under_floor").or(q.get("under_limit")),
     );
-    let size = n
-        .sub("size_mm")
-        .or(s.sub("size_everywhere_mm"))
-        .unwrap_or(Mapping::Str(&EMPTY));
-    put(&mut out, "size_min_mm", size.get("min"));
-    put(&mut out, "size_median_mm", size.get("median"));
-    put(&mut out, "size_max_mm", size.get("max"));
-    put(
-        &mut out,
-        "growth_max",
-        Mapping::or_empty(n.get("growth")).get("max"),
-    );
-    put(
-        &mut out,
-        "layers_built",
-        Mapping::or_empty(s.get("layers")).get("all"),
-    );
-    let cfd = Mapping::or_empty(s.get("cfd"));
-    for (src, key) in [
-        ("coverage_pct", "layer_cover_pct"),
-        ("layer_cover_pct", "layer_cover_pct"),
-        ("y_plus_max", "y_plus_est_max"),
-        ("y_plus_min", "y_plus_est_min"),
-        ("first_layer_mm", "first_layer_built_mm"),
-    ] {
+    let size = either(n.sub("size_mm"), s.sub("size_everywhere_mm"));
+    out.put("size_min_mm", size.get("min"));
+    out.put("size_median_mm", size.get("median"));
+    out.put("size_max_mm", size.get("max"));
+    out.put("growth_max", Dict::or_empty(n.get("growth")).get("max"));
+    out.put("layers_built", Dict::or_empty(s.get("layers")).get("all"));
+    let cfd = Dict::or_empty(s.get("cfd"));
+    for (src, key) in CFD {
         if !out.contains_key(key) {
-            put(&mut out, key, cfd.get(src));
+            out.put(key, cfd.get(src));
         }
     }
-    let across: Vec<N<'_>> = match s.get("through_wall") {
-        Some(Value::Array(walls)) => walls
-            .iter()
-            .filter_map(Mapping::of)
-            .filter_map(|w| w.some("min").or(w.get("cells")).and_then(number))
-            .collect(),
-        Some(w) => match Mapping::of(w) {
-            Some(m) if m.get("min").is_some() => {
-                m.get("min").and_then(number).into_iter().collect()
-            }
-            Some(Mapping::Str(m)) => m.values().filter_map(number).collect(),
-            Some(m) => m
-                .items()
-                .into_iter()
-                .filter_map(|(_, v)| number(v))
-                .collect(),
-            None => Vec::new(),
-        },
-        None => Vec::new(),
+    let across: Vec<N<'_>> = match (s.get("through_wall"), s.sub("through_wall")) {
+        (Some(Value::Array(walls)), _) => {
+            let walls = walls.iter().filter_map(Dict::of);
+            walls
+                .filter_map(|w| w.some("min").or(w.get("cells")).and_then(number))
+                .collect()
+        }
+        (_, Some(d)) if d.get("min").is_some() => {
+            d.get("min").and_then(number).into_iter().collect()
+        }
+        (_, Some(d)) => d.0.into_iter().filter_map(|(_, v)| number(v)).collect(),
+        _ => Vec::new(),
     };
-    if let Some(m) = min_of(&across) {
+    // min(across): the first value no later one is smaller than.
+    let least = across
+        .into_iter()
+        .reduce(|m, x| if cmp(x, m) == Ordering::Less { x } else { m });
+    if let Some(m) = least {
         out.insert("cells_across_min".into(), n_value(m));
     }
     out
@@ -793,34 +734,28 @@ pub fn facts_of(
     quality: Option<serde_json::Value>,
     seconds: Option<serde_json::Value>,
 ) -> Result<serde_json::Value, String> {
-    let e = Mapping::or_empty(engineer.as_ref());
-    let fr = Mapping::or_empty(final_result.as_ref());
-    let q = Mapping::or_empty(quality.as_ref());
+    let e = Dict::or_empty(engineer.as_ref());
+    let fr = Dict::or_empty(final_result.as_ref());
+    let q = Dict::or_empty(quality.as_ref());
     let mut out = settings(e.get("controls"))?;
     out.extend(measured(e.get("numbers"), e.get("summary")));
     if !out.contains_key("cells") {
-        put(
-            &mut out,
-            "cells",
-            Mapping::or_empty(fr.get("mesh_size")).get("cells"),
-        );
+        out.put("cells", Dict::or_empty(fr.get("mesh_size")).get("cells"));
     }
-    for src in ["max_non_ortho", "max_skewness"] {
-        put(&mut out, src, q.get(src));
-    }
+    out.put("max_non_ortho", q.get("max_non_ortho"));
+    out.put("max_skewness", q.get("max_skewness"));
     if !out.contains_key("cells") {
-        put(&mut out, "cells", q.get("cells"));
+        out.put("cells", q.get("cells"));
     }
-    let cf = Mapping::or_empty(fr.get("cad_fidelity"));
+    let cf = Dict::or_empty(fr.get("cad_fidelity"));
     for src in ["mesh_to_cad_max_mm", "max_mm", "distance_max_mm"] {
         if !out.contains_key("cad_gap_max_mm") {
-            put(&mut out, "cad_gap_max_mm", cf.get(src));
+            out.put("cad_gap_max_mm", cf.get(src));
         }
     }
-    if let Some(sec) = seconds.as_ref().and_then(number) {
-        if cmp(sec, N::Int(0)) != Ordering::Less {
-            out.insert("seconds".into(), float_value(round1(to_float(sec)?)));
-        }
+    let sec = seconds.as_ref().and_then(number);
+    if let Some(sec) = sec.filter(|n| non_negative(*n)) {
+        out.insert("seconds".into(), float_value(round1(to_float(sec)?)));
     }
     Ok(Value::Object(out))
 }
@@ -828,37 +763,27 @@ pub fn facts_of(
 /// Port of `clean_facts` (`src/meshpipeline/application/build_ledger_record.py:217`).
 pub fn clean_facts(facts: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
     let mut out = Map::new();
-    let Some(f) = facts.as_ref().filter(|f| truthy(f)) else {
-        return Ok(Value::Object(out));
-    };
-    let items: Vec<(String, &Value)> = match Mapping::of(f) {
-        Some(Mapping::Str(m)) => m.iter().map(|(k, v)| (k.clone(), v)).collect(),
-        Some(m) => m
-            .items()
-            .into_iter()
-            .map(|(k, v)| Ok((if is_str(k) { to_str(k)? } else { repr_key(k)? }, v)))
-            .collect::<Result<_, String>>()?,
-        None => return Err(get_attr_error(f, "items")),
-    };
-    for (k, v) in items {
-        if (is_str(v) && truthy(v)) || number(v).is_some() {
-            out.insert(k, v.clone());
+    if let Some(f) = facts.as_ref().filter(|f| truthy(f)) {
+        for (k, v) in Dict::of(f).ok_or_else(|| attr_error(f, "items"))?.0 {
+            if (is_str(v) && truthy(v)) || number(v).is_some() {
+                out.insert(to_str(&k, true)?, v.clone());
+            }
         }
     }
-    Ok(Value::Object(out))
+    // A result that reads like a marker crosses as a dict under `$object`, as the bridge expects.
+    let out = Value::Object(out);
+    Ok(if marker(&out).is_some() {
+        json!({"$object": out})
+    } else {
+        out
+    })
 }
 
-/// `str(k)` for a dict key: a set there is a `frozenset`.
-fn repr_key(k: &Value) -> Result<String, String> {
-    match (marker(k), k) {
-        (Some(("$path", Value::String(p))), _) => Ok(p.clone()),
-        _ => repr(k, true),
-    }
-}
-
+/// `_step_of(key)`.
 fn step_of(key: &str) -> &'static str {
+    let kind = lookup(STAGE_KINDS, key).unwrap_or("");
     lookup(&FEA_STEP, key)
-        .or_else(|| lookup(&KIND_STEP, lookup(STAGE_KINDS, key).unwrap_or("")))
+        .or_else(|| lookup(&KIND_STEP, kind))
         .unwrap_or("")
 }
 
@@ -869,17 +794,15 @@ fn step_of(key: &str) -> &'static str {
 /// `reused` defaults to `()` in the source.
 pub fn steps_of(
     stages: Option<serde_json::Value>,
-    flow: bool,
+    flow: Option<serde_json::Value>,
     reused: Option<serde_json::Value>,
 ) -> Result<Vec<serde_json::Value>, String> {
     let mut total: Vec<(&str, f64)> = Vec::new();
     for st in iterate_or_empty(stages.as_ref())? {
-        let Some(st) = Mapping::of(&st) else { continue };
-        let step = step_of(&str_or_empty(st.get("key"))?);
-        let Some(sec) = st.get("seconds").and_then(number) else {
-            continue;
-        };
-        if !step.is_empty() && cmp(sec, N::Int(0)) != Ordering::Less {
+        let Some(st) = Dict::of(&st) else { continue };
+        let step = step_of(&compared(str_or_empty(st.get("key")))?);
+        let sec = st.get("seconds").and_then(number);
+        if let Some(sec) = sec.filter(|n| !step.is_empty() && non_negative(*n)) {
             let sec = to_float(sec)?;
             match total.iter_mut().find(|(k, _)| *k == step) {
                 Some((_, t)) => *t += sec,
@@ -887,20 +810,16 @@ pub fn steps_of(
             }
         }
     }
-    let again = match &reused {
-        None => Vec::new(),
-        Some(r) => iterate(r)?,
-    };
+    let again = reused.as_ref().map_or_else(|| Ok(Vec::new()), iterate)?;
+    let flow = flow.as_ref().is_some_and(truthy);
     again.iter().try_for_each(hashable)?;
     let mut out = Vec::new();
-    for (key, name) in STEP_NAMES {
-        if key == "layers" && !flow {
-            continue;
-        }
-        let seconds = total
-            .iter()
-            .find(|(k, _)| *k == key)
-            .map_or(Value::Null, |(_, t)| float_value(round1(*t)));
+    for (key, name) in STEP_NAMES
+        .into_iter()
+        .filter(|(k, _)| flow || *k != "layers")
+    {
+        let t = total.iter().find(|(k, _)| *k == key);
+        let seconds = t.map_or(Value::Null, |(_, t)| float_value(round1(*t)));
         let reused = again.iter().any(|a| a.as_str() == Some(key));
         out.push(json!({"name": name, "seconds": seconds, "reused": reused}));
     }
@@ -909,53 +828,35 @@ pub fn steps_of(
 
 /// Port of `tries_of` (`src/meshpipeline/application/build_ledger_record.py:259`).
 pub fn tries_of(engineer: Option<serde_json::Value>) -> Result<Vec<serde_json::Value>, String> {
-    let e = Mapping::or_empty(engineer.as_ref());
-    let kept = str_or_empty(e.get("delivered"))?;
+    let e = Dict::or_empty(engineer.as_ref());
+    let kept = compared(str_or_empty(e.get("delivered")))?;
     let mut out = Vec::new();
     for t in iterate_or_empty(e.get("tries"))? {
-        let Some(t) = Mapping::of(&t) else { continue };
+        let Some(t) = Dict::of(&t) else { continue };
         let Some(id) = t.get("id").filter(|v| truthy(v)) else {
             continue;
         };
-        let tid = to_str(id)?;
-        let mut why = str_or_empty(t.get("why"))?;
-        if why.is_empty() && tid == kept {
-            why = "kept".into();
-        }
+        let tid = to_str(id, false)?;
+        let why = str_or_empty(t.get("why"))?;
+        let why = if why.is_empty() && tid == kept {
+            "kept".into()
+        } else {
+            why
+        };
         let why: String = why.chars().take(200).collect();
         out.push(json!({"id": tid, "kept": tid == kept, "why": why}));
     }
     Ok(out)
 }
 
-/// `v / 10**k` for a number: correctly rounded, as Python's int / int and float / int.
+/// `v / 10**k`, correctly rounded as Python's float / int and int / int.
 fn div_pow10(v: N<'_>, k: i32) -> Result<f64, String> {
+    const TOO_LARGE: &str = "integer division result too large for a float";
     match v {
         N::Float(x) => Ok(x / 10f64.powi(k)),
-        N::Int(i) => format!("{i}e-{k}")
-            .parse::<f64>()
-            .map_err(|e| e.to_string()),
-        N::Big(d) => format!("{d}e-{k}")
-            .parse::<f64>()
-            .ok()
-            .filter(|f| f.is_finite())
-            .ok_or_else(|| {
-                "OverflowError: integer division result too large for a float".to_string()
-            }),
+        N::Int(i) => decimal_float(&i.to_string(), -k, TOO_LARGE),
+        N::Big(d) => decimal_float(d, -k, TOO_LARGE),
     }
-}
-
-/// An integer's decimal digits with `,` between thousands (`format(n, ",")`).
-fn grouped(digits: &str) -> String {
-    let (sign, d) = digits.strip_prefix('-').map_or(("", digits), |d| ("-", d));
-    let mut out = String::new();
-    for (i, c) in d.chars().enumerate() {
-        if i > 0 && (d.len() - i) % 3 == 0 {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    format!("{sign}{out}")
 }
 
 /// Port of `count_words` (`src/meshpipeline/application/build_ledger_record.py:277`).
@@ -969,18 +870,16 @@ pub fn count_words(n: serde_json::Value) -> Result<String, String> {
     if cmp(v, N::Int(10_000)) != Ordering::Less {
         return Ok(format!("{:.0} k", div_pow10(v, 3)?));
     }
-    Ok(grouped(&match v {
+    // f"{int(round(v)):,}"
+    let digits = match v {
         N::Int(i) => i.to_string(),
         N::Big(d) => d.to_string(),
-        N::Float(x) => {
-            let r = x.round_ties_even();
-            if r == 0.0 {
-                "0".to_string()
-            } else {
-                format!("{r:.0}")
-            }
-        }
-    }))
+        N::Float(x) if x.round_ties_even() == 0.0 => "0".into(),
+        N::Float(x) => format!("{:.0}", x.round_ties_even()),
+    };
+    let (sign, d) = digits.split_at(usize::from(digits.starts_with('-')));
+    let groups = d.as_bytes().rchunks(3).rev().map(String::from_utf8_lossy);
+    Ok(format!("{sign}{}", groups.collect::<Vec<_>>().join(",")))
 }
 
 /// Port of `summary_of` (`src/meshpipeline/application/build_ledger_record.py:289`).
@@ -991,22 +890,20 @@ pub fn summary_of(
     facts: serde_json::Value,
     final_result: Option<serde_json::Value>,
 ) -> Result<String, String> {
-    let fr = Mapping::or_empty(final_result.as_ref());
+    let fr = Dict::or_empty(final_result.as_ref());
     match status.as_str() {
         "not_delivered" => {
             let detail = str_or_empty(fr.get("failure_detail"))?;
             let why = detail
-                .split(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
+                .split(is_space)
                 .filter(|w| !w.is_empty())
                 .collect::<Vec<_>>()
                 .join(" ");
+            let why: String = why.chars().take(240).collect();
             return Ok(if why.is_empty() {
                 "Not delivered.".into()
             } else {
-                format!(
-                    "Not delivered: {}",
-                    why.chars().take(240).collect::<String>()
-                )
+                format!("Not delivered: {why}")
             });
         }
         "stopped" => return Ok("Stopped before it finished.".into()),
@@ -1016,7 +913,7 @@ pub fn summary_of(
     let mut line = lookup(&STATUS_WORDS, &status)
         .unwrap_or(&status)
         .to_string();
-    let f = Mapping::of(&facts).ok_or_else(|| get_attr_error(&facts, "get"))?;
+    let f = Dict::of(&facts).ok_or_else(|| attr_error(&facts, "get"))?;
     let cells = count_words(f.get("cells").cloned().unwrap_or(Value::Null))?;
     if !cells.is_empty() {
         line += &format!(" at {cells} cells");
@@ -1052,7 +949,8 @@ mod tests {
     #[test]
     fn ints_and_floats_compare_exactly() {
         assert_eq!(cmp(N::Int(2), N::Float(2.0)), Ordering::Equal);
-        assert_eq!(cmp(N::Int(i64::MAX), N::Float(TWO_63)), Ordering::Less);
+        assert_eq!(cmp(N::Int(i64::MAX), N::Float(9.3e18)), Ordering::Less);
+        assert_eq!(cmp(N::Float(-0.5), N::Int(0)), Ordering::Less);
         assert_eq!(
             cmp(N::Big("-18446744073709551616"), N::Float(-1e300)),
             Ordering::Greater

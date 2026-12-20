@@ -469,10 +469,6 @@ mod py_str {
         })
     }
 
-    pub fn one_own_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "own_id")
-    }
-
     pub fn one_status(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "status")
     }
@@ -503,9 +499,13 @@ fn status_of_py(
 
 fn parent_job_of_inner(
     payload: Option<Bound<'_, PyAny>>,
-    own_id: String,
+    own_id: Option<Bound<'_, PyAny>>,
 ) -> Result<Option<String>, String> {
     let payload: Option<serde_json::Value> = match &payload {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let own_id: Option<serde_json::Value> = match &own_id {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
@@ -515,10 +515,10 @@ fn parent_job_of_inner(
 
 /// `parent_job_of`.
 #[pyfunction]
-#[pyo3(name = "parent_job_of", signature = (payload, own_id=String::from("")))]
+#[pyo3(name = "parent_job_of", signature = (payload, own_id=None))]
 fn parent_job_of_py(
     payload: Option<Bound<'_, PyAny>>,
-    #[pyo3(from_py_with = crate::py_str::one_own_id)] own_id: String,
+    #[pyo3(from_py_with = crate::pyconv::given)] own_id: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Option<String>> {
     parent_job_of_inner(payload, own_id).map_err(crate::error)
 }
@@ -664,10 +664,14 @@ fn clean_facts_py(py: Python<'_>, facts: Option<Bound<'_, PyAny>>) -> PyResult<P
 
 fn steps_of_inner(
     stages: Option<Bound<'_, PyAny>>,
-    flow: bool,
+    flow: Option<Bound<'_, PyAny>>,
     reused: Option<Bound<'_, PyAny>>,
 ) -> Result<Vec<serde_json::Value>, String> {
     let stages: Option<serde_json::Value> = match &stages {
+        None => None,
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
+    };
+    let flow: Option<serde_json::Value> = match &flow {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
@@ -681,11 +685,11 @@ fn steps_of_inner(
 
 /// `steps_of`.
 #[pyfunction]
-#[pyo3(name = "steps_of", signature = (stages, *, flow=false, reused=None))]
+#[pyo3(name = "steps_of", signature = (stages, *, flow=None, reused=None))]
 fn steps_of_py(
     py: Python<'_>,
     stages: Option<Bound<'_, PyAny>>,
-    flow: bool,
+    #[pyo3(from_py_with = crate::pyconv::given)] flow: Option<Bound<'_, PyAny>>,
     #[pyo3(from_py_with = crate::pyconv::given)] reused: Option<Bound<'_, PyAny>>,
 ) -> PyResult<Py<PyAny>> {
     steps_of_inner(stages, flow, reused)

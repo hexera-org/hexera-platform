@@ -33,6 +33,7 @@ dependencies = [
  "fancy-regex",
  "mimalloc",
  "py-compat",
+ "py-re",
  "pyo3",
  "serde",
  "serde_json",
@@ -162,6 +163,10 @@ version = "0.1.0"
 dependencies = [
  "serde_json",
 ]
+
+[[package]]
+name = "py-re"
+version = "0.1.0"
 
 [[package]]
 name = "pyo3"

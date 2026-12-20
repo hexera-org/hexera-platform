@@ -362,3 +362,59 @@
 {"fn": "summary_of", "args": ["notes", {"$tuple": [1]}, null]}
 {"fn": "summary_of", "args": ["passed", {"$dict": [[1, 2], ["cells", 12000]]}, null]}
 {"fn": "summary_of", "args": ["passed", {"cells": -50.5, "worst_shape": "0.2"}, null]}
+{"fn": "clean_facts", "args": [{"$object": {"$int": "5"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$int": "abc"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$num": "x"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$path": "/a"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$tuple": "x"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$bytes": "x"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$object": "x", "attrs": 1}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$repr": "r", "text": "t"}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$set": 7}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$int": "5", "b": 1}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$int": null}}]}
+{"fn": "clean_facts", "args": [{"$object": {"$dict": "x", "$set": "y"}}]}
+{"fn": "clean_facts", "args": [{"$dict": [[{"$tuple": [{"$utf16": [55296]}]}, 1], [{"$tuple": [{"$codepoints": [55296, 56320]}]}, 2]]}]}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": null}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": 1}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": 0}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": "yes"}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": ""}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": []}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": [0]}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": 2.5}}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 2}, {"key": "cells", "seconds": 1}]], "kwargs": {"flow": {"$num": "NaN"}}}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, null]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, null]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, null]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, 5]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, 5]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, 5]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, 0]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, 0]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, 0]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, true]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, true]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, true]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, 1.5]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, 1.5]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, 1.5]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, ["a"]]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, ["a"]]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, ["a"]]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, {"k": "v"}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"k": "v"}]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, {"k": "v"}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "5"}}, {"$utf16": [55296]}]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "None"}}, {"$utf16": [55296]}]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, {"$utf16": [55296]}]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab12"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "ab12"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "x"}}, "x"]}
+{"fn": "settings_of", "args": [[{"op": {"$utf16": [55296]}}, {"op": [{"$utf16": [55296]}], "rate": 2}, {"op": "growth", "rate": 1.1}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$utf16": [55296]}, "size_mm": 1}, {"op": "size", "where": [{"$utf16": [56448]}, "all"], "size_mm": 2}]]}
+{"fn": "steps_of", "args": [[{"key": {"$utf16": [56575]}, "seconds": 1}, {"key": "cells", "seconds": 2}, {"key": [{"$utf16": [56575]}], "seconds": 3}]]}
+{"fn": "tries_of", "args": [{"delivered": {"$utf16": [56448]}, "tries": [{"id": "a"}, {"id": ["x"]}]}]}
+{"fn": "tries_of", "args": [{"delivered": "a", "tries": [{"id": [{"$utf16": [55296]}], "why": {"w": {"$utf16": [56320, 65]}}}, {"id": "a"}]}]}
+{"fn": "study_of", "args": [{"study": {"id": [{"$utf16": [56448, 120]}], "round": 1}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$tuple": [{"$codepoints": [55296, 56320]}, "it's"]}}}]}
+{"fn": "summary_of", "args": ["passed", {"cells": 5, "$int": "x"}, null]}

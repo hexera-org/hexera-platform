@@ -3,7 +3,8 @@
 #![forbid(unsafe_code)]
 
 use fancy_regex::Regex;
-use py_compat::{Mapping, collapse_ws, head, iterate, re_pattern, to_str, truthy, type_name};
+use py_compat::{Mapping, collapse_ws, head, iterate, to_str, truthy, type_name};
+use py_re::re_pattern;
 use serde_json::{Map, Value};
 use std::sync::OnceLock;
 
