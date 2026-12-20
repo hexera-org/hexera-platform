@@ -328,7 +328,7 @@ BEGIN;
 INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
 ('0aa00000-0000-4000-8000-000000000001', '0a10b000-0000-4000-8000-000000000001', 'mesh', 'mesh', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/mesh.msh', 2048, NULL, '2026-11-02 10:00:00+00', '2026-11-02 10:00:00+00'),
 ('0aa00000-0000-4000-8000-000000000002', '0a10b000-0000-4000-8000-000000000001', 'mesh_bundle', 'bundle', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/Bracket mesh (FEA) "v2".zip', 900000000, NULL, '2026-11-02 10:00:01+00', '2026-11-02 10:00:01+00'),
-('0aa00000-0000-4000-8000-000000000003', '0a10b000-0000-4000-8000-000000000001', 'viewer_data', 'viewer', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/viewer.json', 512, NULL, '2026-11-02 10:00:02+00', '2026-11-02 10:00:02+00'),
+('0aa00000-0000-4000-8000-000000000003', '0a10b000-0000-4000-8000-000000000001', 'viewer_data', 'viewer_data', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/viewer.json', 512, NULL, '2026-11-02 10:00:02+00', '2026-11-02 10:00:02+00'),
 ('0aa00000-0000-4000-8000-000000000004', '0a10b000-0000-4000-8000-000000000001', 'repair_report', 'repair', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/repair_report-ab12.json', 4096, NULL, '2026-11-02 10:00:03+00', '2026-11-02 10:00:03+00');
 COMMIT;
 
@@ -503,4 +503,15 @@ INSERT INTO simulation_jobs (id, owner_id, organization_id, status, created_at, 
  '0a90e000-0000-4000-8000-000000000001', '{"purpose": "structural"}', NULL, 'celery', NULL, 'wrong file');
 INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
 ('0aa00000-0000-4000-8000-000000000111', '0a10b000-0000-4000-8000-000000000011', 'mesh', 'mesh', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000011/mesh.msh', 64, NULL, '2026-03-10 09:04:00+00', '2026-03-10 09:04:00+00');
+COMMIT;
+
+-- stored payload reads (rust port recordings): repair views for j2 (valid), j3 (not JSON), j6 (not a dict); j6's record
+-- carries a repair that ran
+BEGIN;
+INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
+('0aa00000-0000-4000-8000-000000000022', '0a10b000-0000-4000-8000-000000000002', 'repair_viewer', 'repair_viewer', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000002/repair_viewer.json', 100, NULL, '2026-03-05 11:42:00+00', '2026-03-05 11:42:00+00'),
+('0aa00000-0000-4000-8000-000000000032', '0a10b000-0000-4000-8000-000000000003', 'repair_viewer', 'repair_viewer', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000003/repair_viewer.json', 9, NULL, '2026-03-06 09:32:00+00', '2026-03-06 09:32:00+00'),
+('0aa00000-0000-4000-8000-000000000062', '0a10b000-0000-4000-8000-000000000006', 'repair_viewer', 'repair_viewer', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000006/repair_viewer.json', 6, NULL, '2026-03-08 10:26:00+00', '2026-03-08 10:26:00+00');
+UPDATE simulation_jobs SET final_result = final_result || '{"repair": {"choice": "meshing", "ran": true, "outcome": "repaired", "max_change_mm": 0.05, "problems": []}}'
+ WHERE id = '0a10b000-0000-4000-8000-000000000006';
 COMMIT;

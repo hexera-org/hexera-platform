@@ -27,6 +27,9 @@ ROUTES = [
     (f"/api/v1/simulation/{J1}", USER), ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000002", USER),
     ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000008", USER),
     ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000011", USER),
+    (f"/api/v1/simulation/{J1}/surface", USER),
+    ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000002/repair/surfaces", USER),
+    ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000006/repair/report.json", USER),
 ]
 MINTED = re.compile(r'"(generated_at|download_url|url|ticket|expires_at)":"[^"]*"')
 # a signed link's own text: its date and signature are minted per request

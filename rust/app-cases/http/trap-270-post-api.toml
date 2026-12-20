@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/simulation/00000000-0000-4000-8000-000000000001/review/decision"
-body = '{"action": "accept"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/simulation/not-an-id/dispute"
+body = "{}"
 
 [request.headers]
 Content-Type = "application/json"

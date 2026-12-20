@@ -1,10 +1,8 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/upload/direct/not-an-id/finalize"
-body = '{"filename": "x"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/simulation/not-an-id/review/run"
 
 [request.headers]
-Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]

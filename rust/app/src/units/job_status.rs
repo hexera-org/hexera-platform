@@ -491,3 +491,230 @@ fn changed_from(
     let p = raw.filter(|v| matches!(v, Value::Object(_)));
     Ok(change_request_rs::port::changed_from(p, own)?.map_or(Value::Null, Value::String))
 }
+
+/// What a stored-payload route refuses with, word for word (`_viewer_data`, `_repair_viewer`).
+pub struct Refusals {
+    pub logical_key: &'static str,
+    pub cancelled: &'static str,
+    pub missing: &'static str,
+    pub unavailable: &'static str,
+    pub corrupt: &'static str,
+    /// `_repair_viewer` also refuses a payload that is not a dict
+    pub dict_only: bool,
+}
+
+pub const VIEWER: Refusals = Refusals {
+    logical_key: "viewer_data",
+    cancelled: "This run was cancelled; it has no delivered mesh",
+    missing: "Viewer data not available for this job",
+    unavailable: "Viewer data is temporarily unavailable",
+    corrupt: "Viewer data is corrupt",
+    dict_only: false,
+};
+
+pub const REPAIR_VIEWER: Refusals = Refusals {
+    logical_key: "repair_viewer",
+    cancelled: "This run was cancelled; it has no repair to show",
+    missing: "No repair view was stored for this job",
+    unavailable: "The repair view is temporarily unavailable",
+    corrupt: "The repair view is corrupt",
+    dict_only: true,
+};
+
+/// An answer the route gives as an HTTP refusal: status and detail.
+pub type Refused = (u16, String);
+
+/// The caller's job (status and dispatch payload), or `None` when it is not theirs.
+async fn own_job(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Option<(String, Option<Value>, Option<Value>)>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = super::scope("simulation_jobs", p);
+    let row = sqlx::query(&format!(
+        "SELECT simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload, simulation_jobs.final_result \
+         FROM simulation_jobs WHERE simulation_jobs.id = $2::uuid AND {where_}"
+    ))
+    .bind(arg)
+    .bind(job)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    row.map(|r| {
+        Ok((
+            r.try_get("status").map_err(col)?,
+            r.try_get("dispatch_payload").map_err(col)?,
+            r.try_get("final_result").map_err(col)?,
+        ))
+    })
+    .transpose()
+}
+
+/// A stored payload of the caller's job, read as `_viewer_data` / `_repair_viewer` read it.
+pub async fn stored_payload(
+    p: &Principal,
+    job: uuid::Uuid,
+    r: &Refusals,
+) -> Result<Result<Value, Refused>, String> {
+    let Some((status, _, _)) = own_job(p, job).await? else {
+        return Ok(Err((404, "Job not found".into())));
+    };
+    if status == "cancelled" {
+        return Ok(Err((404, r.cancelled.into())));
+    }
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query("SELECT artifacts.storage_key FROM artifacts WHERE artifacts.job_id = $1 AND artifacts.logical_key = $2")
+        .bind(job)
+        .bind(r.logical_key)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    if rows.len() > 1 {
+        return Err(
+            "MultipleResultsFound: Multiple rows were found when one or none was required".into(),
+        );
+    }
+    let Some(row) = rows.first() else {
+        return Ok(Err((404, r.missing.into())));
+    };
+    let key: String = row.try_get("storage_key").map_err(|e| e.to_string())?;
+    let Ok(raw) = crate::storage::read_object(&key).await else {
+        return Ok(Err((503, r.unavailable.into())));
+    };
+    match serde_json::from_slice::<Value>(&raw) {
+        Ok(v) if !r.dict_only || matches!(v, Value::Object(_)) => Ok(Ok(v)),
+        _ => Ok(Err((500, r.corrupt.into()))),
+    }
+}
+
+/// `stored_up_axis`: what the user confirmed on the geometry check, else what it proposed.
+async fn stored_up_axis(session_id: &str) -> Option<String> {
+    const UP_AXES: [&str; 6] = ["+z", "-z", "+y", "-y", "+x", "-x"];
+    for name in ["confirmed.json", "scout.json"] {
+        let raw = match crate::storage::read_object(&format!(
+            "sessions/{session_id}/geometry_check/{name}"
+        ))
+        .await
+        {
+            Ok(raw) => raw,
+            Err(crate::storage::ReadError::NotFound) => continue,
+            // any other failure: the view opens z-up (`_up_axis_of` never breaks the read)
+            Err(crate::storage::ReadError::Storage) => return None,
+        };
+        let Ok(stored) = serde_json::from_slice::<Value>(&raw) else {
+            return None;
+        };
+        let Value::Object(stored) = stored else {
+            continue;
+        };
+        let axis = if name == "confirmed.json" {
+            stored.get("up_axis").cloned()
+        } else {
+            match stored.get("proposal").filter(|p| py_compat::truthy(p)) {
+                None => None,
+                Some(Value::Object(prop)) => prop.get("up_axis").cloned(),
+                // `.get` on anything else raises, and the read says nothing about up
+                Some(_) => return None,
+            }
+        };
+        if let Some(Value::String(a)) = axis
+            && UP_AXES.contains(&a.as_str())
+        {
+            return Some(a);
+        }
+    }
+    None
+}
+
+/// `GET /{job_id}/surface`: the delivered surface for the viewer, and which way is up.
+pub async fn surface(p: &Principal, job: uuid::Uuid) -> Result<Result<Value, Refused>, String> {
+    let data = match stored_payload(p, job, &VIEWER).await? {
+        Ok(d) => d,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let data = data
+        .as_object()
+        .ok_or("AttributeError: the viewer payload is not a dict")?;
+    let surface = match data.get("surface").filter(|s| py_compat::truthy(s)) {
+        None => {
+            return Ok(Err((
+                404,
+                "No renderable surface was delivered for this job".into(),
+            )));
+        }
+        Some(Value::Object(s)) => s,
+        Some(_) => return Err("AttributeError: the surface is not a dict".into()),
+    };
+    let mut out = Map::new();
+    out.insert("job_id".into(), json!(job.hyphenated().to_string()));
+    for (k, v) in surface {
+        if k != "place_index" {
+            out.insert(k.clone(), v.clone());
+        }
+    }
+    let session = own_job(p, job)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|(_, payload, _)| {
+            object(payload.as_ref())
+                .and_then(|m| m.get("session_id"))
+                .filter(|s| py_compat::truthy(s))
+                .map(py_compat::to_str)
+        });
+    if let Some(sid) = session
+        && let Some(up) = stored_up_axis(&sid).await
+    {
+        out.insert("up_axis".into(), json!(up));
+    }
+    Ok(Ok(Value::Object(out)))
+}
+
+/// `GET /{job_id}/repair/surfaces`: the repair view's two parts.
+pub async fn repair_surfaces(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<Value, Refused>, String> {
+    let data = match stored_payload(p, job, &REPAIR_VIEWER).await? {
+        Ok(d) => d,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let d = data.as_object().cloned().unwrap_or_default();
+    if !d.get("original").is_some_and(py_compat::truthy) {
+        return Ok(Err((404, "No repair view was stored for this job".into())));
+    }
+    let get = |k: &str| d.get(k).cloned().unwrap_or(Value::Null);
+    let or = |k: &str, e: Value| {
+        d.get(k)
+            .filter(|v| py_compat::truthy(v))
+            .cloned()
+            .unwrap_or(e)
+    };
+    Ok(Ok(json!({
+        "job_id": job.hyphenated().to_string(), "version": get("version"), "original": get("original"),
+        "repaired": get("repaired"), "pins": or("pins", json!([])), "deviation": or("deviation", json!({})),
+    })))
+}
+
+/// `GET /{job_id}/repair/report.json`: the job's repair section, when a repair ran.
+pub async fn repair_report(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<Value, Refused>, String> {
+    let Some((_, payload, fr)) = own_job(p, job).await? else {
+        return Ok(Err((404, "Job not found".into())));
+    };
+    let section = repair_section(object(payload.as_ref()), object(fr.as_ref()));
+    if !section.get("ran").is_some_and(py_compat::truthy) {
+        return Ok(Err((404, "This job has no repair report".into())));
+    }
+    let mut out = Map::new();
+    out.insert("job_id".into(), json!(job.hyphenated().to_string()));
+    if let Value::Object(s) = section {
+        for (k, v) in s {
+            out.insert(k, v);
+        }
+    }
+    Ok(Ok(Value::Object(out)))
+}

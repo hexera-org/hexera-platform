@@ -69,6 +69,11 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             download_link(params, req).await
         }
         "GET /api/v1/simulation/{job_id}" => job_status_route(params, req).await,
+        "GET /api/v1/simulation/{job_id}/surface"
+        | "GET /api/v1/simulation/{job_id}/repair/surfaces"
+        | "GET /api/v1/simulation/{job_id}/repair/report.json" => {
+            stored_route(route, params, req).await
+        }
         _ => one(route, params, req).await,
     }
 }
@@ -986,6 +991,42 @@ async fn job_status_route(params: HashMap<String, String>, req: Request) -> Resp
     match job_status::read(&principal, job).await {
         Ok(Some(body)) => respond(StatusCode::OK, &body),
         Ok(None) => respond(StatusCode::NOT_FOUND, &json!({ "detail": "Job not found" })),
+        Err(e) => python_api::server_error("job_status", e),
+    }
+}
+
+/// The job's stored-payload reads (`units/job_status.rs`): unannotated routes, `json.dumps` floats.
+async fn stored_route(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let Some(job) = canonical_param(&params, "job_id") else {
+        return to_python(req).await;
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    let got = if route.ends_with("/surface") {
+        job_status::surface(&principal, job).await
+    } else if route.ends_with("/repair/surfaces") {
+        job_status::repair_surfaces(&principal, job).await
+    } else {
+        job_status::repair_report(&principal, job).await
+    };
+    match got {
+        Ok(Ok(body)) => python_api::json_dumps(StatusCode::OK, &body),
+        Ok(Err((status, detail))) => python_api::json_dumps(
+            StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+            &json!({ "detail": detail }),
+        ),
         Err(e) => python_api::server_error("job_status", e),
     }
 }

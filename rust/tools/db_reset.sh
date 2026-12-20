@@ -56,9 +56,19 @@ put("jobs/0a10b000-0000-4000-8000-000000000003/repair_report.json", json.dumps({
 put("jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json", b"{not json")
 put("jobs/0a10b000-0000-4000-8000-000000000001/viewer.json", json.dumps({
     "engine": "snappy", "mesh_available": True,
+    "surface": {"kind": "polymesh", "job_id": "from the payload", "points": [0.0, 1e-05, 2.5, 1e16, 1000000000000000.0],
+                "place_index": {"a": 1}, "fields": {"quality": [0.25, 0.5]}},
     "review": {"verdict": "FAIL", "reasoning": "The $y^+$ estimate is high on the inlet: $k$-$\\omega$ needs $y^+ < 5$.",
                "axis_findings": [{"axis_key": "surface_staircasing_adequacy", "passed": False},
                                  {"axis_key": "no_such_axis", "passed": False}, {"axis_key": "x", "passed": True}]}}).encode())
+for o in c.list_objects(bucket, prefix="sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/", recursive=True):
+    c.remove_object(bucket, o.object_name)
+put("sessions/0a5e0000-0000-4000-8000-000000000001/geometry_check/confirmed.json", json.dumps({"up_axis": "+y"}).encode())
+put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", json.dumps({"proposal": {"up_axis": "-x"}}).encode())
+put("jobs/0a10b000-0000-4000-8000-000000000002/repair_viewer.json", json.dumps({"version": 2, "original": {"points": [1.5, 2e-06]},
+    "repaired": None, "pins": [], "deviation": {"by_face": {"F1": 0.125}}}).encode())
+put("jobs/0a10b000-0000-4000-8000-000000000003/repair_viewer.json", b"{not json")
+put("jobs/0a10b000-0000-4000-8000-000000000006/repair_viewer.json", b"[1, 2]")
 for o in c.list_objects(bucket, prefix="studies/st-2/", recursive=True):
     c.remove_object(bucket, o.object_name)
 png = b"\x89PNG\r\n\x1a\n" + bytes(range(64))

@@ -248,6 +248,19 @@
 {"name": "get-job-status-other-org", "method": "GET", "path": "/api/v1/simulation/0b10b000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-job-status-as-other", "method": "GET", "path": "/api/v1/simulation/0b10b000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "other@example.com"}}
 {"name": "get-job-status-upper", "method": "GET", "path": "/api/v1/simulation/0A10B000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-surface-j1", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-surface-j2", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000002/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-surface-j3", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000003/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-surface-j11", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000011/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-surfaces-j1", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-surfaces-j2", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000002/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-surfaces-j3", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000003/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-surfaces-j6", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000006/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-surfaces-j11", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000011/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-report-json-j1", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/repair/report.json", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-report-json-j6", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000006/repair/report.json", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-report-json-j8", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000008/repair/report.json", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-surface-other-org", "method": "GET", "path": "/api/v1/simulation/0b10b000-0000-4000-8000-000000000001/surface", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-simulation-job-id-artifacts-artifact-id-download", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/artifacts/00000000-0000-4000-8000-000000000001/download", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-simulation-job-id-artifacts-artifact-id-download-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/artifacts/not-an-id/download", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-simulation-job-id-cancel", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/cancel", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
