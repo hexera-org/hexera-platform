@@ -1,0 +1,165 @@
+{"fn": "failed_reason_for", "args": ["user_input"]}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["user_input"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["user_input"]}
+{"fn": "failed_reason_for", "args": ["domain_rejected"]}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["domain_rejected"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["domain_rejected"]}
+{"fn": "failed_reason_for", "args": ["not_authorized"]}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["not_authorized"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["not_authorized"]}
+{"fn": "failed_reason_for", "args": ["data_integrity"]}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["data_integrity"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["data_integrity"]}
+{"fn": "failed_reason_for", "args": ["provider_transient"]}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["provider_transient"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["provider_transient"]}
+{"fn": "failed_reason_for", "args": ["provider_down"]}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["provider_down"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["provider_down"]}
+{"fn": "failed_reason_for", "args": ["dependency_down"]}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["dependency_down"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["dependency_down"]}
+{"fn": "failed_reason_for", "args": ["resource"]}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["resource"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["resource"]}
+{"fn": "failed_reason_for", "args": ["internal"]}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["internal"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["internal"]}
+{"fn": "failed_reason_for", "args": ["worker_lost"]}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["worker_lost"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["worker_lost"]}
+{"fn": "failed_reason_for", "args": ["never_started"]}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["never_started"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["never_started"]}
+{"fn": "failed_reason_for", "args": ["review_evidence_missing"]}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["review_evidence_missing"]}
+{"fn": "failed_reason_for", "args": ["USER_INPUT"]}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["USER_INPUT"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["USER_INPUT"]}
+{"fn": "failed_reason_for", "args": ["bogus"]}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": ["bogus"], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": ["bogus"]}
+{"fn": "failed_reason_for", "args": [""]}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": ""}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "the file expired after its retention period"}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "  surface\tself-intersects \n near face 12.  "}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "..."}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": ". trailing dots..."}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "\u00fcber\u00a0na\u00efve\u3000text"}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "sep\u001cinfo\u001dsep"}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "line one\r\nline two"}}
+{"fn": "user_message_for", "args": [""], "kwargs": {"reason": "emoji \ud83d\ude00 reason."}}
+{"fn": "user_message_for", "args": [""]}

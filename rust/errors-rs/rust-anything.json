@@ -1,0 +1,95 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/errors.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "errors-rs",
+  "exports": [
+    {
+      "name": "user_message_for",
+      "file": "src/meshpipeline/errors.py",
+      "line": 298,
+      "params": [
+        {
+          "name": "fc",
+          "ts_type": "FailureClass",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "reason",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "failed_reason_for",
+      "file": "src/meshpipeline/errors.py",
+      "line": 311,
+      "params": [
+        {
+          "name": "fc",
+          "ts_type": "FailureClass",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "FailureClass",
+      "file": "src/meshpipeline/errors.py",
+      "line": 15,
+      "reason": "class: `@property` method `is_retryable`, `@property` method `is_system`, inherits from str, enum.Enum, public class attribute `DATA_INTEGRITY`, public class attribute `DEPENDENCY_DOWN`, public class attribute `DOMAIN_REJECTED`, public class attribute `INTERNAL`, public class attribute `NEVER_STARTED`, public class attribute `NOT_AUTHORIZED`, public class attribute `PROVIDER_DOWN`, public class attribute `PROVIDER_TRANSIENT`, public class attribute `RESOURCE`, public class attribute `REVIEW_EVIDENCE_MISSING`, public class attribute `USER_INPUT`, public class attribute `WORKER_LOST`"
+    },
+    {
+      "name": "SystemFailure",
+      "file": "src/meshpipeline/errors.py",
+      "line": 68,
+      "reason": "class: constructor takes a keyword-only parameter, inherits from Exception, public attribute `cause` set by `__init__`, public attribute `dependency` set by `__init__`, public attribute `failure_class` set by `__init__`, public attribute `operator_detail` set by `__init__`, special method `__reduce__`"
+    },
+    {
+      "name": "is_database_busy",
+      "file": "src/meshpipeline/errors.py",
+      "line": 108,
+      "reason": "reads a live exception's class name and message; port with the DB adapters that catch it"
+    },
+    {
+      "name": "classify_exception",
+      "file": "src/meshpipeline/errors.py",
+      "line": 117,
+      "reason": "returns an instance of `SystemFailure`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "classify_api_failure",
+      "file": "src/meshpipeline/errors.py",
+      "line": 167,
+      "reason": "returns an instance of `FailureClass`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "record_dead_letter",
+      "file": "src/meshpipeline/errors.py",
+      "line": 320,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

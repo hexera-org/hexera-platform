@@ -1,0 +1,487 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/artifact_keys.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "artifact-keys-rs",
+  "exports": [
+    {
+      "name": "input_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 7,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "output_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 11,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "result_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 15,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_artifact_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 19,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "review_seed_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engineer_record_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engineer_timings_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engineer_midrun_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 40,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "engineer_chat_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "session",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "export_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 52,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "file_name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_report_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 57,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "signoff_report_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 70,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "investigation_trace_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 75,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repaired_cad_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 80,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\".step\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "returned_cad_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 86,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "suffix",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\".step\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_cad_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "generation",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "held_record_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 106,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "generation",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "0"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mesh_hints_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 118,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "repair_viewer_key",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 123,
+      "params": [
+        {
+          "name": "job",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "digest",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "result_key_beside",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 128,
+      "params": [
+        {
+          "name": "output_object_key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "progress_key_beside",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 132,
+      "params": [
+        {
+          "name": "output_object_key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "held_keys",
+      "file": "src/meshpipeline/artifact_keys.py",
+      "line": 112,
+      "reason": "unbounded list for huge generation counts; port with its caller application/privacy_service._erase_bytes, where generations comes from a DB column"
+    }
+  ],
+  "end_state": "scaffold"
+}

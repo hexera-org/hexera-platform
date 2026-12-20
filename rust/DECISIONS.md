@@ -64,7 +64,7 @@ real traffic (`app shadow`) before it takes over. Shared dev switches only after
 Consequences: Needs a personal dev slug owned by this task (not yet given).
 
 ## ADR-006: Checkpoints
-Status: accepted (2026-12-19)
+Status: superseded by ADR-008 (2026-12-19)
 Decision: Stop for the owner's go-ahead after each wave of units, reporting gate and replay
 results, the fallback rate and what is next. Within a wave, continue without asking.
 Consequences: `HANDOFF.md` and `MAP.md` are updated at every checkpoint.
@@ -77,3 +77,29 @@ Decision: Run heavy steps one at a time and at low priority (`nice`). Commits ar
 codex-security runs after the port, not during it. The frontend (`apps/`, `ui/`, `packages/`) is
 out of scope.
 Consequences: No parallel subagent waves on this machine unless the owner relaxes this.
+Every heavy step runs through `rust/capped.sh` (4 cores, 6 GB, nice 15), one at a time. Added after a
+first gate run overlapped the unit tests and the machine's load reached 60 on 32 cores.
+
+## ADR-008: Autonomous porting
+Status: accepted (2026-12-19), supersedes ADR-006
+Context: The owner asked for the service-layer port to run without stopping for go-ahead, checked
+against the Python original with rust-anything's tools.
+Decision: Port unit after unit without waiting between units or waves. Every unit still has to pass
+`diff` and `gate`, and the front door still has to replay 100%. Checks that only an owner may loosen
+(`--accept-*` flags, `known-diffs.jsonl`, `known-failures.txt`, tolerances, `[[size]]` decisions,
+obligation waivers, attestations and bindings) are never used on the agent's own initiative: such a
+unit is parked, listed under "Owner decisions waiting" in MAP.md, and the port moves on.
+Model-calling code is recorded against canned provider responses, not live calls, so recordings are
+repeatable; live calls with the keys in `.env` are used only to check a finished unit's wiring.
+Consequences: MAP.md and HANDOFF.md are kept current at each finished unit instead of at checkpoints.
+
+## ADR-009: Bridging files that only inherit a package's block
+Status: accepted (2026-12-19)
+Context: `analyze` marks the whole `src/meshpipeline/` unit blocked because `fastapi` has no Rust
+equivalent, and `bridge` refuses every file inside it, including files that import nothing from
+FastAPI (e.g. `artifact_keys.py`, which imports nothing at all). Per ADR-008 the owner asked the
+port to run without stopping.
+Decision: `bridge --force` is used only for a file whose own imports do not include the blocking
+dependency, checked before each use and noted in MAP.md. It is never used on a file that imports
+the blocker. No other `--force` or `--accept-*` flag is covered by this.
+Consequences: The forced unit still has to pass `diff` and `gate` unloosened before it is wired.

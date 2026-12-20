@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/errors.py",
+  "files": 1,
+  "fingerprint": "f08ace1c79a07b9f",
+  "file_sha256": {
+    "src/meshpipeline/errors.py": "29bdcffa5d531481a95222e04e32aa2018b55f92a45666fcc292a7bd497cf7fb"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 390,
+  "cases_hash": "84db4b8ab55d44c6",
+  "coverage": {
+    "lines": 150,
+    "reached": 90,
+    "files": [
+      {
+        "file": "src/meshpipeline/errors.py",
+        "lines": 150,
+        "reached": 90,
+        "missed": "56-60, 65, 72-76, 83, 111-112, 118-124, 126-136, 168, 172-176, 186-194, 322-328, 332-337"
+      }
+    ]
+  },
+  "generated": 390,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/errors-rs",
+      "--messages",
+      "--inputs",
+      "rust/errors-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "unit": "src/meshpipeline/artifact_keys.py",
+  "files": 1,
+  "fingerprint": "cd30476a36bbfeb5",
+  "file_sha256": {
+    "src/meshpipeline/artifact_keys.py": "7b4766a5e268d19e56de618041499b67fc2c8f37144d42edc336f98e895265b4"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": false,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 4688,
+  "cases_hash": "915865d2b071f8bf",
+  "coverage": {
+    "lines": 50,
+    "reached": 48,
+    "files": [
+      {
+        "file": "src/meshpipeline/artifact_keys.py",
+        "lines": 50,
+        "reached": 48,
+        "missed": "114-115"
+      }
+    ]
+  },
+  "generated": 4688,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/artifact-keys-rs"
+    ],
+    "cwd": "../.."
+  }
+}

@@ -18,28 +18,45 @@ skill (`whole-app.md`).
 | [005](DECISIONS.md#adr-005-cutover-beside-the-original) | Cutover beside the original |
 | [006](DECISIONS.md#adr-006-checkpoints) | Checkpoints |
 | [007](DECISIONS.md#adr-007-working-constraints) | Working constraints |
+| [008](DECISIONS.md#adr-008-autonomous-porting) | Autonomous porting (supersedes 006) |
 
 ## Phases
 
 | # | Phase | State |
 | --- | --- | --- |
 | 1 | Decisions (round 1) | done 2026-12-19 |
-| 2 | Map the service/geometry boundary | in progress |
+| 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | open (needs a running stack) |
 | 5 | Front door (`app front-door`), replay 100% | open |
-| 6 | Port units wave by wave | open |
+| 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
 ## Units
 
-Not yet cut. The analysis sees one tangled unit (all of `src/meshpipeline`); units are defined
-once the boundary map (phase 2) is done.
+Units are single files bridged on their own (`bridge <file>`), leaves of the service layer first.
+The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--force` (ADR-009).
+
+| Unit | Crate | State | Notes |
+| --- | --- | --- | --- |
+| `artifact_keys.py` | `rust/artifact-keys-rs` | **done**: gate passed (4688/4688 recorded, 673 fresh + 1050 perturbed held-out) | `held_keys` kept in Python (unbounded on huge ints); port it with `application/privacy_service._erase_bytes` |
+| `errors.py` | `rust/errors-rs` | **parked**: diff 390/390 with messages compared, held-out 22 + 50 match, cargo test/fmt/clippy pass; gate fails only `literals` | Literal check false positive: Python writes the messages as adjacent literals it joins at compile time, and the check does not join them on the Python side. Waiting for a rust-anything fix (see "Tool issues"). `FailureClass`, `SystemFailure`, `classify_exception`, `classify_api_failure`, `is_database_busy`, `record_dead_letter` kept in Python |
+
+Next leaves to take: `redis_keys.py` (reads `settings.providers.REDIS_KEY_PREFIX` at call time, so
+it ports with `settings`), `errors.py`, then `contracts/` files with no geometry imports.
+
+## Tool issues (rust-anything 6.3.0)
+
+- `gate` literals check: does not join Python implicit string concatenation (`"a " "b"`), so a port that returns those messages fails as "the original spells out none of them". Blocks `errors-rs`.
+- PyO3 bindings: arity error says "takes 1 positional arguments" where Python says "argument" (only seen with a wrongly passed keyword-only argument).
+
+## Owner decisions waiting
+
+None yet.
 
 ## Open questions
 
 - Personal dev slug for this task (ADR-005).
-- Commit email (author name is fixed by ADR-007).
 
 ## Out of scope
 
