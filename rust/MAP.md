@@ -78,6 +78,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `persistence/repair_job_state.py` | `rust/repair-job-state-rs` | **done + wired**: gate passed (476 recorded); glue `units/repair_job_state.rs` answers `GET /api/v1/admin/repair/queue`, `GET /api/v1/admin/repair/throughput`, `GET /api/v1/admin/repair/jobs/{id}` (advice from `triage-rs`) | assign/decide/standalone stay in Python for now |
 | `contracts/decision_record.py` | `rust/decision-record-rs` | **done + wired**: gate passed (224 recorded, held-out 32); `sentences` (with Python's `str.capitalize`), used by `GET /api/v1/admin/ops/jobs/{id}/why` (glue `units/admin_why.rs`) | the 24 other exports kept in Python until a ported route calls them |
 | `cad/repair/triage.py` | `rust/triage-rs` | **done**: gate passed (646 recorded, held-out 49 + 50); `recommend_dict` (the admin screen's advice; `recommend` now takes its two switches, read from the settings when not given) | `split`, `recommend`, `defect_from_entity` kept (return dataclasses) |
+| `application/build_ledger_data.py` | `rust/build-ledger-data-rs` | **parked** (ported by a helper): 1684/1684 recorded, held-out 214 + 250; gate fails only `size` (935 vs 617) | Owner decision 3. Reviewed by a fresh agent; its reachable findings fixed |
 | `application/build_ledger_record.py` | `rust/build-ledger-record-rs` | **done + wired** (`GET /api/v1/parts/{sid}/builds`, `GET /api/v1/parts/{sid}/builds/{n}`: the ledger sync with its writes, `to_build`, the Build dump, the study-view backfill; check_ledger_sync.sh SAME for inserts, study points and the queued view): gate passed (1739 recorded, held-out 171 + 218; ported by a helper, gate re-run here) | `number_new` kept (`list(range(...))` exhausts memory on the counts its type allows); narration.STAGES copied with `// recorded-literal:` marks |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
@@ -103,6 +104,12 @@ for now; fold them into one crate at the lift.
 2. **`goog4.sign` size.** A faithful port of the 31-line signer (hmac chain, `urllib.parse.quote`, Python `repr`
    for its KeyError, plus the reference-signature tests) is 174 lines; the budget is 143. A `[[size]]` entry for
    `src/meshpipeline/adapters/object_storage/goog4.py` (max 6) would let it pass; until then it is parked.
+3. **`build_ledger_data` size.** The plot-data module (189 counted lines) leans on Python built-ins with no Rust
+   equivalent: `int()`/`float()` parsing, `repr`, `.3g`/`,` formatting, 3.12's `sum()`, `str.capitalize`, NaN-aware
+   `list.sort`, exact TypeError text. Every recorded case matches (1684/1684, held-out 214 + 250) and every other
+   check passes; the port is 935 lines against a 617-line budget (4.9x). A `[[size]]` entry for
+   `src/meshpipeline/application/build_ledger_data.py` (max 5) would let it pass. Until then it is parked and the
+   builds routes that need it (outputs, fields, series, spreads, histogram) stay in Python.
 
 ## Open questions
 

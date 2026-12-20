@@ -237,7 +237,7 @@ pub enum ReadError {
     /// `ObjectNotFound`: the store says there is no such key.
     NotFound,
     /// `StorageError`: a refused key, or any other failure.
-    Storage(String),
+    Storage,
 }
 
 impl ReadError {
@@ -245,7 +245,7 @@ impl ReadError {
     pub fn class(&self) -> &'static str {
         match self {
             Self::NotFound => "ObjectNotFound",
-            Self::Storage(_) => "StorageError",
+            Self::Storage => "StorageError",
         }
     }
 }
@@ -254,16 +254,14 @@ impl ReadError {
 pub async fn read_object(key: &str) -> Result<Vec<u8>, ReadError> {
     let res = internal("GET", key, None)
         .await
-        .map_err(ReadError::Storage)?;
+        .map_err(|_| ReadError::Storage)?;
     match res.status().as_u16() {
         200..=299 => res
             .bytes()
             .await
             .map(|b| b.to_vec())
-            .map_err(|e| ReadError::Storage(e.to_string())),
+            .map_err(|_| ReadError::Storage),
         404 => Err(ReadError::NotFound),
-        other => Err(ReadError::Storage(format!(
-            "minio download failed for {key}: {other}"
-        ))),
+        _ => Err(ReadError::Storage),
     }
 }

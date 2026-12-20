@@ -63,9 +63,7 @@ async fn trace_view(trace: Option<&Value>) -> Result<Map<String, Value>, String>
     {
         let read = match &key {
             Value::String(k) => crate::storage::read_object(k).await,
-            _ => Err(crate::storage::ReadError::Storage(
-                "empty object key".into(),
-            )),
+            _ => Err(crate::storage::ReadError::Storage),
         };
         match read {
             Ok(raw) => {
