@@ -50,7 +50,7 @@ const RUNS_SQL: &str = "SELECT simulation_jobs.id::text, simulation_jobs.status:
     LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id LEFT OUTER JOIN part_builds ON part_builds.job_id = simulation_jobs.id \
     WHERE {scope} ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $2";
 
-pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, mut req: Request) -> Response {
     // routes with a query or a body of their own: every parameter judged as FastAPI judges it
     if matches!(
         route,
@@ -119,6 +119,32 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         };
         return geometry_files::face_at(session_id, req).await;
     }
+    // the writes whose whole signature the validator models: a refused id or body is FastAPI's 422 (after the
+    // credential), answered here; a valid one goes on with its ids canonical
+    let params = match route {
+        "POST /api/v1/simulation/{job_id}/cancel"
+        | "POST /api/v1/simulation/{job_id}/review/decision"
+        | "POST /api/v1/simulation/{job_id}/review/run"
+        | "POST /api/v1/geometry/{session_id}/check/retry" => {
+            if auth::needs_python(req.headers()) {
+                return to_python(req).await;
+            }
+            let id = if route.starts_with("POST /api/v1/geometry") {
+                "session_id"
+            } else {
+                "job_id"
+            };
+            req = match crate::validation::values_for_owner(route, req, &params).await {
+                Ok((req, _)) => req,
+                Err(answer) => return answer,
+            };
+            match crate::validation::path_uuids(&params, &[id]) {
+                Ok(canonical) => canonical,
+                Err(_) => return to_python(req).await,
+            }
+        }
+        _ => params,
+    };
     if route.starts_with("POST /api/v1/geometry/{session_id}/check/retry") {
         if auth::needs_python(req.headers())
             || canonical_param(&params, "session_id").is_none()

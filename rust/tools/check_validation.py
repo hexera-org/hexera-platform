@@ -68,6 +68,10 @@ ROUTES = {
     "POST /api/v1/billing/credits/checkout": "/api/v1/billing/credits/checkout",
     "POST /api/v1/billing/plan": "/api/v1/billing/plan",
     "POST /auth/session": "/auth/session",
+    "POST /api/v1/simulation/{job_id}/cancel": "/api/v1/simulation/{u}/cancel",
+    "POST /api/v1/simulation/{job_id}/review/decision": "/api/v1/simulation/{u}/review/decision",
+    "POST /api/v1/simulation/{job_id}/review/run": "/api/v1/simulation/{u}/review/run",
+    "POST /api/v1/geometry/{session_id}/check/retry": "/api/v1/geometry/{u}/check/retry",
 }
 
 OVERRIDDEN = {"principal_dep", "owner_dep", "org_dep", "plan_dep", "admin_dep"}
@@ -279,9 +283,14 @@ MODELS = {
     "POST /api/v1/billing/credits/checkout": {"quantity": "int"},
     "POST /api/v1/billing/plan": {"plan": "text"},
     "POST /auth/session": {"id_token": "text", "organization_name": "text"},
+    # `CancelIn | None = None`, `RetryIn | None = None`: no body and null are None
+    "POST /api/v1/simulation/{job_id}/cancel": {"reason": "text"},
+    "POST /api/v1/simulation/{job_id}/review/decision": {
+        "item_id": "uuid", "group_key": "text", "action": "literal:accept,leave,redirect,apply_all", "text": "text"},
+    "POST /api/v1/geometry/{session_id}/check/retry": {"step": "literal:scout,naming"},
 }
 
-LONG = {"text": ["x" * n for n in (0, 1, 2, 3, 4, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257,
+LONG = {"text": ["x" * n for n in (0, 1, 2, 3, 4, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257, 499, 500, 501,
                                    1023, 1024, 1025, 1999, 2000, 2001, 3999, 4000, 4001)]
                 + ["é" * n for n in (3, 4, 32, 33, 128, 129, 256, 257)]
                 + ["😀" * n for n in (3, 4, 32, 33, 64, 65, 128, 129)]}
@@ -313,6 +322,12 @@ def field_values(kind):
         return JSON_INTS
     if kind == "bool":
         return JSON_BOOLS
+    if kind.startswith("literal:"):
+        options = kind.split(":", 1)[1].split(",")
+        near = [o.upper() for o in options] + [" " + options[0], options[0] + " ", options[0][:-1], "", "x",
+                                                options[0] + "\u0000", options[-1] + options[0]]
+        return [json_text(o) for o in options + near] + ["5", "1.5", "true", "null", "[]", "{}", f'["{options[0]}"]',
+                                                         '{"' + options[0] + '":1}']
     return JSON_UUIDS
 
 
@@ -352,6 +367,7 @@ def body_cases(route):
     docs = []
     # each field alone, with every value of its kind; the others absent, then present and valid
     valid = {"text": '"ok"', "int": "5", "bool": "true", "uuid": f'"{U}"'}
+    valid.update({k: json.dumps(k.split(":", 1)[1].split(",")[0]) for k in fields.values() if k.startswith("literal:")})
     for name, kind in fields.items():
         for v in field_values(kind):
             docs.append("{" + f'"{name}":{v}' + "}")
@@ -434,10 +450,18 @@ async def main(dest):
     for route in MODELS:
         for body, ct in body_cases(route):
             await judge(route, path_for(route), "", ct, body)
-        if route.startswith("PATCH"):
-            await judge(route, path_for(route).replace(U, "nope"), "", "application/json", '{"name":5}')
-            await judge(route, path_for(route).replace(U, "nope"), "", "application/json", "{bad")
-            await judge(route, path_for(route).replace(U, "nope"), "", "application/json", '{"name":"x"}')
+        if "{u}" in ROUTES[route]:
+            # the path's id refused: listed before the body's errors, after a body that is no JSON
+            name = next(iter(MODELS[route]))
+            for bad_id in ("nope", U[:-1], U.upper(), "{" + U + "}"):
+                for body, ct in ((f'{{"{name}":5}}', "application/json"), ("{bad", "application/json"),
+                                 (f'{{"{name}":"x"}}', "application/json"), ("", None), ("null", "application/json"),
+                                 ("[1]", "application/json"), ("{}", "application/json")):
+                    await judge(route, path_for(route).replace(U, bad_id), "", ct, body)
+    run = "POST /api/v1/simulation/{job_id}/review/run"
+    for bad_id in (U, "nope", U[:-1], U.upper(), U.replace("-", ""), "{" + U + "}", "urn:uuid:" + U, "%20" + U):
+        for body, ct in (("", None), ("{bad", "application/json"), ('{"a":1}', "application/json"), ("x", "text/plain")):
+            await judge(run, path_for(run).replace(U, bad_id), "", ct, body)
     json.dump(cases, open(dest, "w"), ensure_ascii=False)
     by = {}
     for c in cases:

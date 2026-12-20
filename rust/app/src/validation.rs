@@ -278,6 +278,8 @@ pub enum Kind {
         le: Option<i64>,
     },
     Uuid,
+    /// `Literal["a", "b", ...]` of strings: the input must be one of them, exactly.
+    Literal(&'static [&'static str]),
 }
 
 /// A field's default. `Null` is `X | None = None`: the field also takes an explicit `null`.
@@ -300,6 +302,8 @@ pub enum BodySpec {
     Absent,
     /// One `BaseModel` parameter: the body is the model.
     Model(&'static [Field]),
+    /// One `Model | None = None` parameter: no body (or `null`) is None, otherwise the model.
+    OptionalModel(&'static [Field]),
     /// `Body(embed=True)` parameters: the body is an object holding them.
     Embedded(&'static [Field]),
 }
@@ -534,6 +538,27 @@ fn judge(f: &Field, input: &Py, loc: &Value) -> Judged {
         return Ok(Ok(Val::Null));
     }
     match f.kind {
+        Kind::Literal(options) => {
+            if let Py::Str(s) = input
+                && options.contains(&s.as_str())
+            {
+                return Ok(Ok(Val::Str(s.clone())));
+            }
+            // pydantic-core's `expected`: each option's repr, the last joined with "or"
+            let reprs: Vec<String> = options.iter().map(|o| format!("'{o}'")).collect();
+            let expected = match reprs.split_last() {
+                Some((last, [])) => last.clone(),
+                Some((last, rest)) => format!("{} or {last}", rest.join(", ")),
+                None => String::new(),
+            };
+            refuse(
+                "literal_error",
+                loc,
+                &format!("Input should be {expected}"),
+                input,
+                Some(json!({ "expected": expected })),
+            )
+        }
         Kind::Str { min, max } => {
             let Py::Str(s) = input else {
                 return refuse(
@@ -809,9 +834,9 @@ fn judge_all(
         take((&mut values, &mut items), judged, f.name, false)?;
     }
     match (&spec.body, &doc) {
-        (BodySpec::Absent, _) => {}
+        (BodySpec::Absent, _) | (BodySpec::OptionalModel(_), None) => {}
         (BodySpec::Model(_), None) => items.push(missing(&json!(["body"]), Value::Null)),
-        (BodySpec::Model(fields), Some(Py::Dict(pairs))) => {
+        (BodySpec::Model(fields) | BodySpec::OptionalModel(fields), Some(Py::Dict(pairs))) => {
             for f in *fields {
                 let loc = json!(["body", f.name]);
                 let judged = match pairs.iter().find(|(k, _)| k == f.name) {
@@ -827,7 +852,7 @@ fn judge_all(
                 take((&mut values, &mut items), judged, f.name, true)?;
             }
         }
-        (BodySpec::Model(_), Some(other)) => items.push(item(
+        (BodySpec::Model(_) | BodySpec::OptionalModel(_), Some(other)) => items.push(item(
             "model_attributes_type",
             &json!(["body"]),
             "Input should be a valid dictionary or object to extract fields from",
@@ -1034,6 +1059,51 @@ const SPECS: &[(&str, Spec)] = &[
         },
     ),
     ("GET /api/v1/projects", query(&[int_query("limit", 500)])),
+    (
+        "POST /api/v1/simulation/{job_id}/cancel",
+        Spec {
+            path: &[field("job_id", Kind::Uuid, Default::Required)],
+            query: NO_QUERY,
+            body: BodySpec::OptionalModel(&[field("reason", text(0, 500), Default::Str(""))]),
+        },
+    ),
+    (
+        "POST /api/v1/simulation/{job_id}/review/decision",
+        Spec {
+            path: &[field("job_id", Kind::Uuid, Default::Required)],
+            query: NO_QUERY,
+            body: BodySpec::Model(&[
+                field("item_id", Kind::Uuid, Default::Null),
+                field("group_key", TEXT, Default::Null),
+                field(
+                    "action",
+                    Kind::Literal(&["accept", "leave", "redirect", "apply_all"]),
+                    Default::Required,
+                ),
+                field("text", TEXT, Default::Null),
+            ]),
+        },
+    ),
+    (
+        "POST /api/v1/simulation/{job_id}/review/run",
+        Spec {
+            path: &[field("job_id", Kind::Uuid, Default::Required)],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "POST /api/v1/geometry/{session_id}/check/retry",
+        Spec {
+            path: &[field("session_id", Kind::Uuid, Default::Required)],
+            query: NO_QUERY,
+            body: BodySpec::OptionalModel(&[field(
+                "step",
+                Kind::Literal(&["scout", "naming"]),
+                Default::Null,
+            )]),
+        },
+    ),
     (
         "PATCH /api/v1/projects/{session_id}",
         model(
@@ -1423,7 +1493,10 @@ mod tests {
             .iter()
             .map(|(n, v)| ((*n).to_owned(), tag(v)))
             .collect();
-        if matches!(spec.body, BodySpec::Model(_)) {
+        // an optional model's None (no body, or null) holds no fields; every model here has one
+        if matches!(spec.body, BodySpec::OptionalModel(_)) && v.body.is_empty() {
+            out.insert("body".into(), Value::Null);
+        } else if matches!(spec.body, BodySpec::Model(_) | BodySpec::OptionalModel(_)) {
             let fields: Map<String, Value> = v
                 .body
                 .iter()
