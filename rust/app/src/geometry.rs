@@ -16,6 +16,12 @@ pub fn configured() -> bool {
 #[derive(Debug)]
 pub struct Failed(pub String);
 
+impl From<Failed> for String {
+    fn from(f: Failed) -> Self {
+        f.0
+    }
+}
+
 impl std::fmt::Display for Failed {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(&self.0)

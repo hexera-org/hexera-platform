@@ -48,6 +48,10 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
+    if route == "PUT /api/v1/organization/meshing-standard" {
+        // `MeshingStandardIn` is read by `standard_body` (a Literal switch the validator does not model)
+        return save_standard(req).await;
+    }
     // the routes with a body: `RepairSettingsIn`, `_TicketIn`, `_ChatTicketIn`, `confirm_email`
     let (v, req) = if route.starts_with("PUT") || route.starts_with("POST") {
         match crate::validation::values_for_owner(route, req, &params).await {
@@ -69,9 +73,6 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         };
         let id = v.str(field).unwrap_or_default().to_owned();
         return ws_ticket(req, kind, id).await;
-    }
-    if route == "PUT /api/v1/organization/meshing-standard" {
-        return save_empty_standard(req).await;
     }
     if route == "GET /api/v1/organization/meshing-standard" {
         return meshing_standard(req).await;
@@ -476,7 +477,9 @@ async fn meshing_standard(req: Request) -> Response {
         Credential::Resolved(p) => match own_organization(&p).await {
             Ok(Some(org)) => match standard_row(org).await {
                 Ok(Some(row))
-                    if was_read(row.1.as_ref()) && !py_compat::strip(&row.0).is_empty() =>
+                    if was_read(row.1.as_ref())
+                        && !py_compat::strip(&row.0).is_empty()
+                        && !crate::geometry::configured() =>
                 {
                     return to_python(req).await;
                 }
@@ -522,42 +525,75 @@ async fn meshing_standard(req: Request) -> Response {
                      "shell_elements_set": false, "updated_by": null, "updated_at": null }),
         );
     };
-    let read = was_read(reading.as_ref());
-    let status = if py_compat::strip(&text).is_empty() {
+    match standard_view(
+        &text,
+        reading.as_ref(),
+        &updated_by,
+        updated_at,
+        &shell,
+        shell_set,
+    )
+    .await
+    {
+        Ok(view) => respond(StatusCode::OK, &view),
+        Err(e) => python_api::server_error("tenant_scope", e),
+    }
+}
+
+/// `meshing_standard_service.view_of` for a stored row: a read standard with words has the reader's own
+/// understanding (`MS.understood`), drawn by the geometry service (engines stay Python, ADR-001/012).
+async fn standard_view(
+    text: &str,
+    reading: Option<&Value>,
+    updated_by: &str,
+    updated_at: chrono::DateTime<chrono::Utc>,
+    shell: &str,
+    shell_set: bool,
+) -> Result<Value, String> {
+    let read = was_read(reading);
+    let words = !py_compat::strip(text).is_empty();
+    let status = if !words {
         "empty"
     } else if read {
         "read"
     } else {
         "unread"
     };
-    let pick = pick_of(&shell);
-    let at = if updated_at.timestamp_subsec_micros() == 0 {
-        updated_at.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+    let lines = if read && words {
+        let args = json!({ "text": text, "reading": reading });
+        crate::geometry::call("standard_lines", &args).await?
     } else {
-        updated_at.format("%Y-%m-%dT%H:%M:%S%.6f+00:00").to_string()
+        json!([])
     };
-    respond(
-        StatusCode::OK,
-        &json!({
-            "text": text,
-            "lines": [],
-            "status": status,
-            "shell_elements": if pick.is_empty() { "quads" } else { pick },
-            "shell_elements_set": shell_set || pick == "triangles",
-            "updated_by": if updated_by.is_empty() { Value::Null } else { json!(updated_by) },
-            "updated_at": at,
-        }),
-    )
+    let pick = pick_of(shell);
+    Ok(json!({
+        "text": text,
+        "lines": lines,
+        "status": status,
+        "shell_elements": if pick.is_empty() { "quads" } else { pick },
+        "shell_elements_set": shell_set || pick == "triangles",
+        "updated_by": if updated_by.is_empty() { Value::Null } else { json!(updated_by) },
+        "updated_at": iso_utc(updated_at),
+    }))
 }
 
-/// `MeshingStandardIn` as pydantic reads it, for the bodies saved here: `Some((kind, set))` when the
-/// text is absent or a string that is empty once normalised (`replace("\r\n", "\n").strip()`), the
-/// switch "quads" or "triangles" (or absent) and its flag a boolean (or absent). Words to read call the
-/// builder model, and any other body is pydantic's to judge: Python answers those.
-fn empty_standard_body(
+/// `datetime.isoformat()` of a UTC timestamp as Postgres hands it back (microseconds only when there are any).
+fn iso_utc(at: chrono::DateTime<chrono::Utc>) -> String {
+    if at.timestamp_subsec_micros() == 0 {
+        at.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+    } else {
+        at.format("%Y-%m-%dT%H:%M:%S%.6f+00:00").to_string()
+    }
+}
+
+/// `MeshingStandardIn` as pydantic reads it: `Some((words, kind, set))` when the text is absent or a string
+/// of at most 24,000 characters (`words` as `save` keeps them: `replace("\r\n", "\n").strip()`), the switch
+/// "quads" or "triangles" (or absent) and its flag a boolean (or absent). Any other body is pydantic's to judge:
+/// Python answers those.
+fn standard_body(
     headers: &axum::http::HeaderMap,
     body: &[u8],
-) -> Option<(&'static str, bool)> {
+) -> Option<(String, &'static str, bool)> {
     let json_body = headers
         .get("content-type")
         .and_then(|v| v.to_str().ok())
@@ -574,12 +610,11 @@ fn empty_standard_body(
     };
     let text = match m.get("text") {
         None => String::new(),
-        Some(Value::String(s)) if s.chars().count() <= 24_000 => s.replace("\r\n", "\n"),
+        Some(Value::String(s)) if s.chars().count() <= 24_000 => {
+            py_compat::strip(&s.replace("\r\n", "\n")).to_owned()
+        }
         Some(_) => return None,
     };
-    if !py_compat::strip(&text).is_empty() {
-        return None;
-    }
     let kind = match m.get("shell_elements") {
         None => "quads",
         Some(Value::String(s)) if s == "quads" => "quads",
@@ -591,12 +626,15 @@ fn empty_standard_body(
         Some(Value::Bool(b)) => *b,
         Some(_) => return None,
     };
-    Some((kind, set))
+    Some((text, kind, set))
 }
 
-/// `PUT /api/v1/organization/meshing-standard` with no words (`meshing_standard_service.save`): Quads
-/// clears the standard, Triangles keeps the switch with no words and no reading. Audited as cleared.
-async fn save_empty_standard(req: Request) -> Response {
+/// `PUT /api/v1/organization/meshing-standard` (`meshing_standard_service.save`). No words: Quads clears the
+/// standard, Triangles keeps the switch with no words and no reading (audited as cleared). Words: the reading kept
+/// with the same words, else read now by the builder model, both through the geometry service (engines stay
+/// Python, ADR-012); the model is asked outside any transaction and its answer never decides whether the words
+/// are saved. Without a service, words are Python's.
+async fn save_standard(req: Request) -> Response {
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
         return respond(
@@ -604,9 +642,12 @@ async fn save_empty_standard(req: Request) -> Response {
             &json!({ "detail": "body too large" }),
         );
     };
-    let Some((kind, set)) = empty_standard_body(&parts.headers, &bytes) else {
+    let Some((words, kind, set)) = standard_body(&parts.headers, &bytes) else {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     };
+    if !words.is_empty() && !crate::geometry::configured() {
+        return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    }
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
@@ -636,51 +677,77 @@ async fn save_empty_standard(req: Request) -> Response {
     };
     // STD-4: the switch counts as the user's when they set it (Triangles can only be set)
     let chosen = set || kind == "triangles";
-    let got = if kind == "quads" {
+    let got = if words.is_empty() && kind == "quads" {
         sqlx::query("DELETE FROM organization_meshing_standards WHERE organization_meshing_standards.organization_id = $1")
             .bind(org)
             .execute(pool)
             .await
+            .map_err(|e| e.to_string())
             .map(|_| json!({ "text": "", "lines": [], "status": "empty", "shell_elements": "quads",
                              "shell_elements_set": false, "updated_by": null, "updated_at": null }))
     } else {
-        let updated_by: String = p.owner_id.chars().take(320).collect();
-        sqlx::query_as::<_, (String, chrono::DateTime<chrono::Utc>)>(
-            "INSERT INTO organization_meshing_standards (organization_id, text, reading, updated_by, shell_elements, shell_elements_set) \
-             VALUES ($1, '', 'null'::jsonb, $2, $3, $4) \
-             ON CONFLICT (organization_id) DO UPDATE SET text = excluded.text, reading = excluded.reading, \
-             shell_elements = excluded.shell_elements, shell_elements_set = excluded.shell_elements_set, \
-             updated_by = excluded.updated_by, updated_at = now() \
-             RETURNING updated_by, updated_at",
-        )
-        .bind(org)
-        .bind(&updated_by)
-        .bind(kind)
-        .bind(chosen)
-        .fetch_one(pool)
-        .await
-        .map(|(by, at)| {
-            json!({ "text": "", "lines": [], "status": "empty", "shell_elements": kind,
-                    "shell_elements_set": chosen,
-                    "updated_by": if by.is_empty() { Value::Null } else { json!(by) },
-                    "updated_at": if at.timestamp_subsec_micros() == 0 {
-                        at.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
-                    } else {
-                        at.format("%Y-%m-%dT%H:%M:%S%.6f+00:00").to_string()
-                    } })
-        })
+        save_words(pool, org, &p.owner_id, &words, kind, chosen).await
     };
     match got {
         Ok(view) => {
+            let saved = view["status"] != "empty";
             crate::audit::record_with(
-                "meshing_standard.cleared",
+                if saved {
+                    "meshing_standard.saved"
+                } else {
+                    "meshing_standard.cleared"
+                },
                 "console",
                 &p.organization_id,
                 "",
-                &json!({ "chars": 0, "read": false, "shell_elements": view["shell_elements"] }),
+                &json!({ "chars": words.chars().count(), "read": view["status"] == "read",
+                         "shell_elements": view["shell_elements"] }),
             );
             respond(StatusCode::OK, &view)
         }
         Err(e) => python_api::server_error("tenant_scope", e),
     }
+}
+
+/// The words saved with their reading (`standard_repo.put`), and the page's view of the row as saved. No words
+/// (Triangles set): no reading.
+async fn save_words(
+    pool: &sqlx::PgPool,
+    org: uuid::Uuid,
+    owner_id: &str,
+    words: &str,
+    kind: &str,
+    chosen: bool,
+) -> Result<Value, String> {
+    let reading = if words.is_empty() {
+        Value::Null
+    } else {
+        let row = standard_row(org).await?;
+        let args = json!({ "text": words, "user_id": owner_id,
+                           "row_text": row.as_ref().map(|r| r.0.clone()),
+                           "row_reading": row.and_then(|r| r.1) });
+        crate::geometry::call("standard_reading", &args).await?
+    };
+    let updated_by: String = owner_id.chars().take(320).collect();
+    let (text, saved, by, at, shell, shell_set) = sqlx::query_as::<
+        _,
+        (String, Option<Value>, String, chrono::DateTime<chrono::Utc>, String, bool),
+    >(
+        "INSERT INTO organization_meshing_standards (organization_id, text, reading, updated_by, shell_elements, shell_elements_set) \
+         VALUES ($1, $2, $3, $4, $5, $6) \
+         ON CONFLICT (organization_id) DO UPDATE SET text = excluded.text, reading = excluded.reading, \
+         shell_elements = excluded.shell_elements, shell_elements_set = excluded.shell_elements_set, \
+         updated_by = excluded.updated_by, updated_at = now() \
+         RETURNING text, reading, updated_by, updated_at, shell_elements, shell_elements_set",
+    )
+    .bind(org)
+    .bind(words)
+    .bind(sqlx::types::Json(&reading))
+    .bind(&updated_by)
+    .bind(kind)
+    .bind(chosen)
+    .fetch_one(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    standard_view(&text, saved.as_ref(), &by, at, &shell, shell_set).await
 }

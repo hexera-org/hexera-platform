@@ -125,11 +125,29 @@ async def _stage_check(args: dict):
     return await get_check(uuid.UUID(str(args["session_id"])), str(args["owner_id"]), str(args["organization_id"]))
 
 
+async def _standard_reading(args: dict):
+    """`meshing_standard_service.save`'s reading of the words, for a save the backend checked: the reading kept with
+    the stored row when it answers these same words (`MS.kept_reading`), else the builder model's, read now
+    (`MS.read_at_save`: None when it gave no usable answer in time). `row_text`/`row_reading`: the stored row's,
+    None without one."""
+    from meshpipeline.engines import meshing_standard as MS
+    t, row_text, row_reading = str(args["text"]), args.get("row_text"), args.get("row_reading")
+    same = row_text is not None and row_text == t and MS.kept_reading({"text": t, "reading": row_reading}) is not None
+    kept = dict(row_reading) if same and row_reading else None
+    return kept if kept is not None else (await MS.read_at_save(t, user_id=str(args.get("user_id") or "")) if t else None)
+
+
+def _standard_lines(args: dict):
+    """The settings page's lines for a read standard (`meshing_standard_service.view_of`: `MS.understood`)."""
+    from meshpipeline.engines import meshing_standard as MS
+    return MS.understood(str(args["text"]), args.get("reading"))
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
              "finished_face": _finished_face, "model_panel": _model_panel,
-             "stage_check": _stage_check}
+             "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines}
 
 
 def _token() -> str:
