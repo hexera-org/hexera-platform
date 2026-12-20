@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer.routes.base import STALL_S, STALLED, BuildResult, run_child, write_json
+from meshpipeline.engines.gmsh.driver import SICN_FLOOR
+from meshpipeline.engines.gmsh.fea_tiny import TINY_SHARE
 
 MODULE = "meshpipeline.engineer.routes.gmsh_fea"
 #: a count target is met by scaling every size together; this many tries, keeping the closest
@@ -163,8 +165,8 @@ def _scene(job: dict[str, Any]) -> None:
 
 #: C (16 Dec): an FEA mesh is quadratic unless the engineer asks for linear (the product's own default)
 DEFAULT_ORDER = 2
-#: MESH-9's own limit in words (engines/gmsh/fea_tiny.TINY_SHARE of the element size)
-TINY_SHARE_WORDS = "0.5% of the element size"
+#: MESH-9's own limit in words, built from engines/gmsh/fea_tiny.TINY_SHARE (never a copy of its number)
+TINY_SHARE_WORDS = f"{TINY_SHARE * 100:g}% of the element size"
 #: the volume meshers by the engineer's name -> gmsh's Mesh.Algorithm3D
 VOLUME_MESHERS = {"delaunay": 1, "frontal": 4, "hxt": 10}
 #: gmsh's tetrahedra come out coarser than its size field (a thick block's median element size - each element's mean
@@ -207,8 +209,9 @@ def _elements(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]
 
 
 #: a linear mesh with an element under this shape (minSICN) is said with the shape pass that can lift it - run only
-#: when the engineer asks (it moves sizes away from the ones asked; the product's own FEA floor: engines/gmsh/driver.SICN_FLOOR)
-SLIVER_FLOOR = 0.1
+#: when the engineer asks (it moves sizes away from the ones asked): the product's own FEA floor, read from
+#: engines/gmsh/driver.SICN_FLOOR (never a copy of its number)
+SLIVER_FLOOR = SICN_FLOOR
 
 
 def _worst_tet4(gmsh) -> float | None:
@@ -279,10 +282,6 @@ def _optimise(gmsh, controls: list[dict[str, Any]], result: dict[str, Any]) -> N
                                   if before is not None and after is not None else words})
 
 
-#: a tiny-feature clean-up's growth away from a short edge (the product's plan growth)
-SMALL_GROWTH = 1.3
-
-
 def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int | None,
                     applied: list[dict[str, Any]]) -> dict[str, Any]:
     """The tiny-feature clean-up the engineer set (the last one): MESH-9's merges (a face far narrower than the
@@ -295,6 +294,9 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
     from meshpipeline.engines.gmsh import fea_tiny as TINY
 
     h = min((float(b) for b, _ in sizer.base.values()), default=sizer._owner_base())
+    # a short edge's size grows away at the growth Opus set (set_growth), else the sizer's own default growth - the
+    # same rate every other size on this mesh grows at
+    growth = float(sizer.growth)
     merges: dict[str, Any] = {}
     said = []
     changed = 0
@@ -312,9 +314,9 @@ def _small_features(gmsh, controls: list[dict[str, Any]], sizer: Any, field: int
                 said.append(_none_merged(merges))
         if c.get("size", True):
             skip = {int(x) for ch in merges.get("chains") or [] for x in ch}
-            short = SHORT.plan_short(gmsh, {"base_size_m": h, "zones": [], "growth": SMALL_GROWTH}, skip=skip,
+            short = SHORT.plan_short(gmsh, {"base_size_m": h, "zones": [], "growth": growth}, skip=skip,
                                      skip_faces={int(s) for s in merges.get("faces") or {}})
-            ids, _bounds = SHORT.fields(gmsh, short, h, SMALL_GROWTH)
+            ids, _bounds = SHORT.fields(gmsh, short, h, growth)
             for i in ids:
                 # beyond its reach a short edge's field says nothing (the part sizes stand there)
                 gmsh.model.mesh.field.setNumber(i, "StopAtDistMax", 1)

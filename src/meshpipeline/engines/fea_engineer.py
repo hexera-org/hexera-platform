@@ -669,6 +669,29 @@ def is_engineer_workspace(ws: str | Path) -> bool:
     return (q.get("fea") or {}).get("made_by") == "engineer"
 
 
+def unreviewed_said(ws: str | Path) -> str:
+    """The plain line of a delivered engineer mesh that went out NOT reviewed (a safety mesh Opus never looked at:
+    engineer/session._unreviewed), read from the delivery's own files - FEA's quality.json or CFD's mesh_quality.json;
+    "" for a reviewed mesh or a run that is not the engineer's."""
+    from meshpipeline.engines.cfd_engineer import MARK_KEY
+    for name, key in (("quality.json", "fea"), ("mesh_quality.json", MARK_KEY)):
+        path = Path(ws) / name
+        if not path.is_file():
+            continue
+        try:
+            q = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001 - a file that cannot be read says nothing of a review
+            logger.info("engineer: %s was not read for its review mark", path, exc_info=True)
+            continue
+        mark = (q.get(key) or {}) if isinstance(q, dict) else {}
+        if mark.get("made_by") != "engineer":
+            continue
+        floor = mark.get("floor") or {}
+        if floor.get("reviewed") is False:
+            return str((floor.get("unreviewed") or {}).get("said") or "This mesh was not reviewed.")
+    return ""
+
+
 def engineer_results(ws: str | Path) -> dict | None:
     """The result block of a mesh the engineer delivered (the viewer's `fea`): the panel's numbers from the record
     (count, kind and order, worst element and how many under the floor, size range, growth), the check's rows and
@@ -704,6 +727,7 @@ def engineer_results(ws: str | Path) -> dict | None:
         ok = limit_met(r.get("measured"), str(r["op"]), r.get("limit")) if r.get("limit") is not None else None
         rows.append({**r, "ok": ok, "gating": r["key"] == "fea_inverted", "words": words(r)})
     met = (fea.get("floor") or {}).get("met", True)
+    not_reviewed = unreviewed_said(ws)
     return {
         "title": "FEA mesh", "made_by": "engineer", "elements": cells, "element_words": element_words,
         "summary": f"{cells:,} {element_words}, a solid mesh.",
@@ -713,8 +737,10 @@ def engineer_results(ws: str | Path) -> dict | None:
                   "under_floor": panel.get("under_floor"), "worst_where": panel.get("worst_where") or {},
                   "size_min_mm": panel.get("size_min_mm"), "size_median_mm": panel.get("size_median_mm"),
                   "size_max_mm": panel.get("size_max_mm"), "growth_max": panel.get("growth_max")},
-        "check": {"outcome": "pass" if met and not q.get("fatal") else "note", "rows": rows,
-                  "words": "" if met else (fea.get("floor") or {}).get("note") or ""},
+        "check": {"outcome": "pass" if met and not q.get("fatal") and not not_reviewed else "note", "rows": rows,
+                  "words": " ".join(w for w in ("" if met else (fea.get("floor") or {}).get("note") or "",
+                                                not_reviewed) if w)},
+        "reviewed": not not_reviewed,
         "exports": fea.get("exports") or {},
         "units": {"mesh": COMPLETED_MESH_UNIT.value, "words": export_units_words()},
     }
@@ -1079,7 +1105,11 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     build = session.s["builds"].get(str(out.delivered), {})
     report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")
     misses = list(build.get("final_check") or [])
-    floor = {"checked_in_loop": True, "met": not misses, "misses": misses,
+    # A SAFETY MESH OPUS NEVER LOOKED AT (engineer/session._unreviewed) is never written down as reviewed: the files,
+    # the result's check and the run's verdict say it went out unreviewed, and why
+    unreviewed = dict(session.t.get("unreviewed") or {})
+    floor = {"checked_in_loop": not unreviewed, "reviewed": not unreviewed,
+             **({"unreviewed": unreviewed} if unreviewed else {}), "met": not misses, "misses": misses,
              # a floor the engineer could not reach is let out only with its tries spent and the note said
              "note": report if misses else "",
              # why it may go out under the floor ("" = it may not): a fix tried, a cap or the stop rule hit
@@ -1145,7 +1175,10 @@ def keep_for_ledger(workspace, session: Any, out: Any, *, flow: bool = False) ->
                "numbers": {k: v for k, v in (b.get("numbers") or {}).items() if k != "worst_elements"},
                "summary": {k: summary[k] for k in ("elements", "nodes", "quality", "size_everywhere_mm", "layers",
                                                    "cfd", "through_wall") if k in summary},
-               "seconds": b.get("seconds"), "tries": tries}
+               "seconds": b.get("seconds"), "tries": tries,
+               # (a safety mesh is said as one, and whether Opus reviewed it: engineer/session._unreviewed)
+               **({"safety": dict(b["safety"])} if isinstance(b.get("safety"), dict) else {}),
+               "reviewed": not session.t.get("unreviewed")}
         (Path(workspace) / ENGINEER_FILE).write_text(json.dumps(rec, default=str), encoding="utf-8")
     except Exception:  # noqa: BLE001 - the ledger never costs a run its mesh
         logger.info("engineer: the build's ledger file was not written", exc_info=True)
@@ -1228,4 +1261,4 @@ def tell_change(ws: Path, state: Mapping | None, turn: Mapping, build: Mapping) 
 
 __all__ = ["ENGINEER_DIR", "ROLE_WORDS", "WORDS_FILE", "carry_over", "deck_name", "drive", "engineer_results",
            "final_check", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
-           "panel_numbers", "tell_change", "turn_input", "write_delivery"]
+           "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery"]

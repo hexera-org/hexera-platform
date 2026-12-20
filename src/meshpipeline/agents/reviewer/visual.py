@@ -124,6 +124,13 @@ async def node_reviewer(state: PipelineState) -> dict:
     if state.get("executor_success") is True and str(workspace) not in ("", ".") \
             and (is_engineer_workspace(workspace) or is_engineer_cfd(workspace)):
         logger.info("Reviewer: the AI mesh engineer reviewed this mesh itself - no second review - job_id=%s", job_id)
+        from meshpipeline.engines.fea_engineer import unreviewed_said
+        unreviewed = unreviewed_said(workspace)
+        if unreviewed:
+            # (a safety mesh Opus never looked at goes out, said plainly - never recorded as Opus's review)
+            return _reviewer_return(**{**_ENGINEER_REVIEWED, "reviewer_result": f"PASS\n(not reviewed: {unreviewed})",
+                                       "reviewer_feedback": unreviewed},
+                                    reviewer_axis_findings=[], reviewer_tool_calls=[0])
         return _reviewer_return(**_ENGINEER_REVIEWED, reviewer_axis_findings=[], reviewer_tool_calls=[0])
     manifest  = _recover_manifest(state.get("mesh_manifest", {}), workspace, job_id)
 

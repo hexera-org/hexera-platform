@@ -93,6 +93,22 @@ WORKER_FIX_CELL_ROOM = 1.25
 #: each worse than the first): after this many in a row a build is refused unless it reworks spots on the best build
 #: (rework_region) - Opus still decides; this only stops endless restarts
 NO_GAIN_STOP = 2
+#: THE SAFETY MESH KEEPS WHAT THE MESH IS FOR (clean-out, 20 Dec): the flow and its box, the ground, the files and
+#: names the user gets, how parts join. Every size and shape command is left out - the plain mesh has one size, which
+#: _safety_size takes from Opus's own sizes or the part's measured mesh
+SAFETY_KEEPS = frozenset({"flow", "domain", "ground", "exports", "group", "joints"})
+#: why a safety mesh went out without Opus looking at it, by why the turn stopped (TurnOutcome / t["stopped_by"])
+UNREVIEWED_WHY = {"the engineer could not be reached": "Opus could not be reached to look at it",
+                  "rounds": "the run used up its steps before Opus could look at it",
+                  "the engineer stopped using its tools": "Opus stopped working before it looked at it"}
+#: OPUS WRITES THE ENDING (clean-out, 20 Dec): a turn that ends on a rail (Opus unreachable, out of steps, no tools)
+#: is told by Opus from the facts, on a small thread of its own (the turn's thread may be what failed)
+ENDING_SYSTEM = ("You are the mesh engineer. This turn is ending now, for the reason in the facts. Write the ONE short, "
+                 "plain chat message the user reads. Use only the facts given: quote only their numbers, never "
+                 "invent one. Say plainly why it ended and what the user has now. When the facts say reviewed: false, "
+                 "never say or suggest the mesh was reviewed, checked or looked at; say it was not reviewed, which "
+                 "mesher and size it ended on and why. Never say a card waits or that Proceed starts anything.")
+
 #: THE CHAT'S STATUS LINE per tool (Areen, 15 Dec: "show what it is doing while it works"): plain words from the tool
 #: being run, never a number it has not measured. A tool not named here says nothing new.
 DOING = {"look_parts": "Looking at the part…", "look_faces_edges": "Looking at the faces and edges…",
@@ -2448,17 +2464,26 @@ class EngineerSession:
             return {"refused": "action is rebuild or deliver"}
         best = self.t["best"]
         if best is None:
-            if self.t["rebuilds"] < self.caps.rebuilds:
+            if self.t["rebuilds"] < self.caps.rebuilds and not self._stuck():
                 self.t["rebuild_decided"] = True
                 return {"refused": "no build has made a mesh yet: change the commands and build again"}
-            await self._safety_build()
-            best = self.t["best"]
-            if best is None:
-                self.t["phase"] = "must_report"
-                return {"checker": "no mesh could be built", "next": "write the report: say plainly what failed"}
+            if not self.t.get("safety_tried"):
+                # THE SAFETY MESH GOES TO OPUS'S REVIEW (clean-out, 20 Dec): built at a size from Opus's own sizes,
+                # then looked at and decided on like any build - never delivered unseen while Opus can look
+                bid = await self._safety_build(self._safety_why())
+                if self.t.get("best"):
+                    return self._safety_handed(bid)
+            self.t["phase"] = "must_report"
+            return {"checker": "no mesh could be built", "next": "write the report: say plainly what failed"}
+        safety = (self.s["builds"].get(best) or {}).get("safety")
+        if isinstance(safety, dict) and best in (self.t.get("looked") or []):
+            # (Opus looked at the safety mesh's pictures and decided on it: from here on it is reviewed like any build)
+            safety["reviewed"] = True
         verdict = next((c for c in self.t["checks"] if c["build"] == best), None)
         if verdict is None:
             verdict = await self._run_checker(best)
+        # THE SECOND REVIEW THAT WAS NOT REACHED IS NEVER A PASS (clean-out, 20 Dec): its numbers-only stand-in says so
+        by_numbers = verdict.get("by") == "numbers"
         failed = [lid for lid, ok in verdict["verdicts"].items() if not ok]
         rows = [{"id": lid, "measured": verdict["measured"].get(lid), "note": verdict["notes"].get(lid, "")}
                 for lid in failed]
@@ -2491,7 +2516,9 @@ class EngineerSession:
         noted = {"weigh": weigh} if weigh else {}
         if not rows:
             self.t["phase"] = "must_report"
-            return {"review": "passed every line", "product_check": "passes", "build": best,
+            return {"review": "the second review could not be reached: every line is inside its bar by the numbers "
+                              "only - do not call it reviewed" if by_numbers else "passed every line",
+                    "product_check": "passes", "build": best,
                     "summary": verdict.get("summary"), "delivering": self._delivering(best),
                     "next": "write the report (report)"}
         stuck = self._stuck()
@@ -2601,8 +2628,12 @@ class EngineerSession:
             return {"refused": "a study worker reports to its lead first: call report_to_lead with everything (a "
                                "short summary, every bad spot you found, what you fixed, what you left, and the "
                                "pictures of those spots), then report"}
-        if not self.t.get("best"):
-            await self._safety_build()
+        if not self.t.get("best") and not self.t.get("safety_tried"):
+            bid = await self._safety_build(self._safety_why())
+            if self.t.get("best") and not self.t.get("stopped_by"):
+                # (a report over no mesh, and now there is one: Opus looks at it and decides before it reports)
+                self.t["phase"] = "working"
+                return self._safety_handed(bid)
         message = str(a.get("message") or "").strip()
         if message:
             missing = NUM.unknown(message, self._allowed_numbers("report"))
@@ -2635,8 +2666,6 @@ class EngineerSession:
                 self.t["report_unfixed"] = True
             elif seen is None:
                 self.t["report_unfixed"] = True
-        if not message and not self.t.get("best"):
-            await self._safety_build()
         await self._deliver(out, message or self._fallback_words("report"))
         return {"delivered": self.t.get("best")}, [], True
 
@@ -2775,8 +2804,8 @@ class EngineerSession:
                 self.s["engine"] = b["engine"]
 
     async def _deliver(self, out: TurnOutcome, message: str) -> None:
-        if not self.t.get("best"):
-            await self._safety_build()
+        if not self.t.get("best") and not self.t.get("safety_tried"):
+            await self._safety_build(self._safety_why())
         self._mark_delivered(out)
         # A MESH UNDER THE FLOOR IS NEVER SILENT: the report names where and how bad, else the code's own line says it
         missing = self._unnamed_floor(message, self.t.get("best"))
@@ -2785,45 +2814,150 @@ class EngineerSession:
             missing += self._miss_lines(self.t.get("best"))
         if missing:
             message = (message + " " + " ".join(missing)).strip()
+        # A SAFETY MESH OPUS DID NOT LOOK AT IS SAID TO BE UNREVIEWED, by the code, every time (clean-out, 20 Dec):
+        # which mesher, which size, why it was built and why nobody reviewed it - and the record says so for the
+        # delivery's files (engines/fea_engineer.drive_with: floor["reviewed"])
+        unreviewed = self._unreviewed(self.t.get("best"))
+        if unreviewed:
+            self.t["unreviewed"] = unreviewed
+            if unreviewed["said"] not in message:
+                message = (message + " " + unreviewed["said"]).strip()
         self.t["report"] = message
         self._say(out, message)
         self.t["phase"] = "done"
 
-    async def _safety_build(self) -> None:
-        """The user always gets a mesh: when nothing the engineer built worked, the part is meshed plainly at a
-        twentieth of its size, and the report says so."""
-        route = self._route() or self.routes.get(CAT.default_engine(self.purpose))
+    def _safety_why(self) -> str:
+        """Why a safety mesh is being built, in plain words (no internal ids)."""
+        n = len([b for b in self.t.get("builds") or [] if not (self.s["builds"].get(b) or {}).get("safety")])
+        return ("no mesh was built this turn" if n == 0 else
+                f"none of the {n} meshes built this turn came out" if n > 1 else "the mesh built this turn did not come out")
+
+    def _safety_size(self, engine: str) -> tuple[float | None, str]:
+        """THE SAFETY MESH'S ONE SIZE (clean-out, 20 Dec: it was the part's diagonal / 20 on every part): (size in mm,
+        where it came from). Opus's own whole-part sizes first - in its commands now and in this turn's builds (a size
+        on every part, or the far size of a graded size) - the coarsest of them, since a plain mesh at the coarsest
+        size Opus planned is the least it asked for and the likeliest to build. Else the median element size measured
+        on a mesh of this part already built with this engine. Else (None, ...): the mesher's own sizes for this part,
+        which it measures from the part's curvature and wall thickness (its defaults, told to Opus by look_engines)."""
+        def whole(c: dict[str, Any]) -> float | None:
+            where = c.get("where") or []
+            v = None
+            if c.get("op") == "size" and where and all(isinstance(w, str) and (w == "all" or w.startswith("P"))
+                                                        for w in where):
+                v = c.get("size_mm")
+            elif c.get("op") == "graded_size":
+                v = c.get("far_mm")
+            try:
+                return float(v) if v is not None and float(v) > 0 else None
+            except (TypeError, ValueError):
+                return None
+        sets = [self.s.get("controls") or []] + [(self.s["builds"].get(b) or {}).get("controls") or []
+                                                  for b in reversed(self.t.get("builds") or [])]
+        own = [v for cs in sets for c in cs if isinstance(c, dict) and (v := whole(c)) is not None]
+        if own:
+            return round(max(own), 4), "the coarsest whole-part size Opus set"
+        order = [self.s.get("delivered")] + list(reversed(list(self.s["builds"])))
+        for bid in [b for b in dict.fromkeys(order) if b]:
+            b = self.s["builds"].get(bid) or {}
+            med = (((b.get("numbers") or {}).get("size_mm") or {}).get("median"))
+            if b.get("ok") and not b.get("safety") and b.get("engine") == engine and isinstance(med, int | float) \
+                    and med > 0:
+                return round(float(med), 4), f"the median element size measured on mesh {bid} of this part"
+        return None, "the mesher's own sizes for this part, from its measured curvature and wall thickness"
+
+    async def _safety_build(self, why: str) -> str | None:
+        """The user always gets a mesh: when nothing the engineer built worked, the part is meshed plainly at one size
+        derived from Opus's own sizes or the part's measured mesh (_safety_size), keeping what the mesh is for
+        (SAFETY_KEEPS). Tried once a turn. The build is recorded as a safety build, unreviewed until Opus looks at it
+        and decides on it (_t_decide); a delivery of it unreviewed says so (_unreviewed). Returns its id, or None."""
+        if self.t.get("safety_tried"):
+            return self.t.get("safety_build")
+        self.t["safety_tried"] = True
+        engine = self.s["engine"] if self._route() is not None else CAT.default_engine(self.purpose)
+        route = self.routes.get(engine)
         if route is None:
-            return
-        sc = self._ensure_scene()
-        size = round(sc.diag / 20.0, 4)
-        controls = [{"id": "S1", "op": "size", "where": ["all"], "size_mm": size,
-                     "sources": {"size_mm": {"from": "derived", "how": f"safety build: part size {sc.diag:g} mm / 20"}}}]
+            return None
+        size, size_from = self._safety_size(engine)
+        controls = [dict(c) for c in self.s.get("controls") or [] if c.get("op") in SAFETY_KEEPS]
+        if size is not None:
+            controls.append({"id": "S1", "op": "size", "where": ["all"], "size_mm": size,
+                             "sources": {"size_mm": {"from": "derived", "how": f"safety mesh: {size_from}"}}})
         bid = f"b{self.s['next_build']}"
         self.s["next_build"] += 1
         res = await asyncio.to_thread(route.build, self.dir, bid, controls, stall_s=self.caps.stall_s)
-        rec = {**res.to_dict(), "engine": route.name, "controls": controls, "note": "safety build",
-               "turn": len(self.s["turns"]), "safety": True}
+        rec = {**res.to_dict(), "engine": engine, "controls": controls, "note": "safety build",
+               "turn": len(self.s["turns"]),
+               "safety": {"why": why, "size_mm": size, "size_from": size_from, "mesher": engine, "reviewed": False}}
         if res.ok and res.facts_path:
             mesh = MeshFacts(res.facts_path, res.arrays_path)
             self._volume_vs_cad(mesh.facts)
             self._gap_vs_cad(mesh)
-            rec["measured"] = {ln["id"]: ACC.measure(ln, mesh, route.name) for ln in self.t.get("lines") or []}
+            rec["measured"] = {ln["id"]: ACC.measure(ln, mesh, engine) for ln in self.t.get("lines") or []}
             rec["numbers"] = self._numbers(mesh)
             rec["final_check"] = self._final_misses(rec, mesh)
+            if size is None:
+                # (the mesher sized it: the size said is the one measured on the mesh it made)
+                med = ((rec["numbers"].get("size_mm") or {}).get("median"))
+                rec["safety"]["size_mm"] = round(float(med), 4) if isinstance(med, int | float) else None
             self.t["best"] = bid
             self.t["safety_build"] = bid
         self.s["builds"][bid] = rec
         self.t["builds"].append(bid)
         await self._after_build(bid)
+        return bid
+
+    def _safety_handed(self, bid: str | None) -> dict[str, Any]:
+        """The safety mesh handed to Opus as a build to judge: what it is, why it was made, its size and where that
+        came from, its numbers and spots - LOOK, then decide (a fix within the caps, or deliver it)."""
+        b = self.s["builds"].get(str(bid)) or {}
+        s = b.get("safety") or {}
+        numbers = b.get("numbers") or {}
+        return {"safety_build": bid, "ok": b.get("ok"), "engine": b.get("engine"), "elements": b.get("elements"),
+                "why": s.get("why"), "size_mm": s.get("size_mm"), "size_from": s.get("size_from"),
+                "lines": [{"id": ln["id"], "says": ln.get("says"),
+                           "measured": (b.get("measured") or {}).get(ln["id"]),
+                           "inside_its_bar": ACC.within(ln, (b.get("measured") or {}).get(ln["id"]))}
+                          for ln in self.t.get("lines") or []],
+                "under_floor": numbers.get("under_floor"), "product_check": b.get("final_check") or "passes",
+                "spots": PS.brief(self._candidates(str(bid))) if b.get("ok") else [],
+                "rebuilds_left": self.caps.rebuilds - self.t["rebuilds"],
+                "next": f"nothing you planned built, so {bid} is a plain mesh of the whole part at one size. LOOK at "
+                        f"it (look_views on {bid}: its spots, the places that matter, a whole view), then decide: fix "
+                        "it where it is bad if rebuilds are left (rework_region), or deliver it. Your report says "
+                        "plainly it is a plain mesh of the whole part, its size, and why nothing planned built"}
+
+    def _unreviewed(self, bid: str | None) -> dict[str, Any] | None:
+        """A safety mesh about to go out that Opus never looked at and decided on: its facts and the plain line the
+        user reads. None for any other mesh."""
+        b = self.s["builds"].get(str(bid or "")) or {}
+        s = b.get("safety")
+        if not isinstance(s, dict) or s.get("reviewed") or str(bid) in (self.t.get("looked") or []):
+            # (looked at this turn - a safety mesh delivered before and looked at again before the report - is seen)
+            return None
+        mesher = str((CAT.ENGINES.get(str(s.get("mesher") or "")) or {}).get("name_user_reads") or s.get("mesher"))
+        size = s.get("size_mm")
+        at = f"at {size:g} mm ({s.get('size_from')})" if isinstance(size, int | float) else \
+            f"with {s.get('size_from')}"
+        nobody = UNREVIEWED_WHY.get(str(self.t.get("stopped_by") or ""), "Opus did not look at it before it went out")
+        said = (f"This is a plain mesh of the whole part and it was not reviewed: {s.get('why')}, so {mesher} meshed "
+                f"it {at}, and {nobody}.")
+        return {"build": bid, "mesher": s.get("mesher"), "size_mm": size, "size_from": s.get("size_from"),
+                "why": s.get("why"), "not_reviewed_because": nobody, "said": said}
 
     async def _force_report(self, out: TurnOutcome, why: str) -> None:
         self.t["phase"] = "must_report"
         self.t["stopped_by"] = why
         if not self.t.get("best"):
-            await self._safety_build()
+            await self._safety_build(self._safety_why())
         lead = "This run has used its steps"
-        if self.t.get("best"):
+        unreviewed = self._unreviewed(self.t.get("best"))
+        if unreviewed:
+            # (no steps left to look at it: it goes out unreviewed, and the report must not say otherwise)
+            note = (f"{lead}: nothing you planned built, and there are no steps left to look at the plain safety mesh "
+                    f"{self.t['best']}. It goes out NOT REVIEWED: write the report now without saying it was reviewed "
+                    f"or checked; this line is added after your words: {unreviewed['said']} It is the mesh the user "
+                    f"gets: {json.dumps(self._delivering(self.t['best']), default=str)}")
+        elif self.t.get("best"):
             note = (f"{lead}: write the report now for the best mesh ({self.t['best']}), saying what is met and what "
                     f"is not. It is the mesh the user gets: {json.dumps(self._delivering(self.t['best']), default=str)}")
         else:
@@ -2859,7 +2993,7 @@ class EngineerSession:
         n = b.get("elements") or (b.get("numbers") or {}).get("elements") or (b.get("numbers") or {}).get("cells")
         words = [f"Delivered: {int(n):,} {'cells' if self.purpose == 'cfd' else 'elements'}, engine "
                  f"{b.get('engine')}." if n else f"Delivered: a mesh from engine {b.get('engine')}."]
-        if b.get("safety"):
+        if b.get("safety") and not self._unreviewed(best):
             words.append("The meshes asked for did not build, so this is a plain mesh of the whole part.")
         if met:
             words.append("Met: " + "; ".join(met) + ".")
@@ -2869,23 +3003,84 @@ class EngineerSession:
             words.append(self._floor_line(m))
         return " ".join(words)
 
+    async def _ending_words(self, kind: str, why: str) -> str:
+        """OPUS WRITES THE ENDING (clean-out, 20 Dec): a turn ended by a rail is told in Opus's words, from the facts,
+        on a small thread of its own (the turn's own thread may be what failed). `kind`: "talk" (an answer that did
+        not come), "unchanged" (a change not worked on; the user's mesh stands) or "deliver" (the mesh delivered now).
+        Its words are checked like any other: every number in the record, no card claimed that does not wait. "" when
+        Opus cannot be reached or its words do not pass - the caller's plain factual line goes instead."""
+        best = self.t.get("best") if kind == "deliver" else None
+        unreviewed = self._unreviewed(best) if best else None
+        facts: dict[str, Any] = {
+            "why_the_turn_ends": why, "user_words_this_turn": self.t.get("words"),
+            "mesh_the_user_had_before": (self._last_delivered() or {}).get("build"),
+            "mesh_delivered_now": self._delivering(best) if best else None,
+            "nothing_delivered": kind == "deliver" and not best,
+            "reviewed": None if not best else not unreviewed,
+            "builds_tried_this_turn": [{"build": b, "made_a_mesh": bool((self.s["builds"].get(b) or {}).get("ok"))}
+                                       for b in self.t.get("builds") or []]}
+        if unreviewed:
+            facts["safety_mesh"] = {k: unreviewed[k] for k in ("mesher", "size_mm", "size_from", "why",
+                                                                "not_reviewed_because")}
+        asked = {"talk": "Their message was not answered: tell them plainly and ask them to send it again.",
+                 "unchanged": "Their change was not worked on and the mesh they have is unchanged: say so plainly and "
+                              "ask them to send it again.",
+                 "deliver": "Write the message delivered with the mesh: what they get, what was met and what was not, "
+                            "with its numbers."}[kind]
+        tool = TL.REPORT_ONLY[0] if kind == "deliver" else TL.REPLY
+        messages = [{"role": "system", "content": ENDING_SYSTEM},
+                    {"role": "user", "content": f"{asked} Answer with {tool['function']['name']}.\nTHE FACTS:\n"
+                                                + json.dumps(facts, default=str)}]
+        try:
+            reply = await self.engineer(messages, [tool])
+        except Exception:      # noqa: BLE001 - Opus not reached: the plain line goes
+            logger.warning("engineer: the ending could not be asked of the engineer", exc_info=True)
+            return ""
+        if reply is None or not reply.ok:
+            return ""
+        call = next((c for c in reply.tool_calls if c.name == tool["function"]["name"]), None)
+        words = ""
+        if call is not None:
+            try:
+                words = str((json.loads(call.arguments or "{}") or {}).get("message") or "")
+            except (json.JSONDecodeError, AttributeError):
+                words = ""
+        words = (words or str(reply.assistant_text or "")).strip()
+        if not words:
+            return ""
+        missing = NUM.unknown(words, self._allowed_numbers("report" if kind == "deliver" else "reply", facts))
+        if missing:
+            self.t.setdefault("unchecked_numbers", []).append({"message": words, "numbers": missing, "sent": ""})
+            return ""
+        if kind != "deliver" and _card_claims(words) and not self._card_waits():
+            words = without_card_claims(words)
+        self.t["ending_by"] = "engineer"
+        return words
+
     async def _fallback_end(self, out: TurnOutcome, why: str) -> None:
+        """The turn ends on a rail. Opus writes the words (_ending_words); only when it cannot, a plain factual line
+        that claims no review. A build turn still delivers a mesh: the best built, else the safety mesh."""
         self.t["stopped_by"] = why
         if self.t.get("mode") == "talk":
-            self._say(out, "I couldn't answer just now. Please send that again.")
+            self._say(out, await self._ending_words("talk", why)
+                      or "I couldn't answer just now. Please send that again.")
             self.t["phase"] = "done"
             return
         if not self.t.get("echo") and not self.t.get("builds"):
             if self.s.get("delivered"):
-                self._say(out, "I couldn't work on this change just now; the mesh you have is unchanged. Please send "
-                               "it again.")
+                self._say(out, await self._ending_words("unchanged", why)
+                          or "I couldn't work on this change just now; the mesh you have is unchanged. Please send it "
+                             "again.")
                 self.t["phase"] = "done"
                 return
         if not self.t.get("best"):
             # (the plain mesh first: the words then say the mesh the user really gets, never "nothing was delivered"
             # beside a delivered one - the CFD lab run, 16 Dec)
-            await self._safety_build()
-        await self._deliver(out, self._fallback_words(why))
+            await self._safety_build(self._safety_why())
+        words = await self._ending_words("deliver", why)
+        if not words:
+            self.t["ending_by"] = "code"
+        await self._deliver(out, words or self._fallback_words(why))
 
 
 def _bar_key(line: Any) -> tuple | None:
