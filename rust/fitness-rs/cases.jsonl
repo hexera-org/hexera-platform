@@ -1,0 +1,825 @@
+{"fn": "wilson_lower", "args": [1, 2], "ok": 0.09453120463920084, "post": true}
+{"fn": "wilson_lower", "args": [7, 100], "ok": 0.0343192608798127, "post": true}
+{"fn": "wilson_lower", "args": [42, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [2, 2147483647], "ok": 2.554022398146551e-10, "post": true}
+{"fn": "wilson_lower", "args": [255, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [-100, 9223372036854775807], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 9223372036854775807], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 42], "ok": 0.9162012079230888, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 2147483647], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-100, 255], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 2147483647], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-100, 7], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 9223372036854775807], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [42, 255], "ok": 0.12422264407817007, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 255], "ok": 0.0006925888923604833, "post": true}
+{"fn": "wilson_lower", "args": [-100, 1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [42, 2147483647], "ok": 1.4470103558296035e-08, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 7], "ok": 0.6456695613241317, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 100], "ok": 0.0017674320446096452, "post": true}
+{"fn": "wilson_lower", "args": [2, 42], "ok": 0.01315752479031286, "post": true}
+{"fn": "wilson_lower", "args": [255, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [100, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [255, 9223372036854775807], "ok": 2.4455668951615706e-17, "post": true}
+{"fn": "wilson_lower", "args": [-1, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [42, 100], "ok": 0.3279838260663658, "post": true}
+{"fn": "wilson_lower", "args": [2, 7], "ok": 0.08221892324928332, "post": true}
+{"fn": "wilson_lower", "args": [42, 9223372036854775807], "ok": 3.369083516358371e-18, "post": true}
+{"fn": "wilson_lower", "args": [1, 2147483647], "ok": 8.220065062789356e-11, "post": true}
+{"fn": "wilson_lower", "args": [42, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [255, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [42, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-100, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [255, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [7, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [100, 42], "ok": 0.9162012079230888, "post": true}
+{"fn": "wilson_lower", "args": [-1, 100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [42, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [42, 7], "ok": 0.6456695613241317, "post": true}
+{"fn": "wilson_lower", "args": [42, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, 9223372036854775807], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 9223372036854775807], "ok": 2.3282079631467036e-10, "post": true}
+{"fn": "wilson_lower", "args": [0, 7], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 7], "ok": 0.025679624057823897, "post": true}
+{"fn": "wilson_lower", "args": [7, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [100, 7], "ok": 0.6456695613241317, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [100, 100], "ok": 0.9630065012310038, "post": true}
+{"fn": "wilson_lower", "args": [1, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, 255], "ok": 0.013359586332576237, "post": true}
+{"fn": "wilson_lower", "args": [0, 100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [100, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 100], "ok": 0.9630065012310038, "post": true}
+{"fn": "wilson_lower", "args": [2, 255], "ok": 0.002153512812869851, "post": true}
+{"fn": "wilson_lower", "args": [100, 2147483647], "ok": 3.8290024107776434e-08, "post": true}
+{"fn": "wilson_lower", "args": [-100, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, 7], "ok": 0.6456695613241317, "post": true}
+{"fn": "wilson_lower", "args": [100, 9223372036854775807], "ok": 8.915090921091272e-18, "post": true}
+{"fn": "wilson_lower", "args": [-1, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 9223372036854775807], "ok": 1.9138830384446024e-20, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 7], "ok": 0.6456695613241317, "post": true}
+{"fn": "wilson_lower", "args": [100, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-100, 100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 7], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 42], "ok": 0.9162012079230888, "post": true}
+{"fn": "wilson_lower", "args": [255, 100], "ok": 0.9630065012310038, "post": true}
+{"fn": "wilson_lower", "args": [-1, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 255], "ok": 0.9851590278547393, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [255, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 100], "ok": 0.9630065012310038, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 2147483647], "ok": 0.9999999982111815, "post": true}
+{"fn": "wilson_lower", "args": [2, 9223372036854775807], "ok": 5.946546785034488e-20, "post": true}
+{"fn": "wilson_lower", "args": [7, 9223372036854775807], "ok": 3.6763819231071253e-19, "post": true}
+{"fn": "wilson_lower", "args": [2, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [-100, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, 2147483647], "ok": 1.5789940143363343e-09, "post": true}
+{"fn": "wilson_lower", "args": [255, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [255, 7], "ok": 0.6456695613241317, "post": true}
+{"fn": "wilson_lower", "args": [42, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-100, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2, 100], "ok": 0.0055019675006616475, "post": true}
+{"fn": "wilson_lower", "args": [2, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, 2147483647], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [-100, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 7], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 255], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [2, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [7, 42], "ok": 0.08315916601175122, "post": true}
+{"fn": "wilson_lower", "args": [255, 2147483647], "ok": 1.0503629907369154e-07, "post": true}
+{"fn": "wilson_lower", "args": [255, 255], "ok": 0.9851590278547393, "post": true}
+{"fn": "wilson_lower", "args": [100, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 255], "ok": 0.9851590278547393, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 9223372036854775807], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 42], "ok": 0.004215404087799045, "post": true}
+{"fn": "wilson_lower", "args": [-100, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 255], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [100, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, -2147483648], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, 42], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [255, 42], "ok": 0.9162012079230888, "post": true}
+{"fn": "wilson_lower", "args": [-100, 2147483647], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, -100], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9223372036854775807, 1], "ok": 0.2065493117918027, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [0, 1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [7, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [2147483647, 2147483647], "ok": 0.9999999982111815, "post": true}
+{"fn": "wilson_lower", "args": [0, 255], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-2147483648, 1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-1, 0], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [42, 42], "ok": 0.9162012079230888, "post": true}
+{"fn": "wilson_lower", "args": [100, 255], "ok": 0.33425776302212135, "post": true}
+{"fn": "wilson_lower", "args": [100, -1], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [-7, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [2147483648, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [-2147483649, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [9007199254740993, 2], "ok": 0.3423802239546494, "post": true}
+{"fn": "wilson_lower", "args": [-9223372036854775808, 2], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, -7], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 2147483648], "ok": 8.220065058961598e-11, "post": true}
+{"fn": "wilson_lower", "args": [1, -2147483649], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_lower", "args": [1, 9007199254740993], "ok": 1.959816231367273e-17, "post": true}
+{"fn": "wilson_lower", "args": [1, -9223372036854775808], "ok": {"$float": "0.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 255], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, 100], "ok": 0.03699349876899627, "post": true}
+{"fn": "wilson_upper", "args": [1, 7], "ok": 0.5131278321392249, "post": true}
+{"fn": "wilson_upper", "args": [42, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2, 9223372036854775807], "ok": 7.907072076053428e-19, "post": true}
+{"fn": "wilson_upper", "args": [7, 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 9223372036854775807], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [0, 2147483647], "ok": 1.7888186854371547e-09, "post": true}
+{"fn": "wilson_upper", "args": [0, 1], "ok": 0.7934506882081973, "post": true}
+{"fn": "wilson_upper", "args": [2, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [1, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [0, 255], "ok": 0.014840972145260868, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, 9223372036854775807], "ok": 1.3185444335080303e-17, "post": true}
+{"fn": "wilson_upper", "args": [100, 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, 9223372036854775807], "ok": 3.125513365160651e-17, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 2147483647], "ok": 1.7888186854371547e-09, "post": true}
+{"fn": "wilson_upper", "args": [255, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [42, 2147483647], "ok": 2.6434263209235192e-08, "post": true}
+{"fn": "wilson_upper", "args": [2, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [1, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 255], "ok": 0.014840972145260868, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 255], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 1], "ok": 0.7934506882081973, "post": true}
+{"fn": "wilson_upper", "args": [-1, 2147483647], "ok": 1.7888186854371547e-09, "post": true}
+{"fn": "wilson_upper", "args": [42, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [42, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 9223372036854775807], "ok": 1.5667366556304794e-18, "post": true}
+{"fn": "wilson_upper", "args": [1, 255], "ok": 0.02187512072627089, "post": true}
+{"fn": "wilson_upper", "args": [255, 2147483647], "ok": 1.342397758244596e-07, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 42], "ok": 0.08379879207691124, "post": true}
+{"fn": "wilson_upper", "args": [0, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 2147483647], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2, 255], "ok": 0.028140934279132026, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 255], "ok": 0.014840972145260868, "post": true}
+{"fn": "wilson_upper", "args": [2, 2147483647], "ok": 3.396061592388884e-09, "post": true}
+{"fn": "wilson_upper", "args": [-100, 7], "ok": 0.35433043867586833, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 42], "ok": 0.30604002870618957, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 1], "ok": 0.7934506882081973, "post": true}
+{"fn": "wilson_upper", "args": [42, 100], "ok": 0.5179351337366737, "post": true}
+{"fn": "wilson_upper", "args": [-1, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 7], "ok": 0.35433043867586833, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, 255], "ok": 0.014840972145260868, "post": true}
+{"fn": "wilson_upper", "args": [-100, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 9223372036854775807], "ok": 4.1649180646148587e-19, "post": true}
+{"fn": "wilson_upper", "args": [-1, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [0, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2, 100], "ok": 0.07001179131757478, "post": true}
+{"fn": "wilson_upper", "args": [7, 255], "ok": 0.05556854812627815, "post": true}
+{"fn": "wilson_upper", "args": [255, 255], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, 2147483647], "ok": 1.7888186854371547e-09, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2, 7], "ok": 0.6410655504689458, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 42], "ok": 0.08379879207691124, "post": true}
+{"fn": "wilson_upper", "args": [-100, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [1, 9223372036854775807], "ok": 6.141934105741407e-19, "post": true}
+{"fn": "wilson_upper", "args": [2, 42], "ok": 0.1578985251840354, "post": true}
+{"fn": "wilson_upper", "args": [42, 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [1, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 2147483647], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [1, 2147483647], "ok": 2.6379406081924533e-09, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [42, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 100], "ok": 0.03699349876899627, "post": true}
+{"fn": "wilson_upper", "args": [2, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 2147483647], "ok": 6.729082684783166e-09, "post": true}
+{"fn": "wilson_upper", "args": [0, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [1, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 100], "ok": 0.13749514806152413, "post": true}
+{"fn": "wilson_upper", "args": [2, -2147483648], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 9223372036854775807], "ok": 4.1649180646148587e-19, "post": true}
+{"fn": "wilson_upper", "args": [1, 100], "ok": 0.05448619674900669, "post": true}
+{"fn": "wilson_upper", "args": [2, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [2147483647, 9223372036854775807], "ok": 2.328404911927203e-10, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, 100], "ok": 0.03699349876899627, "post": true}
+{"fn": "wilson_upper", "args": [255, 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [1, 2], "ok": 0.9054687953607992, "post": true}
+{"fn": "wilson_upper", "args": [100, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [42, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, 9223372036854775807], "ok": 4.1649180646148587e-19, "post": true}
+{"fn": "wilson_upper", "args": [1, 42], "ok": 0.12321201693783071, "post": true}
+{"fn": "wilson_upper", "args": [0, 42], "ok": 0.08379879207691124, "post": true}
+{"fn": "wilson_upper", "args": [100, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [0, 100], "ok": 0.03699349876899627, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [-100, 1], "ok": 0.7934506882081973, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-1, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, 100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [9223372036854775807, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [42, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [42, 9223372036854775807], "ok": 6.154706538981353e-18, "post": true}
+{"fn": "wilson_upper", "args": [42, 42], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, 42], "ok": 0.08379879207691124, "post": true}
+{"fn": "wilson_upper", "args": [0, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [0, 9223372036854775807], "ok": 4.1649180646148587e-19, "post": true}
+{"fn": "wilson_upper", "args": [100, 1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [255, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, 255], "ok": 0.4532569564601899, "post": true}
+{"fn": "wilson_upper", "args": [100, -1], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [0, 7], "ok": 0.35433043867586833, "post": true}
+{"fn": "wilson_upper", "args": [1, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [100, 2147483647], "ok": 5.663105191597993e-08, "post": true}
+{"fn": "wilson_upper", "args": [42, 255], "ok": 0.21514130194865194, "post": true}
+{"fn": "wilson_upper", "args": [0, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [7, -100], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-100, 0], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483648, 7], "ok": 0.35433043867586833, "post": true}
+{"fn": "wilson_upper", "args": [-7, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [2147483648, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-2147483649, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [9007199254740993, 2], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [-9223372036854775808, 2], "ok": 0.6576197760453506, "post": true}
+{"fn": "wilson_upper", "args": [7, -7], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 2147483648], "ok": 6.7290826816496914e-09, "post": true}
+{"fn": "wilson_upper", "args": [7, -2147483649], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "wilson_upper", "args": [7, 9007199254740993], "ok": 1.60433833536561e-15, "post": true}
+{"fn": "wilson_upper", "args": [7, -9223372036854775808], "ok": {"$float": "1.0"}, "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[[], {}, []], "tab\tseparatedkey_name-1", "a.b.c"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[null, "x", true], "src/a/b.tsab", "😀"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[null, {"a": "b"}], "key_name-1", "1"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[[], null, null], "﻿bom", "😀HELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, 0], "abc{name} has {count} items", ":Hello World"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, null, null], "y_n", "key_name-1"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "g", ".leading"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, true, {}], "abc", "HELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1], true, {"a": "b"}], "日本語のテキスト", "abc"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [{"a": "b"}, "hello﻿bo", "hello﻿bom"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0], "abc", "{name} has {count} items"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[], ".leading", "straße"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [["x", [], {"a": {"b": "c"}}], "key_name-1", "y_na"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "😀", "a.b.c"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["x", {"a": "b"}], "./x/**/*.json", "﻿bom"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, ["a", 1]], "étab\tseparated", "{name} has {count} items"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true, "x"], "L", "HELLO"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[{}], "a..b", "HELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "{name} has {count} items", "line1\nline2"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, 0, 0], "./x/**/*.json", "./x/**/*.json"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["x", {"a": "b"}], "key_name-1", "ab"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "ns:key.path", "pat"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {"a": {"b": "c"}}], "hello world", "straßeline1\nline2"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}], "line1\nline2", "key_name-1"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null], "aabc", "./x/**/*.json"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[{}, {"a": {"b": "c"}}], "a😀b😀c", "é"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, null], "abline1\nline2", ":"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true], "ünïcödé", "d"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [{"a": {"b": "c"}}, "abc", "trailing.Hello World"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "key_name-1", "-1"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, {}], "HELLO", "abemoji 👍🏽 mix"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null, "x", null], "ne1\nline", "line1\nline2"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {"a": "b"}], "ΣΊΣΥΦΟΣ", "a"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [null, "﻿bomline1\nline2", "a:b:c"], "error": "TypeError: 'NoneType' object is not iterable", "post": true}
+{"fn": "class_levels", "args": [["x", "x", ["a", 1]], "", "ab"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true], "HELLO  padded  ", "src/a/b.ts"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[], "tab\tseparated", "  padded  "], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "😀b", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [["a", 1], "  padded  Hello World", "hello"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}], "é", "ab"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true], "./x/**/*.jsonstraße", "a:b:c"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[null], "abc", "emoji 👍🏽 mix"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [["x"], "日本語のテキスト.leading", "a"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true], "a", ".leading"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[0, ["a", 1], ["a", 1]], "ΣΊΣΥΦΟΣ", "Φ"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[["a", 1], 0, []], "é", "hello"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1], {"a": {"b": "c"}}, {"a": "b"}], "İstanbulkey_name-1", "./x/**/*.jsona😀b😀c"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{}], "ünïcödé", "ünïcödé"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "trailing.", "😀"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, null], "emoji 👍🏽 mix", ".leading"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "./x/**/*.jsonkey_name-1", "tab\tseparated"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [{"a": "b"}, "a..b", "."], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "hello", "l"], "ok": [], "post": true}
+{"fn": "class_levels", "args": ["x", "ünïcödé", "ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": ["x", "日本語のテキスト", "hello world"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[[], 0, {"a": {"b": "c"}}], "abab", "a..b"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [{"a": "b"}, "﻿bom", "hello world"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "./x/**/*.json", "a:b:c"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[true, {"a": {"b": "c"}}, 0], "﻿bom", "emoji 👍🏽 mix"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [["x", "x"], "a.b.c", "﻿bom"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "hello world", "or"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, 0], "a", "straße"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0], "é", ".leading"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[], "tab\tseparated", "line1\nline2é"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {"a": "b"}], "b:c", "a:b:c"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": ["x", " ", "emoji 👍🏽 mix"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null, []], "{name} has {count} items", "S {COUNT} IT"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[0], "src/a/b.ts", "Hello Worldline1\nline2"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[], "HELLO", "hello world"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "HELLOabc", ":"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "a.b.c", ""], "ok": [], "post": true}
+{"fn": "class_levels", "args": [["x"], "a😀b😀c", "é"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{}, null], "ünïcödéabc", "./x/**/*.json"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[true, ["a", 1], "x"], ".leading", "key_name-1"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[null], "😀", "日本語のテキスト"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {}], "Hello Worldhello", "l"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], ".leading", "emoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {}], "./x/**/*.json", "ΣΊΣΥΦΟΣ"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["x", [], {}], "a", "a"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, []], "..", "a..b"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}], "trailing.:", "ng."], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[[], []], "  padded  ", "ab"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[true], "", "./x/**/*.json"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [true, "line1\nline2", "Hello WorldHello World"], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "class_levels", "args": [[], "a", ".leadingİstanbul"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[true, "x", 0], "emoji 👍🏽 mix", "trailing."], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [{"a": {"b": "c"}}, ".leading", "hello world"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [true, "trailing.", "a./x/**/*.json"], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "class_levels", "args": [[true, {}, null], "", "日本語のテキスト"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "HELLO", "tab\tseparated"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1], {}, 0], "ünïcödé", ".leading😀"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true, ["a", 1]], "", ""], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[0], ".le", ".leadingns:key.path"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[], "hello", "a"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, {}, []], "src/a/b.ts", "{name} has {count} items"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null, [], "x"], "é", "﻿bom😀"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[true, {"a": "b"}, {"a": "b"}], "key_name-1", ":"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[{}, true, true], "{name} has {count} items", "a"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, ["a", 1], {"a": "b"}], "src/a/b.ts", "{name} has {count} items"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "😀", "tab\tseparated"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[[], {}], "straße", "ße"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "abc", ".leading"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "é", "́"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{}, 0], "﻿bom", "{name} has {count} items"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "́", "éemoji 👍🏽 mix"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[["a", 1], ["a", 1]], "emoji 👍🏽 mix", "./x/**/*.json"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null, {"a": {"b": "c"}}, null], "ab", "{name} has {count} items"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [["x"], ".leading", "hello"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}], "﻿bom", "ab"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true, []], "  padded  ab", "İstanbul"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[], "line1\nline2", "2"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "", "a..b"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}], "tab\tseparated", "HELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1]], "emoji 👍🏽 mix", "😀"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "o", "hello"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "a.b.c", "Hello World"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{}, ["a", 1]], "Hello World", "r"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1]], ":", ""], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [true, "ΣΊΣΥΦΟΣ", "é:"], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "class_levels", "args": [["x", {}, {"a": "b"}], "a:b:c", "HELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[[]], "straßea:b:c", "Hello World"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "./x/**/*.json", "Hello World"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [["x", 0, ["a", 1]], "hello world", "trailing."], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "a😀b😀c", "a😀b😀c"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[["a", 1]], "ünïcödé", "  padded  "], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "ΣΊΣΥΦΟΣ", "line1\nline2"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[true], "ünïcödé", "hello"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {"a": {"b": "c"}}], "ΣΊΣΥΦΟΣ", "ünïcödé.leading"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0], "ns:key.path", "abchello"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[], "emoji 👍🏽 mix", "😀"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[true], "ünïcödékey_name-1", "ab"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[[]], "line1\nline2", "hello worldünïcödé"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}], "İstanbul", "a..b"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, 0, true], "日本語のテキスト", "é"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0, ["a", 1], null], "line1\nline2", "key_name-1"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[{}], "./x/**/*.jsontab\tseparated", "hello"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "E", "key_name-1"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[["a", 1]], "日本語のテキスト", "hello world"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "a", "A"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[["a", 1], null], ".leading", "din"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1]], "é", "src/a/b.ts"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [0, "stanbulH", "İstanbulHELLO"], "error": "TypeError: 'int' object is not iterable", "post": true}
+{"fn": "class_levels", "args": [true, "line1\nline2", "hello world"], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "class_levels", "args": [["x", []], "ns:key.path", "﻿bom"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0, {}], "ab.leading", "😀"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {"a": {"b": "c"}}], ".leading", ".leading"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "trailing.", "straße"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": ["x", "é﻿bom", "﻿"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["x", [], {}], ".leading", "ΣΊΣΥΦΟΣ"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}], "a", "日本語のテキスト"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "./x/**/*.jsonns:key.path", "*.jsonns:k"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, {"a": "b"}, null], "hello world", "Hello World"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "ns:key.pathé", "HELLOline1\nline2"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true], "ΣΊΣΥΦΟΣtrailing.", "日本語のテキスト"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[null], ":", "tab\tseparated"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[], "😀a.b.c", "trailing."], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}], "Hello World", ""], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null, 0, true], "日本語のテキストİstanbul", "tab\tseparatedtrailing."], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [{}, "", "ünïcödé"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "straße", "trailing."], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "a..btab\tseparated", "  padded  "], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, null, {"a": {"b": "c"}}], "😀", "key_name-1"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{}, {"a": "b"}, []], "./x/**/*.json", "é"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[], "a.b.c", "HELLO"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[], "日本語のテキスト", "hello world"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [{"a": "b"}, "😀", "a"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "", "tab\tseparated"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[true, true], "ΣΊΣΥΦΟΣ", "./x/**/*.json"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [["x", {"a": "b"}, "x"], "ab", "a..b"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{}, {"a": "b"}], "line1\nline2", "tab\tseparated"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}], "aba..b", "a..b"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}], "line1\nline2", "e1\nlin"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, {"a": "b"}, null], "src/a/b.ts", "İstanbultrailing."], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[null, true, 0], "́", "é"], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[null, ["a", 1]], "ΣΊΣΥΦΟΣ", "trailing."], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}], ".leading", "a:b:c"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}], "key_name-1a😀b😀c", "a.b.c"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, ["a", 1], ["a", 1]], "hello world", "L"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0, {"a": "b"}], "a..b", "a😀b😀c"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [{"a": "b"}, "日本語のテキスト./x/**/*.json", "Hello World"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, []], "LO", "HELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [{"a": {"b": "c"}}, "hello world", "tab\tseparatedsrc/a/b.ts"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "emoji 👍🏽 mix", "hello world"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, 0, {"a": "b"}], "straße", "ns:key.path"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [["a", 1], "abc", "日本語のテキスト"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{}, 0], "abc", "{name} has {count} items"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [[[], {"a": {"b": "c"}}], "A.", "a.b.c"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [{"a": "b"}, "emoji 👍🏽 mix", "hello"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "Hello World", "é"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [["x"], "E", "é"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[[], 0], ":", ":"], "error": "ValueError: not enough values to unpack (expected 2, got 0)", "post": true}
+{"fn": "class_levels", "args": [{"a": {"b": "c"}}, "line1\nline2", "  padded  "], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[["a", 1], []], "tab\tseparated", "日本語のテキスト"], "error": "ValueError: not enough values to unpack (expected 4, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, null], "﻿bom", "a"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[0], "a", "aba😀b😀c"], "error": "TypeError: cannot unpack non-iterable int object", "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, "x"], "a:b:c", "line1\nline2"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[], "straße", "ns:key.path"], "ok": [], "post": true}
+{"fn": "class_levels", "args": [[{"a": {"b": "c"}}, [], []], "  padded  ", "emoji 👍🏽 mix"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[{"a": "b"}, {"a": {"b": "c"}}, ["a", 1]], "", "Hello WorldHELLO"], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "héllo wörld", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "👍🏽 thumbs", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "日本語", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "é", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "İstanbul", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "straße", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "ılık ırmak", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "👨‍👩‍👧 family", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "a b", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "ΣΊΣΥΦΟΣ", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "a😀b", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "﻿bom", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "a²b x½ y①", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "aⅠb Ⅻ", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "a𐐀b 𝐀bc", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "कि ٣٤", "il"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "héllo wörld"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "👍🏽 thumbs"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "日本語"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", ""], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "é"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "İstanbul"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "straße"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "ılık ırmak"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "👨‍👩‍👧 family"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "a b"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "ΣΊΣΥΦΟΣ"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "a😀b"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "﻿bom"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "a²b x½ y①"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "aⅠb Ⅻ"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "a𐐀b 𝐀bc"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "class_levels", "args": [[true, {}], "trailing.", "कि ٣٤"], "error": "TypeError: cannot unpack non-iterable bool object", "post": true}
+{"fn": "ranked_engines", "args": [["a:b:c"], []], "ok": ["a:b:c"], "post": true}
+{"fn": "ranked_engines", "args": [[], []], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["./x/**/*.json"], [":", "İstanbul", "key_name-1"]], "ok": ["./x/**/*.json"], "post": true}
+{"fn": "ranked_engines", "args": [["{name} has {count} items", "hello  padded  "], []], "ok": ["{name} has {count} items", "hello  padded  "], "post": true}
+{"fn": "ranked_engines", "args": [["HELLO", "ab"], [":", "日本語のテキスト  padded  "]], "ok": ["HELLO", "ab"], "post": true}
+{"fn": "ranked_engines", "args": [["a..b", "日本語のテキスト", "hello world"], ["{name} has {count} items", "ns:key.path", ""]], "ok": ["a..b", "日本語のテキスト", "hello world"], "post": true}
+{"fn": "ranked_engines", "args": [["a..b", "a😀b😀c"], ["aline1\nline2", "ΣΊΣΥΦΟΣ日本語のテキスト", "😀"]], "ok": ["a..b", "a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [["a:b:c", "  padded  ", "  padded  "], ["straße"]], "ok": ["a:b:c", "  padded  ", "  padded  "], "post": true}
+{"fn": "ranked_engines", "args": [["éabc", "tab\tseparated"], ["ns:key.path", "ab", "a:b:c"]], "ok": ["éabc", "tab\tseparated"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparated", "a.b.c"], []], "ok": ["tab\tseparated", "a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts", "HELLO"], ["straße", "ab", "  padded  "]], "ok": ["src/a/b.ts", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [["trailing.", "a.b.c", "hello world"], ["src/a/b.ts", "trailing.", "é"]], "ok": ["trailing.", "a.b.c", "hello world"], "post": true}
+{"fn": "ranked_engines", "args": [["日本語のテキスト"], ["straßeemoji 👍🏽 mix"]], "ok": ["日本語のテキスト"], "post": true}
+{"fn": "ranked_engines", "args": [["😀", "a", "a:b:c"], ["tab\tseparated"]], "ok": ["😀", "a", "a:b:c"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path", "ΣΊΣΥΦΟΣ"], []], "ok": ["ns:key.path", "ΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [["./x/**/*.json", "hello worldhello world"], ["HELLO", "ünïcödé", ""]], "ok": ["./x/**/*.json", "hello worldhello world"], "post": true}
+{"fn": "ranked_engines", "args": [["a..b"], ["ns:key.path", "{name} has {count} items"]], "ok": ["a..b"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["./x/**/*.json", "a😀b😀c", "HELLO"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts", "Hello World"], ["{name} has {count} items", "a:b:c"]], "ok": ["src/a/b.ts", "Hello World"], "post": true}
+{"fn": "ranked_engines", "args": [["hello world", "a..b", "ns:key.path"], [""]], "ok": ["hello world", "a..b", "ns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["日本語のテキストΣΊΣΥΦΟΣ", "a"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["日本語のテキストa.b.c", "abc", ""], []], "ok": ["日本語のテキストa.b.c", "abc", ""], "post": true}
+{"fn": "ranked_engines", "args": [["straße"], ["hello", "ΣΊΣΥΦΟΣ", "a.b.cns:key.path"]], "ok": ["straße"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c", "﻿bom", "a😀b😀c"], []], "ok": ["a.b.c", "﻿bom", "a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbul"], ["./x/**/*.jsonab", "ünïcödé", "HELLO  padded  "]], "ok": ["İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1😀", "./x/**/*.jsona.b.c", ".leading"], []], "ok": ["key_name-1😀", "./x/**/*.jsona.b.c", ".leading"], "post": true}
+{"fn": "ranked_engines", "args": [["ab"], []], "ok": ["ab"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparatedHELLO", "😀", "key_name-1"], []], "ok": ["tab\tseparatedHELLO", "😀", "key_name-1"], "post": true}
+{"fn": "ranked_engines", "args": [[".leadingünïcödé", "straße", "./x/**/*.jsona:b:c"], []], "ok": [".leadingünïcödé", "straße", "./x/**/*.jsona:b:c"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparatedhello world", "😀a.b.c"], ["tab\tseparated", "﻿bom"]], "ok": ["tab\tseparatedhello world", "😀a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["﻿bom"], ["😀hello world"]], "ok": ["﻿bom"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparated", ":.leading", ".leading"], ["src/a/b.ts"]], "ok": ["tab\tseparated", ":.leading", ".leading"], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix", "  padded  "], ["emoji 👍🏽 mixns:key.path", "", "ab"]], "ok": ["emoji 👍🏽 mix", "  padded  "], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣ", "😀", "İstanbul"], []], "ok": ["ΣΊΣΥΦΟΣ", "😀", "İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["hello", "a😀b😀c", "ab"], []], "ok": ["hello", "a😀b😀c", "ab"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c"], ["a😀"]], "ok": ["a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c"], ["key_name-1abc"]], "ok": ["a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [[], [":", "a..b", "  padded  "]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["{name} has {count} items", "emoji 👍🏽 mixemoji 👍🏽 mix", "atab\tseparated"], []], "ok": ["{name} has {count} items", "emoji 👍🏽 mixemoji 👍🏽 mix", "atab\tseparated"], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1  padded  ", "key_name-1trailing."], ["a😀b😀c"]], "ok": ["key_name-1  padded  ", "key_name-1trailing."], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1﻿bom"], [":trailing.", "a.b.c", "ünïcödétrailing."]], "ok": ["key_name-1﻿bom"], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbul", "hellotrailing.", "HELLO"], ["a:b:c", "﻿bom"]], "ok": ["İstanbul", "hellotrailing.", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["straße", "a"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["{name} has {count} items", ":"], ["trailing.﻿bom", "{name} has {count} items"]], "ok": ["{name} has {count} items", ":"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["﻿bom"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["straße", "straße"], []], "ok": ["straße", "straße"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparated", "tab\tseparated", "HELLO"], ["é", "tab\tseparated", "日本語のテキスト"]], "ok": ["tab\tseparated", "tab\tseparated", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [["ünïcödétab\tseparated"], ["helloé"]], "ok": ["ünïcödétab\tseparated"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["hello", "a😀b😀c", "ΣΊΣΥΦΟΣ"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path"], ["HELLO", "  padded  ", "Hello World"]], "ok": ["ns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["trailing."]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [[":", "😀"], ["straße", "hello world"]], "ok": [":", "😀"], "post": true}
+{"fn": "ranked_engines", "args": [["日本語のテキスト"], []], "ok": ["日本語のテキスト"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparated", "Hello World"], ["ab", "a😀b😀c"]], "ok": ["tab\tseparated", "Hello World"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c"], ["a..b"]], "ok": ["a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["﻿bom", "a.b.c"], ["src/a/b.ts"]], "ok": ["﻿bom", "a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [[":", "emoji 👍🏽 mix", "emoji 👍🏽 mix"], []], "ok": [":", "emoji 👍🏽 mix", "emoji 👍🏽 mix"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["ünïcödé"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [[], ["日本語のテキスト"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["éé", "trailing."], ["a..b", "日本語のテキスト", "ΣΊΣΥΦΟΣ"]], "ok": ["éé", "trailing."], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts", "straße", "ns:key.pathhello world"], []], "ok": ["src/a/b.ts", "straße", "ns:key.pathhello world"], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbul"], ["  padded  Hello World", "﻿bom"]], "ok": ["İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path"], []], "ok": ["ns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [[".leading"], ["", "emoji 👍🏽 mixé", "./x/**/*.json"]], "ok": [".leading"], "post": true}
+{"fn": "ranked_engines", "args": [["ab", "日本語のテキスト", "key_name-1"], ["﻿bomsrc/a/b.ts", "emoji 👍🏽 mix"]], "ok": ["ab", "日本語のテキスト", "key_name-1"], "post": true}
+{"fn": "ranked_engines", "args": [[".leading  padded  ", "{name} has {count} items"], ["😀", "ΣΊΣΥΦΟΣ"]], "ok": [".leading  padded  ", "{name} has {count} items"], "post": true}
+{"fn": "ranked_engines", "args": [["日本語のテキスト", "ΣΊΣΥΦΟΣ", "abkey_name-1"], ["a.b.c"]], "ok": ["日本語のテキスト", "ΣΊΣΥΦΟΣ", "abkey_name-1"], "post": true}
+{"fn": "ranked_engines", "args": [[":"], ["﻿bom"]], "ok": [":"], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbula..b"], ["ünïcödéemoji 👍🏽 mix", "Hello World", "  padded  "]], "ok": ["İstanbula..b"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["line1\nline2", "{name} has {count} items"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c"], ["{name} has {count} itemsabc", "ünïcödé", "İstanbul"]], "ok": ["a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path"], [":"]], "ok": ["ns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [["abc", "é"], [""]], "ok": ["abc", "é"], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts", "😀", ".leading"], ["😀"]], "ok": ["😀", "src/a/b.ts", ".leading"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello World", "src/a/b.ts"], []], "ok": ["Hello World", "src/a/b.ts"], "post": true}
+{"fn": "ranked_engines", "args": [[".leadingabc", "ΣΊΣΥΦΟΣ"], []], "ok": [".leadingabc", "ΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [["line1\nline2line1\nline2"], ["./x/**/*.json", "abca😀b😀c"]], "ok": ["line1\nline2line1\nline2"], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c", ":", "tab\tseparated"], ["İstanbul", "ΣΊΣΥΦΟΣ"]], "ok": ["a😀b😀c", ":", "tab\tseparated"], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix", "日本語のテキスト", "astraße"], ["straßestraße"]], "ok": ["emoji 👍🏽 mix", "日本語のテキスト", "astraße"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c", "line1\nline2ns:key.path", "abc"], []], "ok": ["a.b.c", "line1\nline2ns:key.path", "abc"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c", "﻿bom", "ns:key.path"], ["./x/**/*.jsontab\tseparated", "😀key_name-1", "Hello Worldé"]], "ok": ["a.b.c", "﻿bom", "ns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["a", "a..b"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [[], ["a.b.c"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [[], ["Hello World"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["./x/**/*.jsonkey_name-1", "HELLOtrailing."], [""]], "ok": ["./x/**/*.jsonkey_name-1", "HELLOtrailing."], "post": true}
+{"fn": "ranked_engines", "args": [["  padded  ", ".leading", "src/a/b.ts"], ["a..babc"]], "ok": ["  padded  ", ".leading", "src/a/b.ts"], "post": true}
+{"fn": "ranked_engines", "args": [["line1\nline2"], []], "ok": ["line1\nline2"], "post": true}
+{"fn": "ranked_engines", "args": [["é", "{name} has {count} items", "abc"], ["tab\tseparated", "tab\tseparated", "İstanbul"]], "ok": ["é", "{name} has {count} items", "abc"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["ΣΊΣΥΦΟΣ", "tab\tseparated", "日本語のテキスト"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix"], ["trailing."]], "ok": ["emoji 👍🏽 mix"], "post": true}
+{"fn": "ranked_engines", "args": [["😀﻿bom", "a:b:c", "hello world"], ["", "a:b:c", "日本語のテキスト"]], "ok": ["a:b:c", "😀﻿bom", "hello world"], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1"], ["a..b"]], "ok": ["key_name-1"], "post": true}
+{"fn": "ranked_engines", "args": [["./x/**/*.json", "emoji 👍🏽 mixa😀b😀c", "a..b"], ["  padded  "]], "ok": ["./x/**/*.json", "emoji 👍🏽 mixa😀b😀c", "a..b"], "post": true}
+{"fn": "ranked_engines", "args": [["a..b"], ["a.b.c"]], "ok": ["a..b"], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbul"], ["ns:key.path", "hello world", "tab\tseparatedHello World"]], "ok": ["İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["😀日本語のテキスト", "abc", "{name} has {count} items"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix", "abc", "emoji 👍🏽 mix"], []], "ok": ["emoji 👍🏽 mix", "abc", "emoji 👍🏽 mix"], "post": true}
+{"fn": "ranked_engines", "args": [["{name} has {count} itemstrailing.", "日本語のテキスト", "hello world"], ["{name} has {count} items", "ΣΊΣΥΦΟΣ"]], "ok": ["{name} has {count} itemstrailing.", "日本語のテキスト", "hello world"], "post": true}
+{"fn": "ranked_engines", "args": [["tab\tseparated"], ["HELLO", "İstanbul  padded  ", "é"]], "ok": ["tab\tseparated"], "post": true}
+{"fn": "ranked_engines", "args": [["HELLOa.b.c"], ["a😀b😀c", "abc"]], "ok": ["HELLOa.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["./x/**/*.json", "key_name-1{name} has {count} items"], ["Hello World"]], "ok": ["./x/**/*.json", "key_name-1{name} has {count} items"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["HELLOa", ":", "a😀b😀c"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["Hello World"], []], "ok": ["Hello World"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path", "tab\tseparatedé"], ["a.b.c", ""]], "ok": ["ns:key.path", "tab\tseparatedé"], "post": true}
+{"fn": "ranked_engines", "args": [["HELLO日本語のテキスト", "HELLOemoji 👍🏽 mix", "﻿bom"], ["{name} has {count} items"]], "ok": ["HELLO日本語のテキスト", "HELLOemoji 👍🏽 mix", "﻿bom"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello World", "é", "Hello World"], []], "ok": ["Hello World", "é", "Hello World"], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1", "tab\tseparated", "a:b:cns:key.path"], ["hello worlda", "key_name-1emoji 👍🏽 mix", "{name} has {count} itemsΣΊΣΥΦΟΣ"]], "ok": ["key_name-1", "tab\tseparated", "a:b:cns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣ", "a"], ["hello"]], "ok": ["ΣΊΣΥΦΟΣ", "a"], "post": true}
+{"fn": "ranked_engines", "args": [["😀ΣΊΣΥΦΟΣ", "{name} has {count} items"], ["trailing.ünïcödé"]], "ok": ["😀ΣΊΣΥΦΟΣ", "{name} has {count} items"], "post": true}
+{"fn": "ranked_engines", "args": [["a:b:c"], ["src/a/b.ts"]], "ok": ["a:b:c"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello Worldünïcödé"], []], "ok": ["Hello Worldünïcödé"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["  padded  tab\tseparated", "a..bΣΊΣΥΦΟΣ", "hellohello"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["  padded  ", "tab\tseparated", "straße"], ["é日本語のテキスト", "aba.b.c"]], "ok": ["  padded  ", "tab\tseparated", "straße"], "post": true}
+{"fn": "ranked_engines", "args": [["a.b.c"], []], "ok": ["a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["日本語のテキスト", "日本語のテキスト", "  padded  "], ["hello", "  padded  ", "./x/**/*.json"]], "ok": ["  padded  ", "日本語のテキスト", "日本語のテキスト"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.pathHELLO", "İstanbul", "hello world"], ["ns:key.pathtab\tseparated"]], "ok": ["ns:key.pathHELLO", "İstanbul", "hello world"], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣtab\tseparated", "hello", "straße.leading"], ["a😀b😀c", "line1\nline2tab\tseparated", "tab\tseparated"]], "ok": ["ΣΊΣΥΦΟΣtab\tseparated", "hello", "straße.leading"], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix", ".leading"], ["ΣΊΣΥΦΟΣ", ":abc"]], "ok": ["emoji 👍🏽 mix", ".leading"], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣ", "straße", "./x/**/*.json"], ["line1\nline2😀"]], "ok": ["ΣΊΣΥΦΟΣ", "straße", "./x/**/*.json"], "post": true}
+{"fn": "ranked_engines", "args": [["﻿boma"], []], "ok": ["﻿boma"], "post": true}
+{"fn": "ranked_engines", "args": [["abc"], ["ΣΊΣΥΦΟΣ", "straße", "tab\tseparated"]], "ok": ["abc"], "post": true}
+{"fn": "ranked_engines", "args": [["a..b", "  padded  ΣΊΣΥΦΟΣ"], []], "ok": ["a..b", "  padded  ΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["emoji 👍🏽 mix", "tab\tseparated"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["﻿bom", "a..b", ":"], ["a.b.c"]], "ok": ["﻿bom", "a..b", ":"], "post": true}
+{"fn": "ranked_engines", "args": [["é", "﻿bom"], []], "ok": ["é", "﻿bom"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path{name} has {count} items", ".leading", "a:b:c"], []], "ok": ["ns:key.path{name} has {count} items", ".leading", "a:b:c"], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c", "{name} has {count} items", "straße"], ["Hello World"]], "ok": ["a😀b😀c", "{name} has {count} items", "straße"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["İstanbul"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["line1\nline2", "日本語のテキストhello"], ["helloa"]], "ok": ["line1\nline2", "日本語のテキストhello"], "post": true}
+{"fn": "ranked_engines", "args": [["trailing.", "a.b.c"], ["😀"]], "ok": ["trailing.", "a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts"], []], "ok": ["src/a/b.ts"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["tab\tseparateda.b.c"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c", "./x/**/*.json", "HELLO"], ["a..b", "  padded  ", "😀"]], "ok": ["a😀b😀c", "./x/**/*.json", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts", ":"], ["HELLO", "line1\nline2", "a"]], "ok": ["src/a/b.ts", ":"], "post": true}
+{"fn": "ranked_engines", "args": [["a:b:c", "straßeHELLO"], ["a😀b😀c", "ns:key.path", ""]], "ok": ["a:b:c", "straßeHELLO"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello World", "é", "HELLO"], []], "ok": ["Hello World", "é", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [[""], ["a😀b😀c", "a.b.c"]], "ok": [""], "post": true}
+{"fn": "ranked_engines", "args": [[], ["a:b:c", "a:b:c"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbul", "line1\nline2", "😀"], ["hello"]], "ok": ["İstanbul", "line1\nline2", "😀"], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c"], ["straße"]], "ok": ["a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["ünïcödé", "abc", "emoji 👍🏽 mix"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["line1\nline2"], ["İstanbul"]], "ok": ["line1\nline2"], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1", "src/a/b.ts"], []], "ok": ["key_name-1", "src/a/b.ts"], "post": true}
+{"fn": "ranked_engines", "args": [["ünïcödé", "😀"], []], "ok": ["ünïcödé", "😀"], "post": true}
+{"fn": "ranked_engines", "args": [[".leading", "a", "a.b.c"], ["  padded  ", "", "ns:key.path"]], "ok": [".leading", "a", "a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["key_name-1", "﻿bom"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["é", "a..b", "a😀b😀c"], []], "ok": ["é", "a..b", "a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [["ab", "İstanbul"], ["😀", "HELLO"]], "ok": ["ab", "İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c", "emoji 👍🏽 mix", "HELLO"], ["﻿bomhello world", "ünïcödé"]], "ok": ["a😀b😀c", "emoji 👍🏽 mix", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [["straßeHELLO", "  padded  "], []], "ok": ["straßeHELLO", "  padded  "], "post": true}
+{"fn": "ranked_engines", "args": [["trailing.", "abc😀", "a.b.c"], []], "ok": ["trailing.", "abc😀", "a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path", ":", "./x/**/*.json"], ["a", "emoji 👍🏽 mix"]], "ok": ["ns:key.path", ":", "./x/**/*.json"], "post": true}
+{"fn": "ranked_engines", "args": [["src/a/b.ts", "a"], ["😀:"]], "ok": ["src/a/b.ts", "a"], "post": true}
+{"fn": "ranked_engines", "args": [["hello world", "./x/**/*.json"], []], "ok": ["hello world", "./x/**/*.json"], "post": true}
+{"fn": "ranked_engines", "args": [["{name} has {count} itemshello world"], ["a..b", "line1\nline2a😀b😀c"]], "ok": ["{name} has {count} itemshello world"], "post": true}
+{"fn": "ranked_engines", "args": [[".leading", "ΣΊΣΥΦΟΣ", "src/a/b.ts"], ["﻿bom😀", "key_name-1", "a..b"]], "ok": [".leading", "ΣΊΣΥΦΟΣ", "src/a/b.ts"], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix"], ["tab\tseparatedHELLO"]], "ok": ["emoji 👍🏽 mix"], "post": true}
+{"fn": "ranked_engines", "args": [["é", "HELLOa", "é"], ["emoji 👍🏽 mix"]], "ok": ["é", "HELLOa", "é"], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣ", "aab"], [".leading", ".leading", "line1\nline2"]], "ok": ["ΣΊΣΥΦΟΣ", "aab"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello World", "trailing.", "ab"], ["Hello World", ".leading", "ab"]], "ok": ["Hello World", "ab", "trailing."], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣ", "straße", "﻿bomΣΊΣΥΦΟΣ"], ["ΣΊΣΥΦΟΣ", "a..b"]], "ok": ["ΣΊΣΥΦΟΣ", "straße", "﻿bomΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [["abc😀"], ["src/a/b.ts", ".leading", "a:b:c"]], "ok": ["abc😀"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["ΣΊΣΥΦΟΣ"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["abc", "{name} has {count} items", "ünïcödé"], ["hello world"]], "ok": ["abc", "{name} has {count} items", "ünïcödé"], "post": true}
+{"fn": "ranked_engines", "args": [["İstanbul"], ["emoji 👍🏽 mix", "line1\nline2emoji 👍🏽 mix", "Hello World"]], "ok": ["İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["a"], []], "ok": ["a"], "post": true}
+{"fn": "ranked_engines", "args": [["emoji 👍🏽 mix", "ns:key.path", "İstanbul"], ["hello"]], "ok": ["emoji 👍🏽 mix", "ns:key.path", "İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["./x/**/*.json", "straße", "  padded  Hello World"], ["a😀b😀c"]], "ok": ["./x/**/*.json", "straße", "  padded  Hello World"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path", ".leading"], ["hello world", "line1\nline2"]], "ok": ["ns:key.path", ".leading"], "post": true}
+{"fn": "ranked_engines", "args": [[".leading"], []], "ok": [".leading"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello Worldemoji 👍🏽 mix", "a..b"], ["ab", "ünïcödé", "a.b.c"]], "ok": ["Hello Worldemoji 👍🏽 mix", "a..b"], "post": true}
+{"fn": "ranked_engines", "args": [["  padded  ", "./x/**/*.json", "trailing."], ["src/a/b.tsab", "a😀b😀c", "a😀b😀c"]], "ok": ["  padded  ", "./x/**/*.json", "trailing."], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path"], ["ΣΊΣΥΦΟΣ﻿bom", "hello"]], "ok": ["ns:key.path"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["ünïcödé", "{name} has {count} items"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [[":", "ΣΊΣΥΦΟΣ  padded  "], [".leading"]], "ok": [":", "ΣΊΣΥΦΟΣ  padded  "], "post": true}
+{"fn": "ranked_engines", "args": [["😀", "./x/**/*.json", "İstanbul"], []], "ok": ["😀", "./x/**/*.json", "İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["./x/**/*.json"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [[".leading", "ΣΊΣΥΦΟΣ", "{name} has {count} items"], []], "ok": [".leading", "ΣΊΣΥΦΟΣ", "{name} has {count} items"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["ns:key.patha.b.c"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["abca.b.c", "line1\nline2"], ["{name} has {count} itemsemoji 👍🏽 mix", "tab\tseparatedünïcödé"]], "ok": ["abca.b.c", "line1\nline2"], "post": true}
+{"fn": "ranked_engines", "args": [["key_name-1"], []], "ok": ["key_name-1"], "post": true}
+{"fn": "ranked_engines", "args": [["trailing.", "İstanbul"], ["tab\tseparatedünïcödé"]], "ok": ["trailing.", "İstanbul"], "post": true}
+{"fn": "ranked_engines", "args": [["abc", "{name} has {count} items:", "ΣΊΣΥΦΟΣ"], []], "ok": ["abc", "{name} has {count} items:", "ΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [["a:b:c", "hello"], ["ΣΊΣΥΦΟΣ", "trailing..leading", "./x/**/*.json😀"]], "ok": ["a:b:c", "hello"], "post": true}
+{"fn": "ranked_engines", "args": [["trailing."], []], "ok": ["trailing."], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c", ":src/a/b.ts"], ["trailing.", "a😀b😀c:", "{name} has {count} items"]], "ok": ["a😀b😀c", ":src/a/b.ts"], "post": true}
+{"fn": "ranked_engines", "args": [[], ["abc"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["ΣΊΣΥΦΟΣ", "﻿bom", "line1\nline2é"], ["ΣΊΣΥΦΟΣ", "ns:key.path", "é"]], "ok": ["ΣΊΣΥΦΟΣ", "﻿bom", "line1\nline2é"], "post": true}
+{"fn": "ranked_engines", "args": [["hello", "src/a/b.ts", "emoji 👍🏽 mixab"], []], "ok": ["hello", "src/a/b.ts", "emoji 👍🏽 mixab"], "post": true}
+{"fn": "ranked_engines", "args": [["ns:key.path", "straße"], []], "ok": ["ns:key.path", "straße"], "post": true}
+{"fn": "ranked_engines", "args": [["a😀b😀c"], ["./x/**/*.json", "a:b:chello world", "tab\tseparated  padded  "]], "ok": ["a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [[], [".leading"]], "ok": [], "post": true}
+{"fn": "ranked_engines", "args": [["abc", "﻿bom", "éΣΊΣΥΦΟΣ"], ["a.b.c"]], "ok": ["abc", "﻿bom", "éΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [["straße", "é", "key_name-1"], ["src/a/b.ts"]], "ok": ["straße", "é", "key_name-1"], "post": true}
+{"fn": "ranked_engines", "args": [["Hello Worldabc", "Hello World", "a😀b😀c"], []], "ok": ["Hello Worldabc", "Hello World", "a😀b😀c"], "post": true}
+{"fn": "ranked_engines", "args": [["HELLO", "HELLO"], ["a:b:c", "tab\tseparated", "trailing."]], "ok": ["HELLO", "HELLO"], "post": true}
+{"fn": "ranked_engines", "args": [["trailing.", "a.b.c"], ["日本語のテキスト", "line1\nline2", "ab"]], "ok": ["trailing.", "a.b.c"], "post": true}
+{"fn": "ranked_engines", "args": [["abc", "tab\tseparated"], ["trailing.", "straße"]], "ok": ["abc", "tab\tseparated"], "post": true}
+{"fn": "ranked_engines", "args": [["ab", "ünïcödé", "ΣΊΣΥΦΟΣ"], ["abc", "﻿bom", "a.b.cHELLO"]], "ok": ["ab", "ünïcödé", "ΣΊΣΥΦΟΣ"], "post": true}
+{"fn": "ranked_engines", "args": [["a..b", "trailing.tab\tseparated", "İstanbul:"], ["a.b.c", "ab", ".leading"]], "ok": ["a..b", "trailing.tab\tseparated", "İstanbul:"], "post": true}
+{"fn": "ranked_engines", "args": [["b", "a", "B", "é", "10", "9", "a"], []], "ok": ["b", "a", "B", "é", "10", "9", "a"], "post": true}
+{"fn": "ranked_engines", "args": [["a:b:c"], ["b", "a", "B", "é", "10", "9", "a"]], "ok": ["a:b:c"], "post": true}
+{"fn": "wilson_lower", "args": [0, 0], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [0, 0], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":2,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [0, 1], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [0, 1], "ok": 0.7934506882081973, "post": true,"from":{"source":"inputs","line":4,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [1, 1], "ok": 0.2065493117918027, "post": true,"from":{"source":"inputs","line":5,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [1, 1], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [3, 10], "ok": 0.10779126655639398, "post": true,"from":{"source":"inputs","line":7,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [3, 10], "ok": 0.6032218546540291, "post": true,"from":{"source":"inputs","line":8,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [10, 10], "ok": 0.7224671969739421, "post": true,"from":{"source":"inputs","line":9,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [10, 10], "ok": 0.9999999999999999, "post": true,"from":{"source":"inputs","line":10,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [11, 10], "ok": 0.7224671969739421, "post": true,"from":{"source":"inputs","line":11,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [11, 10], "ok": 0.9999999999999999, "post": true,"from":{"source":"inputs","line":12,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [-1, 10], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":13,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [-1, 10], "ok": 0.2775328030260577, "post": true,"from":{"source":"inputs","line":14,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [5, -3], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":15,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [5, -3], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":16,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [0, -1], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":17,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [0, -1], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":18,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [7, 1000000], "ok": 3.3908678163205767e-06, "post": true,"from":{"source":"inputs","line":19,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [7, 1000000], "ok": 1.445052252800803e-05, "post": true,"from":{"source":"inputs","line":20,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [1, 2], "ok": 0.09453120463920084, "post": true,"from":{"source":"inputs","line":21,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [1, 2], "ok": 0.9054687953607992, "post": true,"from":{"source":"inputs","line":22,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [9007199254740993, 9007199254740995], "ok": 0.9999999999999992, "post": true,"from":{"source":"inputs","line":23,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [9007199254740993, 9007199254740995], "ok": 0.9999999999999999, "post": true,"from":{"source":"inputs","line":24,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [9223372036854775807, 9223372036854775807], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":25,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [9223372036854775807, 9223372036854775807], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":26,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [9223372036854775806, 9223372036854775807], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":27,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [9223372036854775806, 9223372036854775807], "ok": {"$float": "1.0"}, "post": true,"from":{"source":"inputs","line":28,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [1, 9223372036854775807], "ok": 1.9138830384446024e-20, "post": true,"from":{"source":"inputs","line":29,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [1, 9223372036854775807], "ok": 6.141934105741407e-19, "post": true,"from":{"source":"inputs","line":30,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [4611686018427387904, 9223372036854775807], "ok": 0.4999999996773191, "post": true,"from":{"source":"inputs","line":31,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [4611686018427387904, 9223372036854775807], "ok": 0.5000000003226809, "post": true,"from":{"source":"inputs","line":32,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [-9223372036854775808, 5], "ok": {"$float": "0.0"}, "post": true,"from":{"source":"inputs","line":33,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [-9223372036854775808, 5], "ok": 0.43448246865939283, "post": true,"from":{"source":"inputs","line":34,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [12345678901234567, 98765432109876543], "ok": 0.12499999679838676, "post": true,"from":{"source":"inputs","line":35,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [12345678901234567, 98765432109876543], "ok": 0.12500000092348826, "post": true,"from":{"source":"inputs","line":36,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [3, 7], "ok": 0.15821985399244537, "post": true,"from":{"source":"inputs","line":37,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [3, 7], "ok": 0.7495416372469643, "post": true,"from":{"source":"inputs","line":38,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [1, 3], "ok": 0.06149194402093078, "post": true,"from":{"source":"inputs","line":39,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [1, 3], "ok": 0.7923404011921757, "post": true,"from":{"source":"inputs","line":40,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [2, 3], "ok": 0.2076595988078242, "post": true,"from":{"source":"inputs","line":41,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [2, 3], "ok": 0.9385080559790691, "post": true,"from":{"source":"inputs","line":42,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [50, 51], "ok": 0.8969543117128449, "post": true,"from":{"source":"inputs","line":43,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [50, 51], "ok": 0.9965303073973102, "post": true,"from":{"source":"inputs","line":44,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_lower", "args": [999, 1000], "ok": 0.9943574413400738, "post": true,"from":{"source":"inputs","line":45,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "wilson_upper", "args": [999, 1000], "ok": 0.9998234536313233, "post": true,"from":{"source":"inputs","line":46,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["internal", "tube", "cad", ""], "x"], [["internal", "tube", "", ""], "y"], [["external", "blunt", "", "detailed"], "z"], [["external", "", "", ""], "w"], [["internal", "", "", ""], "v"]], "tube", ""], "ok": [0, 1], "post": true,"from":{"source":"inputs","line":47,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[{"$tuple": [{"$tuple": ["internal", "tube", "cad", ""]}, "x"]}, {"$tuple": [{"$tuple": ["internal", "tube", "", ""]}, "y"]}, {"$tuple": [{"$tuple": ["external", "blunt", "", "detailed"]}, "z"]}, {"$tuple": [{"$tuple": ["external", "", "", ""]}, "w"]}, {"$tuple": [{"$tuple": ["internal", "", "", ""]}, "v"]}], "tube", ""], "ok": [0, 1], "post": true,"from":{"source":"inputs","line":48,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["internal", "tube", "cad", ""], "x"], [["internal", "tube", "", ""], "y"], [["external", "blunt", "", "detailed"], "z"], [["external", "", "", ""], "w"], [["internal", "", "", ""], "v"]], "blunt", "detailed"], "ok": [2], "post": true,"from":{"source":"inputs","line":49,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[{"$tuple": [{"$tuple": ["internal", "tube", "cad", ""]}, "x"]}, {"$tuple": [{"$tuple": ["internal", "tube", "", ""]}, "y"]}, {"$tuple": [{"$tuple": ["external", "blunt", "", "detailed"]}, "z"]}, {"$tuple": [{"$tuple": ["external", "", "", ""]}, "w"]}, {"$tuple": [{"$tuple": ["internal", "", "", ""]}, "v"]}], "blunt", "detailed"], "ok": [2], "post": true,"from":{"source":"inputs","line":50,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["internal", "tube", "cad", ""], "x"], [["internal", "tube", "", ""], "y"], [["external", "blunt", "", "detailed"], "z"], [["external", "", "", ""], "w"], [["internal", "", "", ""], "v"]], "blunt", "plain"], "ok": [], "post": true,"from":{"source":"inputs","line":51,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[{"$tuple": [{"$tuple": ["internal", "tube", "cad", ""]}, "x"]}, {"$tuple": [{"$tuple": ["internal", "tube", "", ""]}, "y"]}, {"$tuple": [{"$tuple": ["external", "blunt", "", "detailed"]}, "z"]}, {"$tuple": [{"$tuple": ["external", "", "", ""]}, "w"]}, {"$tuple": [{"$tuple": ["internal", "", "", ""]}, "v"]}], "blunt", "plain"], "ok": [], "post": true,"from":{"source":"inputs","line":52,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["internal", "tube", "cad", ""], "x"], [["internal", "tube", "", ""], "y"], [["external", "blunt", "", "detailed"], "z"], [["external", "", "", ""], "w"], [["internal", "", "", ""], "v"]], "", ""], "ok": [3, 4], "post": true,"from":{"source":"inputs","line":53,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[{"$tuple": [{"$tuple": ["internal", "tube", "cad", ""]}, "x"]}, {"$tuple": [{"$tuple": ["internal", "tube", "", ""]}, "y"]}, {"$tuple": [{"$tuple": ["external", "blunt", "", "detailed"]}, "z"]}, {"$tuple": [{"$tuple": ["external", "", "", ""]}, "w"]}, {"$tuple": [{"$tuple": ["internal", "", "", ""]}, "v"]}], "", ""], "ok": [3, 4], "post": true,"from":{"source":"inputs","line":54,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["internal", "tube", "cad", ""], "x"], [["internal", "tube", "", ""], "y"], [["external", "blunt", "", "detailed"], "z"], [["external", "", "", ""], "w"], [["internal", "", "", ""], "v"]], "", "detailed"], "ok": [3, 4], "post": true,"from":{"source":"inputs","line":55,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[{"$tuple": [{"$tuple": ["internal", "tube", "cad", ""]}, "x"]}, {"$tuple": [{"$tuple": ["internal", "tube", "", ""]}, "y"]}, {"$tuple": [{"$tuple": ["external", "blunt", "", "detailed"]}, "z"]}, {"$tuple": [{"$tuple": ["external", "", "", ""]}, "w"]}, {"$tuple": [{"$tuple": ["internal", "", "", ""]}, "v"]}], "", "detailed"], "ok": [3, 4], "post": true,"from":{"source":"inputs","line":56,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["internal", "tube", "cad", ""], "x"], [["internal", "tube", "", ""], "y"], [["external", "blunt", "", "detailed"], "z"], [["external", "", "", ""], "w"], [["internal", "", "", ""], "v"]], "x", ""], "ok": [], "post": true,"from":{"source":"inputs","line":57,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[{"$tuple": [{"$tuple": ["internal", "tube", "cad", ""]}, "x"]}, {"$tuple": [{"$tuple": ["internal", "tube", "", ""]}, "y"]}, {"$tuple": [{"$tuple": ["external", "blunt", "", "detailed"]}, "z"]}, {"$tuple": [{"$tuple": ["external", "", "", ""]}, "w"]}, {"$tuple": [{"$tuple": ["internal", "", "", ""]}, "v"]}], "x", ""], "ok": [], "post": true,"from":{"source":"inputs","line":58,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[1], "tube", ""], "error": "TypeError: cannot unpack non-iterable int object", "post": true,"from":{"source":"inputs","line":59,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[["ab"]], "tube", ""], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true,"from":{"source":"inputs","line":60,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[["a", "b", "c"]], "tube", ""], "error": "ValueError: too many values to unpack (expected 2)", "post": true,"from":{"source":"inputs","line":61,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["a", "b", "c"], "x"]], "tube", ""], "error": "ValueError: not enough values to unpack (expected 4, got 3)", "post": true,"from":{"source":"inputs","line":62,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["a", "b", "c", "d", "e"], "x"]], "tube", ""], "error": "ValueError: too many values to unpack (expected 4)", "post": true,"from":{"source":"inputs","line":63,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[["abcd", "x"]], "tube", ""], "ok": [], "post": true,"from":{"source":"inputs","line":64,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[{"a": 1, "b": 2, "c": 3, "d": 4}, "x"]], "tube", ""], "ok": [], "post": true,"from":{"source":"inputs","line":65,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[null, "x"]], "tube", ""], "error": "TypeError: cannot unpack non-iterable NoneType object", "post": true,"from":{"source":"inputs","line":66,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[["abcd"]], "tube", ""], "error": "ValueError: not enough values to unpack (expected 2, got 1)", "post": true,"from":{"source":"inputs","line":67,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[{"$set": ["a", "b", "c", "d"]}, "x"]], "tube", ""], "ok": [], "post": true,"from":{"source":"inputs","line":68,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[[1, "tube", 3, ""], 5]], "tube", ""], "ok": [0], "post": true,"from":{"source":"inputs","line":69,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[[["a", "tube", "c", ""], "x"], 5], "tube", ""], "error": "TypeError: cannot unpack non-iterable int object", "post": true,"from":{"source":"inputs","line":70,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "class_levels", "args": [[], "tube", ""], "ok": [], "post": true,"from":{"source":"inputs","line":71,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [["snappy", "cfmesh", "gmsh", "vmtk"], ["gmsh", "snappy"]], "ok": ["gmsh", "snappy", "cfmesh", "vmtk"], "post": true,"from":{"source":"inputs","line":72,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [["a", "b", "c"], []], "ok": ["a", "b", "c"], "post": true,"from":{"source":"inputs","line":73,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [[], ["a"]], "ok": [], "post": true,"from":{"source":"inputs","line":74,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [["a", "b", "a"], ["b", "a", "b"]], "ok": ["a", "a", "b"], "post": true,"from":{"source":"inputs","line":75,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [["a", "b", "c"], ["c", "x", "a", "c"]], "ok": ["a", "c", "b"], "post": true,"from":{"source":"inputs","line":76,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [["a", "a"], ["a"]], "ok": ["a", "a"], "post": true,"from":{"source":"inputs","line":77,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [["x", "y"], ["y", "x", "y"]], "ok": ["x", "y"], "post": true,"from":{"source":"inputs","line":78,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [{"$tuple": ["cfmesh", "snappy", "bodyfit", "netgen", "vmtk", "gmsh"]}, {"$tuple": ["netgen", "cfmesh"]}], "ok": ["netgen", "cfmesh", "snappy", "bodyfit", "vmtk", "gmsh"], "post": true,"from":{"source":"inputs","line":79,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [{"$tuple": ["snappy", "cfmesh"]}, ["gmsh", "cfmesh"]], "ok": ["cfmesh", "snappy"], "post": true,"from":{"source":"inputs","line":80,"file":"rust/fitness-rs/inputs.jsonl"}}
+{"fn": "ranked_engines", "args": [{"$tuple": []}, {"$tuple": ["a"]}], "ok": [], "post": true,"from":{"source":"inputs","line":81,"file":"rust/fitness-rs/inputs.jsonl"}}

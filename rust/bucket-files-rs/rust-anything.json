@@ -1,0 +1,159 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/bucket_files.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "bucket-files-rs",
+  "exports": [
+    {
+      "name": "object_key",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 140,
+      "params": [
+        {
+          "name": "output_key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "rel",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "run",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "KeptFileError",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 98,
+      "reason": "class: inherits from RuntimeError"
+    },
+    {
+      "name": "Kept",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 103,
+      "reason": "class: decorated with `@dataclass`, public class attribute `bucket`, public class attribute `bytes`, public class attribute `crc32`, public class attribute `fetch`, public class attribute `gz_bytes`, public class attribute `gz_md5`, public class attribute `key`, public class attribute `mode`, public class attribute `rel`"
+    },
+    {
+      "name": "keepable",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 117,
+      "reason": "lists and stats files in the workspace"
+    },
+    {
+      "name": "packable",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 130,
+      "reason": "walks and stats files in the workspace"
+    },
+    {
+      "name": "pack",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 169,
+      "reason": "reads a file and writes compressed pieces to a binary sink"
+    },
+    {
+      "name": "write_record",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 208,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "write_stand_ins",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 216,
+      "reason": "writes stand-in files into the workspace"
+    },
+    {
+      "name": "keep",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 259,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "clear",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 299,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "read_record",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 308,
+      "reason": "returns an instance of `Kept`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "kept",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 343,
+      "reason": "returns an instance of `Kept`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "present",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 353,
+      "reason": "reads the workspace's kept-file record"
+    },
+    {
+      "name": "size",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 361,
+      "reason": "reads the workspace's kept-file record and stats files"
+    },
+    {
+      "name": "raw_chunks",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 385,
+      "reason": "calls its parameter `opener`: a callable"
+    },
+    {
+      "name": "fetch",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 451,
+      "reason": "downloads kept files through the opener and writes them into the workspace"
+    },
+    {
+      "name": "packed_chunks",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 497,
+      "reason": "calls its parameter `opener`: a callable"
+    },
+    {
+      "name": "bundle_entries",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 566,
+      "reason": "returns an instance of `Kept`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "bundle_chunks",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 601,
+      "reason": "generator: returns a lazy iterator"
+    },
+    {
+      "name": "release",
+      "file": "src/meshpipeline/engines/bucket_files.py",
+      "line": 656,
+      "reason": "takes or returns a function"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

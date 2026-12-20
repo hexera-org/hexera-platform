@@ -1,0 +1,269 @@
+{"fn": "object_key", "args": ["hello worldabc", "a", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "{name} has {count} items", "atrailing."], "ok": "ünïcödé.kept/atrailing./{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "abc", "key_name-1"], "ok": "hello world.kept/key_name-1/abc.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2abc", "ne2", "﻿bom"], "ok": "line1\nline2abc.kept/﻿bom/ne2.gz", "post": true}
+{"fn": "object_key", "args": ["ld", "Hello World", "hello world日本語のテキスト"], "ok": "ld.kept/hello world日本語のテキスト/Hello World.gz", "post": true}
+{"fn": "object_key", "args": ["の", "日本語のテキストa😀b😀c", "😀"], "ok": "の.kept/😀/日本語のテキストa😀b😀c.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "tab\tseparated", "trailing."], "ok": "ünïcödé.kept/trailing./tab\tseparated.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキスト", "tab\tseparateda.b.c", "b."], "ok": "日本語のテキスト.kept/b./tab\tseparateda.b.c.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "İstanbul", "日本語のテキスト"], "ok": ".leading.kept/日本語のテキスト/İstanbul.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", ":", "a.b.c"], "ok": "ns:key.path.kept/a.b.c/:.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "ng", "HELLO"], "ok": ".leading.kept/HELLO/ng.gz", "post": true}
+{"fn": "object_key", "args": ["straße", "{name} has {count} items", "HELLO"], "ok": "straße.kept/HELLO/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2key_name-1", "", ":"], "ok": "line1\nline2key_name-1.kept/:/.gz", "post": true}
+{"fn": "object_key", "args": ["ahello world", "  padded  ", "AHELLO"], "ok": "ahello world.kept/AHELLO/  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["HELLO", "  padded  ", "ab"], "ok": "HELLO.kept/ab/  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "emoji 👍🏽 mixa.b.c", "emoji 👍🏽 mix"], "ok": "a:b:c.kept/emoji 👍🏽 mix/emoji 👍🏽 mixa.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["trailing.a..b", "Hello World", "a😀b😀c"], "ok": "trailing.a..b.kept/a😀b😀c/Hello World.gz", "post": true}
+{"fn": "object_key", "args": ["straße", "leadin", ".leading"], "ok": "straße.kept/.leading/leadin.gz", "post": true}
+{"fn": "object_key", "args": ["é", "ab", "hello world"], "ok": "é.kept/hello world/ab.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキスト.leading", "語のテキスト.LEADING", "a😀b😀c"], "ok": "日本語のテキスト.leading.kept/a😀b😀c/語のテキスト.LEADING.gz", "post": true}
+{"fn": "object_key", "args": ["😀", "a😀b😀c", "ab"], "ok": "😀.kept/ab/a😀b😀c.gz", "post": true}
+{"fn": "object_key", "args": ["😀", "a:b:c  padded  ", "日本語のテキスト"], "ok": "😀.kept/日本語のテキスト/a:b:c  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["", "src/a/b.ts", "straße"], "ok": ".kept/straße/src/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bom", "a..b", ".leadingab"], "ok": "﻿bom.kept/.leadingab/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["s", "ΣΊΣΥΦΟΣ", "src/a/b.ts"], "ok": "s.kept/src/a/b.ts/ΣΊΣΥΦΟΣ.gz", "post": true}
+{"fn": "object_key", "args": ["a😀b😀c", "aba.b.", "aba.b.c"], "ok": "a😀b😀c.kept/aba.b.c/aba.b..gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "{name} has {count} items", "a.b.cab"], "ok": "hello world.kept/a.b.cab/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödéstraße", "ASS", "a😀b😀c"], "ok": "ünïcödéstraße.kept/a😀b😀c/ASS.gz", "post": true}
+{"fn": "object_key", "args": ["ab", ".jso", "./x/**/*.json"], "ok": "ab.kept/./x/**/*.json/.jso.gz", "post": true}
+{"fn": "object_key", "args": ["abc", " w", "hello world"], "ok": "abc.kept/hello world/ w.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "hello world", "HELLO"], "ok": "ΣΊΣΥΦΟΣ.kept/HELLO/hello world.gz", "post": true}
+{"fn": "object_key", "args": ["HELLO", "ünïcödé", "ns:key.pathns:key.path"], "ok": "HELLO.kept/ns:key.pathns:key.path/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "eünïcöd", "straßeünïcödé"], "ok": "ünïcödé.kept/straßeünïcödé/eünïcöd.gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "  padded  ", "e"], "ok": "hello world.kept/e/  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["ne2", "line1\nline2", "😀"], "ok": "ne2.kept/😀/line1\nline2.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "a", "  padded  "], "ok": "İstanbul.kept/  padded  /a.gz", "post": true}
+{"fn": "object_key", "args": ["ate", "tab\tseparated", "Hello World"], "ok": "ate.kept/Hello World/tab\tseparated.gz", "post": true}
+{"fn": "object_key", "args": ["./x/**/*.json", "é", "😀日本語のテキスト"], "ok": "./x/**/*.json.kept/😀日本語のテキスト/é.gz", "post": true}
+{"fn": "object_key", "args": ["  padded  ", "tab\tseparated", "HELLO"], "ok": "  padded  .kept/HELLO/tab\tseparated.gz", "post": true}
+{"fn": "object_key", "args": ["straße", "a..b", "日本語のテキスト"], "ok": "straße.kept/日本語のテキスト/a..b.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "hello world{name} has {count} items", "  padded  "], "ok": ".leading.kept/  padded  /hello world{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2", "{name} has {count} items", "Hello World"], "ok": "line1\nline2.kept/Hello World/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキスト", "emoji 👍🏽 mix", "a"], "ok": "日本語のテキスト.kept/a/emoji 👍🏽 mix.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé{name} has {count} items", "a..b", "{name} has {count} items日本語のテキスト"], "ok": "ünïcödé{name} has {count} items.kept/{name} has {count} items日本語のテキスト/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "ab", "﻿bom"], "ok": "İstanbul.kept/﻿bom/ab.gz", "post": true}
+{"fn": "object_key", "args": ["😀", "hello", ""], "ok": "😀.kept//hello.gz", "post": true}
+{"fn": "object_key", "args": ["./x/**/*.json", "line1\nline2", "a😀b😀c"], "ok": "./x/**/*.json.kept/a😀b😀c/line1\nline2.gz", "post": true}
+{"fn": "object_key", "args": ["traße", "straße", "{name} has {count} items"], "ok": "traße.kept/{name} has {count} items/straße.gz", "post": true}
+{"fn": "object_key", "args": ["HELLOhello world", "i", "trailing."], "ok": "HELLOhello world.kept/trailing./i.gz", "post": true}
+{"fn": "object_key", "args": ["abc", "tab\tseparated", "D"], "ok": "abc.kept/D/tab\tseparated.gz", "post": true}
+{"fn": "object_key", "args": ["l", "İstanbul", "İstanbul"], "ok": "l.kept/İstanbul/İstanbul.gz", "post": true}
+{"fn": "object_key", "args": ["a", "a..b", "emoji 👍🏽 mix"], "ok": "a.kept/emoji 👍🏽 mix/a..b.gz", "post": true}
+{"fn": "object_key", "args": [":", "line1\nline2", "a:b:c"], "ok": ":.kept/a:b:c/line1\nline2.gz", "post": true}
+{"fn": "object_key", "args": ["a..b", ":", "hellotab\tseparated"], "ok": "a..b.kept/hellotab\tseparated/:.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2", "trailing.", "l"], "ok": "line1\nline2.kept/l/trailing..gz", "post": true}
+{"fn": "object_key", "args": ["ine1\nline2", "ab", "line1\nline2"], "ok": "ine1\nline2.kept/line1\nline2/ab.gz", "post": true}
+{"fn": "object_key", "args": ["hellostraße", "ΣΊΣΥΦΟΣ", "😀"], "ok": "hellostraße.kept/😀/ΣΊΣΥΦΟΣ.gz", "post": true}
+{"fn": "object_key", "args": ["ésrc/a/b.ts", "trailing.", "tab\tseparated"], "ok": "ésrc/a/b.ts.kept/tab\tseparated/trailing..gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.ts", "key_name-1", "line1\nline2Hello World"], "ok": "src/a/b.ts.kept/line1\nline2Hello World/key_name-1.gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "a..b", "hello w"], "ok": "hello world.kept/hello w/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["a..b", "./x/**/*.json", ".JSO"], "ok": "a..b.kept/.JSO/./x/**/*.json.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "NAME-", "a😀b😀c"], "ok": "key_name-1.kept/a😀b😀c/NAME-.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "é", "a..b"], "ok": ".leading.kept/a..b/é.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキスト", "", "Hello World"], "ok": "日本語のテキスト.kept/Hello World/.gz", "post": true}
+{"fn": "object_key", "args": ["hello", "key.pat", "ns:key.path"], "ok": "hello.kept/ns:key.path/key.pat.gz", "post": true}
+{"fn": "object_key", "args": ["PADDED  ", "  padded  ", "Hello World"], "ok": "PADDED  .kept/Hello World/  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.ts", "line1\nline2", "日本語のテキスト"], "ok": "src/a/b.ts.kept/日本語のテキスト/line1\nline2.gz", "post": true}
+{"fn": "object_key", "args": ["emoji 👍🏽 mix日本語のテキスト", "trailing.", "İstanbula😀b😀c"], "ok": "emoji 👍🏽 mix日本語のテキスト.kept/İstanbula😀b😀c/trailing..gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "日本語のテキスト", ""], "ok": "İstanbul.kept//日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["abc", "a:b:c", "hello world"], "ok": "abc.kept/hello world/a:b:c.gz", "post": true}
+{"fn": "object_key", "args": ["HELLO", "straße", "STRASS"], "ok": "HELLO.kept/STRASS/straße.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2", "é", "./x/**/*.jsonabc"], "ok": "line1\nline2.kept/./x/**/*.jsonabc/é.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "ns:key.path", "ΣΊΣΥΦΟΣline1\nline2"], "ok": "İstanbul.kept/ΣΊΣΥΦΟΣline1\nline2/ns:key.path.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2hello", "LINE1\nLINE2H", "a"], "ok": "line1\nline2hello.kept/a/LINE1\nLINE2H.gz", "post": true}
+{"fn": "object_key", "args": ["hello", "ünïcödé", "Hello World"], "ok": "hello.kept/Hello World/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bomemoji 👍🏽 mix", "2", "line1\nline2a.b.c"], "ok": "﻿bomemoji 👍🏽 mix.kept/line1\nline2a.b.c/2.gz", "post": true}
+{"fn": "object_key", "args": ["nïcöd", "trailing.", "ünïcödé"], "ok": "nïcöd.kept/ünïcödé/trailing..gz", "post": true}
+{"fn": "object_key", "args": ["éns:key.path", "} HAS {COUNT} ITE", "{name} has {count} items{name} has {count} items"], "ok": "éns:key.path.kept/{name} has {count} items{name} has {count} items/} HAS {COUNT} ITE.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "İstanbultrailing.", ":"], "ok": "ΣΊΣΥΦΟΣ.kept/:/İstanbultrailing..gz", "post": true}
+{"fn": "object_key", "args": ["Hello World", "é", "ab"], "ok": "Hello World.kept/ab/é.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bom", "日本語のテキスト", "line1\nline2"], "ok": "﻿bom.kept/line1\nline2/日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:csrc/a/b.ts", "key_name-1", "me-"], "ok": "a:b:csrc/a/b.ts.kept/me-/key_name-1.gz", "post": true}
+{"fn": "object_key", "args": ["😀", "key_name-1", "😀"], "ok": "😀.kept/😀/key_name-1.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "hello world", "日本語のテキストHello World"], "ok": "ΣΊΣΥΦΟΣ.kept/日本語のテキストHello World/hello world.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", "a.b.c  padded  ", "emoji 👍🏽 mix"], "ok": "ns:key.path.kept/emoji 👍🏽 mix/a.b.c  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "a.b.c", "İstanbul"], "ok": "ünïcödé.kept/İstanbul/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "{name} has {count} items", "ab.leading"], "ok": "key_name-1.kept/ab.leading/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["r", "Hello World", "ΣΊΣΥΦΟΣ"], "ok": "r.kept/ΣΊΣΥΦΟΣ/Hello World.gz", "post": true}
+{"fn": "object_key", "args": ["trailing.", "HELLO", "straße.leading"], "ok": "trailing..kept/straße.leading/HELLO.gz", "post": true}
+{"fn": "object_key", "args": ["Hello World", "ΣΊΣΥΦΟΣ", "ΣΥΦΟ"], "ok": "Hello World.kept/ΣΥΦΟ/ΣΊΣΥΦΟΣ.gz", "post": true}
+{"fn": "object_key", "args": ["emoji 👍🏽 mix", "é", "emoji 👍🏽 mixHello World"], "ok": "emoji 👍🏽 mix.kept/emoji 👍🏽 mixHello World/é.gz", "post": true}
+{"fn": "object_key", "args": ["./x/**/*.json", "  padded  ", "ΣΊΣΥΦΟΣ"], "ok": "./x/**/*.json.kept/ΣΊΣΥΦΟΣ/  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "abc", ":c"], "ok": "a:b:c.kept/:c/abc.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "emoji 👍🏽 mixsrc/a/b.ts", "ng"], "ok": ".leading.kept/ng/emoji 👍🏽 mixsrc/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", "Hello World", "ab"], "ok": "ns:key.path.kept/ab/Hello World.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "a.b.c", "abc"], "ok": ".leading.kept/abc/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "dhello", "hello worldhello"], "ok": "hello world.kept/hello worldhello/dhello.gz", "post": true}
+{"fn": "object_key", "args": [".leading", "abHELLO", "LEADI"], "ok": ".leading.kept/LEADI/abHELLO.gz", "post": true}
+{"fn": "object_key", "args": ["", "helloé", "src/a/b.tsünïcödé"], "ok": ".kept/src/a/b.tsünïcödé/helloé.gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.tsünïcödé", "日本語のテキストkey_name-1", "ns:key.path"], "ok": "src/a/b.tsünïcödé.kept/ns:key.path/日本語のテキストkey_name-1.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "é", ""], "ok": "a:b:c.kept//é.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:cns:key.path", "src/a/b.ts", "ab"], "ok": "a:b:cns:key.path.kept/ab/src/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["e", "  padded  ", "straße"], "ok": "e.kept/straße/  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["ab", "src/a/b.ts", "a😀b😀c"], "ok": "ab.kept/a😀b😀c/src/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["trailing.", "é", "😀"], "ok": "trailing..kept/😀/é.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2", "abc", "hello"], "ok": "line1\nline2.kept/hello/abc.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldhello world", "r", "ünïcödé"], "ok": "hello worldhello world.kept/ünïcödé/r.gz", "post": true}
+{"fn": "object_key", "args": ["  padded  ", "日本語のテキスト", "a😀b😀c"], "ok": "  padded  .kept/a😀b😀c/日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "a:b:c", "日本語のテキスト"], "ok": "a:b:c.kept/日本語のテキスト/a:b:c.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "b", "ab"], "ok": "key_name-1.kept/ab/b.gz", "post": true}
+{"fn": "object_key", "args": ["a..b", "HELLO", "{name} has {count} itemsΣΊΣΥΦΟΣ"], "ok": "a..b.kept/{name} has {count} itemsΣΊΣΥΦΟΣ/HELLO.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c{name} has {count} items", "a", "a"], "ok": "a:b:c{name} has {count} items.kept/a/a.gz", "post": true}
+{"fn": "object_key", "args": [".leadingsrc/a/b.ts", "hello", "B"], "ok": ".leadingsrc/a/b.ts.kept/B/hello.gz", "post": true}
+{"fn": "object_key", "args": ["😀./x/**/*.json", "a..b", "./x/**/*.json"], "ok": "😀./x/**/*.json.kept/./x/**/*.json/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", "S:KE", "a.b.c"], "ok": "ns:key.path.kept/a.b.c/S:KE.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキストa😀b😀c", "tab\tseparated", "HELLO"], "ok": "日本語のテキストa😀b😀c.kept/HELLO/tab\tseparated.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキスト", "ünïcödé", "日本語のテキストtab\tseparated"], "ok": "日本語のテキスト.kept/日本語のテキストtab\tseparated/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["abc", "  padded  ", "  padded  "], "ok": "abc.kept/  padded  /  padded  .gz", "post": true}
+{"fn": "object_key", "args": ["Hello World", "a..b", ".leading"], "ok": "Hello World.kept/.leading/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["a😀b😀c", "src/a/b.ts", "C"], "ok": "a😀b😀c.kept/C/src/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["{name} has {count} items", "ns:key.path", "éΣΊΣΥΦΟΣ"], "ok": "{name} has {count} items.kept/éΣΊΣΥΦΟΣ/ns:key.path.gz", "post": true}
+{"fn": "object_key", "args": ["日本語のテキスト", "HELLO", ".leading"], "ok": "日本語のテキスト.kept/.leading/HELLO.gz", "post": true}
+{"fn": "object_key", "args": ["tab\tseparated", "trailing.İstanbul", "日本語のテキスト"], "ok": "tab\tseparated.kept/日本語のテキスト/trailing.İstanbul.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "a:b:c", "a😀b😀c"], "ok": "ΣΊΣΥΦΟΣ.kept/a😀b😀c/a:b:c.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "ünïcödé", "a.b.c"], "ok": "ΣΊΣΥΦΟΣ.kept/a.b.c/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["emoji 👍🏽 mix", "﻿bom", "{name} has {count} items"], "ok": "emoji 👍🏽 mix.kept/{name} has {count} items/﻿bom.gz", "post": true}
+{"fn": "object_key", "args": ["HELLO:", "{c", "{name} has {count} items"], "ok": "HELLO:.kept/{name} has {count} items/{c.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", "straße", "abc😀"], "ok": "ns:key.path.kept/abc😀/straße.gz", "post": true}
+{"fn": "object_key", "args": ["  padded  ns:key.path", "./x/**/*.json", "日本語のテキスト"], "ok": "  padded  ns:key.path.kept/日本語のテキスト/./x/**/*.json.gz", "post": true}
+{"fn": "object_key", "args": ["e", "é", "emoji 👍🏽 mixtrailing."], "ok": "e.kept/emoji 👍🏽 mixtrailing./é.gz", "post": true}
+{"fn": "object_key", "args": ["abc", "{name} has {count} items", "emoji 👍🏽 mix"], "ok": "abc.kept/emoji 👍🏽 mix/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "ΣΊΣΥΦΟΣ", "İstanbul"], "ok": "ünïcödé.kept/İstanbul/ΣΊΣΥΦΟΣ.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "a", "c"], "ok": "a:b:c.kept/c/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "LD", "./x/**/*.json"], "ok": "hello world.kept/./x/**/*.json/LD.gz", "post": true}
+{"fn": "object_key", "args": ["line1\nline2", "😀Hello World", "é"], "ok": "line1\nline2.kept/é/😀Hello World.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bom", "Hello World", "BOM"], "ok": "﻿bom.kept/BOM/Hello World.gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.ts", "ünïcödé", "a.b.c"], "ok": "src/a/b.ts.kept/a.b.c/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bomabc", "é", "key_name-1"], "ok": "﻿bomabc.kept/key_name-1/é.gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.tskey_name-1", ":", ":"], "ok": "src/a/b.tskey_name-1.kept/:/:.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "日本語のテキスト", "straßeHello World"], "ok": "ΣΊΣΥΦΟΣ.kept/straßeHello World/日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["ab", "a", "key_name-1"], "ok": "ab.kept/key_name-1/a.gz", "post": true}
+{"fn": "object_key", "args": ["{name} has {count} items", "", "src/a/b.ts"], "ok": "{name} has {count} items.kept/src/a/b.ts/.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "c", "emoji 👍🏽 mix"], "ok": "a:b:c.kept/emoji 👍🏽 mix/c.gz", "post": true}
+{"fn": "object_key", "args": ["ab", "{name} has {count} items", "hello  padded  "], "ok": "ab.kept/hello  padded  /{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.ts", "asrc/a/b.ts", "HELLO"], "ok": "src/a/b.ts.kept/HELLO/asrc/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["a", ".leading", "{name} has {count} items"], "ok": "a.kept/{name} has {count} items/.leading.gz", "post": true}
+{"fn": "object_key", "args": ["emoji 👍🏽 mix", "a..b", "a.b.c"], "ok": "emoji 👍🏽 mix.kept/a.b.c/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["trailing.", ":", ":"], "ok": "trailing..kept/:/:.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "😀", "HELLO"], "ok": "key_name-1.kept/HELLO/😀.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣsrc/a/b.ts", "a:b:c", "  padded  "], "ok": "ΣΊΣΥΦΟΣsrc/a/b.ts.kept/  padded  /a:b:c.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bom", "HELLO", "{name} has {count} items"], "ok": "﻿bom.kept/{name} has {count} items/HELLO.gz", "post": true}
+{"fn": "object_key", "args": ["a😀b😀c", " HA", "{name} has {count} items"], "ok": "a😀b😀c.kept/{name} has {count} items/ HA.gz", "post": true}
+{"fn": "object_key", "args": ["tab\tseparated", "emoji 👍🏽 mix", "abline1\nline2"], "ok": "tab\tseparated.kept/abline1\nline2/emoji 👍🏽 mix.gz", "post": true}
+{"fn": "object_key", "args": ["a.b.c", "a.b.c", "line1\nline2"], "ok": "a.b.c.kept/line1\nline2/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "abc﻿bom", "日本語のテキスト"], "ok": "key_name-1.kept/日本語のテキスト/abc﻿bom.gz", "post": true}
+{"fn": "object_key", "args": ["é", ":", "́"], "ok": "é.kept/́/:.gz", "post": true}
+{"fn": "object_key", "args": ["a:b:c", "hello world", "src/a/b.ts😀"], "ok": "a:b:c.kept/src/a/b.ts😀/hello world.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", "tab\tseparated", "ΣΊΣΥΦΟΣ"], "ok": "ns:key.path.kept/ΣΊΣΥΦΟΣ/tab\tseparated.gz", "post": true}
+{"fn": "object_key", "args": ["😀", "ab", "İstanbul"], "ok": "😀.kept/İstanbul/ab.gz", "post": true}
+{"fn": "object_key", "args": ["", "a", "é😀"], "ok": ".kept/é😀/a.gz", "post": true}
+{"fn": "object_key", "args": ["trailing.", "{name} has {count} items./x/**/*.json", "TRAILIN"], "ok": "trailing..kept/TRAILIN/{name} has {count} items./x/**/*.json.gz", "post": true}
+{"fn": "object_key", "args": ["Hello Worldsrc/a/b.ts", "a..b", "A"], "ok": "Hello Worldsrc/a/b.ts.kept/A/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "d", "  padded  "], "ok": "İstanbul.kept/  padded  /d.gz", "post": true}
+{"fn": "object_key", "args": ["😀", "日本語のテキスト", "trailing."], "ok": "😀.kept/trailing./日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.ts", "trailing.", "ab"], "ok": "src/a/b.ts.kept/ab/trailing..gz", "post": true}
+{"fn": "object_key", "args": ["src/a/b.ts", "hello", "  padded  "], "ok": "src/a/b.ts.kept/  padded  /hello.gz", "post": true}
+{"fn": "object_key", "args": ["a.b", "a.b.c", ":a..b"], "ok": "a.b.kept/:a..b/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["ab", "a..b", "{name} has {count} itemsemoji 👍🏽 mix"], "ok": "ab.kept/{name} has {count} itemsemoji 👍🏽 mix/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["", "hello", "日本語のテキスト"], "ok": ".kept/日本語のテキスト/hello.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "hello", "key_name-1"], "ok": "key_name-1.kept/key_name-1/hello.gz", "post": true}
+{"fn": "object_key", "args": ["hello world", "a..b", "﻿bom"], "ok": "hello world.kept/﻿bom/a..b.gz", "post": true}
+{"fn": "object_key", "args": ["key_name-1", "trailing.", "-1"], "ok": "key_name-1.kept/-1/trailing..gz", "post": true}
+{"fn": "object_key", "args": ["tab\tseparated", "trailing.ünïcödé", "a😀b😀c"], "ok": "tab\tseparated.kept/a😀b😀c/trailing.ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["é", ":", "abns:key.path"], "ok": "é.kept/abns:key.path/:.gz", "post": true}
+{"fn": "object_key", "args": ["HELLO", "straßesrc/a/b.ts", "ns:key.path"], "ok": "HELLO.kept/ns:key.path/straßesrc/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["./x/**/*.json", "abc", "straßesrc/a/b.ts"], "ok": "./x/**/*.json.kept/straßesrc/a/b.ts/abc.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "src/a/b.ts", "ÏCÖD"], "ok": "ünïcödé.kept/ÏCÖD/src/a/b.ts.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "日本語のテキスト", "é"], "ok": "İstanbul.kept/é/日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["ab", "straße", "b"], "ok": "ab.kept/b/straße.gz", "post": true}
+{"fn": "object_key", "args": ["./x/**/*.json", "﻿b", "﻿bom"], "ok": "./x/**/*.json.kept/﻿bom/﻿b.gz", "post": true}
+{"fn": "object_key", "args": ["é", "{name} has {count} items", "日本語のテキスト"], "ok": "é.kept/日本語のテキスト/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["a..b", "straße", "ns:key.path"], "ok": "a..b.kept/ns:key.path/straße.gz", "post": true}
+{"fn": "object_key", "args": ["trailing.", "{name} has {count} items", "😀"], "ok": "trailing..kept/😀/{name} has {count} items.gz", "post": true}
+{"fn": "object_key", "args": ["a", "ab", "İstanbul"], "ok": "a.kept/İstanbul/ab.gz", "post": true}
+{"fn": "object_key", "args": ["./x/**/*.json", "*/*.", "line1\nline2"], "ok": "./x/**/*.json.kept/line1\nline2/*/*..gz", "post": true}
+{"fn": "object_key", "args": ["HELLO", "hello", "日本語のテキスト"], "ok": "HELLO.kept/日本語のテキスト/hello.gz", "post": true}
+{"fn": "object_key", "args": ["😀😀", "a.b.c", "a:b:c"], "ok": "😀😀.kept/a:b:c/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["O", ":HELLO", "Hello World"], "ok": "O.kept/Hello World/:HELLO.gz", "post": true}
+{"fn": "object_key", "args": ["straßehello", "ab", "hello"], "ok": "straßehello.kept/hello/ab.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bom", "ünïcödé", "日本語のテキスト"], "ok": "﻿bom.kept/日本語のテキスト/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": ["ns:key.path", "a.b.c", "hello"], "ok": "ns:key.path.kept/hello/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["a😀b😀c", "ünïcödé", "key_name-1"], "ok": "a😀b😀c.kept/key_name-1/ünïcödé.gz", "post": true}
+{"fn": "object_key", "args": [":b", "a:b:c", "a..b"], "ok": ":b.kept/a..b/a:b:c.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", ":", "tab\tseparated"], "ok": "İstanbul.kept/tab\tseparated/:.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "a", "İstanbul"], "ok": "ΣΊΣΥΦΟΣ.kept/İstanbul/a.gz", "post": true}
+{"fn": "object_key", "args": ["straße", "ns:key.path", "hello{name} has {count} items"], "ok": "straße.kept/hello{name} has {count} items/ns:key.path.gz", "post": true}
+{"fn": "object_key", "args": ["helloa..b", "a:b:c", "line1\nline2"], "ok": "helloa..b.kept/line1\nline2/a:b:c.gz", "post": true}
+{"fn": "object_key", "args": ["c", "a.b.c", "a:b:c"], "ok": "c.kept/a:b:c/a.b.c.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "日本語のテキスト", "a😀b😀c"], "ok": "ünïcödé.kept/a😀b😀c/日本語のテキスト.gz", "post": true}
+{"fn": "object_key", "args": ["ünïcödé", "emoji 👍🏽 mix", "a..b"], "ok": "ünïcödé.kept/a..b/emoji 👍🏽 mix.gz", "post": true}
+{"fn": "object_key", "args": ["héllo wörld", "a", "a😀b😀c"], "ok": "héllo wörld.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["👍🏽 thumbs", "a", "a😀b😀c"], "ok": "👍🏽 thumbs.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["日本語", "a", "a😀b😀c"], "ok": "日本語.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["", "a", "a😀b😀c"], "ok": ".kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["é", "a", "a😀b😀c"], "ok": "é.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["İstanbul", "a", "a😀b😀c"], "ok": "İstanbul.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["straße", "a", "a😀b😀c"], "ok": "straße.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["ılık ırmak", "a", "a😀b😀c"], "ok": "ılık ırmak.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["👨‍👩‍👧 family", "a", "a😀b😀c"], "ok": "👨‍👩‍👧 family.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["a b", "a", "a😀b😀c"], "ok": "a b.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["ΣΊΣΥΦΟΣ", "a", "a😀b😀c"], "ok": "ΣΊΣΥΦΟΣ.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["a😀b", "a", "a😀b😀c"], "ok": "a😀b.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["﻿bom", "a", "a😀b😀c"], "ok": "﻿bom.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["a²b x½ y①", "a", "a😀b😀c"], "ok": "a²b x½ y①.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["aⅠb Ⅻ", "a", "a😀b😀c"], "ok": "aⅠb Ⅻ.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["a𐐀b 𝐀bc", "a", "a😀b😀c"], "ok": "a𐐀b 𝐀bc.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["कि ٣٤", "a", "a😀b😀c"], "ok": "कि ٣٤.kept/a😀b😀c/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "héllo wörld", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/héllo wörld.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "👍🏽 thumbs", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/👍🏽 thumbs.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "日本語", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/日本語.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "é", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/é.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "İstanbul", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/İstanbul.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "straße", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/straße.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "ılık ırmak", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/ılık ırmak.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "👨‍👩‍👧 family", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/👨‍👩‍👧 family.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a b", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/a b.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "ΣΊΣΥΦΟΣ", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/ΣΊΣΥΦΟΣ.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a😀b", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/a😀b.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "﻿bom", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/﻿bom.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a²b x½ y①", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/a²b x½ y①.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "aⅠb Ⅻ", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/aⅠb Ⅻ.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a𐐀b 𝐀bc", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/a𐐀b 𝐀bc.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "कि ٣٤", "a😀b😀c"], "ok": "hello worldabc.kept/a😀b😀c/कि ٣٤.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "héllo wörld"], "ok": "hello worldabc.kept/héllo wörld/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "👍🏽 thumbs"], "ok": "hello worldabc.kept/👍🏽 thumbs/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "日本語"], "ok": "hello worldabc.kept/日本語/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", ""], "ok": "hello worldabc.kept//a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "é"], "ok": "hello worldabc.kept/é/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "İstanbul"], "ok": "hello worldabc.kept/İstanbul/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "straße"], "ok": "hello worldabc.kept/straße/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "ılık ırmak"], "ok": "hello worldabc.kept/ılık ırmak/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "👨‍👩‍👧 family"], "ok": "hello worldabc.kept/👨‍👩‍👧 family/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "a b"], "ok": "hello worldabc.kept/a b/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "ΣΊΣΥΦΟΣ"], "ok": "hello worldabc.kept/ΣΊΣΥΦΟΣ/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "a😀b"], "ok": "hello worldabc.kept/a😀b/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "﻿bom"], "ok": "hello worldabc.kept/﻿bom/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "a²b x½ y①"], "ok": "hello worldabc.kept/a²b x½ y①/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "aⅠb Ⅻ"], "ok": "hello worldabc.kept/aⅠb Ⅻ/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "a𐐀b 𝐀bc"], "ok": "hello worldabc.kept/a𐐀b 𝐀bc/a.gz", "post": true}
+{"fn": "object_key", "args": ["hello worldabc", "a", "कि ٣٤"], "ok": "hello worldabc.kept/कि ٣٤/a.gz", "post": true}
+{"fn": "object_key", "args": ["jobs/a/out.tar.gz", "mesh.msh", "run1"], "ok": "jobs/a/out.tar.gz.kept/run1/mesh.msh.gz", "post": true,"from":{"source":"inputs","line":1,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["", "", ""], "ok": ".kept//.gz", "post": true,"from":{"source":"inputs","line":2,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["k", "sub/dir/file.vtu", "0f3a"], "ok": "k.kept/0f3a/sub/dir/file.vtu.gz", "post": true,"from":{"source":"inputs","line":3,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["é/ü", "名.inp", "😀"], "ok": "é/ü.kept/😀/名.inp.gz", "post": true,"from":{"source":"inputs","line":4,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["a b", "c\nd", "e\tf"], "ok": "a b.kept/e\tf/c\nd.gz", "post": true,"from":{"source":"inputs","line":5,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["x.kept", "..", "."], "ok": "x.kept.kept/./...gz", "post": true,"from":{"source":"inputs","line":6,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["{output_key}", "{rel}", "{run}"], "ok": "{output_key}.kept/{run}/{rel}.gz", "post": true,"from":{"source":"inputs","line":7,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["a", {"$utf16": [98, 56575]}, "r"], "ok": {"$utf16": [97, 46, 107, 101, 112, 116, 47, 114, 47, 98, 56575, 46, 103, 122]}, "post": true,"from":{"source":"inputs","line":8,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": [{"$utf16": [56320]}, "b", "r"], "ok": {"$utf16": [56320, 46, 107, 101, 112, 116, 47, 114, 47, 98, 46, 103, 122]}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["o", {"$path": "x/y"}, "r"], "ok": "o.kept/r/x/y.gz", "post": true,"from":{"source":"inputs","line":10,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["o", null, "r"], "ok": "o.kept/r/None.gz", "post": true,"from":{"source":"inputs","line":11,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["o", "b", null], "ok": "o.kept/None/b.gz", "post": true,"from":{"source":"inputs","line":12,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": [{"$bytes": [111]}, "b", "r"], "ok": "b'o'.kept/r/b.gz", "post": true,"from":{"source":"inputs","line":13,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": [1, 2, 3], "ok": "1.kept/3/2.gz", "post": true,"from":{"source":"inputs","line":14,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": [1.5, true, {"$num": "NaN"}], "ok": "1.5.kept/nan/True.gz", "post": true,"from":{"source":"inputs","line":15,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["o", ["a", 1], {"k": "v"}], "ok": "o.kept/{'k': 'v'}/['a', 1].gz", "post": true,"from":{"source":"inputs","line":16,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["o", {"$tuple": [1]}, {"$int": "123456789012345678901"}], "ok": "o.kept/123456789012345678901/(1,).gz", "post": true,"from":{"source":"inputs","line":17,"file":"rust/bucket-files-rs/inputs.jsonl"}}
+{"fn": "object_key", "args": ["o", {"$codepoints": [55357, 56832]}, "r"], "ok": {"$codepoints": [111, 46, 107, 101, 112, 116, 47, 114, 47, 55357, 56832, 46, 103, 122]}, "post": true,"from":{"source":"inputs","line":18,"file":"rust/bucket-files-rs/inputs.jsonl"}}

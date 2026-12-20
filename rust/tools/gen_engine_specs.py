@@ -4,7 +4,7 @@ from contracts/display_names.py and engines/capability.py. Each crate gets only 
 so the Rust side cannot drift from the Python declarations.
 
 Run from the repo root: .venv/bin/python -I rust/tools/gen_engine_specs.py <crate> [<crate> ...]
-Crates: registry-rs, purposes-rs, capability-rs.
+Crates: registry-rs, purposes-rs, capability-rs, quality-criteria-rs.
 """
 import json
 import os
@@ -112,7 +112,47 @@ def capability_rs() -> list[str]:
     return out
 
 
-CRATES = {"registry-rs": registry_rs, "purposes-rs": purposes_rs, "capability-rs": capability_rs}
+def threshold(v) -> str:
+    if v is None:
+        return "T::None"
+    if isinstance(v, bool):
+        return f"T::Bool({str(v).lower()})"
+    if isinstance(v, int):
+        return f"T::Int({v})"
+    if isinstance(v, float):
+        return f"T::Float({v!r})"
+    raise SystemExit(f"criterion threshold {v!r}: add its type to the generator")
+
+
+def quality_criteria_rs() -> list[str]:
+    out = HEAD + [
+        "/// A criterion's `threshold`.",
+        "#[derive(Clone, Copy)]",
+        "pub enum T {",
+        "    None,",
+        "    Bool(bool),",
+        "    Int(i64),",
+        "    Float(f64),",
+        "}",
+        "",
+        "/// `Criterion`: key, label, op, threshold, gating, rationale, evidence_url.",
+        "pub type Criterion = (&'static str, &'static str, &'static str, T, bool, &'static str, &'static str);",
+        "",
+        "/// Each engine of `registry.ENGINE_CATALOG`, in its order: name, implemented, `spec.criteria`.",
+        "#[rustfmt::skip]",
+        "pub const CATALOG: &[(&str, bool, &[Criterion])] = &["]
+    for name, sp in registry.ENGINE_CATALOG.items():
+        out.append(f"    ({s(name)}, {str(bool(sp.implemented)).lower()}, &[")
+        for c in sp.criteria:
+            out.append(f"        ({s(c.key)}, {s(c.label)}, {s(c.op)}, {threshold(c.threshold)}, "
+                       f"{str(bool(c.gating)).lower()}, {s(c.rationale)}, {s(c.evidence_url)}),")
+        out.append("    ]),")
+    out += ["];", "", "/// `registry.DEFAULT_ENGINE`.", f"pub const DEFAULT_ENGINE: &str = {s(registry.DEFAULT_ENGINE)};", ""]
+    return out
+
+
+CRATES = {"registry-rs": registry_rs, "purposes-rs": purposes_rs, "capability-rs": capability_rs,
+          "quality-criteria-rs": quality_criteria_rs}
 
 for crate in sys.argv[1:] or list(CRATES):
     path = f"rust/{crate}/src/port/tables.rs"

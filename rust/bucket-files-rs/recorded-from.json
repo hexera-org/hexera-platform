@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/engines/bucket_files.py",
+  "files": 3,
+  "fingerprint": "bdad0f46e88f3e2d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/bucket_files.py": "6eb94113d8f4720fe12c0d7b4de35f05b44f0342687d7579e69ef1c2922c323b"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 269,
+  "cases_hash": "14e973990f72f054",
+  "coverage": {
+    "lines": 437,
+    "reached": 82,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/bucket_files.py",
+        "lines": 437,
+        "reached": 82,
+        "missed": "120-127, 133-137, 148-152, 156-157, 165-166, 174-175, 177-180, 182, 184-187, 189-205, 209-213, 220-230, 232-238, 242-256, 265-266, 268-275, 277-284, 286-287, 289-294, 301-305, 312-340, 346-350, 355-358, 362-366, 375-382, 388-399, 410, 416-417, 422-427, 436-448, 457-461, 463-472, 474-475, 477-482, 488-494, 499-507, 517-523, 527, 533-551, 555-558, 562-563, 570-573, 575-582, 584-594, 596-598, 607-610, 612, 614-616, 618-653, 659-667"
+      }
+    ]
+  },
+  "generated": 269,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engines/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/bucket-files-rs",
+      "--messages",
+      "--inputs",
+      "rust/bucket-files-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

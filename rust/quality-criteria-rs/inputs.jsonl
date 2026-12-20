@@ -1,0 +1,472 @@
+{"fn": "evaluate", "args": ["gmsh", {}]}
+{"fn": "production_grade", "args": ["gmsh", {}]}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["gmsh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["gmsh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["gmsh", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["gmsh", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["gmsh", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["gmsh", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["gmsh", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["gmsh", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["gmsh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["gmsh", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["gmsh", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["gmsh", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["gmsh", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["gmsh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["gmsh", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["gmsh", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["gmsh", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["gmsh", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["gmsh", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["cfmesh", {}]}
+{"fn": "production_grade", "args": ["cfmesh", {}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["cfmesh", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["cfmesh", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["cfmesh", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["cfmesh", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["cfmesh", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["cfmesh", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["cfmesh", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["cfmesh", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["cfmesh", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["cfmesh", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["cfmesh", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["cfmesh", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["cfmesh", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["cfmesh", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["cfmesh", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["cfmesh", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["cfmesh", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["cfmesh", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["snappy", {}]}
+{"fn": "production_grade", "args": ["snappy", {}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["snappy", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["snappy", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["snappy", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["snappy", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["snappy", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["snappy", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["snappy", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["snappy", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["snappy", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["snappy", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["snappy", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["snappy", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["snappy", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["snappy", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["snappy", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["snappy", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snappy", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["snappy", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["snappy", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["snappy", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["snappy", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["vmtk", {}]}
+{"fn": "production_grade", "args": ["vmtk", {}]}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["vmtk", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["vmtk", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["vmtk", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["vmtk", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["vmtk", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["vmtk", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["vmtk", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["vmtk", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["vmtk", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["vmtk", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["vmtk", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["vmtk", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["vmtk", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["vmtk", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["vmtk", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["vmtk", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["vmtk", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["vmtk", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["vmtk", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["netgen", {}]}
+{"fn": "production_grade", "args": ["netgen", {}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["netgen", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["netgen", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["netgen", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["netgen", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["netgen", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["netgen", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["netgen", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["netgen", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["netgen", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["netgen", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["netgen", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["netgen", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["netgen", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["netgen", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["netgen", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["netgen", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["netgen", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["netgen", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["netgen", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["netgen", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["netgen", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["bodyfit", {}]}
+{"fn": "production_grade", "args": ["bodyfit", {}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["bodyfit", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["bodyfit", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["bodyfit", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["bodyfit", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["bodyfit", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["bodyfit", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["bodyfit", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["bodyfit", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["bodyfit", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["bodyfit", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["bodyfit", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["bodyfit", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["bodyfit", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["bodyfit", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["bodyfit", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["bodyfit", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["bodyfit", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["bodyfit", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["bodyfit", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["bodyfit", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["bodyfit", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["bodyfit", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["bodyfit", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["bodyfit", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["snapgrid", {}]}
+{"fn": "production_grade", "args": ["snapgrid", {}]}
+{"fn": "evaluate", "args": ["snapgrid", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["snapgrid", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snapgrid", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["snapgrid", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snapgrid", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["snapgrid", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["snapgrid", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["snapgrid", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["snapgrid", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["snapgrid", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["snapgrid", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snapgrid", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["snapgrid", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snapgrid", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["snapgrid", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["snapgrid", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["snapgrid", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["snapgrid", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["snapgrid", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["snappy_multiregion", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["snappy_multiregion", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["", {}]}
+{"fn": "production_grade", "args": ["", {}]}
+{"fn": "evaluate", "args": ["", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": [" GMSH ", {}]}
+{"fn": "production_grade", "args": [" GMSH ", {}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": [" GMSH ", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": [" GMSH ", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": [" GMSH ", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": [" GMSH ", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": [" GMSH ", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": [" GMSH ", {"min_sicn": null}]}
+{"fn": "production_grade", "args": [" GMSH ", {"min_sicn": null}]}
+{"fn": "evaluate", "args": [" GMSH ", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": [" GMSH ", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": [" GMSH ", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": [" GMSH ", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": [" GMSH ", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": [" GMSH ", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": [" GMSH ", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": [" GMSH ", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": [" GMSH ", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["unknown", {}]}
+{"fn": "production_grade", "args": ["unknown", {}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "production_grade", "args": ["unknown", {"timed_out": false, "rc": 0, "fatal": [], "max_non_ortho": 60.0, "min_sicn": 0.3, "sicn_low_fraction": 0.01, "elements_under_floor": 0}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "production_grade", "args": ["unknown", {"timed_out": true, "rc": 1, "fatal": ["x"], "max_non_ortho": 90, "min_sicn": 0.05, "sicn_low_fraction": 0.5, "elements_under_floor": 3}]}
+{"fn": "evaluate", "args": ["unknown", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "production_grade", "args": ["unknown", {"timed_out": 0, "rc": 0.0, "fatal": null, "max_non_ortho": 85.0, "min_sicn": 0.1}]}
+{"fn": "evaluate", "args": ["unknown", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "production_grade", "args": ["unknown", {"rc": false, "timed_out": null, "max_non_ortho": {"$num": "NaN"}}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": {"$num": "Infinity"}, "min_sicn": {"$num": "-Infinity"}, "rc": {"$num": "-0"}}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": "70", "rc": "0"}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": [1]}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": [1]}]}
+{"fn": "evaluate", "args": ["unknown", {"min_sicn": null}]}
+{"fn": "production_grade", "args": ["unknown", {"min_sicn": null}]}
+{"fn": "evaluate", "args": ["unknown", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "production_grade", "args": ["unknown", {"layer_coverage_pct": 0.0, "layer_coverage": 0.5, "cells": 10, "min_quality": 0.02, "passage_cells_across": 11}]}
+{"fn": "evaluate", "args": ["unknown", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "production_grade", "args": ["unknown", {"layer_coverage_pct": true, "cells": true, "passage_cells_across": 12.0, "min_quality": 0.01}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "production_grade", "args": ["unknown", {"fatal": "", "rc": {"$int": "9007199254740993"}}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "production_grade", "args": ["unknown", {"fatal": {}, "elements_under_floor": 0.0, "timed_out": false}]}
+{"fn": "evaluate", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "production_grade", "args": ["unknown", {"fatal": [0], "max_non_ortho": {"x": 1}}]}
+{"fn": "evaluate", "args": ["unknown", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "production_grade", "args": ["unknown", {"cells": 0, "min_quality": {"$int": "99999999999999999999"}}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": 70.00000000000001}]}
+{"fn": "evaluate", "args": ["unknown", {"max_non_ortho": true}]}
+{"fn": "production_grade", "args": ["unknown", {"max_non_ortho": true}]}
+{"fn": "evaluate", "args": ["gmsh", null]}
+{"fn": "production_grade", "args": ["cfmesh", null]}
+{"fn": "evaluate", "args": ["gmsh", []]}
+{"fn": "production_grade", "args": ["cfmesh", []]}
+{"fn": "evaluate", "args": ["gmsh", "x"]}
+{"fn": "production_grade", "args": ["cfmesh", "x"]}
+{"fn": "evaluate", "args": ["gmsh", 0]}
+{"fn": "production_grade", "args": ["cfmesh", 0]}
+{"fn": "evaluate", "args": ["gmsh", [1]]}
+{"fn": "production_grade", "args": ["cfmesh", [1]]}
+{"fn": "evaluate", "args": ["gmsh", {"$dict": [[1, 2]]}]}
+{"fn": "production_grade", "args": ["cfmesh", {"$dict": [[1, 2]]}]}
+{"fn": "measurements_from_manifest", "args": [{}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"max_non_ortho": 60, "bounds": [0, 1], "rc": 0}, "patch_face_counts": {"car": 100, "ground": 50, "inlet": 10}, "patch_types": {"car": "wall", "ground": "wall", "inlet": "patch"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": "internal", "quality": {"a": 1}, "patch_face_counts": {"ground": 5, "w": 2}, "patch_types": {"ground": "wall", "w": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1.5, "b": 2}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": "3"}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": null}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": [1], "patch_types": {"a": "patch"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": ["wall"]}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": [1]}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": "x"}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"wall_faces": 9, "z": 1}, "patch_types": {"Ground ": "wall", "GROUND": "wall"}, "patch_face_counts": {"Ground ": 3, "GROUND": 4}}]}
+{"fn": "measurements_from_manifest", "args": [{"quality": {"bounds": 1}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": true, "b": {"$int": "9007199254740993"}}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": -3, "b": 3}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.0}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": null, "patch_face_counts": {"ground": 1}, "patch_types": {"ground": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"flow_topology": 5}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_types": {"a": "Wall"}, "patch_face_counts": {"a": 1}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": [1]}, "patch_types": {"a": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1, "b": "x"}, "patch_types": {"a": "wall", "b": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [null]}
+{"fn": "measurements_from_manifest", "args": [[]]}
+{"fn": "measurements_from_manifest", "args": ["x"]}
+{"fn": "measurements_from_manifest", "args": [{"quality": null}]}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [1.5, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 1}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": 1, "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 5, "evidence_url": 6}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "yes"}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": [1]}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": {}}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 2}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [["row"]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[[1]]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[null]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[5]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"gating": false, "passed": true}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"passed": true, "label": "it's", "measured": "x", "ok_when": "y", "rationale": "z", "evidence_url": "w", "gating": []}]], "kwargs": {"include_advisory": true}}
+{"fn": "render_report", "args": [[{"key": "rc", "label": "Exit code", "gating": true, "ok_when": "== 0", "measured": 0, "passed": true, "rationale": "r", "evidence_url": "https://example.com/a"}, {"key": "x", "label": "L", "gating": false, "ok_when": "<= 70.0", "measured": [1.5, null, "s"], "passed": false, "rationale": "why", "evidence_url": "u"}, {"key": "y", "label": "L2", "gating": 0, "ok_when": "empty", "measured": {"a": 1e+16}, "passed": null, "rationale": "", "evidence_url": ""}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"label": "x", "gating": true, "passed": 1}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": 1, "passed": 0, "label": 2, "measured": 3, "ok_when": 4, "rationale": 5, "evidence_url": 6}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 1.0, "label": "a", "measured": {"$num": "NaN"}, "ok_when": "b", "rationale": "c", "evidence_url": "d"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": "yes"}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": [1]}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": {}}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": true, "passed": 2}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [["row"]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[[1]]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[null]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[5]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"gating": false, "passed": true}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_report", "args": [[{"passed": true, "label": "it's", "measured": "x", "ok_when": "y", "rationale": "z", "evidence_url": "w", "gating": []}]], "kwargs": {"include_advisory": false}}
+{"fn": "render_defaults_block", "args": ["gmsh"]}
+{"fn": "render_defaults_block", "args": ["cfmesh"]}
+{"fn": "render_defaults_block", "args": ["snappy"]}
+{"fn": "render_defaults_block", "args": ["vmtk"]}
+{"fn": "render_defaults_block", "args": ["netgen"]}
+{"fn": "render_defaults_block", "args": ["bodyfit"]}
+{"fn": "render_defaults_block", "args": ["snapgrid"]}
+{"fn": "render_defaults_block", "args": ["snappy_multiregion"]}
+{"fn": "render_defaults_block", "args": [""]}
+{"fn": "render_defaults_block", "args": [" GMSH "]}
+{"fn": "render_defaults_block", "args": ["unknown"]}
+{"fn": "render_defaults_block", "args": ["Gmsh"]}
+{"fn": "render_defaults_block", "args": ["SNAPPY"]}
+{"fn": "render_defaults_block", "args": []}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.2, "c": 0.3}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+100, "b": 1.0, "c": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+100, "b": 1, "c": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1, "b": 1e+100, "c": 1, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 1e+308, "b": 1e+308, "c": -1e+308}, "patch_types": {"a": "wall", "b": "wall", "c": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.5, "b": 1e+100, "c": true, "d": -1e+100}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "measurements_from_manifest", "args": [{"patch_face_counts": {"a": 0.1, "b": 0.7, "c": 0.1, "d": 0.1}, "patch_types": {"a": "wall", "b": "wall", "c": "wall", "d": "wall"}}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 9007199254740993, "min_sicn": 9007199254740993}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 9007199254740992.0, "min_sicn": 9007199254740992.0}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85, "min_sicn": 85}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 85.00000000000001, "min_sicn": 85.00000000000001}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": 84.99999999999999, "min_sicn": 84.99999999999999}]}
+{"fn": "evaluate", "args": ["gmsh", {"max_non_ortho": {"$int": "170141183460469231731687303715884105727"}, "min_sicn": {"$int": "170141183460469231731687303715884105727"}}]}

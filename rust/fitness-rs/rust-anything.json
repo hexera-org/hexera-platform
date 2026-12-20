@@ -1,0 +1,255 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/fitness.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "fitness-rs",
+  "exports": [
+    {
+      "name": "wilson_lower",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 473,
+      "params": [
+        {
+          "name": "passed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "runs",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "wilson_upper",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 478,
+      "params": [
+        {
+          "name": "passed",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "runs",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "class_levels",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 483,
+      "params": [
+        {
+          "name": "levels",
+          "ts_type": "tuple[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cls",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "detail",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "ranked_engines",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 1030,
+      "params": [
+        {
+          "name": "order",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ranking",
+          "ts_type": "string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Run",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 286,
+      "reason": "class: `@classmethod` method `from_row`, decorated with `@dataclass`, public class attribute `cells_across`, public class attribute `cells`, public class attribute `cls`, public class attribute `detail`, public class attribute `engine`, public class attribute `flow`, public class attribute `form`, public class attribute `invalid`, public class attribute `layers_pct`, public class attribute `non_ortho`, public class attribute `passed`, public class attribute `seconds`, public class attribute `shape`"
+    },
+    {
+      "name": "Table",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 335,
+      "reason": "class: `@property` method `empty`, decorated with `@dataclass`, public class attribute `provenance`, public class attribute `runs`, public class attribute `version`"
+    },
+    {
+      "name": "Evidence",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 382,
+      "reason": "class: `@property` method `invalid_share`, `@property` method `low`, `@property` method `lower`, `@property` method `over_limit_share`, `@property` method `proven`, `@property` method `upper`, decorated with `@dataclass`, public class attribute `cells_across`, public class attribute `cells`, public class attribute `invalid`, public class attribute `layered`, public class attribute `layers_pct`, public class attribute `level`, public class attribute `near_passed`, public class attribute `near_runs`, public class attribute `near_shapes`, public class attribute `near_words`, public class attribute `non_ortho`, public class attribute `over_limit`, public class attribute `passed`, public class attribute `per_form`, public class attribute `ranked_passed`, public class attribute `ranked_runs`, public class attribute `ranked_shapes`, public class attribute `ranked_words`, public class attribute `runs`, public class attribute `seconds`, public class attribute `shaped`, public class attribute `shapes`, public class attribute `words`"
+    },
+    {
+      "name": "EngineFit",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 604,
+      "reason": "class: `@property` method `outside`, decorated with `@dataclass`, public class attribute `engine`, public class attribute `evidence`, public class attribute `heads_up`, public class attribute `home`, public class attribute `label`, public class attribute `layers`, public class attribute `rank`, public class attribute `reason`, public class attribute `recommended`, public class attribute `rule`, public class attribute `score`, public class attribute `turf_words`, public class attribute `turf`"
+    },
+    {
+      "name": "Recommendation",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 656,
+      "reason": "class: `@property` method `ranking`, decorated with `@dataclass`, public class attribute `engine`, public class attribute `fits`, public class attribute `reason`, public class attribute `shape`, public class attribute `table_version`, public class attribute `traits`"
+    },
+    {
+      "name": "handles_through_fluid",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 203,
+      "reason": "takes a ShapeTraits dataclass"
+    },
+    {
+      "name": "is_detailed",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 213,
+      "reason": "takes a ShapeTraits dataclass"
+    },
+    {
+      "name": "detail_of",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 218,
+      "reason": "takes a ShapeTraits dataclass"
+    },
+    {
+      "name": "shape_class",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 226,
+      "reason": "takes a ShapeTraits dataclass"
+    },
+    {
+      "name": "shape_words",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 249,
+      "reason": "takes a ShapeTraits dataclass"
+    },
+    {
+      "name": "table_from",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 345,
+      "reason": "returns an instance of `Table`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "committed_table",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 367,
+      "reason": "returns an instance of `Table`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "evidence_for",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 502,
+      "reason": "returns an instance of `Evidence`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "facts_of",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 556,
+      "reason": "takes a ShapeTraits dataclass (its as_dict)"
+    },
+    {
+      "name": "brief_facts",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 577,
+      "reason": "calls pipeline.engine_fallback.layer_request and ground_plane.ground_patch_name on the brief"
+    },
+    {
+      "name": "fit_words",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 677,
+      "reason": "takes an EngineFit dataclass"
+    },
+    {
+      "name": "evidence_words",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 727,
+      "reason": "takes an Evidence object"
+    },
+    {
+      "name": "bound_words",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 742,
+      "reason": "takes an Evidence object"
+    },
+    {
+      "name": "validity_step",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 784,
+      "reason": "takes an Evidence object"
+    },
+    {
+      "name": "quality_step",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 790,
+      "reason": "takes an Evidence object"
+    },
+    {
+      "name": "quality_fault",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 797,
+      "reason": "takes an Evidence object"
+    },
+    {
+      "name": "recommend",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 819,
+      "reason": "returns an instance of `Recommendation`, which would cross as plain data, not as the class"
+    },
+    {
+      "name": "flow_ranking",
+      "file": "src/meshpipeline/engines/fitness.py",
+      "line": 1039,
+      "reason": "runs recommend() over the committed fitness table (fitness_table.json)"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

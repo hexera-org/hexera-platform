@@ -1,0 +1,144 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/domain_extent_gate.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "domain-extent-gate-rs",
+  "exports": [
+    {
+      "name": "manifest_symmetry_faces",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 83,
+      "params": [
+        {
+          "name": "manifest",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "unknown[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_requested_extents",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 135,
+      "params": [
+        {
+          "name": "request_txt",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "check_domain_extents",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 180,
+      "params": [
+        {
+          "name": "requested",
+          "ts_type": "dict | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "tol",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "0.15"
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "far_field_exists",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 225,
+      "params": [
+        {
+          "name": "flow_topology",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        },
+        {
+          "name": "manifest",
+          "ts_type": "dict | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "extent_gate_for_request",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 237,
+      "params": [
+        {
+          "name": "request_txt",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "manifest",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ExtentVerdict",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 258,
+      "reason": "class: public attribute `caveats` set by `__init__`, public attribute `detail` set by `__init__`, public attribute `misses` set by `__init__`, public attribute `status` set by `__init__`"
+    },
+    {
+      "name": "evaluate_domain_extents",
+      "file": "src/meshpipeline/engines/domain_extent_gate.py",
+      "line": 334,
+      "reason": "returns an ExtentVerdict (a class with __slots__)"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

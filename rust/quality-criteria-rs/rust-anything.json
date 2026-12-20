@@ -1,0 +1,156 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/engines/quality_criteria.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "quality-criteria-rs",
+  "exports": [
+    {
+      "name": "evaluate",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 16,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "measurements",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "production_grade",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 30,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "measurements",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "measurements_from_manifest",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 44,
+      "params": [
+        {
+          "name": "manifest",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "render_report",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 95,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "include_advisory",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "True",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "render_defaults_block",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 235,
+      "params": [
+        {
+          "name": "engine",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "criteria_for",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 11,
+      "reason": "returns Criterion dataclasses"
+    },
+    {
+      "name": "gate_declared_criteria",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 62,
+      "reason": "returns a GateFeedback (a str carrying the cause and facts the executor reads)"
+    },
+    {
+      "name": "human_feedback_axis",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 122,
+      "reason": "returns a ReviewAxis dataclass"
+    },
+    {
+      "name": "compose_review_rubric",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 175,
+      "reason": "returns ReviewAxis dataclasses"
+    },
+    {
+      "name": "render_review_rubric",
+      "file": "src/meshpipeline/engines/quality_criteria.py",
+      "line": 217,
+      "reason": "takes ReviewAxis objects"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

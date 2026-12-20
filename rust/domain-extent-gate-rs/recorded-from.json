@@ -1,0 +1,66 @@
+{
+  "unit": "src/meshpipeline/engines/domain_extent_gate.py",
+  "files": 4,
+  "fingerprint": "d322837fe5a29947",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/domain_extent_gate.py": "47c837dfcd0ba19d6a80343db545a05688bccc63c4eff993f9f0361a47d888a3",
+    "src/meshpipeline/engines/ground_plane.py": "af52210f8ff35e519511e0710de2eca68fa445b7254226734a3b4267197f0da0"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 1355,
+  "cases_hash": "258cfd451d7fa38a",
+  "coverage": {
+    "lines": 272,
+    "reached": 151,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/domain_extent_gate.py",
+        "lines": 272,
+        "reached": 151,
+        "missed": "37, 77-80, 262-264, 269, 278, 296-299, 301, 303-306, 308-313, 315-316, 318-324, 328-331, 343-344, 348-361, 364-373, 377-379, 382-390, 392-414, 417-436, 438-439"
+      }
+    ]
+  },
+  "generated": 1355,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/ground_plane.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/domain-extent-gate-rs",
+      "--messages",
+      "--inputs",
+      "rust/domain-extent-gate-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

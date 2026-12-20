@@ -1,0 +1,72 @@
+{
+  "unit": "src/meshpipeline/engines/fitness.py",
+  "files": 7,
+  "fingerprint": "75267c370e4cbd02",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/cad/__init__.py": "22e4ababe6d0fe9a284fcc2d1af7f7a56bc98ba94536c73bed00625ad531b0b4",
+    "src/meshpipeline/cad/shape_traits.py": "1c6dd5d5acde0a8138c8147517a626a30da20eeedbd9caff44fe07ef10217f83",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/fitness.py": "1d95089a346f0ce517d5b37c3fa7ef7a7b66e7dd10ffcce2aa87093db3b7923a"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 825,
+  "cases_hash": "2691329747acd159",
+  "coverage": {
+    "lines": 635,
+    "reached": 247,
+    "files": [
+      {
+        "file": "src/meshpipeline/engines/fitness.py",
+        "lines": 635,
+        "reached": 247,
+        "missed": "206-210, 214-215, 221-223, 228-246, 251-255, 265-278, 307-322, 326, 330-331, 342, 348-353, 355-363, 370-374, 416, 421, 427, 433, 437, 441, 444-460, 493, 497-499, 506-511, 515-518, 523-545, 561-574, 582-596, 621, 624-629, 666, 669, 672-674, 679-689, 693-697, 701-705, 709-710, 714-718, 722-724, 730-739, 745-751, 757-770, 775-777, 787, 794, 802-809, 815-816, 837-838, 840-859, 861-862, 864, 866-867, 869-870, 873-883, 886-887, 889-890, 892-903, 905-915, 917-920, 922, 924, 927, 929, 932, 934, 936, 939-947, 949-961, 989-992, 998-999, 1003-1005, 1012, 1020, 1022-1027, 1043-1047"
+      }
+    ]
+  },
+  "generated": 825,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/cad/__init__.py",
+    "src/meshpipeline/cad/shape_traits.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/engines/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/fitness-rs",
+      "--messages",
+      "--inputs",
+      "rust/fitness-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

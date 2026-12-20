@@ -1,0 +1,18 @@
+{"fn": "object_key", "args": ["jobs/a/out.tar.gz", "mesh.msh", "run1"]}
+{"fn": "object_key", "args": ["", "", ""]}
+{"fn": "object_key", "args": ["k", "sub/dir/file.vtu", "0f3a"]}
+{"fn": "object_key", "args": ["é/ü", "名.inp", "😀"]}
+{"fn": "object_key", "args": ["a b", "c\nd", "e\tf"]}
+{"fn": "object_key", "args": ["x.kept", "..", "."]}
+{"fn": "object_key", "args": ["{output_key}", "{rel}", "{run}"]}
+{"fn": "object_key", "args": ["a", {"$utf16": [98, 56575]}, "r"]}
+{"fn": "object_key", "args": [{"$utf16": [56320]}, "b", "r"]}
+{"fn": "object_key", "args": ["o", {"$path": "x/y"}, "r"]}
+{"fn": "object_key", "args": ["o", null, "r"]}
+{"fn": "object_key", "args": ["o", "b", null]}
+{"fn": "object_key", "args": [{"$bytes": [111]}, "b", "r"]}
+{"fn": "object_key", "args": [1, 2, 3]}
+{"fn": "object_key", "args": [1.5, true, {"$num": "NaN"}]}
+{"fn": "object_key", "args": ["o", ["a", 1], {"k": "v"}]}
+{"fn": "object_key", "args": ["o", {"$tuple": [1]}, {"$int": "123456789012345678901"}]}
+{"fn": "object_key", "args": ["o", {"$codepoints": [55357, 56832]}, "r"]}
