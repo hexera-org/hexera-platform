@@ -281,23 +281,29 @@ def test_running_talk_offers_only_looks_and_a_reply():
 
 @pytest.mark.parametrize("words", ["wait", "maybe", "can we proceed?"])
 def test_at_the_plan_step_the_engineer_answers_what_had_fixed_lines(monkeypatch, words):
+    # (re-audit tests R5, 20 Dec: the words go through opus_reads as in production - Opus's part at the plan step -
+    # never straight into the word rules)
     import logging
 
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.agents.intake import plan_talk as PT
     from meshpipeline.application import engineer_chat as EC
-    monkeypatch.setattr(EC, "applies", lambda s: True)
+    monkeypatch.setattr(EC, "owns", lambda s: True)
+    monkeypatch.setattr(msg, "_engineer_session", lambda s: True)
 
     async def no_model(*a, **k):
-        return None
+        raise AssertionError("a word rule read the message on Opus's part")
     from meshpipeline.agents.intake import plan_go as PG
     monkeypatch.setattr(PG, "_ask", no_model)
     held = _session()
     held.messages = [{"role": "assistant", "content": "Here is the plan."}, {"role": "user", "content": words}]
     inbound = msg.InboundMessage(session_id=held.id, owner_id="u1", content=words, organization_id="o1")
+    opus = asyncio.run(msg.opus_reads(inbound, held, gate=dict(held.intake_gate), messages=list(held.messages)))
+    assert opus and opus != msg.OPUS_EARLY
     got = asyncio.run(msg._settle(inbound, None, gate=dict(held.intake_gate), locked=held,
                                   messages=list(held.messages), revision="r1", session_repo=_Repo(held),
-                                  logger=logging.getLogger("t")))
+                                  logger=logging.getLogger("t"), opus=opus))
+    assert got.awaiting_confirmation and got.transition.revision == "r1"
     lines = [m["content"] for m in held.messages if m["role"] == "assistant"][1:]
     assert got.status is msg.MessageStatus.plan_question and not got.reply, (words, got)
     assert not lines and PT.ASK_LINE not in lines and PT.HOLD_LINE not in lines

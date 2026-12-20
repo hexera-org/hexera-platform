@@ -282,8 +282,11 @@ ACT = [
           {"algorithm": {"type": "string", "enum": ["delaunay", "hxt", "frontal"]}}, ["algorithm"]),
     _tool("set_mesh_faces_as_one", "Mesh two or more touching faces as one surface (the CAD is unchanged): a "
           "sliver face between them then no longer forces tiny, badly shaped elements along its edges. Faces that "
-          "do not join through shared edges are not merged, and the build's row says so.",
-          {"faces": {"type": "array", "items": {"type": "string"}}}, ["faces"]),
+          "do not join through shared edges are not merged, and the build's row says so. Faces whose outward "
+          "directions are more than 120 degrees apart (a blade's two sides) are sent back once - gmsh flattens the "
+          "group to mesh it, and such a group crashed it on a live propeller; `even_so` (why) sets it anyway.",
+          {"faces": {"type": "array", "items": {"type": "string"}},
+           "even_so": {"type": "string", "description": "why you group them anyway after the warning"}}, ["faces"]),
     _tool("remove_commands", "Take commands out of the plan by their ids (look_plan lists them).",
           {"ids": {"type": "array", "items": {"type": "string"}}}, ["ids"]),
 ]
@@ -301,10 +304,19 @@ FLOW = [
                           "tolerance_abs | at_most | at_least | equals}"}}},
           ["message", "acceptance"]),
     _tool("build", "Build the mesh with the commands set now. Returns its measured numbers against the "
-          "acceptance list.", {"note": {"type": "string", "description": "what changed since the last build"}}, []),
+          "acceptance list. After 2 whole-part rebuilds in a row that did not beat the best, a build is sent back once "
+          "with the numbers unless it reworks spots on the best build; `even_so` (why) builds anyway.",
+          {"note": {"type": "string", "description": "what changed since the last build"},
+           "even_so": {"type": "string", "description": "why you build anyway after the warning that whole-part "
+                                                        "rebuilds have not gained"}}, []),
     _tool("decide", "After a build, reason out loud and decide: rebuild (change commands, then build) or deliver "
-          "(the best mesh so far goes to the checker). Fill every reasoning field.",
+          "(the best mesh so far, or the build you name, goes to the checker). A mesh is REVIEWED only when you "
+          "looked at it (look_views) and the checker gave its verdict; any other delivery goes out labelled not "
+          "reviewed. Fill every reasoning field.",
           {"action": {"type": "string", "enum": ["rebuild", "deliver"]},
+           "build": {"type": "string", "description": "deliver only: the build to deliver (an id of this turn, or "
+                                                      "'delivered' for the mesh the user has). Leave out for the best "
+                                                      "so far, as the build results' best_so_far says"},
            "how_far_off": {"type": "string"}, "likely_gain": {"type": "string"},
            "build_time": {"type": "string"}, "user_waited": {"type": "string"},
            "same_fix_failed_before": {"type": "string"}, "why": {"type": "string"}},
@@ -342,7 +354,6 @@ REPLY = _tool("reply", "Answer the user now, in ONE short chat message: what you
                 "the element count to expect, [low, high]: the last set_* result's expect_elements_now (from the part "
                 "and the sizes), said as an expectation ('expect about 30k-40k elements'), never as a fact"}},
               ["message"])
-TALK = LOOK + ACT + [REPLY] + [t for t in FLOW if t["function"]["name"] == "ask_user"]
 #: while a run is going: look at the record and answer - nothing set, nothing planned (the run cannot change now)
 TALK_RUNNING = LOOK + [REPLY]
 RUNNING_NAMES = frozenset(t["function"]["name"] for t in TALK_RUNNING)

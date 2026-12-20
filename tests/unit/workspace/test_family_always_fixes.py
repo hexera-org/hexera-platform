@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from meshpipeline.application import lead_promises as RR
 from meshpipeline.application import study_lead as LEAD
 from meshpipeline.application import study_service as SS
 from meshpipeline.application import study_workers as SW
@@ -107,7 +108,7 @@ def test_the_workers_words_say_look_and_fix_and_untouched_says_the_spots_stay():
     "I'll look at the coarse mesh again after that.",
 ])
 def test_a_later_action_of_the_leads_own_is_a_promise(words):
-    assert LP.promises(words)
+    assert RR.promises(words)
 
 
 @pytest.mark.parametrize("words", [
@@ -117,16 +118,19 @@ def test_a_later_action_of_the_leads_own_is_a_promise(words):
     "The fine mesh has 3 elements under the floor at the slot end.",
 ])
 def test_plain_facts_and_offers_are_no_promise(words):
-    assert LP.promises(words) == []
+    assert RR.promises(words) == []
 
 
-def test_a_promise_with_nothing_building_is_sent_back_once_then_taken_out(lead):
+def test_a_promise_with_nothing_building_is_sent_back_for_opus_to_rewrite_and_never_cut(lead):
     s = says(lead.s, "how did the family go?")
     msg = "Every level has 0 under the floor except the fine one, 3 at the slot. I'll come back to those."
-    got = LP.reply_check(s, msg)
-    assert "nothing wakes you later" in got["refused"] and "one more build per level" in got["refused"]
-    again = LP.reply_check(s, msg)
-    assert again == {"message": "Every level has 0 under the floor except the fine one, 3 at the slot."}
+    for _ in range(LP.PROMISE_SEND_BACKS):
+        got = LP.reply_check(s, msg)
+        assert "nothing wakes you later" in got["refused"] and "one more build per level" in got["refused"]
+    # CODE NEVER CUTS OPUS'S WORDS (clean-out, 20 Dec): past its send-backs the reply goes as Opus wrote it, and the
+    # record keeps it
+    assert LP.reply_check(s, msg) is None
+    assert s.t["unchecked_promises"][-1]["message"] == msg
 
 
 def test_a_promise_while_a_round_is_building_with_builds_left_goes_as_it_is(lead):

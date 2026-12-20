@@ -117,7 +117,7 @@ def test_an_unreviewed_safety_mesh_is_labelled_unreviewed_everywhere(tmp_path):
     # THE WORDS: plainly not reviewed, the mesher, the size and why - in the plain line, since Opus could not be asked
     said = " ".join(out.messages)
     assert "plain mesh of the whole part and it was not reviewed" in said
-    assert "gmsh meshed it at 6 mm" in said and "Opus could not be reached to look at it" in said
+    assert "gmsh meshed it at 6 mm" in said and "Opus could not be reached to review it" in said
     assert t["ending_by"] == "code" and t["unreviewed"]["build"] == "b2"
     # THE LEDGER
     ws = tmp_path / "ws"
@@ -166,7 +166,7 @@ def test_a_turn_ended_on_a_rail_is_told_in_opus_own_words(tmp_path):
     said = " ".join(out.messages)
     assert out.messages[-1].startswith(ending) and t["ending_by"] == "engineer"
     # the code's plain unreviewed line still follows Opus's words
-    assert "it was not reviewed" in said and "Opus stopped working before it looked at it" in said
+    assert "it was not reviewed" in said and "Opus stopped working before it finished reviewing it" in said
     msgs, tools = eng.requests[-1]
     assert tools == ["report"] and msgs[0]["content"] == S.ENDING_SYSTEM
     facts = json.loads(msgs[1]["content"].split("THE FACTS:\n", 1)[1])

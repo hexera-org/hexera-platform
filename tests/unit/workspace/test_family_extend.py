@@ -210,14 +210,13 @@ def test_a_card_that_waits_or_comes_with_the_reply_lets_it_through():
     assert ES.EngineerSession._card_said(_talk(), plain, "") == (None, plain)
 
 
-def test_out_of_refusals_the_card_sentences_go():
+def test_out_of_refusals_the_reply_goes_as_opus_wrote_it_and_is_kept():
+    # CODE NEVER CUTS OPUS'S WORDS (clean-out R10, 20 Dec): sent back CARD_REFUSALS times, then it goes uncut
     ns = _talk()
+    ns.session_id = "s1"
     words = "Sure. A fourth, extra-fine mesh is on the card. It should be about 7.9 M cells."
     for _ in range(ES.CARD_REFUSALS):
         assert ES.EngineerSession._card_said(ns, words, "")[0]
     refused, sent = ES.EngineerSession._card_said(ns, words, "")
-    assert refused is None and sent == "Sure. It should be about 7.9 M cells."
-    ns2 = _talk()
-    ns2.t["card_refusals"] = ES.CARD_REFUSALS
-    assert ES.EngineerSession._card_said(ns2, "Press Proceed to build it.", "") == (None, ES.NO_CARD_YET)
+    assert refused is None and sent == words and ns.t["unchecked_cards"][-1]["message"] == words
     assert ES._card_claims("It\u2019s on the card now") and not ES._card_claims("The card shows the real counts.")

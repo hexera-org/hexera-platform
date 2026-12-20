@@ -670,8 +670,8 @@ def is_engineer_workspace(ws: str | Path) -> bool:
 
 
 def unreviewed_said(ws: str | Path) -> str:
-    """The plain line of a delivered engineer mesh that went out NOT reviewed (a safety mesh Opus never looked at:
-    engineer/session._unreviewed), read from the delivery's own files - FEA's quality.json or CFD's mesh_quality.json;
+    """The plain line of a delivered engineer mesh that went out NOT reviewed (any mesh Opus did not look at and decide
+    on with the checker's verdict: engineer/session.reviewed / _unreviewed), read from the delivery's own files - FEA's quality.json or CFD's mesh_quality.json;
     "" for a reviewed mesh or a run that is not the engineer's."""
     from meshpipeline.engines.cfd_engineer import MARK_KEY
     for name, key in (("quality.json", "fea"), ("mesh_quality.json", MARK_KEY)):
@@ -864,12 +864,30 @@ def salvage_turn(session) -> TurnOutcome | None:
         return None
     out = TurnOutcome()
     session._mark_delivered(out)
+    # A SALVAGED MESH IS NEVER RECORDED AS REVIEWED (clean-out R1, 20 Dec): unless Opus had looked at it and decided to
+    # deliver it with the checker's verdict (session.reviewed), the files, the check and the words say it was not
+    said = f"Opus stopped partway because of a fault on our side. The best mesh it had built (build {best}) is " \
+           "delivered as it stands. Ask for a change and Opus carries on from it."
+    try:
+        if not session.t.get("stopped_by"):
+            session.t["stopped_by"] = "a fault"
+        unreviewed = session._unreviewed(best)
+    except Exception:  # noqa: BLE001 - not known: said as not reviewed (the stricter answer)
+        logger.warning("fea engineer: the salvaged mesh's review was not read", exc_info=True)
+        unreviewed = {"build": best, "said": "This mesh was not reviewed."}
+    if unreviewed:
+        session.t["unreviewed"] = unreviewed
+        said += " " + unreviewed["said"]
+        try:
+            if session.s.get("turns"):
+                session.s["turns"][-1]["unreviewed"] = unreviewed
+        except Exception:  # noqa: BLE001
+            logger.info("fea engineer: the salvaged turn's record was not marked", exc_info=True)
     try:
         session.save()  # the turn saved before this delivery was marked
     except Exception:  # noqa: BLE001 - the delivery stands; the record catches up on the next turn
         logger.warning("fea engineer: the salvaged delivery was not saved to the record", exc_info=True)
-    out.messages = [f"Opus stopped partway because of a fault on our side. The best mesh it had built (build {best}) "
-                    "is delivered as it stands. Ask for a change and Opus carries on from it."]
+    out.messages = [said]
     return out
 
 
@@ -1115,8 +1133,9 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     build = session.s["builds"].get(str(out.delivered), {})
     report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")
     misses = list(build.get("final_check") or [])
-    # A SAFETY MESH OPUS NEVER LOOKED AT (engineer/session._unreviewed) is never written down as reviewed: the files,
-    # the result's check and the run's verdict say it went out unreviewed, and why
+    # A MESH OPUS DID NOT REVIEW (engineer/session.reviewed: looked at and decided on, with the checker's own verdict)
+    # is never written down as reviewed: the files, the result's check and the run's verdict say it went out
+    # unreviewed, which mesher it ended on, and why
     unreviewed = dict(session.t.get("unreviewed") or {})
     floor = {"checked_in_loop": not unreviewed, "reviewed": not unreviewed,
              **({"unreviewed": unreviewed} if unreviewed else {}), "met": not misses, "misses": misses,
@@ -1186,7 +1205,7 @@ def keep_for_ledger(workspace, session: Any, out: Any, *, flow: bool = False) ->
                "summary": {k: summary[k] for k in ("elements", "nodes", "quality", "size_everywhere_mm", "layers",
                                                    "cfd", "through_wall") if k in summary},
                "seconds": b.get("seconds"), "tries": tries,
-               # (a safety mesh is said as one, and whether Opus reviewed it: engineer/session._unreviewed)
+               # (a safety mesh is said as one, and whether Opus reviewed it: engineer/session.reviewed)
                **({"safety": dict(b["safety"])} if isinstance(b.get("safety"), dict) else {}),
                "reviewed": not session.t.get("unreviewed")}
         (Path(workspace) / ENGINEER_FILE).write_text(json.dumps(rec, default=str), encoding="utf-8")

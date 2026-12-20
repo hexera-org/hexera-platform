@@ -417,8 +417,9 @@ def held_to_ceiling(out: dict, ceiling: int) -> dict:
     cells = (out.get("facts") or {}).get("cells")
     if isinstance(cells, int | float) and cells > ceiling and out.get("status") in ("passed", "notes"):
         out = {**out, "status": "notes", "facts": {**(out.get("facts") or {}), "past_ceiling": int(ceiling)},
-               "caveat": f"It came out at {int(cells):,} cells, past the {int(ceiling):,} a build may have without "
-                         "a count the user typed. It is delivered as built; type a count to hold it lower."}
+               "caveat": " ".join(w for w in (str(out.get("caveat") or ""), (
+                   f"It came out at {int(cells):,} cells, past the {int(ceiling):,} a build may have without "
+                   "a count the user typed. It is delivered as built; type a count to hold it lower.")) if w)}
     return out
 
 
@@ -803,7 +804,13 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
                 here, Path(out.mesh_path), rec, str(out.delivered or ""), part.route,
                 keep=lambda ws, engine: keep_outputs(ws, engine, study, build), named=named))
             misses = list(rec.get("final_check") or [])
-            result["status"] = "notes" if misses else "passed"
+            # A WORKER'S BUILD NOBODY REVIEWED IS NEVER "passed" (clean-out R1, 20 Dec: engineer/session.reviewed) - its
+            # row says so, with the mesher it ended on and why
+            unreviewed = dict(session.t.get("unreviewed") or {})
+            result["status"] = "notes" if misses or unreviewed else "passed"
+            if unreviewed:
+                result["reviewed"] = False
+                result["caveat"] = str(unreviewed.get("said") or "This mesh was not reviewed.")
         else:
             result["status"] = "stopped" if SS.stopping(study["id"]) else "not_delivered"
             result["reason"] = ("Stopped by the user." if result["status"] == "stopped" else
