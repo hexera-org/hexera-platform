@@ -5,6 +5,7 @@ body = '{"amount": 1, "description": "sample"}'
 
 [request.headers]
 Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

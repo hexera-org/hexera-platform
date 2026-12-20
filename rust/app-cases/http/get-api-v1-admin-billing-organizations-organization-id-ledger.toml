@@ -3,10 +3,11 @@ method = "GET"
 path = "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001/ledger"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 200
 optional_headers = []
 
 [response.headers]

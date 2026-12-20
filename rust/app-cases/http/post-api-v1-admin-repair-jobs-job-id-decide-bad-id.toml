@@ -5,6 +5,7 @@ body = '{"decision": "x", "actor": "x"}'
 
 [request.headers]
 Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

@@ -3,6 +3,7 @@ method = "GET"
 path = "/api/v1/admin/ops/jobs/not-an-id/why"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

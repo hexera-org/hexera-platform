@@ -1,16 +1,18 @@
 [request]
-method = "DELETE"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/notes/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001"
+method = "GET"
+path = "/api/v1/admin/ops/organizations/0a000000-0000-4000-8000-000000000001"
 
 [request.headers]
-X-User-Id = "recorder-user"
+X-Admin-Key = "recording-admin-key-example"
 
 [response]
-status = 404
+status = 200
+literal = ["body"]
 optional_headers = []
 
 [response.headers]
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
+vary = "Accept-Encoding"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

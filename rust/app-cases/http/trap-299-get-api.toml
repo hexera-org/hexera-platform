@@ -1,11 +1,9 @@
 [request]
-method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/account/erasure"
-body = "{}"
+method = "GET"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/ops/activity"
 
 [request.headers]
-Content-Type = "application/json"
-X-User-Id = "recorder-user"
+X-Admin-Key = "  recording-admin-key-example "
 
 [response]
 status = 404

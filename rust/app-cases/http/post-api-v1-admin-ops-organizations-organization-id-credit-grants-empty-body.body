@@ -1,1 +1,1 @@
-{"detail":"not found"}
+{"detail":[{"type":"missing","loc":["body","amount"],"msg":"Field required","input":{}},{"type":"missing","loc":["body","operation_id"],"msg":"Field required","input":{}},{"type":"missing","loc":["body","reason"],"msg":"Field required","input":{}}]}

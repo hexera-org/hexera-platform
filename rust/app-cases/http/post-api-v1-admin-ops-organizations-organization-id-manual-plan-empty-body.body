@@ -1,1 +1,1 @@
-{"detail":"not found"}
+{"detail":[{"type":"missing","loc":["body","plan"],"msg":"Field required","input":{}}]}

@@ -3,6 +3,7 @@ method = "GET"
 path = "/api/v1/admin/billing/organizations/not-an-id/ledger"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

@@ -3,10 +3,12 @@ method = "GET"
 path = "/api/v1/admin/ops/organizations"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 200
+literal = ["body"]
 optional_headers = []
 
 [response.headers]

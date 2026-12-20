@@ -3,10 +3,11 @@ method = "POST"
 path = "/api/v1/admin/billing/meter/sweep"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 200
 optional_headers = []
 
 [response.headers]

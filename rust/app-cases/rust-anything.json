@@ -30,6 +30,14 @@
     "delete-api-v1-versions-version-id",
     "delete-api-v1-versions-version-id-bad-id",
     "example-001-get-readyz",
+    "get-admin-activity-limit-3",
+    "get-admin-activity-no-key",
+    "get-admin-activity-padded-key",
+    "get-admin-activity-wrong-key",
+    "get-admin-billing-ledger-org-a",
+    "get-admin-billing-org-a",
+    "get-admin-org-a",
+    "get-admin-orgs-limit-0",
     "get-api-keys-limit-1",
     "get-api-keys-other-org",
     "get-api-keys-page-2",
@@ -624,9 +632,9 @@
     "trap-294-get-api",
     "trap-295-get-api",
     "trap-296-get-api",
-    "trap-297-post-api",
-    "trap-298-delete-api",
-    "trap-299-delete-api",
-    "trap-300-delete-api"
+    "trap-297-get-api",
+    "trap-298-get-api",
+    "trap-299-get-api",
+    "trap-300-get-api"
   ]
 }

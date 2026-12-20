@@ -5,10 +5,11 @@ body = '{"plan": "sample"}'
 
 [request.headers]
 Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 422
 optional_headers = []
 
 [response.headers]

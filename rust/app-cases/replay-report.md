@@ -1,9 +1,9 @@
 # App replay
 
-Build: `/home/raymondl/hexera-platform/rust/app/target/debug/run_api`
+Build: `rust/tools/run_api.sh '{port}'`
 
-Passed: 609/609
+Passed: 617/617
 
-Fallback rate: 86.0% (524/609 cases answered by the original)
+Fallback rate: not reported by this build
 
 Every case matches.

@@ -5,6 +5,7 @@ body = '{"amount": 1, "operation_id": "00000000-0000-4000-8000-000000000001", "r
 
 [request.headers]
 Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

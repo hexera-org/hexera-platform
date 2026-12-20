@@ -3,6 +3,7 @@ method = "GET"
 path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/ops/jobs/not-an-id/repair-trace"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]
