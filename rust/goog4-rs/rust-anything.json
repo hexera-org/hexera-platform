@@ -1,0 +1,106 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/adapters/object_storage/goog4.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "goog4-rs",
+  "exports": [
+    {
+      "name": "sign",
+      "file": "src/meshpipeline/adapters/object_storage/goog4.py",
+      "line": 23,
+      "params": [
+        {
+          "name": "method",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "host",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "path",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "region",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "access_key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "secret_key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "headers",
+          "ts_type": "Record<string, string>",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "now",
+          "ts_type": "datetime",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "scheme",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"GOOG4\"",
+          "keyword_only": true
+        },
+        {
+          "name": "payload_hash",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "UNSIGNED",
+          "keyword_only": true
+        },
+        {
+          "name": "query",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, string>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

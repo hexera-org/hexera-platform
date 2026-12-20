@@ -695,5 +695,6 @@
       "reason": "async: calling it returns a coroutine, not its result"
     }
   ],
+  "messages": true,
   "end_state": "scaffold"
 }

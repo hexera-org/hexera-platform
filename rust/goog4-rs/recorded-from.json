@@ -1,0 +1,67 @@
+{
+  "unit": "src/meshpipeline/adapters/object_storage/goog4.py",
+  "files": 1,
+  "fingerprint": "675baa6fb5449d5b",
+  "file_sha256": {
+    "src/meshpipeline/adapters/object_storage/goog4.py": "e0f3b125ac96af0b1d333ed3238071b91589b28ae2b80dbb696a623e9d347aa4"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 234,
+  "cases_hash": "1c8aae579ea27615",
+  "coverage": {
+    "lines": 29,
+    "reached": 14,
+    "files": [
+      {
+        "file": "src/meshpipeline/adapters/object_storage/goog4.py",
+        "lines": 29,
+        "reached": 14,
+        "missed": "20, 30-43"
+      }
+    ]
+  },
+  "generated": 234,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/goog4-rs",
+      "--messages",
+      "--inputs",
+      "rust/goog4-rs/inputs.jsonl",
+      "--from-tests",
+      "--",
+      ".venv/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "-p",
+      "no:cacheprovider",
+      "tests/unit/infra/test_store_create_on_a_server.py"
+    ],
+    "cwd": "../.."
+  }
+}

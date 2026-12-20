@@ -65,6 +65,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `application/projects.py` | `rust/projects-rs` | **done + wired**: gate passed with patches 0001-0005 (583 recorded, 168 held-out); answers `GET /api/v1/projects` | Glue `rust/app/src/units/projects.rs` holds the SQL (as SQLAlchemy compiles it), `group`/`run_item`/`mark`, `review_outcome_of`, `mesh_kind_of`; proven by replay against `rust/tools/seed.sql` |
 | `api/pagination.py` | `rust/pagination-rs` | **done + wired**: gate passed (132 recorded; `encode_cursor` recordings reach only its error paths because the recorder passes `$datetime` input markers as dicts); answers `GET /api/v1/credits`, `GET /api/v1/credits/history` | `decode_cursor` kept in Python; the glue decodes only cursors that re-encode identically and hands the rest to Python |
 | `persistence/repositories/tenant_scope.py` | `rust/tenant-scope-rs` | **done + wired**: gate passed (499 recorded, 157 held-out; Python `uuid.UUID` spellings incl. `+`, `_`, `urn:`, braces); answers `GET /api/v1/organization`, `GET`/`PUT /api/v1/organization/repair-settings` | `scope` kept in Python (a SQLAlchemy clause); glue writes the WHERE in SQL |
+| `adapters/object_storage/goog4.py` | `rust/goog4-rs` | **parked**: 234/234 recorded and 100 held-out match; Rust tests assert the signatures the original computed for real datetimes (GOOG4 and AWS4); gate fails only `size` (174 lines vs 143 for a 31-line function) | `record` passes datetimes to the original as dicts by design, so the signing itself is checked by those Python-computed vectors. Owner decision 2 |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`: needs py-compat, waits on decision 1), then `redis_keys.py` with `settings`.
@@ -82,6 +83,9 @@ for now; fold them into one crate at the lift.
    The gate's `size` check counts a path dependency's lines as part of each unit (3x the Python + 50), so a small
    unit that uses it fails (`body_names`: 217 port lines + 449 shared, limit 227). Options: a standing `[[size]]`
    allowance for `py-compat` (recommended), or copy only the needed helpers into each unit.
+2. **`goog4.sign` size.** A faithful port of the 31-line signer (hmac chain, `urllib.parse.quote`, Python `repr`
+   for its KeyError, plus the reference-signature tests) is 174 lines; the budget is 143. A `[[size]]` entry for
+   `src/meshpipeline/adapters/object_storage/goog4.py` (max 6) would let it pass; until then it is parked.
 
 ## Open questions
 
