@@ -1,0 +1,986 @@
+//! Glue from the front door to `build-ledger-record-rs`: a part's builds
+//! (`api/v1/workspace/builds.py` `list_builds`, `get_build`), read through the ledger's sync
+//! (`build_ledger_db.sync`: every job of the part numbered into the ledger, run on every read and
+//! written in the read's transaction), `to_build`, and the Build contract's dump
+//! (`contracts/workspace.Build`). A list read also asks for the 3D view of a delivered study build
+//! that never kept one (`build_mesh.prefetch_soon`), in the background.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::{Mutex, OnceLock};
+
+use axum::extract::Request;
+use axum::http::StatusCode;
+use axum::response::Response;
+use build_ledger_record_rs::port as rules;
+use chrono::{DateTime, Utc};
+use py_compat::{to_str, truthy};
+use serde_json::{Map, Value, json};
+use sqlx::Row;
+use sqlx::postgres::PgRow;
+
+use super::projects::{canonical_param, scope, to_python, unreachable_proxy};
+use super::version_service::py_eq;
+use crate::auth::{self, Credential};
+use crate::python_api::{self, json as respond};
+
+const NO_PART: &str = "This part was not found.";
+/// `_FULL_ONLY`: the fields the list leaves out.
+const FULL_ONLY: [&str; 3] = ["steps", "tries", "pictures"];
+/// `build_ledger_record.STATUS_WORDS`.
+const STATUS_WORDS: [(&str, &str); 5] = [
+    ("building", "Building"),
+    ("passed", "Passed"),
+    ("notes", "Passed with notes"),
+    ("not_delivered", "Not delivered"),
+    ("stopped", "Stopped"),
+];
+
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let Some(sid) = canonical_param(&params, "sid") else {
+        return to_python(req).await;
+    };
+    // `n: int`: plain digits only; anything else is Python's to read (and refuse)
+    let number = if route.ends_with("/{n}") {
+        match params
+            .get("n")
+            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        {
+            Some(n) => match n.parse::<i64>() {
+                Ok(n) => Some(n),
+                Err(_) => return to_python(req).await,
+            },
+            None => return to_python(req).await,
+        }
+    } else {
+        None
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    match read(&principal, sid, number).await {
+        Ok((status, body)) => respond(status, &body),
+        Err(e) => python_api::server_error("build_ledger_record", e),
+    }
+}
+
+async fn read(
+    p: &auth::Principal,
+    sid: uuid::Uuid,
+    number: Option<i64>,
+) -> Result<(StatusCode, Value), String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("chat_sessions", p);
+    let owned = sqlx::query(&format!(
+        "SELECT 1 FROM chat_sessions WHERE chat_sessions.id = $2 AND {where_}"
+    ))
+    .bind(arg)
+    .bind(sid)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    if owned.is_none() {
+        return Ok((StatusCode::NOT_FOUND, json!({ "detail": NO_PART })));
+    }
+    let builds = builds(sid).await?;
+    match number {
+        None => {
+            prefetch_soon(&builds);
+            let listed: Vec<Value> = builds
+                .iter()
+                .map(|b| {
+                    let mut m = b.as_object().cloned().unwrap_or_default();
+                    for k in FULL_ONLY {
+                        m.shift_remove(k);
+                    }
+                    Value::Object(m)
+                })
+                .collect();
+            Ok((StatusCode::OK, json!({ "builds": listed })))
+        }
+        Some(n) => Ok(match builds.into_iter().find(|b| b["number"] == json!(n)) {
+            Some(b) => (StatusCode::OK, b),
+            None => (
+                StatusCode::NOT_FOUND,
+                json!({ "detail": format!("This part has no build #{n}.") }),
+            ),
+        }),
+    }
+}
+
+// ------------------------------------------------------------------------------------------- the sync
+
+/// One `part_builds` row as the sync holds it, with what it changed.
+#[derive(Clone)]
+struct Ledger {
+    id: uuid::Uuid,
+    number: i64,
+    job_id: Option<uuid::Uuid>,
+    parent_build_id: Option<uuid::Uuid>,
+    study_id: Option<String>,
+    round: Option<i64>,
+    version: Option<String>,
+    status: String,
+    engine: String,
+    started_by: String,
+    worker_mode: Option<String>,
+    started_at: Option<DateTime<Utc>>,
+    ended_at: Option<DateTime<Utc>>,
+    facts: Value,
+    checks: Value,
+    steps: Value,
+    tries: Value,
+    pictures: Value,
+    summary: String,
+    final_: bool,
+    new: bool,
+    dirty: HashSet<&'static str>,
+}
+
+fn ledger(r: &PgRow) -> Result<Ledger, String> {
+    let col = |e: sqlx::Error| e.to_string();
+    Ok(Ledger {
+        id: r.try_get("id").map_err(col)?,
+        number: i64::from(r.try_get::<i32, _>("number").map_err(col)?),
+        job_id: r.try_get("job_id").map_err(col)?,
+        parent_build_id: r.try_get("parent_build_id").map_err(col)?,
+        study_id: r.try_get("study_id").map_err(col)?,
+        round: r
+            .try_get::<Option<i32>, _>("round")
+            .map_err(col)?
+            .map(i64::from),
+        version: r.try_get("version").map_err(col)?,
+        status: r.try_get("status").map_err(col)?,
+        engine: r.try_get("engine").map_err(col)?,
+        started_by: r.try_get("started_by").map_err(col)?,
+        worker_mode: r.try_get("worker_mode").map_err(col)?,
+        started_at: r.try_get("started_at").map_err(col)?,
+        ended_at: r.try_get("ended_at").map_err(col)?,
+        facts: r.try_get("facts").map_err(col)?,
+        checks: r.try_get("checks").map_err(col)?,
+        steps: r.try_get("steps").map_err(col)?,
+        tries: r.try_get("tries").map_err(col)?,
+        pictures: r.try_get("pictures").map_err(col)?,
+        summary: r.try_get("summary").map_err(col)?,
+        final_: r.try_get("final").map_err(col)?,
+        new: false,
+        dirty: HashSet::new(),
+    })
+}
+
+/// What a job alone says of its ledger row (`build_ledger_db.job_fields`).
+struct JobFields {
+    status: String,
+    engine: String,
+    started_at: Option<DateTime<Utc>>,
+    ended_at: Option<DateTime<Utc>>,
+    facts: Map<String, Value>,
+    summary: String,
+    study_id: Option<String>,
+    round: Option<i64>,
+    worker_mode: Option<String>,
+    opus: bool,
+    build: Option<i64>,
+}
+
+fn mapping(v: Option<&Value>) -> Option<&Map<String, Value>> {
+    match v {
+        Some(Value::Object(m)) if py_compat::marker(v.unwrap_or(&Value::Null)).is_none() => Some(m),
+        _ => None,
+    }
+}
+
+/// A dict the bridge wrapped because its keys read like a marker, unwrapped.
+fn unwrap_object(v: Value) -> Value {
+    match v {
+        Value::Object(mut m) if m.len() == 1 && m.contains_key("$object") => {
+            m.remove("$object").unwrap_or_default()
+        }
+        other => other,
+    }
+}
+
+fn job_fields(r: &PgRow) -> Result<JobFields, String> {
+    let col = |e: sqlx::Error| e.to_string();
+    let payload: Option<Value> = r.try_get("dispatch_payload").map_err(col)?;
+    let final_result: Option<Value> = r.try_get("final_result").map_err(col)?;
+    let fr = final_result.filter(|v| mapping(Some(v)).is_some());
+    let status = rules::status_of(
+        json!(r.try_get::<String, _>("status").map_err(col)?),
+        fr.clone(),
+    )?;
+    let frm = mapping(fr.as_ref()).cloned().unwrap_or_default();
+    let ladder = mapping(frm.get("engine_ladder"))
+        .cloned()
+        .unwrap_or_default();
+    let pm = mapping(payload.as_ref()).cloned().unwrap_or_default();
+    // str(ladder.get("delivered_engine") or fr.get("engine") or payload.get("mesh_engine") or "")[:32]
+    let engine = [
+        ladder.get("delivered_engine"),
+        frm.get("engine"),
+        pm.get("mesh_engine"),
+    ]
+    .into_iter()
+    .flatten()
+    .find(|v| truthy(v))
+    .map_or_else(String::new, to_str)
+    .chars()
+    .take(32)
+    .collect();
+    let started: Option<DateTime<Utc>> = r
+        .try_get::<Option<DateTime<Utc>>, _>("started_at")
+        .map_err(col)?
+        .or(r.try_get("created_at").map_err(col)?);
+    let ended: Option<DateTime<Utc>> = r.try_get("ended_at").map_err(col)?;
+    let seconds = match (started, ended) {
+        (Some(s), Some(e)) => {
+            let d = e - s;
+            // timedelta.total_seconds(): microseconds over 10**6
+            let micros = d
+                .num_microseconds()
+                .ok_or("a run longer than timedelta holds")?;
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "total_seconds is a float in Python too"
+            )]
+            Some(micros as f64 / 1e6)
+        }
+        _ => None,
+    };
+    let facts = if status == "building" {
+        Map::new()
+    } else {
+        match unwrap_object(rules::facts_of(
+            None,
+            fr.clone(),
+            None,
+            seconds.map(|s| json!(s)),
+        )?) {
+            Value::Object(m) => m,
+            _ => Map::new(),
+        }
+    };
+    let st = unwrap_object(rules::study_of(payload.clone())?);
+    let st = st.as_object().cloned().unwrap_or_default();
+    let summary = rules::summary_of(status.clone(), Value::Object(facts.clone()), fr)?;
+    Ok(JobFields {
+        status,
+        engine,
+        started_at: started,
+        ended_at: ended,
+        facts,
+        summary,
+        study_id: st.get("id").and_then(Value::as_str).map(str::to_owned),
+        round: st.get("round").and_then(Value::as_i64),
+        worker_mode: st
+            .get("worker_mode")
+            .and_then(Value::as_str)
+            .map(str::to_owned),
+        opus: !st.is_empty(),
+        build: st.get("build").and_then(Value::as_i64),
+    })
+}
+
+/// `BuildRepository._lock_key`: `zlib.crc32(b"part_builds:" + str(session_id)) & 0x7FFFFFFF`.
+fn lock_key(sid: uuid::Uuid) -> i64 {
+    let mut crc: u32 = 0xFFFF_FFFF;
+    for b in format!("part_builds:{}", sid.hyphenated()).bytes() {
+        crc ^= u32::from(b);
+        for _ in 0..8 {
+            crc = if crc & 1 == 1 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    i64::from(!crc & 0x7FFF_FFFF)
+}
+
+/// `build_ledger_db.sync`, then `to_build` and the contract's dump for every row (`alist_builds`).
+async fn builds(sid: uuid::Uuid) -> Result<Vec<Value>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut tx = pool.begin().await.map_err(col)?;
+    let part = sqlx::query(
+        "SELECT owner_id, organization_id FROM chat_sessions WHERE chat_sessions.id = $1",
+    )
+    .bind(sid)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(col)?;
+    let Some(part) = part else {
+        tx.commit().await.map_err(col)?;
+        return Ok(Vec::new());
+    };
+    let owner: String = part.try_get("owner_id").map_err(col)?;
+    let organization: Option<uuid::Uuid> = part.try_get("organization_id").map_err(col)?;
+    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+        .bind(lock_key(sid))
+        .execute(&mut *tx)
+        .await
+        .map_err(col)?;
+    let mut rows: Vec<Ledger> = sqlx::query(
+        "SELECT * FROM part_builds WHERE part_builds.session_id = $1 ORDER BY part_builds.number",
+    )
+    .bind(sid)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(col)?
+    .iter()
+    .map(ledger)
+    .collect::<Result<_, _>>()?;
+    let jobs = sqlx::query(
+        "SELECT simulation_jobs.id, simulation_jobs.status::text AS status, simulation_jobs.dispatch_payload, \
+         simulation_jobs.final_result, simulation_jobs.started_at, simulation_jobs.created_at, simulation_jobs.ended_at \
+         FROM simulation_jobs WHERE (simulation_jobs.dispatch_payload ->> 'session_id') = $1 AND simulation_jobs.owner_id = $2 \
+         ORDER BY simulation_jobs.created_at, simulation_jobs.id",
+    )
+    .bind(sid.hyphenated().to_string())
+    .bind(&owner)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(col)?;
+    // indexes into `rows`
+    let mut by_job: HashMap<uuid::Uuid, usize> = rows
+        .iter()
+        .enumerate()
+        .filter_map(|(i, r)| r.job_id.map(|j| (j, i)))
+        .collect();
+    let mut by_number: HashMap<i64, usize> = rows
+        .iter()
+        .enumerate()
+        .map(|(i, r)| (r.number, i))
+        .collect();
+    let mut top = rows.iter().map(|r| r.number).max().unwrap_or(0).max(0);
+    for job in &jobs {
+        let job_id: uuid::Uuid = job.try_get("id").map_err(col)?;
+        let f = job_fields(job)?;
+        let mut at = by_job.get(&job_id).copied();
+        if at.is_none()
+            && let Some(i) = f.build.and_then(|b| by_number.get(&b).copied())
+            && rows[i].job_id.is_none()
+        {
+            // a study point: the number reserved for this job
+            rows[i].job_id = Some(job_id);
+            rows[i].dirty.insert("job_id");
+            at = Some(i);
+        }
+        let i = match at {
+            Some(i) => i,
+            None => {
+                top += 1;
+                rows.push(Ledger {
+                    id: uuid::Uuid::new_v4(),
+                    number: top,
+                    job_id: Some(job_id),
+                    parent_build_id: None,
+                    study_id: None,
+                    round: None,
+                    version: None,
+                    status: "building".into(),
+                    engine: String::new(),
+                    started_by: "user".into(),
+                    worker_mode: None,
+                    started_at: None,
+                    ended_at: None,
+                    facts: json!({}),
+                    checks: json!([]),
+                    steps: json!([]),
+                    tries: json!([]),
+                    pictures: json!([]),
+                    summary: String::new(),
+                    final_: false,
+                    new: true,
+                    dirty: HashSet::new(),
+                });
+                by_number.insert(top, rows.len() - 1);
+                rows.len() - 1
+            }
+        };
+        by_job.insert(job_id, i);
+        let payload: Option<Value> = job.try_get("dispatch_payload").map_err(col)?;
+        let parent = rules::parent_job_of(payload, Some(json!(job_id.hyphenated().to_string())))?;
+        let prow = parent
+            .and_then(|p| {
+                uuid::Uuid::parse_str(&p)
+                    .ok()
+                    .filter(|u| u.hyphenated().to_string() == p)
+            })
+            .and_then(|p| by_job.get(&p).copied());
+        if let Some(pi) = prow
+            && rows[pi].id != rows[i].id
+            && rows[i].parent_build_id.is_none()
+        {
+            rows[i].parent_build_id = Some(rows[pi].id);
+            rows[i].dirty.insert("parent_build_id");
+        }
+        let row = &mut rows[i];
+        if !row.final_ {
+            if row.status != f.status {
+                row.status.clone_from(&f.status);
+                row.dirty.insert("status");
+            }
+            if row.engine != f.engine {
+                row.engine.clone_from(&f.engine);
+                row.dirty.insert("engine");
+            }
+            if f.started_at.is_some() && row.started_at != f.started_at {
+                row.started_at = f.started_at;
+                row.dirty.insert("started_at");
+            }
+            if f.ended_at.is_some() && row.ended_at != f.ended_at {
+                row.ended_at = f.ended_at;
+                row.dirty.insert("ended_at");
+            }
+            if row.summary != f.summary {
+                row.summary.clone_from(&f.summary);
+                row.dirty.insert("summary");
+            }
+            if f.study_id.is_some() && row.study_id.is_none() {
+                row.study_id.clone_from(&f.study_id);
+                row.dirty.insert("study_id");
+            }
+            if f.round.is_some() && row.round.is_none() {
+                row.round = f.round;
+                row.dirty.insert("round");
+            }
+            if f.worker_mode.is_some() && row.worker_mode.is_none() {
+                row.worker_mode.clone_from(&f.worker_mode);
+                row.dirty.insert("worker_mode");
+            }
+            if f.opus && row.started_by != "opus" {
+                row.started_by = "opus".into();
+                row.dirty.insert("started_by");
+            }
+            // merged = {**(row.facts or {}), **f["facts"]}; written when it differs (Python's ==)
+            let mut merged = match &row.facts {
+                Value::Object(m) => m.clone(),
+                _ => Map::new(),
+            };
+            for (k, v) in &f.facts {
+                merged.insert(k.clone(), v.clone());
+            }
+            let old = if truthy(&row.facts) {
+                row.facts.clone()
+            } else {
+                json!({})
+            };
+            if !py_eq(&Value::Object(merged.clone()), &old) {
+                row.facts = Value::Object(merged);
+                row.dirty.insert("facts");
+            }
+        } else if f.status == "stopped" && row.status != "stopped" {
+            row.status = "stopped".into();
+            row.dirty.insert("status");
+        }
+    }
+    flush(&mut tx, sid, &owner, organization, &rows).await?;
+    tx.commit().await.map_err(col)?;
+    rows.sort_by_key(|r| r.number);
+    let numbers: HashMap<uuid::Uuid, i64> = rows.iter().map(|r| (r.id, r.number)).collect();
+    rows.iter()
+        .map(|r| dumped(to_build(r, &numbers)?))
+        .collect()
+}
+
+/// The unit of work's flush: new rows inserted in the order they were made, then each changed
+/// row's changed columns (with `updated_at`, the column's `onupdate`).
+async fn flush(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    sid: uuid::Uuid,
+    owner: &str,
+    organization: Option<uuid::Uuid>,
+    rows: &[Ledger],
+) -> Result<(), String> {
+    let col = |e: sqlx::Error| e.to_string();
+    for r in rows.iter().filter(|r| r.new) {
+        sqlx::query(
+            "INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, parent_build_id, study_id, \
+             round, version, status, engine, started_by, worker_mode, started_at, ended_at, facts, checks, steps, tries, \
+             pictures, summary, final) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, \
+             $17, $18, $19, $20, $21, $22, $23)",
+        )
+        .bind(r.id)
+        .bind(sid)
+        .bind(owner)
+        .bind(organization)
+        .bind(i32::try_from(r.number).map_err(|e| e.to_string())?)
+        .bind(r.job_id)
+        .bind(r.parent_build_id)
+        .bind(&r.study_id)
+        .bind(r.round.map(i32::try_from).transpose().map_err(|e| e.to_string())?)
+        .bind(&r.version)
+        .bind(&r.status)
+        .bind(&r.engine)
+        .bind(&r.started_by)
+        .bind(&r.worker_mode)
+        .bind(r.started_at)
+        .bind(r.ended_at)
+        .bind(&r.facts)
+        .bind(&r.checks)
+        .bind(&r.steps)
+        .bind(&r.tries)
+        .bind(&r.pictures)
+        .bind(&r.summary)
+        .bind(r.final_)
+        .execute(&mut **tx)
+        .await
+        .map_err(col)?;
+    }
+    for r in rows.iter().filter(|r| !r.new && !r.dirty.is_empty()) {
+        let mut sets = Vec::new();
+        let mut n = 1;
+        let order = [
+            "job_id",
+            "parent_build_id",
+            "study_id",
+            "round",
+            "status",
+            "engine",
+            "started_by",
+            "worker_mode",
+            "started_at",
+            "ended_at",
+            "facts",
+            "summary",
+        ];
+        for c in order.iter().filter(|c| r.dirty.contains(**c)) {
+            n += 1;
+            sets.push(format!("{c} = ${n}"));
+        }
+        let sql = format!(
+            "UPDATE part_builds SET {}, updated_at = now() WHERE part_builds.id = $1",
+            sets.join(", ")
+        );
+        let mut q = sqlx::query(&sql).bind(r.id);
+        for c in order.iter().filter(|c| r.dirty.contains(**c)) {
+            q = match *c {
+                "job_id" => q.bind(r.job_id),
+                "parent_build_id" => q.bind(r.parent_build_id),
+                "study_id" => q.bind(r.study_id.clone()),
+                "round" => q.bind(
+                    r.round
+                        .map(i32::try_from)
+                        .transpose()
+                        .map_err(|e| e.to_string())?,
+                ),
+                "status" => q.bind(r.status.clone()),
+                "engine" => q.bind(r.engine.clone()),
+                "started_by" => q.bind(r.started_by.clone()),
+                "worker_mode" => q.bind(r.worker_mode.clone()),
+                "started_at" => q.bind(r.started_at),
+                "ended_at" => q.bind(r.ended_at),
+                "facts" => q.bind(r.facts.clone()),
+                _ => q.bind(r.summary.clone()),
+            };
+        }
+        q.execute(&mut **tx).await.map_err(col)?;
+    }
+    Ok(())
+}
+
+// ------------------------------------------------------------------------------------------- row -> Build
+
+/// `build_ledger_db._iso`.
+fn iso(t: Option<DateTime<Utc>>) -> Value {
+    t.map_or(Value::Null, |t| {
+        Value::String(t.format("%Y-%m-%dT%H:%M:%SZ").to_string())
+    })
+}
+
+fn mappings(v: &Value) -> Vec<Value> {
+    match v {
+        Value::Array(items) => items
+            .iter()
+            .filter(|x| mapping(Some(x)).is_some())
+            .cloned()
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// `build_ledger_db.to_build`.
+fn to_build(r: &Ledger, numbers: &HashMap<uuid::Uuid, i64>) -> Result<Map<String, Value>, String> {
+    let checks = mappings(&r.checks);
+    let facts = match unwrap_object(rules::clean_facts(Some(r.facts.clone()))?) {
+        Value::Object(m) => m,
+        _ => Map::new(),
+    };
+    let seconds = match facts.get("seconds") {
+        Some(s) if !s.is_null() => s.clone(),
+        _ => match (r.started_at, r.ended_at) {
+            (Some(s), Some(e)) => {
+                let micros = (e - s)
+                    .num_microseconds()
+                    .ok_or("a build longer than timedelta holds")?;
+                // round(total_seconds()): half to even, an int
+                #[expect(
+                    clippy::cast_precision_loss,
+                    reason = "total_seconds is a float in Python too"
+                )]
+                let secs = micros as f64 / 1e6;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "round() of a float that came from an i64"
+                )]
+                let rounded = secs.round_ties_even() as i64;
+                json!(rounded)
+            }
+            _ => Value::Null,
+        },
+    };
+    let status = if r.status.is_empty() {
+        "building".to_owned()
+    } else {
+        r.status.clone()
+    };
+    let words = STATUS_WORDS
+        .iter()
+        .find(|(k, _)| *k == status)
+        .map_or(status.as_str(), |(_, w)| *w)
+        .to_owned();
+    let fails = checks
+        .iter()
+        .filter(|c| c.get("result") == Some(&json!("failed")))
+        .count();
+    let mut m = Map::new();
+    m.insert("number".into(), json!(r.number));
+    m.insert(
+        "id".into(),
+        json!(format!("b_{}", &r.id.simple().to_string()[..12])),
+    );
+    m.insert(
+        "job_id".into(),
+        json!(
+            r.job_id
+                .map_or_else(String::new, |j| j.hyphenated().to_string())
+        ),
+    );
+    m.insert(
+        "parent".into(),
+        r.parent_build_id
+            .and_then(|p| numbers.get(&p))
+            .map_or(Value::Null, |n| json!(n)),
+    );
+    m.insert("study_id".into(), json!(r.study_id));
+    m.insert("round".into(), json!(r.round));
+    m.insert(
+        "version".into(),
+        json!(r.version.clone().filter(|v| !v.is_empty())),
+    );
+    m.insert("status".into(), json!(status));
+    m.insert("status_words".into(), json!(words));
+    m.insert("engine".into(), json!(r.engine));
+    m.insert(
+        "started_by".into(),
+        json!(if r.started_by == "opus" {
+            "opus"
+        } else {
+            "user"
+        }),
+    );
+    m.insert("worker_mode".into(), json!(r.worker_mode));
+    m.insert("started_at".into(), iso(r.started_at));
+    m.insert("ended_at".into(), iso(r.ended_at));
+    m.insert("seconds".into(), seconds);
+    m.insert("facts".into(), Value::Object(facts));
+    m.insert("checks".into(), Value::Array(checks));
+    m.insert("fails".into(), json!(fails));
+    m.insert("summary".into(), json!(r.summary));
+    m.insert("steps".into(), Value::Array(mappings(&r.steps)));
+    m.insert("tries".into(), Value::Array(mappings(&r.tries)));
+    m.insert("pictures".into(), Value::Array(mappings(&r.pictures)));
+    Ok(m)
+}
+
+// ------------------------------------------------------------------------------------------- the contract
+
+/// One field of a contract shape: how a value is validated (pydantic, lax) and dumped.
+#[derive(Clone, Copy)]
+enum Ty {
+    Str,
+    OptStr,
+    Number,
+    OptNumber,
+    Bool,
+    Lit(&'static [&'static str]),
+    OptLit(&'static [&'static str]),
+}
+
+const OPS: &[&str] = &["<=", ">=", "<", ">", "=="];
+
+/// A shape's fields: (name, type, default when absent; `None` = required).
+type Shape = &'static [(&'static str, Ty, Option<fn() -> Value>)];
+
+const CHECK: Shape = &[
+    ("name", Ty::Str, None),
+    ("field", Ty::Str, None),
+    ("op", Ty::Lit(OPS), None),
+    ("limit", Ty::Number, None),
+    ("value", Ty::OptNumber, None),
+    (
+        "result",
+        Ty::Lit(&["passed", "failed", "not_measured"]),
+        None,
+    ),
+    ("measure", Ty::OptStr, Some(|| Value::Null)),
+];
+const STEP: Shape = &[
+    ("name", Ty::Str, None),
+    ("seconds", Ty::OptNumber, None),
+    ("reused", Ty::Bool, Some(|| Value::Bool(false))),
+];
+const TRY: Shape = &[
+    ("id", Ty::Str, None),
+    ("kept", Ty::Bool, None),
+    ("why", Ty::Str, Some(|| json!(""))),
+];
+const PICTURE: Shape = &[
+    ("url", Ty::Str, None),
+    ("caption", Ty::Str, Some(|| json!(""))),
+];
+
+fn invalid(what: &str) -> String {
+    format!("1 validation error for Build: {what}")
+}
+
+/// A number as `int | float` takes it in pydantic's smart mode: an int stays an int, a float a
+/// float, a bool or a numeric string is coerced; anything else is refused.
+fn number(v: &Value) -> Option<Value> {
+    match v {
+        Value::Number(_) => Some(v.clone()),
+        Value::Bool(b) => Some(json!(i64::from(*b))),
+        Value::String(s) => {
+            let t = s.trim();
+            t.parse::<i64>().map(|i| json!(i)).ok().or_else(|| {
+                t.parse::<f64>()
+                    .ok()
+                    .and_then(|f| serde_json::Number::from_f64(f).map(Value::Number))
+            })
+        }
+        _ => None,
+    }
+}
+
+fn boolean(v: &Value) -> Option<Value> {
+    match v {
+        Value::Bool(_) => Some(v.clone()),
+        Value::Number(n) => match n.as_f64() {
+            Some(0.0) => Some(json!(false)),
+            Some(1.0) => Some(json!(true)),
+            _ => None,
+        },
+        Value::String(s) => match s.to_lowercase().as_str() {
+            "0" | "off" | "f" | "false" | "n" | "no" => Some(json!(false)),
+            "1" | "on" | "t" | "true" | "y" | "yes" => Some(json!(true)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
+    let bad = || invalid(field);
+    let lit = |set: &[&str]| {
+        v.as_str()
+            .filter(|s| set.contains(s))
+            .map(|s| json!(s))
+            .ok_or_else(bad)
+    };
+    match (ty, v) {
+        (Ty::OptStr | Ty::OptNumber | Ty::OptLit(_), Value::Null) => Ok(Value::Null),
+        (Ty::Str | Ty::OptStr, Value::String(_)) => Ok(v.clone()),
+        (Ty::Number | Ty::OptNumber, _) => number(v).ok_or_else(bad),
+        (Ty::Bool, _) => boolean(v).ok_or_else(bad),
+        (Ty::Lit(set) | Ty::OptLit(set), _) => lit(set),
+        _ => Err(bad()),
+    }
+}
+
+/// `Shape.model_validate(item).model_dump()`: every field in order, defaults filled, no extras.
+fn shaped(item: &Value, shape: Shape, what: &str) -> Result<Value, String> {
+    let m = mapping(Some(item)).ok_or_else(|| invalid(what))?;
+    if let Some(extra) = m.keys().find(|k| !shape.iter().any(|(n, _, _)| n == k)) {
+        return Err(invalid(&format!(
+            "{what}.{extra}: extra inputs are not permitted"
+        )));
+    }
+    let mut out = Map::new();
+    for (name, ty, default) in shape {
+        let v = match (m.get(*name), default) {
+            (Some(v), _) => valid(*ty, v, &format!("{what}.{name}"))?,
+            (None, Some(d)) => d(),
+            (None, None) => return Err(invalid(&format!("{what}.{name}: field required"))),
+        };
+        out.insert((*name).into(), v);
+    }
+    Ok(Value::Object(out))
+}
+
+/// `Build.model_validate(b).model_dump(mode="json", by_alias=True)`.
+fn dumped(b: Map<String, Value>) -> Result<Value, String> {
+    let mut out = b;
+    let check = |k: &str, ty: Ty, out: &mut Map<String, Value>| -> Result<(), String> {
+        let v = valid(ty, out.get(k).unwrap_or(&Value::Null), k)?;
+        out.insert(k.into(), v);
+        Ok(())
+    };
+    check(
+        "worker_mode",
+        Ty::OptLit(&["as_set", "fix", "free"]),
+        &mut out,
+    )?;
+    check(
+        "status",
+        Ty::Lit(&["building", "passed", "notes", "not_delivered", "stopped"]),
+        &mut out,
+    )?;
+    check("seconds", Ty::OptNumber, &mut out)?;
+    if let Some(Value::Object(facts)) = out.get("facts") {
+        for (k, v) in facts {
+            if !matches!(v, Value::Number(_) | Value::String(_)) && number(v).is_none() {
+                return Err(invalid(&format!("facts.{k}")));
+            }
+        }
+        let coerced: Map<String, Value> = facts
+            .iter()
+            .map(|(k, v)| {
+                (
+                    k.clone(),
+                    if v.is_boolean() {
+                        number(v).unwrap_or_default()
+                    } else {
+                        v.clone()
+                    },
+                )
+            })
+            .collect();
+        out.insert("facts".into(), Value::Object(coerced));
+    }
+    for (k, shape) in [
+        ("checks", CHECK),
+        ("steps", STEP),
+        ("tries", TRY),
+        ("pictures", PICTURE),
+    ] {
+        let items = out
+            .get(k)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let done = items
+            .iter()
+            .map(|i| shaped(i, shape, k))
+            .collect::<Result<Vec<_>, _>>()?;
+        out.insert(k.into(), Value::Array(done));
+    }
+    Ok(Value::Object(out))
+}
+
+// ------------------------------------------------------------------------------------------- the backfill
+
+/// `build_mesh._KNOWN`: the study builds seen with their view kept, in this process.
+fn known() -> &'static Mutex<HashSet<String>> {
+    static KNOWN: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
+    KNOWN.get_or_init(|| Mutex::new(HashSet::new()))
+}
+
+/// `build_mesh.REMAKE_AGAIN_S`.
+const REMAKE_AGAIN_S: f64 = 15.0 * 60.0;
+
+/// `build_mesh.prefetch_soon`: every delivered study build in the list (no job of its own) whose
+/// view was not yet seen is checked in the background, and asked to be made when it is missing.
+fn prefetch_soon(builds: &[Value]) {
+    let todo: Vec<(String, i64)> = builds
+        .iter()
+        .filter_map(|b| {
+            let job = b.get("job_id").map_or_else(String::new, to_str);
+            let study = b
+                .get("study_id")
+                .filter(|s| !s.is_null())
+                .map_or_else(String::new, to_str);
+            let status = b.get("status").and_then(Value::as_str).unwrap_or("");
+            let n = b.get("number").and_then(Value::as_i64)?;
+            (job.is_empty() && !study.is_empty() && matches!(status, "passed" | "notes"))
+                .then_some((study, n))
+        })
+        .filter(|(s, n)| {
+            !known()
+                .lock()
+                .is_ok_and(|k| k.contains(&format!("study:{s}:b{n}")))
+        })
+        .collect();
+    if todo.is_empty() {
+        return;
+    }
+    tokio::spawn(async move {
+        for (study, n) in todo {
+            if let Err(e) = view_or_remake(&study, n).await {
+                eprintln!("build mesh: the view of study:{study}:b{n} was not checked ({e})");
+            }
+        }
+    });
+}
+
+/// `has_view`, then `ask_remake` (at most once per `REMAKE_AGAIN_S`, marked beside the build).
+async fn view_or_remake(study: &str, n: i64) -> Result<(), String> {
+    let prefix = format!("studies/{study}/b{n}");
+    if crate::storage::exists(&format!("{prefix}/viewer_data.json")).await? {
+        if let Ok(mut k) = known().lock() {
+            k.insert(format!("study:{study}:b{n}"));
+        }
+        return Ok(());
+    }
+    let mark_key = format!("{prefix}/viewer_data.asked.json");
+    let mark: Value = if crate::storage::exists(&mark_key).await.unwrap_or(false) {
+        crate::storage::get_bytes(&mark_key)
+            .await
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_default()
+    } else {
+        Value::Null
+    };
+    let at = mark.get("at").and_then(Value::as_f64).unwrap_or(0.0);
+    #[expect(clippy::cast_precision_loss, reason = "time.time() is a float")]
+    let now = Utc::now().timestamp_micros() as f64 / 1e6;
+    if now - at < REMAKE_AGAIN_S {
+        return Ok(());
+    }
+    let body = python_api::dumps(&json!({ "at": now }));
+    crate::storage::put_bytes(&mark_key, body.into_bytes(), "application/json").await?;
+    let mut kwargs = Map::new();
+    kwargs.insert("study_id".into(), json!(study));
+    kwargs.insert("build".into(), json!(n));
+    let tail: String = uuid::Uuid::new_v4()
+        .simple()
+        .to_string()
+        .chars()
+        .take(6)
+        .collect();
+    crate::queue::apply_async(crate::queue::Send {
+        task: "worker.tasks.study_build_view",
+        args: vec![],
+        kwargs,
+        task_id: Some(format!("study-view-{study}-b{n}-{tail}")),
+        soft_time_limit: None,
+        time_limit: None,
+        countdown: None,
+    })
+    .await?;
+    eprintln!(
+        "build mesh: the 3D view of study:{study}:b{n} was asked to be made from its kept mesh"
+    );
+    Ok(())
+}

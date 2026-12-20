@@ -1,0 +1,17 @@
+[request]
+method = "GET"
+path = "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/builds/2"
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 200
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

@@ -35,5 +35,6 @@ flate2 = "1"
 version-service-rs = { path = "../version-service-rs", default-features = false }
 repair-job-state-rs = { path = "../repair-job-state-rs", default-features = false }
 triage-rs = { path = "../triage-rs", default-features = false }
+build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
 
 [workspace]

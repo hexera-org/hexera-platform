@@ -1,0 +1,176 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/build_ledger_data.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "build-ledger-data-rs",
+  "exports": [
+    {
+      "name": "field_info",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 54,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fields_of",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 62,
+      "params": [
+        {
+          "name": "builds",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "series_of",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 98,
+      "params": [
+        {
+          "name": "spec",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "builds",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "limits_of",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 131,
+      "params": [
+        {
+          "name": "builds",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "keys",
+          "ts_type": "(string | undefined)[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "spread_of",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 154,
+      "params": [
+        {
+          "name": "builds",
+          "ts_type": "Mapping[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "x_key",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "y_key",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "histogram_of",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 190,
+      "params": [
+        {
+          "name": "surface",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "measure",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown> | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "output_kind",
+      "file": "src/meshpipeline/application/build_ledger_data.py",
+      "line": 224,
+      "params": [
+        {
+          "name": "artifact_type",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "logical_key",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

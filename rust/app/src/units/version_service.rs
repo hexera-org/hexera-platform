@@ -301,7 +301,7 @@ const FIELDS: [&str; 15] = [
 
 /// Python's `==` on JSON values: numbers by value (`True == 1 == 1.0`), dicts by their items
 /// whatever the order, lists item by item.
-fn py_eq(a: &Value, b: &Value) -> bool {
+pub(super) fn py_eq(a: &Value, b: &Value) -> bool {
     fn num(v: &Value) -> Option<Value> {
         match v {
             Value::Bool(b) => Some(json!(i64::from(*b))),

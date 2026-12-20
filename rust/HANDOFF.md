@@ -21,11 +21,11 @@ step at a time through `rust/capped.sh`).
   Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
-- Status: replay 681/681 through the front door, fallback 72.1% (703 cases). Replay the build with
+- Status: replay 681/681 through the front door, fallback 71.0% (715 cases). Replay the build with
   `rust-anything app replay . --build "$PWD/rust/app/target/debug/run_api"` (without `--build` it replays the original). Routes in Rust and units: see MAP.md. Shared app
   modules: python_api, rate_limit, auth, db, audit, queue (Celery producer, round-trip proven), storage (presign),
   original (proxy: streams bodies, splices WebSockets). Checks: check_rate_limit.sh, check_websocket.py,
-  check_celery_message.py, check_download.sh. Every glue 500 is `python_api::server_error` (Python's blameless body); every body goes through
+  check_celery_message.py, check_download.sh, check_ledger_sync.sh. Every glue 500 is `python_api::server_error` (Python's blameless body); every body goes through
   `python_api::dumps` (floats written as Python's `json.dumps` writes them).
 - Recording env: `stack-record.env` = stack.env without `MINIO_SECRET_KEY` (the settings default `minioadmin` signs the
   same; the recorder refuses a recording holding a secret's value). Export it and point `HEXERA_RECORD_ENV` at it.

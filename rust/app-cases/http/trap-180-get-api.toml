@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/simulation/not-an-id"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/parts/not-an-id/studies/not-an-id/builds/not-an-id/pictures/not-an-id"
 
 [request.headers]
 X-User-Id = "recorder-user"

@@ -157,17 +157,7 @@ pub fn normalize_key(object_key: &str) -> Result<String, String> {
 /// endpoint (this process's view of the network) with a signed HEAD, as minio-py's `stat_object`.
 pub async fn stat_size(object_key: &str) -> Result<i64, String> {
     let key = normalize_key(object_key)?;
-    let s = store();
-    let host = s.endpoint.clone();
-    let url = sign_url(&s, &host, "HEAD", &key, 60, Utc::now(), &[]);
-    let res = reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(300))
-        .build()
-        .map_err(|e| e.to_string())?
-        .head(url)
-        .send()
-        .await
-        .map_err(|e| format!("minio stat failed for {key}: {e}"))?;
+    let res = internal("HEAD", &key, None).await?;
     if !res.status().is_success() {
         return Err(format!("minio stat failed for {key}: {}", res.status()));
     }
@@ -177,4 +167,67 @@ pub async fn stat_size(object_key: &str) -> Result<i64, String> {
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<i64>().ok())
         .unwrap_or(0))
+}
+
+/// One signed request to the INTERNAL endpoint (this process's view of the network), as minio-py's
+/// client makes it for `stat_object` / `get_object` / `put_object`.
+async fn internal(
+    method: &str,
+    key: &str,
+    body: Option<(Vec<u8>, &str)>,
+) -> Result<reqwest::Response, String> {
+    let key = normalize_key(key)?;
+    let s = store();
+    let host = s.endpoint.clone();
+    let url = sign_url(&s, &host, method, &key, 60, Utc::now(), &[]);
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(300))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let req = match method {
+        "HEAD" => client.head(url),
+        "GET" => client.get(url),
+        "PUT" => client.put(url),
+        other => return Err(format!("no {other} to the store")),
+    };
+    let req = match body {
+        Some((bytes, content_type)) => req
+            .header(reqwest::header::CONTENT_TYPE, content_type)
+            .body(bytes),
+        None => req,
+    };
+    req.send()
+        .await
+        .map_err(|e| format!("minio {method} failed for {key}: {e}"))
+}
+
+/// `MinioStore.exists`: whether an object is stored at the key.
+pub async fn exists(key: &str) -> Result<bool, String> {
+    let res = internal("HEAD", key, None).await?;
+    match res.status().as_u16() {
+        200..=299 => Ok(true),
+        404 => Ok(false),
+        other => Err(format!("minio exists failed for {key}: {other}")),
+    }
+}
+
+/// `MinioStore.get_bytes`.
+pub async fn get_bytes(key: &str) -> Result<Vec<u8>, String> {
+    let res = internal("GET", key, None).await?;
+    if !res.status().is_success() {
+        return Err(format!("minio download failed for {key}: {}", res.status()));
+    }
+    res.bytes()
+        .await
+        .map(|b| b.to_vec())
+        .map_err(|e| e.to_string())
+}
+
+/// `MinioStore.upload_file` of a small payload.
+pub async fn put_bytes(key: &str, data: Vec<u8>, content_type: &str) -> Result<(), String> {
+    let res = internal("PUT", key, Some((data, content_type))).await?;
+    if !res.status().is_success() {
+        return Err(format!("minio upload failed for {key}: {}", res.status()));
+    }
+    Ok(())
 }
