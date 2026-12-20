@@ -20,12 +20,9 @@ import {
   planLabel,
   planTerms,
   portalFailureMessage,
-  subscriptionSummary,
   type Catalogue,
   type Subscription,
 } from "./billing";
-
-const NOW = new Date("2026-09-26T12:00:00Z");
 
 function sub(over: Partial<Subscription> = {}): Subscription {
   return {
@@ -46,23 +43,6 @@ test("a tier beside a dead status is not paying, matching the API's credit gate"
   assert.equal(isPaying(sub({ status: "canceled" })), false);
   assert.equal(isPaying(sub({ plan: "" })), false);
   assert.equal(isPaying(null), false);
-});
-
-test("an unsubscribed organisation is told its signup credits are a budget", () => {
-  assert.match(subscriptionSummary(sub({ plan: "", status: "" }), NOW), /signup credits/);
-});
-
-test("a past-due subscription says runs keep working while the card is retried", () => {
-  // The API keeps serving past_due; telling the customer otherwise would send them to support.
-  assert.match(subscriptionSummary(sub({ status: "past_due" }), NOW), /keep working/);
-});
-
-test("an active subscription names its renewal date, and a stale date is not shown", () => {
-  assert.match(subscriptionSummary(sub(), NOW), /^Renews on /);
-  assert.equal(
-    subscriptionSummary(sub({ current_period_end: "2026-01-01T00:00:00Z" }), NOW),
-    "Active.",
-  );
 });
 
 test("the success banner does not claim the plan is active before the webhook lands", () => {

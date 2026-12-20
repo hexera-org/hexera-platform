@@ -40,6 +40,19 @@ def refuse(text: str, cause: str, **facts) -> GateFeedback:
     return GateFeedback(text, cause=cause, facts=facts)
 
 
+#: A passing gate's mark that it measured nothing (no plan, no measure): the executor never lists it as a passed check
+NOT_JUDGED = "not_judged"
+
+
+def not_judged(why: str = "") -> GateFeedback:
+    """A pass that judged nothing: returned with ok=True, never published as a passed check (decision 3)."""
+    return GateFeedback(why, facts={NOT_JUDGED: True})
+
+
+def was_judged(feedback: object) -> bool:
+    return not facts_of(feedback).get(NOT_JUDGED)
+
+
 def cause_of(feedback: object, default: str = "") -> str:
     return str(getattr(feedback, "cause", "") or default or "")
 
@@ -133,4 +146,5 @@ def run_gates(gates: tuple, ctx: GateCtx, on_result=None) -> tuple[bool, str, st
     return True, "", ""
 
 
-__all__ = ["GateCtx", "GateFeedback", "GateSpec", "cause_of", "facts_of", "refuse", "rss_words", "run_gates"]
+__all__ = ["NOT_JUDGED", "GateCtx", "GateFeedback", "GateSpec", "cause_of", "facts_of", "not_judged", "refuse", "rss_words",
+           "run_gates", "was_judged"]

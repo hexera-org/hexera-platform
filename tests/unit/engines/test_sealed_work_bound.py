@@ -28,7 +28,6 @@ def test_the_reading_does_not_depend_on_the_machines_speed(monkeypatch):
     trips: list = []
     monkeypatch.setattr("meshpipeline.engines.determinism.note_guard_trip", lambda *a, **k: trips.append((a, k)))
     monkeypatch.setattr(sc.time, "monotonic", _SlowClock())
-    monkeypatch.setattr("meshpipeline.engines.passage_flow.time.monotonic", _SlowClock(), raising=False)
     slow = sc.read_cavities(tris, cell_m=0.004)
     assert fast is not None and slow is not None and not trips
     assert [c.point for c in slow.cavities] == [c.point for c in fast.cavities]

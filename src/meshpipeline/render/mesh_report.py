@@ -19,8 +19,15 @@ from typing import Any
 REPORT_FILE = "mesh_report.html"
 
 _OP = {"<=": "at most", ">=": "at least", "==": "exactly", "<": "under", ">": "over", "empty": "none"}
-_OUTCOME = {"pass": "Passed", "concerns": "Passed with notes", "unmeasured": "Not fully checked",
-            "fail": "Failed"}
+#: THE LINE A DELIVERED MESH NOBODY REVIEWED LEAVES IN ITS WORKSPACE (agents/reviewer/visual._mark_not_reviewed),
+#: carried by the viewer payload as "not_reviewed" (application/viewer_payload) so this report says it too.
+NOT_REVIEWED_FILE = "not_reviewed.txt"
+#: The report's verdict words, in the result screen's own words (viewer/result_panel.verdictOf,
+#: final_result.review_outcome_of): an unreviewed mesh is never "Passed", a missed floor or a missed ask never "Passed
+#: with notes", and a mesh nothing was measured on is never "Checked" (lead decisions 1 and 2). "Passed with notes"
+#: stays only for a reviewed mesh whose own non-deciding limits went past their mark (WORD-tmp1), and says which.
+_PASSED, _NOTES, _CONCERNS, _FAILED = "Passed", "Passed with notes", "Delivered with concerns", "Failed"
+_NOT_REVIEWED, _NOT_FULLY, _NOT_CHECKED = "Delivered, not reviewed", "Not fully checked", "Not checked"
 _SOLVER_OUT = {"pass": "Pass", "warnings": "Warnings", "fail": "Fail", "unmeasured": "Not fully checked"}
 
 
@@ -85,22 +92,61 @@ def _list(items: Sequence[Any]) -> str:
     return "<ul>" + "".join(f"<li>{_e(i)}</li>" for i in items) + "</ul>" if items else ""
 
 
-def _verdict(payload: Mapping) -> tuple[str, str]:
-    """(class, words) for the report's one-line verdict, from the payload's own checks."""
+def _open_rows(rows: Sequence[Mapping], key: str) -> str:
+    """The limits a mesh did not meet, by their own labels: what is open, said."""
+    labels = [str(r.get("label") or r.get("key") or "") for r in rows if r.get(key) is False]
+    labels = [x for x in labels if x]
+    return f"Not met: {'; '.join(labels)}." if labels else ""
+
+
+def _verdict(payload: Mapping) -> tuple[str, str, str]:
+    """(class, words, what is open) for the report's verdict, from the payload's own checks and its review mark.
+
+    A mesh nobody reviewed (the payload's "not_reviewed" line, or an FEA block that says reviewed False) says so with
+    the plain line why; a mesh that missed a floor or an ask says so and which; a mesh nothing was measured on says it
+    was not checked (reviewer_render R2)."""
     surface = _m(payload.get("surface"))
     fea = _m(surface.get("fea"))
+    unreviewed = str(payload.get("not_reviewed") or "").strip()
     if fea:
-        outcome = str(_m(fea.get("check")).get("outcome") or "")
-        return outcome or "unmeasured", _OUTCOME.get(outcome, "Checked")
+        check = _m(fea.get("check"))
+        outcome = str(check.get("outcome") or "")
+        words = str(check.get("words") or "").strip()
+        detail = words or _open_rows([_m(r) for r in _l(check.get("rows"))], "ok")
+        if outcome == "fail":
+            return "fail", _FAILED, detail
+        if fea.get("reviewed") is False or unreviewed:
+            return "unmeasured", _NOT_REVIEWED, words or unreviewed
+        if outcome == "pass":
+            return "pass", _PASSED, ""
+        if outcome == "concerns":           # the kept FEA block's own limits past their mark (engines/fea_results)
+            return "concerns", _NOTES, detail
+        if outcome == "note":               # Opus reviewed it and it missed its floor (engines/fea_engineer)
+            return "concerns", _CONCERNS, detail
+        if outcome:
+            return "unmeasured", _NOT_FULLY, detail
+        return "unmeasured", _NOT_CHECKED, detail
     q = _m(payload.get("quality"))
     rows = [_m(r) for r in _l(q.get("criteria"))]
+    detail = _open_rows(rows, "passed")
+    # (decision 1, WORD-tmp1: an ask of the user's own not met is never a pass with notes - counted in the result
+    # screen's words)
+    asks = [r for r in (_m(x) for x in _l(_m(payload.get("asked")).get("rows"))) if r.get("asked")]
+    missed = [r for r in asks if r.get("met") is False]
+    ask_words = ("Not met: " + "; ".join(f"you asked {r.get('asked')}" for r in missed) + ".") if missed else ""
+    opened = " ".join(w for w in (detail, ask_words) if w)
     if q.get("production_grade") is False or any(r.get("gating") and r.get("passed") is False for r in rows):
-        return "fail", "Failed"
-    if any(r.get("passed") is False for r in rows):
-        return "concerns", "Passed with notes"
+        return "fail", _FAILED, opened
+    if unreviewed:
+        return "unmeasured", _NOT_REVIEWED, " ".join(w for w in (unreviewed, opened) if w)
+    if missed:
+        from meshpipeline.engines.mesh_requirements import asks_missed_words
+        return "concerns", f"Delivered, but {asks_missed_words(len(missed), len(asks))}", opened
+    if detail:
+        return "concerns", _NOTES, detail
     if rows:
-        return "pass", "Passed"
-    return "unmeasured", "Checked"
+        return "pass", _PASSED, ""
+    return "unmeasured", _NOT_CHECKED, "No limit was measured on this mesh."
 
 
 def _key_numbers(payload: Mapping) -> list[tuple[str, str]]:
@@ -359,6 +405,7 @@ header{border-bottom:2px solid var(--accent);padding-bottom:14px;margin-bottom:8
 .brand{font:600 11px/1 inherit;letter-spacing:.14em;color:var(--muted);text-transform:uppercase}
 h1{font-size:22px;margin:8px 0 4px;font-weight:600}
 .verdict{font-size:15px;font-weight:600;margin:6px 0 0}
+.open{margin:2px 0 0;color:var(--muted)}
 .verdict.pass{color:var(--ok)}.verdict.concerns,.verdict.unmeasured{color:var(--warn)}.verdict.fail{color:var(--no)}
 dl.keys{display:flex;flex-wrap:wrap;gap:0;margin:14px 0 0}
 dl.keys div{padding:0 18px 0 0;margin:0 18px 6px 0;border-right:1px solid var(--line)}
@@ -393,7 +440,7 @@ def mesh_report_html(payload: Mapping[str, Any] | None) -> str:
     surface = _m(p.get("surface"))
     fea = _m(surface.get("fea"))
     thermal = _m(surface.get("thermal"))
-    cls, said = _verdict(p)
+    cls, said, open_words = _verdict(p)
     title = "FEA mesh" if fea else ("Thermal mesh" if thermal else "CFD mesh")
     keys = "".join(f"<div><dt>{_e(k)}</dt><dd>{_e(v)}</dd></div>" for k, v in _key_numbers(p))
     summary = str(fea.get("summary") or thermal.get("summary") or "")
@@ -421,6 +468,7 @@ def mesh_report_html(payload: Mapping[str, Any] | None) -> str:
             # SHSTAGE-7b: a shell asked for and a solid delivered - why, first
             + (f"<p class=\"verdict concerns lead\">{_e(lead)}</p>" if lead else "")
             + f"<p class=\"verdict {_e(cls)}\">{_e(said)}</p>"
+            + (f"<p class=\"open\">{_e(open_words)}</p>" if open_words else "")
             + (f"<p>{_e(summary)}</p>" if summary else "")
             + (f"<dl class=\"keys\">{keys}</dl>" if keys else "")
             + (f"<nav>{nav}</nav>" if nav else "") + "</header>"
@@ -429,4 +477,4 @@ def mesh_report_html(payload: Mapping[str, Any] | None) -> str:
               "in your download.</footer></main></body></html>\n")
 
 
-__all__ = ["REPORT_FILE", "mesh_report_html"]
+__all__ = ["NOT_REVIEWED_FILE", "REPORT_FILE", "mesh_report_html"]

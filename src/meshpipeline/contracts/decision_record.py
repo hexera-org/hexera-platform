@@ -1,7 +1,7 @@
 # Responsibility: Keep each run's "why" record: every decision the run made on its own, the written rule (docs/RULES.md) behind it, and the inputs that rule read.
 # Owns: the record's entry shape, the rulebook version, the pure rule functions for the decisions made by rule (engine pick, engine switch, delivered attempt, the verdict), the replay that re-decides them from their recorded inputs, and the plain sentences an operator reads.
 # Boundaries: pure over plain data. It decides nothing for a run: the deciding code stays where it is, and this module names the rule and can re-derive the outcome. A record that cannot be built never touches a verdict.
-# Collaborates with: application/why_record (builds the record from a run's final state), application/run_reproducibility (writes it as the `why` section), application/review_delivery (cites the DEL rule), api/v1/admin_ops and devtools/why.py (read it).
+# Collaborates with: application/why_record (builds the record from a run's final state), application/run_reproducibility (writes it as the `why` section), application/review_delivery (cites the DEL rule), api/v1/admin_ops (reads it).
 """THE WHY RECORD.
 
 Each decision is one entry:
@@ -45,8 +45,6 @@ SOURCE_GUARD_CLOCK = "guard-clock"
 SOURCES = (SOURCE_RULE, SOURCE_USER, SOURCE_AI_LEVER, SOURCE_GUARD_CLOCK)
 
 STAGE_ENGINE_PICK = "engine_pick"
-#: ENG-10: the engine the user's asks moved the run to, before its first attempt
-STAGE_ENGINE_FOR_ASKS = "engine_for_asks"
 STAGE_SWITCH = "switch"
 STAGE_DELIVERED = "delivered"
 STAGE_VERDICT = "verdict"
@@ -127,34 +125,6 @@ def engine_pick_source(rule: str) -> str:
     return SOURCE_USER if rule in ("ENG-6", "ENG-9") else SOURCE_RULE
 
 
-#: ENG-10: what the user asked steers the engine (engines/cfd_requirements.steer decides; this replays it)
-RULE_ENGINE_FOR_ASKS = "ENG-10"
-
-
-def engine_for_asks(inputs: Mapping[str, Any]) -> tuple[str, str]:
-    """(the engine, the rule) of ENG-10 from its recorded inputs: engine_source; order (the engine as picked first,
-    then the valid candidates in the order ties go); scores (each candidate's weight of the asks it has a setting
-    for). An engine the user named stays (ENG-6); else the first of `order` with the highest score, the engine as
-    picked unless another scores strictly more."""
-    order = [str(e) for e in (inputs.get("order") or ()) if e]
-    if str(inputs.get("engine_source") or "") in _USER_NAMED:
-        return (order[0] if order else ""), "ENG-6"
-    scores = inputs.get("scores") or {}
-    if not order:
-        return "", RULE_ENGINE_FOR_ASKS
-    best = max(_score(scores.get(e)) for e in order)
-    if _score(scores.get(order[0])) >= best:
-        return order[0], RULE_ENGINE_FOR_ASKS
-    return next(e for e in order if _score(scores.get(e)) >= best), RULE_ENGINE_FOR_ASKS
-
-
-def _score(v: Any) -> float:
-    try:
-        return float(v or 0)
-    except (TypeError, ValueError):
-        return 0.0
-
-
 # #
 # SW: whether a run moved to another engine
 # #
@@ -174,12 +144,10 @@ SWITCH_RULES: tuple[tuple[str, str], ...] = (
     ("the engine is not ours to change", "SW-8"),
     ("another engine cannot change this failure", "SW-9"),
     ("no untried engine delivers the approved mesh", "SW-10"),
-    ("no untried engine meshes ", "SW-11"),
     ("no regular attempt is left", "SW-12"),
     # SW-13 ("too little time left for a ... run") is retired: since D3 no clock decides a switch
     ("the fallback ladder is switched off", "SW-14"),
     ("the last attempt did not fail", "SW-15"),
-    ("the system's own pick made no usable mesh", "SW-16"),
     ("the mesh was built but a check refused it", "SW-17"),
     # TIME-tmp1: the flow run's one clock is spent - no other engine starts (a stop, not a switch)
     ("the run's time is spent", "TIME-tmp1"),
@@ -200,7 +168,7 @@ def switch_rule(why: str) -> str:
 #: the failure kinds (engine_fallback's classes) each moving rule can follow: no mesh or a broken
 #: one is an ENGINE failure; a repeated or shared-attempt move follows a FIXABLE one
 _MOVES_ON = {"SW-1": ("engine",), "SW-2": ("engine",), "SW-3": ("fixable",), "SW-4": ("fixable",),
-             "SW-16": ("engine", "fixable"), "SW-17": ("engine",)}
+             "SW-17": ("engine",)}
 
 
 def switch(inputs: Mapping[str, Any]) -> tuple[str, str]:
@@ -385,7 +353,6 @@ def guard(inputs: Mapping[str, Any]) -> tuple[Any, str]:
 #: stage -> the pure rule function that decides it again from the recorded inputs
 REPLAYERS: dict[str, Callable[[Mapping[str, Any]], tuple[Any, str]]] = {
     STAGE_ENGINE_PICK: engine_pick,
-    STAGE_ENGINE_FOR_ASKS: engine_for_asks,
     STAGE_SWITCH: switch,
     STAGE_DELIVERED: delivered,
     STAGE_VERDICT: verdict,
@@ -407,15 +374,6 @@ def replay(entries: Sequence[Mapping[str, Any]]) -> list[str]:
         if rule != e.get("rule") or value != e.get("value"):
             out.append(f"entry {i} ({e.get('stage')}): recorded {e.get('value')!r} by "
                        f"{e.get('rule')}, the rule gives {value!r} by {rule}")
-    return out
-
-
-def cited_rules(entries: Sequence[Mapping[str, Any]]) -> list[str]:
-    """Every rule ID the entries name, their `also` rules included."""
-    out: list[str] = []
-    for e in entries:
-        out.append(str(e.get("rule") or ""))
-        out.extend(str(r) for r in (e.get("also") or ()))
     return out
 
 
@@ -481,9 +439,9 @@ def record(entries: Sequence[Entry | Mapping[str, Any]]) -> dict:
 
 __all__ = ["DELIVERY_ONLY_ONE", "DELIVERY_RULES", "REPLAYERS", "RULES_VERSION", "SOURCES",
            "SOURCE_AI_LEVER", "SOURCE_GUARD_CLOCK", "SOURCE_RULE", "SOURCE_USER",
-           "STAGE_DELIVERED", "STAGE_ENGINE_FOR_ASKS", "STAGE_ENGINE_PICK", "STAGE_SWITCH", "SWITCH_ALSO", "SWITCH_RULES",
+           "STAGE_DELIVERED", "STAGE_ENGINE_PICK", "STAGE_SWITCH", "SWITCH_ALSO", "SWITCH_RULES",
            "ENGINE_PICK_ALSO", "Entry",
-           "cite", "cited_for", "cited_rules", "delivered", "delivery_rule", "engine_pick",
+           "cite", "cited_for", "delivered", "delivery_rule", "engine_pick",
            "engine_pick_source", "record", "replay", "sentences", "switch", "switch_rule",
            "switch_source",
            "OUTCOME_CONCERNS", "OUTCOME_FAIL", "OUTCOME_CLEAN", "OUTCOME_WRONG_PROBLEM",

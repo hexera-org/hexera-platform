@@ -6,9 +6,9 @@ import asyncio
 import json
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.engineer import session as S
-from meshpipeline.engineer.ports import Recorded, reply
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 

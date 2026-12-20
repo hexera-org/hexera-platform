@@ -57,14 +57,6 @@ def read_input_kind(workspace) -> str:
         return ""
 
 
-def fluid_solid_of(kind: str) -> bool:
-    """THE ONE READING of what the CAD's solid is, for the B-rep internal staging (cad/cad_tessellate's
-    fluid_solid): True when the user confirmed it is the fluid, False for anything else - a body, or nothing
-    confirmed. Every engine passes this value, so the declared-body rules (the hollow wall, the cavity seed) read
-    the same part the same way whichever engine meshes it."""
-    return str(kind or "").strip() == "fluid-domain"
-
-
 #: VER-25: the record of the fluid built from the CAD's own faces (engines/bodyfit/fluid_solid.RECORD_FILE)
 CAD_FLUID_RECORD = "bodyfit_fluid.json"
 
@@ -89,8 +81,7 @@ REGION_FILE = "bodyfit_region.json"
 
 def region_problems(workspace) -> dict:
     """INT-tmp41: the verdict's facts from the region record - {"region_not_inside": [codes],
-    "region_not_inside_words": [sentences], "region_choices": [the one-click way back], "region_way": the way forward
-    (INT-tmp45, contracts/one_click) when recorded} when the fluid region was found plainly not the part's inside,
+    "region_not_inside_words": [sentences]} when the fluid region was found plainly not the part's inside,
     else {}."""
     try:
         p = Path(workspace) / REGION_FILE
@@ -98,12 +89,8 @@ def region_problems(workspace) -> dict:
         probs = [q for q in (rec.get("problems") or []) if isinstance(q, dict) and q.get("words")]
         if not probs:
             return {}
-        from meshpipeline.contracts.one_click import way_of
-        way = way_of(rec)
         return {"region_not_inside": [str(q.get("code")) for q in probs],
-                "region_not_inside_words": [str(q["words"]) for q in probs],
-                "region_choices": [c for c in (rec.get("choices") or []) if isinstance(c, dict)],
-                **({"region_way": way} if way else {})}
+                "region_not_inside_words": [str(q["words"]) for q in probs]}
     except Exception:  # noqa: BLE001 - unreadable means not measured, never fatal
         return {}
 

@@ -705,13 +705,14 @@ def _external_fluid(gmsh, ws, spec, discrete, surfaces, bmin, bmax, h, ports):
         grade_from_body,
     )
     ffr = _read_far_field(ws)
-    # cfd R2 (20 Dec): an external gmsh case is 3D, and every 3D flow run is Opus's (lead decision 9), so the user's
-    # words (request.txt) are never read here: the margins come from the strategy, the structured extents the
-    # approval recorded, else the defaults
+    # cfd R2 / R4 (20 Dec): an external gmsh case is 3D, and every 3D flow run is Opus's (lead decision 9), so nothing
+    # read from the user's words reaches the box: not request.txt, and not the extents the older intake captured from
+    # them (far_field_request.json `requested_extents`, dropped as engineer/routes/hexcore.commands_only drops them) -
+    # the margins come from the strategy, else the defaults
     # PLAN-cfd-new2: a body flat across the flow (a rotor) is measured in its largest extent across it
     from meshpipeline.engines.far_field import chosen_ruler
     ref_m, flat, _ruler_words = chosen_ruler(bmin, bmax, ffr.get("flow_axis"), ffr)
-    margins = margins_from(spec.get("domain_margin"), ffr.get("requested_extents"), None, flat=flat)
+    margins = margins_from(spec.get("domain_margin"), None, None, flat=flat)
     ruler = ruler_of(bmin, bmax, ffr.get("flow_axis"), ref_m)
     dmin, dmax = far_field_box(bmin, bmax, margins, flow_axis=ffr.get("flow_axis"),
                                reference_length_m=ref_m, up_axis=ffr.get("up_axis"))

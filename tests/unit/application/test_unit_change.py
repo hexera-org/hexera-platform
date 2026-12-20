@@ -158,10 +158,9 @@ async def test_the_file_is_in_metres_re_reads_the_confirmation_and_withdraws_the
     gate = change.gate
     assert gate["approval"]["status"] == ap.INVALIDATED and gate["selection"] == {"engine": "snappy"}
     assert change.approval_withdrawn and change.reread
-    assert change.reply() == ("The file is in metres, so the part is 117 m long, not 117 mm. I've re-read "
-                              "every size you confirmed on the picture in metres. Everything else you confirmed "
-                              "stands. The run I summarised used the old sizes, so I've withdrawn it. I'll set it "
-                              "up again with these as soon as you answer.")
+    assert change.reply() == ("The file is in metres, so the part is 117 m long, not 117 mm. Every size you "
+                              "confirmed on the picture was re-read in metres. Everything else you confirmed "
+                              "stands. The run proposed before used the old sizes, so it was withdrawn.")
 
 
 @pytest.mark.asyncio
@@ -176,7 +175,7 @@ async def test_two_changes_in_a_row_re_read_from_the_confirmation_and_never_comp
     assert repo.set_intake_patches.await_args.args[2][0]["diameter_mm"] == 106.68
     assert change.old_unit == "m" and change.new_unit == "in" and not change.approval_withdrawn
     assert change.gate is None                                    # nothing on the gate to change
-    assert change.reply().endswith("Tell me when to go on.")
+    assert change.reply().endswith("Everything else you confirmed stands.") and "go on" not in change.reply()
 
 
 @pytest.mark.asyncio
@@ -208,7 +207,7 @@ async def test_a_confirmation_that_records_neither_scale_nor_unit_keeps_everythi
     declaration = repo.set_messages.await_args.args[2][0]["content"]
     assert "inlet (inlet)" in declaration and "mm" not in declaration.split("The file is in")[0]
     assert "ask the user for each opening's size and the reference length, in that unit" in declaration
-    assert change.sizes_dropped and "tell me each opening's size and the reference length in inches" in change.reply()
+    assert change.sizes_dropped and "each opening's size and the reference length are open again, in inches" in change.reply()
 
 
 @pytest.mark.asyncio
@@ -238,7 +237,7 @@ async def test_before_anything_was_confirmed_the_unit_changes_and_the_reply_says
                                    session_repo=repo, message="the model was drawn in metres")
     assert not change.reread and change.longest_new_m == pytest.approx(117.0)
     repo.set_intake_patches.assert_not_awaited(); repo.set_messages.assert_not_awaited()
-    assert change.reply() == "The file is in metres, so the part is 117 m long, not 117 mm. Tell me when to go on."
+    assert change.reply() == "The file is in metres, so the part is 117 m long, not 117 mm."
 
 
 def test_withdrawing_touches_only_a_live_proposal():
@@ -267,7 +266,7 @@ async def test_units_are_mm_typed_on_an_inch_file_re_reads_nothing_and_says_both
     repo.set_intake_patches.assert_not_awaited()
     reply = kept.value.reply()
     assert reply.startswith("Your file states its unit as inches, so the part is 44.3 cm long; read as "
-                            "millimetres its numbers would make it 1.74 cm. I kept the file's inches, so the mesh "
+                            "millimetres its numbers would make it 1.74 cm. The file's inches is kept, so the mesh "
                             "is built at 44.3 cm.")
     assert kept.value.gate({"x": 1})["unit_said"] == {"unit": "mm", "file_unit": "in", "rule": "UNIT-6"}
 

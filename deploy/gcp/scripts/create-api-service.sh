@@ -369,6 +369,11 @@ OPT_IN_DROPPABLE+=(DEEPSEEK_API_KEY DEEPSEEK_MODEL REVIEWER_MODEL)
 OPT_IN_DROPPABLE+=(DEEPSEEK_BASE_URL GEOMETRY_CHECK_ENABLED CFD_WRAP_ENABLED CFD_WRAP_TIME_S
   LAYER_CAVEAT_FLOOR_PCT_EXTERNAL LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT FEA_AI FEA_MMG FEA_SHAPE_MEND FEA_SHORT_ALONG
   BUILDER_NULL_CHOICES_SLEEP PLANNER_TOTAL_TIMEOUT_SECONDS INTAKE_GREETING_ON_UPLOAD)
+# CELERY_BROKER_URL / CELERY_RESULT_BACKEND were stated here as copies of REDIS_URL. Celery reads them itself and
+# they override the broker the app passes (adapters/pipeline_execution/celery_app.py, from REDIS_URL), so they were a
+# second, undeclared reader of the one broker address. The app's REDIS_URL is the one source now; a live revision
+# that still carries the copies drops them on this rollout rather than stopping it.
+OPT_IN_DROPPABLE+=(CELERY_BROKER_URL CELERY_RESULT_BACKEND)
 # The database this deployment migrated. POSTGRES_* and not DATABASE_URL: a DSN carries the
 # password, and DATABASE_URL is declared secret precisely because it does.
 if [ -n "${MIGRATE_DB_HOST:-}" ]; then
@@ -382,8 +387,6 @@ fi
 if [ -n "${REDIS_URL:-}" ]; then
   API_ENV_PAIRS+=(
     "REDIS_URL=${REDIS_URL}"
-    "CELERY_BROKER_URL=${REDIS_URL}"
-    "CELERY_RESULT_BACKEND=${REDIS_URL}"
     # THE KEYSPACE THIS DEPLOYMENT OWNS. Empty for shared dev and production, which have their
     # Redis instance to themselves; `dev-<slug>:` for a personal environment, which does not.
     # Set unconditionally rather than only when non-empty: an API rolled with this UNSET while the

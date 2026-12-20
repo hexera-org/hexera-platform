@@ -106,7 +106,8 @@ def test_a_closed_skin_with_a_gap_is_still_stopped_with_both_ways_on():
     facts = _facts(GAP)
     blocked, kind, way_out = fea_check.blocker(facts, _user("FEA"))
     assert kind == "gap" and blocked == surface_check.GAP_WORDS
-    assert "close the gaps in your CAD" in way_out and 'say so (for example "shell, 1.2 mm thick")' in way_out
+    assert "close the gaps in your CAD" in way_out and "meshed as a shell" in way_out
+    assert "say so" not in way_out and '"shell, 1.2 mm thick"' not in way_out      # no word formula to type
     assert surface_check.view(facts, _user("FEA")) is None
     assert fea_check.fea_view(facts, _user("FEA"))["can_proceed"] is False
     # ... and the user's words settle it: a shell said, or a thickness given

@@ -1,12 +1,12 @@
 # Responsibility: Verify the upload acknowledgement is one canonical message, tenant-scoped and never duplicated.
 import uuid
 from contextlib import ExitStack, asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.api.v1.upload as upload_mod
 from meshpipeline.api.v1.upload import PART_RECEIVED, UPLOAD_ACKNOWLEDGEMENT
@@ -138,8 +138,11 @@ async def test_the_acknowledgement_claims_nothing_that_has_not_happened(tmp_path
 class _SessionStore:
 
     def __init__(self, owner_id="owner-1"):
-        self.row = SimpleNamespace(id=_SESSION_ID, owner_id=owner_id, messages=[],
-                                   request_txt="", job_id=None)
+        # wave 6 I (re-audit 5 tests R2): the session has its upload, and the greeting is said only for an upload no
+        # Opus path owns - an ECXML thermal model (engineer_chat._generic_upload rejects it), so the real owns is False
+        self.row = kept_part.session(sid=_SESSION_ID, owner_id=owner_id, messages=[],
+                                     geometry_source=kept_part.step_upload("board.ecxml", owner_id=owner_id))
+        kept_part.assert_kept(self.row)
         self.intake_events: list = []
 
     def repo(store):

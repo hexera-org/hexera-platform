@@ -103,7 +103,7 @@ async def admit(db: AsyncSession, *, owner_id: str, organization_id: str) -> str
             "Your remaining credits are held by the run already in progress. Wait for it to "
             "finish, or choose a plan under Billing to keep running meshes.")
     raise OutOfCredits(
-        "You are out of credits, so I did not start this run. Choose a plan under Billing to "
+        "You are out of credits, so this run was not started. Choose a plan under Billing to "
         "keep running meshes.")
 
 

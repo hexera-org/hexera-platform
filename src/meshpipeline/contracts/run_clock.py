@@ -148,8 +148,6 @@ def open_attempt(workspace, *, engine: str, now: float | None = None) -> dict:
     if not rec.get("start"):
         rec = {"start": t, "bound_s": ceiling_s(), "planned": False, "said": False, "rule": RULE, "attempts": 0}
     rec["attempts"] = int(rec.get("attempts") or 0) + 1
-    # the attempt now running: its share is the deadline an engine reads before it plans (current_share_by)
-    rec["current"] = str(workspace)
     _write(root / CLOCK_FILE, rec)
     _write(Path(workspace) / SHARE_FILE, {"start": t, "engine": str(engine or ""), "rule": RULE,
                                           "first": rec["attempts"] == 1})
@@ -237,18 +235,6 @@ def share_by(workspace) -> float | None:
     return float(a0) + share_s(end - float(a0), first=bool(mine.get("first")))
 
 
-def current_share_by(root: Path | None) -> float | None:
-    """The deadline of the attempt now running (open_attempt's `current`): what an engine is told before it plans.
-    None when no clock runs or no attempt is open."""
-    ws = clock(root).get("current") if root is not None else None
-    if not ws:
-        return None
-    try:
-        return share_by(Path(str(ws)))
-    except Exception:  # noqa: BLE001 - a deadline not read leaves the engine's own cap
-        return None
-
-
 def share_cap(workspace, *, now: float | None = None) -> int | None:
     """The seconds a native run started now may take inside this attempt's share; None when no clock runs."""
     by = share_by(workspace)
@@ -329,7 +315,7 @@ async def asay_plan(publish, workspace) -> bool:
 
 __all__ = ["ATTEMPT_GRACE_S", "attempt_guard", "CLOCK_FILE", "FIRST_SHARE", "ROUGH_CELLS_PER_S",
            "set_planned_reader", "MACHINE_SPEEDUP", "MIN_RUN_S", "NEXT_RUNG_MIN_S", "RULE", "RUN_FACTOR", "RUN_FLOOR_S",
-           "RUNG_SHARE", "SHARE_FILE", "asay_plan", "bound_s", "ceiling_s", "clock", "current_share_by", "ends_at",
+           "RUNG_SHARE", "SHARE_FILE", "asay_plan", "bound_s", "ceiling_s", "clock", "ends_at",
            "job_root", "left_s", "minutes", "open_attempt", "past_share",
            "plan", "plan_words", "planned_seconds", "root_of_job", "share_by", "share_cap", "share_s",
            "share_words", "spent", "within_share"]

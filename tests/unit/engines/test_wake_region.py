@@ -8,7 +8,6 @@ import json
 import pytest
 
 from meshpipeline.engines import wake_region as W
-from meshpipeline.engines.snappy import authoring
 from meshpipeline.engines.snappy import snappy_runner as R
 
 # a 1 m car-like body on z = 0, in a box 5 lengths up, 10 down, 5 to the side and above
@@ -158,15 +157,13 @@ class TestTheKnob:
         ("yes", "wake"), ({"lenght": 3}, "wake.lenght"), ({"length": -1}, "wake.length"),
         ({"tiers": 0}, "wake.tiers"), ({"levels_below_surface": 0}, "wake.levels_below_surface"),
         ({"enabled": "no"}, "wake.enabled"), ({"start": 3}, "wake.start")])
-    def test_the_authoring_diagnostics_name_the_bad_field(self, raw, path):
-        diags = authoring.validate({"wake": raw})
-        assert [d.path for d in diags if d.severity == "error"] == [path]
+    def test_the_wake_diagnostics_name_the_bad_field(self, raw, path):
+        assert [p for p, _msg in W.validate_wake(raw)] == [path]
 
     @pytest.mark.parametrize("raw", [True, False, {"length": 6, "levels_below_surface": 1},
                                      {"enabled": False}])
-    def test_the_palette_accepts_a_good_wake(self, raw):
-        assert authoring.validate({"wake": raw}) == []
-        assert "wake" in authoring.AUTHORING_TOOL["function"]["parameters"]["properties"]
+    def test_a_good_wake_has_no_diagnostics(self, raw):
+        assert W.validate_wake(raw) == []
 
 
 # the dictionary the renderer writes
@@ -179,7 +176,13 @@ REC = {"base_cell": 0.1, "surface_level": [4, 4], "afford_level": 4, "feature_le
 
 def _render(tmp_path, wake, *, ground=None):
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-    dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x", ground=bool(ground))
+    # the far-field box along +x by STRATEGY's margins in body lengths (5 up, 10 down, 5 at the sides), the floor at
+    # the body's lowest z on a grounded case - as the engineer's route lays it before render_snappy_case
+    ref = BODY_MAX[0] - BODY_MIN[0]
+    dmin = [BODY_MIN[0] - 5 * ref, BODY_MIN[1] - 5 * ref, BODY_MIN[2] - 5 * ref]
+    dmax = [BODY_MAX[0] + 10 * ref, BODY_MAX[1] + 5 * ref, BODY_MAX[2] + 5 * ref]
+    if ground:
+        dmin[2] = BODY_MIN[2]
     summary = R.render_snappy_case(
         tmp_path, surface_name="car", feature_file="car.eMesh", analysis=ANALYSIS,
         recommendation=REC, domain_min=dmin, domain_max=dmax, strategy=STRATEGY,
@@ -241,16 +244,3 @@ class TestTheBodyKeepsItsShare:
     def test_no_wall_area_no_estimate(self):
         assert R.castellated_estimate(area=None, divisions=[1, 1, 1], base_cell=1.0,
                                       surface_level=1, near=(1, 1), far=(1, 1)) is None
-
-
-class TestTheReviewerIsTold:
-    def test_an_authored_wake_is_stated_with_its_reach_and_cells(self, tmp_path):
-        from meshpipeline.agents.reviewer.context import wake_refinement_line
-        summary, _d = _render(tmp_path, W.WakeRequest(flow_axis="+x"))
-        line = wake_refinement_line(summary["wake"])
-        assert "3 graded boxes" in line and "+x" in line and "AUTHORED" in line
-
-    def test_no_wake_is_stated_with_the_reason(self):
-        from meshpipeline.agents.reviewer.context import wake_refinement_line
-        line = wake_refinement_line({"enabled": False, "tiers": [], "reason": "the plan asked for none"})
-        assert line.startswith("Wake refinement: NONE") and "asked for none" in line

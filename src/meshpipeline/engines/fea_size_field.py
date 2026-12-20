@@ -771,10 +771,6 @@ class SizeField:
         # finest first, so the size found so far rules out the most measuring (sizes() prunes by it)
         return sorted(out, key=lambda grp: grp.size)
 
-    def zone_size(self, p: np.ndarray) -> np.ndarray:
-        """The zones' size at each point (inf where no zone is set)."""
-        return self.sizes(p)[0]
-
     def sizes(self, p: np.ndarray, r: float = 0.0, keys: np.ndarray | None = None,
               at: tuple | None = None, cap: np.ndarray | None = None, faces_out: bool = False):
         """The zones' size at each point, and the size a cube of half-diagonal `r` round it must be

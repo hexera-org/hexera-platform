@@ -132,4 +132,4 @@ def test_a_length_typed_on_the_stage_reaches_the_far_field_request(tmp_path, mon
     assert ff.get("reference_length_typed") is got
     # the body is 0.5 m along the flow, the length 0.5 m: only the flag can call it the user's
     words = reference_length_words(ff, [0, 0, 0], [0.5, 1, 1], 0)
-    assert words == ("your reference length" if got else "the body's length along the flow (our default)")
+    assert words == ("your reference length" if got else "the body's length along the flow (the default)")

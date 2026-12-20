@@ -132,7 +132,8 @@ CONTROLS: dict[str, Control] = {c.key: c for c in (
             routes=("fea", "flow"), stage="mesh", where=("part", "face", "hole", "fillet", "flange", "wall", "bend"),
             lanes={"fea_solid": Legacy("engines/fea_part_sizes and engines/fea_plan.user_sized (PLAN-fea-29, 32, 36)"),
                    "shell": "meshpipeline.engines.control_appliers.shell_place_sizes",
-                   "snappy": Legacy("engines/cfd_requirements.snappy_levels, snappy_wake, snappy_port_levels"),
+                   "snappy": Legacy("engineer/routes/foam_cfd.SnappyCfd.strategy (tells it has no setting for one named "
+                                     "place)"),
                    "cfmesh": Legacy("engines/cfd_requirements.cfmesh_local"),
                    "snappy_multiregion": Legacy("engines/cfd_requirements.multiregion_sizes"),
                    "gmsh_flow": Legacy("engines/cfd_requirements.gmsh_sizes (tells it has no such setting)"),

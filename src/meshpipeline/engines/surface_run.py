@@ -66,8 +66,8 @@ SURFACE_LINE = "This file is a surface, not a solid. It is meshed as a shell"
 #: with no thickness given: what the stage says before the run, and what the result says after it
 NO_THICKNESS_YET = ('No thickness given yet. Add it to your notes (for example "1.2 mm thick"), or set it later in '
                     "the solver file.")
-NO_THICKNESS = ('No thickness was given, so none is set in the files: add it to your notes (for example "1.2 mm '
-                'thick") and run again, or set it on the property line in the file.')
+NO_THICKNESS = ('No thickness was given, so none is set in the files: set it on the property line in the file, or '
+                'give one (for example "1.2 mm thick") with the next run.')
 
 
 def _mm(v: float) -> str:
@@ -126,7 +126,7 @@ def words(rec: dict) -> str:
         said.append("Your notes also name " + ", ".join(_mm(v) for v in s["others_mm"]) + ": one thickness is used for "
                     "the whole file; change a part's on its own property line.")
     if s.get("unread"):
-        said.append(f"{str(s['unread'])[:1].upper()}{str(s['unread'])[1:]} was not read as a thickness: say it in mm.")
+        said.append(f"{str(s['unread'])[:1].upper()}{str(s['unread'])[1:]} was not read as a thickness: only a thickness in mm is read.")
     if s.get("thick_for_mm"):
         said.append(f"At {_mm(s['thickness_mm'])} the sheet is thick for its size ({s['thick_for_mm']:.3g} mm): a "
                     "shell is less exact for it.")

@@ -243,7 +243,7 @@ class ThinPlan:
             return head
         full = self.full_cells + float(base_cells or 0.0)
         lim = f" one job builds ({limit / 1e6:.3g} M)" if limit else " one job builds"
-        return (f"{head}, not the {CELLS_ACROSS:.0f} we aim for: that would need about {full / 1e6:.3g} M cells, "
+        return (f"{head}, not the {CELLS_ACROSS:.0f} the rule asks for: that would need about {full / 1e6:.3g} M cells, "
                 f"more than{lim}; the thickest of them gave up cells first")
 
     def record(self) -> dict:

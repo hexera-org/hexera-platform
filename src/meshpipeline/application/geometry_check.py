@@ -385,6 +385,7 @@ def restart_naming(session_id: str, owner_id: str, *, purpose_text: str,
     stored = read_check(session_id)
     if stored is None or not stored.get("facts"):
         return False
+    purpose_text = naming_words(session_id, purpose_text)
     was_failed = stored.get("status") != STATUS_SCOUTED
     if was_failed:
         # back to scouted BEFORE the task is published: a worker that starts at once must find
@@ -549,6 +550,39 @@ def sync_opus_stage(session_id: str, owned: bool, stored: dict | None = None) ->
     except Exception as exc:  # noqa: BLE001 - the stage as it stands is shown
         logger.warning("geometry check: Opus's stage settings not synced for %s (%s)", session_id, type(exc).__name__)
     return False
+
+
+def naming_words(session_id: str, purpose_text: str) -> str:
+    """THE WORDS THE NAMING IS HANDED (every queue of it: geometry_hold.queue_naming, restart_naming). On Opus's part
+    (the OPUS_STAGE marker; unknown is Opus's) only the analysis line Opus set - the last line purpose_from puts there,
+    which _opus_route_said reads the route from - never the user's own words: Opus reads those, the naming models see
+    the geometry alone. Off Opus's part the words as given. Never raises."""
+    if read_opus_stage(session_id) is None:
+        return str(purpose_text or "")
+    from meshpipeline.application.purpose_map import SET_ANALYSES
+    lines = [ln.strip() for ln in str(purpose_text or "").splitlines() if ln.strip()]
+    said = {line for _route, _topology, line in SET_ANALYSES.values()}
+    return lines[-1] if lines and lines[-1] in said else ""
+
+
+def served_for_opus(session_id: str, record: dict) -> dict:
+    """A check not named yet (the scout's preview, a scout's record, a naming that failed and kept it) as the stage is
+    served it on Opus's part: the proposal drawn again from its facts with what Opus set (read_opus_stage; unknown is
+    {}), so none of the older route's fixed lines - the roles question, the fitting note, the part doubt, the flow
+    question, the perforated plate's and the air region's questions - stands on Opus's stage (application R1). The
+    scout drew it with no ownership known. Nothing is stored: the naming writes the record next. A named record is
+    restage's (sync_opus_stage). Never raises."""
+    try:
+        facts = record.get("facts")
+        if record.get("named") or not isinstance(facts, dict) or not isinstance(record.get("proposal"), dict) \
+                or _is_thermal(facts) or record.get("opus_stage") is not None:
+            return record
+        opus = read_opus_stage(session_id)
+        return {**record, "proposal": _proposal(facts, None, opus=opus if opus is not None else {})}
+    except Exception as exc:  # noqa: BLE001 - served as stored
+        logger.warning("geometry check: the preview not drawn for Opus's part for %s (%s)", session_id,
+                       type(exc).__name__)
+        return record
 
 
 def skin_payload(skin_stl: Path) -> dict:
@@ -763,7 +797,7 @@ def kept_preview(record: dict, reason: str) -> dict:
     check said to run again at the mesh. Pure: a copy, the record given is not touched."""
     out = json.loads(json.dumps(jsonable(record)))
     said = (f"The full check did not finish ({_plain(reason)}): the part is shown from its quick "
-            "drawing and goes on with it - tell me here if its size or unit is wrong. It is measured again when "
+            "drawing and goes on with it - say in the chat if its size or unit is wrong. It is measured again when "
             "it is meshed.")
     for holder in (out.setdefault("facts", {}), out.setdefault("proposal", {})):
         notes = holder.setdefault("notes", [])
@@ -3060,9 +3094,10 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
                 shell_check.start(session_id, owner_id, facts=facts, interpretation=interpretation)
         except Exception as exc:  # noqa: BLE001 - no shell check: the run still makes a said shell
             logger.warning("geometry naming: the shell check was not started (%s)", type(exc).__name__)
-        proposal = _proposal(facts, {})
+        # (Opus's marker goes on the record, as the flow branch's does: merged_onto_full then reads no word rule on it)
+        proposal = _proposal(facts, {}, opus=opus)
         result = {k: v for k, v in stored.items() if k not in _STAMPED_KEYS + _FAILURE_KEYS}
-        result.update(named=True, facts=facts, vision={}, proposal=proposal,
+        result.update(named=True, facts=facts, vision={}, proposal=proposal, opus_stage=opus,
                       purpose_text=purpose_text[:2000], naming_seconds=round(time.time() - started, 1))
         landed = _land_named(session_id, result, stored)
         logger.info("geometry naming %s - session=%s (an FEA part: nothing to name)", landed["status"], session_id)
@@ -3077,9 +3112,9 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
     except Exception as exc:  # noqa: BLE001 - not stopped: it ends by itself, unseen
         logger.info("geometry naming: the background mid-surface was not stopped (%s)", type(exc).__name__)
 
-    # ON A PART OPUS OWNS no word rule reads the user's words (flow_kind FLOW-10, setup_words.from_opus): the shape
-    # and the pictures propose, and what Opus set from the words (engineer/ws_tools/stage_flow) is applied. The
-    # picture model still sees the words - a model reading them, not a rule.
+    # ON A PART OPUS OWNS nothing but Opus reads the user's words (flow_kind FLOW-10, setup_words.from_opus; wave 4,
+    # decision 3): the shape and the pictures propose, the picture models (naming, up axis) see the geometry only, and
+    # what Opus set from the words (engineer/ws_tools/stage_flow; its own rename and up-axis tools) is applied
     rule_words = "" if opus is not None else purpose_text
     with tempfile.TemporaryDirectory(prefix=f"geometry_naming_{session_id[:8]}_") as tmp:
         store = get_object_store()
@@ -3093,13 +3128,13 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
                 continue
             shots.append(_shot_of(s, dest))
         gp.note_work(doing=gp.NAMING_ASKS_MODEL)     # Y2: what the naming is doing now, for the slow line
-        vision = _name_with_vision(facts, shots, purpose_text=purpose_text, session_id=session_id,
+        vision = _name_with_vision(facts, shots, purpose_text=rule_words, session_id=session_id,
                                    owner_id=owner_id, rule_words=rule_words)
         # WHICH WAY IS UP, by the pictures: asked only of a body the fluid flows around, once the
         # model has said what it is - the name is what lets it place a car it cannot place cold
         if "error" not in vision and _proposal(facts, vision, words=rule_words, opus=opus)["flow"] == "external":
             seen = _upright_by_pictures(stored, tmp, part=str(vision.get("part") or ""),
-                                        purpose_text=purpose_text, session_id=session_id, owner_id=owner_id)
+                                        purpose_text=rule_words, session_id=session_id, owner_id=owner_id)
             # a question that failed is its own failure, never the naming's: under "error" it
             # would make the whole answer read as unavailable
             if "error" in seen:
@@ -4274,8 +4309,8 @@ def _name_with_vision(facts: dict, shots, *, purpose_text: str, session_id: str,
                       rule_words: str | None = None) -> dict:
     """The vision model's naming, or an empty dict with a note when it could not be had. The
     check never fails on this step: the code's own names are always there underneath. `rule_words`: the words the
-    rules may read for a stated direction (_flow_from_nose) - "" on a part Opus owns; the model always sees
-    `purpose_text`."""
+    rules may read for a stated direction (_flow_from_nose); the model sees `purpose_text` - both "" on a part Opus
+    owns (the caller's: Opus reads the words)."""
     rule_words = purpose_text if rule_words is None else rule_words
     from meshpipeline.settings.geometry_check import GEOMETRY_CHECK_VISION_TIMEOUT_S
 

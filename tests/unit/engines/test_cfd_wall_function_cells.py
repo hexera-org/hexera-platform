@@ -40,30 +40,6 @@ def test_the_lab_style_ask_is_the_accepted_proposal_and_a_chosen_one_is_typed():
     assert not CR.wall_functions_typed(notes)
 
 
-def test_typed_wall_functions_take_fewer_cells_across_than_our_minimum_and_say_so():
-    # an 18.6 mm bore (1.43 mm wall cells at our 13 across): a y+ 50 first layer (1.73 mm) cannot fit cfMesh's stack
-    D, cap = 0.0186, CR.CFMESH_STACK_REL
-    acc = _ask(typed=False, engine="cfmesh")
-    assert CR.wall_function_bore_cells(acc, bore_D=D, cells_across=40, cap_rel=cap) == CR.WALL_FUNCTION_MIN_CELLS_ACROSS
-    typ = _ask(typed=True, engine="cfmesh")
-    n = CR.wall_function_bore_cells(typ, bore_D=D, cells_across=40, cap_rel=cap)
-    assert CR.wall_function_hard_cells(cap) <= n < CR.WALL_FUNCTION_MIN_CELLS_ACROSS
-    assert f"now has {n} cells across" in typ.wall_level_note and "normally keep at least 13" in typ.wall_level_note
-    h = CR.y_plus_height(50.0, typ.req["physics"], length_m=D, length_from="the bore")[0]
-    fit = CR.wall_fit(typ, h, D / n, cap_rel=cap)
-    assert fit["treatment"] == "functions" and fit["y_plus"] >= 30.0          # wall functions, at y+ 30 or more
-    assert CR.wall_fit(acc, h, D / 13, cap_rel=cap)["treatment"] == "resolved"
-
-
-def test_the_hard_floor_keeps_the_first_cell_in_the_bores_log_layer():
-    assert CR.wall_function_hard_cells(CR.FIRST_CAP_REL) == 6 and CR.wall_function_hard_cells(CR.CFMESH_STACK_REL) == 5
-    # a 4 mm bore: even the thickest first cell its log layer holds (a fifth of the radius, 0.4 mm) sits under y+ 30
-    typ = _ask(typed=True)
-    assert CR.wall_function_bore_cells(typ, bore_D=0.004, cells_across=30) == 30
-    h = CR.y_plus_height(50.0, typ.req["physics"], length_m=0.004, length_from="the bore")[0]
-    assert CR.wall_fit(typ, h, 0.004 / 30)["treatment"] == "resolved"
-
-
 def test_an_accepted_ask_resolved_for_the_passages_cells_is_applied_and_a_typed_one_is_the_nearest():
     D = 0.0186
     for typed, status in ((False, "applied"), (True, "nearest")):

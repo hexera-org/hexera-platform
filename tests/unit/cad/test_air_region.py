@@ -80,7 +80,7 @@ def test_reference_sheets_round_a_half_wing_are_left_out_and_the_root_plane_is_i
     rec = A.extract_body(tmp_path / "sheets.step", tmp_path / "body.step")
     assert rec["found"] and rec["mirrored"] and rec["closed"], rec["words"]
     line = A.user_line(rec)
-    assert "left the sheets out" in line and "100,000" in line      # the sheets' size said apart from the part's
+    assert "the sheets were left out" in line and "100,000" in line      # the sheets' size said apart from the part's
 
 
 def test_the_body_file_keeps_the_unit_the_upload_declares(pos, tmp_path):

@@ -237,7 +237,7 @@ def _wrap_record() -> dict:
 def test_a_delivered_wrapped_mesh_carries_its_own_numbers():
     d = WRP.delivered(_wrap_record())
     assert d["wrapped"] and d["rule"] == "LAD-cfd-30" and d["bare_spots"] == 9
-    for part in ("wrapped surface", "0.063 mm", "0.49 mm", "2.6 mm", "0.8 mm", "9 small spots", "repair the CAD"):
+    for part in ("wrapped surface", "0.063 mm", "0.49 mm", "2.6 mm", "0.8 mm", "9 small spots", "CAD repaired"):
         assert part in d["words"], part
     assert "0.31 mm" in d["first_cell_words"]
 
@@ -260,7 +260,7 @@ def test_the_job_record_and_the_message_say_the_wrap(tmp_path):
 
 def test_a_refusal_is_said_in_plain_words():
     r = WRP.refused_output({"wrap": {"refused": "this file is open surfaces, not a closed body"}})
-    assert "open surfaces" in r and "Repair the CAD" in r
+    assert "open surfaces" in r and "CAD repaired" in r
 
 
 def test_the_rounds_take_the_layers_off_the_bad_spots_and_keep_the_best(tmp_path, monkeypatch):
@@ -640,7 +640,7 @@ def test_no_sound_round_after_a_clock_cut_is_a_told_step_aside(tmp_path):
     assert "stopped at route P round 0 (no sign of progress, or the job's own end)" in rec["wrap"]["refused"]
     said = WRP.refused_output(rec)
     # (WALL-tmp21: never a CAD repair, never another machine, for a run that was slower than planned)
-    assert "this run was slower than planned" in said and "machine" not in said and "Repair the CAD" not in said
+    assert "this run was slower than planned" in said and "machine" not in said and "CAD repaired" not in said
 
 
 def test_no_sound_round_after_a_stalled_route_is_a_told_step_aside(tmp_path):

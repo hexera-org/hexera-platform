@@ -157,9 +157,9 @@ def test_an_older_turns_plan_reaches_the_latest_view(world):
     world.work(1)
     now = world.EC.owed(SID)
     assert now["key"] == k2 and now["status"] == "queued" and now["plan"] == "2 mm tets"
-    assert world.EC.card_state(SID) == world.EC.UP and world.EC.plan_of(SID) == "2 mm tets"
+    assert world.EC.card_state(SID) == world.EC.UP and world.EC.owed(SID)["plan"] == "2 mm tets"
     world.work()
-    assert world.EC.plan_of(SID) == "2 mm tets" and world.collect(k1)["reply"] == "Here is the plan."
+    assert world.EC.owed(SID)["plan"] == "2 mm tets" and world.collect(k1)["reply"] == "Here is the plan."
 
 
 def test_nothing_is_held_and_no_finishing_my_answer_line_exists(world):

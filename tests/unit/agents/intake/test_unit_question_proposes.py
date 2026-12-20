@@ -4,6 +4,10 @@
 # the question is open is held on it.
 # Boundaries: the message authority's settle step with a fake repository; the store is stood in
 # for at the application seam. Nothing here changes the approval grammar - it is only consulted.
+# The turns stand on a kept route's part by the real ownership check (re-audit 3 tests ROUTE 4; wave 3 decision 10): a
+# STEP upload of a 2D section whose flow is written (cfd_engineer.applies is False on 2D). On a part Opus owns the unit
+# is Opus's set_unit (application/unit_change.engineer_unit_change): no question and no word rule here
+# (test_fea_mesh_formats.test_on_a_part_opus_owns_no_unit_is_asked_or_recorded_here).
 from __future__ import annotations
 
 import time
@@ -12,6 +16,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.message as msg
 import meshpipeline.agents.intake.unit_clarification as uc
@@ -28,10 +33,10 @@ def test_the_question_proposes_millimetres_with_the_part_in_every_unit_when_it_w
     q = uc.question_for(SIZE)
     assert "1.05 m if millimetres" in q and "10.5 m if centimetres" in q
     assert "1.05 km if metres" in q and "26.6 m if inches" in q
-    assert "I'll take millimetres - say ok" in q
+    assert "The proposal is millimetres: is it that, or centimetres, metres or inches?" in q
     assert uc.question_for(None) == uc.QUESTION          # nothing measured: nothing proposed
-    assert uc.before_run(SIZE, uc.PROPOSED).startswith("One thing before I start the run.")
-    assert uc.before_run(None, uc.PROPOSED).endswith("Or say ok to take millimetres.")
+    assert uc.before_run(SIZE, uc.PROPOSED).startswith("One thing is open before the run starts.")
+    assert uc.before_run(None, uc.PROPOSED).endswith("The proposal is millimetres.")
 
 
 @pytest.mark.parametrize("answer,unit", [
@@ -66,10 +71,11 @@ def test_a_plain_ok_confirms_only_a_proposed_unit():
 
 # ------------------------------------------------------------------------------ the turn ----
 def _locked(**over):
-    base = {"id": SID, "owner_id": "alice", "job_id": None, "geometry_source_id": uuid.uuid4(),
-            "geometry_interpretation_id": None, "intake_gate": {}, "messages": []}
+    base = {"geometry_interpretation_id": None, "purpose": "internal_cfd", "dimensionality": "2D"}
     base.update(over)
-    return SimpleNamespace(**base)
+    row = KP.session(sid=SID, **base)
+    KP.assert_kept(row)
+    return row
 
 
 async def _settle(content, *, gate, monkeypatch, size=SIZE, recorded=None, held=None, inference=None):
@@ -92,9 +98,9 @@ async def _settle(content, *, gate, monkeypatch, size=SIZE, recorded=None, held=
 
 @pytest.mark.asyncio
 async def test_the_first_message_is_asked_the_question_with_the_proposal_and_ok_settles_it(monkeypatch):
-    outcome, repo = await _settle("water through this elbow", gate={}, monkeypatch=monkeypatch)
+    outcome, repo = await _settle("water through this 2D channel", gate={}, monkeypatch=monkeypatch)
     assert outcome.status is msg.MessageStatus.unit_question and outcome.awaiting_confirmation
-    assert "I'll take millimetres" in outcome.reply and "1.05 m if millimetres" in outcome.reply
+    assert "The proposal is millimetres" in outcome.reply and "1.05 m if millimetres" in outcome.reply
     gate = repo.set_intake_gate.await_args.args[2]
     assert gate["unit_question"] == {"asked": True, "proposed": "mm"}
     assert repo.append_message.await_args.args[2:] == ("assistant", outcome.reply)
@@ -107,9 +113,9 @@ async def test_the_first_message_is_asked_the_question_with_the_proposal_and_ok_
 async def test_a_part_that_would_be_implausible_in_millimetres_is_proposed_the_believable_unit(monkeypatch):
     """The Ahmed body STL is 1.044 units long: proposed as millimetres it is a 1 mm car. The
     question proposes metres - the size in every unit still beside it - and "ok" takes metres."""
-    outcome, repo = await _settle("flow around this body", gate={}, size=[1.044, 0.389, 0.338],
+    outcome, repo = await _settle("2D flow around this body's section", gate={}, size=[1.044, 0.389, 0.338],
                                   monkeypatch=monkeypatch)
-    assert "I'll take metres - say ok" in outcome.reply and "1.04 m if metres" in outcome.reply
+    assert "The proposal is metres: is it that" in outcome.reply and "1.04 m if metres" in outcome.reply
     gate = repo.set_intake_gate.await_args.args[2]
     assert gate["unit_question"] == {"asked": True, "proposed": "m"}
     recorded: list = []
@@ -129,11 +135,11 @@ async def test_the_question_proposes_what_the_check_reads_the_part_as(monkeypatc
     from meshpipeline.contracts.unit_plausibility import GROUND_VEHICLE, infer_unit
 
     inference = infer_unit(4.7, shape=GROUND_VEHICLE).as_dict()
-    outcome, repo = await _settle("air over this car", gate={}, size=[4.7, 2.05, 1.4],
+    outcome, repo = await _settle("2D air over this car's profile", gate={}, size=[4.7, 2.05, 1.4],
                                   monkeypatch=monkeypatch, inference=inference)
     assert "This reads as a car-like body on the ground, 4.7 m long - metres?" in outcome.reply
     assert "(In millimetres it would be 4.7 mm long.)" in outcome.reply
-    assert "I'll take metres - say ok" in outcome.reply
+    assert "The proposal is metres: is it that" in outcome.reply
     gate = repo.set_intake_gate.await_args.args[2]
     assert gate["unit_question"] == {"asked": True, "proposed": "m"}
     recorded: list = []
@@ -143,7 +149,7 @@ async def test_the_question_proposes_what_the_check_reads_the_part_as(monkeypatc
     # an unsure reading says so, and still only proposes
     low = infer_unit(400.0).as_dict()
     q = uc.question_for([400.0, 120.0, 120.0], uc.proposal_for([400.0, 120.0, 120.0], "", low), low)
-    assert "The shape alone does not settle it, so please check." in q and "I'll take millimetres" in q
+    assert "The shape alone does not settle it, so please check." in q and "The proposal is millimetres" in q
 
 
 @pytest.mark.asyncio
@@ -201,7 +207,7 @@ async def test_an_approval_given_while_the_unit_is_open_is_held_on_the_question(
     gate = {"approval": _live_approval(), **uc.asked({}, uc.PROPOSED)}
     outcome, repo = await _settle("yes, proceed", gate=gate, monkeypatch=monkeypatch)
     assert outcome.status is msg.MessageStatus.unit_question and outcome.awaiting_confirmation
-    assert outcome.reply.startswith("One thing before I start the run.") and "say ok" in outcome.reply
+    assert outcome.reply.startswith("One thing is open before the run starts.") and "The proposal is" in outcome.reply
     written = repo.set_intake_gate.await_args.args[2]
     assert written["approval"]["expected_confirmation_msg_count"] == 4         # the approval waits one turn
     assert written["approval"]["status"] == ap.AWAITING and written["unit_question"]["proposed"] == "mm"

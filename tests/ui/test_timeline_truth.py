@@ -232,7 +232,7 @@ def test_a_re_review_says_it_started(live):
         return [...document.querySelectorAll('#cc .im.assistant .txt')].map(t => t.textContent);
       } finally { window.fetch = real; }
     })()""")
-    assert any("the same mesh" in t for t in out), out
+    assert any("the same mesh" in t.lower() for t in out), out
 
 
 def test_a_delivered_mesh_whose_checks_all_passed_never_wears_a_cross_on_its_review(live):

@@ -36,6 +36,7 @@ LIBRARY_CONTRACTS = {
     "engines/determinism.py",
     "settings/runtime.py",          # the removed-name rejection
     "runtime/startup.py",           # the removed-name rejection
+    "runtime/retired_names.py",     # hands the environment to inventory.retired_present (names only)
     "sandbox/safe_exec.py",         # names the pattern it forbids, in a guard
     "persistence/repositories/capture_repository.py",   # DATABASE_URL, the hosted database path
     # Enumerates the WHOLE environment to build a redaction table - the values are what it

@@ -1,10 +1,9 @@
 """INT-tmp16 on the staged wall's and the inside wrap's passages: when the fluid is separate spaces and none joins an
-inlet to an outlet, the hex core steps aside at once with the shared words and the way back to the openings, rather
-than meshing pieces no flow case can be made of. Synthetic records only."""
+inlet to an outlet, the hex core steps aside at once with the shared words (recorded for Opus to tell, no fixed way
+forward), rather than meshing pieces no flow case can be made of. Synthetic records only."""
 from __future__ import annotations
 
 from meshpipeline.engines.bodyfit import internal as I
-from meshpipeline.engines.bodyfit.region_sanity import REMARK_CHOICE
 
 ROLES = {"inlet": "inlet", "outlet_1": "outlet", "outlet_2": "outlet"}
 
@@ -13,7 +12,7 @@ def rec(roles: dict = ROLES) -> dict:
     return {"roles": dict(roles)}
 
 
-def test_an_inlet_and_its_outlets_in_separate_spaces_step_aside_with_the_way_back() -> None:
+def test_an_inlet_and_its_outlets_in_separate_spaces_step_aside_with_their_facts() -> None:
     # a scroll holding the inlet and a duct holding both outlets, parted by a blank flange
     fluid = {"spaces": [{"openings": ["inlet"]}, {"openings": ["outlet_1", "outlet_2"]}]}
     got = I.unfed_spaces(fluid, rec())
@@ -22,18 +21,14 @@ def test_an_inlet_and_its_outlets_in_separate_spaces_step_aside_with_the_way_bac
     assert "2 separate spaces" in got["words"]
     assert got["problem"]["users_to_settle"] is True
     assert got["problem"]["not_reached"] == ["outlet_1", "outlet_2"]
-    assert got["choices"] == [REMARK_CHOICE]
-    # INT-tmp45: its way forward, carried to the step-aside's refusal record
-    assert got["way_forward"] == I.STOP_WAYS["two_fluids"]
-    assert got["way_forward"]["choices"] == [REMARK_CHOICE]
+    assert "choices" not in got and "way_forward" not in got
 
 
-def test_the_step_aside_record_carries_the_way_forward(tmp_path) -> None:
+def test_the_step_aside_record_carries_no_fixed_way_forward(tmp_path) -> None:
     from meshpipeline.engines.preflight import read_refusal
-    way = I.STOP_WAYS["two_fluids"]
-    I.write_aside_record(tmp_path, "two_fluids", "Hex core stepped aside: the inlet does not reach the outlet.", way)
+    I.write_aside_record(tmp_path, "two_fluids", "Hex core stepped aside: the inlet does not reach the outlet.")
     ref = read_refusal(tmp_path)
-    assert ref is not None and ref.facts["stepped_aside"] is True and ref.facts["way_forward"] == way
+    assert ref is not None and ref.facts["stepped_aside"] is True and "way_forward" not in ref.facts
     I.write_aside_record(tmp_path, "not_cad", "Hex core stepped aside: no CAD.")
     assert "way_forward" not in read_refusal(tmp_path).facts             # type: ignore[union-attr]
 

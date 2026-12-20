@@ -72,9 +72,6 @@ class CrashingSession:
 
 
 class CrashingRenderer:
-    def required_artifacts(self):
-        return ()
-
     def open(self, context, artifacts):
         return CrashingSession()
 

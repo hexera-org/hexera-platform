@@ -14,9 +14,9 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.engineer import numbers as NUM
-from meshpipeline.engineer.ports import Recorded, reply
 
 JOB = "00000000-0000-0000-0000-0000000000aa"
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")

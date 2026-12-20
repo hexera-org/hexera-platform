@@ -2,7 +2,6 @@
 # Boundaries: scope binding including the execution generation, so a superseded worker's records stay attributable.
 from __future__ import annotations
 
-import contextlib
 from contextvars import ContextVar
 from dataclasses import dataclass
 
@@ -27,15 +26,6 @@ def current_generation() -> int:
         return int(getattr(own, "execution_generation", 0) or 0)
     except Exception:  # noqa: BLE001 - scoping must never break the run
         return 0
-
-
-@contextlib.contextmanager
-def capture_scope(owner_id: str, job_id: str):
-    token = _SCOPE.set(CaptureScope(owner_id=owner_id, job_id=job_id))
-    try:
-        yield
-    finally:
-        _SCOPE.reset(token)
 
 
 def bind(owner_id: str, job_id: str) -> None:

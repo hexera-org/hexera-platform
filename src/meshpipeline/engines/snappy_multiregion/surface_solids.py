@@ -168,13 +168,4 @@ def shell_facts(shell: np.ndarray) -> dict:
             "bbox_max": [float(x) for x in flat.max(axis=0)]}
 
 
-def is_closed(shell: np.ndarray, rel_tol: float = 1e-6) -> bool:
-    """Every edge of the shell is shared by exactly two of its triangles."""
-    t = np.asarray(shell, dtype=float).reshape(-1, 3, 3)
-    _, f = _weld(t, _tolerance(t, rel_tol))
-    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
-    _, cnt = np.unique(e, axis=0, return_counts=True)
-    return bool(len(cnt)) and bool((cnt == 2).all())
-
-
-__all__ = ["is_closed", "shell_facts", "split_shells"]
+__all__ = ["shell_facts", "split_shells"]

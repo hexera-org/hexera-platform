@@ -85,7 +85,8 @@ _RETIRED_DATA_LAYOUT = (
     "retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and "
     "corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR.")
 
-# Settings DELETED without an alias, and why. A removed name is rejected at startup rather than
+# Settings DELETED without an alias, and why. A removed name set to a value is refused at the API's
+# startup and logged as a warning by every other process (runtime/retired_names) rather than
 # ignored: silently accepting a stale variable is how an operator's configured value ends up
 # meaning something it never meant. THE authority: nothing else may keep a second list.
 REMOVED: dict[str, str] = {
@@ -113,20 +114,21 @@ REMOVED: dict[str, str] = {
         "deleted. The application always delegates meshing to the Cloud Run mesh job; it never "
         "meshes on the machine serving the UI. The native test tiers bind the local runner "
         "themselves and need no deployment setting.",
-    # The data-layout names. These were refused by a SECOND hand-maintained tuple inside
-    # settings/runtime.py, so "the removed names" had two answers and only one of them was
-    # documented. Merged here so there is one authority; runtime now iterates this mapping.
     "PLANNER_TIMEOUT_SECONDS":
         "removed. The planner's per-attempt ceiling is PLANNER_TIMEOUT, one of the twelve declared "
         "settings of the planner model route. The old name briefly survived as the route's default "
         "and now controls nothing, so it is refused rather than read and discarded.",
+    # The data-layout names. These were refused by a SECOND hand-maintained tuple inside
+    # settings/runtime.py, so "the removed names" had two answers and only one of them was
+    # documented. Merged here so there is one authority; runtime now iterates this mapping.
     "OUTPUTS_BASE": _RETIRED_DATA_LAYOUT,
     "UPLOADS_BASE": _RETIRED_DATA_LAYOUT,
     "UPLOAD_STAGING_ROOT": _RETIRED_DATA_LAYOUT,
     "RUNTIME_DATA_ROOT": _RETIRED_DATA_LAYOUT,
     "RUNTIME_SAMPLES_DIR": _RETIRED_DATA_LAYOUT,
     # The older-routes clean-out (20 Dec). Each switched or tuned a path that is gone; a stale value is dropped at
-    # deploy (create-api-service.sh OPT_IN_DROPPABLE) and named here at startup, never silently ignored.
+    # deploy (create-api-service.sh OPT_IN_DROPPABLE) and named at startup (runtime/retired_names), never silently
+    # ignored.
     "DEEPSEEK_API_KEY":
         "deleted with the DeepSeek provider. No route can resolve to it; set the key of the provider your routes use.",
     "DEEPSEEK_BASE_URL":
@@ -295,12 +297,15 @@ def retired_reason(name: str) -> str | None:
 
 
 def retired_present(environ) -> list[tuple[str, str]]:
-    # Catalogue-derived inspection of the environment for RETIRED configuration only. It resolves
-    # no value and authorises nothing: the caller receives names and guidance, never data.
+    # Catalogue-derived inspection of the environment for RETIRED configuration only. It looks at a
+    # value only to skip a blank one and authorises nothing: the caller receives names and guidance,
+    # never data.
+    # A BLANK value is skipped: `make setup` copied every developer's .env from an older .env.example, which still
+    # listed retired names with nothing after the "=" - nothing is configured by them, so nothing is refused.
     found: list[tuple[str, str]] = []
     for name in environ:
         reason = retired_reason(name)
-        if reason is not None:
+        if reason is not None and str(environ[name] or "").strip():
             found.append((name, reason))
     return sorted(found)
 
@@ -942,10 +947,6 @@ def get(name: str) -> EnvVar:
     raise KeyError(name)
 
 
-def default_of(name: str) -> str:
-    return get(name).default
-
-
 def required_names() -> list[str]:
     return [v.name for v in all_vars() if v.required]
 
@@ -1043,8 +1044,10 @@ def render_removed_reference() -> str:
         "",
         "<!-- Regenerate: python -m meshpipeline.settings.inventory --removed -->",
         "",
-        "Setting one of these makes the process refuse to start, naming the variable and its "
-        "replacement. The configured value is never echoed, because it may be a credential.",
+        "Setting one of these makes the API refuse to start, naming the variable and its "
+        "replacement; the Celery workers, the mesh job and the maintenance sweep name it in a "
+        "warning and carry on. A blank value configures nothing and is skipped. The configured "
+        "value is never echoed, because it may be a credential.",
         "",
         *rows,
         "",

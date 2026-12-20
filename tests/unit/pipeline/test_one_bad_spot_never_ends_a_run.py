@@ -12,7 +12,7 @@ import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.pipeline import engine_fallback as lad
 
-# the four shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
+# the shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
 
 @pytest.fixture(autouse=True)
 def _ladder_on(monkeypatch):
@@ -22,7 +22,6 @@ def _ladder_on(monkeypatch):
 
 @pytest.mark.parametrize("engine", ["snappy", "cfmesh", "bodyfit", "gmsh"])
 @pytest.mark.parametrize("gate, quality, facts", [
-    ("wall_function_layer", {}, {"under_jump_pct": 40.0}),
     ("layer_stack", {}, {"coverage_pct": 12.0, "layers": 5}),
     ("cad_fidelity", {"cad_fidelity": {"surface": {"cad_to_mesh": {"cad_missed_share": 0.2}}}}, {}),
     ("cad_fidelity", {"cad_fidelity": {"surface": {"cad_to_mesh": {"cad_missed_share": 0.8}}}}, {}),
@@ -117,7 +116,7 @@ def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
     out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="3D")
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said
     said.clear()
-    out = _refuse(lad.SOURCE_USER, dimensionality="2D")
+    out = _refuse("user_direct", dimensionality="2D")
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said   # ENG-6: the user's own engine is asked
 
 

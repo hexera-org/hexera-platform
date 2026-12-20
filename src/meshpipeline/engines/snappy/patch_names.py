@@ -1,7 +1,7 @@
 # Responsibility: A patch named like an OpenFOAM patch GROUP gets a private name while snappyHexMesh runs, and its own name back before anything else reads the mesh (docs/RULES.md RUN-15): OpenFOAM erases a group that shares a patch's name, and snappyHexMesh's leak-path step then stops on every rank ("wall not found in table").
 # Owns: the group names, the private name, the rename of the case's dicts and boundary files before the run and the exact undo after it.
 # Boundaries: text on disk in the case folder only (system dicts, polyMesh/boundary files, logs); it knows no patch contract and changes no type, no group and no file name.
-# Collaborates with: engines/snappy/native._run_snappy_local (hides at the start, shows back before the result is read), engines/snappy/parallel_stages (RUN-14, the fallback when a run still stops in the leak-path step).
+# Collaborates with: engines/snappy/native._run_snappy_local (hides at the start, shows back before the result is read).
 """PATCH NAMES THAT ARE GROUP NAMES, HIDDEN WHILE snappyHexMesh RUNS.
 
 OpenFOAM puts every patch in the group of its type (a wall patch in the group `wall`, a symmetry plane
@@ -77,7 +77,7 @@ def _boundary_files(ws: Path) -> list[Path]:
 
 def hide(workspace) -> dict[str, str]:
     """Before the run: every patch of this case named like an OpenFOAM group gets its private name in the case's dicts
-    and in any mesh already on disk (a kept snapped mesh); {name: private name}, recorded beside the case ({} when
+    and in any mesh already on disk; {name: private name}, recorded beside the case ({} when
     no name clashes - nothing is touched then)."""
     ws = Path(workspace)
     texts = {}
@@ -110,26 +110,9 @@ def hide(workspace) -> dict[str, str]:
     return mapping
 
 
-def hide_meshes(workspace) -> None:
-    """A mesh put on disk after hide() (a kept snapped mesh unpacked for a layers-only run) takes the same private
-    names, so the dict's layers find their patches."""
-    ws = Path(workspace)
-    try:
-        mapping = dict(json.loads((ws / FILE).read_text()).get("names") or {})
-    except (OSError, ValueError, AttributeError):
-        return
-    for f in _boundary_files(ws):
-        t = f.read_text(errors="replace")
-        new = t
-        for n, p in mapping.items():
-            new = re.sub(rf"(?m)^(\s*){re.escape(n)}(\s*)$", rf"\g<1>{p}\g<2>", new)
-        if new != t:
-            f.write_text(new)
-
-
 def show(workspace) -> dict[str, str]:
     """After the run, before anything reads the mesh: every private name back to the patch's own name - the dicts,
-    every polyMesh/boundary file (processor, kept, phase) and the logs; the record removed. {name: private name}."""
+    every polyMesh/boundary file (processor, phase) and the logs; the record removed. {name: private name}."""
     ws = Path(workspace)
     try:
         mapping = dict(json.loads((ws / FILE).read_text()).get("names") or {})
@@ -150,4 +133,4 @@ def show(workspace) -> dict[str, str]:
     return mapping
 
 
-__all__ = ["DICTS", "FILE", "GROUP_NAMES", "RULE", "SUFFIX", "hide", "hide_meshes", "private", "show"]
+__all__ = ["DICTS", "FILE", "GROUP_NAMES", "RULE", "SUFFIX", "hide", "private", "show"]

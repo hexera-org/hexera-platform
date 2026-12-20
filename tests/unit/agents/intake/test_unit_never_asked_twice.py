@@ -3,6 +3,10 @@
 # never erases the question the message authority asked.
 # Boundaries: the message authority's settle step with a fake repository (as
 # test_unit_question_proposes does), the unit reader, and the turn's gate patch.
+# The turns stand on a kept route's part by the real ownership check (re-audit 3 tests ROUTE 4; wave 3 decision 10): a
+# STEP upload of a 2D section whose flow is written (cfd_engineer.applies is False on 2D). On a part Opus owns the
+# unit is Opus's set_unit (application/unit_change.engineer_unit_change) and no unit rule runs on its words
+# (test_fea_mesh_formats.test_on_a_part_opus_owns_no_unit_is_asked_or_recorded_here).
 """The intake soak (a persona harness on the real API and intake) put an STL in front of users who
 talked the way people do, and the unit question became the wall:
 
@@ -25,6 +29,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.message as msg
 import meshpipeline.agents.intake.turn as turn
@@ -38,8 +43,10 @@ AHMED_M = [1.044, 0.389, 0.338]              # the Ahmed body STL, drawn in metr
 
 
 def _locked(gate, messages=()):
-    return SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
-                           geometry_interpretation_id=None, intake_gate=dict(gate), messages=list(messages))
+    row = KP.session(sid=SID, geometry_interpretation_id=None, intake_gate=dict(gate), messages=list(messages),
+                     purpose="external_cfd", dimensionality="2D")
+    KP.assert_kept(row)
+    return row
 
 
 async def _settle(content, *, gate, monkeypatch, size, messages=()):

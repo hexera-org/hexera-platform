@@ -9,8 +9,7 @@ least one layer over 100% of wall area ... all 15 layers occur over 92.57%", and
 wall area and at least one layer on 90.42%" beside the chat's "26% of the wall". An engineer cannot tell how much of
 the wall has a proper layer stack, and "over 100%" means nothing.
 
-The model's words are kept where they hold. What a sentence may say about layer coverage, as in the plan step's guard
-(agents/intake/plan_reply.check), is held to the facts:
+The model's words are kept where they hold. What a sentence may say about layer coverage is held to the facts:
 
 - a share of the wall over 100% is refused;
 - a coverage share that is not the run's measured figure (layer_coverage_pct, or one wall's own coverage_pct, within

@@ -83,7 +83,7 @@ def test_this_with_a_picked_face_of_a_body_names_that_body():
 
 def test_this_with_no_pick_asks_which_one():
     spec = R.rules_read([{"text": SOLID_REST_SHELL}], box_facts())
-    assert MS.treatments(spec) == {} and "Click it" in spec["question"]
+    assert MS.treatments(spec) == {} and "A click on it" in spec["question"]
 
 
 def test_a_whole_part_size_beside_a_pending_body_is_set_on_its_own():

@@ -272,7 +272,7 @@ def test_the_user_reads_how_much_disk_it_needed():
                          {"result_uncollected": True,
                           "too_big_for_worker": {"need_bytes": 50e9, "free_bytes": 20e9}})
     assert "too big for the computer that collects it" in what and "50 GB" in what and "20 GB" in what
-    assert "kept" in what and "run it again" in nxt.lower()
+    assert "kept" in what and "Proceed on its card" in nxt
 
 
 def test_only_a_real_fea_manifest_makes_the_view_optional(tmp_path):
@@ -324,4 +324,4 @@ def test_a_guard_trip_is_told_as_the_time_limit_it_was():
     what, nxt = describe(FailureCause.RUN_INFRASTRUCTURE,
                          {"ours": True, "guard_trip": {"guard_s": 5482, "amount": 1_827_000, "pass": 1}})
     assert "time limit of 91 minutes" in what and "1.8 million elements" in what
-    assert "failed to take the job" not in what and "run it again" in nxt.lower()
+    assert "failed to take the job" not in what and "Proceed on its card" in nxt

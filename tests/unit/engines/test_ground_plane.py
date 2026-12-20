@@ -1,5 +1,5 @@
 # Responsibility: Pin the ground plane end to end: a body on the ground is admitted with one body
-# wall, the domain lays the box floor under it as the wall patch "ground", a body free in the flow
+# wall, the box's floor is laid under it as the wall patch "ground", a body free in the flow
 # keeps all six faces far field, and the gates judge the body - not the floor.
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.admission import AdmissionEvidence, PatchSummary
 from meshpipeline.engines.ground_contact import GRAZING, SEATED, GroundContact
 from meshpipeline.engines.registry import get_spec
@@ -42,12 +43,6 @@ class TestTheGateCountsOnlyTheBody:
                               engine_params={}, geometry_facts=ONE_REGION)
         assert v["verdict"] == "supported", v
         assert "unnamed" not in v["safe_user_message"].lower()
-
-    def test_the_ground_does_not_hide_a_real_arity_problem(self):
-        # two BODY walls on a one-region file is still a file that names nothing
-        patches = [("wing", "wall"), ("fuselage", "wall"), ("ground", "wall"),
-                   ("farfield", "farfield")]
-        assert "multiple_wall_patches_unsupported" in _codes("snappy", patches, ONE_REGION)
 
     def test_capitalisation_of_the_ground_does_not_matter(self):
         patches = [("car", "wall"), ("Ground", "wall"), ("farfield", "farfield")]
@@ -159,47 +154,46 @@ SEATED_CONTACT = GroundContact(SEATED, lowest_z=0.0, floor_z=0.0, height=0.3,
                                footprint=((0.0, -0.2), (1.0, 0.2)))
 
 
-class TestTheDomainLaysTheFloor:
+def _domain(analysis, symmetry=None, *, flow_axis=None, ground=False, contact=None):
+    """The far-field box the engineer's route lays (engines/far_field), fitted as configure_mesh fits it."""
+    dmin, dmax = FF.far_field_box(analysis["bbox_min"], analysis["bbox_max"], STRATEGY["domain_margin"],
+                                  flow_axis=flow_axis, reference_length_m=analysis["L"])
+    R.fit_box(dmin, dmax, analysis["bbox_min"], ground=ground, contact=contact, symmetry=symmetry)
+    return dmin, dmax
+
+
+class TestTheBoxLaysTheFloor:
     @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
     def test_the_floor_sits_at_the_bodys_lowest_point(self, flow_axis):
-        dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis, ground=True)
+        dmin, dmax = _domain(ANALYSIS, flow_axis=flow_axis, ground=True)
         assert dmin[2] == ANALYSIS["bbox_min"][2]
 
     @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
     def test_every_other_margin_is_the_ungrounded_one(self, flow_axis):
-        free = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis)
-        grounded = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis, ground=True)
+        free = _domain(ANALYSIS, flow_axis=flow_axis)
+        grounded = _domain(ANALYSIS, flow_axis=flow_axis, ground=True)
         assert grounded[1] == free[1]                       # every max face, the top included
         assert grounded[0][:2] == free[0][:2]               # both horizontal min faces
         assert free[0][2] < ANALYSIS["bbox_min"][2]         # the free body keeps room below
 
-    def test_a_flow_along_z_cannot_share_the_floors_axis(self):
-        with pytest.raises(ValueError):
-            R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+z", ground=True)
-
     @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
     def test_a_grazing_contact_raises_the_floor_into_the_body(self, flow_axis):
-        free = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis)
-        dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis,
-                                            ground=True, contact=GRAZING_CONTACT)
+        free = _domain(ANALYSIS, flow_axis=flow_axis)
+        dmin, dmax = _domain(ANALYSIS, flow_axis=flow_axis, ground=True, contact=GRAZING_CONTACT)
         assert dmin[2] == GRAZING_CONTACT.floor_z > ANALYSIS["bbox_min"][2]
         assert dmax == free[1] and dmin[:2] == free[0][:2]      # only the floor moved
 
     def test_a_seated_contact_keeps_the_floor_at_the_lowest_point(self):
-        dmin, _dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x", ground=True,
-                                             contact=SEATED_CONTACT)
+        dmin, _dmax = _domain(ANALYSIS, flow_axis="+x", ground=True, contact=SEATED_CONTACT)
         assert dmin[2] == ANALYSIS["bbox_min"][2]
 
     def test_a_contact_without_a_ground_lays_no_floor(self):
-        assert (R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x",
-                                       contact=GRAZING_CONTACT)
-                == R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x"))
+        assert _domain(ANALYSIS, flow_axis="+x", contact=GRAZING_CONTACT) == _domain(ANALYSIS, flow_axis="+x")
 
 
 def _render(tmp_path, *, ground=None, symmetry=None, flow_axis="+x", contact=None):
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-    dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, symmetry, flow_axis=flow_axis,
-                                        ground=bool(ground), contact=contact)
+    dmin, dmax = _domain(ANALYSIS, symmetry, flow_axis=flow_axis, ground=bool(ground), contact=contact)
     summary = R.render_snappy_case(
         tmp_path, surface_name="car", feature_file="car.eMesh", analysis=ANALYSIS,
         recommendation=REC, domain_min=dmin, domain_max=dmax, strategy={},
@@ -237,7 +231,7 @@ class TestTheBlockMeshBoundary:
         half = {**ANALYSIS, "bbox_min": [0.0, 0.0, 0.0]}
         sym = {"axis": 1, "pos": 0.0, "side": "min", "name": "symmetry"}   # cut on y = 0
         (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-        dmin, dmax = R.domain_from_strategy(half, STRATEGY, sym, flow_axis="+x", ground=True)
+        dmin, dmax = _domain(half, sym, flow_axis="+x", ground=True)
         R.render_snappy_case(tmp_path, surface_name="car", feature_file="car.eMesh",
                              analysis=half, recommendation=REC, domain_min=dmin,
                              domain_max=dmax, strategy={}, symmetry=sym, ground="ground")

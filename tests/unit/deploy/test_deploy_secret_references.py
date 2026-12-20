@@ -78,7 +78,7 @@ def test_a_spec_with_no_secret_env_passes(tmp_path):
         {"name": "POSTGRES_USER", "value": "meshpipeline"},
         {"name": "CORS_ORIGINS", "value": "https://app.hexera.dev"},
     ]))
-    assert gate.scan_path(path) == []
+    assert gate.enforce([path])[0] == []
 
 
 def test_a_literal_secret_value_fails_and_names_the_key(tmp_path):
@@ -86,7 +86,7 @@ def test_a_literal_secret_value_fails_and_names_the_key(tmp_path):
         {"name": "POSTGRES_USER", "value": "meshpipeline"},
         {"name": "DEEPINFRA_API_KEY", "value": PLAINTEXT_KEY},
     ]))
-    findings = gate.scan_path(path)
+    findings = gate.enforce([path])[0]
     assert [f.name for f in findings] == ["DEEPINFRA_API_KEY"]
     # The locator has to point AT the entry, or an operator with a 400-line spec is left grepping.
     assert findings[0].locator == "spec.template.spec.containers[0].env[1]"
@@ -96,7 +96,7 @@ def test_a_finding_records_the_length_of_the_literal_and_not_the_literal(tmp_pat
     path = write(tmp_path, "service.json", service([
         {"name": "OPENAI_API_KEY", "value": PLAINTEXT_KEY},
     ]))
-    finding = gate.scan_path(path)[0]
+    finding = gate.enforce([path])[0][0]
     assert finding.length == len(PLAINTEXT_KEY)
     assert PLAINTEXT_KEY not in repr(finding)
 
@@ -108,7 +108,7 @@ def test_a_secret_key_ref_passes(tmp_path):
         {"name": "POSTGRES_PASSWORD",
          "valueFrom": {"secretKeyRef": {"name": "postgres-password", "key": "3"}}},
     ]))
-    assert gate.scan_path(path) == []
+    assert gate.enforce([path])[0] == []
 
 
 def test_a_secret_key_ref_carrying_a_value_as_well_still_fails(tmp_path):
@@ -117,7 +117,7 @@ def test_a_secret_key_ref_carrying_a_value_as_well_still_fails(tmp_path):
         {"name": "MINIO_SECRET_KEY", "value": PLAINTEXT_KEY,
          "valueFrom": {"secretKeyRef": {"name": "minio-secret-key", "key": "latest"}}},
     ]))
-    assert [f.name for f in gate.scan_path(path)] == ["MINIO_SECRET_KEY"]
+    assert [f.name for f in gate.enforce([path])[0]] == ["MINIO_SECRET_KEY"]
 
 
 def test_an_empty_or_absent_value_is_not_a_violation(tmp_path):
@@ -126,7 +126,7 @@ def test_an_empty_or_absent_value_is_not_a_violation(tmp_path):
         {"name": "MESH_API_KEY", "value": "   "},
         {"name": "TAVILY_API_KEY"},
     ]))
-    assert gate.scan_path(path) == []
+    assert gate.enforce([path])[0] == []
 
 
 def test_a_secret_manager_resource_name_is_a_reference_not_a_value(tmp_path):
@@ -135,14 +135,14 @@ def test_a_secret_manager_resource_name_is_a_reference_not_a_value(tmp_path):
         {"name": "MINIO_SECRET_KEY",
          "value": "projects/224734058693/secrets/minio-secret-key/versions/latest"},
     ]))
-    assert gate.scan_path(path) == []
+    assert gate.enforce([path])[0] == []
 
 
 def test_a_yaml_spec_is_read_the_same_way_as_json(tmp_path):
     path = write(tmp_path, "service.yaml", service([
         {"name": "POSTGRES_PASSWORD", "value": "hunter2hunter2"},
     ]))
-    assert [f.name for f in gate.scan_path(path)] == ["POSTGRES_PASSWORD"]
+    assert [f.name for f in gate.enforce([path])[0]] == ["POSTGRES_PASSWORD"]
 
 
 def test_a_cloud_run_job_spec_is_reached_through_its_deeper_template(tmp_path):
@@ -152,7 +152,7 @@ def test_a_cloud_run_job_spec_is_reached_through_its_deeper_template(tmp_path):
            "spec": {"template": {"spec": {"template": {"spec": {"containers": [
                {"image": "x", "env": [{"name": "MESH_API_KEY", "value": "live-key-value"}]}]}}}}}}
     path = write(tmp_path, "job.yaml", job)
-    assert [f.name for f in gate.scan_path(path)] == ["MESH_API_KEY"]
+    assert [f.name for f in gate.enforce([path])[0]] == ["MESH_API_KEY"]
 
 
 def test_an_unrendered_template_placeholder_is_a_violation(tmp_path):
@@ -161,14 +161,14 @@ def test_an_unrendered_template_placeholder_is_a_violation(tmp_path):
     path = write(tmp_path, "service.yaml", service([
         {"name": "OPENAI_API_KEY", "value": "${OPENAI_API_KEY}"},
     ]))
-    assert [f.name for f in gate.scan_path(path)] == ["OPENAI_API_KEY"]
+    assert [f.name for f in gate.enforce([path])[0]] == ["OPENAI_API_KEY"]
 
 
 def test_a_malformed_document_is_a_refusal_not_a_pass(tmp_path):
     path = tmp_path / "service.json"
     path.write_text("{not json at all")
     with pytest.raises(gate.Unavailable):
-        gate.scan_path(path)
+        gate.enforce([path])[0]
 
 
 # deployment environment files
@@ -181,7 +181,7 @@ def test_an_env_file_of_secret_names_only_passes(tmp_path):
         "POSTGRES_PASSWORD_SECRET=postgres-password\n"
         "OPENAI_API_KEY=\n"
     ))
-    assert gate.scan_path(path) == []
+    assert gate.enforce([path])[0] == []
 
 
 def test_an_env_file_carrying_a_credential_value_fails_at_its_line(tmp_path):
@@ -190,7 +190,7 @@ def test_an_env_file_carrying_a_credential_value_fails_at_its_line(tmp_path):
         f"OPENAI_API_KEY={PLAINTEXT_KEY}\n"
         "export MINIO_SECRET_KEY='minioadmin'\n"
     ))
-    findings = gate.scan_path(path)
+    findings = gate.enforce([path])[0]
     assert [f.name for f in findings] == ["OPENAI_API_KEY", "MINIO_SECRET_KEY"]
     assert [f.locator for f in findings] == ["line 2", "line 3"]
 
@@ -200,7 +200,7 @@ def test_an_env_file_may_name_a_secret_manager_reference(tmp_path):
         "DEEPINFRA_API_KEY=projects/hexera-dev/secrets/deepinfra-api-key/versions/latest\n"
         "POSTGRES_PASSWORD=postgres-password:latest\n"
     ))
-    assert gate.scan_path(path) == []
+    assert gate.enforce([path])[0] == []
 
 
 # the command line

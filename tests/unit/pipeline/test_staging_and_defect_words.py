@@ -138,7 +138,7 @@ def test_our_staging_failure_is_said_as_ours():
     assert what == ("No mesh was built: preparing tube mesh's input failed on our side (No space left "
                     "on device), so no mesher was started. That is our failure, not your "
                     "geometry's.")
-    assert way_on.startswith("You can run it again with nothing changed")
+    assert way_on.startswith("Nothing needs to change.")
 
 
 @pytest.fixture
@@ -224,7 +224,7 @@ def test_the_staging_reason_reaches_the_closing_message_and_is_not_retried(quiet
     text = fr.render_message(result)
     assert ("No mesh was built: the tube mesh could not prepare its input from your file (no lumen could "
             "be opened), so no mesher was started.") in text
-    assert "We did not try again" in text
+    assert "Not tried again" in text
     assert "crash" not in text and "stopped before it finished writing" not in text
 
 

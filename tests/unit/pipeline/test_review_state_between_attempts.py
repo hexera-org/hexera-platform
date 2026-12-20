@@ -34,7 +34,7 @@ def test_a_new_attempt_starts_its_review_with_no_reruns():
     assert _turn()["review_rerun_count"] == 0
 
 
-@pytest.mark.parametrize("kw", [{"api_failure": "openai: 500"}, {"stop": "reviewed_case_repeats"}])
+@pytest.mark.parametrize("kw", [{"api_failure": "openai: 500"}, {"stop": "engineer_asked_user"}])
 def test_a_turn_that_built_nothing_leaves_the_count_alone(kw):
     assert "review_rerun_count" not in _turn(**kw)
 
@@ -46,9 +46,9 @@ AXES = ("surface_capture", "wake_resolution")
 
 def _policy():
     plan = types.SimpleNamespace(
-        axes=tuple(types.SimpleNamespace(name=n, owner="engine:snappy", requires=())
+        axes=tuple(types.SimpleNamespace(name=n, owner="engine:cfmesh", requires=())
                    for n in AXES),
-        engine="snappy", purpose="external_cfd",
+        engine="cfmesh", purpose="external_cfd",
         required_gate_keys=frozenset(), required_metric_keys=frozenset(),
         required_render_artifacts=frozenset(), required_targets=())
     return ReviewLoopPolicy(plan=plan, ledger=EvidenceLedger(), runtime=None,
@@ -84,7 +84,8 @@ def test_false_or_left_out_is_no_rebuild(rebuild):
     assert p.accepted_rebuild_required is False
 
 
-# P6: the review of THIS attempt wins over the near-miss diagnostic
+# P6: the review of THIS attempt wins over the near-miss diagnostic - on a dispute's review, the only review that
+# sends a validated mesh to the classifier since VER-5 (wave 5 B, reviewer D1)
 
 CAVEAT = {"kind": "domain_extent", "direction": "downstream", "requested": 10.0, "measured": 9.6}
 FINDING = {"axis_key": "prism_layer_coverage", "passed": False, "improve": True, "blocking": "",
@@ -93,12 +94,15 @@ FINDING = {"axis_key": "prism_layer_coverage", "passed": False, "improve": True,
 
 
 def _caveated(retry_count: int, history: list) -> dict:
-    return {"job_id": "j", "engine": "snappy", "purpose": "", "executor_success": True,
+    """A kept route's run (re-audit 3 tests R14): a 2D flow round a section on cfMesh. A 3D flow run is Opus's and
+    never reaches node_classifier."""
+    return {"job_id": "j", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+            "executor_success": True,
             "retry_count": retry_count, "requirement_caveats": [CAVEAT],
             "executor_output": "[DOMAIN_EXTENT] downstream 9.6 of 10 reference lengths",
             "reviewer_verdict": "FAIL",
             "reviewer_feedback": "The review asks for these changes:\n- [layers] add 3 layers",
-            "reviewer_axis_findings": [FINDING], "review_history": history}
+            "reviewer_axis_findings": [FINDING], "review_history": history, "user_dispute": {"mode": "rebuild"}}
 
 
 @pytest.fixture(autouse=True)
@@ -110,6 +114,8 @@ def _no_training_log(monkeypatch):
 
 
 def test_the_reviewer_feedback_retry_on_a_caveated_mesh_hands_the_builder_the_review():
+    from meshpipeline.pipeline import opus_run
+    assert not opus_run.owns(_caveated(1, []))
     n = bcfg.MAX_BUILDER_RETRIES + 1
     out = asyncio.run(node_classifier(_caveated(n, [
         {"attempt": n, "verdict": "FAIL", "findings": [FINDING], "evidence_key": "k"}])))

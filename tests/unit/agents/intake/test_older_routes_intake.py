@@ -120,9 +120,7 @@ def test_proceed_on_opus_s_part_never_dispatches_the_older_intake_s_submission(p
     assert got["payload"]["request_txt"] == ap.ENGINEER_REQUEST
     assert got["payload"]["engine_params"] == {} and got["payload"]["purpose"] == "structural"
     assert row.intake_gate["selection"]["id"] == got["selection_id"] != "sel-old"
-    users = sum(1 for m in row.messages if m["role"] == "user")
-    ok, why = ap.verify(got, owner_id="alice", session_id=str(SID), selection=row.intake_gate["selection"],
-                        user_msg_count=users)
+    ok, why = ap.verify(got, owner_id="alice", session_id=str(SID), selection=row.intake_gate["selection"])
     assert ok, why
 
 
@@ -166,10 +164,9 @@ def test_a_fixed_unit_is_told_to_opus_as_facts():
 # ------------------------------------------------- the file facts before a route: no shell / gap words on Opus's part
 @pytest.mark.parametrize("opus", [True, False], ids=["Opus's part", "an older route"])
 def test_the_file_facts_before_the_plan_step_read_no_words_on_opus_s_part(monkeypatch, opus):
-    """Group B note (20 Dec): surface_check.chat_fact / routes_for_chat read the user's words for a shell, a gap or a
-    thickness. Their intake callers run on the older routes only; on a part Opus owns (its OPUS_STAGE marker) they are
-    handed no words even so."""
-    from meshpipeline.agents.intake import reply_writer as RW
+    """Group B note (20 Dec): surface_check.chat_fact reads the user's words for a shell, a gap or a thickness. Its
+    intake caller runs on the older routes only; on a part Opus owns (its OPUS_STAGE marker) it is handed no words even
+    so. (reply_writer.route_facts went with the before-route writer, wave 5; routes_for_chat itself, wave 6.)"""
     from meshpipeline.application import geometry_check as GC
     from meshpipeline.application import surface_check as SC
     sid = str(uuid.uuid4())
@@ -178,11 +175,9 @@ def test_the_file_facts_before_the_plan_step_read_no_words_on_opus_s_part(monkey
         assert GC.keep_opus_stage(sid, {})
     seen: list = []
     monkeypatch.setattr(SC, "chat_fact", lambda facts, messages=None, live=True: seen.append(messages) or {"x": 1})
-    monkeypatch.setattr(SC, "routes_for_chat", lambda facts, messages=None, live=True: seen.append(messages) or {"y": 1})
     words = [{"role": "user", "content": "it is a shell, 1.2 mm thick"}]
     assert msg._file_fact(sid, words) == {"x": 1}
-    assert RW.route_facts(sid, words) == {"y": 1}
-    assert seen == ([None, None] if opus else [words, words])
+    assert seen == ([None] if opus else [words])
 
 
 # ------------------------------------------- the older intake's engine ranking on the kept 2D flow route (lead note)

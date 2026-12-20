@@ -229,6 +229,12 @@ class FoamCfd(GmshCfd):
         # what the mesher's own plan decided by itself (wake, thin parts, budget raises and cuts), told with the build
         notes += [str(x) for x in got.get("told") or [] if str(x).strip()]
         write_json(out / "plan.json", {**plan, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
+        # RUN-9 / RUN-13: a big plan meshes on a bigger or faster machine, decided before it meshes and told with the
+        # build (contracts/mesh_machine.route_build)
+        from meshpipeline.contracts import mesh_machine as MM
+        machine = MM.route_build(case, self.planned_cells(got), engine=self.name, job_id=self.job_id)
+        if machine is not None:
+            notes.append(str(machine.get("words") or f"this build meshes on {MM.phrase(machine)}"))
         try:
             from meshpipeline.engineer.routes.hexcore import run_case
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
@@ -255,6 +261,11 @@ class FoamCfd(GmshCfd):
             r.error = "measuring the mesh made no progress, so it was stopped"
         return r
 
+    def planned_cells(self, configured: dict[str, Any]) -> int | None:
+        """The cells this build's written case plans to make, for its machine (RUN-9 / RUN-13); None: the mesher's own
+        configure step already routed it (cfMesh's run plan)."""
+        return None
+
     def _pass(self, run_dir: Path) -> int:
         from meshpipeline.engineer.routes.hexcore import PASS_BASE
         f = run_dir / "builds" / "native_passes.txt"
@@ -276,6 +287,10 @@ class SnappyCfd(FoamCfd):
 
     name = "snappy"
     makes = "snappyHexMesh: hexahedra cut to the wall, polyhedra where cells are cut"
+
+    def planned_cells(self, configured: dict[str, Any]) -> int | None:
+        # the case's maxGlobalCells: the pass budget, the engineer's count and the mesher's own raises included (RUN-13)
+        return int(configured.get("max_cells") or 0) or None
 
     def strategy(self, controls, scene, analysis, applied, notes):
         from meshpipeline.cad.analysis import recommend_refinement
@@ -329,13 +344,15 @@ class SnappyCfd(FoamCfd):
             _layer_rows(c, scene, applied, words)
         for c in controls:
             if c.get("op") == "quality_limits":
+                from meshpipeline.engines.snappy.snappy_runner import MAX_INTERNAL_SKEWNESS as _SKEW
                 skew = c.get("max_skewness")
-                if skew is not None and float(skew) <= 4.0:
+                if skew is not None and float(skew) <= float(_SKEW):
                     s["quality"] = "strict"
-                    _rows(applied, c, True, "snappyHexMesh's strict quality controls (checkMesh skewness under 4)")
+                    _rows(applied, c, True, f"snappyHexMesh's strict quality controls (checkMesh skewness under "
+                                            f"{_SKEW:g})")
                 else:
                     _rows(applied, c, False, "not applied: snappyHexMesh has its balanced and strict quality controls "
-                                             "only (strict: skewness under 4); the built figures are measured")
+                                             f"only (strict: skewness under {_SKEW:g}); the built figures are measured")
         if "surface_level" not in s:
             notes.append(f"wall cells: snappyHexMesh's own level from the part (background cell {_mm(base)})")
         return s
@@ -385,6 +402,19 @@ class CfMeshCfd(FoamCfd):
                 s["first_layer_thickness"] = float(c["first_mm"]) * 1e-3
                 words += f", first layer {float(c['first_mm']):g} mm"
             _layer_rows(c, scene, applied, words)
+        for c in controls:
+            if c.get("op") != "quality_limits":
+                continue
+            if c.get("max_non_ortho") is not None:
+                # the near-edge rescue's edge on the mesh machine (cfmesh_runner.QUALITY_LIMIT_FILE)
+                s["max_non_ortho"] = float(c["max_non_ortho"])
+                _rows(applied, c, True, f"cfMesh has no quality setting while meshing; a built mesh past "
+                                        f"{float(c['max_non_ortho']):g} degrees of non-orthogonality gets cfMesh's own "
+                                        "second tries (its optimiser, a re-mesh that protects the layers), the best "
+                                        "measured kept; the built figures are measured")
+            else:
+                _rows(applied, c, False, "not applied: cfMesh acts on a non-orthogonality limit only (its near-edge "
+                                         "second tries); the built figures are measured")
         if "wall_cell" not in s:
             notes.append("wall cells: cfMesh's own size from the part's wetted area and the cells it may spend")
         return s
@@ -601,13 +631,15 @@ class SnappyInside(_Inside, SnappyCfd):
             _rows(applied, c, True, words)
         for c in controls:
             if c.get("op") == "quality_limits":
+                from meshpipeline.engines.snappy.snappy_runner import MAX_INTERNAL_SKEWNESS as _SKEW
                 skew = c.get("max_skewness")
-                if skew is not None and float(skew) <= 4.0:
+                if skew is not None and float(skew) <= float(_SKEW):
                     s["quality"] = "strict"
-                    _rows(applied, c, True, "snappyHexMesh's strict quality controls (checkMesh skewness under 4)")
+                    _rows(applied, c, True, f"snappyHexMesh's strict quality controls (checkMesh skewness under "
+                                            f"{_SKEW:g})")
                 else:
                     _rows(applied, c, False, "not applied: snappyHexMesh has its balanced and strict quality controls "
-                                             "only (strict: skewness under 4); the built figures are measured")
+                                             f"only (strict: skewness under {_SKEW:g}); the built figures are measured")
         return s
 
     def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:
@@ -634,8 +666,9 @@ class CfMeshInside(_Inside, CfMeshCfd):
     inside and polyhedra at the wall, every passage that carries an opening meshed (cartesianMesh has no seed point)."""
 
     def defaults(self, scene) -> dict[str, Any]:
-        return {"wall_cells": "cfMesh's own size inside a part: about 15 cells across the passages it measures on the "
-                              "staged wall, refined by halving from its background cell",
+        from meshpipeline.engines.cfmesh.cfmesh_runner import CFMESH_CELLS_ACROSS
+        return {"wall_cells": f"cfMesh's own size inside a part: about {CFMESH_CELLS_ACROSS:g} cells across the passages "
+                              "it measures on the staged wall, refined by halving from its background cell",
                 "openings": "each opening its own patch",
                 "layers": "cfMesh's own standard stack on the whole wetted wall when no layers are set",
                 "cells_without_asking": _cell_limit(),

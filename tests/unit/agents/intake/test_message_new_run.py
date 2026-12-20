@@ -183,7 +183,9 @@ async def test_the_live_answer_says_what_the_user_can_do():
     out, _, _ = await _accept(_locked(), _job(JobStatus.running))
     lowered = out.reply.lower()
     assert "still being made" in lowered
-    assert "once it finishes" in lowered and "run the same requirements again" in lowered
+    # (clean-out wave 4: a plain notice whose next step is the real one - the card's Proceed - never "tell me")
+    from meshpipeline.application.final_result import GO_AGAIN
+    assert "once it finishes" in lowered and GO_AGAIN in out.reply and "tell me" not in lowered
     assert "start a new session" in lowered
 
 

@@ -76,6 +76,8 @@ def bind_ports() -> None:
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     log = logging.getLogger("meshpipeline.runtime.maintenance_sweep")
+    from meshpipeline.runtime.retired_names import warn as warn_retired
+    warn_retired("maintenance sweep")
     bind_ports()
 
     steps: dict[str, dict] = {}

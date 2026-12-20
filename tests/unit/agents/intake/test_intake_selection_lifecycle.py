@@ -9,6 +9,8 @@ import time
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.unit.agents.intake import kept_part
+
 import meshpipeline.agents.intake.admission_token as at
 import meshpipeline.agents.intake.agent as intake
 import meshpipeline.agents.intake.approval as ap
@@ -57,10 +59,15 @@ def _run(state, responses):
 
 
 def _state(msg, gate=None):
+    """The turn's state on the kept 2D flow route: the part's upload as a run's state carries it and Opus's set_route
+    (two_d, opus off) on the user's message, so the real ownership check (agent._opus_part) says not Opus's."""
+    from meshpipeline.pipeline.geometry_state import geometry_ref
     s = {"job_id": "j", "session_id": "s", "user_id": "u",
-         "messages": [{"role": "user", "content": msg}]}
+         "geometry": {"ref": kept_part.upload_ref()},
+         "messages": kept_part.opus_off_2d([{"role": "user", "content": msg}], "internal_cfd")}
     if gate is not None:
         s["intake_gate"] = gate
+    assert not intake._opus_part(s, geometry_ref(s)), "the fixture is a part Opus owns"
     return s
 
 

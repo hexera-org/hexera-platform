@@ -7,11 +7,11 @@
 The flow-conditions question proposes a fluid, a speed and a wall treatment, with two buttons. A user who typed
 their own ("Air at 20 °C, 40 m/s, wall functions is fine.") used to get only the plan's fixed line, so they could
 not tell whether 40 m/s was taken. Now the plan's message first says back what the plan carries, in one short
-sentence the model writes ("I'm using air at 20 °C, 40 m/s, with wall functions."), then the plan line as before.
+sentence the model writes ("Using air at 20 °C, 40 m/s, with wall functions."), then the plan line as before.
 
 - The values are the STORED ones: the plan's conditions sentence, read back the way the run reads it.
 - A part of what they typed that was not taken is said: a temperature the mesh is not sized for, a number that
-  is no condition we read ("40" with no unit), a second speed; and a speed or fluid the first layer cannot be
+  is no condition the reader takes ("40" with no unit), a second speed; and a speed or fluid the first layer cannot be
   sized from (CFDREQ-8's `why`).
 - A plain OK (the button or the words) adds nothing: the plan line is the answer. The "Resolve the wall" button
   changed the proposal, so it is said back too.
@@ -182,19 +182,19 @@ def plain(f: Mapping) -> str:
     t = f["taken"]
     values = f"{t['fluid']}, {t['speed']}, with {t['wall']}"
     if f["how"] == EARLIER:
-        out = f"From what you said, I'm using {values}."
+        out = f"From what you said: {values}."
     elif not f.get("from_their_words") and f["how"] == TYPED:
-        out = f"I took that as an OK to {values}."
+        out = f"Taken as an OK to {values}."
     else:
-        out = f"I'm using {values}."             # CHAT-new2: the values, no filler in front
+        out = f"Using {values}."             # CHAT-new2: the values, no filler in front
     for n in f.get("not_taken") or ():
         if n["why"].startswith("another speed"):
-            out += f" I took {t['speed']}, not {n['words']}."
+            out += f" The speed is {t['speed']}, not {n['words']}."
         elif "temperature" in n["why"]:
             out += (f" The mesh is sized for {t['fluid']}, so the {n['words']} you gave isn't used."
                     if "20 °C" in t["fluid"] else f" The mesh doesn't use a temperature, so {n['words']} isn't used.")
         else:
-            out += f" I couldn't read “{n['words']}” as a flow condition, so it isn't used."
+            out += f" “{n['words']}” isn't read as a flow condition, so it isn't used."
     if f.get("sizing"):
         out += f" The cells at the wall keep the mesher's own size, because {f['sizing']}."
     return out
@@ -207,11 +207,11 @@ def plain(f: Mapping) -> str:
 def _block_task() -> str:
     return ("The engineer has just told you the flow conditions for their CFD mesh, and the plan card comes right "
             "after your words (the app adds its own line about the plan: never mention the plan, Proceed or what "
-            "comes next). In ONE short sentence, say back the conditions you took - exactly the values in `taken`: "
+            "comes next). In ONE short sentence, say back the conditions taken - exactly the values in `taken`: "
             "the fluid (with its temperature when it has one), the speed, the wall treatment - in their natural "
             "short form ('air at 20 °C, 40 m/s, with wall functions'). Use those values as given, never your own "
             "reading of their words. If how is 'from_earlier_words', they gave them earlier in the chat: say these "
-            "are what you took from what they said. If from_their_words is empty, you took their words as an OK to "
+            "are taken from what they said. If from_their_words is empty, their words were taken as an OK to "
             "the proposal: say so in a few words. For each item in not_taken add a short sentence saying plainly "
             "that part isn't used, and why, in everyday words. If sizing is there, say in a few words that the "
             "cells at the wall keep the mesher's own size, and why. Never ask a question.\n")
@@ -219,7 +219,7 @@ def _block_task() -> str:
 
 def _block_examples() -> str:
     return ("Examples (the facts differ each time; never copy their numbers):\n"
-            "They: 'Air at 20 °C, 40 m/s, wall functions is fine.' -> 'I'm using air at 20 °C, 40 m/s, with wall "
+            "They: 'Air at 20 °C, 40 m/s, wall functions is fine.' -> 'Using air at 20 °C, 40 m/s, with wall "
             "functions.'\n"
             "They: 'water, 3 m/s, resolve the wall' (through a pipe) -> 'Water at 20 °C, 3 m/s at the inlet, "
             "with a resolved wall (y⁺ ≈ 1).'\n"

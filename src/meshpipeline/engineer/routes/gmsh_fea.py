@@ -64,6 +64,7 @@ class GmshFea:
     def defaults(self, scene) -> dict[str, Any]:
         """What gmsh does with anything left unset, told to the engineer before it decides."""
         from meshpipeline.engineer import gmsh_sizes as GS
+        from meshpipeline.engines.gmsh import fea_cusp as CUSP
         # (the sizer's own numbers, sized on this part: re-audit end_to_end R8; the volume mesher the build really
         # uses when none is set, R11 - it said "hxt" while the build ran Delaunay)
         return {"element_order": {"value": DEFAULT_ORDER, "words": "quadratic (10-node tetrahedra) unless set "
@@ -84,7 +85,13 @@ class GmshFea:
                                           f"stopping within {COUNT_TOLERANCE:.0%} of the count and keeping the "
                                           "closest"},
                 "rework_growth": {"words": "a rework regrades its area to the kept elements at the growth set with "
-                                           "set_growth (the same default rate otherwise)"}}
+                                           "set_growth (the same default rate otherwise)"},
+                # (the automatic cusp pass, told like the curved elements: re-audit 4 fea note, CUSP-1)
+                "cusps": {"cusp_deg": CUSP.CUSP_DEG,
+                          "words": "on a CAD part, a face that narrows to a point (two edges under "
+                                   f"{CUSP.CUSP_DEG:g} degrees) at a split line between two faces of one smooth "
+                                   "surface is meshed through that point on every build; the CAD is never changed, "
+                                   "and each build's notes list every cusp closed or left as drawn, and why"}}
 
     def scene(self, run_dir: Path) -> Path:
         job = {"cad": self.cad, "unit_to_mm": self.k, "out": str(run_dir / "scene"),

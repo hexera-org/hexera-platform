@@ -24,10 +24,6 @@ LEAD_TURN_S = 25.5
 #: talk turns' worth, used only when a build time is known for the engine
 WORKER_TALK_S = 4 * LEAD_TURN_S
 
-#: a working worker that has said nothing for this long is stalled (the engineer's own stall rule,
-#: engineer/routes/base.STALL_S, 20 min, doubled: a build may be quiet for a whole stall window and still be alive)
-WORKER_SILENT_S = 2 * 20 * 60.0
-
 #: the modes a brief may give its worker (contracts/workspace.WorkerMode)
 WORKER_MODES = ("as_set", "fix", "free")
 #: the study kinds (contracts/workspace.StudyKind)

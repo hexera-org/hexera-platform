@@ -53,8 +53,9 @@ env:
   # a run reproduces, a shuffled order so inter-test state leakage surfaces. pytest-randomly echoes
   # the seed, so any failure replays with --randomly-seed=<n>.
   PYTEST_ADDOPTS: "--randomly-seed=8675309"
-  # Settings validation refuses to import without these. They are not credentials and reach nothing.
-  DEEPINFRA_API_KEY: test
+  # A placeholder database password: the settings import without it (an unset password fails closed), and a test
+  # that builds a DSN gets a non-empty one. Not a credential; it reaches nothing. No model-provider key is set: no
+  # CI job calls a model, and outside a hosted ENV a missing provider key is not a startup refusal.
   POSTGRES_PASSWORD: test
 
 jobs:
@@ -246,9 +247,9 @@ jobs:
           SHARD: ${{ matrix.shard }}
         run: make test-fast-shard SHARD="$SHARD" SHARDS=6
 
-  # THE FEA TEXTBOOK ACCURACY SUITE (FEA build step 7): seven classic cases (plate-with-hole Kt,
-  # cantilever, Lame cylinder, grooved bar, cantilever modes, Euler column, coil spring vs the Wahl-corrected shear) meshed by the real FEA
-  # driver and SOLVED in CalculiX, each against its closed-form answer. Ubuntu's own calculix-ccx
+  # THE FEA TEXTBOOK ACCURACY SUITE (FEA build step 7): the kept shell, surface and mixed shell + solid routes'
+  # classic cases meshed by the real FEA driver and SOLVED in CalculiX, each against its closed-form answer (the solid
+  # textbook cases went with the rules solid route, 20 Dec). Ubuntu's own calculix-ccx
   # (2.21, about 10 MB with its solver libraries) is installed here and nowhere else, so no image
   # grows. Quick on every change (about 10 minutes); Standard - about 500,000 elements a case - on
   # the weekly and manual runs only, where its longer solves cost no pull request any time.
@@ -512,7 +513,7 @@ jobs:
             smoke: docker run --rm --entrypoint python meshpipeline-pipeline:ci -c "import meshpipeline.runtime.celery_worker as w; import pyvista; assert w"
           - target: mesh
             image: meshpipeline-mesh:ci
-            smoke: docker run --rm -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x meshpipeline-mesh:ci bash -lc 'test -f /usr/lib/openfoam/openfoam2412/etc/bashrc && command -v vmtk >/dev/null && python -c "import meshpipeline.runtime.mesh_runner"'
+            smoke: docker run --rm -e POSTGRES_PASSWORD=x meshpipeline-mesh:ci bash -lc 'test -f /usr/lib/openfoam/openfoam2412/etc/bashrc && command -v vmtk >/dev/null && python -c "import meshpipeline.runtime.mesh_runner"'
     # THE HEAVY LANE. This job builds container images and/or runs the dependency-backed tier,
     # and a 2-core / 14 GB standard runner is what made the deploy job carry a "reclaim runner
     # disk" step before it could build at all. `vars.HEXERA_RUNNER_HEAVY` is the label of a

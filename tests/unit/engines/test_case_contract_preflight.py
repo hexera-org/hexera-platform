@@ -353,53 +353,6 @@ def test_no_symmetry_plane_inside_a_carved_duct():
                                    ("mid", "symmetry")], ik="solid-body")
 
 
-def test_parts_a_step_names_are_not_promised_by_engines_that_flatten_it():
-    facts = {"region_names": ["wing", "fuselage"], "region_count": 2,
-             "region_source": "assembly"}
-    walls = [("wing", "wall"), ("fuselage", "wall"), ("farfield", "farfield")]
-    assert "multiple_wall_patches_unsupported" in _codes("snappy", "external_cfd", walls,
-                                                         facts=facts)
-    assert "multiple_wall_patches_unsupported" not in _codes(
-        "snappy", "external_cfd", walls,
-        facts={**facts, "region_source": "stl-solids"})
-
-
-def test_a_part_matches_the_declared_wall_it_became_at_the_boundary():
-    # "Wing Left" in the file, declared "Wing Left" and made mesh-safe as Wing_Left at intake
-    facts = {"region_names": ["Wing Left", "fuselage"], "region_count": 2,
-             "region_source": "stl-solids"}
-    assert "multiple_wall_patches_unsupported" not in _codes(
-        "snappy", "external_cfd", [("Wing_Left", "wall"), ("Fuselage", "wall"),
-                                   ("farfield", "farfield")], facts=facts)
-
-
-@pytest.mark.parametrize("engine", ["snappy", "cfmesh"])
-def test_a_named_part_no_declared_wall_takes_is_asked_about_at_intake(engine):
-    # Greptile on #88: two walls matching two of three named parts were admitted, the third part
-    # was staged as a patch nobody approved, and the pre-flight ended the job as an internal error
-    facts = {"region_names": ["wing", "fuselage", "tail"], "region_count": 3,
-             "region_source": "stl-solids"}
-    walls = [("wing", "wall"), ("fuselage", "wall"), ("farfield", "farfield")]
-    ev = AdmissionEvidence(engine=engine, purpose="external_cfd", input_kind="body-surface",
-                           dimensionality="3D", surface_analysis=facts,
-                           patches=tuple(PatchSummary(n, t) for n, t in walls))
-    rej = [r for r in get_spec(engine).admit(ev) if r.code == "multiple_wall_patches_unsupported"]
-    assert rej and "tail would become a patch nobody approved" in rej[0].message, rej
-    assert "ONE wall patch" in rej[0].message
-    # every part named by a declared wall: admitted
-    assert "multiple_wall_patches_unsupported" not in _codes(
-        engine, "external_cfd", [*walls[:2], ("tail", "wall"), ("farfield", "farfield")],
-        facts=facts)
-
-
-def test_an_engine_that_groups_surfaces_itself_leaves_extra_parts_to_its_default_group():
-    facts = {"region_names": ["wing", "fuselage", "tail"], "region_count": 3,
-             "region_source": "stl-solids"}
-    assert "multiple_wall_patches_unsupported" not in _codes(
-        "gmsh", "external_cfd", [("wing", "wall"), ("fuselage", "wall"), ("farfield", "farfield")],
-        ik="fluid-domain", facts=facts)
-
-
 def test_a_reserved_name_is_refused_by_every_engine():
     for engine in ("snappy", "cfmesh", "gmsh", "vmtk", "snappy_multiregion"):
         assert "patch_name_reserved" in _codes(engine, "external_cfd",

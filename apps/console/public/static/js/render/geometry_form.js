@@ -45,6 +45,8 @@ export const AXES = [["+x", "+x"], ["-x", "-x"], ["+y", "+y"], ["-y", "-y"], ["+
 const EXTENTS = [["upstream", "upstream"], ["downstream", "downstream"], ["lateral", "to each side"],
                  ["vertical", "above"]];
 // the far-field boxes' own labels, one word each
+/** Said on an external flow while no far field is known (the stage then draws no box round the part). */
+export const NO_FAR_FIELD = "No far-field box is drawn: its size is not set yet. It is set when the mesh is planned.";
 const SHORT_EXTENT = { upstream: "ahead", downstream: "behind", lateral: "sides", vertical: "above" };
 /* how the check's direction note begins (application/geometry_check.direction_note): the form's
    "Flow along" row says the same with its "check" tag, so the panel leaves the note out */
@@ -253,8 +255,8 @@ export function airRegionHtml(p) {
  *  stage_inputs set_stage_openings) and what the file is, the reference length, the leaks, the holes' and the air
  *  region's answers (set_stage_inputs); reopen_part_check for through or around once confirmed. */
 export const SAID_IN_CHAT = "input, select, button, textarea";
-export const SAY_IT_IN_CHAT = "Say it in the chat to change it.";
-export const PLAN_ON_CARD = "What the part check read. Opus's plan on the card is what the run uses; say any change in the chat.";
+export const SET_BY_OPUS = "Set by Opus from the chat.";
+export const PLAN_ON_CARD = "What the part check read. Opus's plan on the card is what the run uses.";
 export function chatOnly(root, on) {
   if (!root) return;
   // readForm reads it: on Opus's part the far field is Opus's (set_domain), never sent from here
@@ -262,9 +264,9 @@ export function chatOnly(root, on) {
   root.querySelectorAll(SAID_IN_CHAT).forEach((el) => {
     el.disabled = !!on;
     if (on) {
-      if (el.title !== SAY_IT_IN_CHAT) el.dataset.ownTitle = el.title || "";
-      el.title = SAY_IT_IN_CHAT;
-    } else if (el.title === SAY_IT_IN_CHAT) {
+      if (el.title !== SET_BY_OPUS) el.dataset.ownTitle = el.title || "";
+      el.title = SET_BY_OPUS;
+    } else if (el.title === SET_BY_OPUS) {
       if (el.dataset.ownTitle) el.title = el.dataset.ownTitle; else el.removeAttribute("title");
       delete el.dataset.ownTitle;
     }
@@ -301,6 +303,7 @@ export function formHtml(p) {
       ${row("Ref. length", `<input class="gc-num gc-ref" type="number" min="0" step="any" value="${p.reference_length_mm == null ? 0 : exact(raw(num(p.reference_length_mm, 0), p))}" aria-label="reference length along the flow"> ${sym(p)}`)}
       <div class="rc-row"><div class="rc-k" title="in part lengths">Far field</div><div class="rc-v gc-extents">${EXTENTS.map(([k, l]) =>
         `<label>${esc(SHORT_EXTENT[k])}<input class="gc-num gc-ext-${k}" data-k="${k}" type="number" min="0" step="any" value="${ext[k] == null || isNaN(ext[k]) ? "" : Number(ext[k])}" aria-label="${attr(l)}, in part lengths"></label>`).join("")}</div></div>
+      <div class="gc-note gc-ext-none" hidden>${esc(NO_FAR_FIELD)}</div>
       ${row("On the ground", `<input class="gc-ground" type="checkbox"${p.grounded ? " checked" : ""} aria-label="the part stands on the ground">`)}
       ${p.yaw_deg != null && !isNaN(p.yaw_deg) ? row("Yaw", `${esc(String(Number(p.yaw_deg)))}° ${tag("set in your solver", "gc-muted")}`) : ""}
     </div>`;
@@ -462,16 +465,30 @@ export function readExternal(root, p) {
            ...(ext ? { extents: ext } : {}), grounded: !!(gEl && gEl.checked) };
 }
 
-/** The far-field margins the boxes hold, each a number above zero, or null when none is to be sent (Opus's part, or
- *  every box blank). Never a default and never a clamp. */
-function farField(root) {
-  if (root.dataset && root.dataset.opus) return null;
+/* the margins the far-field boxes hold, each a number above zero (a blank box, or one not above zero, is left out) */
+function boxMargins(root) {
   const ext = {};
   root.querySelectorAll(".gc-extents input[data-k]").forEach((el) => {
     const v = Number(el.value);
     if (el.value !== "" && Number.isFinite(v) && v > 0) ext[el.dataset.k] = v;
   });
+  return ext;
+}
+
+/** The far-field margins the boxes hold, each a number above zero, or null when none is to be sent (Opus's part, or
+ *  every box blank). Never a default and never a clamp. */
+function farField(root) {
+  if (root.dataset && root.dataset.opus) return null;
+  const ext = boxMargins(root);
   return Object.keys(ext).length ? ext : null;
+}
+
+/** The far-field box to DRAW, in part lengths: the margins the boxes hold - what the server sent (on Opus's part too,
+ *  where they are shown and never sent back) or what the user typed on a kept route. Null while any side has no
+ *  number: then no box is drawn, never one of a length the page picked (wave 5, console R1). */
+export function drawnFarField(root) {
+  const ext = boxMargins(root);
+  return EXTENTS.every(([k]) => ext[k] > 0) ? ext : null;
 }
 
 export function readForm(root, p) {

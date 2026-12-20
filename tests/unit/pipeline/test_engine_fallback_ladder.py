@@ -14,6 +14,7 @@ import pytest
 
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
+from meshpipeline.application.final_result import GO_AGAIN
 from meshpipeline.engines.registry import engine_names, engines_producing_topology, get_spec
 from meshpipeline.pipeline import engine_fallback as lad
 from meshpipeline.pipeline import opus_run
@@ -184,7 +185,7 @@ def test_a_record_without_a_cause_reads_the_cause_the_executor_would_have_record
 
 @pytest.mark.parametrize("gate,cause", [
     # (a trial solve that did not converge is no longer here: no rules-made plan has a lever for it,
-    # so LAD-cfd-8 moves the run at once - tests/unit/pipeline/test_retry_bears_on_refusal.py)
+    # so LAD-cfd-8 moves the run at once)
     ("quality_floor", "mesh_quality"), ("resolution_floor", "under_resolved"),
     ("manifest_valid", "cell_budget"),
     ("manifest_valid", "patch_not_captured"), ("", "")])
@@ -286,9 +287,9 @@ def test_asked_for_layers_make_an_engine_without_reliable_layers_a_change():
 
 def test_a_tet_engine_is_never_the_same_contract_as_a_hex_one():
     # the two engines of the 2D flow route deliver different kinds of cells and files: never the same contract
-    kind = lad._kind_changes(get_spec("cfmesh"), get_spec("gmsh"))
-    assert any("tetrahedral cells" in c for c in kind)
-    assert any("hex-dominant cells" in c for c in lad._kind_changes(get_spec("gmsh"), get_spec("cfmesh")))
+    none = lad.layer_request("", "")
+    assert any("tetrahedral cells" in c for c in lad._changes(get_spec("cfmesh"), get_spec("gmsh"), none))
+    assert any("hex-dominant cells" in c for c in lad._changes(get_spec("gmsh"), get_spec("cfmesh"), none))
 
 
 # relaxing is offered, never silent
@@ -305,7 +306,7 @@ def test_the_run_ends_with_an_offer_that_states_the_change():
     assert offer["kind"] == "change" and offer["engine"] == "" and offer["same_contract"] is False
     assert offer["text"].startswith("The tetrahedral or shell mesh could not mesh this shape: its cells came out")
     assert "No other engine takes this request as approved" in offer["text"]
-    assert "say in this chat what to change" in offer["text"]
+    assert offer["text"].endswith(GO_AGAIN) and "reply" not in offer
     assert not rec["switches"]
 
 
@@ -326,21 +327,20 @@ def test_fewer_layers_needs_evidence_that_the_layers_were_to_blame(gate, cause):
     folded = lad.final_record({**st, "mesh_manifest": {"quality": {"fatal": ["negative-volume cells"]}}},
                               succeeded=False, system_failure=False)["offer"]
     assert folded["kind"] == "fewer_layers" and (folded["layers_from"], folded["layers_to"]) == (8, 4)
-    assert 'Reply "use 4 layers"' in folded["text"]
+    assert "same mesh with 4 layers" in folded["text"] and "Reply" not in folded["text"]
 
 
-def test_fewer_layers_is_offered_for_a_review_only_when_the_review_faulted_layers():
+def test_a_review_fail_on_a_failed_run_makes_no_offer_and_never_blames_the_review():
+    # re-audit 5 pipeline D4: a review never fails a run (VER-5); a failed run that also had a review FAIL failed on its
+    # measured limits, and gets the offer it would have had with no review FAIL - none. Never "the review found ..."
     base = {"retry_count": 2, "executor_success": True,
             "executor_failed_gate": "", "reviewer_verdict": "FAIL",
             "request_txt": "External aero, 8 prism layers."}
-    layers = lad.final_record(_external(**base, reviewer_axis_findings=[
-        {"axis_key": "prism_layer_coverage", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert layers["kind"] == "fewer_layers"
-    domain = lad.final_record(_external(**base, reviewer_axis_findings=[
-        {"axis_key": "farfield_clearance", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert domain["kind"] != "fewer_layers", "fewer layers was offered for a review about the domain"
+    for axis in ("prism_layer_coverage", "farfield_clearance"):
+        st = _external(**base, reviewer_axis_findings=[{"axis_key": axis, "passed": False}])
+        assert lad.final_record(st, succeeded=False, system_failure=False)["offer"] is None, axis
+    no_review = _external(**{**base, "reviewer_verdict": ""})
+    assert lad.final_record(no_review, succeeded=False, system_failure=False)["offer"] is None
 
 
 def test_fewer_layers_is_not_offered_when_the_review_failed_more_than_the_layers():
@@ -357,18 +357,7 @@ def test_fewer_layers_is_not_offered_when_the_review_failed_more_than_the_layers
     assert offer is None or offer["kind"] != "fewer_layers"
 
 
-def test_a_review_offer_names_the_review_never_a_mesher_that_could_not_finish():
-    base = {"retry_count": 3, "executor_success": True,
-            "executor_failed_gate": "", "reviewer_verdict": "FAIL",
-            "request_txt": "Takeoff aero, 5 prism layers, wall functions."}
-    layers = lad.final_record(_external(**base, reviewer_axis_findings=[
-        {"axis_key": "prism_layer_coverage", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert layers["kind"] == "fewer_layers" and layers["layers_to"] == 2
-    assert "could not finish" not in layers["text"]
-    assert layers["text"].startswith("The even-layer cube mesh built the mesh and it passed every automatic "
-                                     "check, but the review found its 5 near-wall layers")
-    assert 'Reply "use 2 layers"' in layers["text"]
+def test_a_gate_failure_keeps_the_mesher_could_not_finish_wording():
     # a gate failure keeps the mesher-could-not-finish wording, which is true there
     gate = lad.final_record(_external(
         retry_count=2, executor_failed_gate="quality_floor",
@@ -376,15 +365,7 @@ def test_a_review_offer_names_the_review_never_a_mesher_that_could_not_finish():
         mesh_manifest={"quality": {"fatal": ["negative-volume cells"]}}),
         succeeded=False, system_failure=False)["offer"]
     assert gate["text"].startswith("The even-layer cube mesh could not finish this mesh with the 8")
-    # an offer after a review says the mesh was built and reviewed, not unmeshable
-    domain = lad.final_record(_external(**base, reviewer_axis_findings=[
-        {"axis_key": "farfield_clearance", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert domain["kind"] == "change"
-    assert domain["text"].startswith("The even-layer cube mesh built a mesh that passed every automatic "
-                                     "check, but the review found it represents a different "
-                                     "problem than you asked for.")
-    assert "could not mesh this shape" not in domain["text"]
+    assert "same mesh with 4 layers" in gate["text"] and "review" not in gate["text"]
 
 
 def test_no_offer_after_a_system_failure_or_a_success():
@@ -454,16 +435,16 @@ def test_the_kill_switch_keeps_every_run_on_its_engine(quiet, monkeypatch):
 # a pinned engine is not switched without asking
 
 def test_a_user_named_engine_is_never_switched(quiet):
-    out = _node(_external(engine_source=lad.SOURCE_USER))
+    out = _node(_external(engine_source="user_direct"))
     assert "engine" not in out
-    assert not lad.may_switch_on_its_own(_external(engine_source=lad.SOURCE_USER))
-    offer = lad.final_record(_external(engine_source=lad.SOURCE_USER, retry_count=2),
+    assert not lad.may_switch_on_its_own(_external(engine_source="user_direct"))
+    offer = lad.final_record(_external(engine_source="user_direct", retry_count=2),
                              succeeded=False, system_failure=False)["offer"]
     assert offer["kind"] == "change" and offer["engine"] == ""
-    assert "say in this chat what to change" in offer["text"]
+    assert offer["text"].endswith(GO_AGAIN) and "reply" not in offer
 
 
-@pytest.mark.parametrize("source", ["", "unknown", lad.SOURCE_USER])
+@pytest.mark.parametrize("source", ["", "unknown", "user_direct"])
 def test_an_engine_of_unknown_provenance_reads_as_the_users(quiet, source):
     assert "engine" not in _node(_external(engine_source=source))
 
@@ -631,7 +612,7 @@ def test_a_broken_mesh_is_the_engines_own_failing_and_says_what_broke():
 def test_a_broken_mesh_stays_on_a_kept_run_and_the_offer_says_what_broke(quiet, monkeypatch):
     # no other engine takes a kept 2D request: a broken mesh ends on its engine, said plainly - whoever chose it
     monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 3)
-    for source in (lad.SOURCE_SUGGESTED, lad.SOURCE_USER):
+    for source in (lad.SOURCE_SUGGESTED, "user_direct"):
         st = _external(engine_source=source, **_BROKEN)
         assert "engine" not in _node(st)
         assert lad.moves_on_from_broken_mesh({**st, "retry_count": 0}) == ""

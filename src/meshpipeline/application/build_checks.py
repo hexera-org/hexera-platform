@@ -53,10 +53,9 @@ def default_limits() -> tuple[tuple[str, str, float, str, str], ...]:
              f"a flow mesh is built up to {most:,} cells without asking the user (CELL_BUILD_WITHOUT_ASKING)"),)
 
 
-#: the engines whose builds are FEA or shell meshes, by name prefix (the rest are flow meshes)
+#: the engines whose builds are FEA or shell meshes, by name prefix (the rest are flow meshes) - unless the build
+#: itself is a flow build (route_of `flow`: a typed gmsh CFD run records engine "gmsh")
 FEA_ENGINES = ("gmsh", "fea", "shell", "netgen_fea", "tetwild")
-#: an engine named "<mesher>_cfd" (the gmsh CFD route, engineer/routes/gmsh_cfd) is a flow mesh, whatever its prefix
-CFD_SUFFIX = "_cfd"
 
 
 def _num(v: Any) -> float | None:
@@ -69,18 +68,28 @@ def _get(obj: Any, key: str, default: Any = None) -> Any:
     return getattr(obj, key, default)
 
 
-def route_of(engine: str | None) -> str:
+def route_of(engine: str | None, *, flow: bool = False) -> str:
+    """The build's route: "cfd" for a flow build (`flow`: the build's own record says it is one, whatever its engine -
+    a typed gmsh CFD build records engine "gmsh"), else by the engine's name ("" with no engine)."""
     e = str(engine or "").lower()
     if not e:
         return ""
-    if e.endswith(CFD_SUFFIX):
+    if flow:
         return "cfd"
     return "fea" if any(e.startswith(f) for f in FEA_ENGINES) else "cfd"
 
 
-def defaults_for(engine: str | None) -> list[dict]:
-    """Hexera's own limits that apply to a build of this engine, as check specs."""
-    r = route_of(engine)
+def is_flow_build(build: Any) -> bool:
+    """The build is a flow mesh by its own record: the ledger lists the "Boundary layers" step on a flow build only
+    (build_ledger_record.steps_of, whose `flow` is the run's purpose - build_ledger_db), built or not."""
+    from meshpipeline.application.build_ledger_record import STEP_NAMES
+    layers = dict(STEP_NAMES)["layers"]
+    return any(str(_get(st, "name") or "") == layers for st in _get(build, "steps") or ())
+
+
+def defaults_for(engine: str | None, *, flow: bool = False) -> list[dict]:
+    """Hexera's own limits that apply to a build of this engine (a flow build: `flow`), as check specs."""
+    r = route_of(engine, flow=flow)
     return [{"name": FIELDS.get(f, (f,))[0], "field": f, "op": op, "limit": lim,
              "measure": FIELDS.get(f, (None, None, None))[2]}
             for f, op, lim, routes, _why in default_limits() if r and r in routes.split(",")]
@@ -126,10 +135,6 @@ def evaluate(specs: Iterable[Mapping], facts: Mapping | None) -> list[dict]:
     return out
 
 
-def fails(checks: Iterable[Mapping]) -> int:
-    return sum(1 for c in checks if c.get("result") == "failed")
-
-
 def clean_specs(raw: Any, known: Iterable[str] = ()) -> tuple[list[dict], list[str]]:
     """Opus's check list made into specs: (the specs kept, a plain sentence for each one refused). A field must be
     one a build can carry (FIELDS, or `known`: the facts the part's builds have)."""
@@ -167,7 +172,7 @@ def _as_checks(rows: list[dict]) -> list:
         return rows
 
 
-def specs_for(session_id: str, engine: str | None) -> list[dict]:
+def specs_for(session_id: str, engine: str | None, *, flow: bool = False) -> list[dict]:
     """The part's own list (Opus's set_checks), else Hexera's defaults for the build's route."""
     from meshpipeline.application import build_ledger as L
     try:
@@ -175,7 +180,7 @@ def specs_for(session_id: str, engine: str | None) -> list[dict]:
     except Exception:  # noqa: BLE001 - no list read is no list
         logger.warning("part checks not read - session=%s", session_id, exc_info=True)
         own = []
-    return own if own else defaults_for(engine)
+    return own if own else defaults_for(engine, flow=flow)
 
 
 #: the name a study's own limit carries as a check (application/study_workers.check_study_build, package 04)
@@ -211,7 +216,7 @@ def check_build(session_id: str, number: int) -> list[dict] | None:
         if b is None:
             return None
         facts = _get(b, "facts") or {}
-        rows = evaluate(specs_for(session_id, _get(b, "engine")), facts)
+        rows = evaluate(specs_for(session_id, _get(b, "engine"), flow=is_flow_build(b)), facts)
         rows += evaluate(_study_specs(b, rows), facts)
         L.set_checks(session_id, int(number), _as_checks(rows))
         return rows
@@ -235,5 +240,5 @@ def recheck_part(session_id: str) -> int:
     return n
 
 
-__all__ = ["CFD_SUFFIX", "FIELDS", "OPS", "STUDY_LIMIT", "check_build", "clean_specs", "default_facts", "default_limits", "defaults_for",
-           "evaluate", "fails", "recheck_part", "route_of", "specs_for"]
+__all__ = ["FIELDS", "OPS", "STUDY_LIMIT", "check_build", "clean_specs", "default_facts", "default_limits", "defaults_for",
+           "evaluate", "is_flow_build", "recheck_part", "route_of", "specs_for"]

@@ -189,9 +189,10 @@ def test_a_delivery_whose_open_points_are_all_layers_offers_fewer_layers_optiona
     findings = [dict(CRM_FINDINGS[0]), dict(CRM_FINDINGS[1])]
     msg = fr.render_message(_final(_state(reviewer_axis_findings=findings), "succeeded"))
     assert "Optional: the review's open points are all about the 5 near-wall layers" in msg
-    assert 'Reply "use 2 layers"' in msg
+    # a plain notice with the real next step (clean-out wave 4, decision 2): no typed reply promised
+    assert "the same mesh with 2 layers" in msg and fr.GO_AGAIN in msg and "Reply" not in msg
     # with the wake also open, fewer layers is no answer, and nothing is offered
-    assert "use 2 layers" not in fr.render_message(_final(_state(), "succeeded"))
+    assert "with 2 layers" not in fr.render_message(_final(_state(), "succeeded"))
 
 
 # routing: the review never rebuilds - only a user's dispute does

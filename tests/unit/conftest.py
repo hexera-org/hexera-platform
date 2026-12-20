@@ -658,11 +658,9 @@ from tests.capture_authority import CAPTURE_OWNER  # re-exported for the suites
 
 @_pytest.fixture()
 def capture_authority(monkeypatch):
-    from tests.capture_authority import InMemoryAuthority
-
-    from meshpipeline.capture import scope as _scope
+    from tests.capture_authority import InMemoryAuthority, capture_scope
     auth = InMemoryAuthority().install(monkeypatch)
-    with _scope.capture_scope(CAPTURE_OWNER, ""):
+    with capture_scope(CAPTURE_OWNER, ""):
         yield auth
 
 

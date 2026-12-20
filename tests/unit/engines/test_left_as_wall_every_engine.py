@@ -1,11 +1,9 @@
 """INT-tmp28: one declared opening that no opening of the part answers is left as wall on EVERY internal engine, not only
 the hex core - the shared binding (cad/alpha_wrap/inside_stage.bind_or_wrap) leaves it out when an inlet and an outlet
-are left, says it as a problem to fix, and every engine's seam binds the rest; the CAD tessellation and the inside-wrap
-retry take the reduced openings too. Synthetic staged records, no CAD kernel."""
+are left, says it on the verdict's openings-not-meshed row, and every engine's seam binds the rest; the CAD
+tessellation and the inside-wrap retry take the reduced openings too. Synthetic staged records, no CAD kernel."""
 from __future__ import annotations
 
-import sys
-import types
 from pathlib import Path
 
 import numpy as np
@@ -43,17 +41,6 @@ def _declared(vent_role="outlet"):
             {"name": "vent", "type": vent_role, "near_mm": [150, 10, 50]}]
 
 
-@pytest.fixture
-def problems(monkeypatch):
-    import meshpipeline.contracts as contracts
-    rows: list = []
-    fake = types.ModuleType("meshpipeline.contracts.problems_to_fix")
-    fake.add = lambda ws, words, label="", where="": rows.append((label, where))  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "meshpipeline.contracts.problems_to_fix", fake)
-    monkeypatch.setattr(contracts, "problems_to_fix", fake, raising=False)
-    return rows
-
-
 @pytest.fixture(autouse=True)
 def no_wrap(monkeypatch):
     # the inside wrap is not built here (no program): the binding's own way stands
@@ -72,9 +59,10 @@ def _hexcore(ws, t, decl):
     return set(keep["openings"])
 
 
-def _cfmesh(ws, t, decl):
-    from meshpipeline.engines.cfmesh.cfmesh_runner import _bind_intake_shared
-    return set(_bind_intake_shared(t, decl, bore=True)[0]["openings"])
+def _bind_or_wrap(ws, t, decl):
+    # INS-54's shared binder (cad/alpha_wrap/inside_stage.bind_or_wrap), which cfMesh's builder staging called
+    from meshpipeline.cad.alpha_wrap.inside_stage import bind_or_wrap
+    return set(bind_or_wrap(t, decl, bore=True)[0]["openings"])
 
 
 def _netgen(ws, t, decl, monkeypatch=None):
@@ -92,25 +80,27 @@ def _netgen(ws, t, decl, monkeypatch=None):
 
 
 # (snappyHexMesh and cfMesh through a part on Opus's routes bind on the hex core's staging: engineer/routes/foam_cfd)
-@pytest.mark.parametrize("engine", [_hexcore, _cfmesh, _netgen], ids=["hexcore", "cfmesh", "netgen"])
-def test_one_opening_on_no_hole_is_left_as_wall_and_the_rest_meshed_on_every_engine(tmp_path, problems, engine):
+@pytest.mark.parametrize("engine", [_hexcore, _bind_or_wrap, _netgen], ids=["hexcore", "bind_or_wrap", "netgen"])
+def test_one_opening_on_no_hole_is_left_as_wall_and_the_rest_meshed_on_every_engine(tmp_path, engine):
     ws = tmp_path / "ws"
     t = _staged(ws)
     assert engine(ws, t, _declared()) == {"feed", "exit"}
     left = _left(ws)
     assert list(left) == ["vent"] and "matches no opening of the part; it was left as wall" in left["vent"]
-    assert problems == [("an opening was left as wall", "vent")]
+    # the verdict's openings-not-meshed row says it (cad/fluid_passages.openings_not_meshed)
+    from meshpipeline.cad.fluid_passages import openings_not_meshed
+    assert "vent" in openings_not_meshed(ws)
 
 
-@pytest.mark.parametrize("engine", [_hexcore, _cfmesh], ids=["hexcore", "cfmesh"])
-def test_with_no_outlet_left_the_refusal_stands_on_every_engine(tmp_path, problems, engine):
+@pytest.mark.parametrize("engine", [_hexcore, _bind_or_wrap], ids=["hexcore", "bind_or_wrap"])
+def test_with_no_outlet_left_the_refusal_stands_on_every_engine(tmp_path, engine):
     from meshpipeline.engines.port_binding import BindError
     ws = tmp_path / "ws"
     t = _staged(ws)
     decl = [p for p in _declared() if p["name"] != "exit"]
     with pytest.raises(BindError):
         engine(ws, t, decl)
-    assert _left(ws) == {} and problems == []
+    assert _left(ws) == {}
 
 
 def test_an_opening_already_left_as_wall_is_bound_by_no_engine_and_not_staged_again(tmp_path, monkeypatch):
@@ -120,7 +110,7 @@ def test_an_opening_already_left_as_wall_is_bound_by_no_engine_and_not_staged_ag
     t = _staged(ws)
     write_left_as_wall(ws, {"vent": "x"})
     # the binding: the full declaration given, the vent left out before binding (nothing refused)
-    assert _cfmesh(ws, t, _declared()) == {"feed", "exit"}
+    assert _bind_or_wrap(ws, t, _declared()) == {"feed", "exit"}
     # the CAD tessellation is given no port for it
     seen = {}
     monkeypatch.setattr(CT, "_tessellate_internal", lambda g, o, **kw: seen.update(kw) or {"stls": {}})

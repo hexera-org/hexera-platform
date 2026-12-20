@@ -9,15 +9,17 @@ from collections.abc import Iterable
 from typing import Any
 
 from meshpipeline.agents.intake import flow
-from meshpipeline.agents.intake.flow import (
-    ANALYSIS,
-    CONFIRMED,
-    FLOW_KIND,
-    FLOW_QUESTION,
-    PLAN,
-    PURPOSE,
-    STAGE,
-)
+
+#: THE STEP IDS - what a test reads a conversation as, whatever prose the model wrote (moved here from
+#: agents/intake/flow.py, re-audit 4 intake D5: no product code read them)
+PURPOSE = "purpose"
+FLOW_KIND = "flow_kind"
+STAGE = "stage"
+CONFIRMED = "confirmed"
+ANALYSIS = "analysis"
+FLOW_QUESTION = "flow_conditions"
+PLAN = "plan"
+STARTED = "started"
 
 #: the purpose question asked again in other words
 PURPOSE_CLARIFY = "purpose_clarify"

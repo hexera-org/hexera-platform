@@ -1,7 +1,7 @@
 # Responsibility: Turn a closed CAD body in external flow into the body-fitted plan: the wall cell size, the growth into the air, the far-field and wake boxes, the prism-layer stack, the cell estimate - and say which route's mesh is delivered.
 # Owns: the sizing rule (PLAN-cfd-9), the layer stack on this route (CFDREQ-55), the A-then-B pick (LAD-cfd-17), the plain words, bodyfit_spec.json.
 # Boundaries: pure and deterministic - numbers in, numbers out; it reads and writes no mesh. The measuring is engines/bodyfit/staging.py's, the meshing engines/bodyfit/bodyfit_mesh.py's.
-# Collaborates with: engines/bodyfit/driver.py (makes the plan), engines/bodyfit/runner.py (picks the route), engines/cfd_requirements.py (the user's asks and the flow conditions).
+# Collaborates with: engines/bodyfit/driver.py (makes the plan), engines/bodyfit/runner.py (picks the route), engineer/routes/hexcore.py (Opus's layer commands).
 """THE BODY-FITTED PLAN, in rules.
 
 PLAN-cfd-9  THE WALL CELL FROM THE BODY, ITS THIN PARTS AND ITS CURVES. The wall triangles are
@@ -26,13 +26,9 @@ PLAN-cfd-10 THE WALL IS FINER AT THE BODY'S SHARP EDGES AND TIGHT CURVES (engine
             GROWTH_RATE and nothing past that reach (no spreading across faces). Curved faces get
             CURVATURE_POINTS (48) per turn. The wall refit never raises the smallest size past the
             finest edge cell. The estimate counts the edge bands (edge_triangles).
-CFDREQ-55   THE LAYER STACK IS THE PRODUCT'S. The first layer is the one the user's notes or the flow
-            conditions ask for (cfd_requirements.Ask.first_layer on the body's ruler, with the laminar
-            and too-thick fallbacks every engine uses); the count and growth are theirs when they
-            gave them, else the stack grows until its last layer is about STACK_TOP_REL of the wall
-            cell (cfd_requirements.stack_count), or - on a laminar wall - fills its boundary layer
-            (cfd_requirements.laminar_stack). With nothing asked: DEFAULT_LAYERS layers growing
-            DEFAULT_GROWTH, the last one LAST_LAYER_REL of the wall cell. The engineer's layers are written over it.
+CFDREQ-55   THE LAYER STACK. Every hex core build is Opus's: the engineer's layer commands set the
+            stack (engineer/routes/hexcore), written over this plan's own. With nothing set:
+            DEFAULT_LAYERS layers growing DEFAULT_GROWTH, the last one LAST_LAYER_REL of the wall cell.
 LAD-cfd-17  ROUTE A, THEN ROUTE B, IN ONE ATTEMPT. A grows the layers with gmsh's own extrusion
             (fast, the whole wall covered, but nothing stops two layer tops meeting at a fin root or
             a knife edge); B fills the same wall with plain tetrahedra and lets snappyHexMesh add the

@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.cfmesh import cfmesh_runner as C
 from meshpipeline.engines.cfmesh import count_drive as CD
 from meshpipeline.engines.cfmesh import native as N
@@ -66,7 +67,7 @@ MARGINS = {"domain_margin": {"up": 5, "down": 10, "side": 5, "vert": 5}}
 def _render(ws: Path, strategy: dict, wake=None) -> tuple[dict, str]:
     (ws / "system").mkdir(parents=True, exist_ok=True)
     s = {**MARGINS, **strategy}
-    dmin, dmax = R.domain_from_strategy(ANALYSIS, s, flow_axis="+x")
+    dmin, dmax = FF.far_field_box(ANALYSIS["bbox_min"], ANALYSIS["bbox_max"], MARGINS["domain_margin"], flow_axis="+x")
     out = R.render_snappy_case(ws, surface_name="body", feature_file="body.eMesh", analysis=ANALYSIS,
                                recommendation=REC, domain_min=dmin, domain_max=dmax, strategy=s, wake=wake)
     return out, (ws / "system" / "snappyHexMeshDict").read_text()

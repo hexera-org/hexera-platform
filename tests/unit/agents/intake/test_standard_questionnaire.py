@@ -41,8 +41,8 @@ from meshpipeline.application.geometry_confirmation import (
 from meshpipeline.contracts import user_notes as un
 
 SID = uuid.UUID("5eed0000-1111-4222-8333-444455556666")
-P, S, C, A, F, PL, ST, ANS, PC, FK = (flow.PURPOSE, flow.STAGE, flow.CONFIRMED, flow.ANALYSIS, flow.FLOW_QUESTION,
-                                      flow.PLAN, flow.STARTED, FS.ANSWER, FS.PURPOSE_CLARIFY, flow.FLOW_KIND)
+P, S, C, A, F, PL, ST, ANS, PC, FK = (FS.PURPOSE, FS.STAGE, FS.CONFIRMED, FS.ANALYSIS, FS.FLOW_QUESTION,
+                                      FS.PLAN, FS.STARTED, FS.ANSWER, FS.PURPOSE_CLARIFY, FS.FLOW_KIND)
 
 FEA_DECL = fea_confirmation_message(SimpleNamespace(
     part="Bracket", bodies=1, fea_connection="", clean_summary="The geometry is clean.",
@@ -180,7 +180,7 @@ class _Model:
             return _resp("propose_engine_selection", {"engine": "Gmsh"})
         # CFD (and before any route): the model only answers what was asked
         if flow.asks_something(user_said) and not nudged:
-            planned = any(flow.PLAN in FS.step_of(m.get("content")) for m in convo if m.get("role") == "assistant")
+            planned = any(FS.PLAN in FS.step_of(m.get("content")) for m in convo if m.get("role") == "assistant")
             if planned:
                 return _resp(text="The run sizes the mesh from the part; the plan shows what it will be.")
             if not decl:
@@ -590,7 +590,7 @@ SHELL_DECL = fea_confirmation_message(SimpleNamespace(
 REPAIR_SHELL_DECL = f"{SHELL_DECL} {REPAIR_SAID}"
 #: (the 3D flow cases and the cases whose first words set no route are not here: on a CAD upload those are Opus's from
 #: the upload on - tests/unit/agents/intake/test_older_routes_intake_before_plan.py and
-#: tests/unit/api/test_older_routes_chat_opus_turn.py lock that every such turn is Opus's - and no kept flow route is
+#: tests/unit/workspace/test_older_routes_chat_opus_turn.py lock that every such turn is Opus's - and no kept flow route is
 #: reached through this chat: the stage's confirmation writes the flow's purpose, and the part is Opus's again)
 CASES = {
     # FEA shell (the kept route). RENDER FIRST (10 Dec): the analysis is never asked - static unless the words say

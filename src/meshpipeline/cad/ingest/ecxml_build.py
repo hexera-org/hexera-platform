@@ -1,7 +1,7 @@
 # Responsibility: Turn an ECXML model into the canonical multi-solid STEP a conjugate-heat-transfer mesh is built from: one named solid per part, and the air around them - and prove it is the file's model.
 # Owns: each object's exact OpenCASCADE solid, the overlap rule (later overwrites earlier), vents opened in the walls they sit in, the air region (domain minus every solid), the tolerances (from the file's own precision and its smallest gap), the fidelity checks, the build report and the physics sidecar.
 # Boundaries: the physics is carried, never turned into solver settings; nothing outside the uploaded file is read; a model the checks cannot vouch for is refused with the reason, never meshed wrong.
-# Collaborates with: cad/ingest/ecxml.py (the model), cad/ingest/canonical.py (the caller), cad/regions.py (reads the solid names back).
+# Collaborates with: cad/ingest/ecxml.py (the model), cad/ingest/canonical.py (the caller), cad/regions.components_of (reads the solid names back).
 """ECXML -> named solids + air, written as one STEP, with the physics beside it.
 
 What becomes geometry (each a named solid, one region of a multi-region mesh):

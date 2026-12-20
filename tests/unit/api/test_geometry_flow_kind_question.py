@@ -1,4 +1,4 @@
-# Responsibility: Verify the stage's read of the check asks the one flow-kind question once the naming has landed and the part is still undecided, never twice, and serves the flow the user stated in the chat on the form - so a reload keeps their answer.
+# Responsibility: Verify that on the kept 2D flow (a part Opus handed to the kept 2D route) the stage's read of the check asks the one flow-kind question once the naming has landed and the part is still undecided, never twice, and serves the flow the user stated in the chat on the form - so a reload keeps their answer.
 # Boundaries: the check route with the session, the store and the session row stood in for; the flow-kind authority and the intake's seam are the real ones. No database, no worker.
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import flow
 from meshpipeline.api.v1 import geometry as route
@@ -54,11 +55,14 @@ def _named(facts: dict) -> dict:
 @pytest.fixture
 def served(monkeypatch):
     from meshpipeline.api.v1.upload import UPLOAD_ACKNOWLEDGEMENT
-    session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
-                              geometry_interpretation_id=uuid.uuid4(),
-                              messages=[{"role": "assistant", "content": UPLOAD_ACKNOWLEDGEMENT},
-                                        {"role": "user", "content": "CFD please"},
-                                        {"role": "assistant", "content": gh.HOLD_REPLY}])
+    # THE KEPT 2D FLOW (clean-out wave 5): the user asked for CFD of a 2D section and Opus handed it to the kept 2D route
+    # (set_route two_d, opus_meshes false) - so the real engineer_chat.owns is False on this STEP upload, and the older
+    # stage's flow-kind question and word reading are the kept route's. On Opus's 3D flow neither runs
+    # (test_older_routes_part_check, tests/unit/application/test_older_routes_geometry_words).
+    said = kept_part.opus_off_2d([{"role": "user", "content": "CFD please, a 2D section"}], "cfd")
+    session = kept_part.session(sid=SID, geometry_interpretation_id=uuid.uuid4(),
+                                messages=[{"role": "assistant", "content": UPLOAD_ACKNOWLEDGEMENT}, *said,
+                                          {"role": "assistant", "content": gh.HOLD_REPLY}])
 
     async def _owned(session_id, owner_id, organization_id):
         return session
@@ -88,6 +92,7 @@ def served(monkeypatch):
 
     def _with(objects: dict):
         monkeypatch.setattr(object_storage, "get_object_store", lambda: _Store(objects))
+        kept_part.assert_kept(session)
         return session
     return _with
 
@@ -116,6 +121,7 @@ async def test_the_answer_stays_on_the_form_through_a_reload(served):
     session.messages = [*session.messages, {"role": "assistant", "content": flow.FLOW_KIND_QUESTION},
                         {"role": "user", "content": flow.FLOW_KIND_CHOICES[1][1]},
                         {"role": "assistant", "content": gh.HOLD_REPLY}]
+    kept_part.assert_kept(session)             # the answer typed after it hands nothing back to Opus
     d = await route.get_check(SID, "alice", "org-1")
     assert "ask" not in d
     assert d["proposal"]["flow"] == "external" and d["proposal"]["input_kind"] == "solid-body"
@@ -128,6 +134,7 @@ async def test_a_short_typed_answer_stays_on_the_form_through_a_reload(served, a
     session = served({"scout.json": _named(BAR)})
     session.messages = [*session.messages, {"role": "assistant", "content": flow.FLOW_KIND_QUESTION},
                         {"role": "user", "content": answer}, {"role": "assistant", "content": gh.HOLD_REPLY}]
+    kept_part.assert_kept(session)             # the answer typed after it hands nothing back to Opus
     d = await route.get_check(SID, "alice", "org-1")
     assert "ask" not in d
     assert d["proposal"]["flow"] == kind and d["proposal"]["flow_kind"]["by"] == "words", d["proposal"]["flow_kind"]
@@ -136,5 +143,6 @@ async def test_a_short_typed_answer_stays_on_the_form_through_a_reload(served, a
 async def test_a_confirmed_part_is_neither_asked_nor_changed(served):
     session = served({"scout.json": _named(BAR), "confirmed.json": {"flow": "internal"}})
     session.messages = [*session.messages, {"role": "user", "content": flow.FLOW_KIND_CHOICES[1][1]}]
+    kept_part.assert_kept(session)             # the answer typed after it hands nothing back to Opus
     d = await route.get_check(SID, "alice", "org-1")
     assert "ask" not in d and d["proposal"]["flow"] == "internal"

@@ -68,14 +68,19 @@ async def node_classifier(state: PipelineState) -> dict:
     classifier_result: dict[str, Any]
 
     _caveats = state.get("requirement_caveats") or []
-    if state.get("executor_success", False) and _caveats and not _reviewed_this_attempt(state):
+    # WAVE 5 B (reviewer D1): A REVIEW SENDS A VALIDATED MESH HERE ONLY ON A USER'S DISPUTE. Since VER-5 the router ends
+    # every review of a mesh the gates passed (graph.route_after_reviewer / limits_end_the_review), so with no dispute a
+    # validated mesh reaches the classifier only from the executor, with near-misses and not yet reviewed: the
+    # near-miss branch. The review's findings become the builder's brief on a dispute's review alone.
+    _dispute = bool(state.get("user_dispute"))
+    if state.get("executor_success", False) and (
+            not _dispute or (_caveats and not _reviewed_this_attempt(state))):
         # QUALITY passed; a stated requirement near-missed. The gate's own measured diagnostic
         # (already in executor_output) is the summary VERBATIM, so the builder retries for the
         # miss itself - never against a stale reviewer verdict from an earlier attempt. Reached
-        # with retries remaining (the route sends a spent ladder to review instead). When THIS
-        # attempt's mesh was reviewed and the review asked for a change - the reviewer-feedback
-        # retry on a caveated delivery candidate - the review's findings are what the builder
-        # gets (the reviewer branch below): the review was told the near-miss is accepted.
+        # with retries remaining (the route sends a spent ladder to review instead). When a
+        # dispute's review judged THIS attempt's mesh and asked for a change, the review's findings
+        # are what the builder gets (the reviewer branch below).
         gate_key = "domain_extent"
         source = "requirements_near_miss"
         from meshpipeline.engines import resolution_policy as _rp
@@ -113,7 +118,7 @@ async def node_classifier(state: PipelineState) -> dict:
         logger.info("Classifier: executor FAIL - gate=%s section=%s - job_id=%s",
                     gate_key or "(none)", section, job_id)
     else:
- # reviewer rejected: it DECLARED which axes failed and whether to start over
+ # a dispute's review: it DECLARED which axes failed and whether to start over
         axes    = failed_axes(state.get("reviewer_axis_findings", []) or [])
         rebuild = bool(state.get("reviewer_rebuild_required", False))
         summary = state.get("reviewer_feedback", "") or state.get("reviewer_verdict", "")

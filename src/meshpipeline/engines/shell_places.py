@@ -624,7 +624,7 @@ def row(local_id, applied: Mapping | None, mesh) -> dict | None:
             # told from the built elements: the largest there against the size our rules gave those faces
             big = float(np.percentile(0.5 * (lo_e[sel] + hi_e[sel]), 90))
             if big > (1 + 1e-3) * float(p.get("before_mm") or 0.0):
-                line += (f"; its largest are about {_g(big)} mm, coarser than the {_g(p['before_mm'])} mm our "
+                line += (f"; its largest are about {_g(big)} mm, coarser than the {_g(p['before_mm'])} mm the "
                          "accuracy rules use there, so results may be less exact")
         if p.get("piece"):
             # the words meant a piece of the part that is no face of its own: never told as plainly met

@@ -121,8 +121,8 @@ def _viewer_surface():
 
 
 def _run_driver():
-    # A TYPED cfMesh ROUND A BODY is the AI mesh engineer's (engines/cfd_engineer: Opus builds with it, looks and
-    # fixes); flow through a part and 2D keep this engine's builder loop
+    # A TYPED 3D cfMesh, round a body or through a part, is the AI mesh engineer's (engines/cfd_engineer: Opus builds
+    # with it, looks and fixes; engineer/routes/foam_cfd); only a 2D case keeps this engine's builder loop / rules plan
     from meshpipeline.engines.cfd_engineer import driver_for
     return driver_for
 
@@ -253,11 +253,6 @@ SPEC = EngineSpec(
         # staged surface carries them as separate STL solids (prepare_surface stages each under
         # the declared wall it matches).
         supports_multiple_wall_patches=True,
-        # A CAD file is tessellated as ONE surface (cad_tessellate.tessellate_to_stl), so the
-        # parts a STEP assembly names never reach geom.fms apart. Only STL solids are kept.
-        keeps_regions_from=("stl-solids",),
-        # every staged part is a wall patch, so with several walls each part must be one of them
-        parts_become_walls=True,
         # What this case writer builds. EXTERNAL: the far field is one box surface written as the
         # first non-wall patch (one), and a 2D case merges its front and back into exactly one
         # empty patch. INTERNAL: the carve delivers one wall and the declared ports.

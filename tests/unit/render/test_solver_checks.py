@@ -148,7 +148,7 @@ def test_one_nastran_table_is_read_everywhere_with_the_guides_own_definition():
         ("CPYRAM", "aspect", ">", 100.0, "PYR_AR"), ("CPYRAM", "scaled_jacobian", "<=", 0.0, "PYR_DETJ"),
         ("CPYRAM", "warp_cos", "<", 0.707, "PYR_WARP")}
     pyr_src = [s for e, _f, _o, _l, _n, s in SL.nastran_geomcheck() if e == "pyr"]
-    assert len(pyr_src) == 3 and all("our reading" in s and "lists no pyramid test" in s for s in pyr_src)
+    assert len(pyr_src) == 3 and all("a reading, not the guide's" in s and "lists no pyramid test" in s for s in pyr_src)
 
 
 def _pyramid_block():
@@ -172,7 +172,7 @@ def test_pyramids_are_judged_as_before_and_the_view_counts_them_the_same():
     view = next(s for s in SC.fea(P, solids=[("pyr", Y)])["solvers"] if s["key"] == "nastran")
     assert row["measured"] == view["elements_past"] == sq["nastran_elements"] > 0
     assert set(sq["nastran_past"]) <= {"PYR_AR", "PYR_DETJ", "PYR_WARP"}
-    assert all("our reading" in c["source"] for c in view["checks"])
+    assert all("a reading, not the guide's" in c["source"] for c in view["checks"])
 
 
 def _model_of(P, groups):

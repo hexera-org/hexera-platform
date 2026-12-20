@@ -42,7 +42,7 @@ def test_an_undeliverable_outcome_names_the_review_not_something():
     assert "passed every automatic check" in msg, "the mesh was validated - say so"
     assert "stopped making progress" in msg
     assert "twice" in msg, "the reruns already spent are part of the account"
-    assert "on our side" in msg and "run it again" in msg
+    assert "on our side" in msg and "Proceed on its card" in msg and "run it again" not in msg
     assert "did not pass review" not in msg, "a review that did not conclude judged nothing"
 
 

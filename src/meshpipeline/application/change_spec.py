@@ -44,13 +44,15 @@ READS_KEY = "change_reads"
 EDIT_TAG = "change"
 
 UNREAD_WORDS = ("Your words could not be read into your model this time ({why}), so this run made only the sizes, "
-                "counts and layers they ask. Send them again if something is missing.")
+                "counts and layers they ask.")
 WHOLE_WORDS = "The whole part was meshed again, because what you asked changes how it is meshed."
 #: ...as the clause the shell's local route gives for not being used (engines/shell_mark.local_reasons)
 WHOLE_CLAUSE = "what you asked changes how the part is meshed, so the whole part was meshed again"
 FLOW_WHY = ("a flow mesh is made of its own cells by its mesher - bodies are not shell, solid or hex there, and there "
             "is no element order or analysis")
-FLOW_WAY = 'To change the flow mesh, say a size, layers, or the mesher you want (for example "hex core" or "poly").'
+#: what a change can set on a flow mesh (wave 6: a plain fact, no word formula to type; and no 3D-only mesher named, as this
+#: line also reaches a 2D flow)
+FLOW_WAY = "A change to a flow mesh can set its sizes, its layers or its mesher."
 
 
 # #
@@ -510,7 +512,7 @@ def _filled(rec: Mapping) -> str:
         return ""
     share = f" ({filled / total:.0%} of the part's volume)" if total > 0 else ""
     return (f" To sweep it, holes across the sweep were filled in the hex mesh: {filled / 1000:.3g} cm3{share}, so "
-            "those holes are not in this mesh. To keep every hole, send back \"tetrahedral\".")
+            "those holes are not in this mesh. A tetrahedral mesh keeps every hole.")
 
 
 def _treatment_line(value: str, ids: list[str], built: Mapping, labels: Mapping[str, str], total: int,
@@ -594,8 +596,8 @@ def _other_line(path: str, value: Any, spec: Mapping, built: Mapping, labels: Ma
             return "not_done", f"{head}: not for a flow mesh - {FLOW_WHY}. {FLOW_WAY}", FLOW_WHY
         gap = MS.not_in_file(["analysis"], spec)
         if gap:
-            return "not_done", (f"{head}: kept in your model, not in the solver file yet - {gap}. The way on: say the "
-                                "supports or loads, and the file is written with it."), gap
+            return "not_done", (f"{head}: kept in your model, not in the solver file yet - {gap}. The solver file is "
+                                "written with it once the supports and loads are set."), gap
         return "done", f"{head}: done - written in the solver file.", ""
     if p[0] == "options" and len(p) == 2 and p[1] in MS.OPTION_ACTIONS:
         said = MS.OPTION_ACTIONS[p[1]][1]["said"](value)

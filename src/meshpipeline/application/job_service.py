@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 import meshpipeline.settings.providers as provcfg
 import meshpipeline.settings.runtime as rtcfg
+from meshpipeline.contracts.failure_cause import GO_AGAIN as _GO_AGAIN
 from meshpipeline.contracts.pipeline_state import PipelineState
 from meshpipeline.errors import SystemFailure as _SystemFailure
 from meshpipeline.persistence.repositories.job_repository import JobRepository
@@ -153,22 +154,6 @@ class JobService:
         return await job_repo.list_for_owner(db, owner_id, organization_id=organization_id,
                                              limit=limit, before=before)
 
-    async def list_conversations(self, db: AsyncSession, owner_id: str, *,
-                                 organization_id: str = "", limit: int = 25,
-                                 before: tuple[datetime, uuid.UUID] | None = None
-                                 ) -> list:
-        """One page of this tenant's conversations, newest first.
-
-        The session repository is constructed here rather than held at module scope, the same way
-        `create_session` above does it: this service's durable collaborator is the JOB repository,
-        and a conversation is something it reads on the API's behalf, not something it owns.
-        """
-        from meshpipeline.persistence.repositories.session_repository import SessionRepository
-        session_repo = SessionRepository()
-        return await session_repo.list_for_owner(db, owner_id, organization_id=organization_id,
-                                                 limit=limit, before=before)
-
-
     async def signed_url(self, storage_key: str, size_bytes: int | None = None) -> str:
         """A download link for one stored artifact, as the job read lists it.
 
@@ -266,9 +251,9 @@ class DisputeSeed:
 
 
 #: What the person is told when the mesh they asked about is no longer kept anywhere (VER-17).
-DISPUTE_MESH_GONE = ("I can't look at that mesh again: it is no longer kept, so there is nothing to check. "
-                     "Tell me what you want changed there (for example \"finer here\" or \"2 mm on this hole\") "
-                     "and send it, and I'll start a new run with it.")
+#: Plain words, no first person and no phrase to type: the way on is GO_AGAIN (application R11).
+DISPUTE_MESH_GONE = ("That mesh cannot be looked at again: it is no longer kept, so there is nothing to check. "
+                     f"{_GO_AGAIN}")
 
 
 class DisputeMaterialGone(_SystemFailure):

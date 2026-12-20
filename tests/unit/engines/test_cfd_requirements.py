@@ -221,23 +221,6 @@ def test_snappy_growth_is_cells_between_levels():
     assert CR.cells_between_levels(2.0) == 1
 
 
-def test_a_body_that_would_leak_keeps_its_sealing_level(tmp_path):
-    req, _d, _ = _read("surface cells 50 mm", sizes=[{"what": "near_wall", "value": 50, "unit": "mm",
-                                                       "quote": "surface cells 50 mm"}])
-    ask = CR.Ask(req, "snappy")
-    cap, lo, hi, _f = CR.snappy_levels(ask, 0.02, floor=3, level=3, flevel=4, regions=[], part_levels=False)
-    assert lo == hi == 3 and ask.rows[ask.rid("near_wall")]["status"] == "nearest"
-
-
-def test_a_place_not_in_the_model_is_told(tmp_path):
-    req, _d, _ = _read("refine the spoiler to 1 mm", local=[{"where": "the spoiler", "what": "size", "value": 1,
-                                                             "unit": "mm", "quote": "refine the spoiler to 1 mm"}])
-    ask = CR.Ask(req, "snappy")
-    CR.snappy_levels(ask, 0.02, floor=3, level=3, flevel=4, regions=["body", "wheels"], part_levels=False)
-    assert ask.rows[req["local"][0]["id"]]["status"] == "not_applied"
-    assert "spoiler" in ask.rows[req["local"][0]["id"]]["built"]
-
-
 # ------------------------------------------------------------------ cfMesh -----------------------------------------
 def _cfmesh(ws: Path, req=None) -> str:
     from meshpipeline.engines.cfmesh.cfmesh_runner import render_cfmesh_case
@@ -458,12 +441,20 @@ def test_nothing_read_leaves_the_quality_record_as_it_was(tmp_path):
 def test_an_error_of_ours_never_fails_the_mesh_and_is_told():
     req, _d, _ = _read("surface cells 2 mm", sizes=[{"what": "near_wall", "value": 2, "unit": "mm",
                                                       "quote": "surface cells 2 mm"}])
-    ask = CR.Ask(req, "snappy")
-    # a broken input inside the step: the engine's own levels come back, and the row says why nothing was applied
-    got = CR.snappy_levels(ask, None, floor=3, level=4, flevel=5, regions=[], part_levels=False)
-    assert got == (10, 4, 4, 5)
+    ask = CR.Ask(req, "cfmesh")
+    # a broken input inside the step: the plan comes back as it was, and the row says why nothing was applied
+    assert CR.cfmesh_wall(ask, 0.002, None, 0.0) == (0.002, 0.0, True, None)
     assert ask.rows[ask.rid("near_wall")]["status"] == "not_applied"
-    assert "error of ours" in ask.rows[ask.rid("near_wall")]["built"]
+    assert "an internal error" in ask.rows[ask.rid("near_wall")]["built"] and "ours" not in ask.rows[ask.rid("near_wall")]["built"]
     assert CR.snappy_dict(ask, "not a dict at all", wall_cell_m=None) == "not a dict at all"
 
 
+
+
+def test_assumed_flow_conditions_are_said_plainly():
+    # wave 6 J (decision 3): no product "we" in the lead of conditions nobody gave
+    import inspect
+    src = inspect.getsource(CR)
+    assert "From the default flow conditions (none were given):" in src
+    assert "\"From the flow conditions we assumed:\"" not in src and "(an error of ours)" not in src
+    assert "with our own setting" not in src

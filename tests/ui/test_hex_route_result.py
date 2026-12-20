@@ -413,7 +413,7 @@ def test_check_against_a_solver_on_a_hex_result_counts_and_jumps_over_every_elem
     # the checks met are said as met, in one line - none hidden
     met = [r for r in on["rows"] if not r["key"]]
     if not past:
-        assert [r["title"] for r in met] == [f"Every {nas['name']} check we measure is met ({len(nas['checks'])})"], on
+        assert [r["title"] for r in met] == [f"Every {nas['name']} check measured here is met ({len(nas['checks'])})"], on
     else:
         assert len(past) == len(nas["checks"]) or (met and met[-1]["title"].startswith("The other ")), on
     assert_clean(live, f"check against {solver} on a hex-route result ({case})")

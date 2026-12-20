@@ -44,10 +44,6 @@ class RequiredArtifactDeliveryError(RuntimeError):
         super().__init__(message)
         self.orphans = list(orphans or [])
 
-    @property
-    def orphaned_objects(self) -> list[str]:
-        return [o.object_key for o in self.orphans]
-
 
 class ArtifactDeliveryConflict(RequiredArtifactDeliveryError):
     pass
@@ -99,10 +95,6 @@ class ArtifactDeliveryReport:
     #: row, and the reconciler - which adopts an object a ready row owns and deletes one nobody
     #: owns - is told about each of them.
     stored: list[OrphanObject] = field(default_factory=list)
-
-    @property
-    def orphaned_objects(self) -> list[str]:
-        return [o.object_key for o in self.orphans]
 
     def required_all_delivered(self) -> bool:
         _done = {d["type"] for d in self.delivered}

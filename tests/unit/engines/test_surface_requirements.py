@@ -124,8 +124,8 @@ def test_the_thickness_row_is_told_as_a_surface_files():
     # no thickness used at all: not applied, with the reason; and no "half the wall" where there is no wall
     out = srq.told(rep, elements=100, thickness_mm=None, how={"by": None, "set_mm": 1.2, "differs": False},
                    unread="a range (1-2 mm thick)")
-    assert out["rows"][1]["delivered"] == ("not applied - a range (1-2 mm thick) was not read as a thickness: say it "
-                                           "in mm")
+    assert out["rows"][1]["delivered"] == ("not applied - a range (1-2 mm thick) was not read as a thickness: only a "
+                                           "thickness in mm is read")
     assert out["rows"][0]["delivered"] == "elements are about 3.9 mm"
     assert srq.told(None, elements=0, thickness_mm=None) is None
     assert srq.told({"rows": []}, elements=0, thickness_mm=1.2) is None      # nothing to say: the caller keeps its own

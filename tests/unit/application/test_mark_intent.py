@@ -130,7 +130,7 @@ def test_words_mapped_to_nothing_say_so_with_what_to_say_instead():
     assert ask["kind"] == "words" and ask["cannot"]
     row = MI.with_understood({"status": "done", "said": ""}, ask)
     assert row["status"] == "not_done" and MI.CANNOT in row["said"] and "paint this area red" in row["said"]
-    assert row["try"] == MI.SAY_INSTEAD
+    assert row["try"] == MI.MARK_CAN and "say" not in MI.MARK_CAN.lower() and '"' not in MI.MARK_CAN
     look = MI.fold(_notes(), {"1": {"asks": [], "look": True, "understood": "They doubt it."}})[1]["mark"]["ask"]
     assert look["kind"] == "look"
 

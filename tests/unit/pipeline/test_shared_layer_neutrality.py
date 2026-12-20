@@ -100,8 +100,10 @@ def test_flow_palette_keys_are_taught_in_the_engine_prompt():
 
 # the reviewer brief carries EVERY engine's authored recipe
 def test_reviewer_mesh_script_uses_the_engines_declared_files(tmp_path):
-    # The audit's concrete failure: a hardcoded system/meshDict left snappy visual
-    # reviews with NO mesh script. The block must read run_policy.required_files.
+    # The audit's concrete failure: a hardcoded system/meshDict left visual reviews with
+    # NO mesh script. The block must read run_policy.required_files. Shown on the engines the
+    # older reviewer still reviews (re-audit 3 tests R15: kept 2D flow runs on cfMesh / gmsh);
+    # a snappy run is 3D, Opus's, and its review is Opus's own.
     from meshpipeline.agents.reviewer.context import build_review_prompt
     manifest = {"domain": "x", "quality_criteria": {"criteria": []}, "patches": {}}
 
@@ -113,18 +115,13 @@ def test_reviewer_mesh_script_uses_the_engines_declared_files(tmp_path):
             engine=engine, purpose="external_cfd")
         return ctx
 
-    # snappy: BOTH declared dicts appear once present
+    # cfmesh: its declared dict appears; another engine's files beside it are not read for it
     (tmp_path / "system").mkdir()
-    (tmp_path / "system" / "blockMeshDict").write_text("SENTINEL_BLOCK")
     (tmp_path / "system" / "snappyHexMeshDict").write_text("SENTINEL_SNAPPY")
-    ctx = _brief("snappy")
-    assert "SENTINEL_BLOCK" in ctx and "SENTINEL_SNAPPY" in ctx
-    assert "UNTRUSTED ARTIFACT" in ctx #: the builder config is framed as untrusted evidence
-
-    # cfmesh: its dict appears; snappy's files are not read for it
     (tmp_path / "system" / "meshDict").write_text("SENTINEL_CF")
     ctx = _brief("cfmesh")
     assert "SENTINEL_CF" in ctx and "SENTINEL_SNAPPY" not in ctx
+    assert "UNTRUSTED ARTIFACT" in ctx #: the builder config is framed as untrusted evidence
 
 
 # deleted concepts stay deleted in the public docs

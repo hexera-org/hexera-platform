@@ -14,10 +14,13 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import format_parts as FP  # noqa: E402
-from tests.unit.engineer.recorded import checker_passes  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402
+    Recorded,
+    checker_passes,  # noqa: E402
+    reply,
+)
 
 from meshpipeline.engineer import part_input as PI  # noqa: E402
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea  # noqa: E402
 
 ANSWER = "I have read the part. For stress I would use quadratic tetrahedra, finer round the hole."
@@ -447,20 +450,27 @@ def test_a_size_nobody_has_measured_is_never_said(upload_read, tmp_path, monkeyp
 
 def test_the_wake_gives_opus_the_part_unless_a_run_is_going(monkeypatch):
     """The turn nobody typed, after a message answered while the part was unread: none while a run is going, none
-    once the chat is not the engineer's. (Its other rules: tests/unit/workspace/test_chatflow_turns.)"""
+    once the chat is not the engineer's (a kept route's part: Opus said it does not mesh it), decided by the real
+    ownership check on the session with its upload. (Its other rules: tests/unit/workspace/test_chatflow_turns.)"""
+    from tests.unit.agents.intake import kept_part
+
     from meshpipeline.application import engineer_chat as EC
-    row, asked = SimpleNamespace(id="s1", owner_id="u1"), []
+    said = [{"role": "user", "content": "mesh this bracket as a shell"}]
+    opus_row = kept_part.session(sid="s1", owner_id="u1", messages=said)
+    kept_row = kept_part.session(sid="s1", owner_id="u1", messages=kept_part.opus_off(said))
+    assert EC.owns(opus_row)
+    kept_part.assert_kept(kept_row)
+    asked: list = []
     monkeypatch.setattr(EC, "ask", lambda session, **kw: asked.append(kw) or "k1")
     monkeypatch.setattr(EC, "keep_wake", lambda sid, key: None)
     monkeypatch.setattr(EC, "_last_answered", lambda sid: {"key": "u1", "ended": 1.0, "unread": True})
     monkeypatch.setattr(EC, "busy", lambda sid: False)
     monkeypatch.setattr(EC, "running_key", lambda sid: "")
     monkeypatch.setattr(EC, "_claim_continuation", lambda sid, key: True)
-    for going, owns in ((True, True), (False, False)):
-        monkeypatch.setattr(EC, "_load_row", lambda sid, going=going: (row, going))
-        monkeypatch.setattr(EC, "owns", lambda session, owns=owns: owns)
+    for row, going in ((opus_row, True), (kept_row, False)):
+        monkeypatch.setattr(EC, "_load_row", lambda sid, row=row, going=going: (row, going))
         assert not EC.wake_reading("s1", "done") and asked == []
-    monkeypatch.setattr(EC, "owns", lambda session: True)
+    monkeypatch.setattr(EC, "_load_row", lambda sid: (opus_row, False))
     assert EC.wake_reading("s1", "done") and EC.wake_reading("s1", "failed")
     assert [a["text"] for a in asked] == [EC.PART_READ_TEXT, EC.PART_NOT_READ_TEXT]
     assert {a["kind"] for a in asked} == {EC.PART_READ_KIND}

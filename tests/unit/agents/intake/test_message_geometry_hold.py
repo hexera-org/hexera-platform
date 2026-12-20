@@ -3,25 +3,39 @@
 # through.
 # Boundaries: the authority's settle step with a fake repository; the store and the queue are stood
 # in for at the application seam.
+# The part is a kept route's by the real ownership check (re-audit 3 tests ROUTE 3; wave 3 decision 10): a STEP upload
+# whose flow is 2D (cfd_engineer.applies is False on 2D; the 2D flow stays a kept route, wave 4 decision 4), with its
+# purpose written. On a 3D elbow the same words are Opus's (engineer_chat.early_route -> message._opus_early: the
+# part check's bookkeeping only, tests/unit/agents/intake/test_older_routes_intake_opus_bookkeeping.py).
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.message as msg
 from meshpipeline.application import geometry_hold as gh
 
 SID = uuid.UUID("dddd1111-2222-4222-b222-dddddddddddd")
+WORDS = "water through this 2D channel section"
+INTERPRETATION = {"unit": "mm", "basis": "file_declared"}
+
+
+@pytest.fixture(autouse=True)
+def _interpretation(monkeypatch):
+    async def payload(*a):
+        return dict(INTERPRETATION)
+    monkeypatch.setattr(gh, "interpretation_payload", payload)
 
 
 def _locked(**over):
-    base = {"id": SID, "owner_id": "alice", "job_id": None, "geometry_source_id": None,
-            "geometry_interpretation_id": None, "intake_gate": {}, "messages": []}
+    base = {"purpose": "internal_cfd", "dimensionality": "2D"}     # (its unit read: geometry_interpretation_id)
     base.update(over)
-    return SimpleNamespace(**base)
+    row = KP.session(sid=SID, **base)
+    KP.assert_kept(row)
+    return row
 
 
 async def _settle(monkeypatch, *, applies, queued: bool = True, messages=None):
@@ -33,10 +47,9 @@ async def _settle(monkeypatch, *, applies, queued: bool = True, messages=None):
         return queued
     monkeypatch.setattr(gh, "queue_naming", _queue)
     repo = MagicMock(); repo.append_message = AsyncMock(); repo.set_intake_gate = AsyncMock()
-    inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content="water through this elbow",
-                                 organization_id="org-1")
+    inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=WORDS, organization_id="org-1")
     msgs = messages or [{"role": "assistant", "content": "What are you meshing this for?"},
-                        {"role": "user", "content": "water through this elbow"}]
+                        {"role": "user", "content": WORDS}]
     outcome = await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(), messages=msgs,
                                 revision="r1", session_repo=repo, logger=MagicMock())
     return outcome, repo, handed
@@ -47,10 +60,10 @@ async def test_the_first_answer_is_held_with_the_users_words_handed_to_the_namin
     outcome, repo, handed = await _settle(monkeypatch, applies="queue")
     assert outcome.status is msg.MessageStatus.geometry_hold and outcome.answered
     # CFDREQ-37: the typed answer is said back first (the code's sentence: no model in the unit tier), then the line
-    said = gh.DRAWING_MARK + " Okay, a CFD mesh with the flow through the part. Checking your part. It goes on by itself once the check is done; "         "anything I need from you, I'll ask here."
+    said = gh.DRAWING_MARK + " Okay, a CFD mesh with the flow through the part. Checking your part. It goes on by itself once the check is done; "         "anything it needs from you is asked here."
     assert outcome.reply == said
     assert handed["session_id"] == str(SID) and handed["owner_id"] == "alice"
-    assert handed["purpose"] == "water through this elbow" and handed["interpretation"] is None
+    assert handed["purpose"] == WORDS and handed["interpretation"] == INTERPRETATION
     repo.append_message.assert_awaited_once()
     assert repo.append_message.await_args.args[2:] == ("assistant", said)
 
@@ -81,11 +94,10 @@ async def test_a_hold_whose_message_cannot_be_stored_withdraws_its_naming_reques
     withdrawn: list = []
     monkeypatch.setattr(gh, "withdraw_naming", lambda sid: withdrawn.append(sid))
     repo = MagicMock(); repo.append_message = AsyncMock(side_effect=RuntimeError("db down"))
-    inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content="water through a pipe",
-                                 organization_id="")
+    inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=WORDS, organization_id="")
     with pytest.raises(RuntimeError):
         await msg._settle(inbound, AsyncMock(), gate={}, locked=_locked(),
-                          messages=[{"role": "user", "content": "water through a pipe"}],
+                          messages=[{"role": "user", "content": WORDS}],
                           revision="r1", session_repo=repo, logger=MagicMock())
     assert withdrawn == [str(SID)]
 

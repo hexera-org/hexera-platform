@@ -1,4 +1,4 @@
-# Responsibility: Verify CFDREQ-64/65 (engines/cfd_layers_here): boundary layers typed with faces picked are read for those faces (never every wall), the staged wall is split on them into a region of its own with its own count on snappyHexMesh inside a part and cfMesh, folded back into the wall after meshing, told as the nearest on the meshers with one stack for every wall, steered to the meshers that take them, and judged on the built mesh.
+# Responsibility: Verify CFDREQ-64/65 (engines/cfd_layers_here): boundary layers typed with faces picked are read for those faces (never every wall), the staged wall is split on them into a region of its own with its own count on snappyHexMesh inside a part and cfMesh, folded back into the wall after meshing, told as the nearest on the meshers with one stack for every wall, and judged on the built mesh.
 # Boundaries: requirement sets, one box's face map and staged surfaces built in the test (numpy, pyvista); the dictionaries are rendered, no mesher runs (the real meshes are the lab's proof).
 from __future__ import annotations
 
@@ -174,14 +174,13 @@ def test_cfmesh_cuts_geom_stl_and_writes_the_picked_patch_its_own_layers(tmp_pat
     assert set(solids) == {"body"}
 
 
-# -- the meshers with one stack, the steer, the measure ------------------------------------------------------------
+# -- the meshers with one stack, the measure ------------------------------------------------------------------
 
-def test_meshers_with_one_stack_tell_the_nearest_and_the_steer_knows_it():
+def test_meshers_with_one_stack_tell_the_nearest():
     req = {"rows": [{"id": "lh1", "field": LH.FIELD, "asked": "5 boundary layers on the face you picked"}],
            LH.KEY: [{"id": "lh1", "what": "count", "count": 5, "faces": ["Face_1"]}]}
     for engine, status in (("bodyfit", "nearest"), ("gmsh", "not_applied")):
         assert LH.not_built(engine)["status"] == status
-    assert CR._cannot("bodyfit", LH.FIELD) and not CR._cannot("snappy", LH.FIELD) and not CR._cannot("cfmesh", LH.FIELD)
     ask = CR.Ask(req, "bodyfit")
     assert ask.rows == {}
     assert LH.not_built("bodyfit")["built"].startswith("this mesher sets one layer stack for every wall")

@@ -8,9 +8,9 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.engineer import session as S
-from meshpipeline.engineer.ports import Recorded, reply
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 
@@ -243,7 +243,10 @@ def test_steps_used_up_with_nothing_built_delivers_the_safety_mesh_labelled_not_
 
 def test_a_study_workers_not_reviewed_line_survives_the_cell_cap():
     # FAMILY AND STUDY WORKERS INHERIT THE FLAG (application/study_workers.engineer_runner: an unreviewed build is
-    # "notes" with the plain line as its caveat); the cell cap's caveat is added, never in its place
+    # "not_reviewed" with the plain line as its caveat, never "notes"); the cell cap's caveat is added, never in its
+    # place, and the cap never turns it into "notes"
     from meshpipeline.application.study_workers import held_to_ceiling
-    got = held_to_ceiling({"status": "notes", "caveat": "This mesh was not reviewed.", "facts": {"cells": 100}}, 10)
-    assert got["caveat"].startswith("This mesh was not reviewed.") and "past the 10" in got["caveat"]
+    got = held_to_ceiling({"status": "not_reviewed", "caveat": "This mesh was not reviewed.",
+                           "facts": {"cells": 100}}, 10)
+    assert got["status"] == "not_reviewed"
+    assert got["caveat"].startswith("This mesh was not reviewed.") and "cell ceiling of 10" in got["caveat"]

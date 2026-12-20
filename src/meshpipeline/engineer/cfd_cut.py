@@ -312,6 +312,3 @@ class Cutter:
         return cut_image(self.scene, self.volume(), limit_deg=self.limit, cad=cad, redone=redone, width=width,
                          height=height, **kw)
 
-
-#: the part's fine tessellation for the CAD line on a cut (routes/gmsh_fea writes it)
-FINE_FILE = "cad_fine.npz"

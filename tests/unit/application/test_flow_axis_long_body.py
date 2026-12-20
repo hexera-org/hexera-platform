@@ -44,9 +44,8 @@ def test_hull_drawn_along_z_flows_along_its_length():
     assert p["flow_axis"] == "+z" and p["reference_length_mm"] == 860.0
     out = ES.settle(p, {}, read_setup_words(""))
     assert out["flow_axis"] == "+z" and out["reference_length_mm"] == 860.0
-    # a guess: said, asked with one question, and the picks are along it or across it
-    assert out["flow_axis_check"] is True and out["flow_axis_choices"] == ["+z", "+x"]
-    assert out["setup_lines"][0]["text"].startswith("Air flows along the 86 cm length (+z)")
+    # a guess: marked for the user to check
+    assert out["flow_axis_check"] is True
 
 
 def test_hull_old_reading_with_the_switch_off(switch_off):

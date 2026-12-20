@@ -29,7 +29,6 @@ from meshpipeline.contracts import model_spec as MS
 
 logger = logging.getLogger(__name__)
 
-RULE = MS.RULE_SPEC
 #: no time limit of the reader's own (None): the model route's own limits stand, and a part whose answer is late or
 #: cut off is read again in halves (brief_reader.read)
 MODEL_TIMEOUT_S: float | None = None
@@ -161,11 +160,6 @@ def _touching(ids: Sequence[str], neighbours: Sequence[Sequence[str]]) -> list[l
     """The pairs of these bodies that touch (each once)."""
     s = set(ids)
     return [[a, b] for a, b in neighbours if a in s and b in s and a != b]
-
-
-def _axis(text: str) -> str:
-    m = re.search(r"\b([xyz])\b", text.lower())
-    return m.group(1) if m else ""
 
 
 def _mm(num: str, unit: str) -> float:
@@ -462,8 +456,8 @@ def rules_read(words: Sequence[Mapping], facts: Mapping) -> dict:
             shell_w, solid_w = bool(_SHELL.search(head)), bool(_SOLID.search(head)) or (wants_hex and not exc)
             if re.search(r"\b(?:bottom|base|top|lid|side|this|that|these|those)\b", low) and not named_any \
                     and (shell_w or solid_w or _LEAVE.search(ask)):
-                question = question or ("Which part do you mean by \"" + _text_of(ask) + "\"? Click it on the model "
-                                        "and say \"this one\".")
+                question = question or ("Which part do you mean by \"" + _text_of(ask) + "\"? A click on it on the "
+                                        "model says which.")
                 spec["said"].append(_said(ask, "", "next_best", "the part these words name was not found - asked"))
                 continue
             if exc and exc_ids:
@@ -686,7 +680,7 @@ def rules_read(words: Sequence[Mapping], facts: Mapping) -> dict:
                     done.append(f"SPC on one central node, {via.upper()} to the bolts of "
                                 f"{_place_words(place, B, spec)}")
                     if both:
-                        done.append("(you gave two ways: the RBE2 one is set - say \"at each bolt\" to switch)")
+                        done.append("(you gave two ways: the RBE2 one is set)")
                 else:
                     spec["constraints"] = [{"kind": "spc", "at": f"bolts_of:{place}", "dofs": "123456", "via": None}]
                     done.append(f"SPC at each bolt of {_place_words(place, B, spec)}")
@@ -913,7 +907,7 @@ def _names_a_place(ask: str) -> bool:
 
 
 #: NOTE-49 (11 Dec, fault 5): a whole-mesh size no machine can mesh - more than BEYOND times the elements the largest
-#: machine holds - is one clear row, "not possible: about N elements; the finest we can do here is X mm", and the whole
+#: machine holds - is one clear row, "not possible: about N elements; the finest this part allows is X mm", and the whole
 #: mesh keeps the size it had ("0.001 mm everywhere" was told set, then "not retained" on the next turn). A size
 #: past the largest machine but within BEYOND is the user's, planned as any plan over its limit (PLAN-fea-8) and said.
 RULE_NOT_MESHABLE = "NOTE-49"
@@ -950,7 +944,7 @@ def not_meshable(size_mm: float, facts: Mapping, limit: int | None = None) -> st
             return ""
         finest = (TETS_PER_CUBE * vol / limit) ** (1.0 / 3.0)
         finest = float(f"{finest * 1.05:.2g}")
-        return f"not possible: about {_count_words(n)} elements; the finest we can do here is {finest:g} mm"
+        return f"not possible: about {_count_words(n)} elements; the finest this part allows is {finest:g} mm"
     except Exception:  # noqa: BLE001 - not judged: planned as asked
         return ""
 

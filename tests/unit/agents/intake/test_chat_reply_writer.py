@@ -12,6 +12,7 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import change_reply as CR
 from meshpipeline.agents.intake import message as M
@@ -296,7 +297,11 @@ def test_the_short_way_is_written_from_the_did_list_and_the_card(no_store, monke
     RW_ask, RW._ask = RW._ask, stub
     try:
         view = {"status": "done", "rows": PT.plain_face_rows(NOTE), "unsure": []}
-        reply, source = asyncio.run(PR.requirement_said(_session(), NOTE, view, note_id="", owner_id="u"))
+        # a real upload on a kept route (Opus's set_route said a shell): the plan step's checklist reads words only
+        # off Opus's parts (re-audit 5 tests R10)
+        session = kept_part.session(sid="s-1", messages=kept_part.opus_off(list(CONVERSATION)), user_notes=[NOTE])
+        kept_part.assert_kept(session)
+        reply, source = asyncio.run(PR.requirement_said(session, NOTE, view, note_id="", owner_id="u"))
     finally:
         RW._ask = RW_ask
     body = json.loads(stub.sent[0][-1]["content"].split("\n", 1)[1])

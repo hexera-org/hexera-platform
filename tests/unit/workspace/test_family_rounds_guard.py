@@ -12,9 +12,8 @@ import json
 import sys
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 from tests.unit.workspace.test_chat_fakes import _b, install
-
-from meshpipeline.engineer.ports import Recorded, reply
 
 SID = "0a0a0a0a-0000-4000-8000-0000000000fa"
 PF = "meshpipeline.engineer.ws_tools.part_facts"

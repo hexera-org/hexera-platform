@@ -374,7 +374,7 @@ def stop_without_building(workspace: Path, state, *, stopped: str) -> dict:
     mesher ran at all.
 
     * the last attempt's mesh passed its checks: the run ends on that mesh and its review (its
-      attempt count and workspace), exactly as a review-repeat stop does;
+      attempt count and workspace);
     * otherwise its verdict becomes this attempt's refusal (carry_last_verdict), and the attempt
       counter is spent, so the run goes to the executor once more and ends there."""
     if state.get("executor_success"):

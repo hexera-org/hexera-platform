@@ -13,9 +13,15 @@ SPENT = bcfg.MAX_BUILDER_RETRIES + 1
 
 
 def st(**over):
+    """A kept route's run (re-audit 3 tests R14): a 2D flow round a section on cfMesh, the run's engine switched from
+    gmsh where a story says so. A 3D flow run is Opus's: it never climbs this ladder (route_after_executor sends an
+    owned run to node_reviewer or _opus_after_failure first)."""
+    from meshpipeline.pipeline import opus_run
     base = {"executor_success": True, "retry_count": 1, "solvability_failed": False,
-            "requirement_caveats": [], "job_id": "j", "engine": "snappy"}
+            "requirement_caveats": [], "job_id": "j", "engine": "cfmesh", "purpose": "external_cfd",
+            "dimensionality": "2D"}
     base.update(over)
+    assert not opus_run.owns(base)
     return base
 
 
@@ -32,8 +38,8 @@ def test_a_resolution_note_with_the_ladder_spent_is_delivered_with_the_note():
 
 def test_a_switch_leaves_the_new_engine_one_rung():
     switched = st(requirement_caveats=[NOTE], retry_count=SPENT,
-                  engine_ladder={"switches": [{"from": "cfmesh", "to": "snappy"}]},
-                  resolution_ladder={"rung": 0, "engine": "snappy", "switched": True})
+                  engine_ladder={"switches": [{"from": "gmsh", "to": "cfmesh"}]},
+                  resolution_ladder={"rung": 0, "engine": "cfmesh", "switched": True})
     assert route_after_executor(switched) == "node_classifier"
     used = {**switched, "resolution_ladder": {"rung": 1, "switched": True, "after_switch": True},
             "retry_count": SPENT + 1}
@@ -49,7 +55,7 @@ def _sound_ws(tmp_path, name="attempt_1"):
     ws = tmp_path / name
     ws.mkdir()
     (ws / "mesh_manifest.json").write_text(json.dumps(
-        {"mesh_mode": "snappy", "cell_count": 1000, "quality": {"fatal": []}}))
+        {"mesh_mode": "cfmesh", "cell_count": 1000, "quality": {"fatal": []}}))
     return str(ws)
 
 
@@ -57,7 +63,7 @@ def test_a_failed_last_attempt_delivers_the_newest_sound_mesh(tmp_path):
     ws = _sound_ws(tmp_path)
     failed = st(executor_success=False, retry_count=SPENT, executor_failed_gate="finalize",
                 executor_failure_cause="engine_crashed",
-                sound_attempts=[{"attempt": 1, "workspace": ws, "engine": "snappy",
+                sound_attempts=[{"attempt": 1, "workspace": ws, "engine": "cfmesh",
                                  "requirement_caveats": [NOTE]}])
     assert route_after_executor(failed) == "node_deliver_sound"
     # and with no sound mesh, the run ends exactly as before
@@ -66,14 +72,14 @@ def test_a_failed_last_attempt_delivers_the_newest_sound_mesh(tmp_path):
 
 async def test_the_delivered_sound_mesh_carries_its_own_engine_and_notes(tmp_path):
     ws = _sound_ws(tmp_path)
-    failed = st(executor_success=False, retry_count=SPENT, engine="cfmesh",
+    failed = st(executor_success=False, retry_count=SPENT, engine="gmsh",
                 executor_failed_gate="manifest_valid", executor_failure_cause="mesh_quality",
                 openfoam_workspace=str(tmp_path / "attempt_2"),
-                sound_attempts=[{"attempt": 1, "workspace": ws, "engine": "snappy",
+                sound_attempts=[{"attempt": 1, "workspace": ws, "engine": "cfmesh",
                                  "engine_params": {"x": 1}, "requirement_caveats": [NOTE]}])
     out = await node_deliver_sound(failed)
     assert out["executor_success"] is True and out["executor_failed_gate"] == ""
-    assert out["openfoam_workspace"] == ws and out["engine"] == "snappy"
+    assert out["openfoam_workspace"] == ws and out["engine"] == "cfmesh"
     assert out["engine_params"] == {"x": 1}
     assert out["requirement_caveats"][0]["kind"] == rp.RESOLUTION_SHORT
     assert out["engine_ladder"]["delivered_from"]["rule"] == rp.LAD_DELIVER_SOUND

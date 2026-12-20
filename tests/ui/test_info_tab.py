@@ -272,8 +272,7 @@ def test_an_internal_flow_tab_is_editable_and_marks_no_hole_that_is_not_an_openi
       i.value = 'feed'; i.dispatchEvent(new Event('change', {{bubbles: true}})); }})()""")
     live.wait_for(f"document.querySelector('#gstage-{sid} .gc-amend').textContent.includes('already started')",
                   timeout=10, what="the refused change to be said")
-    assert _flow_state(live, sid)["saved"] == ("The run has already started, so this change was not used. "
-                                               "Say it in the chat to change the next run.")
+    assert _flow_state(live, sid)["saved"] == "The run has already started, so this change was not used."
     live.evaluate("window.__ran = {}")
     # a narrow window: the tab stacks under the part, nothing cut off, the chat below it
     _size(live, 820, 1000)

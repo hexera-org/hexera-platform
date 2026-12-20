@@ -171,7 +171,7 @@ ANALYSIS_LABELS = {k: label for k, label, _v in ANALYSES}
 #: The FEA path's one required question (design 3.2, Areen's words).
 ANALYSIS_QUESTION = "What will you analyze?"
 #: A "coming soon" pick, said plainly: what it is, and what happens instead.
-COMING_SOON = ("{label} is coming soon. For now I'll mesh the part as for static stress: the same "
+COMING_SOON = ("{label} is coming soon. For now the part is meshed as for static stress: the same "
                "solid mesh, with every face named, so you can set up the rest in your solver.")
 
 #: Which analysis the words name, most specific first: buckling before stress, fatigue before a
@@ -552,14 +552,6 @@ def reading_for(messages) -> PurposeReading:
     return PurposeReading(route=ROUTE_FLOW, why=f"still unclear after the {asked} question: the generic path")
 
 
-def question_for(reading: PurposeReading, messages) -> str:
-    """The question to ask now, or "" - the reading is settled, or a purpose question was asked
-    already (one question, never two)."""
-    if reading.settled or question_asked(messages):
-        return ""
-    return QUESTIONS.get(reading.ask, "")
-
-
 def choices_for(reply: str) -> list[dict]:
     """The buttons under an application question, by its exact words; [] for any other reply.
     `send` is what a click sends as the user's message; `soon` greys a "coming soon" choice
@@ -588,14 +580,14 @@ def choices_for(reply: str) -> list[dict]:
 
 #: THE HOLD LINE an FEA part is checked under (after the drawing mark, which the intake never
 #: reads as declared and the console holds the chat box on).
-FEA_HOLD = "checking your part. It goes on by itself once the check is done; anything I need from you, I'll ask here."
+FEA_HOLD = "checking your part. It goes on by itself once the check is done; anything it needs from you is asked here."
 #: Said with the hold for heat in a solid part, which version 1 does not mesh as its own kind yet.
-HEAT_IN_SOLID_NOTE = ("Heat moving through a solid part is coming soon. For now I'll mesh it as for "
+HEAT_IN_SOLID_NOTE = ("Heat moving through a solid part is coming soon. For now it is meshed as for "
                       "static stress: the same solid mesh, with every face named.")
 #: Said with the hold for electronics cooling from a file that is not an ECXML thermal model.
 ELECTRONICS_NOTE = ("For the full electronics-cooling setup (parts, powers and fans read from the "
                     "file), upload the ECXML model exported from your thermal tool. For this file "
-                    "I'll set up the cooling air.")
+                    "only the cooling air round it is set up.")
 
 
 def coming_soon_note(analysis: str) -> str:
@@ -632,9 +624,12 @@ def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool
 #: never decide whose part it is, nor its route. Opus reads every message before the plan step; its set_route
 #: (engineer/ws_tools/route_set) keeps what it read on the user's own message, as its reopen_part_check does
 #: (ANALYSIS_SET): every reader of the route then agrees - the part check's stage, the intake, and who answers. OPUS_OFF
-#: beside it: Opus read a route it does not mesh (a shell or shell + solid, 2D plane stress, a drawing, an ECXML model's
-#: electronics cooling); the older route answers, with the analysis Opus read, and reads the words by its own rules.
+#: beside it: Opus read a route it does not mesh (a shell or shell + solid, 2D plane stress, a 2D flow, a drawing, an
+#: ECXML model's electronics cooling); the older route answers, with the analysis Opus read, and reads the words by its
+#: own rules.
 OPUS_OFF = "opus_off"
+#: beside OPUS_OFF: the 2D case Opus read (set_route two_d, wave 4 decision 4) - a 2D flow or a 2D plane-stress model
+DIMENSIONALITY_SET, TWO_D = "dimensionality_set", "2D"
 #: what the pre-filter says of a conversation before its plan step: Opus's FEA solid, Opus's CFD (through or around
 #: known), Opus with the purpose still open (it asks), or not Opus's (an older route answers)
 OPUS_FEA, OPUS_CFD, OPUS_UNSAID, OPUS_NOT = "fea", "cfd", "unsaid", "off"
@@ -645,17 +640,30 @@ def _latest_user(messages) -> int | None:
                  if isinstance(messages[i], Mapping) and messages[i].get("role") == "user"), None)
 
 
-def with_route_set(messages, analysis: str, *, opus: bool = True) -> list:
+def with_route_set(messages, analysis: str, *, opus: bool = True, dimensionality: str = "") -> list:
     """The conversation with Opus's set_route kept on the user's latest message: `analysis` (a SET_ANALYSES key) under
-    ANALYSIS_SET, and OPUS_OFF when Opus said the part is not its to mesh (cleared when it says it is). As it was for an
-    analysis that is not a SET_ANALYSES key."""
+    ANALYSIS_SET, and OPUS_OFF when Opus said the part is not its to mesh (cleared when it says it is). `dimensionality`
+    "2D": Opus read a 2D case (a 2D flow, a 2D plane-stress model) - kept under DIMENSIONALITY_SET, always with OPUS_OFF
+    (Opus makes no 2D mesh: the kept 2D route sets it up). As it was for an analysis that is not a SET_ANALYSES key."""
     out = with_analysis(messages, analysis)
     at = _latest_user(out) if analysis in SET_ANALYSES else None
     if at is None:
         return out
-    row = {k: v for k, v in out[at].items() if k != OPUS_OFF}
-    out[at] = row if opus else {**row, OPUS_OFF: True}
+    two_d = str(dimensionality or "").strip().upper() == TWO_D
+    row = {k: v for k, v in out[at].items() if k not in (OPUS_OFF, DIMENSIONALITY_SET)}
+    if two_d:
+        row = {**row, DIMENSIONALITY_SET: TWO_D}
+    out[at] = row if opus and not two_d else {**row, OPUS_OFF: True}
     return out
+
+
+def two_d_set(messages) -> bool:
+    """Whether the route Opus set last is a 2D case it handed to the kept 2D route (set_route with two_d): the part
+    check's confirmation then leaves it to the older intake's own 2D questions (agents/intake/flow.owned), never the
+    questionnaire's 3D plan, so the part stays off Opus (engineer_chat.owns). False once a later message handed the part
+    back to Opus (_opus_set)."""
+    kept = _opus_set(messages)
+    return kept is not None and bool(kept.get(OPUS_OFF)) and kept.get(DIMENSIONALITY_SET) == TWO_D
 
 
 def _route_back_to_opus(text: str) -> bool:
@@ -707,6 +715,7 @@ __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", 
            "HEAT_IN_SOLID_NOTE", "MESH_AS_SAID", "MESH_MIXED", "MESH_SHELL", "MESH_SOLID", "MeshAsReading",
            "FEA_SOLID_HOLD", "PurposeReading", "ROUTES", "ROUTE_ELECTRONICS", "ROUTE_FEA",
            "ROUTE_FLOW", "THERMAL_QUESTION", "V1_ANALYSES", "analysis_of", "choices_for",
-           "coming_soon_note", "fea_hold_text", "mesh_as_answer", "mesh_as_of", "question_asked", "question_for", "read_purpose",
+           "coming_soon_note", "fea_hold_text", "mesh_as_answer", "mesh_as_of", "question_asked", "read_purpose",
            "reading_for", "set_analysis_line", "solid_fea", "with_analysis",
-           "OPUS_CFD", "OPUS_FEA", "OPUS_NOT", "OPUS_OFF", "OPUS_UNSAID", "opus_route", "with_route_set"]
+           "DIMENSIONALITY_SET", "OPUS_CFD", "OPUS_FEA", "OPUS_NOT", "OPUS_OFF", "OPUS_UNSAID", "TWO_D", "opus_route",
+           "two_d_set", "with_route_set"]

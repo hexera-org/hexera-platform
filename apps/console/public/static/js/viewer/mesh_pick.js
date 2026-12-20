@@ -19,7 +19,7 @@ const accentRgb = () => themeRgb("--mesh-selection", [0xe2 / 255, 0x2c / 255, 0x
 /* a face already sent: the quiet mark (--pick-kept), as at the plan step (face_pick.js KEPT_TOKEN) */
 const keptRgb = () => themeRgb(KEPT_TOKEN[0], KEPT_TOKEN[1]);
 export const OFF_FACE = "That click wasn't on a face of the part. Try again.";
-export const FACE_FAILED = "I couldn't read that face just now. Try again.";
+export const FACE_FAILED = "That face could not be read just now. Try again.";
 
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 

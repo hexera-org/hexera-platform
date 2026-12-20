@@ -385,8 +385,11 @@ def test_the_propose_tool_takes_a_reason_and_says_it_is_the_one_way_the_engine_i
     fn = next(t["function"] for t in intake.INTAKE_TOOLS if t["function"]["name"] == "propose_engine_selection")
     assert "reason" in fn["parameters"]["properties"]
     assert fn["parameters"]["required"] == ["engine"]
-    assert "the ONE way it is ever asked" in fn["description"]
+    assert "the ONE way it is ever settled; it is never asked" in fn["description"]
     assert "never proposed again" in fn["description"]
+    # wave 6 J: no tool describes an engine question that no longer exists ("I'd mesh this with X ... OK?")
+    for tool in intake.INTAKE_TOOLS:
+        assert "I'd mesh this with" not in tool["function"]["description"], tool["function"]["name"]
 
 
 def test_every_nudge_the_application_writes_is_marked_synthetic():

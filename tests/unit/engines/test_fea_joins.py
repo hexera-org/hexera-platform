@@ -390,7 +390,6 @@ def test_the_stage_proposes_each_gap_joint_in_plain_words(clean):
     words = [g["words"] for g in view["gap_joins"]]
     assert len(words) == 4 and all(" sits 0." in w and "joined across the gap" in w for w in words)
     assert "4 across a small gap" in view["summary"]
-    assert F.gap_joins_answer(False) is False and F.gap_joins_answer(None) is True
 
 
 # #

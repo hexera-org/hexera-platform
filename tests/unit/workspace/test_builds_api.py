@@ -40,7 +40,7 @@ def _three(ledger):
         got = BL.reserve_build(SID, parent=parent, study_id=None, round=None, started_by="user", worker_mode=None,
                                engine="gmsh")
         assert got == n
-        BL.attach_job(SID, n, str(uuid.UUID(int=n)))
+        ledger.attach_job(SID, n, str(uuid.UUID(int=n)))   # (the fake's stand-in for the database sync)
         BL.finish_build(SID, n, status="passed", facts={"cells": cells, "worst_shape": shape, "base_size_mm": 5 - n,
                                                        "y_plus_est_max": None},
                         steps=[{"name": "Filling the volume", "seconds": 30.0, "reused": False}],

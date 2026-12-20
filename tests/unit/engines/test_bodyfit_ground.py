@@ -98,8 +98,9 @@ def test_the_ground_is_laid_by_the_products_floor_rules(tmp_path):
         else:                                     # grazing: raised into it, never past the product's cap
             assert g["contact"] == "grazing" and 0.0 < g["at_m"] <= MAX_PENETRATION_SHARE * 0.2 + 1e-6
     assert ground_of(tris, {"intake_patches": _PATCHES[:2]}, 0) is None
-    with pytest.raises(GroundUnusable, match="into the ground"):
+    with pytest.raises(GroundUnusable, match="into the ground") as said:
         ground_of(tris, {"intake_patches": _PATCHES, "up_axis": "+z"}, 2)
+    assert "Say " not in str(said.value)          # the fact only: Opus reads it and asks (wave 5, cfd R3)
     g = ground_of(tris, {"intake_patches": _PATCHES, "up_axis": "-y"}, 0)
     assert g["axis"] == 1 and g["side"] == "max"
 

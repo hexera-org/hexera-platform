@@ -1,6 +1,6 @@
 # Responsibility: The size rows after a build: each size command's words say the size measured where it was asked (a region, a part, the whole model, a face, an edge) against the size asked - "measured 4.98 mm against the 5 mm asked", or how much coarser or finer with the number - never only the size that was asked.
 # Boundaries: reads the built mesh's measures (the facts and their arrays); meshes nothing. The sizer (engineer/gmsh_sizes.py) writes each size row before any element exists; this rewrites the words it wrote for each place, in order.
-# Collaborates with: engineer/routes/gmsh_cfd.py and engineer/routes/gmsh_fea.py (call it), engineer/mesh_facts.py (inside_region), engineer/gmsh_sizes.py (the words it replaces).
+# Collaborates with: engineer/routes/gmsh_fea.py (calls it), engineer/mesh_facts.py (inside_region), engineer/gmsh_sizes.py (the words it replaces).
 from __future__ import annotations
 
 from typing import Any
@@ -75,19 +75,6 @@ def rewrite(applied: list[dict[str, Any]], said: list[tuple[Any, Any, float, str
             taken.add(hit)
         row["note"] = "; ".join(pieces)
         row["done"] = bool(row.get("done")) and landed
-
-
-def region_rows(regions: list[tuple[Any, dict[str, Any], float]], applied: list[dict[str, Any]], C, H,
-                empty: str = "holds no element (it lies outside the mesh)") -> None:
-    """The region pieces of the size rows, measured: (command id, region, asked size) each."""
-    said = []
-    for cid, ref, asked in regions:
-        got = median_in(ref, C, H)
-        if got is None:
-            said.append((cid, ref, asked, f"{label(ref)} {empty}, so its {asked:g} mm sizes nothing", False))
-        else:
-            said.append((cid, ref, asked, *words(label(ref), got, asked)))
-    rewrite(applied, said)
 
 
 def solid_rows(controls: list[dict[str, Any]], applied: list[dict[str, Any]], facts: dict[str, Any], C, H, O,

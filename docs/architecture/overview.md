@@ -320,6 +320,7 @@ Tests: `tests/unit/application/test_policy_versions.py`,
 | **worker** | Celery worker running the pipeline | the LangGraph graph executes here |
 | **worker-geometry** | the geometry check: draws an upload and names its openings | the same image on its own `geometry_checks` queue, so an upload is drawn while a mesh runs rather than after it |
 | **worker-talk** | the engineer's chat: one turn per message | the same image on its own `engineer_talk` queue, 128 turns at once as threads of one process, so a message waits neither for another chat nor behind an upload's check |
+| **worker-study** | a study's worker engineers: one turn per study build | the same image on its own `study_workers` queue, four slots, so a study's builds never sit in front of a chat turn or an upload's check |
 | **worker-utility** | maintenance work (retention, reconciliation) | separate so a long mesh never blocks it |
 | **beat** | scheduled maintenance triggers | |
 | **postgres** | durable job, session, artifact and capture state | also the LangGraph checkpointer |

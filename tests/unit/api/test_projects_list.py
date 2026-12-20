@@ -2,8 +2,8 @@
 #   the same chat is a run, never a row), newest activity first, titled by the user's name, else the file; read in TWO
 #   lean queries that never select a job's whole dispatch payload or final record (the run list did, and the page gave
 #   up); fast on a user with hundreds of runs; and a rename that persists, is the caller's own and keeps its place.
-# Boundaries: the application module and the routes over a recording session double; Postgres timing lives in
-#   tests/integration/test_projects_list_postgres.py.
+# Boundaries: the application module and the routes over a recording session double (no Postgres timing test exists
+#   for it).
 from __future__ import annotations
 
 import time

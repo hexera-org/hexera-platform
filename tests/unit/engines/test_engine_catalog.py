@@ -51,9 +51,10 @@ def test_implemented_rows_declare_the_full_contract():
         # no matter the engine - every ValidationAxis must be covered (a concrete
         # check, or a justified applicable=False). No axis may be silently absent.
         from meshpipeline.engines.base import ValidationAxis
-        assert sp.validation_axes == set(ValidationAxis), (
+        axes = {c.axis for c in sp.validation_coverage}
+        assert axes == set(ValidationAxis), (
             f"{name} does not cover all validation axes: "
-            f"missing {set(ValidationAxis) - sp.validation_axes}")
+            f"missing {set(ValidationAxis) - axes}")
         for cov in sp.validation_coverage:
             assert cov.check and cov.rationale, (
                 f"{name} axis {cov.axis.value} declares no check/rationale")
@@ -113,7 +114,7 @@ def test_input_contract_rejects_unsuitable_dimensionality_at_intake():
     _m = " ".join(sn)
     assert not any(n in _m for n in engine_names() if not n.startswith("snappy")), \
         f"the rejection named a replacement engine unsolicited: {_m!r}"
-    assert "ask me to recommend" in _m
+    assert "an implemented engine meshes this dimensionality" in _m and "ask me" not in _m
     # cfmesh declares native 2D support (cartesian2DMesh) → no suitability rejection
     cf = validate_submission(_sub("cfmesh"))
     assert not any("cannot mesh" in e for e in cf), cf

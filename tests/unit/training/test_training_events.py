@@ -1,10 +1,10 @@
-# Responsibility: Verify the event log loads, filters and groups by attempt, skipping malformed lines.
+# Responsibility: Verify the event log loads events with their type and attempt, skipping malformed lines.
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from tests.capture_authority import seed_events
-from tests.unit.training._jsonl_projection import log_from_path
+from tests.unit.training._jsonl_projection import log_from_path, log_from_records, of_type
 
 from meshpipeline.capture.events import (
     _UNCONDITIONALLY_REQUIRED_EVENT_TYPES,
@@ -200,7 +200,7 @@ def test_blank_lines_are_skipped_gracefully(tmp_path):
 def test_events_of_type_filters_correctly(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-f", _retry_job("job-f"))
     log = EventLog("job-f", owner_id=CAPTURE_OWNER)
-    builder_events = log.events_of_type("builder_attempt")
+    builder_events = of_type(log, "builder_attempt")
     assert len(builder_events) == 2
     assert all(e.event_type == "builder_attempt" for e in builder_events)
 
@@ -208,27 +208,22 @@ def test_events_of_type_filters_correctly(capture_authority, tmp_path):
 def test_events_of_type_returns_empty_for_absent_type(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-g", _successful_job("job-g"))
     log = EventLog("job-g", owner_id=CAPTURE_OWNER)
-    assert log.events_of_type("classifier_run") == []
+    assert of_type(log, "classifier_run") == []
 
 
 
-def test_events_grouped_by_attempt(capture_authority, tmp_path):
+def test_events_carry_their_attempt(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-grp", _retry_job("job-grp"))
     log = EventLog("job-grp", owner_id=CAPTURE_OWNER)
-    groups = log.events_by_attempt()
-    assert 1 in groups
-    assert any(e.event_type == "builder_attempt" for e in groups[1])
-    assert any(e.event_type == "classifier_run"  for e in groups[1])
-    assert 2 in groups
-    assert any(e.event_type == "reviewer_run" for e in groups[2])
+    first = {e.event_type for e in log.load() if e.attempt == 1}
+    assert {"builder_attempt", "classifier_run"} <= first
+    assert any(e.event_type == "reviewer_run" for e in log.load() if e.attempt == 2)
 
 
-def test_events_without_attempt_go_into_bucket_zero(capture_authority, tmp_path):
+def test_events_without_attempt_carry_none(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-z", _successful_job("job-z"))
     log = EventLog("job-z", owner_id=CAPTURE_OWNER)
-    groups = log.events_by_attempt()
-    assert 0 in groups
-    types_in_zero = {e.event_type for e in groups[0]}
+    types_in_zero = {e.event_type for e in log.load() if e.attempt is None}
     assert "intake_complete" in types_in_zero
     assert "final_result_built" in types_in_zero
 
@@ -247,8 +242,8 @@ def test_three_attempt_job_has_three_attempt_buckets(capture_authority, tmp_path
     events.append(_event("final_result_built",   {}, ts_offset=40))
 
     seed_events(capture_authority, CAPTURE_OWNER, "job-3a", events)
-    groups = EventLog("job-3a", owner_id=CAPTURE_OWNER).events_by_attempt()
-    assert set(groups.keys()) >= {1, 2, 3}
+    attempts = {e.attempt for e in EventLog("job-3a", owner_id=CAPTURE_OWNER).load()}
+    assert attempts >= {1, 2, 3}
 
 
 
@@ -353,7 +348,7 @@ def test_ordering_invalid_for_out_of_order_timestamps():
     # Ordering is a property of the EVENT STREAM, so it is checked over the records themselves.
     # The authority stamps rows as they are inserted, so seeding through it would always produce a
     # well-ordered result and the assertion would pass vacuously.
-    report = EventLog.from_records("job-ood", [
+    report = log_from_records("job-ood", [
         {"record_type": "span_event", "trace_id": "job-ood", "ts": e["timestamp"],
          "name": e["event_type"],
          "attributes": ({"attempt": e["attempt"]} if e.get("attempt") is not None else {}),

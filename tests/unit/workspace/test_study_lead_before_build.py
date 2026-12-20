@@ -1,9 +1,8 @@
 # Responsibility: Verify how Opus's replies and Proceed behave before a build (dev, 18 Dec), with the recorded words:
 #   "Proceed" typed while Opus is on its first answer starts nothing and is queued for Opus at once, answered after that
-#   answer in its own turn (518ad6c4; chat flow 20 Dec); the
-#   reply to "why do u take so long to reply" is given only true facts about the app (f6682737); a file the FEA route
-#   takes is never turned away before a route (12a82b63 and f6682737, one IGES); the file's unit is asked for when it is
-#   what the part check waits for (f7da0adf, a BREP).
+#   answer in its own turn (518ad6c4; chat flow 20 Dec); the reply to "why do u take so long to reply" is given only
+#   true facts about the app (f6682737); the file's unit is asked for when it is what the part check waits for
+#   (f7da0adf, a BREP).
 # Boundaries: the REAL chat route, message authority, card record and history; Opus's turn and the writer's model are
 #   scripted (tests/unit/agents/intake/test_standard_questionnaire, test_unit_left_to_the_stage). No network, no model.
 from __future__ import annotations
@@ -24,9 +23,7 @@ from meshpipeline.agents.intake import unit_clarification as uc
 from meshpipeline.api.v1 import chat
 from meshpipeline.application import card_rule as CR
 from meshpipeline.application import engineer_chat as EC
-from meshpipeline.application import fea_check
 from meshpipeline.application import geometry_hold as gh
-from meshpipeline.application import surface_check as SC
 from meshpipeline.contracts.geometry_units import LengthUnit
 from meshpipeline.engineer.ws_tools import study_lead as T
 
@@ -207,7 +204,8 @@ async def test_the_recorded_question_is_answered_from_true_facts(monkeypatch):
     _check(monkeypatch, {"status": "ready", "facts": {}, "proposal": {}})
     _sent(41)
     ask = _writer(["I don't know why that one took long."])
-    await RW.before_route([{"role": "user", "content": WHY_SLOW}], WHY_SLOW, session_id=str(SID), ask_fn=ask)
+    await RW.unit_holds([{"role": "user", "content": WHY_SLOW}], WHY_SLOW, question=uc.QUESTION, session_id=str(SID),
+                        ask_fn=ask)
     assert "about_this_app" in _note(ask)                                 # (the old note held no fact about the app)
     me = _note(ask)["about_this_app"]
     assert me["the_part"] == RW.PART_READ_ONCE and "does not read, measure or check the part again" in me["the_part"]
@@ -244,83 +242,7 @@ async def test_opus_is_given_the_same_facts(monkeypatch):
     assert "reached you 90 s after" in told and "before they had seen it" in told
 
 
-# ----------------------------------------------------------------- 3. one file, one answer before and after the route
-#: A SOLIDWORKS IGES AS THE SCOUT READS IT: loose faces, no solid entity, the clean check's complaint not an open shell -
-#: the FEA panel says "Not clean - we'll still try" and plans a solid mesh (session 12a82b63)
-IGES = {"source_format": "iges", "solids": 0, "scale_to_m": 0.001, "size_mm": [120.0, 80.0, 40.0],
-        "validity": {"clean": False, "kind": "brep", "summary": "x",
-                     "reasons": [{"code": "bad_orientation", "severity": "error", "message": "a face is turned over"}]}}
-OPEN = {**IGES, "validity": {"clean": False, "kind": "brep", "reasons": [
-    {"code": "open_shell", "severity": "error", "message": "hole or open surface"}]}}
-ASKED = "can you mesh this file?"
-
-
-def test_the_file_the_fea_route_plans_is_never_said_to_have_no_solid():
-    assert fea_check.blocker(IGES, [], live=False)[0] == ""              # what the route does with it
-    assert SC.chat_fact(IGES, live=True) is None                         # (the old code: "can only be a shell mesh ...")
-    fea = SC.routes_for_chat(IGES)["FEA"]
-    assert fea["goes_ahead"] and fea["meshed_as"] == "solid" and "sewn into a solid" in fea["how"]
-    assert fea["the_part_panel_will_say"] == "Not clean - we'll still try"
-
-
-def test_a_file_the_route_does_stop_is_said_with_the_routes_own_words():
-    gap = {**OPEN, "fea_measure": None}
-    from meshpipeline.cad.fea_measure import FACT_KEY
-    gap = {**OPEN, FACT_KEY: {"measured": True, SC.KEY: {"kind": "gap", "faces": 9, "sheets": 1}}}
-    stop, _kind, way = fea_check.blocker(gap, [], live=False)
-    fea = SC.routes_for_chat(gap, live=False)["FEA"]
-    assert stop and fea == {"goes_ahead": False, "why": stop, "way_on": way}
-    assert SC.routes_for_chat(gap, live=False)["CFD, flow around the part"]["goes_ahead"]
-    sheet = {**OPEN, FACT_KEY: {"measured": True, SC.KEY: {"kind": "surface", "faces": 9, "sheets": 1}}}
-    assert SC.routes_for_chat(sheet)["FEA"]["meshed_as"] == "shell" and SC.routes_for_chat({}) == {}
-
-
-async def test_before_a_route_the_reply_never_sends_the_user_for_another_file(monkeypatch):
-    _check(monkeypatch, {"status": "ready", "facts": IGES, "proposal": {}})
-    ask = _writer(["The file isn't one closed solid, so please re-export it as a STEP for a solid mesh.",
-                   "Yes. FEA sews its faces into a solid first, so there's no need to re-export it."])
-    got = await RW.before_route([{"role": "user", "content": ASKED}], ASKED, session_id=str(SID), ask_fn=ask)
-    note = _note(ask)
-    assert "the_file" not in note.get("part", {}) and note["facts"][RW.ROUTES_KEY]["FEA"]["goes_ahead"] is True
-    assert len(ask.sent) == 2 and "takes this one as it is" in ask.sent[1][-1]["content"]
-    assert got.startswith("Yes. FEA sews")
-
-
-def test_flow_through_a_broken_surface_is_said_as_the_stage_says_it():
-    from meshpipeline.application import geometry_confirmation as GC
-    assert SC.routes_for_chat(IGES)["CFD, flow through the part"]["goes_ahead"] is True
-    inside, surface = {"mapped": True, "has_inside": False}, {"open_edges_not_openings": 3, "pieces": 1}
-    through = SC.routes_for_chat({**IGES, "inside": inside, "surface": surface})["CFD, flow through the part"]
-    assert through["goes_ahead"] is False and "3 open edges" in through["why"]
-    assert through["why"] == GC.flow_question(inside, [], surface)                # the 409 the stage's confirm gives
-    open_inside = SC.routes_for_chat({**IGES, "inside": {"mapped": True, "has_inside": True}, "surface": surface})
-    assert open_inside["CFD, flow through the part"]["goes_ahead"] is True
-
-
-@pytest.mark.parametrize("said, flagged", [
-    ("The file isn't one closed solid, so a solid mesh needs a STEP re-export, or use shells.", True),
-    ("Upload the part as one closed solid.", True),
-    ("Please save it as a STEP and send it again.", True),
-    ("There's no need to re-export it.", False),
-    ("You don't have to upload it again as a STEP.", False),
-    ("You don\u2019t need to re-export anything.", False),
-    ("FEA sews the faces into a solid, then meshes that.", False),
-])
-def test_the_guard_reads_an_ask_for_another_file(said, flagged):
-    b = {"facts": {RW.ROUTES_KEY: SC.routes_for_chat(IGES)}}
-    assert bool(RW.check(said, b)) is flagged
-
-
-async def test_a_file_fea_cannot_take_may_still_be_asked_for_again(monkeypatch):
-    from meshpipeline.cad.fea_measure import FACT_KEY
-    gap = {**OPEN, FACT_KEY: {"measured": True, SC.KEY: {"kind": "gap", "faces": 9, "sheets": 1}}}
-    _check(monkeypatch, {"status": "ready", "facts": gap, "proposal": {}})
-    said = "Close the gaps in your CAD and export it again as a STEP."
-    ask = _writer([said])
-    assert await RW.before_route([{"role": "user", "content": ASKED}], ASKED, session_id=str(SID), ask_fn=ask) == said
-
-
-# --------------------------------------------------------------------------------- 4. the unit, asked for when it holds
+# --------------------------------------------------------------------------------- 3. the unit, asked for when it holds
 MISSILE = [1200.0, 150.0, 150.0]
 
 
@@ -405,7 +327,7 @@ async def test_a_confirm_refused_for_the_unit_asks_in_the_chat_once(monkeypatch)
     question = await part.refused()
     assert await part.refused() == question and part.said == [("assistant", question)]
     settled = await part.say("it's in metres")
-    assert part.recorded == [LengthUnit.metre] and "only thing I was waiting for" in settled.reply
+    assert part.recorded == [LengthUnit.metre] and "only open question" in settled.reply
 
 
 async def test_other_words_are_answered_and_the_question_follows(monkeypatch):

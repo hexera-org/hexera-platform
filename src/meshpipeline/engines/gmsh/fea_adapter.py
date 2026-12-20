@@ -1,5 +1,5 @@
 # Responsibility: gmsh as an FEA engine adapter: mesh the staged CAD solid exactly as the FEA plan (fea_plan.json) says - its base size, its zones as gmsh size fields, its mesh settings - and write the deck, the quality record and the plan's rules as measured on the mesh.
-# Boundaries: plan in, mesh out. It decides no size (engines/fea_plan.py does); it runs inside the mesh runner, called by engines/gmsh/driver.main when the workspace holds a plan (the shell + solid run's solid region, CRS's product_fea check, a send-back's local rework).
+# Boundaries: plan in, mesh out. It decides no size (engines/fea_plan.py does); it runs inside the mesh runner, called by engines/gmsh/driver.main when the workspace holds a plan (the shell + solid run's solid region, CRS's product_fea check).
 # Collaborates with: engines/fea_size_field.group_zones (the same zone groups the estimate read), engines/fea_checks.py (the rules measured), engines/gmsh/driver.py (deck writer, quality helpers), engines/gmsh/abaqus_deck.py.
 """THE PLAN, MESHED BY GMSH.
 

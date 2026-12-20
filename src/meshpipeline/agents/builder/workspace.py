@@ -154,12 +154,7 @@ def _write_workspace_context_files(
 
 
 # The READ side of these files lives in engines.workspace_facts (the neutral layer,
-# so engine bundles never import meshpipeline.agents.*); re-exported here for this package's callers.
-from meshpipeline.engines.workspace_facts import (  # noqa: F401
-    read_dimensionality,
-    read_engine_params,
-    read_flow_topology,
-)
+# so engine bundles never import meshpipeline.agents.*).
 
 
 def _setup_workspace(job_id: str, attempt_num: int, engine: str = "",

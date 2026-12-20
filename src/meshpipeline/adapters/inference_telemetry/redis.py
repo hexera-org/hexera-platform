@@ -59,9 +59,6 @@ class RedisInferenceTelemetrySink:
     def recent(self, limit: int = 100) -> list[dict[str, Any]]:
         return self._read(_feed_key(), limit)
 
-    def for_job(self, job_id: str, limit: int = _JOB_KEEP) -> list[dict[str, Any]]:
-        return self._read(_job_key(job_id), limit)
-
     def _read(self, key: str, limit: int) -> list[dict[str, Any]]:
         raw = self._client().lrange(key, 0, max(0, limit - 1))
         out: list[dict[str, Any]] = []

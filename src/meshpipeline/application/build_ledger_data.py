@@ -93,6 +93,9 @@ def _fmt(v: Any) -> str:
 
 #: the check results that do not pass: a check not measured is no pass (as the study's judge reads it)
 NOT_PASSING = ("failed", "not_measured")
+#: the build statuses whose review is open (contracts/workspace.BuildStatus), and the check name a plot point says for it
+OPEN_REVIEW = ("concerns", "not_reviewed")
+OPEN_REVIEW_CHECK = "review"
 
 
 def series_of(spec: Mapping, builds: Sequence[Mapping]) -> dict[str, Any]:
@@ -118,6 +121,12 @@ def series_of(spec: Mapping, builds: Sequence[Mapping]) -> dict[str, Any]:
                  "c": _value(b, spec.get("colour_by")), "line": _value(b, spec.get("lines_by")),
                  "fails": [str(c.get("name")) for c in checks if c.get("result") in NOT_PASSING]}
         unmeasured = [str(c.get("name")) for c in checks if c.get("result") == "not_measured"]
+        if with_checks and b.get("status") in OPEN_REVIEW:
+            # A MESH DELIVERED WITH CONCERNS, OR THAT NOBODY REVIEWED, NEVER PASSES (study_pick.judge reads the same):
+            # its review is a check it does not pass, so the plot's "Best" is never it
+            point["fails"].append(OPEN_REVIEW_CHECK)
+            if b.get("status") == "not_reviewed":
+                unmeasured.append(OPEN_REVIEW_CHECK)
         if unmeasured:
             point["unmeasured"] = unmeasured
         points.append(point)

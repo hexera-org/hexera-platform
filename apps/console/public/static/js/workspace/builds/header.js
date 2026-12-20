@@ -2,7 +2,7 @@
 //                 steps with their times (or "Reused"), and Opus's tries folded under one line.
 // Boundaries: DOM for the header only. "Tag as version" tags nothing: it hands its words to the chat (onAsk).
 import { esc } from "../../core/format.js";
-import { engineShort, ordinal, statusRole, stepTime } from "../frame/format.js";
+import { engineShort, ordinal, statusRole, statusWord, stepTime } from "../frame/format.js";
 
 /** "Opus tried 3, kept the 2nd" - only when Opus built more than one try inside this build. */
 export function triesLine(tries) {
@@ -26,7 +26,7 @@ export function buildHeaderHtml(b) {
     `<li${x.kept ? ' class="bh-kept"' : ""}><span>${x.kept ? "Kept" : "Not kept"}</span> ${esc(x.why || "")}</li>`).join("")}</ol></details>` : "";
   return `<div class="bh" data-n="${b.number}">`
     + `<div class="bh-top"><h3 class="bh-title">Build #${b.number}`
-    + ` · <span class="bh-word" data-role="${role}">${esc(b.status_words || b.status)}</span>`
+    + ` · <span class="bh-word" data-role="${role}">${esc(statusWord(b.status, b.status_words))}</span>`
     + `${eng ? ` · <span class="bh-eng">${esc(eng)}</span>` : ""}</h3>`
     + `${b.status === "building" ? "" : `<button type="button" class="bh-tag" data-n="${b.number}">Tag as version</button>`}</div>`
     + (rows ? `<div class="bh-h">Steps</div><ol class="bh-steps">${rows}</ol>` : "")

@@ -861,7 +861,9 @@ def note_lines(c: Mapping) -> list[str]:
                 "  - The mesh has more cells than one job is built to.",
                 "    It is sound, so it is delivered as it is. Make sure your solver machine has "
                 "the memory for it."]
-    x, floor = _num(c.get("cells_across")), _num(c.get("floor")) or 12.0
+    from meshpipeline.engines.passage import PASSAGE_FLOOR_CELLS
+    # (a note with no floor recorded: the rule's own floor, never a literal of its own - wave 6 J)
+    x, floor = _num(c.get("cells_across")), _num(c.get("floor")) or float(PASSAGE_FLOOR_CELLS)
     near = c.get("narrowest") if isinstance(c.get("narrowest"), Mapping) else {}
     at = near.get("at_m") if isinstance(near, Mapping) else None
     width = _mm(_num(near.get("width_m"))) if isinstance(near, Mapping) else None
@@ -871,9 +873,9 @@ def note_lines(c: Mapping) -> list[str]:
         if at:
             head += ", at (" + ", ".join(f"{float(v) * 1000:.0f}" for v in at) + ") mm"
         head += ")"
-    lines = [head + (f" has about {x:.1f} cells across it. Our floor is {floor:g}, and 20 to 40 "
+    lines = [head + (f" has about {x:.1f} cells across it. The floor is {floor:g}, and 20 to 40 "
                      "is common practice." if x is not None else
-                     f" has fewer cells across it than our floor of {floor:g}.")]
+                     f" has fewer cells across it than the floor of {floor:g}.")]
     if x is not None and x > 0:
         lines.append(f"    That is {max(0.0, floor - x):.1f} cells short ({x / floor * 100:.0f}% "
                      "of the floor) at the narrowest 5% of the wall; the rest of the mesh is "
@@ -886,16 +888,16 @@ def note_lines(c: Mapping) -> list[str]:
         from meshpipeline.contracts.mesh_machine import normal_cells
         if int(limit) != normal_cells():
             # the plan was held to the user's own count (CFDREQ-3): theirs, not a limit of ours
-            lines.append(f"    Our full rule for every gap would need about {needed / 1e6:.0f} M cells, "
+            lines.append(f"    The full rule for every gap would need about {needed / 1e6:.0f} M cells, "
                          f"more than the {limit / 1e6:.3g} M you asked for, so this mesh puts as many "
                          "cells in the gaps as that allows.")
         else:
-            lines.append(f"    Our full rule for every gap would need about {needed / 1e6:.0f} M cells, "
+            lines.append(f"    The full rule for every gap would need about {needed / 1e6:.0f} M cells, "
                          f"more than the {limit / 1e6:.0f} M one job can build, so this mesh puts "
-                         "as many cells in the gaps as that limit allows. Ask for about "
-                         f"{needed / 1e6:.0f} M cells in your notes and it is meshed on a bigger machine.")
+                         "as many cells in the gaps as that limit allows. A mesh of about "
+                         f"{needed / 1e6:.0f} M cells is meshed on a bigger machine.")
     lines.append("    The mesh is sound - no broken cells - so it is delivered. If the flow in "
-                 "that gap matters to you, ask for a finer mesh there.")
+                 "that gap matters to you, a finer mesh there resolves it.")
     return lines
 
 

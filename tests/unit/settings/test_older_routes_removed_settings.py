@@ -36,3 +36,30 @@ def test_the_deploy_drops_every_deleted_setting():
 def test_a_stale_value_is_named_at_startup_not_ignored():
     found = dict(inventory.retired_present({"FEA_AI": "off", "CFD_WRAP_ENABLED": "true", "PATH": "/bin"}))
     assert set(found) == {"FEA_AI", "CFD_WRAP_ENABLED"}
+
+
+def test_a_blank_retired_name_is_not_refused():
+    # every developer's .env was copied from an older .env.example that still listed these, blank
+    found = dict(inventory.retired_present({"DEEPSEEK_API_KEY": "", "REVIEWER_MODEL": "  ", "FEA_AI": "off"}))
+    assert set(found) == {"FEA_AI"}
+
+
+def test_the_workers_mesh_job_and_sweep_log_a_retired_name(monkeypatch, caplog):
+    import logging
+
+    from meshpipeline.runtime import retired_names
+
+    monkeypatch.setenv("CFD_WRAP_ENABLED", "sentinel-value-7")
+    monkeypatch.setenv("DEEPSEEK_MODEL", "")
+    with caplog.at_level(logging.WARNING, logger=retired_names.__name__):
+        assert retired_names.warn("celery worker") == ["CFD_WRAP_ENABLED"]
+    assert "CFD_WRAP_ENABLED was removed" in caplog.text and "DEEPSEEK_MODEL" not in caplog.text
+    assert "sentinel-value-7" not in caplog.text                     # a name and its guidance, never the value
+
+
+def test_every_process_but_the_api_names_retired_settings_through_one_call():
+    runtime = ROOT / "src" / "meshpipeline" / "runtime"
+    for where, entry in (("celery worker", "celery_worker.py"), ("mesh job", "mesh_runner.py"),
+                         ("maintenance sweep", "maintenance_sweep.py")):
+        text = (runtime / entry).read_text()
+        assert "retired_names import warn" in text and f'("{where}")' in text, entry

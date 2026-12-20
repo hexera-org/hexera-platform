@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.agents.reviewer.context import layer_policy_line
 from meshpipeline.engines.snappy import foam_exec as FE
 from meshpipeline.engines.snappy import snappy_runner as R
 
@@ -127,18 +126,6 @@ def test_fatal_points_are_capped_to_a_sample(tmp_path, monkeypatch):
 
     monkeypatch.setattr(FE, "run_guarded", fake_run)
     assert len(FE.fatal_points(tmp_path, limit=10)) == 10
-
-
-# -- the repair --------------------------------------------------------------------------------
-
-
-def test_the_reviewer_is_told_exactly_what_the_repair_left_out():
-    line = layer_policy_line({"mode": "split", "requested_layers": 3, "repair_stage": 1,
-                              "classes": {"normal": {"n_layers": 3, "area_frac": 0.9},
-                                          "repair": {"n_layers": 0, "area_frac": 0.0123,
-                                                     "points": 2, "radius_m": 0.05}}})
-    assert "2 spot(s)" in line and "50.0 mm" in line and "1.2% of the wall area" in line
-    assert "full 3 layers" in line and "real finding" in line
 
 
 # -- the driver's decision ---------------------------------------------------------------------

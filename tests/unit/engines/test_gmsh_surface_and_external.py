@@ -55,15 +55,19 @@ def test_a_closed_stl_fluid_domain_meshes_with_its_ports_bound(tmp_path):
     assert (ws / "mesh.inp").exists()
 
 
-def test_a_cad_body_is_cut_out_of_a_far_field_box_sized_as_requested(tmp_path):
+def test_a_cad_body_is_cut_out_of_a_far_field_box_sized_by_its_plan(tmp_path):
+    # the box's margins are the plan's (gmsh_spec domain_margin); extents captured from the user's words are not read
+    # (cfd R4: every 3D flow run is Opus's)
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 
     from meshpipeline.engines.domain_extent_gate import evaluate_domain_extents
     ports = [{"name": "car", "type": "wall"}, {"name": "outer", "type": "farfield"}]
-    far = {"requested_extents": {"upstream": 2, "downstream": 3, "lateral": 2, "vertical": 2},
-           "flow_axis": "+x"}
+    far = {"requested_extents": {"upstream": 7, "downstream": 7, "lateral": 7, "vertical": 7}, "flow_axis": "+x"}
     ws = _ws(tmp_path, "external", ports, input_kind="body-surface", far=far)
+    spec = json.loads((ws / "gmsh_spec.json").read_text())
+    (ws / "gmsh_spec.json").write_text(json.dumps({**spec, "domain_margin": {"up": 2, "down": 3, "side": 2,
+                                                                             "vert": 2}}))
     w = STEPControl_Writer()
     w.Transfer(BRepPrimAPI_MakeBox(0.4, 0.2, 0.1).Shape(), STEPControl_AsIs)
     w.Write(str(ws / "geometry.step"))
@@ -77,7 +81,8 @@ def test_a_cad_body_is_cut_out_of_a_far_field_box_sized_as_requested(tmp_path):
     assert finalize(str(ws), intake_patches=ports, engine="gmsh", domain="box body",
                     flow_topology="external")["success"]
     manifest = json.loads((ws / "mesh_manifest.json").read_text())
-    v = evaluate_domain_extents(far["requested_extents"], 0.4, manifest, flow_axis="+x")
+    v = evaluate_domain_extents({"upstream": 2, "downstream": 3, "lateral": 2, "vertical": 2}, 0.4, manifest,
+                                flow_axis="+x")
     assert v.status == "pass", (v.detail, v.misses)
 
 

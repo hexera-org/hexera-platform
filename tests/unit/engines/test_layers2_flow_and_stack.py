@@ -49,8 +49,7 @@ def test_switch_off_is_plus_x():
 def test_ground_under_the_long_axis_keeps_plus_x():
     state = {"intake_patches": [{"name": "ground", "role": "ground", "type": "wall"}], "up_axis": "+z"}
     from meshpipeline.engines.ground_plane import ground_patch_name
-    if not ground_patch_name(state["intake_patches"]):
-        pytest.skip("this patch list declares no ground here")
+    assert ground_patch_name(state["intake_patches"]), "this patch list declares a ground"
     assert D.flow_axis_said({}, *HULL, state)[0] == "+x"
 
 

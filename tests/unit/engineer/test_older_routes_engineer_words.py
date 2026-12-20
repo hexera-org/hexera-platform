@@ -10,8 +10,9 @@ import inspect
 from pathlib import Path
 from types import SimpleNamespace
 
+from tests.unit.engineer.recorded import Recorded, reply
+
 from meshpipeline.engineer import session as S
-from meshpipeline.engineer.ports import Recorded, reply
 
 
 def _talk(tmp_path: Path, engineer=None, purpose: str = "fea") -> S.EngineerSession:
@@ -146,9 +147,24 @@ def test_the_run_box_line_is_opus_status_as_written_and_a_long_one_goes_back(tmp
 
 def test_the_codes_own_fallback_lines_never_speak_as_the_assistant(tmp_path):
     s = _talk(tmp_path)
-    assert s._fallback_words("stopped") == "No mesh could be built for this part. Nothing was delivered."
+    from meshpipeline.engines.fea_engineer import NEXT_STEP
+    assert s._fallback_words("stopped") == f"No mesh could be built for this part, so nothing was delivered. {NEXT_STEP}"
     src = inspect.getsource(S.EngineerSession._fallback_end)
     assert "I couldn't" not in src and "The engineer could not answer just now" in src
+
+
+def test_the_record_only_reply_ends_on_the_way_on_never_a_promise_from_typed_words(tmp_path):
+    # re-audit 4 end_to_end R3: at the stage before the plan step nothing is measured from words - Opus plans and the
+    # card's Proceed builds - so the record-only reply ends on fea_engineer.NEXT_STEP
+    from meshpipeline.engines.fea_engineer import NEXT_STEP
+    s = _talk(tmp_path)
+    s._last_delivered = lambda: None
+    for t in ({}, {"part_builds": ["b1"]}):
+        s.t = {**s.t, **t}
+        said = s._record_reply()
+        assert said.endswith(NEXT_STEP) and "Say what" not in said and "ask about" not in said
+    s._last_delivered = lambda: {"elements": 12000}
+    assert s._record_reply().startswith("The mesh you have now has 12,000 elements.")
 
 
 # --------------------------------------------------------------- R18: a worker's report is never cut silently

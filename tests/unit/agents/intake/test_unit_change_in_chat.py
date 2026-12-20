@@ -5,6 +5,10 @@
 # nothing.
 # Boundaries: the message authority's settle step with a fake repository; the unit change itself
 # is covered in tests/unit/application/test_unit_change.py.
+# The turns stand on a kept route's part by the real ownership check (re-audit 3 tests ROUTE 4; wave 3 decision 10): a
+# STEP upload of a 2D section whose flow is written (cfd_engineer.applies is False on 2D). On a part Opus owns the
+# unit is Opus's set_unit (application/unit_change.engineer_unit_change) and no unit rule runs on its words
+# (test_fea_mesh_formats.test_on_a_part_opus_owns_no_unit_is_asked_or_recorded_here).
 from __future__ import annotations
 
 import time
@@ -13,6 +17,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 import meshpipeline.agents.intake.message as msg
 import meshpipeline.agents.intake.unit_clarification as uc
@@ -81,7 +86,7 @@ async def test_a_unit_change_that_cannot_re_read_the_confirmed_sizes_changes_not
                                 session_repo=repo, logger=MagicMock())
     assert outcome.status is msg.MessageStatus.unit_changed and outcome.answered
     assert outcome.reply == msg.UNIT_CHANGE_FAILED.format(unit="metres")
-    assert "changed nothing" in outcome.reply
+    assert "nothing changed" in outcome.reply
     repo.set_intake_gate.assert_not_awaited()
     assert repo.append_message.await_args.args[2:] == ("assistant", outcome.reply)
 
@@ -100,10 +105,11 @@ async def test_a_stage_unit_change_withdraws_a_live_proposal_through_the_intake_
 
 
 def _locked(**over):
-    base = {"id": SID, "owner_id": "alice", "job_id": None, "geometry_source_id": uuid.uuid4(),
-            "geometry_interpretation_id": uuid.uuid4(), "intake_gate": {}, "messages": []}
+    base = {"geometry_interpretation_id": uuid.uuid4(), "purpose": "external_cfd", "dimensionality": "2D"}
     base.update(over)
-    return SimpleNamespace(**base)
+    row = KP.session(sid=SID, **base)
+    KP.assert_kept(row)
+    return row
 
 
 async def _settle(content, *, monkeypatch, gate=None, change=None, hold=None):
@@ -157,8 +163,8 @@ async def test_a_unit_change_during_a_live_approval_withdraws_it_and_says_so(mon
     outcome, repo, _ = await _settle("yes but the file is in metres", monkeypatch=monkeypatch,
                                      gate={"approval": live}, change=change)
     assert outcome.status is msg.MessageStatus.unit_changed
-    assert outcome.transition.invalidated_approval and outcome.transition.approval_status == ap.INVALIDATED
-    assert "withdrawn it" in outcome.reply
+    assert outcome.transition.change is msg.GateChange.approval_invalidated and outcome.transition.approval_status == ap.INVALIDATED
+    assert "so it was withdrawn" in outcome.reply
     # the intake authority writes the gate the change handed back
     assert repo.set_intake_gate.await_args.args[2] == withdrawn
 

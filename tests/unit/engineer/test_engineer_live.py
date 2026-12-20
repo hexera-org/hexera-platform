@@ -13,9 +13,15 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
-from tests.unit.engineer.recorded import QUALITY, checker_passes, decide, result, user  # noqa: E402
-
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402  # noqa: E402
+    QUALITY,
+    Recorded,
+    checker_passes,
+    decide,
+    reply,
+    result,
+    user,
+)
 
 FIRST = "Mesh it at 4 mm everywhere."
 CHANGE = "Make it 2 mm instead."

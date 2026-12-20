@@ -32,8 +32,8 @@ export function configureDispute({ onRerun: fn, onWaits: waits, opus, chat } = {
 /** What the chat box is given when the user says a held-back mesh is good enough, on a part Opus owns. */
 export const ACCEPT_IN_CHAT = "This mesh is good enough for my study, because ";
 /** ...and what is said when the chat box is not open to take them (on Opus's part nothing else takes them). */
-export const SAY_IN_CHAT = "Type in the chat why this mesh is good enough for your study. Opus reads it, and any "
-  + "second look goes on the card for its Proceed.";
+export const ACCEPT_NOTE = "Why this mesh is good enough for your study goes to Opus in the chat, and any second look "
+  + "goes on the card for its Proceed.";
 
 function modal(html) {
   const m = document.createElement("div");
@@ -75,8 +75,8 @@ export function acceptMesh(job, findings, { opus = false } = {}) {
     if (toChat(ACCEPT_IN_CHAT)) return;
     // the chat box is not open: the way on is still the chat - no box of its own here, nothing posted, no run started
     const { el: m, close } = modal(`<div class="box">
-      <h3>Say it in the chat</h3>
-      <div>${esc(SAY_IN_CHAT)}</div>
+      <h3>Good enough for your study</h3>
+      <div>${esc(ACCEPT_NOTE)}</div>
       <div class="row2"><button class="v-btn primary" id="v-acc-ok">OK</button></div></div>`);
     m.querySelector("#v-acc-ok").onclick = close;
     return;
@@ -85,7 +85,7 @@ export function acceptMesh(job, findings, { opus = false } = {}) {
     <h3>Is this mesh good enough for your study?</h3>
     <div>It was held back on ${findings.length ? "<b>" + findings.map(esc).join("</b>, <b>") + "</b>" : "quality"}.
       Everything a solver needs to run it passed. Say why it is good enough for you. On Proceed
-      I'll check it again against what you say and deliver it if it holds up. It can still be held back.</div>
+      the same mesh is checked again against what you say and delivered if it holds up. It can still be held back.</div>
     <textarea id="v-acc-note" placeholder="e.g. Thinner layers at the wing root are fine: I only need the pressure on the surface."></textarea>
     <p class="v-acc-err" role="status" hidden></p>
     <div class="row2"><button class="v-btn" id="v-acc-cancel">Cancel</button>
@@ -102,7 +102,7 @@ export function acceptMesh(job, findings, { opus = false } = {}) {
       if (!d.job_id) { onWaits(d); return; }
       document.getElementById("viewer-" + job)?.remove();
       onRerun(d.job_id,
-        "Understood. I'll check the same mesh again against what you said, and deliver it if it holds up.",
+        "The same mesh is checked again against what you said, and delivered if it holds up.",
         job);
     } catch {
       go.disabled = false;

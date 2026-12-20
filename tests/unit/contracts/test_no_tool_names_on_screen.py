@@ -37,13 +37,12 @@ def test_every_switch_note_and_account_is_plain():
     fail = lad.Failure(kind="ENGINE", cause="engine_crashed", reason="it stopped before it finished the mesh")
     specs = {k: s for k, s in ENGINE_CATALOG.items() if s.implemented}
     for frm, to in itertools.permutations(sorted(specs), 2):
-        changes = lad._kind_changes(specs[frm], specs[to])
-        for text in (lad.switch_note(frm, to, fail), lad.switch_note(frm, to, fail, changes)):
-            _clean(text)
-            assert text[:1].isupper(), text
+        text = lad.switch_note(frm, to, fail)
+        _clean(text)
+        assert text[:1].isupper(), text
         rec = {"attempts": [{"attempt": 1, "engine": frm, "reason": fail.reason},
                             {"attempt": 2, "engine": to, "kind": "passed"}],
-               "switches": [{"from": frm, "to": to, "reason": fail.reason, "changes": list(changes)}],
+               "switches": [{"from": frm, "to": to, "reason": fail.reason}],
                "delivered_by": to}
         for text in [*lad.attempts_account(rec), lad.delivered_note(rec)]:
             _clean(text)

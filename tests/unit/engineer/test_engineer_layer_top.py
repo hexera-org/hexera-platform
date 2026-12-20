@@ -7,9 +7,9 @@ import asyncio
 from types import SimpleNamespace
 
 import numpy as np
+from tests.unit.engineer.recorded import reply
 
 from meshpipeline.engineer import picture_set as PS
-from meshpipeline.engineer.ports import reply
 from meshpipeline.engineer.routes.hexcore import layer_top_fix
 from meshpipeline.engineer.session import EngineerSession
 from meshpipeline.engines import layer_census as LC

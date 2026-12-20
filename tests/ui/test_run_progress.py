@@ -57,7 +57,7 @@ def test_the_run_line_follows_the_run_row_by_row(live):
       ev({type:'stage', stage:'reviewer'});
       const reviewing = line();
       ev({type:'verdict', stage:'reviewer', verdict:'PASS'});
-      Stage.final({pass:true, createdAt:'2026-10-19T10:00:00Z', endedAt:'2026-10-19T10:07:12Z', attempts:1});
+      Stage.final({pass:true, reviewOutcome:'passed', createdAt:'2026-10-19T10:00:00Z', endedAt:'2026-10-19T10:07:12Z', attempts:1});
       return {waiting, planning, meshing, checking, reviewing, done: line(),
               clock: document.getElementById('proc-clock').textContent};
     })()""", timeout=60)

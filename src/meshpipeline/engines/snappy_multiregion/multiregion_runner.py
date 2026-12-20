@@ -22,7 +22,6 @@ from meshpipeline.engines.snappy_multiregion import thermal_fidelity as _thermal
 from meshpipeline.engines.snappy_multiregion.foam_exec import (  # noqa: F401  re-exported for the adapter
     _CM,
     _DEFAULT_BASHRC,
-    _FATAL,
     _foam_env,
     scan_case_dicts,
 )

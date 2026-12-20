@@ -53,7 +53,7 @@ def _open(live, job: str, surf: dict) -> None:
         return real(u, o);
       };
       const { openViewer } = await import('/static/js/viewer/viewer.js');
-      await openViewer('__J__', document.getElementById('stage'), {metrics: {pass: true}, files: [], notes: [],
+      await openViewer('__J__', document.getElementById('stage'), {metrics: {pass: true}, outcome: 'passed', files: [], notes: [],
         createdAt: '2026-11-07T10:00:00Z', endedAt: '2026-11-07T10:02:10Z'});
       document.getElementById('viewer-__J__').scrollIntoView();
     })()""".replace("__P__", json.dumps(surf)).replace("__J__", job), timeout=60)

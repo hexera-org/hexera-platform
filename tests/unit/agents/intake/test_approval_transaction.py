@@ -196,6 +196,10 @@ async def test_a_session_already_linked_never_re_dispatches(wired):
         await _confirm(wired, locked=linked)
     assert ei.value.outcome.status is ap.ConfirmStatus.already_running
     assert wired.jobs == 0 and wired.dispatches == 0, "the race loser created a second paid job"
+    # (clean-out wave 4 intake D8: the card's plain line, no run id in the words - the id rides job_id)
+    from meshpipeline.application.card_press import RUN_GOING
+    assert ei.value.outcome.message == RUN_GOING and str(linked.job_id) not in ei.value.outcome.message
+    assert ei.value.outcome.job_id == linked.job_id
 
 
 async def test_an_already_dispatched_snapshot_makes_no_second_job(wired):
@@ -307,12 +311,8 @@ async def test_after_a_quota_refusal_the_plan_still_stands_for_the_next_press(wi
         await _confirm(wired, locked=locked, quota_error="monthly job limit reached")
     assert ei.value.outcome.status is ap.ConfirmStatus.quota_exceeded
     deferred = wired.gate_writes[-1]["approval"]
-    ok, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
-                        selection=selection, user_msg_count=7)
+    ok, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID), selection=selection)
     assert ok, why
-    again, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
-                           selection=selection, user_msg_count=6)
-    assert again, why
 
 
 async def test_an_exhausted_balance_is_refused_in_the_conversation_and_creates_no_job(

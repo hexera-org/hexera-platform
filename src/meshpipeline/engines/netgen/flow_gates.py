@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 
 from meshpipeline.contracts.failure_cause import FailureCause
-from meshpipeline.engines.gates import GateCtx, GateFeedback, GateSpec, refuse
+from meshpipeline.engines.gates import GateCtx, GateFeedback, GateSpec, not_judged, refuse
 from meshpipeline.engines.passage import PASSAGE_FLOOR_CELLS
 from meshpipeline.engines.region_check import gate_port_areas
 from meshpipeline.engines.resolution_policy import CELL_LIMIT_PROVES, gate_cell_limit
@@ -31,11 +31,11 @@ def _polymesh_is_complete(pm: Path, engine_label: str) -> tuple[bool, str]:
         return False, (
             f"constant/polyMesh is incomplete - missing {missing}. An OpenFOAM mesh is the whole "
             f"set {list(_POLYMESH_REQUIRED)}; no solver or reader can open it without them. "
-            f"{engine_label} did not finish writing the mesh - run_mesh again.")
+            f"{engine_label} did not finish writing the mesh.")
     empty = [f for f in _POLYMESH_REQUIRED if (pm / f).stat().st_size == 0]
     if empty:
         return False, (f"constant/polyMesh is incomplete - {empty} are present but EMPTY; "
-                       f"{engine_label} was interrupted mid-write. Run run_mesh again.")
+                       f"{engine_label} was interrupted mid-write.")
     return True, ""
 
 
@@ -117,18 +117,17 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     from meshpipeline.engines.passage_flow import judge_resolution, refuse_under_resolved
     floor = accepted_floor(ctx.workspace, ctx.engine_params) or PASSAGE_FLOOR_CELLS
     verdict = judge_resolution(ctx.manifest_or_load().get("quality") or {}, floor)
+    if verdict.scope == "unmeasured":
+        return True, not_judged("no cells-across measure of the passage on this mesh")
     if verdict.ok:
         return True, ""
-    return False, refuse_under_resolved(
-        verdict,
-        "Fix in meshDict: lower the wall localRefinement cellSize to about 2 x (narrowest radius) "
-        "/ 13 with refinementThickness about one radius, lower maxCellSize, and run_mesh again.")
+    return False, refuse_under_resolved(verdict, "")
 
 
 def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
     manifest = ctx.manifest_or_load()
     if not (manifest and ctx.intake_patches):
-        return True, ""
+        return True, not_judged("no boundary named at intake to compare the mesh against")
     from meshpipeline.engines.contract import check_contract
     ok, diag = check_contract(
         intake_patches=ctx.intake_patches,

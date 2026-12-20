@@ -2,8 +2,6 @@
 # Boundaries: pure - the two meshes are stood in for (mark_measure.surface / size_at); no gmsh, no mesher, no model.
 from __future__ import annotations
 
-import pytest
-
 from meshpipeline.application import change_request as CR
 from meshpipeline.application import mark_results as MRS
 from meshpipeline.contracts import user_notes as UN
@@ -20,8 +18,6 @@ def test_the_result_row_says_each_thing_once_and_what_to_try(tmp_path):
     MRW.add_results(tmp_path, [{"ordinal": 1, "status": "not_done", "said": said, "why": said.split("; ")[0]},
                                {"ordinal": 1, "status": "not_done", "said": said, "why": said.split("; ")[0]}])
     rows = MRS.rows({"user_notes": notes, "openfoam_workspace": str(tmp_path)})
-    if not rows:
-        pytest.skip("this note shape carries no mark here")
     (row,) = rows
     assert row["said"] == ("The face you picked: not changed - about 8 mm now. "
                            "The plan set about 16 mm there.")
@@ -55,7 +51,7 @@ def test_the_reply_before_the_run_never_promises_the_rest_cannot_move():
     d = f.as_dict()
     assert "nothing_else_changes" not in d and d["rest_of_mesh"] == CR.REST_OF_MESH
     from meshpipeline.agents.intake import change_reply
-    assert change_reply.check(said, d) == ""
+    assert change_reply.own_check(said, d) == ""
 
 
 def test_two_steps_saying_the_same_place_give_each_sentence_once():

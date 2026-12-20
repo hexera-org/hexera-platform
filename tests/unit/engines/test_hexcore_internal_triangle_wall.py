@@ -123,7 +123,8 @@ def test_an_opening_into_a_pocket_is_told_while_the_flow_is_meshed(tmp_path):
     out = got["rec"]
     assert set(out["openings"]) == {"inlet", "outlet_1"} and out["passages"]["not_meshed"] == ["outlet_2"]
     told = [t for t in got["told"] if t.startswith("outlet_2")]
-    assert len(told) == 1 and "pocket" in told[0] and TW.POCKET_WAY_OUT in told[0]
+    assert len(told) == 1 and "pocket" in told[0] and told[0].endswith("so it was not meshed.")
+    assert "run again" not in told[0] and "mark it" not in told[0]
     # the case's wall is the inlet's passage alone, and the gates read outlet_2 as told
     solids = read_stl_solids(tmp_path / "fluid_boundary.stl")
     assert set(solids) == {"wall", "inlet", "outlet_1"}
@@ -152,7 +153,8 @@ def test_a_mouth_sealed_into_a_thin_pocket_inside_the_passage_is_told(tmp_path):
     assert set(out["openings"]) == {"inlet", "outlet_1"} and out["passages"]["not_meshed"] == ["outlet_2"]
     assert out["passages"]["sealed_mouths"]["rule"] == TW.RULE_SEALED
     told = [t for t in got["told"] if t.startswith("outlet_2")]
-    assert len(told) == 1 and "closed off" in told[0] and TW.POCKET_WAY_OUT in told[0]
+    assert len(told) == 1 and "closed off" in told[0] and told[0].endswith("so it was not meshed.")
+    assert "run again" not in told[0] and "mark it" not in told[0]
     solids = read_stl_solids(tmp_path / "fluid_boundary.stl")
     assert set(solids) == {"wall", "inlet", "outlet_1"} and len(solids["wall"]) == 8
     assert set(openings_not_meshed(tmp_path)) == {"outlet_2"}

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { formatCredits, formatSigned, ledgerReason, shortRunId } from "./ledger";
+import { formatCredits, formatSigned, ledgerReason } from "./ledger";
 
 test("a grant reads as an explicit credit", () => {
   // The column is SIGNED in the database so a client sums it rather than branching on the type.
@@ -32,7 +32,6 @@ test("a run charge names the run, not the raw reason", () => {
   const id = "5c2e43fe-9a1b-4c2d-8e3f-00174876e800";
   assert.deepEqual(ledgerReason(`mesh job ${id}`), { text: "", runId: id });
   assert.deepEqual(ledgerReason(`billed as overage: ${id}`), { text: "Billed as overage", runId: id });
-  assert.equal(shortRunId(id), "5c2e43fe");
 });
 
 test("any other reason is shown as written", () => {

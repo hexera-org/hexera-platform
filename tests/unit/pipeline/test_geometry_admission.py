@@ -31,7 +31,7 @@ _VMTK_STATE = {
     "input_kind": "body-surface", "dimensionality": "3D",
     "intake_patches": [{"name": "wall", "type": "wall"}, {"name": "inlet", "type": "inlet"},
                        {"name": "outlet", "type": "outlet"}],
-    "engine_params": {"wall_layers": "on"},
+    "engine_params": {},
 }
 
 
@@ -80,7 +80,7 @@ def test_a_declared_rejection_from_post_intake_drift_blocks_the_builder(tmp_path
     monkeypatch.setattr("meshpipeline.cad.surface_checks.self_intersection_report",
                         lambda *_a, **_k: None)  # geometry FINE
     drifted = {**_VMTK_STATE, "geometry": geometry_state(tmp_path, filename="lumen.step"),
-               "engine_params": {"wall_layers": "on", "topology": "internal"}}  # unknown param injected
+               "engine_params": {"topology": "internal"}}  # unknown param injected
     from meshpipeline.pipeline import opus_run
     out = _run(drifted)
     assert "topology" in out[opus_run.REFUSAL_KEY]["proves"]   # the injected unknown param blocked it, told to Opus

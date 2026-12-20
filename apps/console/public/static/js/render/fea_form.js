@@ -115,7 +115,7 @@ function cleanHtml(f) {
   const cls = f.clean === false || warned ? "bad" : f.clean === true ? "ok" : "unk";
   const mark = cls === "ok" ? "✓" : cls === "bad" ? "⚠" : "?";
   const short = f.clean_short
-    || (cls === "ok" ? "Clean" : f.clean === false || warned ? "Not clean - we'll still try" : "Not checked");
+    || (cls === "ok" ? "Clean" : f.clean === false || warned ? "Not clean: meshing goes ahead" : "Not checked");
   const details = [...(f.clean_details || (cls === "ok" ? [] : [f.clean_summary])), ...notesOf(f)]
     .filter((d) => d && String(d).trim() && String(d).trim() !== short);
   const line = `<span class="ic">${mark}</span><span class="fea-clean-short">${esc(short)}</span>`;

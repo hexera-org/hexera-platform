@@ -42,7 +42,6 @@ from typing import Any
 # #
 
 #: Planned work decides: a step runs its planned work, and the clock never decides what a run does.
-TIME_PLANNED_WORK = "TIME-1"
 #: The guard is GUARD_FACTOR times the planned time at the slow rate, within the floor and ceiling.
 TIME_GUARD = "TIME-2"
 #: A guard that trips is an infrastructure failure: replayed once, then "ran out of time".
@@ -274,7 +273,7 @@ def _num(v: Any) -> float | None:
 
 __all__ = ["CEILINGS_S", "FILL_RATES", "USUAL_FILL_RATES", "FLOORS_S", "GUARD_FACTOR", "GUARD_REPLAYS",
            "NOT_ATTEMPT_ENDING", "PlannedWork", "RAN_OUT_OF_TIME", "REPLAY", "TIME_GUARD",
-           "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP", "TIME_PASSAGE_STEP", "TIME_PLANNED_WORK",
+           "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP", "TIME_PASSAGE_STEP",
            "TIME_REPAIR_CLOCK", "TIME_STEP_BUDGET",
            "TIME_REPAIR_WORK", "TIME_TRIP", "TIME_WAIT", "after_trip",
            "ends_attempt", "guard_for", "guard_seconds", "trip_words", "work_limit"]

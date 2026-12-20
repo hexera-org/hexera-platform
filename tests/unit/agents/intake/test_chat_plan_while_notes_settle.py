@@ -10,6 +10,9 @@
 # still measures and for how long at most.
 # Boundaries: the object store is the unit tier's in-memory double; no model call (the writer is replaced by a recorder),
 # no planning, no CAD.
+# Every session is a kept route's by the real ownership check (re-audit 3 tests ROUTE 5; wave 3 decision 10): a STEP
+# upload whose stage settled a shell, so the checklist's notes reader still reads it (part_matches.opus_reads False). On
+# an FEA solid Opus reads every word and none of this runs.
 from __future__ import annotations
 
 import asyncio
@@ -18,6 +21,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part as KP
 
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
@@ -30,7 +34,7 @@ from meshpipeline.application import plan_sizes as PS
 from meshpipeline.application.geometry_confirmation import STILL_MEASURING_FEA, preview_hold
 from meshpipeline.contracts import user_notes as UN
 
-WORDS = "FEA please, static stress, 2 mm on the whole part"
+WORDS = "FEA shell please, static stress, 2 mm on the whole part"
 # the check's own sizing (before the typed 2 mm): the thin spot on Face_7 at 0.76 mm, the hole wall at 0.44 mm
 CHECK_PLAN = {"base_size_m": 0.0115, "zones": [
     {"id": "T7", "kind": "wall_spot", "faces": ["Face_7"], "size_m": 0.0007603, "thickness_m": 0.0015206},
@@ -50,8 +54,15 @@ PRE_NOTE = ("0.7603", "0.76", "0.442", "0.589", "11.5", "360")
 
 def _session(sid, words=WORDS, *, made=True):
     notes = UN.clean([UN.make(words, source=UN.SOURCE_CHAT, turn=1)]) if words and made else []
-    return SimpleNamespace(id=sid, user_notes=notes, request_txt=words if made else None, job_id=None,
-                           messages=[{"role": "user", "content": words}] if words else [])
+    row = KP.session(sid=sid, user_notes=notes, request_txt=words if made else None, purpose="structural",
+                     dimensionality="3D", messages=[{"role": "user", "content": words}] if words else [])
+    KP.assert_kept(row)
+    return row
+
+
+@pytest.fixture(autouse=True)
+def _a_shell(monkeypatch):
+    KP.settle_a_shell(monkeypatch)
 
 
 def _key(session):
@@ -85,7 +96,6 @@ def _read_before_sizing(s):
 @pytest.fixture(autouse=True)
 def _check_plan(monkeypatch):
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {FC.PLAN_FULL: CHECK_PLAN})
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: FC.PLAN_FULL)
     monkeypatch.setattr(ML, "PLAN_POLL_S", 0.02)
     monkeypatch.setattr(ML, "PLAN_WAIT_S", 0.1)                 # the wait is real: kept short here
 
@@ -132,6 +142,25 @@ def test_the_reading_is_read_again_the_moment_the_sizing_lands(monkeypatch):
     assert PM.waits_for_sizing(PM._read(s.id, PM.MATCHES), s.id) == ""
 
 
+def test_a_reading_kept_before_the_part_became_opus_s_is_never_read_again_when_the_sizing_lands(monkeypatch):
+    """Clean-out wave 4 intake R1: a reading of the notes made on an older route while the stage was still sizing, then
+    the part became Opus's before the plan step (its set_route; the OPUS_STAGE marker follows engineer_chat.owns). The
+    sizing landing reads none of the user's words by rule: Opus reads them itself (as read_owed already does)."""
+    s = _session("r1-opus-sized")
+    queued = []
+    monkeypatch.setattr(PM, "enqueue_reading", lambda sid, key, notes, req, **kw: queued.append(sid) or True)
+    _check(s.id, _sizing())
+    PM._write(s.id, PM.MATCHES, {"key": _key(s), "status": "done", "at": time.time(), "cost_pending": True})
+    assert PM.keep_cost(s.id, _key(s), None, after_sizing={"user_notes": [], "request_txt": WORDS, "owner_id": "u1"})
+    assert GC.keep_opus_stage(s.id, {})                         # the part is Opus's now
+    GC._store_json(GC.check_object_key(s.id, "scout.json"),
+                   {"status": GC.STATUS_READY, "session_id": s.id, "written_at": time.time(),
+                    "source": {"sha256": "x"}, "facts": {FC.PLAN_FACT_KEY: _sizing()}})
+    assert GC.store_plan_fact(s.id, "t1", lambda mark: {"sized": True, "full": {}})
+    assert PC.stage_sized(s.id)                                 # sized: only Opus's ownership holds it back
+    assert not PM.cost_when_sized(s.id) and not queued
+
+
 def test_words_typed_before_the_plan_is_made_are_not_in_any_plans_sizes():
     """The Sizes view and the chat before the check is confirmed: the typed 2 mm is in the conversation only (it is
     taken as a note when the check is confirmed), so the check's own 0.44-11.5 mm plan is not served as the plan."""
@@ -144,7 +173,7 @@ def test_words_typed_before_the_plan_is_made_are_not_in_any_plans_sizes():
     assert PS.PENDING_WORKING.endswith("…") and "..." not in PS.PENDING_WORKING
     assert "faces" not in got
     # words that ask nothing of the mesh leave the check's plan the plan
-    plain = _session("n8-plain", words="FEA please, static stress", made=False)
+    plain = _session("n8-plain", words="FEA shell please, static stress", made=False)
     _check(plain.id, SIZED)
     assert ML.notes_state(plain.id, plain) == ML.NOTES_NONE
 
@@ -160,8 +189,8 @@ def test_between_the_confirm_and_the_intake_keeping_the_notes_the_words_are_stil
     assert asyncio.run(ML.next_run_plan(s.id, session=s, wait_s=0)) == {"pending": ML.NOTES_TYPED}
     assert asyncio.run(PS.next_payload(s.id, s))["pending"] is True
     # the intake submits with the words kept as notes: from then on the notes' own reading and cost say the state
-    kept = SimpleNamespace(id=s.id, user_notes=UN.clean([UN.make(WORDS, source=UN.SOURCE_CHAT, turn=1)]),
-                           request_txt=WORDS, job_id=None, messages=s.messages)
+    kept = SimpleNamespace(**{**vars(s), "user_notes": UN.clean([UN.make(WORDS, source=UN.SOURCE_CHAT, turn=1)]),
+                              "request_txt": WORDS})
     assert ML.notes_state(s.id, kept) == ML.NOTES_UNREAD
     assert asyncio.run(ML.next_run_plan(s.id, session=kept, wait_s=0)).get("pending")
     # and a run dispatched (its request cleared) never reads its first words as typed again

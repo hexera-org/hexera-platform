@@ -81,20 +81,6 @@ def test_the_case_hash_sees_the_plan_and_ignores_what_the_run_writes(tmp_path):
     assert b["plan_sha256"] != a["plan_sha256"] and b["payload_sha256"] != a["payload_sha256"]
 
 
-def test_two_stamps_of_one_setup_are_comparable():
-    with det.recording() as rec:
-        det.note_setting("snappy_ranks", 8)
-        s1 = det.stamp("snappy", record=rec, hashes={"plan_sha256": "p"})
-    with det.recording() as rec:
-        det.note_setting("snappy_ranks", 8)
-        s2 = det.stamp("snappy", record=rec, hashes={"plan_sha256": "p"})
-    assert det.comparable(s1, s2) == []
-    with det.recording() as rec:
-        det.note_setting("snappy_ranks", 6)
-        s3 = det.stamp("snappy", record=rec, hashes={"plan_sha256": "p"})
-    assert det.comparable(s1, s3) == ["settings"]
-
-
 def test_dispatch_pins_and_stamps_every_native_run(tmp_path, monkeypatch):
     seen = {}
 

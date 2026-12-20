@@ -80,5 +80,5 @@ def test_the_count_is_said_in_plain_words_with_its_warnings():
     said = P.count_words({"asked": 50_000, "built": 48_200, "scale": 0.6, "under_floor": True})
     assert said.startswith("Sized to the 50,000 elements you asked for (48,200 made).") and "half the wall" in said
     coarse = P.count_words({"asked": 2_000, "built": 2_100, "scale": 2.0, "rules_elements": 9_000})
-    assert "coarser than our accuracy rules ask for (about 9,000 elements)" in coarse
+    assert "coarser than the accuracy rules ask for (about 9,000 elements)" in coarse
     assert P.count_words({"asked": 50_000, "kept_rules": True}).startswith("Your count (50,000 elements) was already met")

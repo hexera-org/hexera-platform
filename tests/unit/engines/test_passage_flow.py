@@ -365,7 +365,7 @@ def test_the_delivered_note_states_the_gaps_and_the_way_round_them():
     assert c["cells_across"] == 7.1 and c["main_cells_across"] == 13.5
     text = "\n".join(_narrow_passage_lines(c))
     assert "about 21 mm across" in text and "about 6.5% of the wall" in text
-    assert "about 7.1 cells across them. Our floor is 12" in text
+    assert "about 7.1 cells across them. The floor is 12" in text
     assert "at least 32 mm across, with about 13.5 or more cells across it" in text
     # no note on a mesh that failed a gate, held the floor anyway, or has no evidence
     assert narrow_passage_caveat(RunOutcome(executor_success=True, failed_gate="x",
@@ -399,7 +399,7 @@ def test_a_delivered_mesh_with_the_note_reads_it_first():
 
 
 # THE SET-ASIDE IS NEVER SILENT (rulebook 75): the CFD board's tube bank met the floor only by
-# setting its tube gaps aside; the note names the places, the narrowest, the count we aim for and
+# setting its tube gaps aside; the note names the places, the narrowest, the count aimed at and
 # the cells that would resolve them, from the pass's own gap plan.
 _TUBE_PLAN = {"status": "over_limit", "spots": 80, "narrowest_m": 0.0079,
               "where_m": [0.417, 0.0196, -0.0128], "rule_cells_across": 13.0, "target": 13.0,
@@ -412,15 +412,16 @@ def test_a_set_aside_always_leaves_the_note_with_the_places_and_the_cells_that_r
         _narrow_passage_lines,
         narrow_passage_caveat,
     )
+    from meshpipeline.contracts.failure_cause import GO_AGAIN
     from meshpipeline.engines.passage_flow import judge_resolution
     q = {**_quality(7.1, SIDE_EVIDENCE), "gap_plan": _TUBE_PLAN}
     c = narrow_passage_caveat(RunOutcome(executor_success=True, quality=q))
     assert c is not None and c["spots"] == 80 and c["cells_needed"] == 69_805_453
     text = "\n".join(_narrow_passage_lines(c))
     assert "found 80 narrow place(s), the narrowest 7.9 mm across at (417, 20, -13) mm" in text
-    assert "We aim for 13 cells across every gap" in text
-    assert ("ask for about 69.8 million cells in your notes - that mesh runs on a bigger machine"
-            in text)
+    assert "The rule is 13 cells across every gap" in text
+    assert "13 cells across all of them takes about 69.8 million cells - that mesh runs on a bigger machine" in text
+    assert text.endswith(GO_AGAIN) and "in your notes" not in text and "ask for" not in text
     # every set-aside the gate makes leaves a note, with or without a plan on record
     for p05 in (2.0, 5.2, 7.1, 11.9):
         qq = _quality(p05, SIDE_EVIDENCE)
@@ -428,7 +429,8 @@ def test_a_set_aside_always_leaves_the_note_with_the_places_and_the_cells_that_r
         assert v.ok and v.scope == "main", p05
         note = narrow_passage_caveat(RunOutcome(executor_success=True, quality=qq))
         assert note is not None, p05
-        assert "ask for a finer mesh" in "\n".join(_narrow_passage_lines(note))
+        told = "\n".join(_narrow_passage_lines(note))
+        assert "A finer mesh resolves these gaps." in told and told.endswith(GO_AGAIN)
 
 
 def test_the_gap_plan_reaches_the_quality_record(tmp_path):

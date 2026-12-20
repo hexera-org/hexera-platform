@@ -1,6 +1,6 @@
 # Responsibility: A SIZE TYPED WITH FACES PICKED ON THE MODEL, ON A FLOW MESH (docs/RULES.md CFDREQ-34, CFDREQ-35): bind the size to the faces the note carried, resolve each picked CAD face to its own triangles in the staged surface's frame (written as constant/triSurface/picked_<n>.stl, a refinement surface - never a patch), and measure, on the built mesh, the surface cell the walls got on that face (or on a named patch), so "applied" for a size in a place is a measured fact.
 # Boundaries: reads the notes as stored on the state, the uploaded CAD (OpenCASCADE through cad/fea_measure) and the built polyMesh; it writes only picked_faces.json and the picked_<n>.stl files in the workspace. It chooses no level: the engines' appliers in engines/cfd_requirements do.
-# Collaborates with: engines/cfd_requirements (read_for_attempt binds and resolves; snappy_picked / cfmesh_picked build; report measures), engines/snappy/snappy_runner and engines/cfmesh/cfmesh_runner (the refinement entries), engines/cfd_cell_measures (the polyMesh reader).
+# Collaborates with: engines/cfd_requirements (read_for_attempt binds and resolves; cfmesh_picked builds; report measures), engines/cfmesh/cfmesh_runner (the refinement entries), engines/cfd_cell_measures (the polyMesh reader).
 """A SIZE ON A PICKED FACE.
 
 On the website a note sent with faces picked on the model carries them, `faces: [{id, label, sig}]` (the id the

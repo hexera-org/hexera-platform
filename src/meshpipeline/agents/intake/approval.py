@@ -109,7 +109,10 @@ def classify(message: str, engine: str = "") -> str:
 #: question about it, a hedge, a turn that settled nothing - says exactly this, so the step reads the
 #: same every time. Only the card's Proceed button starts it; a typed yes never does. No "above" or
 #: "below": a plan redone in place is drawn above the line, a new one under it.
-PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card."
+PROCEED_ASK = "Here's the plan. Press Proceed on the card to start it."
+#: ...as it was said before 20 Dec (it asked for requirements in the first person, wave-6 G / intake D2): kept so a
+#: conversation stored with it still reads as ending on the plan line. Never said now.
+EARLIER_PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then press Proceed on the card."
 #: ...and for "Repair CAD only", which makes no mesh: the same step, never asking for mesh requirements.
 #: Which one a conversation gets is flow.plan_line's call (flow.repair_only).
 REPAIR_PROCEED_ASK = "Here's the repair plan. Press Proceed on the card to start it."
@@ -119,7 +122,7 @@ PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK)
 def ends_with_proceed_ask(text: object) -> bool:
     """Whether a message ends with either plan line."""
     t = str(text or "").rstrip()
-    return any(t.endswith(line) for line in PROCEED_ASKS)
+    return any(t.endswith(line) for line in (*PROCEED_ASKS, EARLIER_PROCEED_ASK))
 #: Said above the line when the user's last message was read as a change and changed nothing -
 #: a chatty yes ("ha, we're going in circles - yes, go ahead!") is not a bare yes, and without this
 #: the user saw the same plan again with no idea why.
@@ -216,8 +219,7 @@ def is_live(approval: dict | None) -> bool:
     return approval.get("status") == AWAITING and time.time() <= approval.get("expires_at", 0)
 
 
-def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None,
-           user_msg_count: int) -> tuple[bool, str]:
+def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: dict | None) -> tuple[bool, str]:
     from meshpipeline.agents.intake import engine_selection as es
 
     if not approval:
@@ -235,8 +237,7 @@ def verify(approval: dict | None, *, owner_id: str, session_id: str, selection: 
     if approval.get("selection_id") != selection.get("id"):
         return False, "the engine changed after the plan was shown"
     # (no typed-yes message count: the card's Proceed is the only consent - application/card_press - and the press
-    # re-arms the plan for itself, message.arm_for_press; `user_msg_count` is kept for the callers' signature)
-    del user_msg_count
+    # re-arms the plan for itself, message.arm_for_press)
     return True, ""
 
 
@@ -433,10 +434,10 @@ class ApprovalTransactionError(RuntimeError):
 
 
 def _already_running(job_id) -> ConfirmOutcome:
-    return ConfirmOutcome(
-        ConfirmStatus.already_running,
-        f"Mesh generation is already running for this session. Job ID: {job_id}",
-        job_id=job_id)
+    """A run already linked under the lock (a race between the press's arm and this confirm): the card's own plain line,
+    no id - the run's id rides `job_id` (clean-out wave 4 intake D8)."""
+    from meshpipeline.application.card_press import RUN_GOING
+    return ConfirmOutcome(ConfirmStatus.already_running, RUN_GOING, job_id=job_id)
 
 
 #: the dispatched approval's key for the plan card as approved
@@ -502,10 +503,7 @@ async def _open_transaction(db, *, session, session_repo, owner_id: str, session
             ConfirmStatus.already_dispatched, "That configuration has already been dispatched.",
             job_id=(snapshot_in or {}).get("job_id")))
 
-    user_msgs = len([m for m in (getattr(locked, "messages", None) or [])
-                     if isinstance(m, dict) and m.get("role") == "user"])
-    ok, why = verify(snapshot_in, owner_id=owner_id, session_id=str(session_id),
-                     selection=selection, user_msg_count=user_msgs)
+    ok, why = verify(snapshot_in, owner_id=owner_id, session_id=str(session_id), selection=selection)
     if not ok:
         gate["approval"] = invalidate(snapshot_in, why)
         await session_repo.set_intake_gate(db, session_id, gate)

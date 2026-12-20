@@ -60,7 +60,6 @@ def _run_with_gate(messages, selection, responses):
 @pytest.fixture(autouse=True)
 def _no_file(monkeypatch):
     monkeypatch.setattr(IntakeToolExecutor, "_geometry_form", lambda self: "cad")
-    monkeypatch.setattr(IntakeToolExecutor, "_geometry_facts", lambda self: {})
 
 
 def _state(convo):

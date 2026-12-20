@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
@@ -40,11 +41,14 @@ class _Store:
 
 @pytest.fixture
 def press(monkeypatch):
-    """A part whose plan waits on the card; the approval authority is the one thing stood in for."""
+    """A kept route's part whose plan waits on the card; the approval authority is the one thing stood in for.
+    (wave 6 I, re-audit 5 tests R3): the session has its upload and Opus's set_route kept opus_meshes false (an FEA
+    shell Opus does not mesh: kept_part.opus_off), so the real engineer_chat.owns is False - no stand-in for it."""
     store, seen = _Store(), {}
     monkeypatch.setattr(object_storage, "get_object_store", lambda: store)
-    session = SimpleNamespace(id=SID, owner_id="alice", job_id=None, messages=[], user_notes=[], intake_gate={
-        "approval": {"payload": {"mesh_engine": "gmsh"}, "status": ap.AWAITING}})
+    session = kept_part.session(sid=SID, messages=kept_part.opus_off([{"role": "user", "content": "mesh it"}]),
+                                intake_gate={"approval": {"payload": {"mesh_engine": "gmsh"}, "status": ap.AWAITING}})
+    kept_part.assert_kept(session)
     repo = SimpleNamespace(get_for_owner=AsyncMock(return_value=session), get_for_update=AsyncMock(return_value=session))
     monkeypatch.setattr("meshpipeline.persistence.repositories.session_repository.SessionRepository", lambda: repo)
 
@@ -52,7 +56,6 @@ def press(monkeypatch):
     async def _db():
         yield AsyncMock()
     monkeypatch.setattr(chat_card, "get_db", _db)
-    monkeypatch.setattr(CP, "_opus", lambda s: False)
     monkeypatch.setattr(msg, "arm_for_press", AsyncMock(return_value=("", session)))
     monkeypatch.setattr(msg, "keep_change_request", AsyncMock())
     monkeypatch.setattr(msg, "offer_again_after_failed_start",

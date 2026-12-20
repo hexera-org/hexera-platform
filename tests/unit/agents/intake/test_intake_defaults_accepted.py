@@ -1,5 +1,8 @@
 # Responsibility: Verify "I do not know, use a default" is honoured and a corrected unit re-asks nothing the check settled.
 # Boundaries: two transcript shapes from the console path, replayed against the node; the repeat rule itself is test_intake_no_nagging.
+# Both stand on the kept 2D flow route (re-audit 3 tests ROUTE 6; wave 3 decision 10): a STEP upload of a 2D section,
+# its flow confirmed, so the real ownership check (engineer_chat.owns) says the older intake's. On a 3D flow every
+# message is Opus's turn (api/v1/chat._opus_turn) and this node never runs.
 from __future__ import annotations
 
 import asyncio
@@ -29,8 +32,10 @@ def _run(state, responses):
         return asyncio.run(intake.node_intake(state)), calls
 
 
-def _state(*messages):
-    return {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages)}
+def _state(*messages, purpose="internal_cfd"):
+    from tests.unit.agents.intake import kept_part as KP
+    return {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages), "dimensionality": "2D",
+            "purpose": purpose, "geometry": {"ref": KP.upload_ref("section.step")}}
 
 
 # 1. the mixing tee: the check confirmed 1 inlet + 2 outlets; the user said two inlets feed one
@@ -51,7 +56,7 @@ _TEE_MOVED_ON = ("I will take outlet_1 as the second inlet (assumed, not stated 
 
 
 def _tee_state(*extra):
-    return _state({"role": "user", "content": "internal CFD of a mixing tee, snappy"},
+    return _state({"role": "user", "content": "2D internal CFD of a mixing tee section, gmsh"},
                   {"role": "assistant", "content": _TEE_CHECK},
                   {"role": "user", "content": "actually it is two inlets feeding one outlet"},
                   {"role": "assistant", "content": _TEE_Q},
@@ -137,10 +142,10 @@ _RECOMPUTED = ("Taking the flow along +x from the check. In metres the part is 7
 
 
 def _turbine_state(*extra):
-    return _state({"role": "user", "content": "external aero on a wind turbine, snappy"},
+    return _state({"role": "user", "content": "2D external aero on a wind turbine blade section, cfMesh"},
                   {"role": "assistant", "content": _TURBINE_CHECK},
                   {"role": "user", "content": "the file is in metres, not millimetres"},
-                  *extra)
+                  *extra, purpose="external_cfd")
 
 
 def test_the_axis_the_check_settled_is_never_asked_twice():

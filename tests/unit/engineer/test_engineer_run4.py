@@ -13,10 +13,16 @@ import pytest
 
 pytest.importorskip("gmsh")
 
-from tests.unit.engineer.recorded import QUALITY, checker_passes, decide, derived, session, user  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402
+    QUALITY,
+    checker_passes,
+    decide,
+    derived,
+    reply,  # noqa: E402
+    session,
+    user,
+)
 from tests.unit.engineer.test_engineer_speed import PNG, _anthropic, _claude, _grows, _Sent  # noqa: E402
-
-from meshpipeline.engineer.ports import reply  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -294,9 +300,8 @@ def test_a_message_sent_just_before_the_first_build_goes_into_this_mesh(tmp_path
     # live run 4: a message sent 6 s after Proceed, before the first build, went to a follow-up run. The run now marks
     # its first build, reads its messages once more, and claims each for this mesh.
     from tests.unit.engineer import synthetic_parts as SP
+    from tests.unit.engineer.recorded import Recorded
     from tests.unit.engineer.test_engineer_review_2 import _note
-
-    from meshpipeline.engineer.ports import Recorded
     eng = Recorded(_build_after_a_late_message(4.0, 8.0))
     s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
     s.s["said"] = ["Mesh it at 4 mm everywhere."]
@@ -322,9 +327,8 @@ def test_a_message_sent_just_before_the_first_build_goes_into_this_mesh(tmp_path
 def test_a_message_that_changes_the_approved_plan_never_touches_the_running_build(tmp_path, about):
     # Areen, 18 Dec: only a press changes what is built. The run leaves it, unclaimed, for the card at its end
     from tests.unit.engineer import synthetic_parts as SP
+    from tests.unit.engineer.recorded import Recorded
     from tests.unit.engineer.test_engineer_review_2 import _note
-
-    from meshpipeline.engineer.ports import Recorded
     s = session(tmp_path, SP.two_blocks(tmp_path), Recorded([]), checker_passes())
     s.t = {"mode": "build", "locked": "", "phase": "working", "builds": [], "lines": []}
     claimed = []
@@ -335,9 +339,8 @@ def test_a_message_that_changes_the_approved_plan_never_touches_the_running_buil
 
 def test_a_message_the_talk_sent_to_the_next_run_is_not_taken_into_this_one(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
+    from tests.unit.engineer.recorded import Recorded
     from tests.unit.engineer.test_engineer_review_2 import _note
-
-    from meshpipeline.engineer.ports import Recorded
     eng = Recorded([])
     s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
     s.t = {"mode": "build", "locked": "", "phase": "working", "builds": [], "lines": []}
@@ -348,8 +351,7 @@ def test_a_message_the_talk_sent_to_the_next_run_is_not_taken_into_this_one(tmp_
 
 def test_a_talk_during_a_run_says_plainly_which_of_the_two_happens(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
-
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
     for into, said in (("this", "the run reads it before its first build"),
                        ("next", "it goes on the card when this run ends")):
         eng = Recorded([reply(("reply", {"message": "Kept."}))])
@@ -364,8 +366,7 @@ def test_a_talk_during_a_run_says_plainly_which_of_the_two_happens(tmp_path):
 # ------------------------------------------------------------------- 6. the checked reply is shown the moment it passes
 def test_the_checked_reply_is_handed_on_the_moment_reply_accepts_it(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
-
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
     eng = Recorded([reply(("reply", {"message": "Yes: 4 mm everywhere is a sound start for this part."}))])
     s = session(tmp_path, SP.two_blocks(tmp_path), eng, checker_passes())
     got = []
@@ -448,8 +449,7 @@ def test_quadratic_tets_read_as_order_2_however_the_kind_is_written():
 
 def test_a_reply_naming_faces_by_id_goes_back_then_says_them_as_faces(tmp_path):
     from tests.unit.engineer import synthetic_parts as SP
-
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded
     said = "The edges on F23 and F24 get finer."
     eng = Recorded([reply(("reply", {"message": said})),
                     reply(("reply", {"message": "The two tip-side blade edges get finer."}))])

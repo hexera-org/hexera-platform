@@ -336,7 +336,7 @@ def wrap_closed(xyz: np.ndarray, f: np.ndarray) -> tuple[np.ndarray, np.ndarray,
     widest = max((float(np.linalg.norm(xyz[lp].max(axis=0) - xyz[lp].min(axis=0))) for lp in loops), default=0.0)
     r = max(wrap_distance(diag), WRAP_ACROSS * widest)
     T = xyz[f]
-    w = wrap_surface(T, np.full(len(T), "wall", dtype=object), flow="external", distance=r)
+    w = wrap_surface(T, np.full(len(T), "wall", dtype=object), distance=r)
     return (np.asarray(w.verts, dtype=float), np.asarray(w.faces, dtype=np.int64),
             {"offset_mm": round(r * 1000.0, 3), "widest_rim_mm": round(widest * 1000.0, 3)})
 
@@ -527,7 +527,7 @@ def _stage(ws: Path, rec: dict[str, Any]) -> None:
         if mended is not None and edge_use(mended[1]) == (0, 0):
             xyz, f, rec["mended"] = mended
             words.append(f"Your triangle file had {mended[2]['holes']} hole(s) in its surface (the largest "
-                         f"{mended[2]['largest_mm']:g} mm across). I filled them so the part closes"
+                         f"{mended[2]['largest_mm']:g} mm across). They were filled so the part closes"
                          + (", each flat in the plane of its edge." if mended[2]["flat"] == mended[2]["holes"] else "."))
         else:
             own = abs(_signed_volume(xyz, f))
@@ -541,7 +541,7 @@ def _stage(ws: Path, rec: dict[str, Any]) -> None:
             off = rec["wrapped"]["offset_mm"]
             why = " and ".join(w for w in (f"{open_edges} open edge(s)" if open_edges else "",
                                            f"{over} edge(s) shared by more than two triangles" if over else "") if w)
-            words.append(f"Your triangle file does not close ({why}), so I wrapped it into a closed skin lying up to "
+            words.append(f"Your triangle file does not close ({why}), so it was wrapped into a closed skin lying up to "
                          f"{off:g} mm outside the triangles. The mesh fills that skin. For the exact shape, upload a "
                          "closed file.")
         if not (ws / UPLOADED_STL).exists():

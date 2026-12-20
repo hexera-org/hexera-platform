@@ -406,6 +406,11 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             _ran = await gh.run_check_again(db, session, str(session_id), owner_id, organization_id, _again, auto=True)
         if _ran:
             return await get_check(session_id, owner_id, organization_id)
+    if _owned:
+        # A CHECK NOT NAMED YET ON OPUS'S PART (the scout drew it with no owner known): drawn with what Opus set, so no
+        # fixed question of the older route stands on the stage (geometry_check.served_for_opus)
+        from meshpipeline.application.geometry_check import served_for_opus
+        payload = await asyncio.to_thread(served_for_opus, str(session_id), payload)
     from meshpipeline.application import fea_check
     from meshpipeline.contracts.geometry_fields import form_spec
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
@@ -655,9 +660,8 @@ def in_confirmed_unit(body: ConfirmIn, scale_to_metres: float | None) -> Confirm
     return ConfirmIn(**rescaled_lengths(plain, k), scale_to_m=float(scale_to_metres))
 
 
-UNIT_FIRST = ("Say what unit the file is in first, in the chat: "
-              "millimetres, centimetres, metres or inches. The sizes cannot be confirmed in a unit "
-              "nobody has named.")
+UNIT_FIRST = ("The file's unit is not settled yet: choose millimetres, centimetres, metres or inches in the "
+              "unit box. The sizes cannot be confirmed in a unit nobody has named.")
 
 
 REPAIR_BYPASS_NOT_ALLOWED = ("Your organisation does not allow repairs to be accepted without "
@@ -723,7 +727,13 @@ async def retry_check(session_id: uuid.UUID, body: RetryIn | None = None,
         await asyncio.to_thread(gc.start_scout, sid, owner_id, source=source, interpretation=interpretation,
                                 where="retry")
     else:
-        purpose = str((requested or {}).get("purpose_text") or gh.purpose_from(session.messages))
+        # ON OPUS'S PART THE NAMING GETS NO WORDS (wave 4, decision 3): only the analysis Opus set (its line, which the
+        # naming reads the route from: geometry_check._opus_route_said) - the picture models read the geometry alone
+        if await _opus_reads(session):
+            from meshpipeline.application.purpose_map import set_analysis_line
+            purpose = set_analysis_line(session.messages)
+        else:
+            purpose = str((requested or {}).get("purpose_text") or gh.purpose_from(session.messages))
         if not gc.restart_naming(sid, owner_id, purpose_text=purpose, interpretation=interpretation):
             raise HTTPException(409, "The part has not been measured yet, so its openings cannot be "
                                      "named; run the scout again first")
@@ -819,12 +829,6 @@ async def get_check_thickness(session_id: uuid.UUID, owner_id: str = Depends(own
     return got
 
 
-class PartPickIn(BaseModel):
-    #: the phrase of the notes the row stands for (its index in the reading), and the parts the user picked for it
-    phrase: int = Field(ge=0, le=500)
-    parts: list[str] = Field(default_factory=list, max_length=500)
-
-
 @router.get("/{session_id}/check/parts")
 async def get_check_parts(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                           organization_id: str = Depends(org_dep)) -> dict:
@@ -863,70 +867,18 @@ async def get_check_parts(session_id: uuid.UUID, owner_id: str = Depends(owner_d
     return got or {"status": "none"}
 
 
-@router.get("/{session_id}/check/parts/{name}.png")
-async def get_check_parts_picture(session_id: uuid.UUID, name: str, owner_id: str = Depends(owner_dep),
-                                  organization_id: str = Depends(org_dep)) -> Response:
-    """One of the checklist card's pictures (a side of the model, shaded or its part ids), served from the API so the
-    console can read which part is under the cursor. 404 when there is none."""
-    await _owned_session(session_id, owner_id, organization_id)
-    from meshpipeline.application import part_matches as PM
-    data = await asyncio.to_thread(PM.card_picture, str(session_id), name)
-    if data is None:
-        raise HTTPException(404, "No such picture for this session's parts")
-    return Response(content=data, media_type="image/png", headers={"Cache-Control": "private, max-age=3600"})
-
-
 @router.get("/{session_id}/check/parts/model")
 async def get_check_parts_model(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
                                 organization_id: str = Depends(org_dep)) -> Response:
     """The checklist's model in 3D (render/part_model): the measured surface, simplified for the browser, each
     triangle's part or area, for the console to turn and pick parts on. The stored JSON is handed through as it is
-    (the gzip middleware compresses it). 404 when there is none (the console shows the pictures)."""
+    (the gzip middleware compresses it). 404 when there is none."""
     await _owned_session(session_id, owner_id, organization_id)
     from meshpipeline.application import part_matches as PM
     data = await asyncio.to_thread(PM.model_bytes, str(session_id))
     if data is None:
         raise HTTPException(404, "No parts model for this session")
     return Response(content=data, media_type="application/json", headers={"Cache-Control": "private, max-age=3600"})
-
-
-@router.post("/{session_id}/check/parts/finalize")
-async def finalize_check_parts(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
-                               organization_id: str = Depends(org_dep)) -> dict:
-    """The user finalized their notes: the parts their words name (the first answer and every note) are read now,
-    once for the words as they stand; answers with the checklist ("reading", then the rows on the next poll).
-    {"status": "none"} on a part Opus owns (Opus reads the notes)."""
-    session = await _owned_session(session_id, owner_id, organization_id)
-    if session.job_id is not None:
-        raise HTTPException(409, "The run has already started, so its notes cannot change.")
-    if await _opus_reads(session):
-        return {"status": "none"}
-    from meshpipeline.application import meshing_standard_service as MSS
-    from meshpipeline.application import part_matches as PM
-    from meshpipeline.persistence.session import get_db
-    # NOTE-26: the reading costs what was typed with the team's standard the run will be dispatched with
-    standard = await MSS.for_reading(get_db, organization_id=organization_id)
-    got = await asyncio.to_thread(lambda: PM.finalize(session, owner_id=owner_id, **PM.with_standard(standard)))
-    return got or {"status": "none"}
-
-
-@router.post("/{session_id}/check/parts")
-async def pick_check_parts(session_id: uuid.UUID, body: PartPickIn, owner_id: str = Depends(owner_dep),
-                           organization_id: str = Depends(org_dep)) -> dict:
-    """Fix one row of the parts checklist: the parts the user picked for one phrase of their notes, kept for the
-    run (the normal Approve takes it). Checked by the same rules as the model's reading. {"status": "none"} on a part
-    Opus owns (no checklist is read for it)."""
-    session = await _owned_session(session_id, owner_id, organization_id)
-    if session.job_id is not None:
-        raise HTTPException(409, "The run has already started, so its parts cannot be changed. "
-                                 "Change them before you approve the next run.")
-    if await _opus_reads(session):
-        return {"status": "none"}
-    from meshpipeline.application import part_matches as PM
-    got = await asyncio.to_thread(lambda: PM.pick(session, body.phrase, body.parts))
-    if got is None:
-        raise HTTPException(409, "Your notes changed since this list was made. Press Finalize notes, then pick again.")
-    return got
 
 
 class FaceAtIn(BaseModel):
@@ -1057,7 +1009,7 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     from meshpipeline.application.geometry_confirmation import preview_hold
     # OPUS'S PART (engineer_chat.owns): the stage is the route ownership stands on, no word rule reads shell, a flow
     # said in words or a missing inside here - Opus reads the words and asks itself (clean-out, 20 Dec)
-    _owned = await _opus_reads(session)
+    _owned = silent
     _opus_route = await asyncio.to_thread(_fc.opus_stage, session) if _owned else None
     _stage = _fc.stage_route(_stored_check, session.messages, opus=_opus_route)
 
@@ -1192,8 +1144,15 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     body = body.model_copy(update={"close_leaks_mm": _size, "leaks_summary": _said})
     # WHAT THE USER'S OWN WORDS SET (SETUP-1): the ground, the direction, a yaw - said as theirs
     from meshpipeline.application.geometry_confirmation import check_said, setup_said
-    body = body.model_copy(update={"setup_said": setup_said(body, _stored_check.get("proposal")),
-                                   "check_said": check_said(body, _stored_check.get("proposal"))})
+    # ON OPUS'S PART, WHAT THE STAGE SHOWED (api R1, wave 6): a check not named yet is served drawn again with what Opus
+    # set (geometry_check.served_for_opus), so the scout's rule-written part doubt and fitting note never stood on the
+    # stage - and the declaration Opus reads never says the check told the user lines it did not
+    _shown = _stored_check
+    if _owned:
+        from meshpipeline.application.geometry_check import served_for_opus
+        _shown = await asyncio.to_thread(served_for_opus, str(session_id), _stored_check)
+    body = body.model_copy(update={"setup_said": setup_said(body, _shown.get("proposal")),
+                                   "check_said": check_said(body, _shown.get("proposal"))})
     if body.input_kind == "solid-assembly" and not body.regions:
         # an assembly's regions are the file's, as the check read them: named in the declaration
         facts = (_read_json(check_object_key(str(session_id), "scout.json")) or {}).get("facts") or {}

@@ -141,7 +141,7 @@ def test_the_true_size_refusal_on_opus_s_run_carries_the_measures_not_the_rule_s
     v = SizeVerdict("mismatch", confirmed_mm=(443.0, 443.0, 60.0), measured_mm=(90.0, 90.0, 12.0), ratio=0.2)
     said = v.words()
     assert "443" in said and "90" in said
-    assert "run it again" not in said and "run it again" in TSG.reason(v, {})
+    assert "not delivered" not in said and "not delivered" in TSG.reason(v, {})
 
 
 # a kept route keeps its old path
@@ -163,3 +163,45 @@ def test_the_stage_before_the_plan_step_already_marks_the_run_opus_s(purpose):
     """Before the plan step (no intake approval, no engine settled, nothing measured) the payload alone decides."""
     st = {"purpose": purpose, "dimensionality": "3D"}
     assert OR.owns(st)
+
+
+# wave 6 decision 4: a run whose kind cannot be read is Opus's once it has an upload
+
+def _unreadable(monkeypatch):
+    def _boom(state):
+        raise ValueError("payload unreadable")
+    monkeypatch.setattr(OR, "kind_owns", _boom)
+
+
+@pytest.mark.parametrize("ref, mine", [
+    ({"original_filename": "bracket.step"}, True),          # a CAD upload: Opus's
+    ({"original_filename": "body.stl", "suffix_hint": ".stl"}, True),
+    ({"original_filename": "thing.unknownext"}, True),      # a file the formats table does not know: Opus's
+    ({"original_filename": "board.ecxml"}, False),          # a whole thermal model keeps its own route
+])
+def test_an_unreadable_run_with_an_upload_is_opus_s_unless_the_file_has_its_own_route(monkeypatch, ref, mine):
+    _unreadable(monkeypatch)
+    # the stage before the plan step: no approval, no owner recorded yet
+    assert OR.owns({"job_id": "j", "geometry": {"ref": ref}}) is mine
+    assert OR.owner_of({"job_id": "j", "geometry": {"ref": ref}}) == (OR.OWNER_OPUS if mine else OR.OWNER_KEPT)
+
+
+def test_an_unreadable_run_with_no_upload_keeps_the_kept_route(monkeypatch):
+    _unreadable(monkeypatch)
+    assert OR.owns({"job_id": "j"}) is False
+    assert OR.owns({"job_id": "j", "geometry": {}}) is False
+
+
+def test_an_upload_whose_record_cannot_be_read_is_opus_s(monkeypatch):
+    _unreadable(monkeypatch)
+
+    class _Odd(dict):
+        def get(self, *a, **k):
+            raise RuntimeError("record unreadable")
+    assert OR.owns({"job_id": "j", "geometry": _Odd(ref={"original_filename": "x.step"})}) is True
+
+
+def test_a_recorded_owner_still_wins_over_an_unreadable_payload(monkeypatch):
+    _unreadable(monkeypatch)
+    st = {"job_id": "j", "geometry": {"ref": {"original_filename": "bracket.step"}}, OR.RUN_OWNER: OR.OWNER_KEPT}
+    assert OR.owns(st) is False

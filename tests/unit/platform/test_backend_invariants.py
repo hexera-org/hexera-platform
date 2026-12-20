@@ -29,8 +29,7 @@ def test_celery_acks_on_receipt_no_automatic_redelivery():
 
 @pytest.mark.parametrize("yaml_path", CLOUD_RUN_YAMLS, ids=lambda p: p.name)
 def test_cloud_run_jobs_do_not_retry_and_run_a_single_task(yaml_path):
-    if not yaml_path.exists():
-        pytest.skip(f"{yaml_path.name} not present")
+    assert yaml_path.exists(), f"{yaml_path.name} is checked in"
     text = yaml_path.read_text()
     assert re.search(r"maxRetries:\s*0\b", text), f"{yaml_path.name}: Cloud Run maxRetries must be 0"
     assert re.search(r"parallelism:\s*1\b", text), f"{yaml_path.name}: parallelism must be 1"

@@ -231,7 +231,7 @@ async def test_metres_named_in_the_chat_changes_nothing_on_a_converted_ecxml_mod
                               session_repo=repo)
     assert recorded == [] and not repo.bind_geometry_interpretation.await_count
     reply = fixed.value.reply()
-    assert reply.startswith("This file's unit is fixed, so I changed nothing: an ECXML model states every length")
+    assert reply.startswith("This file's unit is fixed, so nothing changed: an ECXML model states every length")
     assert "the part is 180 mm long" in reply
 
     # through the message authority: the reply is the application's, the unit stays millimetres

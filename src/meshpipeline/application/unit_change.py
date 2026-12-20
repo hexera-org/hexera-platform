@@ -56,7 +56,8 @@ class UnitChange:
     gate: dict | None = None
 
     def reply(self) -> str:
-        """What the chat says: the unit, the part's length in it, what was re-read, what stands."""
+        """What the chat says: the unit, the part's length in it, what was re-read, what stands - a plain notice, never
+        the first person or a "tell me" (wave-6 G, intake D12)."""
         new = LengthUnit(self.new_unit)
         said = f"The file is in {UNIT_WORDS[new]}"  # CHAT-new2: the fact, no filler
         if self.longest_new_m:
@@ -65,19 +66,16 @@ class UnitChange:
                 said += f", not {length_in(self.longest_old_m, LengthUnit(self.old_unit))}"
         said += "."
         if self.sizes_dropped:
-            said += (" I couldn't tell which unit the sizes you confirmed on the picture were read in, so I "
-                     f"couldn't carry them over: tell me each opening's size and the reference length in "
+            said += (" The unit the sizes confirmed on the picture were read in is not known, so they could not be "
+                     f"carried over: each opening's size and the reference length are open again, in "
                      f"{UNIT_WORDS[new]}. The names, roles and flow direction you confirmed stand.")
         elif self.reread:
-            said += (f" I've re-read every size you confirmed on the picture in {UNIT_WORDS[new]}"
+            said += (f" Every size you confirmed on the picture was re-read in {UNIT_WORDS[new]}"
                      + (f" - the reference length is now {length_words(self.reference_length_m)}"
                         if self.reference_length_m else "")
                      + ". Everything else you confirmed stands.")
         if self.approval_withdrawn:
-            said += (" The run I summarised used the old sizes, so I've withdrawn it. I'll set it up "
-                     "again with these as soon as you answer.")
-        else:
-            said += " Tell me when to go on."
+            said += " The run proposed before used the old sizes, so it was withdrawn."
         return said
 
     def facts(self) -> str:
@@ -132,10 +130,10 @@ class UnitFixed(RuntimeError):
 
     def reply(self) -> str:
         """What the chat says: nothing changed, why, and how long the part is as it stands."""
-        said = f"This file's unit is fixed, so I changed nothing: {self.reason}."
+        said = f"This file's unit is fixed, so nothing changed: {self.reason}."
         if self.longest_m:
             said += f" The sizes are already right: the part is {length_in(self.longest_m, self.unit)} long."
-        return said + " Tell me when to go on."
+        return said
 
     def facts(self) -> str:
         """Nothing changed, as facts for Opus (its set_unit): why, and the part's length as it stands - no reply in the
@@ -176,12 +174,11 @@ class FileUnitKept(RuntimeError):
             as_file = length_words(self.longest_file_units * scale_to_metres(self.file_unit))
             as_said = length_words(self.longest_file_units * scale_to_metres(self.said_unit))
             said = (f"Your file states its unit as {f_words}, so the part is {as_file} long; read as {s_words} its "
-                    f"numbers would make it {as_said}. I kept the file's {f_words}, so the mesh is built at {as_file}.")
+                    f"numbers would make it {as_said}. The file's {f_words} is kept, so the mesh is built at {as_file}.")
         else:
-            said = (f"Your file states its unit as {f_words}, so I kept it: the part is meshed at the size shown on the "
-                    f"check, not with its numbers read as {s_words}.")
-        return (said + f" If the file itself is wrong, say \"the file is in {s_words}, not {f_words}\" or change the "
-                "unit beside the size on the check.")
+            said = (f"Your file states its unit as {f_words}, so it is kept: the part is meshed at the size shown on "
+                    f"the check, not with its numbers read as {s_words}.")
+        return said + " If the file itself is wrong, the unit beside the size on the check changes it."
 
 
 def typed_unit_kept(current: dict | None, unit: LengthUnit, message: str, where: str) -> LengthUnit | None:

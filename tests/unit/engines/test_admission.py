@@ -97,7 +97,7 @@ def test_engine_params_validity_is_part_of_declared_admission():
 def test_an_unknown_engine_param_is_rejected_not_silently_accepted():
     codes = _codes("vmtk", purpose="internal_cfd", input_kind="body-surface", dim="3D",
                    patches=[("w", "wall"), ("i", "inlet"), ("o", "outlet")],
-                   params={"wall_layers": "on", "topology": "internal"})
+                   params={"topology": "internal"})
     assert "engine_param_invalid" in codes
 
 

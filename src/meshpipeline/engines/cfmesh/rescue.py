@@ -315,19 +315,23 @@ def _fidelity_first(ws: Path, cells: float, fidelity: Callable[[Path], dict | No
     return gone
 
 
-def near_edge(q: dict | None, limit: float | None = None) -> str:
+def near_edge(q: dict | None, limit: float | None = None, *, opus: bool = False) -> str:
     """Why this mesh is at its validity edge, in words ('' when it is not). `limit`: a non-orthogonality the user
-    asked for under ours (CFDREQ-5, engines/cfd_requirements.non_ortho_limit) - the engine's own levers are tried
-    for it too; None: ours alone."""
+    asked for under ours on the kept 2D route (CFDREQ-5, engines/cfd_requirements.non_ortho_limit) - the engine's own
+    levers are tried for it too; None: ours alone. `opus`: `limit` is the quality limit Opus set on its build
+    (engineer/routes/foam_cfd, cfmesh_runner.QUALITY_LIMIT_FILE) - it is the edge, looser or tighter than ours."""
     q = q or {}
     fatal = list(q.get("fatal") or [])
     if fatal:
         return "checkMesh found " + ", ".join(str(f) for f in fatal)
     no = _num(q.get("max_non_ortho"))
-    edge = NEAR_EDGE_NON_ORTHO if limit is None else min(NEAR_EDGE_NON_ORTHO, float(limit))
+    if limit is not None and opus:
+        edge, whose = float(limit), ", the limit Opus set"
+    else:
+        edge = NEAR_EDGE_NON_ORTHO if limit is None else min(NEAR_EDGE_NON_ORTHO, float(limit))
+        whose = "" if limit is None or edge == NEAR_EDGE_NON_ORTHO else ", the limit asked for in the notes"
     if no is not None and no > edge:
-        return (f"its worst cell is {no:.1f} degrees out of square (over "
-                f"{edge:.0f}{'' if limit is None or edge == NEAR_EDGE_NON_ORTHO else ', the limit you asked for'})")
+        return f"its worst cell is {no:.1f} degrees out of square (over {edge:.0f}{whose})"
     return ""
 
 
@@ -437,7 +441,7 @@ def rescue(workspace, q: dict, *, bashrc: str, deadline: float, mesher_seconds: 
            check_seconds: float = 60.0,
            measure: Callable[..., dict] | None = None,
            runner: Callable[..., Any] | None = None, env: dict | None = None,
-           is_2d: bool = False, limit: float | None = None,
+           is_2d: bool = False, limit: float | None = None, opus_limit: bool = False,
            layers: Callable[..., float | None] | None = None,
            passages: Callable[..., tuple[int, bool, str]] | None = None,
            step_only: bool = False,
@@ -462,8 +466,8 @@ def rescue(workspace, q: dict, *, bashrc: str, deadline: float, mesher_seconds: 
     FIDELITY_FIRST_MISSED_SHARE is not rescued (`fidelity_first` in the record).
     `budgeted` (TIME-28): each step also runs under its cfMesh budget (engines/cfmesh/budgets, from the mesh's cells),
     and a step stopped with nothing valid in hand hands the run on (`hand_over` in the record) instead of the replay;
-    a valid mesh in hand is kept as before (TIME-8)."""
-    why = near_edge(q, limit)
+    a valid mesh in hand is kept as before (TIME-8). `opus_limit`: `limit` is Opus's own (near_edge `opus`)."""
+    why = near_edge(q, limit, opus=opus_limit)
     if not why:
         return q
     ws = Path(workspace)
@@ -684,7 +688,7 @@ def rescue(workspace, q: dict, *, bashrc: str, deadline: float, mesher_seconds: 
                                         "openings_rule": RESCUE_PORTS_RULE})
                 shutil.rmtree(ws / _POLYMESH, ignore_errors=True)
                 return None
-            if remesh_q and near_edge(remesh_q, limit):
+            if remesh_q and near_edge(remesh_q, limit, opus=opus_limit):
                 # kept aside: the optimiser may take it next, and every candidate competes
                 remesh_dir = scratch / "remeshed_raw"
                 shutil.rmtree(remesh_dir, ignore_errors=True)
@@ -704,7 +708,8 @@ def rescue(workspace, q: dict, *, bashrc: str, deadline: float, mesher_seconds: 
     def _wants_more() -> bool:
         """Whether the best so far still wants a lever: near the edge, or it bought its angle with the wall's planned
         layers (CFDREQ-14) - the re-mesh that protects them may have both."""
-        return bool((near_edge(best_q, limit) or best_q.get("layers_lost")) and not record.get("guard_tripped"))
+        return bool((near_edge(best_q, limit, opus=opus_limit) or best_q.get("layers_lost"))
+                    and not record.get("guard_tripped"))
 
     moved = False
     try:

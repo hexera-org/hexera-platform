@@ -1,4 +1,4 @@
-# Responsibility: Verify an engine is recommended, switched to and offered only when its declared passage capability covers the case, and that a case no other engine covers gets an honest out.
+# Responsibility: Verify an engine is recommended and admitted as a rung only when its declared passage capability covers the case.
 """SEPARATE PASSAGES AND THE ENGINES THAT MESH THEM.
 
 The round-3 sweep (2026-10-18) had 11 dev cases whose openings lie on several passages that do
@@ -11,12 +11,11 @@ chosen: the recommender, the ladder's rungs, the switch, the offer a failed run 
 """
 # CLEAN-OUT (wave 3, 20 Dec, lead decision 9): the ladder walks these tests once pinned - a broken 3D cfMesh run moved
 # to Netgen, never to snappyHexMesh, on a case of several passages, and the offers it ended with - are 3D flow runs,
-# always Opus's: no ladder walks there. What stays is engine-neutral: the declarations, the count, the staging's count
-# the ladder keeps, and the recommender.
+# always Opus's: no ladder walks there. What stays is engine-neutral: the declarations, the count and the recommender (the
+# staging's own count the ladder kept went in wave 4 C: no kept run has another engine it could rule out).
 from __future__ import annotations
 
 import asyncio
-import json
 import logging
 
 import numpy as np
@@ -24,9 +23,7 @@ import pytest
 
 from meshpipeline.cad.fluid_passages import (
     MAX_PASSAGES,
-    PASSAGES_READ_FILE,
     passage_count,
-    staged_passage_count,
 )
 from meshpipeline.cad.shape_traits import ShapeTraits
 from meshpipeline.engines.capability import covers_passages, engines_covering, ladder_order
@@ -104,18 +101,6 @@ def test_the_shape_traits_carry_the_passage_count(tmp_path):
     assert measure_file(path, flow="external", patches=patches).passages is None
 
 
-def test_an_attempts_own_staging_is_the_count_the_ladder_keeps(tmp_path):
-    assert staged_passage_count(tmp_path) is None
-    (tmp_path / PASSAGES_READ_FILE).write_text(json.dumps(
-        {"passages": [{"ports": ["inlet"]}, {"ports": ["outlet_1"]}], "read": True}))
-    assert staged_passage_count(tmp_path) == 2
-    st = lad.with_staged_passages({"openfoam_workspace": str(tmp_path),
-                                   "engine_ladder": {"passages": 1, "passages_source": "measured"}})
-    assert lad.passages_of(st) == 2 and st["engine_ladder"]["passages_source"] == lad.PASSAGES_STAGED
-    (tmp_path / PASSAGES_READ_FILE).write_text(json.dumps({"passages": [], "read": False}))
-    assert staged_passage_count(tmp_path) is None
-
-
 # the recommender
 
 def test_the_recommender_ranks_only_engines_that_mesh_the_passages():
@@ -144,7 +129,7 @@ def test_a_confirmed_recommendation_is_not_logged_as_the_users_pin(caplog, monke
         asyncio.run(es.node_engine_select({"job_id": "j", "engine": "cfmesh",
                                            "engine_source": lad.SOURCE_SUGGESTED}))
         asyncio.run(es.node_engine_select({"job_id": "j", "engine": "cfmesh",
-                                           "engine_source": lad.SOURCE_USER}))
+                                           "engine_source": "user_direct"}))
     lines = [r.getMessage() for r in caplog.records if "pinned" in r.getMessage()]
     assert "engine 'cfmesh' pinned (recommended, confirmed by the user)" in lines[0]
     assert "engine 'cfmesh' pinned (user named it)" in lines[1]

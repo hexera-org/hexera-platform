@@ -24,7 +24,7 @@ def _round_trip(why: dict) -> dict:
 
 
 def _cites_only_rules_in_force(why: dict) -> None:
-    rules = dr.cited_rules(why["decisions"])
+    rules = [str(r) for e in why["decisions"] for r in (e.get("rule") or "", *(e.get("also") or ()))]
     assert rules and all(rules), f"a decision names no rule: {why['decisions']}"
     assert set(rules) <= IN_FORCE, f"rules not in force in docs/RULES.md: {set(rules) - IN_FORCE}"
 
@@ -73,7 +73,6 @@ def test_a_pick_on_little_evidence_says_so(tmp_path):
     ("this engine could not build a mesh", "SW-2", True),
     ("the same failure repeated here", "SW-3", True),
     ("the shared attempts go to the untried engine", "SW-4", True),
-    ("no untried engine meshes 3 separate passages in one job", "SW-11", False),
     ("the engine is not ours to change (source user_direct)", "SW-8", False),
 ])
 def test_a_switch_reason_maps_to_its_rule(why, rule, moved):

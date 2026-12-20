@@ -1383,22 +1383,6 @@ def unique_names(names: list[str]) -> list[str]:
     return out
 
 
-def planned_body_names(path) -> list[str]:
-    """The names read_3dm_cad + write_bodies_step give the file's bodies, without converting any
-    (an object later left out would still be listed)."""
-    import rhino3dm
-
-    model = rhino3dm.File3dm.Read(str(path))
-    if model is None:
-        raise RhinoCadError("the Rhino file could not be read")
-    layers = {i: model.Layers[i].Name for i in range(len(model.Layers))}
-    names = []
-    for k, (obj, geom) in enumerate(_placed_objects(model, rhino3dm)):
-        if isinstance(geom, (rhino3dm.Mesh, rhino3dm.Brep, rhino3dm.Extrusion, rhino3dm.Surface)):
-            names.append(_object_name(obj, layers, k))
-    return [n for n in unique_names(names) if n]
-
-
 def write_bodies_step(bodies: list[Body], dest: Path) -> list[str]:
     """The bodies as one STEP, each a top-level shape named as in the file (the form
     cad/regions.components_of and fea_assembly.read_body_names read back), the numbers unchanged
