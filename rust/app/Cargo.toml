@@ -27,5 +27,6 @@ pagination-rs = { path = "../pagination-rs", default-features = false }
 api-key-rs = { path = "../api-key-rs", default-features = false }
 getrandom = "0.3"
 tenant-scope-rs = { path = "../tenant-scope-rs", default-features = false }
+upload-rs = { path = "../upload-rs", default-features = false }
 
 [workspace]

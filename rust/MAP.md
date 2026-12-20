@@ -28,7 +28,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 582/582; fallback 89.5% |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 598/598; fallback 87.8% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -37,7 +37,8 @@ skill (`whole-app.md`).
 `rust/app` owns the API entry point and proxies what is not ported to the Python API. Shared pieces every
 Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
 and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
-answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`, the three API-key routes, the organisation view and repair settings. `audit.rs` writes
+answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`, the three API-key routes, the organisation view and repair settings, the direct-upload start. `storage.rs` presigns
+URLs as minio-py does (SigV4 query, public endpoint). `audit.rs` writes
 `application/audit.py`'s stdout line. `queue.rs` enqueues for the Python workers in Celery protocol 2 on the same
 Redis queues (envelope captured from a real `apply_async`; round trip proven by `rust/tools/check_celery_message.py`,
 which decodes a Rust-written message with Celery's own consumer). Also `db.rs` (Postgres pool from the
@@ -65,7 +66,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/intake_formats.py` | `rust/intake-formats-rs` | **done + wired**: gate passed (1345 recorded, 332 held-out); answers `GET /api/v1/client-config` in the front door | Dataclass/enum-returning lookups kept in Python |
 | `application/projects.py` | `rust/projects-rs` | **done + wired**: gate passed with patches 0001-0005 (583 recorded, 168 held-out); answers `GET /api/v1/projects` | Glue `rust/app/src/units/projects.rs` holds the SQL (as SQLAlchemy compiles it), `group`/`run_item`/`mark`, `review_outcome_of`, `mesh_kind_of`; proven by replay against `rust/tools/seed.sql` |
 | `api/pagination.py` | `rust/pagination-rs` | **done + wired**: gate passed (132 recorded; `encode_cursor` recordings reach only its error paths because the recorder passes `$datetime` input markers as dicts); answers `GET /api/v1/credits`, `GET /api/v1/credits/history` | `decode_cursor` kept in Python; the glue decodes only cursors that re-encode identically and hands the rest to Python |
-| `api/v1/upload.py` | `rust/upload-rs` | **done**: gate passed (539 recorded, 168 held-out) | `sanitised_upload_name`, `named_as_read`; `checked_upload` kept (geometry content check) |
+| `api/v1/upload.py` | `rust/upload-rs` | **done + wired** (`POST /api/v1/upload/direct`: name gate, quotas with the advisory lock, cleanup intent, presigned PUT; proven end to end: Rust begin -> PUT to the Rust-signed URL accepted by MinIO -> Python finalize 200): gate passed (539 recorded, 168 held-out) | `sanitised_upload_name`, `named_as_read`; `checked_upload` kept (geometry content check) |
 | `persistence/repositories/tenant_scope.py` | `rust/tenant-scope-rs` | **done + wired**: gate passed (499 recorded, 157 held-out; Python `uuid.UUID` spellings incl. `+`, `_`, `urn:`, braces); answers `GET /api/v1/organization`, `GET`/`PUT /api/v1/organization/repair-settings` | `scope` kept in Python (a SQLAlchemy clause); glue writes the WHERE in SQL |
 | `adapters/object_storage/goog4.py` | `rust/goog4-rs` | **parked**: 234/234 recorded and 100 held-out match; Rust tests assert the signatures the original computed for real datetimes (GOOG4 and AWS4); gate fails only `size` (174 lines vs 143 for a 31-line function) | `record` passes datetimes to the original as dicts by design, so the signing itself is checked by those Python-computed vectors. Owner decision 2 |
 

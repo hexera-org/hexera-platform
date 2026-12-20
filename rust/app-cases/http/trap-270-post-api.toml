@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/account/erasure"
-body = "{}"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/upload/direct"
+body = '{"filename": "Bracket v2.STEP", "size_bytes": 1048576}'
 
 [request.headers]
 Content-Type = "application/json"

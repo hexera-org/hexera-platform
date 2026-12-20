@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/v1/upload/direct"
+body = '{"filename": "m.step", "size_bytes": 5}'
+
+[request.headers]
+Content-Type = "application/json"
+X-User-Id = "other@example.com"
+
+[response]
+status = 200
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

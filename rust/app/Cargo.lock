@@ -1405,6 +1405,7 @@ dependencies = [
  "sqlx",
  "tenant-scope-rs",
  "tokio",
+ "upload-rs",
  "uuid",
 ]
 
@@ -2070,6 +2071,16 @@ name = "unicode-properties"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "993ad287eb20e8ba755312801cfe1413e0f25d604075863acaddca10b04c1833"
+
+[[package]]
+name = "upload-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "url"

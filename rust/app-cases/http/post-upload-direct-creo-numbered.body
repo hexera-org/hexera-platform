@@ -1,0 +1,1 @@
+{"detail":"Hexera can't open Creo or NX files (.prt). Export a STEP from Creo or NX (Creo: File > Save As > Save a Copy, type STEP; NX: File > Export > STEP), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units)."}

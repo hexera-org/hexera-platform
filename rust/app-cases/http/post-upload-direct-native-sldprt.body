@@ -1,0 +1,1 @@
+{"detail":"Hexera can't open SolidWorks files (.sldprt). In SolidWorks, use File > Save As > STEP AP214 (*.step), then upload the STEP file: it keeps the exact surfaces and the units (STL also works, but loses the units)."}

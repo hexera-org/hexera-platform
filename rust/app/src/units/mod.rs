@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
-use axum::routing::{delete, get};
+use axum::routing::{delete, get, post};
 
 use crate::original::{self, Original};
 
@@ -14,6 +14,7 @@ mod intake_formats;
 mod pagination;
 mod projects;
 mod tenant_scope;
+mod upload;
 
 /// `RUST_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
 fn sent_to_original(unit: &str) -> bool {
@@ -119,6 +120,10 @@ pub fn router() -> Router<Original> {
         .route(
             "/api/v1/projects/{session_id}",
             get(route_2).patch(route_3).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/upload/direct",
+            post(route_12).fallback(original::proxy),
         )
         .fallback(original::proxy)
 }
@@ -230,4 +235,11 @@ async fn route_11(State(original): State<Original>, req: Request) -> Response {
         req,
     )
     .await
+}
+
+async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("UPLOAD") {
+        return original::proxy(State(original), req).await;
+    }
+    upload::handle("POST /api/v1/upload/direct", HashMap::new(), req).await
 }

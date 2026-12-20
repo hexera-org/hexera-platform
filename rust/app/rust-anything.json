@@ -59,6 +59,16 @@
         "PUT /api/v1/organization/repair-settings"
       ],
       "switch": "RUST_ANYTHING_UNIT_TENANT_SCOPE"
+    },
+    {
+      "name": "upload",
+      "crate": "upload-rs",
+      "path": "../upload-rs",
+      "commands": [],
+      "routes": [
+        "POST /api/v1/upload/direct"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_UPLOAD"
     }
   ],
   "kind": "http",

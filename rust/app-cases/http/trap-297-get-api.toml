@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/ops/jobs/not-an-id/repair-trace"
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/export"
 
 [request.headers]
 X-User-Id = "recorder-user"
