@@ -38,8 +38,7 @@ pub fn json(status: StatusCode, body: &serde_json::Value) -> Response {
 
 /// `api/app.py` `_unhandled_exception_handler`: a blameless 500. The real error is logged here and
 /// never sent to the client, as Python logs it and sends this fixed text.
-pub const BLAMELESS_500: &str =
-    "Internal server error - please try again. If it persists, this is on our side, not your request.";
+pub const BLAMELESS_500: &str = "Internal server error - please try again. If it persists, this is on our side, not your request.";
 
 pub fn server_error(route: &str, e: impl std::fmt::Display) -> Response {
     eprintln!("Unhandled error on {route}: {e}");

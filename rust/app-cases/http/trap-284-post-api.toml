@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/upload/direct"
-body = '{"filename": "Wärmetauscher ✓.igs", "size_bytes": 10}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys"
+body = '{"name": "CI key ✓"}'
 
 [request.headers]
 Content-Type = "application/json"

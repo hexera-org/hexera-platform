@@ -9,6 +9,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:-/tmp/claude-1000/s/762642848952/scratchpad/stack/stack.env}"
 set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
+export HEXERA_RECORD_ENV="$ENV_FILE"
 LOGS=/tmp/claude-1000/s/762642848952/scratchpad/stack
 wait_ready() { for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:$1/health" >/dev/null && return 0; sleep 1; done; return 1; }
 
@@ -16,8 +17,8 @@ wait_ready() { for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:$1/health" >/
 "$ROOT/.venv/bin/python" -I - <<'EOF'
 import io, os
 from minio import Minio
-c = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ["MINIO_ACCESS_KEY"],
-          secret_key=os.environ["MINIO_SECRET_KEY"], secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
+c = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+          secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
 bucket = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
 if not c.bucket_exists(bucket):
     c.make_bucket(bucket)
@@ -25,6 +26,7 @@ job = "jobs/0a10b000-0000-4000-8000-000000000001/"
 for name, size in (("mesh.msh", 2048), ('Bracket mesh (FEA) "v2".zip', 70000), ("repair_report-ab12.json", 4096)):
     body = bytes((i * 7 + len(name)) % 256 for i in range(size))
     c.put_object(bucket, job + name, io.BytesIO(body), size)
+c.put_object(bucket, "versions/v-wing-1-0/Wing v1.0.zip", io.BytesIO(b"PK" * 500), 1000)
 EOF
 # a row with no recorded size: Python and Rust both measure it in the store
 docker exec hexera-record-postgres-1 psql -q -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline -c \
@@ -42,6 +44,9 @@ def link(port, art):
     req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{JOB}/artifacts/{art}/download",
                                  headers={"X-User-Id": "recorder-user"})
     return json.load(urllib.request.urlopen(req))
+def link_at(port, path):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"X-User-Id": "recorder-user"})
+    return json.load(urllib.request.urlopen(req))
 def fetch(url):
     with urllib.request.urlopen(url) as r:
         return r.status, r.headers.get("Content-Disposition"), hashlib.sha256(r.read()).hexdigest()
@@ -54,5 +59,11 @@ for art in ("0aa00000-0000-4000-8000-000000000001", "0aa00000-0000-4000-8000-000
     ok = same_shape and got_py == got_rs and got_rs[0] == 200
     bad += not ok
     print("SAME" if ok else "DIFF", art, rs["expires_in_seconds"], rs["size_bytes"], got_rs[:2])
+# a version's bundle link (workspace versions): same bytes and disposition from both links
+py, rs = link_at(18100, "/api/v1/versions/v-wing-1-0/bundle"), link_at(18200, "/api/v1/versions/v-wing-1-0/bundle")
+got_py, got_rs = fetch(py["url"]), fetch(rs["url"])
+ok = py["bytes"] == rs["bytes"] and got_py == got_rs and got_rs[0] == 200
+bad += not ok
+print("SAME" if ok else "DIFF", "version bundle", got_rs[:2])
 sys.exit(1 if bad else 0)
 EOF

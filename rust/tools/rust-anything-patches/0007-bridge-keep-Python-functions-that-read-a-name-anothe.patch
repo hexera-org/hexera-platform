@@ -1,0 +1,123 @@
+From fa61061c13704b30c5129f66cf7c94e043b33106 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:50:36 -0800
+Subject: [PATCH 7/8] bridge: keep Python functions that read a name another
+ function rebinds through global
+
+---
+ src/lang/python.rs | 77 ++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 77 insertions(+)
+
+diff --git a/src/lang/python.rs b/src/lang/python.rs
+index 6bd6750..6b00c4c 100644
+--- a/src/lang/python.rs
++++ b/src/lang/python.rs
+@@ -1334,6 +1334,62 @@ fn nonempty_literal(iterable: Node) -> bool {
+     })
+ }
+ 
++/// Module names some function rebinds through a `global` statement (`global _probe; _probe = p`).
++fn rebound_globals(root: Node, source: &str) -> BTreeSet<String> {
++    let mut names = BTreeSet::new();
++    syntax::walk(root, |node| {
++        if node.kind() == "global_statement" {
++            for id in named_children(node) {
++                if id.kind() == "identifier" {
++                    names.insert(text(id, source).to_string());
++                }
++            }
++        }
++    });
++    names
++}
++
++/// A function that reads a module name another function rebinds through `global`: the original
++/// reads whatever the module holds at call time (a hook installed at start-up, a cache), and a port
++/// would read its own copy, which nothing installs. A name the function binds itself is its own.
++fn rebound_global_read(definition: Node, source: &str, rebound: &BTreeSet<String>) -> Option<String> {
++    if rebound.is_empty() {
++        return None;
++    }
++    let body = definition.child_by_field_name("body")?;
++    let mut read = None;
++    syntax::walk(body, |node| {
++        if read.is_some() || node.kind() != "identifier" {
++            return;
++        }
++        let name = text(node, source);
++        if !rebound.contains(name) {
++            return;
++        }
++        // `x.name` and `name=` keywords are not the module name
++        if let Some(parent) = node.parent()
++            && ((parent.kind() == "attribute"
++                && parent.child_by_field_name("attribute") == Some(node))
++                || (parent.kind() == "keyword_argument"
++                    && parent.child_by_field_name("name") == Some(node)))
++        {
++            return;
++        }
++        if matches!(
++            scope_container_binding(definition, name, source),
++            ContainerBinding::Local
++        ) {
++            return;
++        }
++        read = Some(name.to_string());
++    });
++    read.map(|name| {
++        format!(
++            "reads module state `{name}` that a `global` statement rebinds: a port would read its own copy, which nothing installs"
++        )
++    })
++}
++
+ fn scope_container_binding(scope: Node, name: &str, source: &str) -> ContainerBinding {
+     if matches!(
+         scope.kind(),
+@@ -3003,6 +3059,7 @@ pub fn exports_in(
+     let entry = entry_calls(root, source, path.ends_with("__main__.py"));
+     let aliases = module_bindings(root, source);
+     let containers = module_container_names(root, source);
++    let rebound = rebound_globals(root, source);
+     let mut container_bindings = HashMap::new();
+     // A class crosses as one unit. Its constructor and methods can write the
+     // same module state as a function, even if the instance looks unchanged.
+@@ -3067,6 +3124,9 @@ pub fn exports_in(
+                 if f.blocker.is_none() {
+                     f.blocker = shared_state_blocker(definition);
+                 }
++                if f.blocker.is_none() {
++                    f.blocker = rebound_global_read(definition, source, &rebound);
++                }
+                 f.warnings = function_warnings(definition, source, &loggers, &aliases);
+                 let parser = definition
+                     .child_by_field_name("return_type")
+@@ -6950,6 +7010,23 @@ def total(xs: collections.abc.Sequence[int], m: collections.abc.Mapping[str, int
+         assert_eq!(exported(source), ["a"]);
+     }
+ 
++    #[test]
++    fn reads_of_a_global_another_function_rebinds_block_the_bridge() {
++        let source = "_probe = None\n\
++            def use_probe(p):\n    global _probe\n    _probe = p\n\n\
++            def plan(x: int) -> int:\n    if _probe is None:\n        return x\n    return _probe(x)\n\n\
++            def own(x: int) -> int:\n    _probe = 2\n    return x + _probe\n\n\
++            def attr(x: int) -> int:\n    return x.real\n\n\
++            def other(o: int) -> int:\n    return o._probe\n";
++        let (fns, _) = exports("hook.py", source);
++        let blocker = |n: &str| fns.iter().find(|f| f.name == n).and_then(|f| f.blocker.clone());
++        assert!(blocker("plan").is_some_and(|b| b.contains("`_probe`")), "{fns:?}");
++        assert!(blocker("use_probe").is_some(), "{fns:?}");
++        assert_eq!(blocker("own"), None, "{fns:?}");
++        assert_eq!(blocker("attr"), None, "{fns:?}");
++        assert_eq!(blocker("other"), None, "{fns:?}");
++    }
++
+     #[test]
+     fn direct_writes_to_module_containers_block_the_bridge() {
+         for (init, action) in [
+-- 
+2.53.0
+

@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/credits/history?limit=5&cursor=MjAyNi0xMS0xM1QwMTowMDowMCswMDowMHwwYzFlMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMjU="
+path = "/api/h%C3%A9llo%20w%C3%B6rld/versions/v-dots/bundle"
 
 [request.headers]
 X-User-Id = "recorder-user"

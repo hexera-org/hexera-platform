@@ -531,10 +531,6 @@ mod py_str {
         one(obj, "pid")
     }
 
-    pub fn one_session_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
-        one(obj, "session_id")
-    }
-
     pub fn one_version_id(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "version_id")
     }
@@ -683,72 +679,6 @@ fn family_targets_py(
     dims: i64,
 ) -> PyResult<Py<PyAny>> {
     family_targets_inner(cells, ratio, base_as, dims)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn probed_plan_inner(
-    session_id: String,
-    commands: Bound<'_, PyAny>,
-    ratio: f64,
-    cells: f64,
-    base_as: String,
-    engine: Option<String>,
-) -> Result<serde_json::Value, String> {
-    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
-    let out = port::probed_plan(session_id, commands, ratio, cells, base_as, engine)?;
-    Ok(out)
-}
-
-/// `probed_plan`.
-#[pyfunction]
-#[pyo3(name = "probed_plan", signature = (session_id, commands, ratio, cells, *, base_as, engine))]
-fn probed_plan_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_session_id)] session_id: String,
-    commands: Bound<'_, PyAny>,
-    ratio: f64,
-    cells: f64,
-    #[pyo3(from_py_with = crate::py_str::one_base_as)] base_as: String,
-    #[pyo3(from_py_with = crate::py_str::optional_engine)] engine: Option<String>,
-) -> PyResult<Py<PyAny>> {
-    probed_plan_inner(session_id, commands, ratio, cells, base_as, engine)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
-}
-
-fn count_test_inner(
-    session_id: String,
-    commands: Bound<'_, PyAny>,
-    ratio: f64,
-    cells: f64,
-    base_as: String,
-    engine: Option<String>,
-    at: Option<Bound<'_, PyAny>>,
-) -> Result<serde_json::Value, String> {
-    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
-    let at: Option<serde_json::Value> = match &at {
-        None => None,
-        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
-    };
-    let out = port::count_test(session_id, commands, ratio, cells, base_as, engine, at)?;
-    Ok(out)
-}
-
-/// `count_test`.
-#[pyfunction]
-#[pyo3(name = "count_test", signature = (session_id, commands, ratio, cells, *, base_as=String::from("medium"), engine, at=None))]
-fn count_test_py(
-    py: Python<'_>,
-    #[pyo3(from_py_with = crate::py_str::one_session_id)] session_id: String,
-    commands: Bound<'_, PyAny>,
-    ratio: f64,
-    cells: f64,
-    #[pyo3(from_py_with = crate::py_str::one_base_as)] base_as: String,
-    #[pyo3(from_py_with = crate::py_str::optional_engine)] engine: Option<String>,
-    at: Option<Bound<'_, PyAny>>,
-) -> PyResult<Py<PyAny>> {
-    count_test_inner(session_id, commands, ratio, cells, base_as, engine, at)
         .map_err(crate::error)
         .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
@@ -942,8 +872,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(crate::version_card_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::bundle_prefix_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::family_targets_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::probed_plan_py, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::count_test_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::level_band_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::family_budget_words_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::level_scaled_py, m)?)?;

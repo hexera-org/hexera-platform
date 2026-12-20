@@ -331,3 +331,48 @@ INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt,
 ('0aa00000-0000-4000-8000-000000000003', '0a10b000-0000-4000-8000-000000000001', 'viewer_data', 'viewer', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/viewer.json', 512, NULL, '2026-11-02 10:00:02+00', '2026-11-02 10:00:02+00'),
 ('0aa00000-0000-4000-8000-000000000004', '0a10b000-0000-4000-8000-000000000001', 'repair_report', 'repair', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/repair_report-ab12.json', 4096, NULL, '2026-11-02 10:00:03+00', '2026-11-02 10:00:03+00');
 COMMIT;
+
+-- mesh_versions (rust port recordings): s1's versions incl. a deleted one, a family set sharing one number, a name
+-- spelled two ways, facts whose values differ only as int/float/bool or within isclose; one version on org B's part
+BEGIN;
+INSERT INTO mesh_versions (id, session_id, name, major, minor, build_id, build_number, follows_id, note, bundle_key, bundle,
+                           key_numbers, settings, facts, family, study_id, proposal_id, created_by, created_at, deleted_at) VALUES
+('v-wing-1-0', '0a5e0000-0000-4000-8000-000000000001', 'Wing', 1, 0, 'b1', 1, NULL, 'first cut',
+ 'versions/v-wing-1-0/Wing v1.0.zip', '{"files": ["mesh.msh", "settings.json"], "bytes": 123456}',
+ '{"cells": "812 k"}', '{}',
+ '{"base_size_mm": 4, "growth": 1.2, "cells": 812000, "worst_shape": 0.23, "layers": 1, "mesh_volume_mm3": 5000.5, "tags": [1, 2.0, {"a": true}]}',
+ NULL, NULL, NULL, 'Recorder', '2026-11-03 09:00:00+00', NULL),
+('v-wing-1-1', '0a5e0000-0000-4000-8000-000000000001', 'Wing', 1, 1, 'b2', 2, 'v-wing-1-0', '',
+ NULL, '{}',
+ '{}', '{}',
+ '{"base_size_mm": 3.0, "growth": 1.2, "cells": 1000000.0000000001, "worst_shape": 0.23, "layers": true, "first_layer_mm": 0.05, "tags": [1.0, 2, {"a": 1}], "zeta_extra": "new"}',
+ NULL, NULL, NULL, 'Recorder', '2026-11-04 09:00:00+00', NULL),
+('v-wing-2-0', '0a5e0000-0000-4000-8000-000000000001', 'Wing', 2, 0, 'b3', 3, 'v-wing-1-1', 'withdrawn',
+ 'versions/v-wing-2-0/Wing v2.0.zip', '{"files": [], "bytes": 10}', '{}', '{}', '{"cells": 5}',
+ NULL, NULL, NULL, 'Recorder', '2026-11-05 09:00:00+00', '2026-11-06 09:00:00+00'),
+('v-wing-1-2', '0a5e0000-0000-4000-8000-000000000001', '  wing ', 1, 2, 'b4', 4, 'v-wing-1-1', 'spelled another way',
+ 'versions/v-wing-1-2/x.zip', '{"files": ["a"]}', '{"nodes": 12}', '{}',
+ '{"base_size_mm": 3, "cells": 1000000, "nodes": 400000, "under_floor": 0}',
+ NULL, NULL, NULL, '', '2026-11-07 09:00:00+00', NULL),
+('v-fam-c', '0a5e0000-0000-4000-8000-000000000001', 'Wing family', 1, 0, 'b5', 5, NULL, '',
+ 'versions/v-fam-c/f.zip', '{"bytes": 7}', '{}', '{}', '{"cells": 100000}',
+ '{"role": "coarse", "ratio": 1.5}', 'st-1', NULL, 'Recorder', '2026-11-08 09:00:00+00', NULL),
+('v-fam-m', '0a5e0000-0000-4000-8000-000000000001', 'Wing family', 1, 0, 'b6', 6, NULL, '',
+ NULL, '{}', '{}', '{}', '{"cells": 337500}',
+ '{"role": "medium", "ratio": 1.5}', 'st-1', NULL, 'Recorder', '2026-11-08 09:00:00+00', NULL),
+('v-fam-f', '0a5e0000-0000-4000-8000-000000000001', 'Wing family', 1, 0, 'b7', 7, NULL, '',
+ NULL, '{}', '{}', '{}', '{"cells": 1139062}',
+ '{"role": "fine", "ratio": 1.5}', 'st-1', NULL, 'Recorder', '2026-11-08 09:00:00+00', NULL),
+('v-odd/name', '0a5e0000-0000-4000-8000-000000000001', 'Front: (A) "wing"/é', 3, 10, NULL, 8, NULL, 'odd name',
+ 'versions/v-odd/Front.zip', '{"files": ["m"], "bytes": 99}', '{}', '{}', '{}',
+ NULL, NULL, NULL, 'Recorder', '2026-11-09 09:00:00+00', NULL),
+('v-dots', '0a5e0000-0000-4000-8000-000000000002', ' ..', 0, 0, NULL, 1, NULL, '',
+ 'versions/v-dots/d.zip', '{}', '{}', '{}', '{}',
+ NULL, NULL, NULL, 'Recorder', '2026-11-09 10:00:00+00', NULL),
+('v-other-org', '0b5e0000-0000-4000-8000-000000000001', 'Theirs', 1, 0, NULL, 1, NULL, '',
+ 'versions/v-other-org/t.zip', '{"bytes": 1}', '{}', '{}', '{"cells": 1}',
+ NULL, NULL, NULL, 'Other', '2026-11-09 11:00:00+00', NULL),
+('v-other-follow', '0b5e0000-0000-4000-8000-000000000001', 'Wing', 1, 3, NULL, 2, 'v-wing-1-0', '',
+ NULL, '{}', '{}', '{}', '{}',
+ NULL, NULL, NULL, 'Other', '2026-11-09 12:00:00+00', NULL);
+COMMIT;

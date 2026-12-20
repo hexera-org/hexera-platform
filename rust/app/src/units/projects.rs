@@ -228,7 +228,7 @@ async fn list(req: Request) -> Response {
     }
 }
 
-async fn to_python(req: Request) -> Response {
+pub(super) async fn to_python(req: Request) -> Response {
     match python_api::original() {
         Some(o) => original::proxy(State(o), req).await,
         None => respond(
@@ -239,7 +239,7 @@ async fn to_python(req: Request) -> Response {
 }
 
 /// `needs_python` already routed every bearer credential to Python before counting.
-fn unreachable_proxy() -> auth::Principal {
+pub(super) fn unreachable_proxy() -> auth::Principal {
     auth::Principal {
         owner_id: String::new(),
         organization_id: String::new(),
@@ -247,7 +247,7 @@ fn unreachable_proxy() -> auth::Principal {
 }
 
 /// `tenant_scope.scope` for one table: the organisation when it is a UUID, else the owner.
-fn scope(table: &str, p: &auth::Principal) -> (String, String) {
+pub(super) fn scope(table: &str, p: &auth::Principal) -> (String, String) {
     match uuid::Uuid::parse_str(&p.organization_id) {
         Ok(org) => (
             format!("{table}.organization_id = $1::uuid"),
@@ -289,7 +289,7 @@ async fn list_projects(p: &auth::Principal, limit: i64) -> Result<Value, String>
 }
 
 /// `datetime.isoformat()` of an aware UTC value.
-fn iso(t: Option<DateTime<Utc>>) -> Value {
+pub(super) fn iso(t: Option<DateTime<Utc>>) -> Value {
     match t {
         None => Value::Null,
         Some(t) if t.nanosecond() / 1000 == 0 => {
@@ -798,7 +798,7 @@ async fn runs_page(
 
 /// A path parameter when it is a canonical (lowercase, hyphenated) UUID; FastAPI reads other
 /// spellings too, so those go to Python.
-fn canonical_param(params: &HashMap<String, String>, name: &str) -> Option<uuid::Uuid> {
+pub(super) fn canonical_param(params: &HashMap<String, String>, name: &str) -> Option<uuid::Uuid> {
     let raw = params.get(name)?;
     uuid::Uuid::parse_str(raw)
         .ok()
@@ -831,7 +831,7 @@ fn download_name(storage_key: &str) -> String {
 
 /// `minio.attachment_disposition`: an ASCII fallback plus the RFC 5987 UTF-8 form, the latter
 /// `urllib.parse.quote(raw, safe='')` (unreserved `A-Za-z0-9_.-~` kept, every other byte `%XX`).
-fn attachment_disposition(name: &str) -> String {
+pub(super) fn attachment_disposition(name: &str) -> String {
     let raw = if name.is_empty() { "download" } else { name };
     let ascii: String = raw
         .chars()

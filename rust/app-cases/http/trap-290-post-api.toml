@@ -1,11 +1,11 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/ws/ticket"
-body = '{"job_id": "0a10b000-0000-1000-8000-000000000001"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys"
+body = "{}"
 
 [request.headers]
 Content-Type = "application/json"
-X-User-Id = "recorder-user"
+X-User-Id = "nobody@example.com"
 
 [response]
 status = 404

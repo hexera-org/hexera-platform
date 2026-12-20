@@ -1,9 +1,10 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/ws/ticket"
-body = '{"job_id": "not-a-uuid"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys"
+body = "{}"
 
 [request.headers]
+Authorization = "Bearer hx_live_AbCdEf123456_notthesecret"
 Content-Type = "application/json"
 X-User-Id = "recorder-user"
 

@@ -12,8 +12,6 @@ Rust port of `src/meshpipeline/application/version_service.py`, bridged with PyO
 - `version_card` (`src/meshpipeline/application/version_service.py:657`)
 - `bundle_prefix` (`src/meshpipeline/application/version_service.py:730`)
 - `family_targets` (`src/meshpipeline/application/version_service.py:929`)
-- `probed_plan` (`src/meshpipeline/application/version_service.py:982`)
-- `count_test` (`src/meshpipeline/application/version_service.py:1006`)
 - `level_band` (`src/meshpipeline/application/version_service.py:1046`)
 - `family_budget_words` (`src/meshpipeline/application/version_service.py:1212`)
 - `level_scaled` (`src/meshpipeline/application/version_service.py:1259`)
@@ -42,6 +40,8 @@ Rust port of `src/meshpipeline/application/version_service.py`, bridged with PyO
 - `bundle_link` (`src/meshpipeline/application/version_service.py:900`): async: calling it returns a coroutine, not its result
 - `delete` (`src/meshpipeline/application/version_service.py:912`): async: calling it returns a coroutine, not its result
 - `use_count_probe` (`src/meshpipeline/application/version_service.py:974`): uses state outside its arguments (`global`): a port would own a second copy
+- `probed_plan` (`src/meshpipeline/application/version_service.py:982`): reads the module's count probe, which use_count_probe installs (celery.py, imported by the API under PIPELINE_BACKEND=celery)
+- `count_test` (`src/meshpipeline/application/version_service.py:1006`): reads the module's count probe, which use_count_probe installs
 - `propose_family` (`src/meshpipeline/application/version_service.py:1102`): async: calling it returns a coroutine, not its result
 - `start_family` (`src/meshpipeline/application/version_service.py:1471`): async: calling it returns a coroutine, not its result
 - `family_members` (`src/meshpipeline/application/version_service.py:1505`): async: calling it returns a coroutine, not its result

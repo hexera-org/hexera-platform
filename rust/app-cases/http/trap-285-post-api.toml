@@ -1,11 +1,11 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/upload/direct"
-body = '{"filename": "m.step", "size_bytes": 5}'
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld"
+body = "{}"
 
 [request.headers]
 Content-Type = "application/json"
-X-User-Id = "other@example.com"
+X-User-Id = "recorder-user"
 
 [response]
 status = 404

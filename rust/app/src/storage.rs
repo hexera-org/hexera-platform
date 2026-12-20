@@ -54,8 +54,8 @@ fn store() -> Store {
         },
         secure: optional_env("MINIO_SECURE", "false").trim().to_lowercase() == "true",
         region: optional_env("MINIO_REGION", "us-east-1"),
-        access_key: optional_env("MINIO_ACCESS_KEY", ""),
-        secret_key: optional_env("MINIO_SECRET_KEY", ""),
+        access_key: optional_env("MINIO_ACCESS_KEY", "minioadmin"),
+        secret_key: optional_env("MINIO_SECRET_KEY", "minioadmin"),
         bucket: optional_env("MINIO_BUCKET", "mesh-artifacts"),
     }
 }
@@ -64,7 +64,12 @@ fn store() -> Store {
 /// it is outside this process's network, and the host is part of the signature), as minio-py's
 /// `presigned_put_object` / `presigned_get_object` make it: query-string SigV4, only `host` signed,
 /// `UNSIGNED-PAYLOAD`.
-pub fn presigned(method: &str, object_key: &str, expires_seconds: i64, now: DateTime<Utc>) -> String {
+pub fn presigned(
+    method: &str,
+    object_key: &str,
+    expires_seconds: i64,
+    now: DateTime<Utc>,
+) -> String {
     presigned_with(method, object_key, expires_seconds, now, &[])
 }
 
@@ -104,7 +109,10 @@ fn sign_url(
         ("X-Amz-SignedHeaders", "host".to_owned()),
     ];
     let encoded = |pairs: &[(&str, String)]| -> Vec<String> {
-        pairs.iter().map(|(k, v)| format!("{}={}", uri_encode(k, false), uri_encode(v, false))).collect()
+        pairs
+            .iter()
+            .map(|(k, v)| format!("{}={}", uri_encode(k, false), uri_encode(v, false)))
+            .collect()
     };
     // as written in the URL: the extra parameters, then minio's own
     let query = [encoded(extra), encoded(&amz)].concat().join("&");
@@ -136,7 +144,9 @@ pub fn normalize_key(object_key: &str) -> Result<String, String> {
     if object_key.starts_with('/')
         || object_key.contains('\\')
         || (b.len() >= 2 && b[0].is_ascii_alphabetic() && b[1] == b':')
-        || object_key.split('/').any(|seg| matches!(seg, "" | "." | ".."))
+        || object_key
+            .split('/')
+            .any(|seg| matches!(seg, "" | "." | ".."))
     {
         return Err(format!("object key refused: {object_key}"));
     }

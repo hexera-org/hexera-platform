@@ -93,6 +93,19 @@
         "GET /api/v1/admin/billing/organizations/{organization_id}/ledger"
       ],
       "switch": "RUST_ANYTHING_UNIT_BILLING_SERVICE"
+    },
+    {
+      "name": "version-service",
+      "crate": "version-service-rs",
+      "path": "../version-service-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/parts/{sid}/versions",
+        "GET /api/v1/versions/{version_id}",
+        "GET /api/v1/versions/{version_id}/diff",
+        "GET /api/v1/versions/{version_id}/bundle"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_VERSION_SERVICE"
     }
   ],
   "kind": "http",

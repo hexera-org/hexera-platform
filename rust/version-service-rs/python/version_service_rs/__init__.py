@@ -178,22 +178,6 @@ def family_targets(cells, ratio, *, base_as=_UNSET, dims=_UNSET):
     return _native_family_targets(**{k: v for k, v in (('cells', cells), ('ratio', ratio), ('base_as', base_as), ('dims', dims), ) if v is not _UNSET})
 
 
-probed_plan = _native.probed_plan
-_native_probed_plan = probed_plan
-
-
-def probed_plan(session_id, commands, ratio, cells, *, base_as, engine):
-    return _native_probed_plan(**{k: v for k, v in (('session_id', session_id), ('commands', commands), ('ratio', ratio), ('cells', cells), ('base_as', base_as), ('engine', engine), ) if v is not _UNSET})
-
-
-count_test = _native.count_test
-_native_count_test = count_test
-
-
-def count_test(session_id, commands, ratio, cells, *, base_as=_UNSET, engine, at=_UNSET):
-    return _native_count_test(**{k: v for k, v in (('session_id', session_id), ('commands', commands), ('ratio', ratio), ('cells', cells), ('base_as', base_as), ('engine', engine), ('at', at), ) if v is not _UNSET})
-
-
 level_band = _native.level_band
 family_budget_words = _native.family_budget_words
 level_scaled = _native.level_scaled
@@ -211,4 +195,4 @@ fix_words = _native.fix_words
 fix_card_words = _native.fix_card_words
 family_table = _native.family_table
 
-__all__ = ['count_words', 'value_words', 'parse_number', 'next_minor', 'shape', 'version_card', 'bundle_prefix', 'family_targets', 'probed_plan', 'count_test', 'level_band', 'family_budget_words', 'level_scaled', 'with_fix', 'level_fix', 'shared_fix', 'fix_words', 'fix_card_words', 'family_table']
+__all__ = ['count_words', 'value_words', 'parse_number', 'next_minor', 'shape', 'version_card', 'bundle_prefix', 'family_targets', 'level_band', 'family_budget_words', 'level_scaled', 'with_fix', 'level_fix', 'shared_fix', 'fix_words', 'fix_card_words', 'family_table']

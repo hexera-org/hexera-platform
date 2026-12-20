@@ -204,115 +204,6 @@
       "uses_instanceof": false
     },
     {
-      "name": "probed_plan",
-      "file": "src/meshpipeline/application/version_service.py",
-      "line": 982,
-      "params": [
-        {
-          "name": "session_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "commands",
-          "ts_type": "dict[]",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "ratio",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "cells",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "base_as",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "engine",
-          "ts_type": "string | undefined",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        }
-      ],
-      "returns": "tuple",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
-      "name": "count_test",
-      "file": "src/meshpipeline/application/version_service.py",
-      "line": 1006,
-      "params": [
-        {
-          "name": "session_id",
-          "ts_type": "string",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "commands",
-          "ts_type": "dict[]",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "ratio",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "cells",
-          "ts_type": "number",
-          "optional": false,
-          "rest": false
-        },
-        {
-          "name": "base_as",
-          "ts_type": "string",
-          "optional": true,
-          "rest": false,
-          "default": "\"medium\"",
-          "keyword_only": true
-        },
-        {
-          "name": "engine",
-          "ts_type": "string | undefined",
-          "optional": false,
-          "rest": false,
-          "keyword_only": true
-        },
-        {
-          "name": "at",
-          "ts_type": "tuple | undefined",
-          "optional": true,
-          "rest": false,
-          "default": "None",
-          "keyword_only": true
-        }
-      ],
-      "returns": "tuple",
-      "is_async": false,
-      "is_generator": false,
-      "type_params": [],
-      "uses_instanceof": false
-    },
-    {
       "name": "level_band",
       "file": "src/meshpipeline/application/version_service.py",
       "line": 1046,
@@ -639,6 +530,18 @@
       "file": "src/meshpipeline/application/version_service.py",
       "line": 974,
       "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "probed_plan",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 982,
+      "reason": "reads the module's count probe, which use_count_probe installs (celery.py, imported by the API under PIPELINE_BACKEND=celery)"
+    },
+    {
+      "name": "count_test",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1006,
+      "reason": "reads the module's count probe, which use_count_probe installs"
     },
     {
       "name": "propose_family",

@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/ws/ticket"
-body = '{"job_id": "0A10B000-0000-4000-8000-000000000001"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys"
+body = '{"name": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}'
 
 [request.headers]
 Content-Type = "application/json"

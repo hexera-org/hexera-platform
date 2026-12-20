@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
-use axum::routing::{delete, get, post};
+use axum::routing::any;
 
 use crate::original::{self, Original};
 
@@ -16,6 +16,7 @@ mod pagination;
 mod projects;
 mod tenant_scope;
 mod upload;
+mod version_service;
 
 /// `RUST_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
 fn sent_to_original(unit: &str) -> bool {
@@ -92,95 +93,289 @@ fn decode(text: &str) -> String {
 
 pub fn router() -> Router<Original> {
     Router::new()
-        .route(
-            "/api/v1/admin/billing/organizations",
-            get(route_23).fallback(original::proxy),
-        )
+        .route("/api/v1/admin/billing/organizations", any(path_0))
         .route(
             "/api/v1/admin/billing/organizations/{organization_id}",
-            get(route_24).fallback(original::proxy),
+            any(path_1),
         )
         .route(
             "/api/v1/admin/billing/organizations/{organization_id}/ledger",
-            get(route_27).fallback(original::proxy),
+            any(path_2),
         )
-        .route(
-            "/api/v1/admin/billing/plans",
-            get(route_25).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/admin/billing/usage",
-            get(route_26).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/admin/ops/activity",
-            get(route_18).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/admin/ops/organizations",
-            get(route_19).fallback(original::proxy),
-        )
+        .route("/api/v1/admin/billing/plans", any(path_3))
+        .route("/api/v1/admin/billing/usage", any(path_4))
+        .route("/api/v1/admin/ops/activity", any(path_5))
+        .route("/api/v1/admin/ops/organizations", any(path_6))
         .route(
             "/api/v1/admin/ops/organizations/{organization_id}",
-            get(route_20).fallback(original::proxy),
+            any(path_7),
         )
         .route(
             "/api/v1/admin/ops/organizations/{organization_id}/credit-grants",
-            post(route_21).fallback(original::proxy),
+            any(path_8),
         )
         .route(
             "/api/v1/admin/ops/organizations/{organization_id}/manual-plan",
-            post(route_22).fallback(original::proxy),
+            any(path_9),
         )
-        .route(
-            "/api/v1/api-keys",
-            get(route_8).post(route_9).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/api-keys/{key_id}",
-            delete(route_10).fallback(original::proxy),
-        )
-        .route("/api/v1/billing", get(route_16).fallback(original::proxy))
-        .route(
-            "/api/v1/billing/plans",
-            get(route_17).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/client-config",
-            get(route_0).fallback(original::proxy),
-        )
-        .route("/api/v1/credits", get(route_6).fallback(original::proxy))
-        .route(
-            "/api/v1/credits/history",
-            get(route_7).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/organization",
-            get(route_11).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/organization/repair-settings",
-            get(route_12).put(route_13).fallback(original::proxy),
-        )
-        .route("/api/v1/projects", get(route_1).fallback(original::proxy))
-        .route(
-            "/api/v1/projects/{session_id}",
-            get(route_2).patch(route_3).fallback(original::proxy),
-        )
-        .route("/api/v1/simulation", get(route_4).fallback(original::proxy))
+        .route("/api/v1/api-keys", any(path_10))
+        .route("/api/v1/api-keys/{key_id}", any(path_11))
+        .route("/api/v1/billing", any(path_12))
+        .route("/api/v1/billing/plans", any(path_13))
+        .route("/api/v1/client-config", any(path_14))
+        .route("/api/v1/credits", any(path_15))
+        .route("/api/v1/credits/history", any(path_16))
+        .route("/api/v1/organization", any(path_17))
+        .route("/api/v1/organization/repair-settings", any(path_18))
+        .route("/api/v1/parts/{sid}/versions", any(path_19))
+        .route("/api/v1/projects", any(path_20))
+        .route("/api/v1/projects/{session_id}", any(path_21))
+        .route("/api/v1/simulation", any(path_22))
         .route(
             "/api/v1/simulation/{job_id}/artifacts/{artifact_id}/download",
-            get(route_5).fallback(original::proxy),
+            any(path_23),
         )
-        .route(
-            "/api/v1/upload/direct",
-            post(route_15).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/ws/ticket",
-            post(route_14).fallback(original::proxy),
-        )
+        .route("/api/v1/upload/direct", any(path_24))
+        .route("/api/v1/versions/{version_id}", any(path_25))
+        .route("/api/v1/versions/{version_id}/bundle", any(path_26))
+        .route("/api/v1/versions/{version_id}/diff", any(path_27))
+        .route("/api/v1/ws/ticket", any(path_28))
         .fallback(original::proxy)
+}
+
+/// The methods of `/api/v1/admin/billing/organizations` a unit answers; every other method goes on as it came.
+async fn path_0(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_23(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/billing/organizations/{organization_id}` a unit answers; every other method goes on as it came.
+async fn path_1(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_24(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/billing/organizations/{organization_id}/ledger` a unit answers; every other method goes on as it came.
+async fn path_2(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_27(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/billing/plans` a unit answers; every other method goes on as it came.
+async fn path_3(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_25(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/billing/usage` a unit answers; every other method goes on as it came.
+async fn path_4(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_26(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/ops/activity` a unit answers; every other method goes on as it came.
+async fn path_5(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_18(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/ops/organizations` a unit answers; every other method goes on as it came.
+async fn path_6(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_19(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/ops/organizations/{organization_id}` a unit answers; every other method goes on as it came.
+async fn path_7(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_20(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/ops/organizations/{organization_id}/credit-grants` a unit answers; every other method goes on as it came.
+async fn path_8(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "POST" => route_21(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/admin/ops/organizations/{organization_id}/manual-plan` a unit answers; every other method goes on as it came.
+async fn path_9(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "POST" => route_22(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/api-keys` a unit answers; every other method goes on as it came.
+async fn path_10(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_8(State(original), req).await,
+        "POST" => route_9(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/api-keys/{key_id}` a unit answers; every other method goes on as it came.
+async fn path_11(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "DELETE" => route_10(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/billing` a unit answers; every other method goes on as it came.
+async fn path_12(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_16(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/billing/plans` a unit answers; every other method goes on as it came.
+async fn path_13(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_17(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/client-config` a unit answers; every other method goes on as it came.
+async fn path_14(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_0(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/credits` a unit answers; every other method goes on as it came.
+async fn path_15(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_6(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/credits/history` a unit answers; every other method goes on as it came.
+async fn path_16(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_7(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/organization` a unit answers; every other method goes on as it came.
+async fn path_17(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_11(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/organization/repair-settings` a unit answers; every other method goes on as it came.
+async fn path_18(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_12(State(original), req).await,
+        "PUT" => route_13(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/parts/{sid}/versions` a unit answers; every other method goes on as it came.
+async fn path_19(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_28(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/projects` a unit answers; every other method goes on as it came.
+async fn path_20(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_1(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/projects/{session_id}` a unit answers; every other method goes on as it came.
+async fn path_21(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_2(State(original), req).await,
+        "PATCH" => route_3(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/simulation` a unit answers; every other method goes on as it came.
+async fn path_22(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_4(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/simulation/{job_id}/artifacts/{artifact_id}/download` a unit answers; every other method goes on as it came.
+async fn path_23(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_5(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/upload/direct` a unit answers; every other method goes on as it came.
+async fn path_24(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "POST" => route_15(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/versions/{version_id}` a unit answers; every other method goes on as it came.
+async fn path_25(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_29(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/versions/{version_id}/bundle` a unit answers; every other method goes on as it came.
+async fn path_26(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_31(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/versions/{version_id}/diff` a unit answers; every other method goes on as it came.
+async fn path_27(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_30(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/ws/ticket` a unit answers; every other method goes on as it came.
+async fn path_28(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "POST" => route_14(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
 }
 
 async fn route_0(State(original): State<Original>, req: Request) -> Response {
@@ -452,6 +647,54 @@ async fn route_27(State(original): State<Original>, req: Request) -> Response {
             "/api/v1/admin/billing/organizations/{organization_id}/ledger",
             req.uri().path(),
         ),
+        req,
+    )
+    .await
+}
+
+async fn route_28(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("VERSION_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    version_service::handle(
+        "GET /api/v1/parts/{sid}/versions",
+        path_params("/api/v1/parts/{sid}/versions", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_29(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("VERSION_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    version_service::handle(
+        "GET /api/v1/versions/{version_id}",
+        path_params("/api/v1/versions/{version_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_30(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("VERSION_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    version_service::handle(
+        "GET /api/v1/versions/{version_id}/diff",
+        path_params("/api/v1/versions/{version_id}/diff", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_31(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("VERSION_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    version_service::handle(
+        "GET /api/v1/versions/{version_id}/bundle",
+        path_params("/api/v1/versions/{version_id}/bundle", req.uri().path()),
         req,
     )
     .await

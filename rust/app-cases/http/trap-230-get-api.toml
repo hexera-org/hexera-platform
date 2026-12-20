@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/%F0%9F%91%8D%F0%9F%8F%BD%20thumbs/credits"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/versions/v-wing-1-1/diff?from=v-wing-1-1"
 
 [request.headers]
 X-User-Id = "recorder-user"

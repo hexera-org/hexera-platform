@@ -1,0 +1,102 @@
+From 698f4125a98a17c1d24288e171609158c89bcd95 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:50:44 -0800
+Subject: [PATCH] rustfmt
+
+---
+ src/front_door_http.rs | 35 ++++++++++++++++++++++++++++-------
+ src/lang/python.rs     | 17 ++++++++++++++---
+ 2 files changed, 42 insertions(+), 10 deletions(-)
+
+diff --git a/src/front_door_http.rs b/src/front_door_http.rs
+index cbcc82d..380bded 100644
+--- a/src/front_door_http.rs
++++ b/src/front_door_http.rs
+@@ -1014,10 +1014,22 @@ mod tests {
+         let code = units_rs(&s, false);
+         // one handler per path tells the methods apart, so a method no unit answers reaches the
+         // fallback as it came (axum's method fallback would add an `Allow` header to its answer)
+-        assert!(code.contains(".route(\"/div/{a}/{b}\", any(path_0))"), "{code}");
+-        assert!(code.contains("\"GET\" => route_0(State(original), req).await,"), "{code}");
+-        assert!(code.contains("\"POST\" => route_1(State(original), req).await,"), "{code}");
+-        assert!(code.contains("_ => fallback(State(original), req).await,"), "{code}");
++        assert!(
++            code.contains(".route(\"/div/{a}/{b}\", any(path_0))"),
++            "{code}"
++        );
++        assert!(
++            code.contains("\"GET\" => route_0(State(original), req).await,"),
++            "{code}"
++        );
++        assert!(
++            code.contains("\"POST\" => route_1(State(original), req).await,"),
++            "{code}"
++        );
++        assert!(
++            code.contains("_ => fallback(State(original), req).await,"),
++            "{code}"
++        );
+         assert!(!code.contains(").fallback("), "{code}");
+         assert!(code.contains("if sent_to_original(\"API\")"), "{code}");
+         assert!(code.contains("use axum::routing::{any};"), "{code}");
+@@ -1036,9 +1048,18 @@ mod tests {
+         assert!(empty.contains("Router::new().fallback(original::proxy)"));
+         let no_star = units_rs(&state(&["GET /hello"]), true);
+         assert!(!no_star.contains(".fallback("), "{no_star}");
+-        assert!(no_star.contains(".route(\"/hello\", get(route_0))"), "{no_star}");
++        assert!(
++            no_star.contains(".route(\"/hello\", get(route_0))"),
++            "{no_star}"
++        );
+         let front = units_rs(&state(&["GET /hello", "DELETE /hello"]), false);
+-        assert!(front.contains("_ => original::proxy(State(original), req).await,"), "{front}");
+-        assert!(front.contains("\"DELETE\" => route_1(State(original), req).await,"), "{front}");
++        assert!(
++            front.contains("_ => original::proxy(State(original), req).await,"),
++            "{front}"
++        );
++        assert!(
++            front.contains("\"DELETE\" => route_1(State(original), req).await,"),
++            "{front}"
++        );
+     }
+ }
+diff --git a/src/lang/python.rs b/src/lang/python.rs
+index 6b00c4c..4b9a7b6 100644
+--- a/src/lang/python.rs
++++ b/src/lang/python.rs
+@@ -1352,7 +1352,11 @@ fn rebound_globals(root: Node, source: &str) -> BTreeSet<String> {
+ /// A function that reads a module name another function rebinds through `global`: the original
+ /// reads whatever the module holds at call time (a hook installed at start-up, a cache), and a port
+ /// would read its own copy, which nothing installs. A name the function binds itself is its own.
+-fn rebound_global_read(definition: Node, source: &str, rebound: &BTreeSet<String>) -> Option<String> {
++fn rebound_global_read(
++    definition: Node,
++    source: &str,
++    rebound: &BTreeSet<String>,
++) -> Option<String> {
+     if rebound.is_empty() {
+         return None;
+     }
+@@ -7019,8 +7023,15 @@ def total(xs: collections.abc.Sequence[int], m: collections.abc.Mapping[str, int
+             def attr(x: int) -> int:\n    return x.real\n\n\
+             def other(o: int) -> int:\n    return o._probe\n";
+         let (fns, _) = exports("hook.py", source);
+-        let blocker = |n: &str| fns.iter().find(|f| f.name == n).and_then(|f| f.blocker.clone());
+-        assert!(blocker("plan").is_some_and(|b| b.contains("`_probe`")), "{fns:?}");
++        let blocker = |n: &str| {
++            fns.iter()
++                .find(|f| f.name == n)
++                .and_then(|f| f.blocker.clone())
++        };
++        assert!(
++            blocker("plan").is_some_and(|b| b.contains("`_probe`")),
++            "{fns:?}"
++        );
+         assert!(blocker("use_probe").is_some(), "{fns:?}");
+         assert_eq!(blocker("own"), None, "{fns:?}");
+         assert_eq!(blocker("attr"), None, "{fns:?}");
+-- 
+2.53.0
+

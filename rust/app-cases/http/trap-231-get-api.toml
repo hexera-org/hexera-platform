@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/credits"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/versions/v-other-follow/diff"
 
 [request.headers]
 X-User-Id = "other@example.com"

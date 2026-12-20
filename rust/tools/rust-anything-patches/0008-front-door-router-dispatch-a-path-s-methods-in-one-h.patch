@@ -1,0 +1,136 @@
+From 3229a8f4fe1880061463505195cc6fe3a3680702 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:50:36 -0800
+Subject: [PATCH 8/8] front door router: dispatch a path's methods in one
+ handler so unwired methods reach the original without an Allow header
+
+---
+ src/front_door_http.rs | 73 +++++++++++++++++++++++++++++++++---------
+ 1 file changed, 57 insertions(+), 16 deletions(-)
+
+diff --git a/src/front_door_http.rs b/src/front_door_http.rs
+index 6a650a9..cbcc82d 100644
+--- a/src/front_door_http.rs
++++ b/src/front_door_http.rs
+@@ -655,10 +655,31 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+     // Only the first route of each path is a free function (`get(route_0)`); the others are
+     // chained as methods (`.patch(route_1)`), so importing their functions is an unused import.
+     let mut first_of_path = std::collections::BTreeSet::new();
++    let star = handlers.iter().position(|(_, r, _)| r.path == "*");
++    let fallback = match (star, lifted) {
++        (Some(_), _) => Some("fallback"),
++        (None, false) => Some("original::proxy"),
++        (None, true) => None,
++    };
++    // With somewhere to fall back to, a path's methods are told apart in one `any` handler, not
++    // by axum's method router: its fallback adds an `Allow` header to whatever answers a method
++    // no unit took, which the original never sent.
++    let dispatched = |path: &str| {
++        fallback.is_some()
++            && !handlers
++                .iter()
++                .any(|(_, r, _)| r.path == path && r.method.is_none())
++    };
+     let mut methods: Vec<String> = handlers
+         .iter()
+         .filter(|(_, r, _)| r.path != "*" && first_of_path.insert(r.path.as_str()))
+-        .map(|(_, r, _)| method_fn(&r.method))
++        .map(|(_, r, _)| {
++            if dispatched(&r.path) {
++                "any".to_string()
++            } else {
++                method_fn(&r.method)
++            }
++        })
+         .collect();
+     methods.sort();
+     methods.dedup();
+@@ -694,12 +715,6 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+     if any_params {
+         out += PATH_PARAMS;
+     }
+-    let star = handlers.iter().position(|(_, r, _)| r.path == "*");
+-    let fallback = match (star, lifted) {
+-        (Some(_), _) => Some("fallback"),
+-        (None, false) => Some("original::proxy"),
+-        (None, true) => None,
+-    };
+     let mut by_path: BTreeMap<&str, Vec<(usize, &Route)>> = BTreeMap::new();
+     for (i, (_, route, _)) in handlers.iter().enumerate() {
+         if route.path != "*" {
+@@ -710,7 +725,28 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+         }
+     }
+     out += &format!("\npub fn router() -> Router{state_ty} {{\n    Router::new()\n");
+-    for (path, routes) in &by_path {
++    let mut dispatchers = String::new();
++    let (state_param, state_arg) = if lifted {
++        ("", "")
++    } else {
++        ("State(original): State<Original>, ", "State(original), ")
++    };
++    for (k, (path, routes)) in by_path.iter().enumerate() {
++        if let Some(f) = fallback
++            && dispatched(path)
++        {
++            out += &format!("        .route({path:?}, any(path_{k}))\n");
++            dispatchers += &format!(
++                "\n/// The methods of `{path}` a unit answers; every other method goes on as it came.\n\
++                 async fn path_{k}({state_param}req: Request) -> Response {{\n    match req.method().as_str() {{\n"
++            );
++            for (i, r) in routes {
++                let method = r.method.as_deref().unwrap_or_default().to_ascii_uppercase();
++                dispatchers += &format!("        {method:?} => route_{i}({state_arg}req).await,\n");
++            }
++            dispatchers += &format!("        _ => {f}({state_arg}req).await,\n    }}\n}}\n");
++            continue;
++        }
+         let mut chain: Vec<String> = routes
+             .iter()
+             .map(|(i, r)| format!("{}(route_{i})", method_fn(&r.method)))
+@@ -729,6 +765,7 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+         out += &format!("        .fallback({f})\n");
+     }
+     out += "}\n";
++    out += &dispatchers;
+     for (i, (module, route, switch)) in handlers.iter().enumerate() {
+         let name = if route.path == "*" {
+             "fallback".to_string()
+@@ -975,15 +1012,15 @@ mod tests {
+     fn units_route_with_kill_switches_and_fallback() {
+         let s = state(&["GET /div/{a}/{b}", "POST /div/{a}/{b}", "GET /hello", "*"]);
+         let code = units_rs(&s, false);
+-        assert!(
+-            code.contains(
+-                ".route(\"/div/{a}/{b}\", get(route_0).post(route_1).fallback(fallback))"
+-            ),
+-            "{code}"
+-        );
++        // one handler per path tells the methods apart, so a method no unit answers reaches the
++        // fallback as it came (axum's method fallback would add an `Allow` header to its answer)
++        assert!(code.contains(".route(\"/div/{a}/{b}\", any(path_0))"), "{code}");
++        assert!(code.contains("\"GET\" => route_0(State(original), req).await,"), "{code}");
++        assert!(code.contains("\"POST\" => route_1(State(original), req).await,"), "{code}");
++        assert!(code.contains("_ => fallback(State(original), req).await,"), "{code}");
++        assert!(!code.contains(").fallback("), "{code}");
+         assert!(code.contains("if sent_to_original(\"API\")"), "{code}");
+-        // `post` is chained as a method on `/div/...`: only `get` is imported as a function.
+-        assert!(code.contains("use axum::routing::{get};"), "{code}");
++        assert!(code.contains("use axum::routing::{any};"), "{code}");
+         assert!(
+             code.contains("api::handle(\"*\", HashMap::new(), req).await"),
+             "{code}"
+@@ -999,5 +1036,9 @@ mod tests {
+         assert!(empty.contains("Router::new().fallback(original::proxy)"));
+         let no_star = units_rs(&state(&["GET /hello"]), true);
+         assert!(!no_star.contains(".fallback("), "{no_star}");
++        assert!(no_star.contains(".route(\"/hello\", get(route_0))"), "{no_star}");
++        let front = units_rs(&state(&["GET /hello", "DELETE /hello"]), false);
++        assert!(front.contains("_ => original::proxy(State(original), req).await,"), "{front}");
++        assert!(front.contains("\"DELETE\" => route_1(State(original), req).await,"), "{front}");
+     }
+ }
+-- 
+2.53.0
+
