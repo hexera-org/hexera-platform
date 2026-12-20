@@ -228,6 +228,19 @@
 {"name": "get-projects-limit-2", "method": "GET", "path": "/api/v1/projects?limit=2", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-projects-limit-0", "method": "GET", "path": "/api/v1/projects?limit=0", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-projects-limit-bad", "method": "GET", "path": "/api/v1/projects?limit=abc", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits", "method": "GET", "path": "/api/v1/credits", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-other-org", "method": "GET", "path": "/api/v1/credits", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-credits-no-org", "method": "GET", "path": "/api/v1/credits", "headers": {"X-User-Id": "nobody@example.com"}}
+{"name": "get-credits-history", "method": "GET", "path": "/api/v1/credits/history", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-limit-5", "method": "GET", "path": "/api/v1/credits/history?limit=5", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-page-2", "method": "GET", "path": "/api/v1/credits/history?limit=5&cursor=MjAyNi0xMS0xM1QwMTowMDowMCswMDowMHwwYzFlMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMjU=", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-last-page", "method": "GET", "path": "/api/v1/credits/history?cursor=MjAyNi0xMS0wM1QwMTowMDowMCswMDowMHwwYzFlMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDU=", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-limit-200", "method": "GET", "path": "/api/v1/credits/history?limit=200", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-limit-0", "method": "GET", "path": "/api/v1/credits/history?limit=0", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-limit-bad", "method": "GET", "path": "/api/v1/credits/history?limit=x", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-garbage-cursor", "method": "GET", "path": "/api/v1/credits/history?cursor=garbage", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-odd-cursor", "method": "GET", "path": "/api/v1/credits/history?cursor=MjAyNi0xMS0xMFQwMDowMDowMFp8MGMxZTAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEw", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-credits-history-no-org", "method": "GET", "path": "/api/v1/credits/history", "headers": {"X-User-Id": "nobody@example.com"}}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

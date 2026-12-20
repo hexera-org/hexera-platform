@@ -10,6 +10,7 @@ use axum::routing::{get, patch};
 use crate::original::{self, Original};
 
 mod intake_formats;
+mod pagination;
 mod projects;
 
 /// `RUST_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
@@ -91,6 +92,11 @@ pub fn router() -> Router<Original> {
             "/api/v1/client-config",
             get(route_0).fallback(original::proxy),
         )
+        .route("/api/v1/credits", get(route_4).fallback(original::proxy))
+        .route(
+            "/api/v1/credits/history",
+            get(route_5).fallback(original::proxy),
+        )
         .route("/api/v1/projects", get(route_1).fallback(original::proxy))
         .route(
             "/api/v1/projects/{session_id}",
@@ -135,4 +141,18 @@ async fn route_3(State(original): State<Original>, req: Request) -> Response {
         req,
     )
     .await
+}
+
+async fn route_4(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("PAGINATION") {
+        return original::proxy(State(original), req).await;
+    }
+    pagination::handle("GET /api/v1/credits", HashMap::new(), req).await
+}
+
+async fn route_5(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("PAGINATION") {
+        return original::proxy(State(original), req).await;
+    }
+    pagination::handle("GET /api/v1/credits/history", HashMap::new(), req).await
 }

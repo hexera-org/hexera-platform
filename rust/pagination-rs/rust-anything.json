@@ -1,0 +1,63 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/api/pagination.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "pagination-rs",
+  "exports": [
+    {
+      "name": "clamp_limit",
+      "file": "src/meshpipeline/api/pagination.py",
+      "line": 20,
+      "params": [
+        {
+          "name": "limit",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "int",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "encode_cursor",
+      "file": "src/meshpipeline/api/pagination.py",
+      "line": 28,
+      "params": [
+        {
+          "name": "created_at",
+          "ts_type": "datetime",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "row_id",
+          "ts_type": "uuid.UUID",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "decode_cursor",
+      "file": "src/meshpipeline/api/pagination.py",
+      "line": 33,
+      "reason": "datetime.fromisoformat's full grammar and lenient base64; the front door decodes only cursors it re-encodes to the same string and hands the rest to Python"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

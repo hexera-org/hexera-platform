@@ -1,0 +1,132 @@
+{"fn": "clamp_limit", "args": [2147483647], "ok": 100, "post": true}
+{"fn": "clamp_limit", "args": [-1], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [42], "ok": 42, "post": true}
+{"fn": "clamp_limit", "args": [2], "ok": 2, "post": true}
+{"fn": "clamp_limit", "args": [7], "ok": 7, "post": true}
+{"fn": "clamp_limit", "args": [-100], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [255], "ok": 100, "post": true}
+{"fn": "clamp_limit", "args": [-2147483648], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [0], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [9223372036854775807], "ok": 100, "post": true}
+{"fn": "clamp_limit", "args": [1], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [100], "ok": 100, "post": true}
+{"fn": "clamp_limit", "args": [-7], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [2147483648], "ok": 100, "post": true}
+{"fn": "clamp_limit", "args": [-2147483649], "ok": 1, "post": true}
+{"fn": "clamp_limit", "args": [9007199254740993], "ok": 100, "post": true}
+{"fn": "clamp_limit", "args": [-9223372036854775808], "ok": 1, "post": true}
+{"fn": "encode_cursor", "args": [[], ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, ["a", 1]], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, []], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], "x"], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", ["a", 1]], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, 0], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", true], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, true], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], []], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, {"a": {"b": "c"}}], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], {}], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, []], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], {}], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, "x"], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, {}], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, {"a": "b"}], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, {"a": "b"}], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, null], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, {}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, []], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, "x"], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], "x"], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, {"a": {"b": "c"}}], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, {"a": {"b": "c"}}], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, null], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], null], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, "x"], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, []], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], {"a": {"b": "c"}}], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, "x"], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, []], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, "x"], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], ["a", 1]], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, "x"], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, 0], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], 0], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, {"a": "b"}], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], {"a": {"b": "c"}}], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], {"a": "b"}], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", {"a": {"b": "c"}}], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", []], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, null], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, 0], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, ["a", 1]], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", null], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, []], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, ["a", 1]], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, {}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], true], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, 0], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, ["a", 1]], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, 0], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, null], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, true], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], true], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", "x"], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, true], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, ["a", 1]], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, true], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", {}], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], []], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, true], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": {"b": "c"}}, true], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, {"a": {"b": "c"}}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, {}], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, null], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [true, 0], "error": "AttributeError: 'bool' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [null, {}], "error": "AttributeError: 'NoneType' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], 0], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, {"a": "b"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [["a", 1], {"a": "b"}], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"a": "b"}, null], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{}, {}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", 0], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["X", "x"], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", {"a": "b"}], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [0, ["a", 1]], "error": "AttributeError: 'int' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [[], null], "error": "AttributeError: 'list' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": ["x", "X"], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":1,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":2,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":3,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T01:02:03.004500"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":4,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T01:02:03.004500"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":5,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T01:02:03.004500"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":6,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T00:00:00-05:30"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":7,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T00:00:00-05:30"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":8,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T00:00:00-05:30"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":9,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "1999-12-31T23:59:59.999999+14:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":10,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "1999-12-31T23:59:59.999999+14:00"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":11,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "1999-12-31T23:59:59.999999+14:00"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":12,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-03T01:00:00.250000+00:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":13,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-03T01:00:00.250000+00:00"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":14,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-03T01:00:00.250000+00:00"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":15,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$date": "2026-11-13"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":16,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$time": "01:00:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":17,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, "plain-id"], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":18,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, null], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":19,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, 7], "error": "AttributeError: 'dict' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":20,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "encode_cursor", "args": ["2026-11-13", {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}], "error": "AttributeError: 'str' object has no attribute 'isoformat'", "post": true,"from":{"source":"inputs","line":21,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [0], "ok": 1, "post": true,"from":{"source":"inputs","line":22,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [1], "ok": 1, "post": true,"from":{"source":"inputs","line":23,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [24], "ok": 24, "post": true,"from":{"source":"inputs","line":24,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [25], "ok": 25, "post": true,"from":{"source":"inputs","line":25,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [26], "ok": 26, "post": true,"from":{"source":"inputs","line":26,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [99], "ok": 99, "post": true,"from":{"source":"inputs","line":27,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [100], "ok": 100, "post": true,"from":{"source":"inputs","line":28,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [101], "ok": 100, "post": true,"from":{"source":"inputs","line":29,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [-1], "ok": 1, "post": true,"from":{"source":"inputs","line":30,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [-100], "ok": 1, "post": true,"from":{"source":"inputs","line":31,"file":"rust/pagination-rs/inputs.jsonl"}}
+{"fn": "clamp_limit", "args": [1099511627776], "ok": 100, "post": true,"from":{"source":"inputs","line":32,"file":"rust/pagination-rs/inputs.jsonl"}}

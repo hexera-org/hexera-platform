@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/api/pagination.py",
+  "files": 1,
+  "fingerprint": "347e844830772389",
+  "file_sha256": {
+    "src/meshpipeline/api/pagination.py": "0e243027e98585fdf8bb63a8e753d9e15da179279f6c844430edaaa081811246"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 132,
+  "cases_hash": "c43592e94d47c14a",
+  "coverage": {
+    "lines": 31,
+    "reached": 15,
+    "files": [
+      {
+        "file": "src/meshpipeline/api/pagination.py",
+        "lines": 31,
+        "reached": 15,
+        "missed": "23-24, 30, 41-53"
+      }
+    ]
+  },
+  "generated": 132,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/pagination-rs",
+      "--messages",
+      "--inputs",
+      "rust/pagination-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

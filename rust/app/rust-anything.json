@@ -24,6 +24,17 @@
         "PATCH /api/v1/projects/{session_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
+    },
+    {
+      "name": "pagination",
+      "crate": "pagination-rs",
+      "path": "../pagination-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/credits",
+        "GET /api/v1/credits/history"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PAGINATION"
     }
   ],
   "kind": "http",

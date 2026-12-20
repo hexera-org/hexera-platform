@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/repair/jobs/00000000-0000-4000-8000-000000000001/standalone"
-body = "{}"
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/ops/organizations/00000000-0000-4000-8000-000000000001/credit-grants"
+body = '{"amount": 1, "operation_id": "00000000-0000-4000-8000-000000000001", "reason": "x"}'
 
 [request.headers]
 Content-Type = "application/json"

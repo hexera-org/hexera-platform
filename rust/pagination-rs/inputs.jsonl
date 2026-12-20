@@ -1,0 +1,32 @@
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T01:02:03.004500"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T01:02:03.004500"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T01:02:03.004500"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T00:00:00-05:30"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T00:00:00-05:30"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-01-01T00:00:00-05:30"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "1999-12-31T23:59:59.999999+14:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "1999-12-31T23:59:59.999999+14:00"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "1999-12-31T23:59:59.999999+14:00"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-03T01:00:00.250000+00:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-03T01:00:00.250000+00:00"}, {"$uuid": "00000000-0000-0000-0000-000000000001"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-03T01:00:00.250000+00:00"}, {"$uuid": "ffffffff-ffff-4fff-bfff-ffffffffffff"}]}
+{"fn": "encode_cursor", "args": [{"$date": "2026-11-13"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$time": "01:00:00"}, {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, "plain-id"]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, null]}
+{"fn": "encode_cursor", "args": [{"$datetime": "2026-11-13T01:00:00+00:00"}, 7]}
+{"fn": "encode_cursor", "args": ["2026-11-13", {"$uuid": "0c1e0000-0000-4000-8000-000000000025"}]}
+{"fn": "clamp_limit", "args": [0]}
+{"fn": "clamp_limit", "args": [1]}
+{"fn": "clamp_limit", "args": [24]}
+{"fn": "clamp_limit", "args": [25]}
+{"fn": "clamp_limit", "args": [26]}
+{"fn": "clamp_limit", "args": [99]}
+{"fn": "clamp_limit", "args": [100]}
+{"fn": "clamp_limit", "args": [101]}
+{"fn": "clamp_limit", "args": [-1]}
+{"fn": "clamp_limit", "args": [-100]}
+{"fn": "clamp_limit", "args": [1099511627776]}

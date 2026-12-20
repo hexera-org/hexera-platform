@@ -1,17 +1,16 @@
 [request]
 method = "GET"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/billing/organizations/00000000-0000-4000-8000-000000000001/invoices"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/credits/history"
 
 [request.headers]
-X-User-Id = "recorder-user"
+X-User-Id = "nobody@example.com"
 
 [response]
-status = 429
+status = 404
 optional_headers = []
 
 [response.headers]
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
-retry-after = "[..]"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"
