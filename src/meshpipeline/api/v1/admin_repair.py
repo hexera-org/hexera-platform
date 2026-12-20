@@ -245,9 +245,9 @@ async def read_job(job_id: str) -> dict:
     # the same evidence is reproducible while a stored guess is not checkable. When a model takes
     # this over, its output WILL have to be stored, because a model's answer is not a function of
     # the report alone.
-    from meshpipeline.cad.repair.triage import recommend
+    from meshpipeline.cad.repair.triage import recommend_dict
 
-    recommendation = recommend(
+    recommendation = recommend_dict(
         repair_status=job.repair_status,
         # from the rows already read, never through the job's lazy relationship: a relationship
         # touched outside its session is how an async read turns into a confusing greenlet error
@@ -258,7 +258,7 @@ async def read_job(job_id: str) -> dict:
         "job": _job_row(job),
         "attempts": [_attempt_row(a) for a in attempts],
         "decisions": [_decision_row(d) for d in decisions],
-        "recommendation": recommendation.to_dict(),
+        "recommendation": recommendation,
         # WHAT THIS JOB MAY DO NEXT, from the one transition table. A screen that composed its own
         # list of buttons would drift from what the database will actually accept.
         "available_decisions": sorted(

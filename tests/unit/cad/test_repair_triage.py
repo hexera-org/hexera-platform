@@ -27,7 +27,8 @@ def test_the_recommender_takes_no_session_and_no_repository():
     # in the signature there is no path by which advice can move a job, touch geometry, or mark
     # anything delivered
     params = set(inspect.signature(recommend).parameters)
-    assert params == {"repair_status", "report", "target_engine"}
+    # the two switches are plain booleans read from the settings when not given: still no session
+    assert params == {"repair_status", "report", "target_engine", "review_enabled", "fix_small_faces"}
     for forbidden in ("db", "session", "repo", "repository", "state"):
         assert forbidden not in params
 

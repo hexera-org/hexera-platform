@@ -266,7 +266,8 @@ def _targets(entities: list[dict]) -> tuple[dict, ...]:
 
 
 def recommend(*, repair_status: str = "", report: Mapping | None = None,
-              target_engine: str = "") -> Recommendation:
+              target_engine: str = "", review_enabled: bool | None = None,
+              fix_small_faces: bool | None = None) -> Recommendation:
     """What to do with this file, on the evidence of its inspection. Advice only.
 
     THE PRECEDENCE, AND WHY IT IS THIS WAY ROUND. Before defects were localised the only thing a
@@ -285,6 +286,10 @@ def recommend(*, repair_status: str = "", report: Mapping | None = None,
     at, but bouncing it back to the customer having diagnosed nothing is poor service. A person
     decides whether to ask them or dig further.
     """
+    # the two switches it reads, from the settings unless the caller states them (the Rust API
+    # reads the same settings and states them, so the advice is a function of its arguments)
+    review_on = rcfg.CAD_REPAIR_REVIEW_ENABLED if review_enabled is None else bool(review_enabled)
+    sweep_on = rcfg.CAD_REPAIR_FIX_SMALL_FACES if fix_small_faces is None else bool(fix_small_faces)
     payload = dict(report or {})
 
     if payload.get("service_failure"):
@@ -312,7 +317,7 @@ def recommend(*, repair_status: str = "", report: Mapping | None = None,
     # PER-DEFECT REVIEW: with it on, a defect a person decides no longer takes the repairable ones
     # down with it. The repairables run, and the judgement defects become review items.
     parts = split(payload)
-    review = bool(rcfg.CAD_REPAIR_REVIEW_ENABLED and parts.judgement)
+    review = bool(review_on and parts.judgement)
 
     # A FINDING ONLY THE FACE ANALYZER MADE leaves `codes` and the status as the flag-off file's
     # (cad/repair/brep.py), so with review off it routes nowhere new. With review on it is still a
@@ -353,7 +358,7 @@ def recommend(*, repair_status: str = "", report: Mapping | None = None,
                     for e in intersections)
             and located_invalidity
             and (DefectCode.small_face.value not in judgement_codes
-                 or rcfg.CAD_REPAIR_FIX_SMALL_FACES)
+                 or sweep_on)
         )
         if wire_invalidity:
             return Recommendation(
@@ -380,7 +385,7 @@ def recommend(*, repair_status: str = "", report: Mapping | None = None,
         # than debris to MAX_SMALL_FACE_REMOVALS, on what it actually removed.
         small_faces = [e for e in entities if e.get("code") == DefectCode.small_face.value]
         sweepable = (judgement_codes == {DefectCode.small_face.value}
-                     and rcfg.CAD_REPAIR_FIX_SMALL_FACES
+                     and sweep_on
                      and 0 < len(small_faces) <= _MAX_SLIVER_SWEEP)
         # A SLIVER THE SWEEP MAY NOT TOUCH IS NOT A REASON TO LEAVE A GAP OPEN. The question a
         # small face asks is about that face, and the rest of the catalogue never removes one
@@ -450,3 +455,10 @@ def recommend(*, repair_status: str = "", report: Mapping | None = None,
     # A status that reports defects with none listed, or anything else this baseline cannot read.
     return Recommendation(route=ROUTE_ABSTAIN, confidence=0.0, evidence=evidence,
                           abstain_reason=f"the report is not readable as advice (status {status!r})")
+
+
+def recommend_dict(*, repair_status: str = "", report: Mapping | None = None, target_engine: str = "",
+                   review_enabled: bool | None = None, fix_small_faces: bool | None = None) -> dict:
+    """`recommend(...).to_dict()`: the advice as the admin repair screen reads it."""
+    return recommend(repair_status=repair_status, report=report, target_engine=target_engine,
+                     review_enabled=review_enabled, fix_small_faces=fix_small_faces).to_dict()
