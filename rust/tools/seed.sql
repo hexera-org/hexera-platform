@@ -315,3 +315,10 @@ INSERT INTO api_keys (id, owner_id, organization_id, name, key_prefix, key_hash,
 ('0d0e0000-0000-4000-8000-000000000003', 'recorder@example.com', '0a000000-0000-4000-8000-000000000001', '', 'hx_live_QwErTy000111', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'team', '2026-08-01 09:00:00+00', NULL, NULL, '2026-12-01 00:00:00+00'),
 ('0d0e0000-0000-4000-8000-000000000004', 'other@example.com', '0b000000-0000-4000-8000-000000000001', 'other key', 'hx_live_OtHeR0000001', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '', '2026-10-05 09:00:00+00', NULL, NULL, NULL);
 COMMIT;
+
+-- billing (rust port recordings): org A on the team plan with a made-up billing customer; org B unsubscribed
+BEGIN;
+UPDATE organizations SET plan = 'team', subscription_status = 'active', current_period_end = '2027-01-15 00:00:00+00',
+       stripe_customer_id = 'cus_recording_example', stripe_subscription_id = 'sub_recording_example'
+ WHERE id = '0a000000-0000-4000-8000-000000000001';
+COMMIT;

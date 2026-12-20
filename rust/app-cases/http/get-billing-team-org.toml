@@ -1,12 +1,13 @@
 [request]
-method = "DELETE"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys/00000000-0000-4000-8000-000000000001"
+method = "GET"
+path = "/api/v1/billing"
 
 [request.headers]
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 200
+literal = ["body"]
 optional_headers = []
 
 [response.headers]

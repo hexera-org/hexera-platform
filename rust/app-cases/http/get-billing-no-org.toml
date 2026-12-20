@@ -1,12 +1,12 @@
 [request]
-method = "DELETE"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/notes/not-an-id/not-an-id"
+method = "GET"
+path = "/api/v1/billing"
 
 [request.headers]
-X-User-Id = "recorder-user"
+X-User-Id = "nobody@example.com"
 
 [response]
-status = 404
+status = 200
 optional_headers = []
 
 [response.headers]

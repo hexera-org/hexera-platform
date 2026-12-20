@@ -30,5 +30,6 @@ tenant-scope-rs = { path = "../tenant-scope-rs", default-features = false }
 upload-rs = { path = "../upload-rs", default-features = false }
 hyper = { version = "1", features = ["http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
+billing-service-rs = { path = "../billing-service-rs", default-features = false }
 
 [workspace]

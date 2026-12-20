@@ -70,6 +70,17 @@
         "POST /api/v1/upload/direct"
       ],
       "switch": "RUST_ANYTHING_UNIT_UPLOAD"
+    },
+    {
+      "name": "billing-service",
+      "crate": "billing-service-rs",
+      "path": "../billing-service-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/billing",
+        "GET /api/v1/billing/plans"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_BILLING_SERVICE"
     }
   ],
   "kind": "http",

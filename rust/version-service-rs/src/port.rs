@@ -113,6 +113,9 @@ enum P {
 
 static NIL: P = P::Nil;
 
+/// A dict's items, in order.
+type Pairs = Vec<(P, P)>;
+
 fn s(text: &str) -> P {
     P::Str(text.to_string())
 }
@@ -1296,10 +1299,9 @@ pub fn version_card(pid: String, payload: Value, prev: Option<Value>) -> Result<
             .collect::<Result<Vec<_>, String>>()?;
         rows.push(vec![s("Key numbers"), P::Str(words.join(" · "))]);
     }
-    let title = format!(
-        "Version · {}",
-        strip(&format!("{} v{num}", to_str(item(&payload, "name")?)))
-    );
+    // card_rule.title("version", rest): KIND_WORDS["version"], then the stripped rest.
+    let rest = format!("{} v{num}", to_str(item(&payload, "name")?));
+    let title = format!("{} · {}", "Version", strip(&rest));
     Ok(to_value(&dict_p([
         ("kind", s("version")),
         ("ref", P::Str(pid)),
@@ -1414,7 +1416,8 @@ pub fn family_budget_words(pay: Value) -> Result<String, String> {
         ));
     }
     Ok(format!(
-        "{head}, each looked at and its bad spots fixed, plus up to {fixes} more builds (one per level) to put the same fix on every level or even out a step"
+        "{head}, each looked at and its bad spots fixed, plus up to {fixes} more builds (one per level) to put {}",
+        "the same fix on every level or even out a step"
     ))
 }
 
@@ -1546,11 +1549,12 @@ fn scaled(c: &P, scale: f64) -> Result<P, String> {
             dset(&mut d, s(k), P::Float(round6(v * scale)));
         }
     }
-    if py_eq(&op, &s("expression_size")) && moved {
-        if let Some(e) = dget(&d, "expression").filter(|e| truthy(e)) {
-            let e = format!("{}*({})", fmt_g(scale, 6), to_str(e));
-            dset(&mut d, s("expression"), P::Str(e));
-        }
+    if py_eq(&op, &s("expression_size"))
+        && moved
+        && let Some(e) = dget(&d, "expression").filter(|e| truthy(e))
+    {
+        let e = format!("{}*({})", fmt_g(scale, 6), to_str(e));
+        dset(&mut d, s("expression"), P::Str(e));
     }
     dpop(&mut d, "sources");
     Ok(what(&P::Dict(d)))
@@ -1760,7 +1764,7 @@ fn sorted_set(values: Vec<f64>) -> Vec<f64> {
 
 /// Port of `fix_card_words` (`src/meshpipeline/application/version_service.py:1436`).
 pub fn fix_card_words(fix: Value) -> Result<String, String> {
-    let mut groups: Vec<(String, Vec<Vec<(P, P)>>)> = Vec::new();
+    let mut groups: Vec<(String, Vec<Pairs>)> = Vec::new();
     for c in items_or_none(fix)?.into_iter().filter(is_command) {
         let P::Dict(d) = c else { continue };
         let op = to_str(dget(&d, "op").unwrap_or(&NIL));

@@ -10,6 +10,7 @@ use axum::routing::{delete, get, post};
 use crate::original::{self, Original};
 
 mod api_key;
+mod billing_service;
 mod intake_formats;
 mod pagination;
 mod projects;
@@ -98,6 +99,11 @@ pub fn router() -> Router<Original> {
         .route(
             "/api/v1/api-keys/{key_id}",
             delete(route_8).fallback(original::proxy),
+        )
+        .route("/api/v1/billing", get(route_14).fallback(original::proxy))
+        .route(
+            "/api/v1/billing/plans",
+            get(route_15).fallback(original::proxy),
         )
         .route(
             "/api/v1/client-config",
@@ -253,4 +259,18 @@ async fn route_13(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     upload::handle("POST /api/v1/upload/direct", HashMap::new(), req).await
+}
+
+async fn route_14(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("BILLING_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    billing_service::handle("GET /api/v1/billing", HashMap::new(), req).await
+}
+
+async fn route_15(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("BILLING_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    billing_service::handle("GET /api/v1/billing/plans", HashMap::new(), req).await
 }

@@ -291,6 +291,10 @@
 {"name": "post-ws-ticket-v1-uuid", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"job_id\": \"0a10b000-0000-1000-8000-000000000001\"}"}
 {"name": "post-ws-ticket-trailing-newline", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"job_id\": \"0a10b000-0000-4000-8000-000000000001\\n\"}"}
 {"name": "post-ws-ticket-missing-job", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"x\": 1}"}
+{"name": "get-billing-team-org", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-billing-unsubscribed-org", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-billing-no-org", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "nobody@example.com"}}
+{"name": "get-billing-plans-anonymous", "method": "GET", "path": "/api/v1/billing/plans", "headers": {}}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

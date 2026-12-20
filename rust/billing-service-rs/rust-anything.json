@@ -1,0 +1,80 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/billing_service.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "billing-service-rs",
+  "exports": [
+    {
+      "name": "unsubscribed",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 194,
+      "params": [],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "NotSubscribed",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 113,
+      "reason": "class: inherits from ValueError"
+    },
+    {
+      "name": "AlreadySubscribed",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 139,
+      "reason": "class: inherits from ValueError"
+    },
+    {
+      "name": "start_checkout",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 51,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "start_credit_checkout",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 90,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "change_plan",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 117,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "has_live_subscription",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 148,
+      "reason": "reads attributes of an Organization row; a JSON stand-in always reads as no subscription, so it stays with its callers (account erasure)"
+    },
+    {
+      "name": "portal_url",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 164,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "read_subscription",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 176,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "handle_event",
+      "file": "src/meshpipeline/application/billing_service.py",
+      "line": 207,
+      "reason": "async: calling it returns a coroutine, not its result"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
