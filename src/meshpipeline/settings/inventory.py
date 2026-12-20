@@ -289,21 +289,14 @@ INVENTORY: list[Group] = [
         EnvVar("PLANNER_CACHE_TTL", "1h", help="how long the planner route's prompt cache is kept: 1h, 5m, or empty for the provider's own (the AI mesh engineer runs on this route; its user reads a mesh for minutes between replies)"),
         EnvVar("SHELL_FIXER_EFFORT", "medium", help="the same for the shell AI fix loop (SHELL_FIXER_PROVIDER=anthropic, SHELL_FIXER_MODEL=claude-opus-5-5)"),
     ]),
-    Group("LLM: DeepSeek (supported, unused by the shipped routes)", note="Selectable, not selected: point a role's *_PROVIDER at deepseek and this key becomes required. Leave it blank if none is.", vars=[
-        EnvVar("DEEPSEEK_API_KEY", "", secret=True, help="required only when a route resolves to the deepseek provider"),
-        EnvVar("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1"),
-    ]),
     Group("LLM: DeepInfra (supported, unused by the shipped routes)", note="Selectable, not selected: point a role's *_PROVIDER at deepinfra and this key becomes required. Leave it blank if none is.", vars=[
         EnvVar("DEEPINFRA_API_KEY", "", secret=True, help="required only when a route resolves to the deepinfra provider"),
         EnvVar("DEEPINFRA_BASE_URL", "https://api.deepinfra.com/v1/openai"),
     ]),
-    # NOT under a provider heading, though two of these carry a provider's name. Every one is read
-    # whichever provider serves the role, so filing them under the vendor they were introduced
-    # with would tell an operator that a LIVE setting belongs to a group the shipped routes do not
-    # use - and that reading ends with a blanked value and a silently wrong record.
-    Group("Agent models and sampling", note="Read whatever provider serves the role. OpenAI's Responses API rejects temperature, top_p and presence_penalty and drops them with a warning; they are still honoured by a route pointed at deepseek or deepinfra, which is why they are not deleted.", vars=[
-        EnvVar("DEEPSEEK_MODEL", "gpt-5.6-luna", help="LIVE, and not a DeepSeek setting: it is INTAKE's model, under a name from when intake could only be DeepSeek. It is recorded as intake's capture provenance, so blanking it does not disable anything - it writes an empty model into every job's record. Keep it equal to INTAKE_MODEL, which is what the route actually reads"),
-        EnvVar("REVIEWER_MODEL", "gpt-5.6-terra", help="the visual reviewer's model for capture provenance; the route itself reads VISUAL_REVIEWER_MODEL, so keep the two equal"),
+    # NOT under a provider heading: every one is read whichever provider serves the role, so filing
+    # them under the vendor they were introduced with would tell an operator that a LIVE setting
+    # belongs to a group the shipped routes do not use.
+    Group("Agent models and sampling", note="Read whatever provider serves the role. OpenAI's Responses API rejects temperature, top_p and presence_penalty and drops them with a warning; they are still honoured by a route pointed at deepinfra, which is why they are not deleted.", vars=[
         EnvVar("BUILDER_MAX_TOKENS", "16384", help="the builder's output ceiling; sent as max_output_tokens on every Responses call, max_tokens on a chat one. It began as DeepInfra's own per-response cap and is kept as the budget"),
         EnvVar("REVIEWER_MAX_TOKENS", "16384", help="the same ceiling for one review round"),
         # Qwen's recommended Thinking-variant sampling, kept so a route pointed back at DeepInfra
@@ -358,7 +351,7 @@ INVENTORY: list[Group] = [
         EnvVar("MINIO_BUCKET", "mesh-artifacts", help="bucket names must be lowercase; an uppercase value is rejected and the stack never becomes ready"),
         EnvVar("MINIO_SIGNED_URL_TTL", "900"),
     ]),
-    Group("Web search sub-agent (SearXNG retrieval + DeepSeek distillation)", vars=[
+    Group("Web search sub-agent (SearXNG retrieval + model distillation)", vars=[
         EnvVar("WEB_SEARCH_ENABLED", "true"),
         EnvVar("WEB_SEARCH_PROVIDER", "searxng"),
         EnvVar("WEB_SEARCH_BASE_URL", "http://localhost:8080"),
@@ -701,12 +694,6 @@ INVENTORY: list[Group] = [
         EnvVar("CELL_BUILD_WITHOUT_ASKING", "20000000", kind="int",
                help="snappyHexMesh / cfMesh: the cells a flow mesh is built to without asking (RUN-18) - the part's "
                     "own need up to this; past it the mesh is built to it and the run says the need and what to type"),
-        EnvVar("LAYER_CAVEAT_FLOOR_PCT_EXTERNAL", "40", kind="int",
-               help="areal prism-layer coverage floor for caveated delivery of external-aero "
-                    "snappy meshes; below it a layers-only review FAIL stays a failure"),
-        EnvVar("LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT", "10", kind="int",
-               help="per-wall-patch thickness floor for caveated delivery: one effectively "
-                    "bare wall patch keeps the failure a failure"),
     ]),
 
     Group("Shell AI fix", note="The AI tidy of a finished shell mesh (engines/shell_ai_loop.py, AILOOP-11): areas with triangles, knots, size jumps or holes without rings are looked at by the shell_fixer model route, redone one at a time and kept only when they measure and look better. Off by default. When on, shell and surface runs are made on the worker (the mesh job holds no model key).", vars=[
@@ -808,9 +795,7 @@ INVENTORY: list[Group] = [
     Group("Advanced: per-role budgets", note="INTERNAL. Child budgets are each capped at the pipeline's remaining time; raising one cannot exceed PIPELINE_TOTAL_TIMEOUT_SECONDS.", vars=[
         EnvVar("BUILDER_TOTAL_TIMEOUT_SECONDS", "9000", kind="int", exposure="internal"),
         EnvVar("BUILDER_AUTO_SUBMIT_AFTER", "2", kind="int", exposure="internal"),
-        EnvVar("BUILDER_NULL_CHOICES_SLEEP", "15", kind="int", exposure="internal"),
         EnvVar("REVIEWER_TOTAL_TIMEOUT_SECONDS", "1800", kind="int", exposure="internal"),
-        EnvVar("PLANNER_TOTAL_TIMEOUT_SECONDS", "1800", kind="int", exposure="internal"),
         EnvVar("MAX_TOOL_OUTPUT_CHARS", "16000", kind="int", exposure="internal", help="context-blowup guard on any single builder tool result"),
         EnvVar("MODEL_DEFAULT_CONCURRENCY_BUDGET", "8", kind="int", exposure="internal"),
     ]),

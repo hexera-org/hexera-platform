@@ -293,19 +293,6 @@ def _check_indices(t: BrepTopology) -> None:
         raise RhinoCadError("the Brep's topology points outside itself")
 
 
-def oriented_loop(topo: BrepTopology, loop_index: int) -> list[tuple[int, bool]]:
-    """(edge, reversed) in the order the loop runs: each trim uses its edge against the edge's own
-    direction when rev3d is set. Singular trims (a pole of a sphere or cone) have no edge and are
-    left out - OpenCASCADE adds the degenerate edge there itself."""
-    out = []
-    for ti in topo.loops[loop_index].trims:
-        tr = topo.trims[ti]
-        if tr.edge < 0 or tr.kind in (TRIM_SINGULAR, TRIM_CRVONSRF, TRIM_PTONSRF):
-            continue
-        out.append((tr.edge, tr.rev3d))
-    return out
-
-
 def pcurve_runs_backwards(trim: Trim) -> bool:
     """Whether a trim's 2d curve, taken as stored, runs against its edge: the trim reads its curve
     backwards when proxy_reversed, and runs against the edge when rev3d - two reversals cancel.

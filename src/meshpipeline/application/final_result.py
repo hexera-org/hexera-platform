@@ -1407,9 +1407,7 @@ class RunOutcome:
     reviewer_verdict: str = ""
     executor_success: bool = False
     retry_count: int = 0
-    # Durable facts the layer-coverage caveat eligibility re-verifies at terminal time.
-    # Defaults FAIL CLOSED: an absent strictness flag reads strict, absent findings/quality
-    # make the predicate refuse - a state that never carried these fields cannot caveat.
+    # Durable facts read at terminal time. Defaults fail closed: an absent strictness flag reads strict.
     failed_gate: str = ""
     reviewer_rebuild_required: bool = False
     requirements_strict: bool = True
@@ -1519,91 +1517,8 @@ def _layers_planned(state: Mapping) -> bool:
         return False
 
 
-def layer_coverage_caveat(outcome: RunOutcome) -> dict | None:
-    """THE one predicate for caveated layer delivery - used by derive_terminal_status to
-    grant `succeeded` and by terminal assembly to author the caveat, so the two can never
-    disagree. Every conjunct re-verifies a DURABLE fact; any missing fact refuses
-    (adversarially reviewed 2026-08-26 - see the review record for why each clause exists):
-    the final attempt passed every machine gate and solvability; its OWN concluded review
-    (all findings graded, attempt-stamped to this retry) failed prism_layer_coverage and
-    nothing else; no rebuild order; non-strict request; snappy external only; not a dispute;
-    AREAL coverage provenance at or above the policy floor; no effectively-bare wall patch;
-    surface deviation measured and within the one-cell band. Exhaustion needs no counter:
-    a fresh concluded FAIL only reaches terminal derivation after every retry (including
-    the reviewer-feedback bonus) was consumed - FAIL-at-terminal IS the exhaustion proof."""
-    from meshpipeline.settings import policy as polcfg
-    floor = polcfg.LAYER_CAVEAT_FLOOR_PCT.get(outcome.flow_topology)
-    if floor is None:
-        return None
-    if outcome.api_failure or not outcome.executor_success or outcome.failed_gate:
-        return None
-    if outcome.reviewer_verdict != "FAIL" or outcome.reviewer_rebuild_required:
-        return None
-    if outcome.requirements_strict or outcome.is_dispute:
-        return None
-    # Engine capability THROUGH the registry, never a name conditional: eligibility requires
-    # the engine to DECLARE the areal layer-coverage criterion this predicate reads. Snappy
-    # declares it; engines that do not measure it (cfmesh, vmtk's thickness-keyed row,
-    # multiregion's unwired row) can never caveat here.
-    from meshpipeline.engines.quality_criteria import criteria_for
-    if not any(c.key == "layer_coverage_pct" for c in criteria_for(outcome.engine)):
-        return None
-    findings = [f for f in outcome.axis_findings if isinstance(f, Mapping)]
-    if not findings or len(findings) != len(outcome.axis_findings):
-        return None
-    if any("passed" not in f for f in findings):
-        return None
-    try:
-        if any(int(f.get("attempt", -1)) != outcome.retry_count for f in findings):
-            return None                     # a retained earlier-attempt verdict never caveats
-    except (TypeError, ValueError):
-        return None
-    failed = [f for f in findings if f.get("passed") is False]
-    if len(failed) != 1 or failed[0].get("axis_key") != "prism_layer_coverage":
-        return None
-    q = outcome.quality if isinstance(outcome.quality, Mapping) else {}
-    if q.get("layer_coverage_source") != "overall":
-        return None                         # areal headline only; thickness fallback refuses
-    cov = q.get("layer_coverage_pct")
-    if isinstance(cov, bool) or not isinstance(cov, (int, float)) or cov < floor:
-        return None
-    per = q.get("per_patch_layers") or {}
-    walls = {n: v for n, v in per.items()
-             if isinstance(v, Mapping) and (v.get("target") or 0) > 0}
-    if not walls:
-        return None
-    pmin = polcfg.LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT
-    for v in walls.values():
-        t = v.get("coverage_pct")
-        if isinstance(t, bool) or not isinstance(t, (int, float)) or t < pmin:
-            return None                     # one effectively-bare wall patch stays a failure
-    sd = q.get("surface_deviation")
-    p95 = sd.get("p95") if isinstance(sd, Mapping) else None
-    if isinstance(p95, bool) or not isinstance(p95, (int, float)) or p95 > 1.0:
-        return None
-    return {
-        "kind": "layer_coverage",
-        "coverage_pct": float(cov),
-        "cells_with": q.get("layer_cells_with"),
-        "cells_targeted": q.get("layer_cells_targeted"),
-        "per_patch": {n: {"layers": v.get("layers"), "target": v.get("target"),
-                          "coverage_pct": v.get("coverage_pct")}
-                      for n, v in walls.items()},
-        "finding": str(failed[0].get("finding", ""))[:600],
-    }
-
-
 #: The caveat kind a delivery carries when its review did not finish.
 REVIEW_INCONCLUSIVE = "review_inconclusive"
-
-#: What a review-inconclusive delivery closes with - true by construction, because the caveat is
-#: granted only on a mesh the executor validated with no gate failed. VER-new3: it claims the validity
-#: checks only, never every limit - a measured limit missed is listed apart
-SOUND_WORDS = ("Every validity check on the mesh passed - it is sound and every boundary you named "
-               "is there with the right type - so it is delivered.")
-REVIEW_INCONCLUSIVE_CLOSING = (
-    f"{SOUND_WORDS} Look it over yourself before you rely on it, or say \"run it again\" for a "
-    "new run.")
 
 
 def _review_caveat_line(c: Mapping) -> str:
@@ -1647,12 +1562,6 @@ def review_inconclusive_caveat(outcome: RunOutcome) -> dict | None:
 #: that did not pass but do not make the mesh the wrong problem. The mesh is delivered with them
 #: listed; it is never reported as having passed.
 REVIEW_CONCERNS = "review_concerns"
-
-#: What a delivered-with-concerns message closes with - true by construction: the caveat is granted
-#: only on a mesh the executor validated with no gate failed.
-REVIEW_CONCERNS_CLOSING = (
-    f"{SOUND_WORDS} The reviewer's points above are listed for you to weigh; look at those areas "
-    "before you rely on the results, or tell me what to change for a new run.")
 
 
 def _axis_concerns(engine: str, purpose: str) -> dict:
@@ -2411,10 +2320,6 @@ def review_inconclusive_closing(fr: FinalResult) -> str:
             "\"run it again\" for a new run.")
 
 
-#: kept for readers of the old constant; the closing is worded per run now (measured_concerns_closing)
-MEASURED_CONCERNS_CLOSING = ("The mesh is valid. The figures above are past the limits we aim for: weigh them before "
-                             "you rely on the results, or tell me what to change for a new run.")
-
 #: rule ids and internal names never reach a sentence the user reads (RESULT-2): "(LAD-cfd-8)", "(rule VER-2)"
 _RULE_ID = re.compile(r"\s*\((?:rule |see )?(?:LAD|VER|RUN|CFDREQ|NOTE|SW|STD|INS|WRAP|PLAN|SHMESH|SURF|MESH|ENG|"
                       r"FLOW|SHSTAGE|MIXED|RESULT)-[\w-]+\)")
@@ -2500,11 +2405,6 @@ def _way_on_words(text: str) -> str:
     """The way to a better mesh, without an engine to name (the engine is chosen for the user): the old records'
     ', or name cfMesh as the engine' is dropped."""
     return re.sub(r",? or name \w+ as the engine", "", str(text)).strip()
-
-
-#: The heading the AI reviewer's notes are shown under: notes, never a verdict.
-REVIEWER_NOTES_HEADING = ("Reviewer notes (Opus looked at the mesh; its notes are for "
-                          "you to weigh and do not decide the result):")
 
 
 def _measured_rows(c: Mapping, kinds: set) -> list[Mapping]:

@@ -3,7 +3,7 @@
 # Boundaries: this pins the PROTOCOL, not this deployment's routing. Every role is served by
 # `openai` over the Responses API now (settings/inventory.ROUTE_MATRIX), so nothing here would
 # run at all if it read the live route - and the guarantee would have been deleted with the
-# premise. DeepInfra and DeepSeek are still supported providers a deployment can point a role
+# premise. DeepInfra is still a supported provider a deployment can point a role
 # back at, and the values below are MEASURED facts about what those providers are sent for a
 # given role's SamplingSpec. So each role's route is pinned to an explicit chat target for the
 # duration of the call: the real `router.call_*` entry point still runs, and what it builds is
@@ -50,9 +50,9 @@ MATRIX = {
                         {"top_k": 20},
                         {"top_p": 0.8, "presence_penalty": 1.5,
                          "stream_options": {"include_usage": True}}),
-    "intake": ("deepseek", "deepseek-v4-pro", False, 1.0, 2048,
+    "intake": ("deepinfra", "zai-org/GLM-5.2", False, 1.0, 2048,
                {"thinking": {"type": "disabled"}, "min_p": 0.05}, {}),
-    "summarizer": ("deepseek", "deepseek-v4-flash", False, 0.2, 700,
+    "summarizer": ("deepinfra", "zai-org/GLM-4.7-Flash", False, 0.2, 700,
                    {"thinking": {"type": "disabled"}}, {}),
 }
 
@@ -181,15 +181,6 @@ async def test_usage_is_normalised_including_cached_input(probe):
     assert (u.input_tokens, u.cached_input_tokens, u.output_tokens) == (100, 40, 20)
 
 
-async def test_direct_deepseek_cache_hit_field_is_understood():
-    from meshpipeline.adapters.model_inference.protocols.chat_completions import _usage_from
-
-    resp = SimpleNamespace(usage=SimpleNamespace(
-        prompt_tokens=80, completion_tokens=10, prompt_cache_hit_tokens=64))
-    u = _usage_from(resp)
-    assert u.cached_input_tokens == 64
-
-
 async def test_absent_usage_reports_zero_rather_than_guessing():
     from meshpipeline.adapters.model_inference.protocols.chat_completions import _usage_from
 
@@ -200,7 +191,7 @@ async def test_absent_usage_reports_zero_rather_than_guessing():
 #: THIS DEPLOYMENT's routing - the separate question from everything above, and the one the
 #: MATRIX used to answer by accident. Written as literals rather than read from ROUTE_MATRIX,
 #: because a check that derives its expectation from the thing it checks passes whatever the
-#: catalogue says. All five roles left DeepSeek/DeepInfra for OpenAI on the Responses API.
+#: catalogue says. All five roles left DeepInfra for OpenAI on the Responses API.
 DEPLOYED = {
     "builder":         ("openai", "gpt-5.6-terra"),
     "planner":         ("openai", "gpt-5.6-terra"),

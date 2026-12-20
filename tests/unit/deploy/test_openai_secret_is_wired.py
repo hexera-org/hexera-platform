@@ -10,7 +10,6 @@ REPO = Path(__file__).parents[3]
 CASES = [
     ("deploy/gcp/scripts/create-secrets.sh",      "OPENAI_API_KEY|"),
     ("deploy/gcp/scripts/bootstrap-env.sh",       "OPENAI_API_KEY_SECRET"),
-    ("deploy/gcp/generated.prod.env",             "OPENAI_API_KEY_SECRET=openai-api-key"),
     ("deploy/gcp/scripts/create-api-service.sh",  "OPENAI_API_KEY:OPENAI_API_KEY_SECRET"),
     ("deploy/gcp/scripts/create-worker-fleet.sh", "openai-api-key-secret:OPENAI_API_KEY_SECRET"),
     ("deploy/gcp/worker/startup.sh",              "OPENAI_API_KEY:openai-api-key-secret"),

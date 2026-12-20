@@ -239,7 +239,6 @@ for _n, _m in [
 ]:
     sys.modules.setdefault(_n, _m)
 
-os.environ.setdefault("DEEPSEEK_API_KEY",   "sk-test")
 os.environ.setdefault("DEEPINFRA_API_KEY",   "sk-test")
 os.environ.setdefault("POSTGRES_PASSWORD",   "test-password")
 os.environ.setdefault("MESH_API_KEY",     "")

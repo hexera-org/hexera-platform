@@ -8,7 +8,7 @@ from meshpipeline.contracts.model_inference import UnpricedModel
 
 logger = logging.getLogger(__name__)
 
-# (input, output, cached_input) USD per 1M tokens. DeepInfra and DeepSeek verified 2026-07-16
+# (input, output, cached_input) USD per 1M tokens. DeepInfra verified 2026-07-16
 # against each provider's own model page - see the Gate-1 provider audit for the retrieval
 # record. OpenAI fetched 2026-09-14 from developers.openai.com/api/docs/pricing. DeepInfra's
 # Qwen3-VL-235B-A22B-Thinking row confirmed 2026-09-15 against api.deepinfra.com/models/list.
@@ -22,10 +22,6 @@ _PRICES: dict[str, tuple[float, float, float]] = {
     "deepinfra:deepseek-ai/DeepSeek-V4-Flash":         (0.09, 0.18, 0.018),
     "deepinfra:deepseek-ai/DeepSeek-V3.2":             (0.26, 0.38, 0.13),
     "deepinfra:zai-org/GLM-4.7-Flash":                 (0.06, 0.40, 0.01),
-    # Direct DeepSeek meters cache HITS separately and very cheaply; that is why intake is
-    # materially cheaper here than the same family via a reseller.
-    "deepseek:deepseek-v4-pro":                        (0.435, 0.87, 0.003625),
-    "deepseek:deepseek-v4-flash":                      (0.14, 0.28, 0.0028),
     # Fetched from developers.openai.com/api/docs/pricing on 2026-09-14.
     "openai:gpt-6-astra":                              (10.00, 50.00, 1.00),
     "openai:gpt-5.6-sol":                              (4.00,  20.00, 0.40),

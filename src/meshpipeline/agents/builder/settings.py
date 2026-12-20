@@ -25,7 +25,6 @@ BUILDER_MIN_P: float       = float(optional_env("BUILDER_MIN_P",       "0.05"))
 
 BUILDER_MAX_ROUNDS: int       = int(optional_env("BUILDER_MAX_ROUNDS",       "60"))
 BUILDER_RETRY_MAX_ROUNDS: int = int(optional_env("BUILDER_RETRY_MAX_ROUNDS", "45"))
-BUILDER_NULL_CHOICES_SLEEP: int = int(optional_env("BUILDER_NULL_CHOICES_SLEEP", "15"))
 # PER-ATTEMPT loop budget.
 BUILDER_LOOP_TIMEOUT: int     = int(optional_env("BUILDER_LOOP_TIMEOUT",     "3600"))
 # AGGREGATE budget: the wall-clock ceiling across EVERY Builder attempt + rebuild for ONE

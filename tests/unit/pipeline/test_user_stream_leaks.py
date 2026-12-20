@@ -54,13 +54,10 @@ def test_the_wire_carries_type_and_stage_so_the_ui_never_guesses():
 def test_every_tool_has_a_word_for_the_person_watching():
     from meshpipeline.agents.builder.tools import ACTIONS as B_ACTIONS
     from meshpipeline.agents.builder.tools import _active_tools
-    from meshpipeline.agents.reviewer.tools import ACTIONS as R_ACTIONS
-    from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
     # every tool the builder can be given, across every engine
     builder_tools = [t for e in ("cfmesh", "snappy", "gmsh", "vmtk", "snappy_multiregion")
                      for t in _active_tools(e)]
-    for roster, actions, who in ((builder_tools, B_ACTIONS, "builder"),
-                                 (REVIEWER_TOOLS, R_ACTIONS, "reviewer")):
+    for roster, actions, who in ((builder_tools, B_ACTIONS, "builder"),):
         for t in roster:
             name = t["function"]["name"] if "function" in t else t["name"]
             assert name in actions, f"{who} tool {name!r} has no word for the user"

@@ -71,7 +71,7 @@ OpenAI is served over the **Responses** API, not chat completions — that is wh
 tool-calling roles reason and call tools in the same request. The API rejects `temperature`,
 `top_p`, `presence_penalty`, `min_p` and `top_k`, so the sampling settings below are accepted,
 recorded, and then dropped from the request with a warning. They are not deleted because a route
-pointed back at DeepSeek or DeepInfra still honours every one of them.
+pointed at DeepInfra still honours every one of them.
 
 ### Anthropic (Claude): supported, unused by the shipped routes
 
@@ -97,34 +97,28 @@ are how deep it goes (they are read only for a role served by Claude). A role th
 gets the tool offered with a plain instruction to call it, and the call is asked for again if it
 did not happen, because Claude does not accept a forced tool choice.
 
-### DeepSeek and DeepInfra: supported, unused by the shipped routes
+### DeepInfra: supported, unused by the shipped routes
 
-Both remain fully supported: point a role's `<ROLE>_PROVIDER` at either and its key becomes
-required. Neither is required to boot a default deployment.
+Point a role's `<ROLE>_PROVIDER` at `deepinfra` and its key becomes required. It is not required
+to boot a default deployment. (The DeepSeek provider was removed on 20 Dec: the owner's rule is
+never DeepSeek.)
 
 | Key | Default | Notes |
 |---|---|---|
-| `DEEPSEEK_API_KEY` | *(blank)* | **Secret.** Required only when a route resolves to `deepseek`. |
-| `DEEPSEEK_BASE_URL` | `https://api.deepseek.com/v1` | |
 | `DEEPINFRA_API_KEY` | *(blank)* | **Secret.** Required only when a route resolves to `deepinfra`. |
 | `DEEPINFRA_BASE_URL` | `https://api.deepinfra.com/v1/openai` | OpenAI-compatible wire protocol |
 
-Only the two keys and the two base URLs belong to those providers. `DEEPSEEK_MODEL` does not,
-despite its name — see below.
-
 ### Agent models and sampling
 
-Every setting here is **live**, whichever provider serves the role. Two of them carry a provider's
-name for historical reasons and are listed here rather than under that provider, because filing a
-live setting under a heading the shipped routes do not use is how it gets blanked.
+Every setting here is **live**, whichever provider serves the role. Capture provenance records each
+role's model from its route (`INTAKE_MODEL`, `VISUAL_REVIEWER_MODEL`); the old `DEEPSEEK_MODEL`
+and `REVIEWER_MODEL` copies were removed on 20 Dec.
 
 | Key | Default | Notes |
 |---|---|---|
-| `DEEPSEEK_MODEL` | `gpt-5.6-luna` | **Not a DeepSeek setting.** It is *intake's* model, under a name from when intake could only be DeepSeek, and it is recorded as intake's capture provenance. Blanking it disables nothing — it writes an empty model into every job's record. Keep it equal to `INTAKE_MODEL`, which is what the route reads. Renaming it is a breaking configuration change and is pending. |
-| `REVIEWER_MODEL` | `gpt-5.6-terra` | the visual reviewer's model for capture provenance; the route reads `VISUAL_REVIEWER_MODEL`, so keep the two equal. Vision-capable: the reviewer looks at images |
 | `BUILDER_MAX_TOKENS` | `16384` | the builder's output ceiling — `max_output_tokens` on a Responses call, `max_tokens` on a chat one |
 | `REVIEWER_MAX_TOKENS` | `16384` | the same ceiling for one review round |
-| `REVIEWER_TEMPERATURE` | `0.7` | reviewer sampling; dropped by OpenAI, honoured by DeepSeek/DeepInfra |
+| `REVIEWER_TEMPERATURE` | `0.7` | reviewer sampling; dropped by OpenAI and Anthropic, honoured by DeepInfra |
 | `REVIEWER_TOP_P` | `0.8` | dropped by OpenAI |
 | `REVIEWER_PRESENCE_PENALTY` | `1.5` | dropped by OpenAI |
 
@@ -453,14 +447,14 @@ value carries the records.
 (US dollars per 1M tokens: input, output, cached input).
 
 ```
-MODEL_PRICE_OVERRIDES=deepinfra:zai-org/GLM-5.2=0.93,3.00,0.18;deepseek:deepseek-v4-pro=0.435,0.87,0.003625
+MODEL_PRICE_OVERRIDES=deepinfra:zai-org/GLM-5.2=0.93,3.00,0.18
 ```
 
 **Budgets.** `MODEL_DOMAIN_BUDGETS` takes records separated by `;`, each `provider:account:model=N`,
 where `N` is the number of concurrent calls allowed for that quota domain.
 
 ```
-MODEL_DOMAIN_BUDGETS=deepinfra:default:zai-org/GLM-5.2=8;deepseek:default:deepseek-v4-pro=16
+MODEL_DOMAIN_BUDGETS=deepinfra:default:zai-org/GLM-5.2=8
 ```
 
 For both settings:
@@ -666,7 +660,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (389 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (381 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -687,14 +681,10 @@ Every supported setting (389 entries). `template` settings are the ones `.env.ex
 | `SEARCH_SUMMARIZER_EFFORT` | template | app |  |
 | `SHELL_FIXER_EFFORT` | template | app |  |
 | `VISUAL_REVIEWER_EFFORT` | template | app |  |
-| `DEEPSEEK_API_KEY` | template | app | yes |
-| `DEEPSEEK_BASE_URL` | template | app |  |
 | `DEEPINFRA_API_KEY` | template | app | yes |
 | `DEEPINFRA_BASE_URL` | template | app |  |
 | `BUILDER_MAX_TOKENS` | template | app |  |
-| `DEEPSEEK_MODEL` | template | app |  |
 | `REVIEWER_MAX_TOKENS` | template | app |  |
-| `REVIEWER_MODEL` | template | app |  |
 | `REVIEWER_PRESENCE_PENALTY` | template | app |  |
 | `REVIEWER_TEMPERATURE` | template | app |  |
 | `REVIEWER_TOP_P` | template | app |  |
@@ -894,8 +884,6 @@ Every supported setting (389 entries). `template` settings are the ones `.env.ex
 | `CFD_WRAP_TIME_S` | template | app |  |
 | `DOMAIN_EXTENT_GATE_ENABLED` | template | app |  |
 | `ENGINE_FALLBACK_ENABLED` | template | app |  |
-| `LAYER_CAVEAT_FLOOR_PCT_EXTERNAL` | template | app |  |
-| `LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT` | template | app |  |
 | `MESH_SCRIPT_SCAN_ENABLED` | template | app |  |
 | `RUN_PYTHON_REQUIRE_SANDBOX` | template | app |  |
 | `SOLVABILITY_GATE_ENABLED` | template | app |  |
@@ -959,11 +947,9 @@ Every supported setting (389 entries). `template` settings are the ones `.env.ex
 | `SEARCH_SUMMARIZER_MAX_TOKENS` | internal | app |  |
 | `SEARCH_SUMMARIZER_TEMPERATURE` | internal | app |  |
 | `BUILDER_AUTO_SUBMIT_AFTER` | internal | app |  |
-| `BUILDER_NULL_CHOICES_SLEEP` | internal | app |  |
 | `BUILDER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
 | `MAX_TOOL_OUTPUT_CHARS` | internal | app |  |
 | `MODEL_DEFAULT_CONCURRENCY_BUDGET` | internal | app |  |
-| `PLANNER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
 | `REVIEWER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
 | `SNAPPY_RAZOR_CELL_FACTOR` | internal | app |  |
 | `SNAPPY_SEAL_CAVITIES` | internal | app |  |

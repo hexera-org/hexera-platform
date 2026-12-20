@@ -75,12 +75,6 @@ PROPOSALS = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
 )
-#: proposal kinds: a version card, a family card, a version offered when a study ended (pending until the turn ends)
-PROPOSAL_KINDS = ("version", "family", "offer")
-#: proposal states: proposed (card shown, waiting for Proceed), made (the version exists), pending (an offer waiting
-#: for the lead's turn to end), offered (the offer became a version card), skipped (the lead proposed one itself),
-#: started (a family's builds are running), done (a family's set is saved)
-PROPOSAL_STATES = ("proposed", "made", "pending", "offered", "skipped", "started", "done")
 
 
 class VersionError(Exception):
@@ -431,7 +425,6 @@ def shape(row: dict, *, latest: bool) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- bundle contents
-OUTPUT_KINDS = ("mesh", "bundle", "report", "pictures", "settings", "log")
 #: artifact classes a version may carry (the customer's downloads, less the CAD: a version is a mesh to hand off)
 _CARRIED = {"mesh_bundle": "bundle", "mesh": "mesh", "mesh_hints": "settings", "repair_report": "report",
             "signoff_report": "report"}

@@ -84,9 +84,8 @@ def test_the_brep_topology_is_read_from_its_openNURBS_bytes(big):
     assert topo.curves2d[0].endswith(b"curve bytes") and topo.curves2d[1] is None
 
 
-def test_a_loop_runs_its_edges_in_order_each_way_the_trim_says_and_skips_a_pole():
+def test_a_face_lists_its_loops():
     topo = rc.parse_brep_topology(_brep_bytes(), 60)
-    assert rc.oriented_loop(topo, 0) == [(0, False), (1, False), (2, True), (3, False)]
     assert rc.face_loops(topo, 0) == [0]
 
 

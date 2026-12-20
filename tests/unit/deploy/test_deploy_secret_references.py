@@ -19,9 +19,10 @@ CI = REPO / ".github" / "workflows" / "ci.yml"
 sys.path.insert(0, str(REPO / "devtools" / "quality"))
 import check_deploy_secrets as gate  # noqa: E402
 
-# The four credentials docs/deployment/gcp-live-inventory.md found as literal values in the public
-# hexera-dev-api service spec. They are the reason this gate exists, so the gate must know them.
-LIVE_EXPOSURE = ("DEEPINFRA_API_KEY", "DEEPSEEK_API_KEY", "POSTGRES_PASSWORD", "MINIO_SECRET_KEY")
+# Three of the four credentials docs/deployment/gcp-live-inventory.md found as literal values in the public
+# hexera-dev-api service spec (the fourth, DEEPSEEK_API_KEY, is no longer a setting). They are the
+# reason this gate exists, so the gate must know them.
+LIVE_EXPOSURE = ("DEEPINFRA_API_KEY", "POSTGRES_PASSWORD", "MINIO_SECRET_KEY")
 
 #: A credential-shaped literal that says what it is, so a leak into any output is
 #: self-explaining rather than a hex string a reader has to trace back to this file.
@@ -93,7 +94,7 @@ def test_a_literal_secret_value_fails_and_names_the_key(tmp_path):
 
 def test_a_finding_records_the_length_of_the_literal_and_not_the_literal(tmp_path):
     path = write(tmp_path, "service.json", service([
-        {"name": "DEEPSEEK_API_KEY", "value": PLAINTEXT_KEY},
+        {"name": "OPENAI_API_KEY", "value": PLAINTEXT_KEY},
     ]))
     finding = gate.scan_path(path)[0]
     assert finding.length == len(PLAINTEXT_KEY)
@@ -121,7 +122,7 @@ def test_a_secret_key_ref_carrying_a_value_as_well_still_fails(tmp_path):
 
 def test_an_empty_or_absent_value_is_not_a_violation(tmp_path):
     path = write(tmp_path, "service.json", service([
-        {"name": "DEEPSEEK_API_KEY", "value": ""},
+        {"name": "OPENAI_API_KEY", "value": ""},
         {"name": "MESH_API_KEY", "value": "   "},
         {"name": "TAVILY_API_KEY"},
     ]))
@@ -130,7 +131,7 @@ def test_an_empty_or_absent_value_is_not_a_violation(tmp_path):
 
 def test_a_secret_manager_resource_name_is_a_reference_not_a_value(tmp_path):
     path = write(tmp_path, "service.json", service([
-        {"name": "DEEPSEEK_API_KEY", "value": "projects/hexera-dev/secrets/deepseek-api-key"},
+        {"name": "OPENAI_API_KEY", "value": "projects/hexera-dev/secrets/openai-api-key"},
         {"name": "MINIO_SECRET_KEY",
          "value": "projects/224734058693/secrets/minio-secret-key/versions/latest"},
     ]))
@@ -158,9 +159,9 @@ def test_an_unrendered_template_placeholder_is_a_violation(tmp_path):
     # `env: - name: X value: ${X}` renders to a plaintext value in the deployed spec. Passing it
     # here would bless exactly the manifest that produced the live exposure.
     path = write(tmp_path, "service.yaml", service([
-        {"name": "DEEPSEEK_API_KEY", "value": "${DEEPSEEK_API_KEY}"},
+        {"name": "OPENAI_API_KEY", "value": "${OPENAI_API_KEY}"},
     ]))
-    assert [f.name for f in gate.scan_path(path)] == ["DEEPSEEK_API_KEY"]
+    assert [f.name for f in gate.scan_path(path)] == ["OPENAI_API_KEY"]
 
 
 def test_a_malformed_document_is_a_refusal_not_a_pass(tmp_path):
@@ -176,9 +177,9 @@ def test_an_env_file_of_secret_names_only_passes(tmp_path):
     path = write(tmp_path, "generated.env", (
         "# NO SECRET VALUES: only Secret Manager CONTAINER names appear below.\n"
         "GCP_PROJECT_ID=hexera-dev\n"
-        "DEEPSEEK_API_KEY_SECRET=deepseek-api-key\n"
+        "OPENAI_API_KEY_SECRET=openai-api-key\n"
         "POSTGRES_PASSWORD_SECRET=postgres-password\n"
-        "DEEPSEEK_API_KEY=\n"
+        "OPENAI_API_KEY=\n"
     ))
     assert gate.scan_path(path) == []
 
@@ -186,11 +187,11 @@ def test_an_env_file_of_secret_names_only_passes(tmp_path):
 def test_an_env_file_carrying_a_credential_value_fails_at_its_line(tmp_path):
     path = write(tmp_path, "generated.env", (
         "GCP_PROJECT_ID=hexera-dev\n"
-        f"DEEPSEEK_API_KEY={PLAINTEXT_KEY}\n"
+        f"OPENAI_API_KEY={PLAINTEXT_KEY}\n"
         "export MINIO_SECRET_KEY='minioadmin'\n"
     ))
     findings = gate.scan_path(path)
-    assert [f.name for f in findings] == ["DEEPSEEK_API_KEY", "MINIO_SECRET_KEY"]
+    assert [f.name for f in findings] == ["OPENAI_API_KEY", "MINIO_SECRET_KEY"]
     assert [f.locator for f in findings] == ["line 2", "line 3"]
 
 
@@ -245,7 +246,7 @@ def test_an_interpreter_without_the_catalogue_is_unavailable_not_a_violation(tmp
     # so it has learned nothing about this file - and an operator told their deployment carries a
     # credential it does not carry will stop believing the gate that told them.
     path = write(tmp_path, "service.json", service([
-        {"name": "DEEPSEEK_API_KEY", "value": PLAINTEXT_KEY},
+        {"name": "OPENAI_API_KEY", "value": PLAINTEXT_KEY},
     ]))
     monkeypatch.setitem(sys.modules, "meshpipeline.settings", None)
     assert gate.main(["check_deploy_secrets.py", str(path)]) == 2

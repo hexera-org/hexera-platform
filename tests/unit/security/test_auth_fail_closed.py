@@ -11,7 +11,7 @@ _IMPORT = "import meshpipeline.runtime.startup"
 
 
 def _boots(**env) -> tuple[bool, str]:
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x"}
+    base = {"DEEPINFRA_API_KEY": "x"}
     base.update(env)
     p = subprocess.run([sys.executable, "-c", _IMPORT], env=base,
                        capture_output=True, text=True)

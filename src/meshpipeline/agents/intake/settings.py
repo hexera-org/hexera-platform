@@ -29,19 +29,14 @@ INTAKE_MIN_P: float       = float(optional_env("INTAKE_MIN_P",       "0.05"))
 INTAKE_BRIEF_MAX_TOKENS: int = int(optional_env("INTAKE_BRIEF_MAX_TOKENS", "12000"))
 
 # the intake ROUTE
-# The MODEL IDENTITY of these roles used to live in settings/providers.py as DEEPSEEK_MODEL - a
-# provider-named setting the APPLICATION layer read directly to record capture provenance. That
-# made "which model does intake use?" a question about a vendor rather than about the role, and
-# it is why removing a provider reached into application code. The model belongs to the role now.
+# The model belongs to the role: capture provenance reads INTAKE_ROUTE, never a provider-named setting.
 # INTAKE is safety-critical: it preserves exact user identifiers, submits a validated tool
 # schema, and must never invent a value or change the user's chosen engine. It is deliberately
 # primary-only - automatic substitution here risks correctness, not merely latency. Its calls
 # are interactive, so the timeout is short.
 INTAKE_ROUTE = route_from_catalogue(
     "intake",
-    # The operator-facing circuit name, deliberately naming the ROLE and not its vendor. It
-    # was `deepseek` until intake left DeepSeek, at which point an open circuit would have
-    # pointed an incident at a vendor this deployment no longer calls.
+    # The operator-facing circuit name, deliberately naming the ROLE and not its vendor.
     circuit_group="intake",
     capabilities={Capability.TOOLS, Capability.REASONING_CONTROL},
 )

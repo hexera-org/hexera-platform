@@ -12,7 +12,6 @@ from meshpipeline.settings import inventory
 REPO = Path(__file__).parents[3]
 ENV_RENDERED = inventory.render_env()
 COMPOSE = (REPO / "docker-compose.yml").read_text()
-REVIEWER_SETTINGS = (REPO / "src/meshpipeline/agents/reviewer/settings.py").read_text()
 
 #: THE canonical Reviewer model. The reviewer is the VISUAL reviewer - it consumes rendered mesh
 #: screenshots (agents/reviewer/visual.py: _publish.screenshot / initial_screenshot_b64) - so it
@@ -29,16 +28,13 @@ def _compose_default(key: str) -> str | None:
     return m.group(1).strip() if m else None
 
 
-def _runtime_default(text: str, name: str) -> str | None:
-    m = re.search(rf'{re.escape(name)}[^=]*=\s*optional_env\(\s*"[^"]+",\s*"([^"]+)"', text)
-    return m.group(1) if m else None
-
-
 # Reviewer model parity
 def test_reviewer_model_agrees_across_every_source():
+    # the route is the one source the review call and the job record both read (no copy of the name)
+    from meshpipeline.agents.reviewer.settings import VISUAL_REVIEWER_ROUTE
     sources = {
-        "generated .env": inventory.default_of("REVIEWER_MODEL"),
-        "runtime settings default": _runtime_default(REVIEWER_SETTINGS, "REVIEWER_MODEL"),
+        "generated .env": inventory.default_of("VISUAL_REVIEWER_MODEL"),
+        "the reviewer's route": VISUAL_REVIEWER_ROUTE.primary.model,
     }
     assert all(v is not None for v in sources.values()), f"a source is missing the key: {sources}"
     assert set(sources.values()) == {CANONICAL_REVIEWER_MODEL}, sources
@@ -53,7 +49,7 @@ def test_compose_restates_no_application_default():
 
 
 
-@pytest.mark.parametrize("var", ["OPENAI_API_KEY", "DEEPSEEK_API_KEY", "DEEPINFRA_API_KEY", "TAVILY_API_KEY"])
+@pytest.mark.parametrize("var", ["OPENAI_API_KEY", "DEEPINFRA_API_KEY", "TAVILY_API_KEY"])
 def test_a_provider_key_with_a_trailing_newline_is_read_without_it(monkeypatch, var):
     # prod's OpenAI secret carried a trailing newline: every intake call failed as "Connection error"
     import meshpipeline.settings.providers as prov

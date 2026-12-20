@@ -12,7 +12,7 @@ from meshpipeline.settings.env import ConfigurationError
 
 
 def test_enabled_providers_are_derived_from_the_routes_not_hardcoded():
-    # every shipped route resolves to openai; deepseek and deepinfra are supported but unrouted
+    # every shipped route resolves to openai; deepinfra and anthropic are supported but unrouted
     assert routecfg.enabled_llm_providers() == {"openai"}
 
 
@@ -25,19 +25,19 @@ def test_no_missing_credentials_when_the_enabled_profile_is_configured(monkeypat
 def test_an_enabled_provider_without_a_key_is_reported(monkeypatch):
     monkeypatch.setattr(provcfg, "OPENAI_API_KEY", "")     # enabled (every route uses it) but unset
     monkeypatch.setattr(provcfg, "DEEPINFRA_API_KEY", "")
-    monkeypatch.setattr(provcfg, "DEEPSEEK_API_KEY", "")
     missing = routecfg.missing_provider_credentials()
     assert any("openai" in m and "OPENAI_API_KEY" in m for m in missing)
     # Unkeyed AND unrouted: a provider the product supports is not a provider it demands a key
     # for. This is the half that keeps a retired vendor from blocking a boot it has no part in.
-    assert not any("deepinfra" in m or "deepseek" in m for m in missing)
+    assert not any("deepinfra" in m for m in missing)
 
 
 def test_a_disabled_provider_is_never_required(monkeypatch):
-    # a profile whose routes reference ONLY deepinfra must not demand a deepseek key
+    # a profile whose routes reference ONLY deepinfra must not demand an openai key
     monkeypatch.setattr(routecfg, "enabled_llm_providers", lambda: {"deepinfra"})
+    monkeypatch.setattr(provcfg, "WEB_SEARCH_PROVIDER", "searxng")
     monkeypatch.setattr(provcfg, "DEEPINFRA_API_KEY", "x")
-    monkeypatch.setattr(provcfg, "DEEPSEEK_API_KEY", "")    # unset, but disabled -> not required
+    monkeypatch.setattr(provcfg, "OPENAI_API_KEY", "")    # unset, but disabled -> not required
     assert routecfg.missing_provider_credentials() == []
 
 
@@ -71,13 +71,12 @@ def test_tavily_key_is_required_only_when_tavily_search_is_enabled(monkeypatch):
 
 def test_the_providers_module_imports_without_any_llm_keys():
     code = ("import meshpipeline.settings.providers as p\n"
-            "assert p.OPENAI_API_KEY == '' and p.DEEPINFRA_API_KEY == '' "
-            "and p.DEEPSEEK_API_KEY == ''\n"
+            "assert p.OPENAI_API_KEY == '' and p.DEEPINFRA_API_KEY == ''\n"
             "print('ok')\n")
     # Explicitly empty rather than absent: the process environment outranks the developer's
     # .env, which is what makes an unkeyed import reproducible from a working checkout.
     env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": "src",
-           "OPENAI_API_KEY": "", "DEEPINFRA_API_KEY": "", "DEEPSEEK_API_KEY": ""}
+           "OPENAI_API_KEY": "", "DEEPINFRA_API_KEY": ""}
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env)
     assert out.returncode == 0 and "ok" in out.stdout, out.stderr
 
@@ -88,7 +87,6 @@ def test_the_providers_module_imports_without_any_llm_keys():
 @pytest.mark.parametrize("module,factory,setting", [
     ("openai_api", "get_openai_client", "OPENAI_API_KEY"),
     ("deepinfra", "get_deepinfra_client", "DEEPINFRA_API_KEY"),
-    ("deepseek", "get_deepseek_client", "DEEPSEEK_API_KEY"),
 ])
 def test_a_client_for_an_uncredentialed_provider_fails_clearly(module, factory, setting,
                                                                monkeypatch):

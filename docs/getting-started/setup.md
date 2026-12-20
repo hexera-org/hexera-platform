@@ -19,7 +19,7 @@ Everything before that section is what you need in place first, and why.
 | **git**, **make** | the entry point to every workflow in this repository |
 | **Graphics/OpenMP system libraries** | the pinned `vtk`/`pyvista`/`cadquery` wheels open them at import. On Debian/Ubuntu: `libglu1-mesa libgl1 libxrender1 libxcursor1 libxft2 libxinerama1 libgomp1` |
 | **~20 GB free disk** | the mesh toolchain image is large; the application images are not |
-| **Both model-provider keys** | `DEEPSEEK_API_KEY` (intake) and `DEEPINFRA_API_KEY` (builder and reviewer): both are required settings, not alternatives |
+| **Model-provider keys** | `OPENAI_API_KEY` is required; `ANTHROPIC_API_KEY` and `DEEPINFRA_API_KEY` are required when a route resolves to that provider (see `.env.example`) |
 | **Google Cloud CLI** *(conditional)* | only to obtain your own credential, and to run `make mesh-setup`, which provisions cloud resources. `make setup` never needs it, and on Ubuntu offers to install it from Google's signed apt repository if it is absent: declining costs you nothing here. [Install](https://cloud.google.com/sdk/docs/install) · [ADC setup](https://cloud.google.com/docs/authentication/provide-credentials-adc) |
 | **A Google Cloud project with billing enabled** | meshing runs on a Cloud Run job you own. Without billing, enabling the APIs fails and nothing can be provisioned |
 
@@ -164,14 +164,15 @@ other.
 
 ## Credentials
 
-Two model-provider keys and one Google credential. Add the keys to `.env`:
+Model-provider keys and one Google credential. Add the keys to `.env`:
 
-| Key | Used by |
+| Key | Needed |
 |---|---|
-| `DEEPSEEK_API_KEY` | the intake conversation and the search summarizer |
-| `DEEPINFRA_API_KEY` | the builder and the reviewer |
+| `OPENAI_API_KEY` | always |
+| `ANTHROPIC_API_KEY` | when a route resolves to the anthropic provider |
+| `DEEPINFRA_API_KEY` | when a route resolves to the deepinfra provider |
 
-Both are required: a job cannot run without either.
+`.env.example` says which roles use which provider by default.
 
 ### The Google credential
 

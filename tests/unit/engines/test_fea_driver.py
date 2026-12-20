@@ -392,7 +392,7 @@ def test_the_mesh_job_memory_is_the_deploys_own():
     import re
 
     root = Path(__file__).resolve().parents[3]
-    for f in ("deploy/gcp/scripts/bootstrap-env.sh", "deploy/gcp/generated.prod.env"):
+    for f in ("deploy/gcp/scripts/bootstrap-env.sh",):
         m = re.search(r"^MESH_MEMORY=(?:\$\{MESH_MEMORY:-)?(\d+)Gi", (root / f).read_text(), re.M)
         assert m and float(m.group(1)) == FD.MESH_JOB_MEMORY_GIB, f
 

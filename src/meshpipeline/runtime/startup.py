@@ -17,7 +17,7 @@ from meshpipeline.agents.builder.settings import (
     BUILDER_RETRY_MAX_ROUNDS,
     MAX_BUILDER_RETRIES,
 )
-from meshpipeline.agents.reviewer.settings import REVIEWER_MAX_ROUNDS, REVIEWER_MODEL
+from meshpipeline.agents.reviewer.settings import REVIEWER_MAX_ROUNDS
 from meshpipeline.settings.env import ConfigurationError
 from meshpipeline.settings.policy import (
     CORS_ORIGINS,
@@ -30,7 +30,6 @@ from meshpipeline.settings.providers import (
     DATABASE_URL,
     DEEPINFRA_CALL_TIMEOUT,
     DEEPINFRA_READ_TIMEOUT,
-    DEEPSEEK_MODEL,
     POSTGRES_PASSWORD,
     REDIS_URL,
     WEB_SEARCH_BASE_URL,
@@ -221,23 +220,14 @@ def validate_and_summarize() -> str:
 
 
 def summary() -> str:
-    # WHICH MODEL SERVES WHICH ROLE, asked of the routes themselves. This block used to be four
-    # hand-written lines naming four settings, and two of those settings were not the answer: the
-    # route reads VISUAL_REVIEWER_MODEL, not REVIEWER_MODEL, and INTAKE_MODEL, not DEEPSEEK_MODEL.
-    # So the banner could name a model no call would ever be sent to - and after the OpenAI
-    # cutover it printed "DeepSeek model: gpt-5.6-luna", announcing a vendor this deployment does
-    # not call on the most operator-facing surface there is. routes.summary() reads the live
-    # routes and adds the quota domains; it existed for exactly this and had no caller.
+    # WHICH MODEL SERVES WHICH ROLE, asked of the routes themselves: routes.summary() reads the
+    # live routes and adds the quota domains, so the banner never names a model no call is sent
+    # to. Capture provenance (application/pipeline_run.py) reads the same routes.
     from meshpipeline.adapters.model_inference.routes import summary as route_summary
 
     return "\n".join([
         "=== Mesh application configuration ===",
         route_summary(),
-        # The two names that are NOT route settings. They are read for capture provenance
-        # (application/pipeline_run.py) and can silently disagree with the routes above, which is
-        # the only reason they are still worth a line.
-        f"  Capture provenance: intake={DEEPSEEK_MODEL} (DEEPSEEK_MODEL) "
-        f"reviewer={REVIEWER_MODEL} (REVIEWER_MODEL)",
         f"  Web search        : {WEB_SEARCH_PROVIDER} @ {WEB_SEARCH_BASE_URL} (enabled={WEB_SEARCH_ENABLED})",
         "  Checkpointer      : postgres (auto-fallback: memory)",
         f"  Workspace base    : {WORKSPACE_BASE}",

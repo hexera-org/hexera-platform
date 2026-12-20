@@ -101,12 +101,6 @@ def stl_extent(path: Path) -> float:
     return max(xs) - min(xs)
 
 
-def vtp_extent(path: Path) -> float:
-    import pyvista as pv
-    b = pv.read(str(path)).bounds
-    return b[1] - b[0]
-
-
 def write_step_of_units(path: Path, unit: str, units: float = SIDE) -> Path:
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
     from OCP.Interface import Interface_Static

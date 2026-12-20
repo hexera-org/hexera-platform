@@ -66,7 +66,6 @@ RULE_CEILING = "INT-tmp26"
 #: second, measured at 16 CPUs on the board (078 5.71 M in 949 s, 066 4.28 M in 1,036 s: 4,100-6,000) - the slower one
 #: taken. A FIXED rate: the ladder's counted times are said with it (ladder_clock.planned_seconds); the plan's cells are
 #: never held to a time (no cells-for-time: sizes never come from a measured second).
-RULE_PLAN_TIME = "INT-tmp11"
 FIRST_MESH_CELLS_PER_S = 4000.0
 RATE_CPUS = 16
 
@@ -97,7 +96,6 @@ TRI_AREA_PER_H2 = 0.433
 #: cell came out at 0.61-0.71 of the plan on all four wall-function parts of the lab (4 Dec: rect bend, reducer, bend
 #: reducer, exhaust; the exhaust's y+ 35 planned was about 23 built, in the buffer layer). The first layer's cap and the
 #: stack's top are now this share of the wall cell (with the local plan's 0.9 margin), so the y+ said is the y+ built.
-RULE_TOP_FIT = "CFDREQ-915"
 TOP_FIT_REL = 0.9 * 0.45 * math.sqrt(TRI_AREA_PER_H2)
 #: CFDREQ-61: away from the wall each cell is at most this much bigger than the one before it (the stack's own
 #: growth, CFDREQ-55): the fill grows from the wall's size to the region's. Before it the fill took the wall's size
@@ -652,7 +650,6 @@ def uncovered(points, solid_points) -> np.ndarray:
 
 
 #: CFDREQ-909 (placeholder id): a wall-function wall the passage has no room for is resolved, and said so
-RULE_SWITCH = "CFDREQ-909"
 
 
 def wall_switch_words(ask, lay: dict) -> str:

@@ -440,7 +440,6 @@ def test_the_rounds_are_planned_from_sizes_never_from_the_time_the_wrap_took(tmp
     assert "clock_cuts" not in r1["wrap"] and "clock_cuts" not in r2["wrap"]
     # the job's stated time, not the minutes spent before the attempt
     assert WRP.job_minutes(5400 - 150) == WRP.job_minutes(5400) == 90.0
-    assert WRP.layer_minutes(800_000, 5400 - 150) == WRP.layer_minutes(800_000, 5400)
 
 
 def test_slow_rounds_are_never_cut_by_a_clock(tmp_path, monkeypatch):
@@ -465,11 +464,6 @@ def test_the_wrapped_attempt_keeps_to_the_cap_unless_the_user_lifts_it():
     assert WRP.attempt_minutes(5400, capped) == (54.0, None)
     # lifted (a typed size, a finer detail preference, words asking to wait): the share alone
     assert WRP.attempt_minutes(six_hours, {**capped, "attempt_lifted": "your words"}) == (216.0, None)
-    # the plan under the cap: a 1 M wall gets fewer rounds than with the cap lifted; a Camaro-size wall steps aside
-    one_m = WRP.plan_rounds(1_000_000, WRP.layer_minutes(1_000_000, six_hours, capped))
-    lifted = WRP.plan_rounds(1_000_000, WRP.layer_minutes(1_000_000, six_hours, {**capped, "attempt_lifted": "x"}))
-    assert one_m is not None and lifted == WRP.BARE_ROUNDS and one_m < lifted
-    assert WRP.plan_rounds(1_580_000, WRP.layer_minutes(1_580_000, six_hours, capped)) is None
     # the setting is what the driver hands on
     import meshpipeline.settings.policy as polcfg
     assert polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S == 3600

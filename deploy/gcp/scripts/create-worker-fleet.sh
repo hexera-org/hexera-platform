@@ -489,7 +489,6 @@ WORKER_SECRET_NAMES=()
 for pair in "postgres-password-secret:POSTGRES_PASSWORD_SECRET" \
             "minio-secret-key-secret:MINIO_SECRET_KEY_SECRET" \
             "deepinfra-api-key-secret:DEEPINFRA_API_KEY_SECRET" \
-            "deepseek-api-key-secret:DEEPSEEK_API_KEY_SECRET" \
             "openai-api-key-secret:OPENAI_API_KEY_SECRET" \
             "anthropic-api-key-secret:ANTHROPIC_API_KEY_SECRET"; do
   meta_key="${pair%%:*}"
@@ -869,9 +868,6 @@ resolve_ai_models
 [ -z "${SHELL_FIXER_PROVIDER:-}" ] || WORKER_METADATA+=("shell-fixer-provider=${SHELL_FIXER_PROVIDER}")
 [ -z "${SHELL_FIXER_MODEL:-}" ] || WORKER_METADATA+=("shell-fixer-model=${SHELL_FIXER_MODEL}")
 [ -z "${SHELL_FIXER_EFFORT:-}" ] || WORKER_METADATA+=("shell-fixer-effort=${SHELL_FIXER_EFFORT}")
-# capture provenance (the job record's model names), kept equal to the routes above
-[ -z "${DEEPSEEK_MODEL:-}" ] || WORKER_METADATA+=("deepseek-model=${DEEPSEEK_MODEL}")
-[ -z "${REVIEWER_MODEL:-}" ] || WORKER_METADATA+=("reviewer-model=${REVIEWER_MODEL}")
 # What the live page may show (D21): the workers publish trace events too, so they carry the same two switches.
 [ -z "${PUBLIC_TRACE_MODE:-}" ] || WORKER_METADATA+=("public-trace-mode=${PUBLIC_TRACE_MODE}")
 [ -z "${ALLOW_PUBLIC_RAW_TRACE:-}" ] || WORKER_METADATA+=("allow-public-raw-trace=${ALLOW_PUBLIC_RAW_TRACE}")

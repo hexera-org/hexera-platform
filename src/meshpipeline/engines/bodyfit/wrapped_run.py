@@ -170,13 +170,6 @@ def wrap_stage_minutes(wall_triangles: int) -> float:
     return WRAP_STAGE_MIN + WRAP_STAGE_MIN_M * max(0.0, float(wall_triangles)) / 1e6
 
 
-def layer_minutes(wall_triangles: int, budget_s: float, info: dict | None = None) -> float:
-    """LAD-cfd-30: the minutes the layers, the fill and the tail may take - the attempt's minutes (attempt_minutes) less
-    the wrap stage's predicted minutes. A function of the wall's size, the job's stated time and the plan only, so the
-    same file in the same job plans the same rounds on any machine."""
-    return attempt_minutes(budget_s, info)[0] - wrap_stage_minutes(wall_triangles)
-
-
 def early_check(info: dict) -> Callable[[int, int], str]:
     """LAD-cfd-30 AFTER mmgs's FIRST PASS (cad/alpha_wrap/remesh): given the second pass's predicted wall and the first
     pass's, '' when the attempt can still layer and fill it in its minutes (info["attempt_min"], set by run), else the
@@ -226,28 +219,6 @@ def fit_triangles(attempt_min: float) -> int:
         mid = (lo + hi) // 2
         lo, hi = (mid, hi) if total(mid) <= att else (lo, mid)
     return int(lo)
-
-
-#: WALL-tmp8: the minutes kept back from the run's own end when round 0 runs past the attempt's share (the census, the
-#: export and the checks after it)
-RULE_OVER = "WALL-tmp8"
-TIME_SAFETY_MIN = 2.0
-
-
-def layers_for_time(wall_triangles: int, layers: int, minutes_left: float) -> dict:
-    """WALL-tmp8: round 0 on a wall of `wall_triangles` in the run's own `minutes_left` (less TIME_SAFETY_MIN): all
-    `layers` when predict_minutes(.., 0) fits, else the most layers that fit with the route rounds' minutes taken in
-    proportion to the layers (the hex core and the tail are not). "go": whether round 0 runs."""
-    m = max(0.0, float(wall_triangles)) / 1e6
-    rnd = ROUND_MIN * m + ROUND_MIN2 * m * m
-    need = predict_minutes(wall_triangles, 0)
-    left = float(minutes_left) - TIME_SAFETY_MIN
-    n = max(0, int(layers))
-    if need > left:
-        n = int(n * max(0.0, (left - (need - rnd)) / rnd)) if rnd > 0 else 0
-    go = need <= left or n >= 1
-    return {"rule": RULE_OVER, "layers_asked": int(layers), "layers_used": min(int(layers), n) if go else 0,
-            "minutes_left": round(left, 1), "predicted_min": round(need, 1), "go": bool(go)}
 
 
 #: WALL-tmp35, THE WRAPPED ATTEMPT'S LAYERS AND ROUNDS COME FROM COUNTS (the owner, 5 Dec: no planned minutes refuse,

@@ -246,7 +246,6 @@ RULE_BANDS_PER_GROUP = "LAD-cfd-tmp24"
 #: cubes ("N separate bands", the whole run in tetrahedra); the band's floor piece is laid between every join rim and
 #: every contact loop by the even-odd rule (hexcore_band.nest_loops), so each piece's band closes on its own floor
 FLOOR_BANDS = True
-RULE_FLOOR_BANDS = "LAD-cfd-tmp62"
 
 
 def cut_and_repair(m: dict, removed: np.ndarray, body_cells: np.ndarray, *, rounds: int = PINCH_ROUNDS,
@@ -1812,7 +1811,6 @@ def fill_orthogonal_quality(ws: Path, spec: dict) -> float | None:
 
 #: LAD-cfd-tmp26: the tetrahedra re-run's planned time (the mesh's cells at REFILL_CELLS_PER_S, a slow single-thread
 #: rate of the whole route P re-run) - recorded as information only since WATCH-1 (no time skips the weighing)
-RULE_PLANNED = "LAD-cfd-tmp26"
 REFILL_CELLS_PER_S = 2000.0
 
 

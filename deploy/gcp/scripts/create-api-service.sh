@@ -69,7 +69,7 @@ API_TIMEOUT_SECONDS="${API_TIMEOUT_SECONDS:-900}"
 # advisory-locked migration check. Zero is the default because an environment that never states a
 # floor should not be silently billed for one.
 API_MIN_INSTANCES="${API_MIN_INSTANCES:-0}"
-# The ceiling is the COST CEILING: every instance can spend money at DeepInfra and DeepSeek.
+# The ceiling is the COST CEILING: every instance can spend money at the model providers.
 API_MAX_INSTANCES="${API_MAX_INSTANCES:-5}"
 API_INGRESS="${API_INGRESS:-all}"
 APP_ENV="${APP_ENV:-dev}"
@@ -126,7 +126,6 @@ DECLARED_ENV_NAMES=()
 for pair in "POSTGRES_PASSWORD:POSTGRES_PASSWORD_SECRET" \
             "MINIO_SECRET_KEY:MINIO_SECRET_KEY_SECRET" \
             "DEEPINFRA_API_KEY:DEEPINFRA_API_KEY_SECRET" \
-            "DEEPSEEK_API_KEY:DEEPSEEK_API_KEY_SECRET" \
             "MESH_API_KEY:MESH_API_KEY_SECRET" \
             "OPENAI_API_KEY:OPENAI_API_KEY_SECRET" \
             "ANTHROPIC_API_KEY:ANTHROPIC_API_KEY_SECRET" \
@@ -317,7 +316,6 @@ AI_MODEL_SETTINGS=()
 for _role in "${AI_MODEL_ROLES[@]}"; do
   AI_MODEL_SETTINGS+=("${_role}_PROVIDER" "${_role}_MODEL" "${_role}_EFFORT")
 done
-AI_MODEL_SETTINGS+=(DEEPSEEK_MODEL REVIEWER_MODEL)
 for _name in "${AI_MODEL_SETTINGS[@]}"; do
   [ -z "${!_name:-}" ] || API_ENV_PAIRS+=("${_name}=${!_name}")
 done
@@ -362,6 +360,10 @@ OPT_IN_DROPPABLE=()
 for _name in "${AI_MODEL_SETTINGS[@]}"; do
   [ -n "${!_name:-}" ] || OPT_IN_DROPPABLE+=("${_name}")
 done
+# RETIRED NAMES (clean-out, 20 Dec): nothing reads them any more - the DeepSeek provider is gone, and the job record
+# takes intake's and the reviewer's models from their routes. A live revision that still carries one drops it on
+# this rollout rather than stopping it.
+OPT_IN_DROPPABLE+=(DEEPSEEK_API_KEY DEEPSEEK_MODEL REVIEWER_MODEL)
 # The database this deployment migrated. POSTGRES_* and not DATABASE_URL: a DSN carries the
 # password, and DATABASE_URL is declared secret precisely because it does.
 if [ -n "${MIGRATE_DB_HOST:-}" ]; then
@@ -416,7 +418,7 @@ fi
 # src/meshpipeline/settings/inventory.py, restated here for exactly that blind spot.
 SECRET_BEARING=(POSTGRES_PASSWORD DATABASE_URL REDIS_PASSWORD MINIO_SECRET_KEY MESH_API_KEY
                 USER_TOKEN_SECRET LANGFUSE_SECRET_KEY TAVILY_API_KEY SENTRY_DSN
-                DEEPSEEK_API_KEY DEEPINFRA_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY
+                DEEPINFRA_API_KEY OPENAI_API_KEY ANTHROPIC_API_KEY
                 STRIPE_API_KEY STRIPE_WEBHOOK_SECRET ADMIN_API_KEY)
 # The behaviour flags (deploy/gcp/behaviour_flags.txt). Each is stated once, in the deploy, for the API and the
 # workers alike, so API_EXTRA_ENV may not state one a second time (D5).
@@ -583,7 +585,7 @@ if [ "${API_ALLOW_UNAUTHENTICATED}" = "1" ]; then
     --member allUsers --role roles/run.invoker >/dev/null
   INVOKER_STATE="PUBLIC - allUsers may invoke it"
   warn "${API_SERVICE} is invokable by anyone on the internet, and every call it serves can spend
-       money at DeepInfra and DeepSeek. That is API_ALLOW_UNAUTHENTICATED=1."
+       money at the model providers. That is API_ALLOW_UNAUTHENTICATED=1."
 else
   case "${POLICY_MEMBERS}" in
     *allUsers*)

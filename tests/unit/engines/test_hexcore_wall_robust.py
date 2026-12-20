@@ -736,21 +736,6 @@ def test_a_remesh_failing_at_the_looser_panel_bound_is_made_again_at_the_plain_o
     assert rec["gate"]["checks"]["passes"] and "raw_skin" not in rec["remesh"]
 
 
-# ------------------------------------------------- WALL-tmp8: past the attempt's share, round 0 still runs ----
-def test_round_zero_runs_past_the_attempts_share_with_fewer_layers_when_it_must():
-    need = WRP.predict_minutes(1_000_000, 0)
-    full = WRP.layers_for_time(1_000_000, 10, need + WRP.TIME_SAFETY_MIN + 1.0)
-    assert full["go"] and full["layers_used"] == 10
-    m = 1.0
-    rnd = WRP.ROUND_MIN * m + WRP.ROUND_MIN2 * m * m
-    half = WRP.layers_for_time(1_000_000, 10, need - 0.5 * rnd + WRP.TIME_SAFETY_MIN)
-    assert half["go"] and half["layers_used"] == 5 and half["rule"] == "WALL-tmp8"
-    none = WRP.layers_for_time(1_000_000, 10, 1.0)
-    assert not none["go"] and none["layers_used"] == 0
-    said = WRP.delivered({"wrap": {"clock": {"over_share": half}}})["words"]
-    assert "more than the hex core's planned share of the time" in said and "with 5 wall layers instead of the 10" in said
-
-
 # ------------------------------------------------- WALL-tmp9: one retry a wrap size coarser ----
 def test_a_wrapped_wall_not_meshed_is_made_once_more_one_size_coarser(tmp_path, monkeypatch):
     import time as _t

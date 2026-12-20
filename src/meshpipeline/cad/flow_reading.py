@@ -62,7 +62,6 @@ SPANS_PART = 0.8
 ROUND_OUTSIDE = 0.85
 #: ...read only at depths where at least this share of the rays finds the hole's wall (a ring all round)
 RING_RAYS = 0.75
-ROUND_OUTSIDE_RULE = "INS-20"
 #: A CONE behind a mouth: the passage widens a little - by no more than CONE_STEP of the mouth's
 #: radius per quarter-diameter step, the corpus diffusers' 0.04 to 0.08 - at DIFFUSER_STEPS steps
 #: running, past WIDENS and short of OPENS (beyond that it has opened into a chamber). A NARROWING

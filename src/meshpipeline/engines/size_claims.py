@@ -143,23 +143,6 @@ def short_reason(text: str, limit: int = 110) -> str:
     return t[:1].lower() + t[1:] if t[:2] != t[:2].upper() else t
 
 
-def ids_as_words(text: str, lines: list) -> str:
-    """A status line with each acceptance line's id ("A1", "N2") said as the start of that line's own words, in
-    quotes: the ids are the engineer's labels and the user never sees them (live run 3, 15 Dec: "every line passes,
-    but A1 only just does")."""
-    says = {str(ln.get("id")): str(ln.get("says") or "") for ln in lines if isinstance(ln, dict) and ln.get("id")}
-    says = {k: v for k, v in says.items() if v}
-    if not says:
-        return text
-
-    def word(m: re.Match) -> str:
-        s = says[m.group(0)].split(" (")[0].split(":")[0].strip()
-        s = s if len(s) <= 40 else s[:40].rsplit(" ", 1)[0] + "…"
-        return "“" + (s[:1].lower() + s[1:] if s[:2] != s[:2].upper() else s) + "”"
-    keys = sorted(says, key=len, reverse=True)
-    return re.sub(r"\b(?:" + "|".join(re.escape(k) for k in keys) + r")\b", word, str(text or ""))
-
-
 def plain_status(text: str, lines: list) -> str:
     """A status line in the user's words (live run 4, 16 Dec: '“plate kept”: the largest element is 2.019 mm against a
     limit of 2.0 mm'): the check lines' ids and labels left out (with the colon or brackets around them), and every

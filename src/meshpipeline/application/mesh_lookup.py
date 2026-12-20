@@ -571,7 +571,6 @@ def kept_plan(session_id: str) -> dict:
 #: the typed 2 mm and goes finer only where it must to build valid, 1.18 mm there). EVERY PLAN-STEP LOOKUP BY PLACE
 #: READS THE PLAN AS IT WILL BE MESHED WITH THE USER'S NOTES: waited for while their reading or its costing is under
 #: way, then said plainly as not worked out yet - never the check's earlier numbers as the plan.
-RULE_NEXT_PLAN = "CHAT-N5"
 #: how long a lookup waits for the plan with the notes, and how often it looks
 PLAN_WAIT_S = 20.0
 PLAN_POLL_S = 1.0
@@ -1028,7 +1027,6 @@ def planned_look(plan: Mapping | None, where: Mapping | None, *, rows: Iterable[
         return out
     except Exception as exc:  # noqa: BLE001 - a lookup that fails is said, never a guess
         return {"not_held": f"the lookup failed ({type(exc).__name__})"}
-
 
 
 async def plan_step_look(session_id: str, where: Mapping | None, *, rows: Iterable[Mapping] = (),

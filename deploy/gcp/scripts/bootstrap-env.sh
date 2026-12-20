@@ -296,8 +296,7 @@ MESH_SERVICE_ACCOUNT=${MESH_SA}
 # shell-and-tube rehearsal of 2026-09-30, at about 30 cells across the bore. snappy runs one rank
 # per 3 GiB up to the vCPU count (engines/snappy/native.py), so 32 GiB runs 8 ranks at 4 GiB each
 # where 16 GiB ran 5 at 3.2 GiB. Billed only while a mesh runs: about 0.12 USD more per mesh-hour.
-# A deploy may override any of the three from its environment. generated.prod.env pins prod's own
-# values and is not affected.
+# A deploy may override any of the three from its environment.
 MESH_CPU=${MESH_CPU:-8}
 MESH_MEMORY=${MESH_MEMORY:-32Gi}
 MESH_TIMEOUT_SECONDS=${MESH_TIMEOUT_SECONDS:-14400}
@@ -537,7 +536,6 @@ EDGE_CERT=${EDGE_CERT:-${DEPLOY_ID}-edge-cert}
 # SECRET CONTAINER NAMES (scripts/create-secrets.sh). Names only, never values - the guard in
 # devtools/quality/check_deploy_secrets.py fails the build on a value here.
 DEEPINFRA_API_KEY_SECRET=${DEEPINFRA_API_KEY_SECRET:-deepinfra-api-key}
-DEEPSEEK_API_KEY_SECRET=${DEEPSEEK_API_KEY_SECRET:-deepseek-api-key}
 OPENAI_API_KEY_SECRET=${OPENAI_API_KEY_SECRET:-openai-api-key}
 # OPTIONAL and EMPTY by default (AILOOP-11): the Anthropic key's container, named only once it holds a version (a
 # worker given a secret name it cannot read refuses to start). Set by the GitHub variable of the same name.

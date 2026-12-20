@@ -15,17 +15,6 @@ FAIL: Final = "fail"
 UNKNOWN: Final = "unknown"          # not evaluable from what was finalized
 STATUSES: Final[frozenset[str]] = frozenset({PASS, FAIL, UNKNOWN})
 
-# Session attributes that are authorization or accountability internals. Named
-# here so the exclusion is a declaration, not an accident of which fields the
-# builder below happens to read.
-NEVER_EXPOSED: Final[tuple[str, ...]] = (
-    "intake_gate",          # admission preview token + confirmed engine selection
-    "llm_metadata",         # per-call provider accounting
-    "messages",             # the conversation log; the UI already has its own turns
-    "owner_id",
-    "intake_events",        # canonical accountability records
-)
-
 
 def _clean(value: Any) -> Any:
     if value is None:
@@ -291,9 +280,6 @@ def _shell_numbers(facts: Any, stage_plan: dict | None) -> dict[str, Any]:
     return {}
 
 
-RULE_WHOLE_ASK = "NOTE-spec27"
-
-
 def _whole_ask_mm(part_matches: dict | None) -> float | None:
     """NOTE-spec27: the element size the user's notes set for the whole mesh, as the checklist's reading holds it
     (application/part_matches.reader_asks: the "global" ask, applied as a setting), in mm; None with none. Pure."""
@@ -415,7 +401,6 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
 #: card said "Base size 11.5 mm: our default ... about 360k" for the 23 s between "5 mm nominal element size" and Proceed
 #: (dev, 11 Dec, K01) - numbers the typed size had already replaced, shown as the plan. Until the cost lands the base
 #: row says it is being updated, and no count is shown
-RULE_COSTING = "NOTE-50"
 UPDATING = " - updating for what you typed"
 
 

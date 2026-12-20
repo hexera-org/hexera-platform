@@ -284,7 +284,7 @@ _write_release_record() {
   ARTIFACT_FACTS="{}"
   if [ -n "${IMAGE_ID[app]}" ]; then
     ARTIFACT_FACTS="$(docker run --rm -i --label "amp-release=${STAMP}" --network none \
-        -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
+        -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
         --entrypoint python "${IMAGE_TAG[app]}" - 2>/dev/null <<'PY' || echo '{}'
 import json, meshpipeline
 from meshpipeline.application.final_result import FINAL_RESULT_SCHEMA_VERSION
@@ -454,7 +454,7 @@ fi
 
 stage "images: entrypoints and in-image behaviour"
 _img_run() { docker run --rm --label "amp-release=${STAMP}" --network none \
-               -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x "$@"; }
+               -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x "$@"; }
 if [ -n "${IMAGE_ID[app]}" ]; then
   # BOTH workloads run from this one image in production, so both entrypoints are proved on it.
   if _img_run --entrypoint python "${IMAGE_TAG[app]}" -c \
@@ -719,7 +719,7 @@ else
   # No -v anywhere: the page under test is the one baked into the image.
   docker run -d --name "${UI_C}" --label "amp-release=${STAMP}" \
     -p "${UI_PUBLISH}" \
-    -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
+    -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
     --entrypoint python "${IMAGE_TAG[app]}" \
     -m uvicorn meshpipeline.runtime.api_server:app --host 0.0.0.0 --port 8000 \
     >/dev/null 2>&1
@@ -744,7 +744,7 @@ else
   # image rather than out of the checkout's installed package. -i attaches stdin; without it
   # `python -` gets EOF, runs nothing and exits 0.
   elif ! UI_VOCAB="$(docker run --rm -i --label "amp-release=${STAMP}" --network none \
-        -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
+        -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
         --entrypoint python "${IMAGE_TAG[app]}" - 2>/dev/null <<'PY'
 import json
 import meshpipeline.events as E
@@ -955,7 +955,7 @@ MINIO_IMAGE=docker.io/bitnamilegacy/minio:2025.4.22-debian-12-r1@sha256:d7cd0e17
         -e REDIS_URL="redis://${RD}:6379/0" \
         -e MINIO_ENDPOINT="${MN}:9000" -e MINIO_ACCESS_KEY=minioadmin \
         -e MINIO_SECRET_KEY=minioadmin -e MINIO_BUCKET="amp-rel-jobs" \
-        -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x \
+        -e DEEPINFRA_API_KEY=x \
         -e FM_TERMINAL_EVIDENCE_DIR=/evid \
         -- -m pytest -rA -p no:cacheprovider -c /srv/pyproject.toml \
            -o testpaths=/srv/tests/native -o cache_dir=/tmp/pytest_cache \

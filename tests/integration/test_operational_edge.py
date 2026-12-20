@@ -44,7 +44,7 @@ def edge(monkeypatch):
     saved_modules = {k: v for k, v in sys.modules.items() if k.startswith("meshpipeline")}
 
     def build(env: str, **extra):
-        base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x",
+        base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x",
                 "ENV": env, "MESH_API_KEY": "k" * 32, "USER_TOKEN_SECRET": "s" * 32,
                 "CORS_ORIGINS": "https://app.example.com"}
         base.update(extra)
@@ -167,7 +167,7 @@ async def ticket_app(monkeypatch):
     import importlib
     import sys
     saved_modules = {k: v for k, v in sys.modules.items() if k.startswith("meshpipeline")}
-    for k, v in {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "ENV": "dev",
+    for k, v in {"DEEPINFRA_API_KEY": "x", "ENV": "dev",
                  "REDIS_URL": TASK_REDIS, "DATABASE_URL": TASK_DB,
                  "RATE_LIMIT_PER_MINUTE": "3", "MESH_API_KEY": "", "USER_TOKEN_SECRET": ""}.items():
         monkeypatch.setenv(k, v)

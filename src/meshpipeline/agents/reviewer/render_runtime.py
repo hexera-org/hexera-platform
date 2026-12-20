@@ -100,9 +100,8 @@ VIEWER_RENDERING_TOOLS = frozenset({
     "zoom_to_region", "inspect_region", "toggle_patch", "reset_view",
 })
 VIEWER_CONFIGURE_TOOLS = frozenset({"set_navigation_defaults"})
-# The non-viewer half of the roster. `submit_findings` is composed in unified.py rather than
-# declared here, so REVIEWER_TOOLS is exactly the viewer tools.
-VERDICT_TOOLS: frozenset[str] = frozenset()
+# `submit_findings` is composed in unified.py rather than declared here, so REVIEWER_TOOLS is
+# exactly the viewer tools.
 VIEWER_TOOLS = VIEWER_RENDERING_TOOLS | VIEWER_CONFIGURE_TOOLS
 
 

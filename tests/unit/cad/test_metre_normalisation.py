@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import pytest
-from tests.cad_fixtures import SIDE, stl_extent, vtp_extent, write_stl, write_vtp
+from tests.cad_fixtures import SIDE, stl_extent, write_stl
 
-from meshpipeline.cad.normalise import AlreadyMetres, scale_polydata_file, scale_stl_file
+from meshpipeline.cad.normalise import AlreadyMetres, scale_stl_file
 from meshpipeline.contracts.coordinate_state import from_occ_transfer, from_source_file
 from meshpipeline.contracts.geometry_units import (
     GeometryInterpretation,
@@ -35,30 +35,6 @@ def test_stl_reaches_the_confirmed_physical_size(tmp_path, unit, expected):
     out = scale_stl_file(raw, tmp_path / f"prepared_{unit.value}.stl",
                          from_source_file(_interp(unit)))
     assert stl_extent(out) == pytest.approx(expected)
-
-
-@pytest.mark.parametrize("unit,expected", list(EXPECTED_METRES.items()))
-def test_vtp_reaches_the_confirmed_physical_size(tmp_path, unit, expected):
-    raw = write_vtp(tmp_path / "raw.vtp")
-    assert vtp_extent(raw) == pytest.approx(SIDE)
-
-    out = scale_polydata_file(raw, tmp_path / f"prepared_{unit.value}.vtp",
-                              from_source_file(_interp(unit)))
-    assert vtp_extent(out) == pytest.approx(expected)
-
-
-def test_vtp_keeps_topology_and_every_data_array(tmp_path):
-    import pyvista as pv
-
-    raw = write_vtp(tmp_path / "raw.vtp")
-    before = pv.read(str(raw))
-    out = scale_polydata_file(raw, tmp_path / "prepared.vtp",
-                              from_source_file(_interp(LengthUnit.millimetre)))
-    after = pv.read(str(out))
-
-    assert after.n_points == before.n_points and after.n_cells == before.n_cells
-    assert list(after.point_data["marker"]) == list(before.point_data["marker"])
-    assert list(after.cell_data["region"]) == list(before.cell_data["region"])
 
 
 def test_occ_output_converts_once_whatever_the_file_declared(tmp_path):

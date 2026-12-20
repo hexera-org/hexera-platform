@@ -261,7 +261,7 @@ def _resolved(cwd: Path, **env) -> dict:
             "import meshpipeline.settings.runtime as r;"
             "import json;print(json.dumps({'static':r.STATIC_DIR,'data':str(r.DATA_ROOT),"
             "'jobs':str(r.JOBS_DIR),'ws':str(r.WORKSPACE_BASE)}))")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
     r = subprocess.run([sys.executable, "-c", code], cwd=str(cwd), env={**base, **env},
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-500:]
@@ -310,7 +310,7 @@ def test_a_missing_ui_directory_disables_the_route_without_crashing(tmp_path):
     code = (f"import sys;sys.path.insert(0,{src!r});"
             "import meshpipeline.api.app as a;"
             "print('MOUNTED' if any(getattr(r,'path','')=='/ui' for r in a.app.routes) else 'DISABLED')")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
     r = subprocess.run([sys.executable, "-c", code], cwd=str(tmp_path),
                        env={**base, "STATIC_DIR": str(tmp_path / "absent")},
                        capture_output=True, text=True)
@@ -324,7 +324,7 @@ def test_the_ui_route_is_mounted_when_the_directory_exists():
     code = (f"import sys;sys.path.insert(0,{src!r});"
             "import meshpipeline.api.app as a;"
             "print('MOUNTED' if any(getattr(r,'path','')=='/ui' for r in a.app.routes) else 'DISABLED')")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
     r = subprocess.run([sys.executable, "-c", code], cwd=str(REPO), env=base,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-400:]
@@ -338,7 +338,7 @@ def test_every_removed_name_refuses_startup(name):
     src = str(REPO / "src")
     code = (f"import sys;sys.path.insert(0,{src!r});"
             "from meshpipeline.runtime import startup;startup.validate();print('STARTED')")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
     r = subprocess.run([sys.executable, "-c", code], cwd=str(REPO), env={**base, name: "anything"},
                        capture_output=True, text=True)
     assert r.returncode != 0, f"{name} is removed but the process started"
@@ -388,7 +388,7 @@ def _routes(**env) -> dict:
             "'account':v.primary.account,'timeout':v.timeout_s,'attempts':v.retry.max_attempts,"
             "'bo_base':v.retry.backoff_base_s,'bo_max':v.retry.backoff_max_s,"
             "'budget':v.concurrency_budget,'queue':v.queue_deadline_s} for k,v in all_routes().items()}))")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x", "ENV": "dev"}
     r = subprocess.run([sys.executable, "-c", code], cwd=str(REPO), env={**base, **env},
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-600:]
@@ -409,7 +409,7 @@ def test_route_defaults_match_the_declared_matrix():
 def test_an_override_reaches_only_its_own_route_and_field(suffix):
     # One route is overridden; every other route AND every other field must be untouched.
     role, prefix = cat.ROUTE_MATRIX[1][0], cat.ROUTE_MATRIX[1][1]      # builder
-    value = {"PROVIDER": "deepseek", "MODEL": "sentinel-model", "ACCOUNT": "sentinel",
+    value = {"PROVIDER": "deepinfra", "MODEL": "sentinel-model", "ACCOUNT": "sentinel",
              "TIMEOUT": "77.5", "MAX_ATTEMPTS": "9", "BACKOFF_BASE": "3.5",
              "BACKOFF_MAX": "44.5", "CONCURRENCY_BUDGET": "13", "QUEUE_DEADLINE": "6.5"}[suffix]
     baseline = _routes()
@@ -444,7 +444,7 @@ def test_a_non_numeric_route_value_refuses():
     src = str(REPO / "src")
     code = (f"import sys;sys.path.insert(0,{src!r});"
             "from meshpipeline.adapters.model_inference.routes import all_routes;all_routes()")
-    base = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x",
+    base = {"DEEPINFRA_API_KEY": "x", "POSTGRES_PASSWORD": "x",
             "ENV": "dev", "BUILDER_TIMEOUT": "not-a-number"}
     r = subprocess.run([sys.executable, "-c", code], cwd=str(REPO), env=base,
                        capture_output=True, text=True)
@@ -485,6 +485,6 @@ def test_the_certifier_itself_still_rejects_each_former_violation_class():
 def test_a_plausible_unsupported_dynamic_price_name_is_never_read(monkeypatch):
     # The namespace is gone, so a variable shaped like the old one must have no effect at all.
     from meshpipeline.adapters.inference_telemetry import pricing
-    monkeypatch.setenv("MODEL_PRICE_DEEPSEEK_DEEPSEEK_V4_PRO", "9,9,9")
+    monkeypatch.setenv("MODEL_PRICE_DEEPINFRA_ZAI_ORG_GLM_5_2", "9,9,9")
     monkeypatch.delenv("MODEL_PRICE_OVERRIDES", raising=False)
-    assert pricing.price_for("deepseek", "deepseek-v4-pro") == (0.435, 0.87, 0.003625)
+    assert pricing.price_for("deepinfra", "zai-org/GLM-5.2") == (0.93, 3.00, 0.18)

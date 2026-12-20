@@ -54,7 +54,6 @@ env:
   # the seed, so any failure replays with --randomly-seed=<n>.
   PYTEST_ADDOPTS: "--randomly-seed=8675309"
   # Settings validation refuses to import without these. They are not credentials and reach nothing.
-  DEEPSEEK_API_KEY: test
   DEEPINFRA_API_KEY: test
   POSTGRES_PASSWORD: test
 
@@ -513,7 +512,7 @@ jobs:
             smoke: docker run --rm --entrypoint python meshpipeline-pipeline:ci -c "import meshpipeline.runtime.celery_worker as w; import pyvista; assert w"
           - target: mesh
             image: meshpipeline-mesh:ci
-            smoke: docker run --rm -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x meshpipeline-mesh:ci bash -lc 'test -f /usr/lib/openfoam/openfoam2412/etc/bashrc && command -v vmtk >/dev/null && python -c "import meshpipeline.runtime.mesh_runner"'
+            smoke: docker run --rm -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x meshpipeline-mesh:ci bash -lc 'test -f /usr/lib/openfoam/openfoam2412/etc/bashrc && command -v vmtk >/dev/null && python -c "import meshpipeline.runtime.mesh_runner"'
     # THE HEAVY LANE. This job builds container images and/or runs the dependency-backed tier,
     # and a 2-core / 14 GB standard runner is what made the deploy job carry a "reclaim runner
     # disk" step before it could build at all. `vars.HEXERA_RUNNER_HEAVY` is the label of a

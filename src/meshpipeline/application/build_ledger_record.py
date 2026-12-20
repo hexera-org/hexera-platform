@@ -78,12 +78,6 @@ def study_of(payload: Mapping | None) -> dict[str, Any]:
     return out
 
 
-def number_new(existing: Iterable[int], count: int) -> list[int]:
-    """The numbers the next `count` builds of a part get: after the highest ever given."""
-    top = max([int(n) for n in existing] or [0])
-    return list(range(top + 1, top + 1 + max(0, int(count))))
-
-
 # ------------------------------------------------------------------------------------------------------------- facts
 def num(v: Any) -> float | int | None:
     """A measured number, or None for anything that is not one (a bool, NaN, infinity, a word)."""
@@ -307,5 +301,5 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
 
 
 __all__ = ["ENGINEER_FILE", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
-           "measured_of", "num", "number_new", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
+           "measured_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

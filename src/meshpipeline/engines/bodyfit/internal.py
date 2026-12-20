@@ -33,7 +33,6 @@ RULE_ASIDE_RECORD = "INT-tmp7"
 #: (INT-tmp1) before the hex core steps aside or wraps
 RULE_TRIANGLE_FALLBACK = "INT-tmp15"
 #: INT-tmp16: spaces with no inlet and outlet of their own are told and left out, the fed ones meshed
-RULE_SPACES_LEFT = "INT-tmp16"
 #: INT-tmp27: THE INSIDE WRAP ARBITRATES a CAD fluid whose volume disagreed with the staged wall's: the CAD kernel's
 #: solid (kept aside, fluid_solid.HELD_BREP) is meshed when the wrap's fluid is within KERNEL_WRAP_AGREE of it - two
 #: builds from the part agree, the staged wall was the one in the wrong - or when the wrap built nothing
@@ -115,7 +114,6 @@ def seed_in_metal(ws: Path, rec: dict, state) -> list[float] | None:
     except Exception:  # noqa: BLE001 - not judged: the run goes on as before
         logger.info("bodyfit internal (%s): the fluid's point was not judged", RULE_SEED_METAL, exc_info=True)
     return None
-RULE_STOP_WAYS = OC.RULE
 
 
 def hold_staging(ws: Path) -> Path:

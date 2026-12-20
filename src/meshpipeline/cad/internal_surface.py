@@ -33,7 +33,6 @@ CAP_REACH = 0.2
 #: refusal names both numbers to the user.
 MATCH_RATIO = 2.0
 #: Faces meeting at more than this angle bound a capped mouth's face region.
-CAP_CREASE_DEG = 30.0
 #: Two faces lie in one flat region when their normals agree within 3 degrees (and each centre is
 #: on the other's plane). The scout's former flat-face test (cad/scout_mesh.PLANE_COS, which the
 #: openings work replaced with cad/open_ends.find_caps): this staging was proven with it.

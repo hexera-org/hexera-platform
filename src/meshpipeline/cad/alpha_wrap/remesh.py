@@ -95,14 +95,6 @@ class StepAside(RuntimeError):
         self.record = record
 
 
-class RemeshStopped(RuntimeError):
-    """INT-tmp48: the surface remesh stopped by its progress watch (stalled or crawling) - its plain sentence is the
-    message, the watch's facts in `facts`."""
-
-    def __init__(self, words: str, facts: dict | None = None) -> None:
-        super().__init__(words)
-        self.words = words
-        self.facts = facts
 #: triangles per unit of (size**2) of area: an equilateral triangle of side s has area 0.433 s**2
 TRI_AREA = 0.433
 #: INT-tmp48: mmgs is a step of the wrap (progress_watch "wrap": its single steps were measured inside the wrap stage)

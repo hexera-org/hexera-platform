@@ -88,7 +88,6 @@ def _has_faces(shape) -> bool:
     return shape is not None and not shape.IsNull() and TopExp_Explorer(shape, TopAbs_FACE).More()
 
 
-
 #: THE DIGITS A LENGTH KEEPS: millimetres to 2 decimals, metres to 6 - unless the whole part is under
 #: 1 mm as read. Then it is almost surely a file in metres read as millimetres before the user says
 #: its unit, and its lengths are scaled by 1000 once they do (geometry_check.rescaled_lengths):
@@ -461,8 +460,6 @@ def _dot(a, b) -> float:
 #: INS-12: how far a flat face's body runs back behind it is read at its centre and half way to its
 #: rim at this many points round it; the middle of those depths is the face's.
 DEPTH_SAMPLES = 8
-#: docs/RULES.md id of the depth read across a flat face
-DEPTH_ACROSS_RULE = "INS-12"
 
 
 def _depth_across(face, o, first_hit, skip: float) -> float:

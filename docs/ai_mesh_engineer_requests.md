@@ -2,10 +2,9 @@
 
 Branch `feat/ai-mesh-engineer`. Code in `src/meshpipeline/engineer/`. Tests in `tests/unit/engineer/`.
 
-**State of this work: written and tested offline. It has not run on dev.** The engineer and the checker run as a
-library session (`engineer/session.py`). The tests drive them with recorded model replies on small synthetic
-parts and real gmsh builds. The session is **not wired into the live job flow yet**: the intake chat, the
-LangGraph job and the mesh executor still run the old five-step pipeline. Wiring it in is the next step.
+**State of this work (updated 19 Dec):** the engineer (`engineer/session.py`) is wired into the live job for FEA
+solids and for every CFD part (see "Out of reach today" below). The tests drive it with recorded model replies on
+small synthetic parts and real gmsh builds. The "Today" column below is the pipeline as it was when this was written.
 
 How to read the table:
 
@@ -75,10 +74,12 @@ How to read the table:
     ends with the reason in plain words and what would fix it.
   - Only a shell read in the user's words goes on, to the shell route, words unchanged.
 
+  - CFD is wired too (19 Dec): every CFD part, flow round a body or through a part, from CAD or a triangle file,
+    goes to the engineer (engines/cfd_engineer.py) and starts on hex core. Only an engine the user typed moves it.
+  - On the engineer's runs its own review is the only one (agents/reviewer/visual.py skips the old reviewer).
+
   Not wired yet:
-  - CFD (hex core, gmsh only).
   - The camera view: the console does not send one.
-  - The old reviewer still runs after the engineer's checker.
   - The engineer's builds run on the worker, not on the mesh machines. That is fine for small and mid-size parts.
     Large parts need its builds sent to the mesh executor first.
 - **Only three engines are connected to the engineer:** gmsh (FEA), hex core, and gmsh only (CFD). snappy,

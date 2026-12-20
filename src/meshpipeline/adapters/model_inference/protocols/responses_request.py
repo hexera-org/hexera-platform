@@ -134,7 +134,7 @@ def to_responses_tool_choice(tool_choice: ToolChoice) -> ToolChoice:
 # Every one of these is a 400 on the Responses API, on all four priced models, verified
 # 2026-09-15 (design doc §1): `temperature` at any non-default value, `top_p` and
 # `presence_penalty` outright, `min_p` and `top_k` as unknown parameters. SamplingSpec keeps
-# carrying them because DeepInfra and DeepSeek still honour them - only THIS translation drops
+# carrying them because DeepInfra still honours them - only THIS translation drops
 # them, so the drop is declared here rather than discovered as a 400 in production.
 _REJECTED_SAMPLING_FIELDS = ("temperature", "top_p", "presence_penalty", "min_p", "top_k")
 
@@ -192,7 +192,7 @@ def build_request(
     if spec.stream:
         request["stream"] = True
     # Gated on the ONE reasoning-related intent SamplingSpec carries. `thinking_off` is how
-    # intake and the summarizer say they want no chain-of-thought (it becomes DeepSeek's
+    # intake and the summarizer say they want no chain-of-thought (it becomes
     # `thinking: {"type": "disabled"}` on the chat path), and asking OpenAI to narrate reasoning
     # a role has declared it does not want would be incoherent - and billed, since summary text
     # is output tokens. Read this for exactly what it is: NOT a claim that `thinking_off` is

@@ -173,13 +173,6 @@ def test_changing_planner_temperature_does_not_change_the_builder(monkeypatch):
         importlib.reload(pcfg)
 
 
-# Explicit planner deadline contract
-def test_planner_total_timeout_is_finite_positive_and_its_own():
-    import meshpipeline.engines.snappy.settings as pcfg
-    assert isinstance(pcfg.PLANNER_TOTAL_TIMEOUT_SECONDS, int)
-    assert pcfg.PLANNER_TOTAL_TIMEOUT_SECONDS > 0
-
-
 def test_out_of_range_planner_temperature_raises_at_import(monkeypatch):
     import meshpipeline.engines.snappy.settings as pcfg
     from meshpipeline.settings.env import ConfigurationError

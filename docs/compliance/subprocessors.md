@@ -10,7 +10,6 @@ and give customers the notice their contract requires.
 | Google Identity Platform + reCAPTCHA Enterprise | Sign-in, bot scoring | Email, uid, password hash, risk signals | US/global | Cloud Data Processing Addendum | SCCs; DPF | — |
 | Stripe | Payments | Billing contact, card (never seen by Hexera), subscription | US | Stripe DPA (in Stripe Services Agreement) | SCCs; DPF | — |
 | OpenAI | Model inference for intake and review | Conversation text, geometry descriptions, inspection images | US | OpenAI DPA — *must be executed* | SCCs | — |
-| DeepSeek | Model inference, only where a route selects it | As above | China | *Confirm DPA and transfer basis before routing EU customer data* | — | — |
 | DeepInfra | Model inference, only where a route selects it | As above | US | *Confirm DPA* | SCCs | — |
 | Tavily | Web search, only when `WEB_SEARCH_PROVIDER=tavily` | Search queries | US | *Confirm DPA* | — | — |
 

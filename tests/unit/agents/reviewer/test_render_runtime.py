@@ -23,7 +23,6 @@ from _render_fakes import (  # noqa: E402, F401  (fixtures)
 
 from meshpipeline.agents.reviewer.render_runtime import (
     NOT_VIEWER_TOOL,
-    VERDICT_TOOLS,
     VIEWER_CONFIGURE_TOOLS,
     VIEWER_RENDERING_TOOLS,
     ReviewerRenderRuntime,
@@ -124,21 +123,15 @@ async def test_all_ten_viewer_tools_use_the_same_session(runtime, fake_backend, 
     assert len(fake_backend) == 1
 
 
-async def test_verdict_tools_are_not_the_runtimes_business(runtime, fake_backend, tmp_path):
-    async with await _open(runtime) as rt:
-        for fn in VERDICT_TOOLS:
-            assert await rt.execute_viewer_tool(fn, {}) is NOT_VIEWER_TOOL
-
-
 def test_every_reviewer_tool_belongs_to_exactly_one_family():
     from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
 
     names = {t["function"]["name"] for t in REVIEWER_TOOLS}
-    # THE CONTRACT: the three families partition the inventory exactly - nothing unclassified,
+    # THE CONTRACT: the two families partition the inventory exactly - nothing unclassified,
     # nothing invented. A new reviewer tool must join a family; it must not have to change a count.
     assert names, "there are no reviewer tools at all"
-    assert VIEWER_RENDERING_TOOLS | VIEWER_CONFIGURE_TOOLS | VERDICT_TOOLS == names
-    assert VIEWER_RENDERING_TOOLS & VERDICT_TOOLS == frozenset()
+    assert VIEWER_RENDERING_TOOLS | VIEWER_CONFIGURE_TOOLS == names
+    assert VIEWER_RENDERING_TOOLS & VIEWER_CONFIGURE_TOOLS == frozenset()
 
 
 def test_the_runtime_handles_exactly_the_viewer_tools():

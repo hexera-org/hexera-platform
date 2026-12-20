@@ -27,7 +27,6 @@ FLEET = SCRIPTS / "create-worker-fleet.sh"
 VALIDATE = SCRIPTS / "validate-config.sh"
 STARTUP = REPO / "deploy" / "gcp" / "worker" / "startup.sh"
 SHUTDOWN = REPO / "deploy" / "gcp" / "worker" / "shutdown.sh"
-PROD_ENV = REPO / "deploy" / "gcp" / "generated.prod.env"
 
 #: What Compute Engine gives a reclaimed Spot VM, in seconds. The number every budget below is
 #: measured against; it is Google's, not ours.
@@ -85,13 +84,6 @@ def test_a_stated_model_wins_either_way(tmp_path: Path, app_env: str, stated: st
     deliberately. The default is a default, not a policy engine."""
     got = _generated(tmp_path, APP_ENV=app_env, WORKER_PROVISIONING_MODEL=stated)
     assert got["WORKER_PROVISIONING_MODEL"] == stated
-
-
-def test_production_state_records_its_model():
-    recorded = dict(
-        ln.split("=", 1) for ln in PROD_ENV.read_text(encoding="utf-8").splitlines()
-        if "=" in ln and not ln.startswith("#"))
-    assert recorded.get("WORKER_PROVISIONING_MODEL") == "STANDARD"
 
 
 # ---------------------------------------------------------------------------------------------

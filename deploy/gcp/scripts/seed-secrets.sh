@@ -27,7 +27,7 @@
 #              so a personal environment mints its own and they are isolated by construction -
 #              a slug environment cannot sign a token another environment accepts.
 #
-#   COPIED     DEEPINFRA_API_KEY, DEEPSEEK_API_KEY.
+#   COPIED     DEEPINFRA_API_KEY.
 #              These address a THIRD PARTY that issued them. They cannot be generated, and a
 #              personal environment that does not have them cannot run a single job. They are read
 #              from the environment named by SEED_SOURCE_PROJECT, under the operator's own
@@ -39,7 +39,7 @@
 # operator deliberately set by hand.
 #
 # INPUTS   SLUG (or GCP_PROJECT_ID + DEPLOYMENT_ID), SEED_SOURCE_PROJECT (default hexera-dev).
-#          DEEPINFRA_API_KEY / DEEPSEEK_API_KEY in the environment override the copy.
+#          DEEPINFRA_API_KEY in the environment overrides the copy.
 # MUTATES  Secret Manager containers and their FIRST version. Nothing else.
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -75,7 +75,6 @@ MESH_API_KEY_SECRET_NAME="${MESH_API_KEY_SECRET:-mesh-api-key}"
 USER_TOKEN_SECRET_NAME="${USER_TOKEN_SECRET_SECRET:-user-token-secret}"
 AUTH_SECRET_NAME="${AUTH_SECRET_SECRET:-console-auth-secret}"
 DEEPINFRA_SECRET="${DEEPINFRA_API_KEY_SECRET:-deepinfra-api-key}"
-DEEPSEEK_SECRET="${DEEPSEEK_API_KEY_SECRET:-deepseek-api-key}"
 
 info "Seeding credential values for ${DEPLOYMENT_ID} in ${GCP_PROJECT_ID}"
 
@@ -165,7 +164,7 @@ done
 # ---------------------------------------------------------------------------------------------
 # copied credentials
 #
-# THE ONE THING THAT CANNOT BE GENERATED. A provider key is issued by DeepInfra or DeepSeek to an
+# THE ONE THING THAT CANNOT BE GENERATED. A provider key is issued by the provider to an
 # account; minting randomness here would produce an environment that provisions cleanly and fails
 # on its first model call, which is the worst of both outcomes - the failure would surface hours
 # later, in an agent run, as an authentication error nobody would connect to environment creation.
@@ -205,7 +204,6 @@ copy_secret() {  # copy_secret <container> <override-var> <provider>
 }
 
 copy_secret "${DEEPINFRA_SECRET}" DEEPINFRA_API_KEY "the model provider the builder and reviewer call"
-copy_secret "${DEEPSEEK_SECRET}"  DEEPSEEK_API_KEY  "the model provider intake and search call"
 
 # The object store's HMAC secret container is created here but deliberately left EMPTY: the value
 # is one half of a key pair that create-object-storage.sh mints during the deploy, and only that
@@ -225,7 +223,7 @@ if [ "${#MISSING[@]}" -gt 0 ]; then
   warn "This environment cannot run a job until these hold a value:
      ${MISSING[*]}
    Supply them either by exporting the key and rerunning:
-     DEEPINFRA_API_KEY=... DEEPSEEK_API_KEY=... bash deploy/gcp/scripts/seed-secrets.sh
+     DEEPINFRA_API_KEY=... bash deploy/gcp/scripts/seed-secrets.sh
    or directly:
      printf %s '<key>' | gcloud secrets versions add <container> --project ${GCP_PROJECT_ID} --data-file=-"
   exit 3

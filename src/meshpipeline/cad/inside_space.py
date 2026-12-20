@@ -62,8 +62,6 @@ CURVED_LOOP = 0.03
 #: notch, back round its top and down - never the rim of one opening. An equal tee's saddle-shaped branch hole
 #: strays half its width; the notched ring adapter's band (batch 4) 1.24.
 BAND_LOOP = 1.0
-#: docs/RULES.md id of that reading
-BAND_LOOP_RULE = "INS-24"
 #: A pocket counts as a passage of the part when it holds at least this share of the largest
 #: pocket's space; a smaller one (a bolt hole beside a flange's bore, a blind dimple) is a side
 #: pocket: its mouths are kept, proposed as not an opening.
@@ -1652,8 +1650,6 @@ MOUTH_MATERIAL = 0.5
 #: cup with four stubs); a step in a venturi's bore, its cap a third bore and two thirds wall: 66 - a cap
 #: that still opens onto the bore, kept as before.
 MOUTH_FACES_MATERIAL = 0.9
-#: docs/RULES.md id of the reading that a mouth opens straight onto both its spaces, never through material
-THROUGH_MATERIAL_RULE = "INS-15"
 
 
 def _through_material(lp: _Loop, flat_lab: np.ndarray, grid: Grid, sgn: float, target: int,

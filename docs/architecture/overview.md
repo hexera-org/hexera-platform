@@ -221,7 +221,7 @@ release component beside `app` and `mesh`, promoted by digest like the other two
 | dir | role |
 |---|---|
 | `contracts/` | the PORTS the product depends on: neutral protocols + types, importing nothing above themselves: `event_stream`, `mesh_execution`, `model_inference`, `object_storage`, `pipeline_execution`, `search`, `delivery_guard`, `rate_limit`, `dead_letter`, `mesh_timing`, `training_export`, `pipeline_state`, `review_outcome` |
-| `adapters/` | the IMPLEMENTATIONS, one directory per capability: `event_stream/redis`, `mesh_execution/{local,cloud_run_client,gcs_exchange}`, `model_inference/{deepseek,deepinfra,router,messages}`, `object_storage/{minio,factory}`, `pipeline_execution/{celery,celery_app,deferred,maintenance_tasks}`, `search/{searxng,tavily,factory}`, plus `delivery_guard/`, `rate_limit/`, `dead_letter/`, `mesh_timing/` and `_shared/{redis_client,resilience}` |
+| `adapters/` | the IMPLEMENTATIONS, one directory per capability: `event_stream/redis`, `mesh_execution/{local,cloud_run_client,gcs_exchange}`, `model_inference/{anthropic_api,openai_api,deepinfra,router,messages}`, `object_storage/{minio,factory}`, `pipeline_execution/{celery,celery_app,deferred,maintenance_tasks}`, `search/{searxng,tavily,factory}`, plus `delivery_guard/`, `rate_limit/`, `dead_letter/`, `mesh_timing/` and `_shared/{redis_client,resilience}` |
 | `runtime/` | the ONLY composition root: `composition` (settings → concrete adapter) + the thin process entrypoints `api_server`, `celery_worker`, `mesh_runner`, `run_job`, `migrate`, `metrics_server`, `startup`, `logging`, `observability/` |
 
 Product code above the contracts never imports an adapter and never selects a provider;

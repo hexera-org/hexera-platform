@@ -66,7 +66,7 @@ INDEP = {
     "GCP_MESH_BUCKET": "isolated-deploy-exchange-778899",
     "MESH_JOB_DISPOSITION": "created", "MESH_SA_DISPOSITION": "created", "MESH_BUCKET_DISPOSITION": "created",
     "NEON_DATABASE_SECRET": "database-url", "UPSTASH_REDIS_SECRET": "redis-url",
-    "TAVILY_API_KEY_SECRET": "tavily-api-key", "DEEPSEEK_API_KEY_SECRET": "deepseek-api-key",
+    "TAVILY_API_KEY_SECRET": "tavily-api-key", "OPENAI_API_KEY_SECRET": "openai-api-key",
     "DEEPINFRA_API_KEY_SECRET": "deepinfra-api-key", "MESH_API_KEY_SECRET": "mesh-api-key",
     "USER_TOKEN_SECRET_NAME": "user-token-secret",
     "PIPELINE_BACKEND": "celery", "WEB_SEARCH_PROVIDER": "tavily",

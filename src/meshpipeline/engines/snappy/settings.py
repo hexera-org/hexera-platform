@@ -57,16 +57,6 @@ PLANNER_MAX_TOKENS: int = int(optional_env("PLANNER_MAX_TOKENS", "16384"))
 if PLANNER_MAX_TOKENS <= 0:
     raise ConfigurationError(f"PLANNER_MAX_TOKENS must be positive, got {PLANNER_MAX_TOKENS}")
 
-# the planner's aggregate budget (an EXPLICIT contract, not an implicit reliance on the
-# builder's deadline). The planner is one deliberate reasoning call; a finite documented ceiling
-# bounds it even if the caller ever invoked it outside a builder attempt. The snappy driver still
-# caps the effective per-call budget at min(this, builder-remaining, pipeline-remaining).
-PLANNER_TOTAL_TIMEOUT_SECONDS: int = int(optional_env("PLANNER_TOTAL_TIMEOUT_SECONDS", "1800"))
-if PLANNER_TOTAL_TIMEOUT_SECONDS <= 0:
-    raise ConfigurationError(
-        f"PLANNER_TOTAL_TIMEOUT_SECONDS must be a positive number of seconds, got "
-        f"{PLANNER_TOTAL_TIMEOUT_SECONDS}")
-
 # the planner's model ROUTE (engine-owned; its OWN circuit)
 # 1-2 calls per workflow. It has its OWN circuit_group so a builder-model outage does not open the
 # planner's circuit and vice versa - they are attributed and failed independently. Re-pointing,

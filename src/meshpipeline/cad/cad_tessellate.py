@@ -2296,51 +2296,6 @@ def _tessellate_internal(geom_path, out_dir, *, prepared=None, angular_deflectio
     }
 
 
-def tessellate_regions_to_stl(geom_path, out_stl, *, prepared=None, angular_deflection: float = 0.2,
-                              linear_deflection: float | None = None) -> list[str]:
-    # Each named component tessellated into its own STL solid; returns the names written.
-    #
-    # The flat path above writes OneShape(), which fuses every component into one unnamed solid.
-    # That is right for a body meshed as a single wall, and lossy for a surface whose parts are
-    # named - and the loss happens here, before any engine could have chosen. A file that
-    # distinguishes nothing takes the flat path unchanged and reports no names.
-    from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
-
-    from meshpipeline.cad.occ_box import mesh_to_size
-    from meshpipeline.cad.regions import components_of, regions_of
-    from meshpipeline.cad.stl_io import write_stl_solids
-
-    geom_path, out_stl = Path(geom_path), Path(out_stl)
-
-    def _flat() -> list[str]:
-        tessellate_to_stl(geom_path, out_stl, prepared=prepared,
-                          angular_deflection=angular_deflection,
-                          linear_deflection=linear_deflection)
-        return []
-
-    if regions_of(geom_path).count < 2:
-        return _flat()
-
-    _doc, tool, found, _roots = components_of(geom_path)
-    trsf = _occ_to_metres(prepared)
-    solids: dict[str, list] = {}
-    for index, (label, name) in enumerate(found):
-        shape = tool.GetShape_s(label)
-        if shape is None or shape.IsNull():
-            continue
-        shape = BRepBuilderAPI_Transform(shape, trsf, True).Shape()
-        # each component meshed at its own REAL size (cad/occ_box.mesh_to_size)
-        mesh_to_size(shape, 1.0 / 2500.0, angular_deflection, linear_deflection=linear_deflection)
-        tris = _triangles_of(shape)
-        if tris:
-            solids[name or f"region_{index + 1}"] = tris
-    if len(solids) < 2:
-        # Fewer than two solids survived tessellation, so there is nothing to keep apart.
-        return _flat()
-    write_stl_solids(out_stl, solids)
-    return list(solids)
-
-
 def _triangles_of(shape) -> list:
     # Every triangulated face of one shape, in world coordinates.
     from OCP.BRep import BRep_Tool

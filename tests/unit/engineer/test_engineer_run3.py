@@ -56,12 +56,10 @@ def test_a_face_group_whose_faces_face_opposite_ways_is_refused(tmp_path):
 
 
 # ---------------------------------------------------------------------------------------- the run box's words
-def test_a_rebuild_reason_says_the_line_never_its_id_and_ends_where_a_clause_does():
-    said = B.short_reason(B.ids_as_words("Every line passes, but A1 only just does: the median is 2.352 mm against "
-                                         "a bar of 2.35-3.91 and a target of 3.13", LINES))
+def test_a_rebuild_reason_ends_where_a_clause_does():
+    said = B.short_reason("Every line passes, but “whole-part median about 3.13 mm” only just does: the median is "
+                          "2.352 mm against a bar of 2.35-3.91 and a target of 3.13")
     assert said == "every line passes, but “whole-part median about 3.13 mm” only just does", said
-    assert "A1" not in B.ids_as_words("A1: the body is 3.884 mm; N2 is fine", LINES)
-    assert B.ids_as_words("A10 stays", LINES) == "A10 stays"                # only whole ids
 
 
 def test_the_mesh_being_built_is_numbered_as_the_user_will_know_it(tmp_path):

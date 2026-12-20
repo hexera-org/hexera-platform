@@ -6,8 +6,6 @@ from meshpipeline.contracts.model_routing import Capability
 from meshpipeline.settings.env import ConfigurationError, optional_env
 from meshpipeline.settings.routes import route_from_catalogue
 
-REVIEWER_MODEL: str = optional_env("REVIEWER_MODEL", "gpt-5.6-terra")
-
 REVIEWER_TEMPERATURE: float      = float(optional_env("REVIEWER_TEMPERATURE",      "0.7"))
 REVIEWER_TOP_P: float            = float(optional_env("REVIEWER_TOP_P",            "0.8"))
 REVIEWER_TOP_K: int              = int(optional_env("REVIEWER_TOP_K",              "20"))

@@ -45,7 +45,6 @@ RULE_LADDER = "INT-tmp11"
 #: INT-tmp30, THE LADDER NEVER SKIPS ON A FLOOR OR A CLOCK (INT-tmp48): every planned route is tried for its counted
 #: reason (001: iP ran to the first share and iB, 61 s expected, was skipped at -6 s; 034: the wall and the probe took
 #: the first share and iB was skipped at 93 s).
-RULE_LADDER_FIT = "INT-tmp30"
 #: INT-tmp35: A SHORT CLOCK STILL MESHES - since INT-tmp48 no clock starts or stops a route at all (in the lab the
 #: staging took 25 of the job's 27 minutes, the routes' share left 13 s and no route started).
 RULE_SHORT_TIME = "INT-tmp35"

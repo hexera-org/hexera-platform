@@ -862,12 +862,12 @@ async def _run_async(req: JobRequest) -> dict:
             meshing_standard=req.meshing_standard,
             agent_model_configs={
                 "builder":    {"model": bcfg.BUILDER_MODEL,  "temperature": bcfg.BUILDER_TEMPERATURE,    "max_tokens": bcfg.BUILDER_MAX_TOKENS},
-                "reviewer":   {"model": rcfg.REVIEWER_MODEL, "temperature": rcfg.REVIEWER_TEMPERATURE,   "max_tokens": rcfg.REVIEWER_MAX_TOKENS},
+                "reviewer":   {"model": rcfg.VISUAL_REVIEWER_ROUTE.primary.model, "temperature": rcfg.REVIEWER_TEMPERATURE,   "max_tokens": rcfg.REVIEWER_MAX_TOKENS},
                 # No terminal-response entry: the run's final verdict is rendered by application
                 # code from durable facts, so no model shapes it and there is no provenance to record.
                 # capture provenance for the OTHER LLM surfaces too - the corpus
                 # must record every model that shaped the sample
-                "intake":     {"model": provcfg.DEEPSEEK_MODEL, "temperature": icfg.INTAKE_TEMPERATURE, "max_tokens": icfg.INTAKE_MAX_TOKENS},
+                "intake":     {"model": icfg.INTAKE_ROUTE.primary.model, "temperature": icfg.INTAKE_TEMPERATURE, "max_tokens": icfg.INTAKE_MAX_TOKENS},
                 # the planner's OWN model (engines/snappy/settings.PLANNER_MODEL), not the builder's
                 "planner":           {"model": _planner_model()},
                 "engine_selector":   {"model": None},

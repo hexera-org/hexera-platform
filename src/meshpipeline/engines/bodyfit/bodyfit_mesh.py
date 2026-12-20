@@ -193,7 +193,6 @@ CROSS_PAIRS_MAX = 40_000_000
 #: wrapped wall stopped the fill ("PLC Error: Two facets intersect") on every route and round with nothing the layers
 #: could change (lab 4 Dec: a 17-piece vehicle, 3 triangles of 752,898, at most 1 mm across)
 WALL_SHARED_CORNER = True
-RULE_WALL_CROSS = "LAD-cfd-tmp8"
 
 
 def _near_pairs(X: np.ndarray, T: np.ndarray, rec: dict | None = None) -> tuple[np.ndarray, np.ndarray] | None:
@@ -2101,7 +2100,6 @@ PLAN_SELF_BYTES = 1024.0 ** 3
 #: route_cells sends `estimated_cells` to - the standard machine, the speed machine or the ladder's - at its usable
 #: share). Before, the slot's own limit was read: the same file gave a different wall on a 14 GB lab slot than on the
 #: product's 128 GB machine. A box with less than that is not planned for: its step runs out of memory and says so.
-RULE_MEM_PLAN = "WALL-tmp33"
 
 
 def _memory_plan_room(spec: dict | None = None) -> float | None:
