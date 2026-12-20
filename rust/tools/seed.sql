@@ -1,0 +1,270 @@
+-- Deterministic seed for the local recording database (hexera-record-postgres-1).
+-- Load into an EMPTY, migrated database (run rust/tools/db_reset.sh first):
+--   docker exec -i hexera-record-postgres-1 psql -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline < rust/tools/seed.sql
+-- Fixed UUIDs and timestamps only (no now(), no random); made-up data only.
+--
+-- Tenants
+--   org A 0a000000-...-0001 "Bracket Works": recorder@example.com (owner, created first),
+--         recorder-user (the API's local X-User-Id identity, member). Data owner_id = 'recorder-user'.
+--   org B 0b000000-...-0001 "Other Labs":    other@example.com (owner). Data owner_id = 'other@example.com'.
+-- Notes
+--   * The jobstatus enum has no "completed"; finished jobs are 'succeeded'.
+--   * chat_sessions has only a BEFORE UPDATE trigger on updated_at, so inserted values are kept.
+--   * Sessions 0a5e0000-...-0004 and -0005 tie on updated_at (the list falls back to id DESC: -0005 first).
+--   * Session -0007 has neither geometry_source_id nor name: it must NOT appear as a part, and it has
+--     the newest updated_at so a missing filter is visible at the top of the list.
+
+BEGIN;
+
+-- ---------------------------------------------------------------- organizations
+INSERT INTO organizations (id, name, slug, created_at, plan, subscription_status, repair_auto_accept_allowed) VALUES
+  ('0a000000-0000-4000-8000-000000000001', 'Bracket Works', 'bracket-works', '2026-01-05 09:00:00+00', '', '', false),
+  ('0b000000-0000-4000-8000-000000000001', 'Other Labs',    'other-labs',    '2026-01-06 09:00:00+00', '', '', false);
+
+-- ---------------------------------------------------------------- users
+INSERT INTO users (id, firebase_uid, email, name, email_verified_at, last_login_at, created_at) VALUES
+  ('0a0a0000-0000-4000-8000-000000000001', 'fb-recorder-0001', 'recorder@example.com', 'Rita Recorder',
+   '2026-01-05 09:05:00+00', '2026-03-12 08:00:00+00', '2026-01-05 09:01:00+00'),
+  ('0a0a0000-0000-4000-8000-000000000002', NULL,               'recorder-user',        'Local Recorder',
+   NULL, NULL, '2026-01-05 09:02:00+00'),
+  ('0b0b0000-0000-4000-8000-000000000001', 'fb-other-0001',    'other@example.com',    'Otto Other',
+   '2026-01-06 09:05:00+00', '2026-03-12 09:00:00+00', '2026-01-06 09:01:00+00');
+
+-- ---------------------------------------------------------------- memberships
+INSERT INTO memberships (id, user_id, organization_id, role, created_at) VALUES
+  ('0a3e0000-0000-4000-8000-000000000001', '0a0a0000-0000-4000-8000-000000000001', '0a000000-0000-4000-8000-000000000001', 'owner',  '2026-01-05 09:01:30+00'),
+  ('0a3e0000-0000-4000-8000-000000000002', '0a0a0000-0000-4000-8000-000000000002', '0a000000-0000-4000-8000-000000000001', 'member', '2026-01-05 09:02:30+00'),
+  ('0b3e0000-0000-4000-8000-000000000001', '0b0b0000-0000-4000-8000-000000000001', '0b000000-0000-4000-8000-000000000001', 'owner',  '2026-01-06 09:01:30+00');
+
+-- ---------------------------------------------------------------- geometry_sources
+INSERT INTO geometry_sources (id, owner_id, organization_id, original_filename, suffix_hint, object_key, sha256, size_bytes, created_at) VALUES
+  ('0a90e000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'Bracket.step',        '.step',
+   'sources/0a000000/0a90e000-0001/Bracket.step',
+   '1111111111111111111111111111111111111111111111111111111111111111', 184320,  '2026-03-01 10:00:00+00'),
+  ('0a90e000-0000-4000-8000-000000000002', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'Elbow_pipe.stp',      '.stp',
+   'sources/0a000000/0a90e000-0002/Elbow_pipe.stp',
+   '2222222222222222222222222222222222222222222222222222222222222222', 92160,   '2026-03-01 11:00:00+00'),
+  ('0a90e000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'Impeller.stl',        '.stl',
+   'sources/0a000000/0a90e000-0003/Impeller.stl',
+   '3333333333333333333333333333333333333333333333333333333333333333', 2457600, '2026-03-02 10:00:00+00'),
+  ('0a90e000-0000-4000-8000-000000000004', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'Wärmetauscher.step',  '.step',
+   'sources/0a000000/0a90e000-0004/waermetauscher.step',
+   '4444444444444444444444444444444444444444444444444444444444444444', 512000,  '2026-03-02 11:00:00+00'),
+  ('0a90e000-0000-4000-8000-000000000005', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'Wing_section.STEP',   '.step',
+   'sources/0a000000/0a90e000-0005/Wing_section.STEP',
+   '5555555555555555555555555555555555555555555555555555555555555555', 307200,  '2026-03-03 10:00:00+00'),
+  ('0a90e000-0000-4000-8000-000000000006', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'Fin_plate.stl',       '.stl',
+   'sources/0a000000/0a90e000-0006/Fin_plate.stl',
+   '6666666666666666666666666666666666666666666666666666666666666666', 819200,  '2026-03-03 11:00:00+00'),
+  ('0b90e000-0000-4000-8000-000000000001', 'other@example.com', '0b000000-0000-4000-8000-000000000001', 'Pump_casing.step', '.step',
+   'sources/0b000000/0b90e000-0001/Pump_casing.step',
+   'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', 409600,  '2026-03-04 10:00:00+00');
+
+-- ---------------------------------------------------------------- simulation_jobs
+-- Inserted before chat_sessions because chat_sessions.job_id references them.
+-- dispatch_payload.session_id is the chat session's id as text (expression index ix_simulation_jobs_payload_session).
+-- final_result is a readable v5 record (schema_version 5; reviewer_verdict present exactly when
+-- review_execution = 'completed') carrying the projects list keys:
+-- status, reviewer_verdict, requirement_caveats, failure_category, purpose, mesh_size.
+INSERT INTO simulation_jobs (id, owner_id, organization_id, status, created_at, updated_at, started_at, ended_at,
+                             current_attempt, workspace_purged, failed_reason, geometry_source_id,
+                             dispatch_payload, final_result, pipeline_backend, dispute_operation_key, cancel_reason) VALUES
+  -- j1: succeeded, structural, solid mesh (session 1)
+  ('0a10b000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'succeeded',
+   '2026-03-05 10:00:00+00', '2026-03-05 10:20:00+00', '2026-03-05 10:01:00+00', '2026-03-05 10:20:00+00',
+   1, false, NULL, '0a90e000-0000-4000-8000-000000000001',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000001", "purpose": "structural", "domain": "structural bracket"}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000001", "owner_id": "recorder-user", "status": "succeeded",
+     "engine": "gmsh", "purpose": "structural", "executor_success": true, "reviewer_verdict": "passed", "review_execution": "completed",
+     "outcome_code": "success", "failure_category": null, "attempts": 1, "attempts_max": 3, "required_ready": true,
+     "delivered_types": ["mesh", "viewer_data"], "requirement_caveats": [],
+     "mesh_size": {"rule": "RUN-19", "cells": 48211, "noun": "elements", "engine_words": "Quadratic tetrahedra (10-node)"},
+     "finalized_at": "2026-03-05T10:20:00+00:00"}',
+   'local', NULL, NULL),
+  -- j2: succeeded, internal CFD, with a requirement caveat (session 2)
+  ('0a10b000-0000-4000-8000-000000000002', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'succeeded',
+   '2026-03-05 11:00:00+00', '2026-03-05 11:40:00+00', '2026-03-05 11:02:00+00', '2026-03-05 11:40:00+00',
+   1, false, NULL, '0a90e000-0000-4000-8000-000000000002',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000002", "purpose": "internal_cfd", "domain": "elbow internal flow"}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000002", "owner_id": "recorder-user", "status": "succeeded",
+     "engine": "snappy", "purpose": "internal_cfd", "executor_success": true, "reviewer_verdict": "passed", "review_execution": "completed",
+     "outcome_code": "success", "failure_category": null, "attempts": 1, "attempts_max": 3, "required_ready": true,
+     "delivered_types": ["mesh", "viewer_data"],
+     "requirement_caveats": [{"kind": "gate_concern", "rule": "LOOSE-1", "loose_faces": 3, "solids": 1, "area_share": 0.02,
+                              "words": "3 faces in no solid were left out of the mesh."}],
+     "mesh_size": {"rule": "RUN-19", "cells": 612400, "noun": "cells"},
+     "finalized_at": "2026-03-05T11:40:00+00:00"}',
+   'local', NULL, NULL),
+  -- j3: failed, mesh_generation (session 3)
+  ('0a10b000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'failed',
+   '2026-03-06 09:00:00+00', '2026-03-06 09:30:00+00', '2026-03-06 09:01:00+00', '2026-03-06 09:30:00+00',
+   3, false, 'mesh_generation', '0a90e000-0000-4000-8000-000000000003',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000003", "purpose": "external_cfd", "domain": ""}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000003", "owner_id": "recorder-user", "status": "failed",
+     "engine": "cfmesh", "purpose": "external_cfd", "executor_success": false, "reviewer_verdict": null, "review_execution": "not_reached",
+     "outcome_code": "native_execution_failed", "failure_category": "native_execution_failed", "attempts": 3, "attempts_max": 3,
+     "required_ready": false, "delivered_types": [], "requirement_caveats": [], "mesh_size": {},
+     "failure_cause": "surface_not_closed", "failure_detail": "The surface has 4 open edges.",
+     "finalized_at": "2026-03-06T09:30:00+00:00"}',
+   'local', NULL, NULL),
+  -- j4: running (session 4, Wärmetauscher)
+  ('0a10b000-0000-4000-8000-000000000004', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'running',
+   '2026-03-07 10:00:00+00', '2026-03-07 10:05:00+00', '2026-03-07 10:01:00+00', NULL,
+   1, false, NULL, '0a90e000-0000-4000-8000-000000000004',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000004", "purpose": "internal_cfd", "domain": "heat exchanger"}',
+   NULL, 'local', NULL, NULL),
+  -- j5: queued (session 5)
+  ('0a10b000-0000-4000-8000-000000000005', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'queued',
+   '2026-03-07 11:00:00+00', '2026-03-07 11:00:00+00', NULL, NULL,
+   0, false, NULL, '0a90e000-0000-4000-8000-000000000005',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000005", "purpose": "external_cfd", "domain": "external aero"}',
+   NULL, NULL, NULL, NULL),
+  -- j6: succeeded rerun of j1 (second look), dispute_operation_key set (session 1)
+  ('0a10b000-0000-4000-8000-000000000006', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'succeeded',
+   '2026-03-08 10:00:00+00', '2026-03-08 10:25:00+00', '2026-03-08 10:01:00+00', '2026-03-08 10:25:00+00',
+   1, false, NULL, '0a90e000-0000-4000-8000-000000000001',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000001", "purpose": "structural", "domain": "structural bracket",
+     "user_dispute": {"of_job_id": "0a10b000-0000-4000-8000-000000000001", "mode": "rebuild"}}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000006", "owner_id": "recorder-user", "status": "succeeded",
+     "engine": "gmsh", "purpose": "structural", "executor_success": true, "reviewer_verdict": "passed", "review_execution": "completed",
+     "outcome_code": "success", "failure_category": null, "attempts": 1, "attempts_max": 3, "required_ready": true,
+     "delivered_types": ["mesh", "viewer_data"], "requirement_caveats": [],
+     "mesh_size": {"rule": "RUN-19", "cells": 30544, "noun": "shell elements", "engine_words": "Shell and solid mesh"},
+     "finalized_at": "2026-03-08T10:25:00+00:00"}',
+   'local', 'dispute-0a10b000-0001-rebuild-1', NULL),
+  -- j7: failed, reviewer_rejected (session 8)
+  ('0a10b000-0000-4000-8000-000000000007', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'failed',
+   '2026-03-08 12:00:00+00', '2026-03-08 12:45:00+00', '2026-03-08 12:01:00+00', '2026-03-08 12:45:00+00',
+   2, false, 'reviewer_rejected', '0a90e000-0000-4000-8000-000000000006',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000008", "purpose": "structural", "domain": "fin plate"}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000007", "owner_id": "recorder-user", "status": "failed",
+     "engine": "gmsh", "purpose": "structural", "executor_success": true, "reviewer_verdict": "failed", "review_execution": "completed",
+     "outcome_code": "review_rejected", "failure_category": "review_rejected", "attempts": 2, "attempts_max": 3,
+     "required_ready": false, "delivered_types": [], "requirement_caveats": [],
+     "mesh_size": {"rule": "RUN-19", "cells": 15210, "noun": "elements"},
+     "finalized_at": "2026-03-08T12:45:00+00:00"}',
+   'local', NULL, NULL),
+  -- j8: succeeded, external CFD (session 5, older run than j5)
+  ('0a10b000-0000-4000-8000-000000000008', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'succeeded',
+   '2026-03-04 15:00:00+00', '2026-03-04 15:50:00+00', '2026-03-04 15:01:00+00', '2026-03-04 15:50:00+00',
+   1, false, NULL, '0a90e000-0000-4000-8000-000000000005',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000005", "purpose": "external_cfd", "domain": "external aero"}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000008", "owner_id": "recorder-user", "status": "succeeded",
+     "engine": "snappy", "purpose": "external_cfd", "executor_success": true, "reviewer_verdict": "passed", "review_execution": "completed",
+     "outcome_code": "success", "failure_category": null, "attempts": 1, "attempts_max": 3, "required_ready": true,
+     "delivered_types": ["mesh", "viewer_data"], "requirement_caveats": [],
+     "mesh_size": {"rule": "RUN-19", "cells": 1204800, "noun": "cells"},
+     "finalized_at": "2026-03-04T15:50:00+00:00"}',
+   'local', NULL, NULL),
+  -- j9: failed, unhandled, no geometry source recorded (session 6, the name-only part)
+  ('0a10b000-0000-4000-8000-000000000009', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'failed',
+   '2026-03-09 08:00:00+00', '2026-03-09 08:10:00+00', '2026-03-09 08:01:00+00', '2026-03-09 08:10:00+00',
+   1, false, 'unhandled', NULL,
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000006", "purpose": "structural", "domain": "named concept"}',
+   '{"schema_version": 5, "job_id": "0a10b000-0000-4000-8000-000000000009", "owner_id": "recorder-user", "status": "failed",
+     "engine": "gmsh", "purpose": "structural", "executor_success": false, "reviewer_verdict": null, "review_execution": "not_reached",
+     "outcome_code": "authoring_failed", "failure_category": "authoring_failed", "attempts": 1, "attempts_max": 3,
+     "required_ready": false, "delivered_types": [], "requirement_caveats": [], "mesh_size": {},
+     "finalized_at": "2026-03-09T08:10:00+00:00"}',
+   'local', NULL, NULL),
+  -- j10: queued, payload without a domain (session 3, newer than j3)
+  ('0a10b000-0000-4000-8000-000000000010', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'queued',
+   '2026-03-09 09:00:00+00', '2026-03-09 09:00:00+00', NULL, NULL,
+   0, false, NULL, '0a90e000-0000-4000-8000-000000000003',
+   '{"session_id": "0a5e0000-0000-4000-8000-000000000003", "purpose": "external_cfd"}',
+   NULL, NULL, NULL, NULL),
+  -- org B: jB1 succeeded, jB2 failed
+  ('0b10b000-0000-4000-8000-000000000001', 'other@example.com', '0b000000-0000-4000-8000-000000000001', 'succeeded',
+   '2026-03-06 14:00:00+00', '2026-03-06 14:30:00+00', '2026-03-06 14:01:00+00', '2026-03-06 14:30:00+00',
+   1, false, NULL, '0b90e000-0000-4000-8000-000000000001',
+   '{"session_id": "0b5e0000-0000-4000-8000-000000000001", "purpose": "internal_cfd", "domain": "pump casing"}',
+   '{"schema_version": 5, "job_id": "0b10b000-0000-4000-8000-000000000001", "owner_id": "other@example.com", "status": "succeeded",
+     "engine": "snappy", "purpose": "internal_cfd", "executor_success": true, "reviewer_verdict": "passed", "review_execution": "completed",
+     "outcome_code": "success", "failure_category": null, "attempts": 1, "attempts_max": 3, "required_ready": true,
+     "delivered_types": ["mesh"], "requirement_caveats": [],
+     "mesh_size": {"rule": "RUN-19", "cells": 220000, "noun": "cells"},
+     "finalized_at": "2026-03-06T14:30:00+00:00"}',
+   'local', NULL, NULL),
+  ('0b10b000-0000-4000-8000-000000000002', 'other@example.com', '0b000000-0000-4000-8000-000000000001', 'failed',
+   '2026-03-07 14:00:00+00', '2026-03-07 14:20:00+00', '2026-03-07 14:01:00+00', '2026-03-07 14:20:00+00',
+   1, false, 'api_failure', NULL,
+   '{"session_id": "0b5e0000-0000-4000-8000-000000000002", "purpose": "structural", "domain": "other mount"}',
+   '{"schema_version": 5, "job_id": "0b10b000-0000-4000-8000-000000000002", "owner_id": "other@example.com", "status": "failed",
+     "engine": "gmsh", "purpose": "structural", "executor_success": false, "reviewer_verdict": null, "review_execution": "not_reached",
+     "outcome_code": "delivery_failed", "failure_category": "delivery_failed", "attempts": 1, "attempts_max": 3,
+     "required_ready": false, "delivered_types": [], "requirement_caveats": [], "mesh_size": {},
+     "finalized_at": "2026-03-07T14:20:00+00:00"}',
+   'local', NULL, NULL);
+
+-- ---------------------------------------------------------------- chat_sessions
+INSERT INTO chat_sessions (id, owner_id, organization_id, messages, llm_metadata, intake_submitted, purpose, domain, name,
+                           geometry_source_id, job_id, created_at, updated_at) VALUES
+  -- s1: part (Bracket.step), linked to its latest run j6
+  ('0a5e0000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[{"role": "user", "content": "Mesh this bracket for a static load case."}, {"role": "assistant", "content": "Understood: a structural mesh of Bracket.step."}]',
+   '[]', true, 'structural', 'structural bracket', NULL,
+   '0a90e000-0000-4000-8000-000000000001', '0a10b000-0000-4000-8000-000000000006',
+   '2026-03-01 10:01:00+00', '2026-03-10 12:00:00+00'),
+  -- s2: part (Elbow_pipe.stp), linked to j2
+  ('0a5e0000-0000-4000-8000-000000000002', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[{"role": "user", "content": "Internal flow through this elbow, please."}]',
+   '[]', true, 'internal_cfd', 'elbow internal flow', NULL,
+   '0a90e000-0000-4000-8000-000000000002', '0a10b000-0000-4000-8000-000000000002',
+   '2026-03-01 11:01:00+00', '2026-03-09 12:00:00+00'),
+  -- s3: part (Impeller.stl), domain NULL, linked to failed j3
+  ('0a5e0000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[]', '[]', true, 'external_cfd', NULL, NULL,
+   '0a90e000-0000-4000-8000-000000000003', '0a10b000-0000-4000-8000-000000000003',
+   '2026-03-02 10:01:00+00', '2026-03-08 12:00:00+00'),
+  -- s4: part (Wärmetauscher.step), ties with s5 on updated_at; linked to running j4
+  ('0a5e0000-0000-4000-8000-000000000004', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[]', '[]', true, 'internal_cfd', 'heat exchanger', NULL,
+   '0a90e000-0000-4000-8000-000000000004', '0a10b000-0000-4000-8000-000000000004',
+   '2026-03-02 11:01:00+00', '2026-03-07 12:00:00+00'),
+  -- s5: part (Wing_section.STEP), ties with s4 on updated_at; not linked by job_id (runs j5, j8 point at it via payload)
+  ('0a5e0000-0000-4000-8000-000000000005', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[]', '[]', true, 'external_cfd', 'external aero', NULL,
+   '0a90e000-0000-4000-8000-000000000005', NULL,
+   '2026-03-03 10:01:00+00', '2026-03-07 12:00:00+00'),
+  -- s6: part by NAME only (no geometry), domain NULL
+  ('0a5e0000-0000-4000-8000-000000000006', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[]', '[]', false, NULL, NULL, 'Gearbox concept',
+   NULL, NULL,
+   '2026-03-03 12:00:00+00', '2026-03-06 12:00:00+00'),
+  -- s7: NOT a part (no geometry, no name); newest updated_at on purpose
+  ('0a5e0000-0000-4000-8000-000000000007', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[{"role": "user", "content": "Hello?"}]', '[]', false, NULL, 'scratch', NULL,
+   NULL, NULL,
+   '2026-03-11 09:00:00+00', '2026-03-11 12:00:00+00'),
+  -- s8: part with both a geometry source and a renamed name; linked to failed j7
+  ('0a5e0000-0000-4000-8000-000000000008', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   '[]', '[]', true, 'structural', 'fin plate', 'Fin plate v2',
+   '0a90e000-0000-4000-8000-000000000006', '0a10b000-0000-4000-8000-000000000007',
+   '2026-03-03 11:01:00+00', '2026-03-05 12:00:00+00'),
+  -- org B
+  ('0b5e0000-0000-4000-8000-000000000001', 'other@example.com', '0b000000-0000-4000-8000-000000000001',
+   '[]', '[]', true, 'internal_cfd', 'pump casing', NULL,
+   '0b90e000-0000-4000-8000-000000000001', '0b10b000-0000-4000-8000-000000000001',
+   '2026-03-04 10:01:00+00', '2026-03-12 12:00:00+00'),
+  ('0b5e0000-0000-4000-8000-000000000002', 'other@example.com', '0b000000-0000-4000-8000-000000000001',
+   '[]', '[]', true, 'structural', 'other mount', 'Other mount',
+   NULL, '0b10b000-0000-4000-8000-000000000002',
+   '2026-03-04 11:00:00+00', '2026-03-12 13:00:00+00');
+
+-- ---------------------------------------------------------------- part_builds
+INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_id, parent_build_id, status, engine,
+                         started_by, started_at, ended_at, summary, final, created_at, updated_at) VALUES
+  ('0a8b0000-0000-4000-8000-000000000001', '0a5e0000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   1, '0a10b000-0000-4000-8000-000000000001', NULL, 'passed', 'gmsh', 'user',
+   '2026-03-05 10:01:00+00', '2026-03-05 10:20:00+00', 'Solid mesh delivered.', false,
+   '2026-03-05 10:00:00+00', '2026-03-05 10:20:00+00'),
+  ('0a8b0000-0000-4000-8000-000000000002', '0a5e0000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   2, '0a10b000-0000-4000-8000-000000000006', '0a8b0000-0000-4000-8000-000000000001', 'passed', 'gmsh', 'user',
+   '2026-03-08 10:01:00+00', '2026-03-08 10:25:00+00', 'Rebuilt as a shell mesh.', true,
+   '2026-03-08 10:00:00+00', '2026-03-08 10:25:00+00'),
+  ('0a8b0000-0000-4000-8000-000000000003', '0a5e0000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001',
+   1, '0a10b000-0000-4000-8000-000000000003', NULL, 'not_delivered', 'cfmesh', 'user',
+   '2026-03-06 09:01:00+00', '2026-03-06 09:30:00+00', 'The surface has open edges.', false,
+   '2026-03-06 09:00:00+00', '2026-03-06 09:30:00+00');
+
+COMMIT;

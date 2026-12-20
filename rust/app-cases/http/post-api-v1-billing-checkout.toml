@@ -8,7 +8,7 @@ Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]
-status = 409
+status = 400
 optional_headers = []
 
 [response.headers]

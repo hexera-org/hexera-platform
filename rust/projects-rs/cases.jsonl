@@ -1,0 +1,583 @@
+{"fn": "file_title", "args": ["trailing."], "ok": "Trailing.", "post": true}
+{"fn": "file_title", "args": [{"$undefined": true}], "ok": "", "post": true}
+{"fn": "file_title", "args": [":﻿bom"], "ok": ":﻿bom", "post": true}
+{"fn": "file_title", "args": ["tab\tseparated"], "ok": "Tab\tseparated", "post": true}
+{"fn": "file_title", "args": [".leading"], "ok": "", "post": true}
+{"fn": "file_title", "args": ["straße"], "ok": "Straße", "post": true}
+{"fn": "file_title", "args": ["a:b:c"], "ok": "A:b:c", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.jsona..b"], "ok": "*.jsona.", "post": true}
+{"fn": "file_title", "args": ["ns:key.path"], "ok": "Ns:key", "post": true}
+{"fn": "file_title", "args": ["line1\nline2"], "ok": "Line1\nline2", "post": true}
+{"fn": "file_title", "args": ["HELLO"], "ok": "HELLO", "post": true}
+{"fn": "file_title", "args": ["hello"], "ok": "Hello", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} items"], "ok": "{name} has {count} items", "post": true}
+{"fn": "file_title", "args": [""], "ok": "", "post": true}
+{"fn": "file_title", "args": ["key_name-1"], "ok": "Key name 1", "post": true}
+{"fn": "file_title", "args": [":ns:key.path"], "ok": ":ns:key", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["ünïcödé"], "ok": "Ünïcödé", "post": true}
+{"fn": "file_title", "args": ["﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "file_title", "args": ["hello world"], "ok": "Hello world", "post": true}
+{"fn": "file_title", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "file_title", "args": ["a"], "ok": "A", "post": true}
+{"fn": "file_title", "args": ["hello world./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["ab"], "ok": "Ab", "post": true}
+{"fn": "file_title", "args": ["😀"], "ok": "😀", "post": true}
+{"fn": "file_title", "args": ["İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "file_title", "args": ["  padded  "], "ok": "Padded", "post": true}
+{"fn": "file_title", "args": ["a.b.cΣΊΣΥΦΟΣ"], "ok": "A.b.cΣΊΣΥΦΟΣ", "post": true}
+{"fn": "file_title", "args": ["a.b.c"], "ok": "A.b", "post": true}
+{"fn": "file_title", "args": ["abctab\tseparated"], "ok": "Abctab\tseparated", "post": true}
+{"fn": "file_title", "args": ["İstanbula"], "ok": "İstanbula", "post": true}
+{"fn": "file_title", "args": ["emoji 👍🏽 mix"], "ok": "Emoji 👍🏽 mix", "post": true}
+{"fn": "file_title", "args": ["a..babc"], "ok": "A.", "post": true}
+{"fn": "file_title", "args": ["a😀b😀cstraße"], "ok": "A😀b😀cstraße", "post": true}
+{"fn": "file_title", "args": ["日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "file_title", "args": ["ünïcödéa😀b😀c"], "ok": "Ünïcödéa😀b😀c", "post": true}
+{"fn": "file_title", "args": [":"], "ok": ":", "post": true}
+{"fn": "file_title", "args": ["Hello World"], "ok": "Hello World", "post": true}
+{"fn": "file_title", "args": ["abckey_name-1"], "ok": "Abckey name 1", "post": true}
+{"fn": "file_title", "args": ["abcHELLO"], "ok": "AbcHELLO", "post": true}
+{"fn": "file_title", "args": ["a..b"], "ok": "A.", "post": true}
+{"fn": "file_title", "args": ["é"], "ok": "É", "post": true}
+{"fn": "file_title", "args": ["abc"], "ok": "Abc", "post": true}
+{"fn": "file_title", "args": ["src/a/b.ts"], "ok": "B", "post": true}
+{"fn": "file_title", "args": ["HELLO{name} has {count} items"], "ok": "HELLO{name} has {count} items", "post": true}
+{"fn": "file_title", "args": ["a:b:c.leading"], "ok": "A:b:c", "post": true}
+{"fn": "file_title", "args": ["tab\tseparateda:b:c"], "ok": "Tab\tseparateda:b:c", "post": true}
+{"fn": "file_title", "args": [".leadinga😀b😀c"], "ok": ".leadinga😀b😀c", "post": true}
+{"fn": "file_title", "args": ["Hello Worlda.b.c"], "ok": "Hello Worlda.b", "post": true}
+{"fn": "file_title", "args": ["ünïcödé:"], "ok": "Ünïcödé:", "post": true}
+{"fn": "file_title", "args": ["a:b:cİstanbul"], "ok": "A:b:cİstanbul", "post": true}
+{"fn": "file_title", "args": ["😀straße"], "ok": "😀straße", "post": true}
+{"fn": "file_title", "args": ["hello worldab"], "ok": "Hello worldab", "post": true}
+{"fn": "file_title", "args": ["İstanbul😀"], "ok": "İstanbul😀", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} itemsünïcödé"], "ok": "{name} has {count} itemsünïcödé", "post": true}
+{"fn": "file_title", "args": ["a.b.cline1\nline2"], "ok": "A.b.cline1\nline2", "post": true}
+{"fn": "file_title", "args": ["straßesrc/a/b.ts"], "ok": "B", "post": true}
+{"fn": "file_title", "args": ["a😀b😀c"], "ok": "A😀b😀c", "post": true}
+{"fn": "file_title", "args": ["emoji 👍🏽 mix  padded  "], "ok": "Emoji 👍🏽 mix  padded", "post": true}
+{"fn": "file_title", "args": ["emoji 👍🏽 mixHELLO"], "ok": "Emoji 👍🏽 mixHELLO", "post": true}
+{"fn": "file_title", "args": ["src/a/b.ts.leading"], "ok": "B.ts", "post": true}
+{"fn": "file_title", "args": ["HELLO:"], "ok": "HELLO:", "post": true}
+{"fn": "file_title", "args": ["ns:key.path  padded  "], "ok": "Ns:key.path  padded", "post": true}
+{"fn": "file_title", "args": ["line1\nline2ab"], "ok": "Line1\nline2ab", "post": true}
+{"fn": "file_title", "args": ["a日本語のテキスト"], "ok": "A日本語のテキスト", "post": true}
+{"fn": "file_title", "args": ["tab\tseparatedhello world"], "ok": "Tab\tseparatedhello world", "post": true}
+{"fn": "file_title", "args": ["﻿bomtrailing."], "ok": "﻿bomtrailing.", "post": true}
+{"fn": "file_title", "args": ["HELLOa..b"], "ok": "HELLOa.", "post": true}
+{"fn": "file_title", "args": [":İstanbul"], "ok": ":İstanbul", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.jsonstraße"], "ok": "*.jsonstraße", "post": true}
+{"fn": "file_title", "args": ["ns:key.pathHELLO"], "ok": "Ns:key", "post": true}
+{"fn": "file_title", "args": ["aa..b"], "ok": "Aa.", "post": true}
+{"fn": "file_title", "args": [".leadingstraße"], "ok": ".leadingstraße", "post": true}
+{"fn": "file_title", "args": ["a..ba.b.c"], "ok": "A..ba.b", "post": true}
+{"fn": "file_title", "args": ["helloab"], "ok": "Helloab", "post": true}
+{"fn": "file_title", "args": ["étrailing."], "ok": "Étrailing.", "post": true}
+{"fn": "file_title", "args": ["  padded  emoji 👍🏽 mix"], "ok": "Padded  emoji 👍🏽 mix", "post": true}
+{"fn": "file_title", "args": ["straßeİstanbul"], "ok": "Straßeİstanbul", "post": true}
+{"fn": "file_title", "args": ["abcünïcödé"], "ok": "Abcünïcödé", "post": true}
+{"fn": "file_title", "args": ["ünïcödéhello world"], "ok": "Ünïcödéhello world", "post": true}
+{"fn": "file_title", "args": ["hellostraße"], "ok": "Hellostraße", "post": true}
+{"fn": "file_title", "args": ["ab:"], "ok": "Ab:", "post": true}
+{"fn": "file_title", "args": ["tab\tseparatedstraße"], "ok": "Tab\tseparatedstraße", "post": true}
+{"fn": "file_title", "args": ["tab\tseparatedé"], "ok": "Tab\tseparatedé", "post": true}
+{"fn": "file_title", "args": ["日本語のテキストHELLO"], "ok": "日本語のテキストHELLO", "post": true}
+{"fn": "file_title", "args": ["😀é"], "ok": "😀é", "post": true}
+{"fn": "file_title", "args": ["ünïcödéhello"], "ok": "Ünïcödéhello", "post": true}
+{"fn": "file_title", "args": ["hello{name} has {count} items"], "ok": "Hello{name} has {count} items", "post": true}
+{"fn": "file_title", "args": ["😀ab"], "ok": "😀ab", "post": true}
+{"fn": "file_title", "args": ["İstanbultab\tseparated"], "ok": "İstanbultab\tseparated", "post": true}
+{"fn": "file_title", "args": ["hello./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["key_name-1ab"], "ok": "Key name 1ab", "post": true}
+{"fn": "file_title", "args": ["﻿bomHELLO"], "ok": "﻿bomHELLO", "post": true}
+{"fn": "file_title", "args": ["emoji 👍🏽 mix😀"], "ok": "Emoji 👍🏽 mix😀", "post": true}
+{"fn": "file_title", "args": ["HELLOHello World"], "ok": "HELLOHello World", "post": true}
+{"fn": "file_title", "args": ["ns:key.pathhello"], "ok": "Ns:key", "post": true}
+{"fn": "file_title", "args": ["😀key_name-1"], "ok": "😀key name 1", "post": true}
+{"fn": "file_title", "args": ["  padded  ./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["﻿bom﻿bom"], "ok": "﻿bom﻿bom", "post": true}
+{"fn": "file_title", "args": ["helloHELLO"], "ok": "HelloHELLO", "post": true}
+{"fn": "file_title", "args": ["abc  padded  "], "ok": "Abc  padded", "post": true}
+{"fn": "file_title", "args": ["😀abc"], "ok": "😀abc", "post": true}
+{"fn": "file_title", "args": ["ab  padded  "], "ok": "Ab  padded", "post": true}
+{"fn": "file_title", "args": ["ΣΊΣΥΦΟΣabc"], "ok": "ΣΊΣΥΦΟΣabc", "post": true}
+{"fn": "file_title", "args": ["trailing.ΣΊΣΥΦΟΣ"], "ok": "Trailing.ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "file_title", "args": ["straßeline1\nline2"], "ok": "Straßeline1\nline2", "post": true}
+{"fn": "file_title", "args": ["hello worlda:b:c"], "ok": "Hello worlda:b:c", "post": true}
+{"fn": "file_title", "args": ["src/a/b.tssrc/a/b.ts"], "ok": "B", "post": true}
+{"fn": "file_title", "args": ["src/a/b.tsns:key.path"], "ok": "B.tsns:key", "post": true}
+{"fn": "file_title", "args": ["abé"], "ok": "Abé", "post": true}
+{"fn": "file_title", "args": ["straßea😀b😀c"], "ok": "Straßea😀b😀c", "post": true}
+{"fn": "file_title", "args": ["Hello Worldline1\nline2"], "ok": "Hello Worldline1\nline2", "post": true}
+{"fn": "file_title", "args": ["日本語のテキストa:b:c"], "ok": "日本語のテキストa:b:c", "post": true}
+{"fn": "file_title", "args": ["ababc"], "ok": "Ababc", "post": true}
+{"fn": "file_title", "args": ["abca..b"], "ok": "Abca.", "post": true}
+{"fn": "file_title", "args": ["a😀b😀cİstanbul"], "ok": "A😀b😀cİstanbul", "post": true}
+{"fn": "file_title", "args": ["key_name-1﻿bom"], "ok": "Key name 1﻿bom", "post": true}
+{"fn": "file_title", "args": ["a..bİstanbul"], "ok": "A.", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.jsonline1\nline2"], "ok": "*.jsonline1\nline2", "post": true}
+{"fn": "file_title", "args": ["  padded  é"], "ok": "Padded  é", "post": true}
+{"fn": "file_title", "args": ["HELLO./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["a:b:c日本語のテキスト"], "ok": "A:b:c日本語のテキスト", "post": true}
+{"fn": "file_title", "args": ["﻿bom./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["a./x/**/*.json"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["HELLO  padded  "], "ok": "HELLO  padded", "post": true}
+{"fn": "file_title", "args": ["abcab"], "ok": "Abcab", "post": true}
+{"fn": "file_title", "args": [":a😀b😀c"], "ok": ":a😀b😀c", "post": true}
+{"fn": "file_title", "args": ["ünïcödéa"], "ok": "Ünïcödéa", "post": true}
+{"fn": "file_title", "args": ["ns:key.pathabc"], "ok": "Ns:key", "post": true}
+{"fn": "file_title", "args": ["Hello Worldab"], "ok": "Hello Worldab", "post": true}
+{"fn": "file_title", "args": ["key_name-1a"], "ok": "Key name 1a", "post": true}
+{"fn": "file_title", "args": ["İstanbulé"], "ok": "İstanbulé", "post": true}
+{"fn": "file_title", "args": [":src/a/b.ts"], "ok": "B", "post": true}
+{"fn": "file_title", "args": ["absrc/a/b.ts"], "ok": "B", "post": true}
+{"fn": "file_title", "args": ["ahello"], "ok": "Ahello", "post": true}
+{"fn": "file_title", "args": ["line1\nline2hello"], "ok": "Line1\nline2hello", "post": true}
+{"fn": "file_title", "args": ["trailing.  padded  "], "ok": "Trailing.  padded", "post": true}
+{"fn": "file_title", "args": ["﻿bomabc"], "ok": "﻿bomabc", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} itemsé"], "ok": "{name} has {count} itemsé", "post": true}
+{"fn": "file_title", "args": ["a😀b😀cemoji 👍🏽 mix"], "ok": "A😀b😀cemoji 👍🏽 mix", "post": true}
+{"fn": "file_title", "args": ["Hello Worldİstanbul"], "ok": "Hello Worldİstanbul", "post": true}
+{"fn": "file_title", "args": ["ab😀"], "ok": "Ab😀", "post": true}
+{"fn": "file_title", "args": ["éa:b:c"], "ok": "Éa:b:c", "post": true}
+{"fn": "file_title", "args": ["İstanbulline1\nline2"], "ok": "İstanbulline1\nline2", "post": true}
+{"fn": "file_title", "args": ["ns:key.path{name} has {count} items"], "ok": "Ns:key.path{name} has {count} items", "post": true}
+{"fn": "file_title", "args": ["İstanbula..b"], "ok": "İstanbula.", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.jsona😀b😀c"], "ok": "*.jsona😀b😀c", "post": true}
+{"fn": "file_title", "args": ["ΣΊΣΥΦΟΣtrailing."], "ok": "ΣΊΣΥΦΟΣtrailing.", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.json  padded  "], "ok": "*.json  padded", "post": true}
+{"fn": "file_title", "args": ["hello worldünïcödé"], "ok": "Hello worldünïcödé", "post": true}
+{"fn": "file_title", "args": ["tab\tseparatedemoji 👍🏽 mix"], "ok": "Tab\tseparatedemoji 👍🏽 mix", "post": true}
+{"fn": "file_title", "args": ["éline1\nline2"], "ok": "Éline1\nline2", "post": true}
+{"fn": "file_title", "args": ["ahello world"], "ok": "Ahello world", "post": true}
+{"fn": "file_title", "args": [".leadinga"], "ok": "", "post": true}
+{"fn": "file_title", "args": ["a:b:cemoji 👍🏽 mix"], "ok": "A:b:cemoji 👍🏽 mix", "post": true}
+{"fn": "file_title", "args": ["aİstanbul"], "ok": "Aİstanbul", "post": true}
+{"fn": "file_title", "args": ["hellokey_name-1"], "ok": "Hellokey name 1", "post": true}
+{"fn": "file_title", "args": ["Hello Worldhello"], "ok": "Hello Worldhello", "post": true}
+{"fn": "file_title", "args": ["éns:key.path"], "ok": "Éns:key", "post": true}
+{"fn": "file_title", "args": ["abcns:key.path"], "ok": "Abcns:key", "post": true}
+{"fn": "file_title", "args": ["abİstanbul"], "ok": "Abİstanbul", "post": true}
+{"fn": "file_title", "args": ["tab\tseparatedtab\tseparated"], "ok": "Tab\tseparatedtab\tseparated", "post": true}
+{"fn": "file_title", "args": ["line1\nline2😀"], "ok": "Line1\nline2😀", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} itemsa.b.c"], "ok": "{name} has {count} itemsa.b", "post": true}
+{"fn": "file_title", "args": ["a😀"], "ok": "A😀", "post": true}
+{"fn": "file_title", "args": ["HELLO日本語のテキスト"], "ok": "HELLO日本語のテキスト", "post": true}
+{"fn": "file_title", "args": ["hello worldstraße"], "ok": "Hello worldstraße", "post": true}
+{"fn": "file_title", "args": [".leadinga..b"], "ok": ".leadinga.", "post": true}
+{"fn": "file_title", "args": ["  padded  日本語のテキスト"], "ok": "Padded  日本語のテキスト", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.jsonab"], "ok": "*", "post": true}
+{"fn": "file_title", "args": ["a..bemoji 👍🏽 mix"], "ok": "A..bemoji 👍🏽 mix", "post": true}
+{"fn": "file_title", "args": ["a😀b😀ctrailing."], "ok": "A😀b😀ctrailing.", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} itemsa😀b😀c"], "ok": "{name} has {count} itemsa😀b😀c", "post": true}
+{"fn": "file_title", "args": ["😀hello"], "ok": "😀hello", "post": true}
+{"fn": "file_title", "args": ["﻿bomns:key.path"], "ok": "﻿bomns:key", "post": true}
+{"fn": "file_title", "args": ["hello worlda..b"], "ok": "Hello worlda.", "post": true}
+{"fn": "file_title", "args": ["İstanbulHELLO"], "ok": "İstanbulHELLO", "post": true}
+{"fn": "file_title", "args": [".leadingkey_name-1"], "ok": ".leadingkey name 1", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} itemsHello World"], "ok": "{name} has {count} itemsHello World", "post": true}
+{"fn": "file_title", "args": ["abctrailing."], "ok": "Abctrailing.", "post": true}
+{"fn": "file_title", "args": ["helloHello World"], "ok": "HelloHello World", "post": true}
+{"fn": "file_title", "args": ["emoji 👍🏽 mixhello"], "ok": "Emoji 👍🏽 mixhello", "post": true}
+{"fn": "file_title", "args": ["HELLO😀"], "ok": "HELLO😀", "post": true}
+{"fn": "file_title", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": "B", "post": true}
+{"fn": "file_title", "args": ["﻿bomstraße"], "ok": "﻿bomstraße", "post": true}
+{"fn": "file_title", "args": ["ünïcödéa:b:c"], "ok": "Ünïcödéa:b:c", "post": true}
+{"fn": "file_title", "args": ["line1\nline2ΣΊΣΥΦΟΣ"], "ok": "Line1\nline2ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "file_title", "args": [".leadingünïcödé"], "ok": ".leadingünïcödé", "post": true}
+{"fn": "file_title", "args": ["  padded  trailing."], "ok": "Padded  trailing.", "post": true}
+{"fn": "file_title", "args": ["abab"], "ok": "Abab", "post": true}
+{"fn": "file_title", "args": ["Hello Worlda"], "ok": "Hello Worlda", "post": true}
+{"fn": "file_title", "args": ["HELLOstraße"], "ok": "HELLOstraße", "post": true}
+{"fn": "file_title", "args": ["straßetab\tseparated"], "ok": "Straßetab\tseparated", "post": true}
+{"fn": "file_title", "args": [":trailing."], "ok": ":trailing.", "post": true}
+{"fn": "file_title", "args": ["src/a/b.tsünïcödé"], "ok": "B.tsünïcödé", "post": true}
+{"fn": "file_title", "args": ["hellons:key.path"], "ok": "Hellons:key", "post": true}
+{"fn": "file_title", "args": ["straßestraße"], "ok": "Straßestraße", "post": true}
+{"fn": "file_title", "args": ["tab\tseparated日本語のテキスト"], "ok": "Tab\tseparated日本語のテキスト", "post": true}
+{"fn": "file_title", "args": ["😀a..b"], "ok": "😀a.", "post": true}
+{"fn": "file_title", "args": ["./x/**/*.jsoné"], "ok": "*.jsoné", "post": true}
+{"fn": "file_title", "args": ["héllo wörld"], "ok": "Héllo wörld", "post": true}
+{"fn": "file_title", "args": ["👍🏽 thumbs"], "ok": "👍🏽 thumbs", "post": true}
+{"fn": "file_title", "args": ["日本語"], "ok": "日本語", "post": true}
+{"fn": "file_title", "args": ["ılık ırmak"], "ok": "Ilık ırmak", "post": true}
+{"fn": "file_title", "args": ["👨‍👩‍👧 family"], "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "file_title", "args": ["a b"], "ok": "A b", "post": true}
+{"fn": "file_title", "args": ["a😀b"], "ok": "A😀b", "post": true}
+{"fn": "file_title", "args": ["a²b x½ y①"], "ok": "A²b x½ y①", "post": true}
+{"fn": "file_title", "args": ["aⅠb Ⅻ"], "ok": "AⅠb Ⅻ", "post": true}
+{"fn": "file_title", "args": ["a𐐀b 𝐀bc"], "ok": "A𐐀b 𝐀bc", "post": true}
+{"fn": "file_title", "args": ["कि ٣٤"], "ok": "कि ٣٤", "post": true}
+{"fn": "clean_name", "args": [0], "ok": null, "post": true}
+{"fn": "clean_name", "args": [["a", 1]], "ok": "['a', 1]", "post": true}
+{"fn": "clean_name", "args": [{}], "ok": null, "post": true}
+{"fn": "clean_name", "args": [[]], "ok": null, "post": true}
+{"fn": "clean_name", "args": [{"a": {"b": "c"}}], "ok": "{'a': {'b': 'c'}}", "post": true}
+{"fn": "clean_name", "args": ["x"], "ok": "x", "post": true}
+{"fn": "clean_name", "args": [true], "ok": "True", "post": true}
+{"fn": "clean_name", "args": [{"a": "b"}], "ok": "{'a': 'b'}", "post": true}
+{"fn": "clean_name", "args": [null], "ok": null, "post": true}
+{"fn": "clean_name", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": "{'zebra': 1, 'apple': 2, '10': 3, '2': 4, 'é': 5, 'Apple': 6}", "post": true}
+{"fn": "clean_name", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": "{'n': 9007199254740993, 'f': 1e+21, 't': 0.1, 'neg': -7}", "post": true}
+{"fn": "clean_name", "args": [{"extra": {"keep": "v1"}}], "ok": "{'extra': {'keep': 'v1'}}", "post": true}
+{"fn": "clean_name", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": "{'extra': {'keep': 'v1'}, 'value': None}", "post": true}
+{"fn": "clean_name", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": "{'extra': {'keep': 'v1'}, 'value': False}", "post": true}
+{"fn": "clean_name", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": "{'extra': {'keep': 'v1'}, 'value': 0}", "post": true}
+{"fn": "clean_name", "args": [[3, 1, 2]], "ok": "[3, 1, 2]", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "trailing.", "file": "é"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "H", "label": "ns:key.path"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b😀c", "file": "hello world", "label": "trailing."}, "ok": "a😀b😀c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello", "file": "./x/**/*.json"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "", "label": "a:b:c"}, "ok": "a:b:c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "﻿bom", "label": "key_name-1hello"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a..", "file": "a..b", "label": "abc"}, "ok": "a..", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c", "file": "trailing."}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語のテキスト", "file": "a", "label": "a"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "file": "ns:key.path", "label": "tab\tseparated"}, "ok": "Hello World", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a.b.c日本語のテキスト", "file": "﻿bom", "label": "straße"}, "ok": "a.b.c日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a..b", "file": "﻿bom", "label": "hello"}, "ok": "a..b", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello", "label": "a:b:c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ{name} has {count} items", "file": "{name} has {count} items", "label": ".leading"}, "ok": "ΣΊΣΥΦΟΣ{name} has {count} items", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "  padded  ", "file": "line1\nline2"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a", "file": "trailing.", "label": "a"}, "ok": "a", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "c", "file": "ünïcödéa😀b😀c", "label": "  padded  ﻿bom"}, "ok": "c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bomΣΊΣΥΦΟΣ", "file": "étrailing.", "label": "ΦΟ"}, "ok": "﻿bomΣΊΣΥΦΟΣ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": ":", "label": "HELLO"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "abc", "file": "trailing.é", "label": "line1\nline2"}, "ok": "abc", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "**/*.JSO", "file": "./x/**/*.json"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello﻿bom", "file": "line1\nline2a", "label": "tab\tseparatedsrc/a/b.ts"}, "ok": "hello﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "straße", "file": "straßea😀b😀c", "label": "  padded  "}, "ok": "straße", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "H", "file": "{name} has {count} items", "label": "Hello World"}, "ok": "H", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello", "file": "", "label": "el"}, "ok": "hello", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "HELLO", "file": ".leading", "label": "O"}, "ok": "HELLO", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "c", "file": "a😀b😀c", "label": "line1\nline2"}, "ok": "c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello world", "file": "src/a/b.ts", "label": "日本語のテキストtab\tseparated"}, "ok": "hello world", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ns:key.path", "file": "a😀b😀c", "label": "straße"}, "ok": "ns:key.path", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "label": "hello"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "é"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "tab\tseparated", "file": "a😀b😀c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c", "file": "a.b.c", "label": "ab"}, "ok": "a:b:c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "é"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "straße"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "trailing.", "label": "a.b.cé"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": ".leading", "file": "", "label": ":"}, "ok": ".leading", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ日本語のテキスト", "file": "src/a/b.ts", "label": "﻿boma..b"}, "ok": "ΣΊΣΥΦΟΣ日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "a:b:c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": "AB", "label": "ΣΊΣΥΦΟΣ"}, "ok": "ab", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "straße", "label": "Hello World"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "abc", "file": "c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "abca:b:c", "file": "bca:b:c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a.b.c"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "line1\nline2", "file": "é", "label": "trailing."}, "ok": "line1\nline2", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "key_name-1", "label": "y_nam"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "l", "file": "hello"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello world", "file": "aHELLO", "label": "a😀b😀c"}, "ok": "hello world", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "key_name-1", "file": "a..b"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "  padded  "}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b😀cemoji 👍🏽 mix"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'file' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "  padded    padded  ", "label": ""}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "src/a/b.ts", "file": "S", "label": "a:b:c"}, "ok": "src/a/b.ts", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello world", "file": "./x/**/*.json", "label": "😀src/a/b.ts"}, "ok": "hello world", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "file": "日本語のテキスト"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ca", "file": ":", "label": "a:b:cab"}, "ok": "ca", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "file": "Hello World"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "src/a/b.ts日本語のテキスト", "label": "スト"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "İstanbul", "file": "TANB"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "HELLO", "file": "hello world"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ./x/**/*.json", "file": "./x/**/*.json", "label": "😀"}, "ok": "ΣΊΣΥΦΟΣ./x/**/*.json", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "label": "{name} has {count} items"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "HELLO", "label": ":"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ns:key.path", "file": "HELLO", "label": "a:b:c"}, "ok": "ns:key.path", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ", "file": "日本語のテキスト"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello world", "file": "line1\nline2", "label": "ΣΊΣΥΦΟΣ"}, "ok": "hello world", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": ".B.C", "file": "a.b.c", "label": "a:b:c"}, "ok": ".B.C", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "trailing.", "file": ":"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "ünïcödéa😀b😀c", "label": "./x/**/*.json"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": "line1\nline2", "label": "﻿bom"}, "ok": "ab", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b😀ca.b.c", "file": "ns:key.path", "label": "a..b"}, "ok": "a😀b😀ca.b.c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c", "file": "😀"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "tems", "label": "{name} has {count} items"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "{name} has {count} items.leading"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello world"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'file' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "straße", "file": "﻿bom", "label": "RASSE"}, "ok": "straße", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "src/a/b.ts./x/**/*.json"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ünïcödéa.b.c", "file": "hello", "label": "emoji 👍🏽 mix"}, "ok": "ünïcödéa.b.c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "trailing.tab\tseparated"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "😀", "file": "line1\nline2a"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "src/a/b.ts", "file": "rc/a/b.t"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "😀", "file": "﻿bom", "label": "bom"}, "ok": "😀", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "key_name-1", "file": "hello"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "w", "file": "hello world", "label": "a:b:c"}, "ok": "w", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "helloİstanbul", "file": "src/a/b.ts", "label": "İstanbul"}, "ok": "helloİstanbul", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a", "file": "a"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "😀./x/**/*.json", "file": "ns:key.path", "label": "emoji 👍🏽 mix"}, "ok": "😀./x/**/*.json", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "b", "file": "ab", "label": "日本語のテキスト"}, "ok": "b", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "src/a/b.ts", "label": "a:b:c"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "́", "file": "é", "label": "src/a/b.ts"}, "ok": "́", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a:b:c"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a:b:c", "label": ""}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "key_name-1", "file": "{name} has {count} items", "label": "İstanbul﻿bom"}, "ok": "key_name-1", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "emoji 👍🏽 mix", "label": "trailing."}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "key_name-1", "file": "ns:key.path"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "hello"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b😀c", "file": "Hello World"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "label": "key_name-1"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": ":", "label": "hello world"}, "ok": "ab", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": ".leadingHello World", "file": "ns:key.path", "label": "日本語のテキスト"}, "ok": ".leadingHello World", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c", "file": "ΣΊΣΥΦΟΣ", "label": "日本語のテキスト"}, "ok": "a:b:c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "src/a/b.ts", "file": ":", "label": "a:b:c"}, "ok": "src/a/b.ts", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "trailing.", "file": "abc"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "label": "İstanbul"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語のテキスト", "file": "ab﻿bom", "label": "ab﻿"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "  padded  ", "label": "  "}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語のテキスト", "file": "  padded  ", "label": "ns:key.path"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "ünïcödé", "label": "ïcö"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "tab\tseparated", "label": "ab"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "İstanbul", "label": "anbul"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a..b", "label": "a.b.c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "İstanbul./x/**/*.json", "file": "ul./x/**/*", "label": "abcsrc/a/b.ts"}, "ok": "İstanbul./x/**/*.json", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "trailing."}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'file' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello", "label": "line1\nline2.leading"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "", "label": "a.b.c:"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": "ab", "label": "trailing."}, "ok": "ab", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ünïcödé", "label": "a:b:c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "file": "😀", "label": "Hello Worldé"}, "ok": "Hello World", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b😀c", "file": ":", "label": "😀"}, "ok": "a😀b😀c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c:", "file": "﻿bom", "label": "ns:key.path"}, "ok": "a:b:c:", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "ΣΊΣΥΦΟΣ"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": ".leading", "label": "ΣΊΣΥΦΟΣ.leading"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "trailing.", "file": "😀"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ", "label": "ΟΣ"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "😀", "label": "a😀b😀c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "label": "hello world"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b😀c"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'file' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "emoji 👍🏽 mix", "file": "a.b.c", "label": "İstanbul"}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "", "label": "日本語のテキスト"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "line1\nline2", "label": "﻿bom"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a  padded  ", "file": ":", "label": "日本語のテキスト"}, "ok": "a  padded", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": ":B", "label": "a:b:c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "İst", "file": "tab\tseparated", "label": "İstanbul"}, "ok": "İst", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a..b", "label": "ns:key.pathé"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "file": "{name} has {count} items"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "ünïcödé{name} has {count} items", "label": "ΣΊΣΥΦΟΣ"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "{name} has {count} items", "file": "AS {COUNT} ITEM"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "ト", "label": "日本語のテキスト"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "helloa..b", "file": "日本語のテキスト", "label": "o"}, "ok": "helloa..b", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "ünïcödé"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "helloa"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "{name} has {count} items"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語のテキスト", "file": "emoji 👍🏽 mix", "label": "{name} has {count} items"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "./x/**/*.jsonΣΊΣΥΦΟΣ", "file": ":", "label": "a..b"}, "ok": "./x/**/*.jsonΣΊΣΥΦΟΣ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": "ns:key.path", "label": "ns:k"}, "ok": "ab", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ", "file": "line1\nline2", "label": "ΣΊΣΥΦΟΣ"}, "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "line1\nline2", "file": "abc", "label": "ab"}, "ok": "line1\nline2", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ünïcödé", "file": "", "label": "key_name-1"}, "ok": "ünïcödé", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "label": "a..b"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ", "file": "﻿bom", "label": "Hello World"}, "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello", "file": "😀{name} has {count} items"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a", "file": "A"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a..babc", "file": "", "label": "😀"}, "ok": "a..babc", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a.b.c", "label": "ΣΊΣΥΦΟΣ"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "NG", "file": "İstanbul", "label": ".leading"}, "ok": "NG", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "file": "", "label": "ns:key.patha..b"}, "ok": "Hello World", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "file": "😀", "label": "src/a/b.ts"}, "ok": "é", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "moji ", "label": "emoji 👍🏽 mix"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "./x/**/*.json", "label": "**/*."}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "tab\tseparated./x/**/*.json", "file": "src/a/b.ts", "label": "ünïcödéhello"}, "ok": "tab\tseparated./x/**/*.json", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "😀", "file": "a.b.c"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": "a"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "HELLO", "file": "::"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "src/a/b.ts", "file": "ns:key.path", "label": "ns:key.pathHELLO"}, "ok": "src/a/b.ts", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c", "file": ":ab", "label": "hello"}, "ok": "a:b:c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a..b./x/**/*.json", "file": ":", "label": "a.b.c"}, "ok": "a..b./x/**/*.json", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "  padded  tab\tseparated", "file": "a😀b😀c", "label": "a"}, "ok": "padded  tab\tseparated", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "{name} has {count} items", "file": "é", "label": "trailing."}, "ok": "{name} has {count} items", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a:b:c", "file": ":é", "label": "trailing."}, "ok": "a:b:c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "trailing.hello", "label": ".leading./x/**/*.json"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a.b.c", "file": "a:b:cΣΊΣΥΦΟΣ", "label": "."}, "ok": "a.b.c", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "key_name-1"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'file' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a:b:ca", "label": ".leading"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "helloΣΊΣΥΦΟΣ", "file": "hello worldHELLO", "label": "ns:key.path"}, "ok": "helloΣΊΣΥΦΟΣ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a..b"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'file' and 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "😀"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "label": ":"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語のテキスト", "file": "key_name-1", "label": "日本語のテキスト"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "a😀b😀c", "label": "HELLO"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "hello", "label": ""}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "key_name-1a.b.c"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a", "file": "A", "label": "key_name-1"}, "ok": "a", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": ".leadinga", "file": "İstanbul"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ünïcödé", "file": "a..b"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "./x/**/*.json", "label": "n"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語のテキスト", "file": ".leading", "label": "﻿bom"}, "ok": "日本語のテキスト", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "pa", "file": "tab\tseparated"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "emoji 👍🏽 mix", "file": "HELLOtrailing.", "label": "./x/**/*.json"}, "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"label": "ab"}, "error": "TypeError: project_title() missing 2 required keyword-only arguments: 'name' and 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ab", "file": "ad", "label": ".leading"}, "ok": "ab", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "./x/**/*.json", "file": "hello world", "label": "emoji 👍🏽 mix"}, "ok": "./x/**/*.json", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "İstanbul", "label": "key_name-1"}, "ok": "İstanbul", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "éns:key.path", "file": "İstanbul", "label": "b"}, "ok": "éns:key.path", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Hello World", "file": "é", "label": "ΣΊΣΥΦΟΣ./x/**/*.json"}, "ok": "Hello World", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "İstanbul", "file": "é"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "{name} has {count} items", "label": "e} has"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom.leading", "file": "tab\tseparated", "label": "ab\tseparated"}, "ok": "﻿bom.leading", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "HELLO", "file": ":", "label": "O"}, "ok": "HELLO", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"file": "tab\tseparated", "label": "a..b"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'name'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "héllo wörld", "file": "tab\tseparated", "label": "a..b"}, "ok": "héllo wörld", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "👍🏽 thumbs", "file": "tab\tseparated", "label": "a..b"}, "ok": "👍🏽 thumbs", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "日本語", "file": "tab\tseparated", "label": "a..b"}, "ok": "日本語", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "tab\tseparated", "label": "a..b"}, "ok": "Tab\tseparated", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "é", "file": "tab\tseparated", "label": "a..b"}, "ok": "é", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "İstanbul", "file": "tab\tseparated", "label": "a..b"}, "ok": "İstanbul", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "straße", "file": "tab\tseparated", "label": "a..b"}, "ok": "straße", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ılık ırmak", "file": "tab\tseparated", "label": "a..b"}, "ok": "ılık ırmak", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "👨‍👩‍👧 family", "file": "tab\tseparated", "label": "a..b"}, "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a b", "file": "tab\tseparated", "label": "a..b"}, "ok": "a b", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "ΣΊΣΥΦΟΣ", "file": "tab\tseparated", "label": "a..b"}, "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a😀b", "file": "tab\tseparated", "label": "a..b"}, "ok": "a😀b", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a²b x½ y①", "file": "tab\tseparated", "label": "a..b"}, "ok": "a²b x½ y①", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "aⅠb Ⅻ", "file": "tab\tseparated", "label": "a..b"}, "ok": "aⅠb Ⅻ", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "a𐐀b 𝐀bc", "file": "tab\tseparated", "label": "a..b"}, "ok": "a𐐀b 𝐀bc", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "कि ٣٤", "file": "tab\tseparated", "label": "a..b"}, "ok": "कि ٣٤", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "label": "a..b"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'file'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "héllo wörld", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "👍🏽 thumbs", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "日本語", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "é", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "İstanbul", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "straße", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "ılık ırmak", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "👨‍👩‍👧 family", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "a b", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "ΣΊΣΥΦΟΣ", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "a😀b", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "﻿bom", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "a²b x½ y①", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "aⅠb Ⅻ", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "a𐐀b 𝐀bc", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "कि ٣٤", "label": "a..b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated"}, "error": "TypeError: project_title() missing 1 required keyword-only argument: 'label'", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "héllo wörld"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "👍🏽 thumbs"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "日本語"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": ""}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "é"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "İstanbul"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "straße"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "ılık ırmak"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "👨‍👩‍👧 family"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "a b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "ΣΊΣΥΦΟΣ"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "a😀b"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "﻿bom"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "a²b x½ y①"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "aⅠb Ⅻ"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "a𐐀b 𝐀bc"}, "ok": "﻿bom", "post": true}
+{"fn": "project_title", "args": [], "kwargs": {"name": "﻿bom", "file": "tab\tseparated", "label": "कि ٣٤"}, "ok": "﻿bom", "post": true}
+{"fn": "file_title", "args": ["front_arm_v3.step"], "ok": "Front arm v3", "post": true,"from":{"source":"inputs","line":1,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["a/b\\c--d__e.STP"], "ok": "C d e", "post": true,"from":{"source":"inputs","line":2,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["a.b.c"], "ok": "A.b", "post": true,"from":{"source":"inputs","line":3,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["noext"], "ok": "Noext", "post": true,"from":{"source":"inputs","line":4,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x.tar.gz\n"], "ok": "X.tar", "post": true,"from":{"source":"inputs","line":5,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x.ſtl"], "ok": "X", "post": true,"from":{"source":"inputs","line":6,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x.çx"], "ok": "X.çx", "post": true,"from":{"source":"inputs","line":7,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": [""], "ok": "", "post": true,"from":{"source":"inputs","line":8,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["_.step"], "ok": "", "post": true,"from":{"source":"inputs","line":9,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": [".bashrc"], "ok": "", "post": true,"from":{"source":"inputs","line":10,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x.st-l"], "ok": "X.st l", "post": true,"from":{"source":"inputs","line":11,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["a _b-_-c.obj"], "ok": "A  b c", "post": true,"from":{"source":"inputs","line":12,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["Wärmetauscher.step"], "ok": "Wärmetauscher", "post": true,"from":{"source":"inputs","line":13,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["ßeam.stl"], "ok": "SSeam", "post": true,"from":{"source":"inputs","line":14,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["ǆoint.igs"], "ok": "Ǆoint", "post": true,"from":{"source":"inputs","line":15,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["part.İnp"], "ok": "Part", "post": true,"from":{"source":"inputs","line":16,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["part.Key"], "ok": "Part", "post": true,"from":{"source":"inputs","line":17,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["dir/"], "ok": "", "post": true,"from":{"source":"inputs","line":18,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x."], "ok": "X.", "post": true,"from":{"source":"inputs","line":19,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x._"], "ok": "X", "post": true,"from":{"source":"inputs","line":20,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": [".."], "ok": "..", "post": true,"from":{"source":"inputs","line":21,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["x.STEP\n\n"], "ok": "X.STEP", "post": true,"from":{"source":"inputs","line":22,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": ["  spaced name .step  "], "ok": "Spaced name .step", "post": true,"from":{"source":"inputs","line":23,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "file_title", "args": [null], "ok": "", "post": true,"from":{"source":"inputs","line":24,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["  a \t b "], "ok": "a b", "post": true,"from":{"source":"inputs","line":25,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [""], "ok": null, "post": true,"from":{"source":"inputs","line":26,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [null], "ok": null, "post": true,"from":{"source":"inputs","line":27,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [0], "ok": null, "post": true,"from":{"source":"inputs","line":28,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [[1, "a"]], "ok": "[1, 'a']", "post": true,"from":{"source":"inputs","line":29,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [{"k": 1.5}], "ok": "{'k': 1.5}", "post": true,"from":{"source":"inputs","line":30,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y"], "ok": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "post": true,"from":{"source":"inputs","line":31,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [true], "ok": "True", "post": true,"from":{"source":"inputs","line":32,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["é　é"], "ok": "é é", "post": true,"from":{"source":"inputs","line":33,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["a\u001cb"], "ok": "a b", "post": true,"from":{"source":"inputs","line":34,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["line\nbreak"], "ok": "line break", "post": true,"from":{"source":"inputs","line":35,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": ["  "], "ok": null, "post": true,"from":{"source":"inputs","line":36,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [1e+16], "ok": "1e+16", "post": true,"from":{"source":"inputs","line":37,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [0.5], "ok": "0.5", "post": true,"from":{"source":"inputs","line":38,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "clean_name", "args": [[]], "ok": null, "post": true,"from":{"source":"inputs","line":39,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": null, "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":40,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": null, "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":41,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": null, "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":42,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": null, "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":43,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "w.step", "label": null}, "ok": "W", "post": true,"from":{"source":"inputs","line":44,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "w.step", "label": ""}, "ok": "W", "post": true,"from":{"source":"inputs","line":45,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "w.step", "label": " "}, "ok": "W", "post": true,"from":{"source":"inputs","line":46,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "w.step", "label": "external_cfd"}, "ok": "W", "post": true,"from":{"source":"inputs","line":47,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "", "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":48,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "", "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":49,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "", "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":50,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": "", "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":51,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": ".bashrc", "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":52,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": ".bashrc", "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":53,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": ".bashrc", "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":54,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": null, "file": ".bashrc", "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":55,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": null, "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":56,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": null, "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":57,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": null, "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":58,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": null, "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":59,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "w.step", "label": null}, "ok": "W", "post": true,"from":{"source":"inputs","line":60,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "w.step", "label": ""}, "ok": "W", "post": true,"from":{"source":"inputs","line":61,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "w.step", "label": " "}, "ok": "W", "post": true,"from":{"source":"inputs","line":62,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "w.step", "label": "external_cfd"}, "ok": "W", "post": true,"from":{"source":"inputs","line":63,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "", "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":64,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "", "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":65,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "", "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":66,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": "", "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":67,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": ".bashrc", "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":68,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": ".bashrc", "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":69,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": ".bashrc", "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":70,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "", "file": ".bashrc", "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":71,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": null, "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":72,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": null, "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":73,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": null, "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":74,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": null, "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":75,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "w.step", "label": null}, "ok": "W", "post": true,"from":{"source":"inputs","line":76,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "w.step", "label": ""}, "ok": "W", "post": true,"from":{"source":"inputs","line":77,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "w.step", "label": " "}, "ok": "W", "post": true,"from":{"source":"inputs","line":78,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "w.step", "label": "external_cfd"}, "ok": "W", "post": true,"from":{"source":"inputs","line":79,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "", "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":80,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "", "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":81,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "", "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":82,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": "", "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":83,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": ".bashrc", "label": null}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":84,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": ".bashrc", "label": ""}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":85,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": ".bashrc", "label": " "}, "ok": "Untitled project", "post": true,"from":{"source":"inputs","line":86,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": " ", "file": ".bashrc", "label": "external_cfd"}, "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":87,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": null, "label": null}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":88,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": null, "label": ""}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":89,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": null, "label": " "}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":90,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": null, "label": "external_cfd"}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":91,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "w.step", "label": null}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":92,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "w.step", "label": ""}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":93,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "w.step", "label": " "}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":94,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "w.step", "label": "external_cfd"}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":95,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "", "label": null}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":96,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "", "label": ""}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":97,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "", "label": " "}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":98,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": "", "label": "external_cfd"}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":99,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": null}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":100,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": ""}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":101,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": " "}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":102,"file":"rust/projects-rs/inputs.jsonl"}}
+{"fn": "project_title", "args": [], "kwargs": {"name": "Rail", "file": ".bashrc", "label": "external_cfd"}, "ok": "Rail", "post": true,"from":{"source":"inputs","line":103,"file":"rust/projects-rs/inputs.jsonl"}}

@@ -1,0 +1,103 @@
+{"fn": "file_title", "args": ["front_arm_v3.step"]}
+{"fn": "file_title", "args": ["a/b\\c--d__e.STP"]}
+{"fn": "file_title", "args": ["a.b.c"]}
+{"fn": "file_title", "args": ["noext"]}
+{"fn": "file_title", "args": ["x.tar.gz\n"]}
+{"fn": "file_title", "args": ["x.ſtl"]}
+{"fn": "file_title", "args": ["x.çx"]}
+{"fn": "file_title", "args": [""]}
+{"fn": "file_title", "args": ["_.step"]}
+{"fn": "file_title", "args": [".bashrc"]}
+{"fn": "file_title", "args": ["x.st-l"]}
+{"fn": "file_title", "args": ["a _b-_-c.obj"]}
+{"fn": "file_title", "args": ["Wärmetauscher.step"]}
+{"fn": "file_title", "args": ["ßeam.stl"]}
+{"fn": "file_title", "args": ["ǆoint.igs"]}
+{"fn": "file_title", "args": ["part.İnp"]}
+{"fn": "file_title", "args": ["part.Key"]}
+{"fn": "file_title", "args": ["dir/"]}
+{"fn": "file_title", "args": ["x."]}
+{"fn": "file_title", "args": ["x._"]}
+{"fn": "file_title", "args": [".."]}
+{"fn": "file_title", "args": ["x.STEP\n\n"]}
+{"fn": "file_title", "args": ["  spaced name .step  "]}
+{"fn": "file_title", "args": [null]}
+{"fn": "clean_name", "args": ["  a \t b "]}
+{"fn": "clean_name", "args": [""]}
+{"fn": "clean_name", "args": [null]}
+{"fn": "clean_name", "args": [0]}
+{"fn": "clean_name", "args": [[1, "a"]]}
+{"fn": "clean_name", "args": [{"k": 1.5}]}
+{"fn": "clean_name", "args": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx y"]}
+{"fn": "clean_name", "args": [true]}
+{"fn": "clean_name", "args": ["é　é"]}
+{"fn": "clean_name", "args": ["a\u001cb"]}
+{"fn": "clean_name", "args": ["line\nbreak"]}
+{"fn": "clean_name", "args": ["  "]}
+{"fn": "clean_name", "args": [1e+16]}
+{"fn": "clean_name", "args": [0.5]}
+{"fn": "clean_name", "args": [[]]}
+{"fn": "project_title", "kwargs": {"name": null, "file": null, "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": null, "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": null, "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": null, "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "w.step", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "w.step", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "w.step", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "w.step", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": "", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": ".bashrc", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": ".bashrc", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": ".bashrc", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": null, "file": ".bashrc", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": null, "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": null, "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": null, "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": null, "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "w.step", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "w.step", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "w.step", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "w.step", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": "", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": ".bashrc", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": ".bashrc", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": ".bashrc", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "", "file": ".bashrc", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": null, "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": null, "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": null, "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": null, "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "w.step", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "w.step", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "w.step", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "w.step", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": "", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": ".bashrc", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": ".bashrc", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": ".bashrc", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": " ", "file": ".bashrc", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": null, "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": null, "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": null, "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": null, "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "w.step", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "w.step", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "w.step", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "w.step", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": "", "label": "external_cfd"}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": null}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": ""}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": " "}, "args": []}
+{"fn": "project_title", "kwargs": {"name": "Rail", "file": ".bashrc", "label": "external_cfd"}, "args": []}

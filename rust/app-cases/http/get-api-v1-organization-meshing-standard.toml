@@ -6,7 +6,7 @@ path = "/api/v1/organization/meshing-standard"
 X-User-Id = "recorder-user"
 
 [response]
-status = 404
+status = 200
 optional_headers = []
 
 [response.headers]

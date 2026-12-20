@@ -1,0 +1,114 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/projects.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "projects-rs",
+  "exports": [
+    {
+      "name": "file_title",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "file",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clean_name",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "raw",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "project_title",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 41,
+      "params": [
+        {
+          "name": "name",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "file",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "label",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "run_item",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 87,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "group",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 110,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "list_projects",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 168,
+      "reason": "takes or returns a function"
+    },
+    {
+      "name": "read_project",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 179,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "rename_project",
+      "file": "src/meshpipeline/application/projects.py",
+      "line": 188,
+      "reason": "async: calling it returns a coroutine, not its result"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

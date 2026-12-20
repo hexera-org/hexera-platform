@@ -12,6 +12,16 @@
         "GET /api/v1/client-config"
       ],
       "switch": "RUST_ANYTHING_UNIT_INTAKE_FORMATS"
+    },
+    {
+      "name": "projects",
+      "crate": "projects-rs",
+      "path": "../projects-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/projects"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     }
   ],
   "kind": "http",

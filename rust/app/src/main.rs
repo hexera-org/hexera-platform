@@ -1,3 +1,5 @@
+mod auth;
+mod db;
 mod original;
 mod python_api;
 mod rate_limit;
@@ -12,6 +14,7 @@ use original::shutdown_signal;
 async fn main() {
     original::report_fallbacks();
     let original = original::Original::start().await;
+    python_api::set_original(original.clone());
     let app = units::router().with_state(original.clone());
     let port = std::env::var("PORT")
         .ok()

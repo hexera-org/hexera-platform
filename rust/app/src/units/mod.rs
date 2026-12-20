@@ -10,6 +10,7 @@ use axum::routing::get;
 use crate::original::{self, Original};
 
 mod intake_formats;
+mod projects;
 
 /// `RUST_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
 fn sent_to_original(unit: &str) -> bool {
@@ -22,6 +23,7 @@ pub fn router() -> Router<Original> {
             "/api/v1/client-config",
             get(route_0).fallback(original::proxy),
         )
+        .route("/api/v1/projects", get(route_1).fallback(original::proxy))
         .fallback(original::proxy)
 }
 
@@ -30,4 +32,11 @@ async fn route_0(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     intake_formats::handle("GET /api/v1/client-config", HashMap::new(), req).await
+}
+
+async fn route_1(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("PROJECTS") {
+        return original::proxy(State(original), req).await;
+    }
+    projects::handle("GET /api/v1/projects", HashMap::new(), req).await
 }

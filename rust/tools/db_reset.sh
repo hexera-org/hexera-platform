@@ -15,3 +15,5 @@ BEGIN
 END $$;
 SQL
 docker exec "$REDIS" redis-cli FLUSHALL >/dev/null
+# Seed the made-up tenant data the recordings read (rust/tools/seed.sql).
+docker exec -i "$PG" psql -q -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline < "$(dirname "$0")/seed.sql" >/dev/null

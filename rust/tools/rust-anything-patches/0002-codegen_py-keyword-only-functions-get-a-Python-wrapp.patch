@@ -1,0 +1,115 @@
+From 58b655b774ee7cbf56d7ea123761443e9b37e1b1 Mon Sep 17 00:00:00 2001
+From: port <port@example.com>
+Date: Sun, 20 Dec 2026 00:09:18 -0800
+Subject: [PATCH 2/5] codegen_py: keyword-only functions get a Python wrapper
+ with the original's signature
+
+---
+ src/codegen_py.rs | 77 +++++++++++++++++++++++++++++++++++++++++++++++
+ 1 file changed, 77 insertions(+)
+
+diff --git a/src/codegen_py.rs b/src/codegen_py.rs
+index f5efffb..486b3b0 100644
+--- a/src/codegen_py.rs
++++ b/src/codegen_py.rs
+@@ -1262,6 +1262,42 @@ fn keyword_map_literal(renamed: &[(String, String)]) -> String {
+         .join(", ")
+ }
+ 
++
++/// The Python wrapper for a function whose original takes keyword-only parameters: the same
++/// parameter list (defaults become a private sentinel, so leaving one out still lets the binding
++/// apply its default), calling the export under the same names. `None` when the function has no
++/// keyword-only parameter, has a rest parameter, or its parameters do not line up with the port's.
++fn keyword_only_wrapper(name: &str, source: &[Param], f: &PortFn) -> Option<String> {
++    if !source.iter().any(|p| p.keyword_only) || source.iter().any(|p| p.rest) {
++        return None;
++    }
++    let lined_up = source.len() == f.params.len()
++        && source
++            .iter()
++            .zip(&f.params)
++            .all(|(p, (n, _))| crate::bridge::snake_case(&p.name) == n.trim_start_matches("r#"));
++    if !lined_up {
++        return None;
++    }
++    let mut sig = Vec::new();
++    let mut star = false;
++    for p in source {
++        if p.keyword_only && !star {
++            star = true;
++            sig.push("*".to_string());
++        }
++        sig.push(if p.optional { format!("{}=_UNSET", p.name) } else { p.name.clone() });
++    }
++    let passed: String = source
++        .iter()
++        .map(|p| format!("('{0}', {0}), ", p.name))
++        .collect();
++    Some(format!(
++        "_native_{name} = {name}\n\n\ndef {name}({sig}):\n    return _native_{name}(**{{k: v for k, v in ({passed}) if v is not _UNSET}})\n\n\n",
++        sig = sig.join(", "),
++    ))
++}
++
+ /// The wrapper package: imports `_native`, converting structured values.
+ pub fn package_init(m: &Manifest, api: &PortApi) -> String {
+     // Structured values are converted in Rust (`pyconv.rs`): every export is the native one.
+@@ -1329,6 +1365,15 @@ pub fn package_init(m: &Manifest, api: &PortApi) -> String {
+                 name = f.js_name
+             );
+         }
++        // A function with keyword-only parameters gets a Python wrapper with the original's own
++        // signature, so a wrong call raises CPython's TypeError word for word ("missing 1 required
++        // keyword-only argument"), not PyO3's ("missing 1 required keyword argument").
++        if let Some(wrapper) = keyword_only_wrapper(&f.js_name, params_of(m, f, None), f) {
++            if !out.contains("\n_UNSET = object()\n") {
++                out.push_str("\n_UNSET = object()\n");
++            }
++            out.push_str(&wrapper);
++        }
+         names.push(f.js_name.clone());
+     }
+     for c in &api.classes {
+@@ -2753,6 +2798,38 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn keyword_only_functions_get_the_originals_signature_in_python() {
++        let param = |name: &str, optional: bool, keyword_only: bool| Param {
++            name: name.into(),
++            ts_type: "string".into(),
++            optional,
++            keyword_only,
++            ..Default::default()
++        };
++        let f = PortFn {
++            js_name: "title".into(),
++            rust_name: "title".into(),
++            params: vec![
++                ("part".into(), "String".into()),
++                ("name".into(), "Option<String>".into()),
++                ("label".into(), "Option<String>".into()),
++            ],
++            ret: "String".into(),
++            fallible: true,
++            is_async: false,
++        };
++        let source = [param("part", false, false), param("name", false, true), param("label", true, true)];
++        let wrapper = keyword_only_wrapper("title", &source, &f).unwrap();
++        assert!(wrapper.contains("def title(part, *, name, label=_UNSET):"), "{wrapper}");
++        assert!(wrapper.contains("_native_title = title"), "{wrapper}");
++        // No keyword-only parameter: the export stays the native function.
++        let plain = [param("part", false, false), param("name", false, false), param("label", true, false)];
++        assert!(keyword_only_wrapper("title", &plain, &f).is_none());
++        // Parameters that do not line up with the port's: no wrapper rather than a wrong one.
++        assert!(keyword_only_wrapper("title", &source[..2], &f).is_none());
++    }
++
+     fn verdict_port() -> PortFn {
+         PortFn {
+             js_name: "verdict".into(),
+-- 
+2.53.0
+

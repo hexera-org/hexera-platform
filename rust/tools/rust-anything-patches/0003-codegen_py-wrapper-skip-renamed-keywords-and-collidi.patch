@@ -1,0 +1,66 @@
+From af14052cf6371ff4adf33428bdbea0d55e52885e Mon Sep 17 00:00:00 2001
+From: port <port@example.com>
+Date: Sun, 20 Dec 2026 00:15:17 -0800
+Subject: [PATCH 3/5] codegen_py wrapper: skip renamed keywords and colliding
+ names; raw identifiers line up (review)
+
+---
+ src/codegen_py.rs | 24 ++++++++++++++++++++++--
+ 1 file changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/src/codegen_py.rs b/src/codegen_py.rs
+index 486b3b0..ef73b42 100644
+--- a/src/codegen_py.rs
++++ b/src/codegen_py.rs
+@@ -1262,7 +1262,6 @@ fn keyword_map_literal(renamed: &[(String, String)]) -> String {
+         .join(", ")
+ }
+ 
+-
+ /// The Python wrapper for a function whose original takes keyword-only parameters: the same
+ /// parameter list (defaults become a private sentinel, so leaving one out still lets the binding
+ /// apply its default), calling the export under the same names. `None` when the function has no
+@@ -1271,11 +1270,21 @@ fn keyword_only_wrapper(name: &str, source: &[Param], f: &PortFn) -> Option<Stri
+     if !source.iter().any(|p| p.keyword_only) || source.iter().any(|p| p.rest) {
+         return None;
+     }
++    // A parameter under another name in the binding (`maxLen` -> `max_len`): the drivers call the
++    // export with the binding's names, which a wrapper with the original's names would refuse.
++    // Names the wrapper itself uses would be shadowed inside it.
++    if source.iter().any(|p| {
++        crate::bridge::snake_case(&p.name).trim_start_matches("r#") != p.name
++            || p.name == "_UNSET"
++            || p.name.starts_with("_native_")
++    }) {
++        return None;
++    }
+     let lined_up = source.len() == f.params.len()
+         && source
+             .iter()
+             .zip(&f.params)
+-            .all(|(p, (n, _))| crate::bridge::snake_case(&p.name) == n.trim_start_matches("r#"));
++            .all(|(p, (n, _))| crate::bridge::snake_case(&p.name) == *n);
+     if !lined_up {
+         return None;
+     }
+@@ -2828,6 +2837,17 @@ mod tests {
+         assert!(keyword_only_wrapper("title", &plain, &f).is_none());
+         // Parameters that do not line up with the port's: no wrapper rather than a wrong one.
+         assert!(keyword_only_wrapper("title", &source[..2], &f).is_none());
++        // A keyword the binding renames (`maxLen` -> `max_len`): the drivers pass the binding's
++        // name, so the export stays as it was.
++        let camel = [param("part", false, false), param("maxLen", false, true), param("label", true, true)];
++        let mut g = f.clone();
++        g.params[1].0 = "max_len".into();
++        assert!(keyword_only_wrapper("title", &camel, &g).is_none());
++        // A raw identifier lines up (`type` is `r#type` in Rust).
++        let raw = [param("part", false, false), param("type", false, true), param("label", true, true)];
++        let mut h = f.clone();
++        h.params[1].0 = "r#type".into();
++        assert!(keyword_only_wrapper("title", &raw, &h).unwrap().contains("def title(part, *, type, label=_UNSET):"));
+     }
+ 
+     fn verdict_port() -> PortFn {
+-- 
+2.53.0
+

@@ -1,0 +1,85 @@
+From a9b1130901dcb407c02c7cebae6e82c0aa1af9d7 Mon Sep 17 00:00:00 2001
+From: port <port@example.com>
+Date: Sun, 20 Dec 2026 00:15:23 -0800
+Subject: [PATCH 4/5] rustfmt
+
+---
+ src/codegen_py.rs | 41 ++++++++++++++++++++++++++++++++++-------
+ 1 file changed, 34 insertions(+), 7 deletions(-)
+
+diff --git a/src/codegen_py.rs b/src/codegen_py.rs
+index ef73b42..8c97a82 100644
+--- a/src/codegen_py.rs
++++ b/src/codegen_py.rs
+@@ -1295,7 +1295,11 @@ fn keyword_only_wrapper(name: &str, source: &[Param], f: &PortFn) -> Option<Stri
+             star = true;
+             sig.push("*".to_string());
+         }
+-        sig.push(if p.optional { format!("{}=_UNSET", p.name) } else { p.name.clone() });
++        sig.push(if p.optional {
++            format!("{}=_UNSET", p.name)
++        } else {
++            p.name.clone()
++        });
+     }
+     let passed: String = source
+         .iter()
+@@ -2828,26 +2832,49 @@ mod tests {
+             fallible: true,
+             is_async: false,
+         };
+-        let source = [param("part", false, false), param("name", false, true), param("label", true, true)];
++        let source = [
++            param("part", false, false),
++            param("name", false, true),
++            param("label", true, true),
++        ];
+         let wrapper = keyword_only_wrapper("title", &source, &f).unwrap();
+-        assert!(wrapper.contains("def title(part, *, name, label=_UNSET):"), "{wrapper}");
++        assert!(
++            wrapper.contains("def title(part, *, name, label=_UNSET):"),
++            "{wrapper}"
++        );
+         assert!(wrapper.contains("_native_title = title"), "{wrapper}");
+         // No keyword-only parameter: the export stays the native function.
+-        let plain = [param("part", false, false), param("name", false, false), param("label", true, false)];
++        let plain = [
++            param("part", false, false),
++            param("name", false, false),
++            param("label", true, false),
++        ];
+         assert!(keyword_only_wrapper("title", &plain, &f).is_none());
+         // Parameters that do not line up with the port's: no wrapper rather than a wrong one.
+         assert!(keyword_only_wrapper("title", &source[..2], &f).is_none());
+         // A keyword the binding renames (`maxLen` -> `max_len`): the drivers pass the binding's
+         // name, so the export stays as it was.
+-        let camel = [param("part", false, false), param("maxLen", false, true), param("label", true, true)];
++        let camel = [
++            param("part", false, false),
++            param("maxLen", false, true),
++            param("label", true, true),
++        ];
+         let mut g = f.clone();
+         g.params[1].0 = "max_len".into();
+         assert!(keyword_only_wrapper("title", &camel, &g).is_none());
+         // A raw identifier lines up (`type` is `r#type` in Rust).
+-        let raw = [param("part", false, false), param("type", false, true), param("label", true, true)];
++        let raw = [
++            param("part", false, false),
++            param("type", false, true),
++            param("label", true, true),
++        ];
+         let mut h = f.clone();
+         h.params[1].0 = "r#type".into();
+-        assert!(keyword_only_wrapper("title", &raw, &h).unwrap().contains("def title(part, *, type, label=_UNSET):"));
++        assert!(
++            keyword_only_wrapper("title", &raw, &h)
++                .unwrap()
++                .contains("def title(part, *, type, label=_UNSET):")
++        );
+     }
+ 
+     fn verdict_port() -> PortFn {
+-- 
+2.53.0
+

@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/application/projects.py",
+  "files": 1,
+  "fingerprint": "3e221489d22fe947",
+  "file_sha256": {
+    "src/meshpipeline/application/projects.py": "ccd03e5f272509edea0dc0a81edba674d9525783ebb56312524e97ac86f76a25"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 583,
+  "cases_hash": "7d7bdf3cfdaaf2ee",
+  "coverage": {
+    "lines": 133,
+    "reached": 42,
+    "files": [
+      {
+        "file": "src/meshpipeline/application/projects.py",
+        "lines": 133,
+        "reached": 42,
+        "missed": "61-64, 66-70, 74-76, 80, 84, 90-106, 112, 114-119, 121-125, 127-134, 136-139, 141-148, 150-151, 153-160, 162-165, 171-176, 181-185, 192-194"
+      }
+    ]
+  },
+  "generated": 583,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/projects-rs",
+      "--messages",
+      "--inputs",
+      "rust/projects-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

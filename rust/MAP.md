@@ -28,7 +28,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 516/516; fallback 99.8% |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 516/516; fallback 99.6% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -37,7 +37,9 @@ skill (`whole-app.md`).
 `rust/app` owns the API entry point and proxies what is not ported to the Python API. Shared pieces every
 Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
 and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
-answers). Routes in Rust: `GET /api/v1/client-config`. Replay: `rust/capped.sh rust-anything app replay .`
+answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`. Also `db.rs` (Postgres pool from the
+same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
+decided before counting so nothing is counted twice). Replay: `rust/capped.sh rust-anything app replay .`
 (local stack: `rust/tools/db_reset.sh`, `rust/tools/run_api.sh`).
 
 ## Units
@@ -57,6 +59,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/body_names.py` | `rust/body-names-rs` | **parked**: 1444/1444 recorded, 331 held-out match; clippy, tests pass; gate fails only `size` | Uses the shared `rust/py-compat` crate (Python str/repr, truthiness, iteration, `re` semantics), whose 449 lines the gate counts against each small unit. Waiting on the owner decision below |
 | `contracts/api_key.py` | `rust/api-key-rs` | **done**: gate passed (515 recorded, 164 held-out) | `hash_secret`, `secret_matches` (constant-time, Python's non-ASCII `TypeError`); `mint` (random) and `parse` (returns a dataclass) kept in Python |
 | `contracts/intake_formats.py` | `rust/intake-formats-rs` | **done + wired**: gate passed (1345 recorded, 332 held-out); answers `GET /api/v1/client-config` in the front door | Dataclass/enum-returning lookups kept in Python |
+| `application/projects.py` | `rust/projects-rs` | **done + wired**: gate passed with patches 0001-0005 (583 recorded, 168 held-out); answers `GET /api/v1/projects` | Glue `rust/app/src/units/projects.rs` holds the SQL (as SQLAlchemy compiles it), `group`/`run_item`/`mark`, `review_outcome_of`, `mesh_kind_of`; proven by replay against `rust/tools/seed.sql` |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`: needs py-compat, waits on decision 1), then `redis_keys.py` with `settings`.
@@ -66,7 +69,7 @@ for now; fold them into one crate at the lift.
 ## Tool issues (rust-anything 6.3.0)
 
 - `gate` literals check did not join Python implicit string concatenation. **Fixed locally**: `rust/tools/rust-anything-patches/0001-*` (tested, reviewed); gate `errors-rs` with the patched binary.
-- PyO3 bindings: arity error says "takes 1 positional arguments" where Python says "argument" (only seen with a wrongly passed keyword-only argument).
+- Generated bindings answered wrong calls to keyword-only functions with PyO3's wording. **Fixed locally** in patches 0002/0003 (reviewed).
 
 ## Owner decisions waiting
 

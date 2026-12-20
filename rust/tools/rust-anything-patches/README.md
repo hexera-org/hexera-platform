@@ -5,12 +5,14 @@ tool's own process asks, with a test that fails without it and an independent re
 
 | Patch | Bug | Tests | Review | Used by |
 | --- | --- | --- | --- | --- |
-| `0001-gate-literals-python-implicit-concatenation.patch` | `gate`'s literals check did not join Python's implicit string concatenation (`"a " "b"`), so a faithful port of a message table failed as "the original spells out none of them" | `gate::tests::literals_read_python_implicit_concatenation_as_spelled_by_the_original` (fails without the fix), `gate::tests::python_concatenated_strings_decode_like_python` | fresh agent, 2026-12-19: no blocking issue; its findings (f-string braces before escapes, `t""` strings, CRLF, error nodes, line continuations, nested runs, hex digits) are all in the patch | `rust/errors-rs` |
+| `0001-gate-literals-*.patch` | `gate`'s literals check did not join Python's implicit string concatenation (`"a " "b"`), so a faithful port of a message table failed as "the original spells out none of them" | `gate::tests::literals_read_python_implicit_concatenation_as_spelled_by_the_original` (fails without the fix), `gate::tests::python_concatenated_strings_decode_like_python` | fresh agent, 2026-12-19: no blocking issue; its findings (f-string braces before escapes, `t""` strings, CRLF, error nodes, line continuations, nested runs, hex digits) are all in the patch | `rust/errors-rs` |
 
+| `0002-*`, `0003-*` | the generated Python package exported PyO3 functions directly, so a wrong call to a function with keyword-only parameters said "missing 1 required keyword argument" where CPython says "keyword-only argument"; with error-message comparison on, every such case failed | `codegen_py::tests::keyword_only_functions_get_the_originals_signature_in_python`; the generated wrapper was run under CPython against the original on 16 call patterns, all word for word | fresh agent, 2026-12-20: blocking finding (drivers pass renamed keyword names) fixed in 0003 by skipping the wrapper for renamed parameters; raw identifiers fixed; colliding names refused | `rust/projects-rs` |
+| `0004-*`, `0005-*` | rustfmt on the patched files | `cargo fmt --check` | | |
 Apply and build (capped):
 
     cp -r ~/.cargo/registry/src/*/rust-anything-6.3.0 /tmp/ra && cd /tmp/ra
-    git init -q && git add -A && git commit -qm base && git am <this folder>/0001-*.patch
+    git init -q && git add -A && git commit -qm base && git am <this folder>/000*.patch
     <repo>/rust/capped.sh cargo build      # binary: target/debug/rust-anything
 
 To send upstream: open a pull request at https://github.com/erkamyaman/rust-anything with the patch.

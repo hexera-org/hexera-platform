@@ -70,3 +70,14 @@ pub fn int_env(name: &str, default: &str) -> Result<i64, String> {
         .and_then(|t| t.parse::<i64>().ok())
         .ok_or_else(|| format!("ValueError: invalid literal for int() with base 10: '{raw}'"))
 }
+
+/// The running Python API, for glue that hands a request it does not answer back to it.
+static ORIGINAL: std::sync::OnceLock<crate::original::Original> = std::sync::OnceLock::new();
+
+pub fn set_original(o: crate::original::Original) {
+    let _ = ORIGINAL.set(o);
+}
+
+pub fn original() -> Option<crate::original::Original> {
+    ORIGINAL.get().cloned()
+}

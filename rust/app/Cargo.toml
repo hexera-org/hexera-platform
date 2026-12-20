@@ -18,5 +18,10 @@ serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtr
 redis = { version = "0.32", features = ["tokio-comp", "aio"] }
 sha2 = "0.10"
 hmac = "0.12"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "postgres", "chrono", "json", "uuid"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+py-compat = { version = "0.1.0", path = "../py-compat" }
+projects-rs = { path = "../projects-rs", default-features = false }
+uuid = "1"
 
 [workspace]

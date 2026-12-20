@@ -1,0 +1,516 @@
+//! Glue from the front door to `projects-rs`: `GET /api/v1/projects` (`api/v1/projects.py`
+//! `list_projects` -> `application/projects.py` `list_projects` / `group` / `run_item`), with the
+//! repository's two queries as SQLAlchemy compiles them (`project_repository.parts` / `runs`).
+
+use std::collections::HashMap;
+
+use axum::extract::{Request, State};
+use axum::http::StatusCode;
+use axum::response::Response;
+use chrono::{DateTime, Timelike, Utc};
+use py_compat::{Mapping, to_str, truthy};
+use serde_json::{Map, Value, json};
+use sqlx::Row;
+
+use crate::auth::{self, Credential};
+use crate::original;
+use crate::python_api::{self, json as respond};
+
+const PROJECTS_MAX: i64 = 500;
+const RUNS_MAX: i64 = 3000;
+
+const PARTS_SQL: &str = "SELECT chat_sessions.id::text, chat_sessions.name, chat_sessions.domain, chat_sessions.created_at, \
+    chat_sessions.updated_at, geometry_sources.original_filename AS file FROM chat_sessions \
+    LEFT OUTER JOIN geometry_sources ON geometry_sources.id = chat_sessions.geometry_source_id \
+    WHERE {scope} AND (chat_sessions.geometry_source_id IS NOT NULL OR chat_sessions.name IS NOT NULL) \
+    ORDER BY chat_sessions.updated_at DESC, chat_sessions.id DESC LIMIT $2";
+
+const RUNS_SQL: &str = "SELECT simulation_jobs.id::text, simulation_jobs.status::text, simulation_jobs.created_at, \
+    simulation_jobs.ended_at, simulation_jobs.current_attempt, simulation_jobs.failed_reason::text, \
+    simulation_jobs.dispute_operation_key IS NOT NULL AS is_rerun, simulation_jobs.dispatch_payload ->> 'session_id' AS session_id, \
+    simulation_jobs.dispatch_payload ->> 'purpose' AS purpose, jsonb_build_object('status', simulation_jobs.final_result -> 'status', \
+    'reviewer_verdict', simulation_jobs.final_result -> 'reviewer_verdict', 'requirement_caveats', simulation_jobs.final_result -> 'requirement_caveats', \
+    'failure_category', simulation_jobs.final_result -> 'failure_category', 'purpose', simulation_jobs.final_result -> 'purpose', \
+    'mesh_size', simulation_jobs.final_result -> 'mesh_size') AS final, geometry_sources.original_filename AS file, \
+    coalesce(chat_sessions.domain, nullif(simulation_jobs.dispatch_payload ->> 'domain', '')) AS label, part_builds.number AS build_number \
+    FROM simulation_jobs LEFT OUTER JOIN geometry_sources ON geometry_sources.id = simulation_jobs.geometry_source_id \
+    LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id LEFT OUTER JOIN part_builds ON part_builds.job_id = simulation_jobs.id \
+    WHERE {scope} ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $2";
+
+/// `limit` as the route reads it: `Ok(None)` when absent, `Err(())` for anything this glue does not
+/// parse exactly like FastAPI (it then hands the request to Python, which answers it, 422 included).
+fn limit_param(query: Option<&str>) -> Result<Option<i64>, ()> {
+    let mut found = None;
+    for pair in query.unwrap_or("").split('&').filter(|p| !p.is_empty()) {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if key.contains(['%', '+']) {
+            return Err(());
+        }
+        if key == "limit" {
+            if found.is_some() || value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
+                return Err(());
+            }
+            found = Some(value.parse::<i64>().map_err(|_| ())?);
+        }
+    }
+    Ok(found)
+}
+
+pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+    // Requests Python answers are counted by Python's limiter: decide before counting here.
+    let Ok(limit) = limit_param(req.uri().query()) else {
+        return to_python(req).await;
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    match list_projects(&principal, limit.unwrap_or(PROJECTS_MAX)).await {
+        Ok(body) => respond(StatusCode::OK, &body),
+        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+    }
+}
+
+async fn to_python(req: Request) -> Response {
+    match python_api::original() {
+        Some(o) => original::proxy(State(o), req).await,
+        None => respond(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &json!({ "detail": "the original is not running" }),
+        ),
+    }
+}
+
+/// `needs_python` already routed every bearer credential to Python before counting.
+fn unreachable_proxy() -> auth::Principal {
+    auth::Principal {
+        owner_id: String::new(),
+        organization_id: String::new(),
+    }
+}
+
+/// `tenant_scope.scope` for one table: the organisation when it is a UUID, else the owner.
+fn scope(table: &str, p: &auth::Principal) -> (String, String) {
+    match uuid::Uuid::parse_str(&p.organization_id) {
+        Ok(org) => (
+            format!("{table}.organization_id = $1::uuid"),
+            org.to_string(),
+        ),
+        Err(_) => (format!("{table}.owner_id = $1"), p.owner_id.clone()),
+    }
+}
+
+/// `application/projects.py` `list_projects`.
+async fn list_projects(p: &auth::Principal, limit: i64) -> Result<Value, String> {
+    // max(1, min(PROJECTS_MAX, int(limit or PROJECTS_MAX))): a limit of 0 reads as PROJECTS_MAX
+    let bounded = 1.max(PROJECTS_MAX.min(if limit == 0 { PROJECTS_MAX } else { limit }));
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (part_where, part_arg) = scope("chat_sessions", p);
+    let parts = sqlx::query(&PARTS_SQL.replace("{scope}", &part_where))
+        .bind(part_arg)
+        .bind(bounded + 1)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let (run_where, run_arg) = scope("simulation_jobs", p);
+    let runs = sqlx::query(&RUNS_SQL.replace("{scope}", &run_where))
+        .bind(run_arg)
+        .bind(RUNS_MAX + 1)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    let more_parts = i64::try_from(parts.len()).unwrap_or(i64::MAX) > bounded;
+    let more_runs = i64::try_from(runs.len()).unwrap_or(i64::MAX) > RUNS_MAX;
+    let take = |n: i64| usize::try_from(n).unwrap_or(usize::MAX);
+    let projects = group(
+        &parts[..parts.len().min(take(bounded))],
+        &runs[..runs.len().min(take(RUNS_MAX))],
+    )?;
+    let more = more_parts || more_runs || projects.len() > take(bounded);
+    let items: Vec<Value> = projects.into_iter().take(take(bounded)).collect();
+    Ok(json!({ "items": items, "more": more }))
+}
+
+/// `datetime.isoformat()` of an aware UTC value.
+fn iso(t: Option<DateTime<Utc>>) -> Value {
+    match t {
+        None => Value::Null,
+        Some(t) if t.nanosecond() / 1000 == 0 => {
+            Value::String(t.format("%Y-%m-%dT%H:%M:%S+00:00").to_string())
+        }
+        Some(t) => Value::String(t.format("%Y-%m-%dT%H:%M:%S%.6f+00:00").to_string()),
+    }
+}
+
+fn get<'a>(m: &'a Map<String, Value>, k: &str) -> &'a Value {
+    m.get(k).unwrap_or(&Value::Null)
+}
+
+/// Python `int(x or 0)` on a JSON value.
+fn py_int(v: &Value) -> Result<i64, String> {
+    if !truthy(v) {
+        return Ok(0);
+    }
+    match v {
+        Value::Bool(b) => Ok(i64::from(*b)),
+        Value::Number(n) => n
+            .as_i64()
+            .or_else(|| n.as_f64().map(|f| f.trunc() as i64))
+            .ok_or_else(|| "int".into()),
+        Value::String(s) => s
+            .trim()
+            .replace('_', "")
+            .parse()
+            .map_err(|_| format!("invalid literal for int(): {s:?}")),
+        _ => Err("int() argument must be a string or a number".into()),
+    }
+}
+
+/// `final_result.asks_of`: `Some(missed)` when the record carries typed asks.
+fn asks_missed(fr: &Map<String, Value>) -> Result<Option<i64>, String> {
+    let caveats = match get(fr, "requirement_caveats") {
+        Value::Array(a) => a.as_slice(),
+        _ => &[],
+    };
+    let measured = caveats
+        .iter()
+        .filter_map(Value::as_object)
+        .find(|c| get(c, "kind") == "measured_verdict");
+    let Some(measured) = measured else {
+        return Ok(None);
+    };
+    if let Some(got) = Mapping::of(get(measured, "asks")) {
+        let total = py_int(got.get("total").unwrap_or(&Value::Null))?;
+        if total > 0 {
+            return Ok(Some(py_int(got.get("missed").unwrap_or(&Value::Null))?));
+        }
+    }
+    let missed = match get(measured, "missed") {
+        Value::Array(a) => a.as_slice(),
+        _ => &[],
+    };
+    let typed = missed
+        .iter()
+        .filter_map(Value::as_object)
+        .filter(|r| {
+            let key = get(r, "key");
+            let label = get(r, "label");
+            (if truthy(key) {
+                to_str(key)
+            } else {
+                String::new()
+            })
+            .starts_with("asked_")
+                && !(if truthy(label) {
+                    to_str(label)
+                } else {
+                    String::new()
+                })
+                .starts_with("Our default")
+        })
+        .count();
+    Ok((typed > 0).then(|| i64::try_from(typed).unwrap_or(i64::MAX)))
+}
+
+/// `final_result.review_outcome_of`.
+fn review_outcome_of(fr: &Map<String, Value>) -> Result<Option<&'static str>, String> {
+    let caveats: Vec<&Map<String, Value>> = match get(fr, "requirement_caveats") {
+        v if !truthy(v) => Vec::new(),
+        Value::Array(a) => a.iter().filter_map(Value::as_object).collect(),
+        _ => Vec::new(),
+    };
+    let has = |kind: &str| caveats.iter().any(|c| get(c, "kind") == kind);
+    let succeeded = get(fr, "status") == "succeeded";
+    let verdict = get(fr, "reviewer_verdict");
+    let measured = caveats
+        .iter()
+        .find(|c| get(c, "kind") == "measured_verdict");
+    if has("gate_concern") && succeeded {
+        return Ok(Some("delivered_with_concerns"));
+    }
+    if let Some(measured) = measured.filter(|_| succeeded) {
+        if asks_missed(fr)?.is_some_and(|m| m != 0) {
+            return Ok(Some("asks_not_met"));
+        }
+        let notes = get(measured, "outcome") == "concerns" || has("wrapped_surface");
+        return Ok(Some(if notes { "passed_with_notes" } else { "passed" }));
+    }
+    if succeeded {
+        if has("review_inconclusive") {
+            return Ok(Some("review_inconclusive"));
+        }
+        if verdict == "failed" || has("review_concerns") {
+            return Ok(Some("delivered_with_concerns"));
+        }
+        if verdict == "passed" {
+            return Ok(Some(if has("wrapped_surface") {
+                "passed_with_notes"
+            } else {
+                "passed"
+            }));
+        }
+        return Ok(None);
+    }
+    Ok((get(fr, "failure_category") == "review_rejected").then_some("wrong_problem"))
+}
+
+/// `api/v1/simulation.py` `mesh_kind_of` for a lean run row.
+fn mesh_kind(purpose: Option<&str>, fr: &Map<String, Value>) -> Option<&'static str> {
+    let from_final = get(fr, "purpose");
+    let purpose = match purpose.filter(|p| !p.is_empty()) {
+        Some(p) => p.to_owned(),
+        None if truthy(from_final) => to_str(from_final),
+        None => String::new(),
+    };
+    match purpose.as_str() {
+        "external_cfd" => return Some("cfd_external"),
+        "internal_cfd" => return Some("cfd_internal"),
+        "structural" => {}
+        _ => return None,
+    }
+    let noun = match get(fr, "mesh_size") {
+        Value::Object(size) if truthy(get(size, "noun")) => to_str(get(size, "noun")),
+        _ => String::new(),
+    };
+    Some(if noun == "shell elements" {
+        "shell"
+    } else if noun.is_empty() {
+        "fea"
+    } else {
+        "fea_solid"
+    })
+}
+
+const WITH_NOTES: [&str; 4] = [
+    "passed_with_notes",
+    "delivered_with_concerns",
+    "review_inconclusive",
+    "asks_not_met",
+];
+
+fn status_words(s: &str) -> Option<&'static str> {
+    Some(match s {
+        "succeeded" => "Ready",
+        "failed" => "Failed",
+        "running" => "Running",
+        "pending" | "queued" => "Queued",
+        "pending_review" => "Needs your review",
+        "cancelled" => "Cancelled",
+        _ => return None,
+    })
+}
+
+/// `s.replace("_", " ").capitalize()`.
+fn capitalized(s: &str) -> String {
+    let s = s.replace('_', " ");
+    let mut chars = s.chars();
+    match chars.next() {
+        Some(first) => first
+            .to_uppercase()
+            .chain(chars.flat_map(char::to_lowercase))
+            .collect(),
+        None => String::new(),
+    }
+}
+
+/// `projects.mark`.
+fn mark(status: &str, outcome: Option<&str>) -> (String, String, String) {
+    let words = status_words(status).map_or_else(|| capitalized(status), str::to_owned);
+    let (tone, verdict) = if status == "succeeded" {
+        let tone = if outcome.is_some_and(|o| WITH_NOTES.contains(&o)) {
+            "warn"
+        } else {
+            "ok"
+        };
+        let verdict = match outcome.unwrap_or("") {
+            "passed_with_notes" => "Passed, with notes",
+            "delivered_with_concerns" => "Delivered with concerns",
+            "asks_not_met" => "Delivered, but not everything you asked for was met",
+            "review_inconclusive" => "Delivered, review not finished",
+            _ => "Passed",
+        };
+        (tone, verdict.to_owned())
+    } else {
+        let tone = match status {
+            "failed" => "bad",
+            "running" | "pending" | "queued" | "pending_review" => "live",
+            _ => "",
+        };
+        let verdict = if status == "failed" && outcome == Some("wrong_problem") {
+            "Failed: the mesh did not fit the request".to_owned()
+        } else {
+            words.clone()
+        };
+        (tone, verdict)
+    };
+    (tone.to_owned(), words, verdict)
+}
+
+fn kind_words(kind: Option<&str>) -> &'static str {
+    match kind.unwrap_or("") {
+        "cfd_external" => "CFD external",
+        "cfd_internal" => "CFD internal",
+        "fea_solid" => "FEA solid",
+        "shell" => "Shell",
+        "mixed" => "Shell and solid",
+        "fea" => "FEA",
+        _ => "",
+    }
+}
+
+/// `projects.run_item`.
+fn run_item(r: &sqlx::postgres::PgRow) -> Result<Value, String> {
+    let col = |e: sqlx::Error| e.to_string();
+    let final_value: Value = r.try_get("final").map_err(col)?;
+    let empty = Map::new();
+    let fr = final_value.as_object().unwrap_or(&empty);
+    let status: String = r
+        .try_get::<Option<String>, _>("status")
+        .map_err(col)?
+        .unwrap_or_default();
+    let purpose: Option<String> = r.try_get("purpose").map_err(col)?;
+    let outcome = review_outcome_of(fr)?;
+    let kind = mesh_kind(purpose.as_deref(), fr);
+    let (tone, words, verdict) = mark(&status, outcome);
+    Ok(json!({
+        "id": r.try_get::<String, _>("id").map_err(col)?,
+        "status": status,
+        "review_outcome": outcome,
+        "tone": tone, "status_words": words, "verdict": verdict,
+        "mesh_kind": kind,
+        "kind_words": kind_words(kind),
+        "created_at": iso(r.try_get("created_at").map_err(col)?),
+        "ended_at": iso(r.try_get("ended_at").map_err(col)?),
+        "attempts": r.try_get::<Option<i32>, _>("current_attempt").map_err(col)?,
+        "failed_reason": r.try_get::<Option<String>, _>("failed_reason").map_err(col)?,
+        "is_rerun": r.try_get::<Option<bool>, _>("is_rerun").map_err(col)?.unwrap_or(false),
+        "build_number": r.try_get::<Option<i32>, _>("build_number").map_err(col)?,
+        "label": r.try_get::<Option<String>, _>("label").map_err(col)?,
+    }))
+}
+
+struct Project {
+    id: String,
+    session_id: Option<String>,
+    name: Option<String>,
+    file: Option<String>,
+    label: Option<String>,
+    created: Option<DateTime<Utc>>,
+    updated: Option<DateTime<Utc>>,
+    runs: Vec<Value>,
+}
+
+fn touch(p: &mut Project, created: Option<DateTime<Utc>>, updated: Option<DateTime<Utc>>) {
+    if let Some(c) = created
+        && p.created.is_none_or(|x| c < x)
+    {
+        p.created = Some(c);
+    }
+    if let Some(u) = updated
+        && p.updated.is_none_or(|x| u > x)
+    {
+        p.updated = Some(u);
+    }
+}
+
+/// `projects.group`.
+fn group(
+    parts: &[sqlx::postgres::PgRow],
+    runs: &[sqlx::postgres::PgRow],
+) -> Result<Vec<Value>, String> {
+    let col = |e: sqlx::Error| e.to_string();
+    let mut order: Vec<Project> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    let mut project =
+        |key: String, session_id: Option<String>, order: &mut Vec<Project>| -> usize {
+            *index.entry(key.clone()).or_insert_with(|| {
+                order.push(Project {
+                    id: key,
+                    session_id,
+                    name: None,
+                    file: None,
+                    label: None,
+                    created: None,
+                    updated: None,
+                    runs: Vec::new(),
+                });
+                order.len() - 1
+            })
+        };
+    for s in parts {
+        let id: String = s.try_get("id").map_err(col)?;
+        let i = project(id.clone(), Some(id), &mut order);
+        let p = &mut order[i];
+        p.name = s.try_get("name").map_err(col)?;
+        p.file = s.try_get("file").map_err(col)?;
+        p.label = s.try_get("domain").map_err(col)?;
+        touch(
+            p,
+            s.try_get("created_at").map_err(col)?,
+            s.try_get("updated_at").map_err(col)?,
+        );
+    }
+    for r in runs {
+        let sid: Option<String> = r
+            .try_get::<Option<String>, _>("session_id")
+            .map_err(col)?
+            .filter(|s| !s.is_empty());
+        let rid: String = r.try_get("id").map_err(col)?;
+        let key = sid.clone().unwrap_or_else(|| format!("run:{rid}"));
+        let i = project(key, sid, &mut order);
+        let item = run_item(r)?;
+        let p = &mut order[i];
+        p.runs.push(item);
+        if p.file.as_deref().is_none_or(str::is_empty) {
+            p.file = r.try_get("file").map_err(col)?;
+        }
+        if p.label.as_deref().is_none_or(str::is_empty) {
+            p.label = r.try_get("label").map_err(col)?;
+        }
+        let when: Option<DateTime<Utc>> = r.try_get("created_at").map_err(col)?;
+        touch(p, when, when);
+    }
+    let mut out: Vec<(Option<DateTime<Utc>>, String, Value)> = Vec::new();
+    for p in order {
+        let latest = p.runs.first();
+        let pick = |k: &str| latest.map_or(Value::Null, |l| l[k].clone());
+        let title =
+            projects_rs::port::project_title(p.name.clone(), p.file.clone(), p.label.clone())?;
+        let (tone, words, verdict) = match latest {
+            Some(l) => (
+                l["tone"].clone(),
+                l["status_words"].clone(),
+                l["verdict"].clone(),
+            ),
+            None => (json!(""), json!("No run yet"), json!("No run yet")),
+        };
+        let body = json!({
+            "id": p.id, "session_id": p.session_id, "title": title, "name": p.name, "file": p.file,
+            "created_at": iso(p.created), "updated_at": iso(p.updated),
+            "status": pick("status"), "review_outcome": pick("review_outcome"),
+            "tone": tone, "status_words": words, "verdict": verdict,
+            "mesh_kind": pick("mesh_kind"),
+            "kind_words": latest.map_or(json!(""), |l| l["kind_words"].clone()),
+            "latest_run_id": pick("id"),
+            "run_count": p.runs.len(),
+            "runs": p.runs,
+        });
+        out.push((p.updated, p.id, body));
+    }
+    // sort by (updated or datetime.min, id), newest first; stable for ties like Python's
+    out.sort_by(|a, b| {
+        (b.0.unwrap_or(DateTime::<Utc>::MIN_UTC), &b.1)
+            .cmp(&(a.0.unwrap_or(DateTime::<Utc>::MIN_UTC), &a.1))
+    });
+    Ok(out.into_iter().map(|(_, _, v)| v).collect())
+}
