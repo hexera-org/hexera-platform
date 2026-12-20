@@ -16,6 +16,8 @@ use crate::auth::{self, Credential};
 
 #[path = "engine_tables.rs"]
 mod engine_tables;
+#[path = "geometry_files.rs"]
+mod geometry_files;
 #[path = "job_status.rs"]
 mod job_status;
 use crate::original;
@@ -72,6 +74,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             &["session_id"]
         }
         r if r.starts_with("GET /api/v1/simulation/{job_id}") => &["job_id"],
+        r if r.starts_with("GET /api/v1/geometry/{session_id}") => &["session_id"],
         _ => &[],
     };
     let params = match crate::validation::path_uuids(&params, ids) {
@@ -86,6 +89,15 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         }
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
+    if route.starts_with("GET /api/v1/geometry/{session_id}") {
+        if auth::needs_python(req.headers()) {
+            return to_python(req).await;
+        }
+        let Some(session_id) = canonical_param(&params, "session_id") else {
+            return to_python(req).await;
+        };
+        return geometry_files::handle(route, session_id, params.get("name").cloned(), req).await;
+    }
     match route {
         "GET /api/v1/projects" => list(req).await,
         "GET /api/v1/simulation" => list_runs(req).await,

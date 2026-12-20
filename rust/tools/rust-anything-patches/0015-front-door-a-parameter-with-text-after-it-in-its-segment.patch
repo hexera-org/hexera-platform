@@ -1,0 +1,269 @@
+From 580600e4fef05b5471f58b9e1822bb1384c4bc5f Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:38:29 -0800
+Subject: [PATCH] front door: a parameter with text after it in its segment
+ ({name}.png) is registered bare and checked in the path's dispatcher
+
+---
+ src/front_door_http.rs | 149 +++++++++++++++++++++++++++++++++++++----
+ src/path_params.rs     |  27 ++++++++
+ 2 files changed, 164 insertions(+), 12 deletions(-)
+
+diff --git a/src/front_door_http.rs b/src/front_door_http.rs
+index 9597142..baed067 100644
+--- a/src/front_door_http.rs
++++ b/src/front_door_http.rs
+@@ -79,7 +79,9 @@ pub(crate) fn check_routes(state: &State, unit: &str, routes: &[String]) -> Resu
+         .collect();
+     for route in &parsed {
+         for (owner, other) in &all {
+-            if let Some((mine, theirs)) = param_clash(&route.path, &other.path) {
++            // axum sees the registered paths (`{name}.png` registers as `{name}`)
++            let (registered, other_registered) = (axum_path(&route.path), axum_path(&other.path));
++            if let Some((mine, theirs)) = param_clash(&registered, &other_registered) {
+                 bail!(
+                     "`{}` has `{mine}` where `{}`, already wired to {owner}, has `{theirs}`: axum refuses two names or kinds of parameter at one place in a path, so name it `{theirs}` too",
+                     route.key(),
+@@ -624,6 +626,41 @@ mod journal {{
+ /// 400 of their own when an escape is not UTF-8: the unit gets every request, as the original does.
+ const PATH_PARAMS: &str = concat!("\n", include_str!("path_params.rs"));
+ 
++/// The route as axum registers it. axum's router (matchit 0.8) takes static text before a parameter
++/// in a segment (`id{id}`) but none after it (`{name}.png`): such a segment is registered as the
++/// bare parameter, and the path's dispatcher sends a request to the route only when the path keeps
++/// the text after it (`template_matches`).
++fn axum_path(path: &str) -> String {
++    path.split('/')
++        .map(|part| match segment_param(part) {
++            Some((prefix, name, suffix)) if !suffix.is_empty() && !name.starts_with('*') => {
++                format!("{prefix}{{{name}}}")
++            }
++            _ => part.to_string(),
++        })
++        .collect::<Vec<_>>()
++        .join("/")
++}
++
++/// Whether a route's path has a segment axum cannot register as written (see `axum_path`).
++fn needs_template_check(path: &str) -> bool {
++    axum_path(path) != path
++}
++
++/// `(prefix, name, suffix)` of a segment's parameter, its `{{`/`}}` escapes kept as written.
++fn segment_param(part: &str) -> Option<(&str, &str, &str)> {
++    let mut at = 0;
++    while let Some(i) = part[at..].find('{').map(|i| at + i) {
++        if part[i..].starts_with("{{") {
++            at = i + 2;
++            continue;
++        }
++        let end = i + part[i..].find('}')?;
++        return Some((&part[..i], &part[i + 1..end], &part[end + 1..]));
++    }
++    None
++}
++
+ fn method_fn(method: &Option<String>) -> String {
+     method
+         .as_deref()
+@@ -668,13 +705,20 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+         fallback.is_some()
+             && !handlers
+                 .iter()
+-                .any(|(_, r, _)| r.path == path && r.method.is_none())
++                .any(|(_, r, _)| axum_path(&r.path) == path && r.method.is_none())
++    };
++    // a path one of whose routes has a segment axum registers as the bare parameter
++    let checked = |path: &str| {
++        handlers
++            .iter()
++            .any(|(_, r, _)| axum_path(&r.path) == path && needs_template_check(&r.path))
+     };
+     let mut methods: Vec<String> = handlers
+         .iter()
+-        .filter(|(_, r, _)| r.path != "*" && first_of_path.insert(r.path.as_str()))
++        .filter(|(_, r, _)| r.path != "*" && first_of_path.insert(axum_path(&r.path)))
+         .map(|(_, r, _)| {
+-            if dispatched(&r.path) {
++            let registered = axum_path(&r.path);
++            if dispatched(&registered) || checked(&registered) {
+                 "any".to_string()
+             } else {
+                 method_fn(&r.method)
+@@ -715,15 +759,20 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+     if any_params {
+         out += PATH_PARAMS;
+     }
+-    let mut by_path: BTreeMap<&str, Vec<(usize, &Route)>> = BTreeMap::new();
++    let mut by_path: BTreeMap<String, Vec<(usize, &Route)>> = BTreeMap::new();
+     for (i, (_, route, _)) in handlers.iter().enumerate() {
+         if route.path != "*" {
+             by_path
+-                .entry(route.path.as_str())
++                .entry(axum_path(&route.path))
+                 .or_default()
+                 .push((i, route));
+         }
+     }
++    // in one registered path, a route whose template is checked comes before one that is not, so
++    // the bare parameter (`/{name}`) never takes what `/{name}.png` asks for
++    for routes in by_path.values_mut() {
++        routes.sort_by_key(|(_, r)| !needs_template_check(&r.path));
++    }
+     out += &format!("\npub fn router() -> Router{state_ty} {{\n    Router::new()\n");
+     let mut dispatchers = String::new();
+     let (state_param, state_arg) = if lifted {
+@@ -732,17 +781,36 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+         ("State(original): State<Original>, ", "State(original), ")
+     };
+     for (k, (path, routes)) in by_path.iter().enumerate() {
+-        if let Some(f) = fallback
+-            && dispatched(path)
+-        {
++        // what answers a method no route took, or a path a template check refused
++        let otherwise = match fallback {
++            Some(f) if dispatched(path) || checked(path) => {
++                Some(format!("{f}({state_arg}req).await"))
++            }
++            None if checked(path) => Some(
++                "axum::response::IntoResponse::into_response(axum::http::StatusCode::NOT_FOUND)"
++                    .to_string(),
++            ),
++            _ => None,
++        };
++        if let Some(otherwise) = otherwise {
+             out += &format!("        .route({path:?}, any(path_{k}))\n");
+             dispatchers += &format!(
+                 "\n/// The methods of `{path}` a unit answers; every other method goes on as it came.\n\
+                  async fn path_{k}({state_param}req: Request) -> Response {{\n    match req.method().as_str() {{\n"
+             );
+             for (i, r) in routes {
+-                let method = r.method.as_deref().unwrap_or_default().to_ascii_uppercase();
+-                dispatchers += &format!("        {method:?} => route_{i}({state_arg}req).await,\n");
++                let method = match r.method.as_deref() {
++                    Some(m) => format!("{:?}", m.to_ascii_uppercase()),
++                    None => "_".to_string(),
++                };
++                // a segment axum registered as the bare parameter: the rest of it must be there
++                let guard = if needs_template_check(&r.path) {
++                    format!(" if template_matches({:?}, req.uri().path())", r.path)
++                } else {
++                    String::new()
++                };
++                dispatchers +=
++                    &format!("        {method}{guard} => route_{i}({state_arg}req).await,\n");
+             }
+             // A lifted app has no original to ask: HEAD is its GET, as axum's `get` served it (the
+             // server drops the body). In front of the original, HEAD goes on to it.
+@@ -756,7 +824,7 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+             {
+                 dispatchers += &format!("        \"HEAD\" => route_{i}(req).await,\n");
+             }
+-            dispatchers += &format!("        _ => {f}({state_arg}req).await,\n    }}\n}}\n");
++            dispatchers += &format!("        _ => {otherwise},\n    }}\n}}\n");
+             continue;
+         }
+         let mut chain: Vec<String> = routes
+@@ -985,6 +1053,63 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn a_parameter_with_text_after_it_is_registered_bare_and_checked_in_the_dispatcher() {
++        let s = state(&[
++            "GET /g/{sid}/parts/{name}.png",
++            "GET /g/{sid}/parts/model",
++            "GET /g/{sid}/pic/id{n}.jpg",
++        ]);
++        let code = units_rs(&s, false);
++        assert!(
++            code.contains(".route(\"/g/{sid}/parts/{name}\", any("),
++            "{code}"
++        );
++        assert!(
++            code.contains(".route(\"/g/{sid}/parts/model\", any("),
++            "{code}"
++        );
++        assert!(
++            code.contains(".route(\"/g/{sid}/pic/id{n}\", any("),
++            "{code}"
++        );
++        assert!(
++            code.contains("\"GET\" if template_matches(\"/g/{sid}/parts/{name}.png\", req.uri().path()) => route_0("),
++            "{code}"
++        );
++        assert!(
++            !code.contains(".route(\"/g/{sid}/parts/{name}.png\""),
++            "{code}"
++        );
++        assert!(code.contains("pub(crate) fn template_matches"), "{code}");
++        // lifted: no original to fall back to, a path the template refuses is not found
++        let lifted = units_rs(&s, true);
++        assert!(lifted.contains("_ => axum::response::IntoResponse::into_response(axum::http::StatusCode::NOT_FOUND)"), "{lifted}");
++        // registered alike, `{other}.jpg` and `{name}.png` clash on the parameter's name
++        assert!(check_routes(&s, "other", &["GET /g/{sid}/parts/{other}.jpg".into()]).is_err());
++        assert!(check_routes(&s, "other", &["GET /g/{sid}/parts/{name}.jpg".into()]).is_ok());
++    }
++
++    #[test]
++    fn a_template_matches_only_paths_keeping_its_text() {
++        use crate::path_params::template_matches;
++        let t = "/g/{sid}/parts/{name}.png";
++        assert!(template_matches(t, "/g/1/parts/card_a.png"));
++        assert!(template_matches(t, "/g/1/parts/a.png.png"));
++        assert!(
++            !template_matches(t, "/g/1/parts/.png"),
++            "the parameter takes one character at least"
++        );
++        assert!(!template_matches(t, "/g/1/parts/card_a.jpg"));
++        assert!(
++            !template_matches(t, "/g/1/parts/card_a%2Epng"),
++            "an escaped suffix goes on to the fallback"
++        );
++        assert!(template_matches("/p/id{n}.jpg", "/p/id7.jpg"));
++        assert!(!template_matches("/p/id{n}.jpg", "/p/7.jpg"));
++        assert!(template_matches("/f/{*rest}", "/f/a/b"));
++    }
++
+     #[test]
+     fn a_parameter_named_differently_at_the_same_place_is_refused() {
+         let s = state(&["GET /users/{id}", "GET /files/{*rest}"]);
+diff --git a/src/path_params.rs b/src/path_params.rs
+index 77be277..56e7754 100644
+--- a/src/path_params.rs
++++ b/src/path_params.rs
+@@ -58,3 +58,30 @@ fn decode(text: &str) -> String {
+     }
+     String::from_utf8(out).unwrap_or_else(|_| text.to_string())
+ }
++
++/// Whether `path` keeps the static text `route` puts around its parameters (`/{name}.png`: a segment
++/// ending `.png` with something before it), as the app's own router matched it. axum registers
++/// such a segment as the bare parameter. A path spelled with escapes there (`%2Epng`) does not
++/// match here: it goes on to the fallback.
++#[allow(dead_code)]
++pub(crate) fn template_matches(route: &str, path: &str) -> bool {
++    let mut segments = path.trim_start_matches('/').split('/');
++    for part in route.trim_start_matches('/').split('/') {
++        let Some(segment) = segments.next() else {
++            return false;
++        };
++        let Some((prefix, name, suffix)) = param(part) else {
++            continue;
++        };
++        if name.starts_with('*') {
++            return true;
++        }
++        let kept = segment
++            .strip_prefix(&prefix)
++            .and_then(|v| v.strip_suffix(&suffix));
++        if !kept.is_some_and(|v| !v.is_empty()) {
++            return false;
++        }
++    }
++    true
++}
+-- 
+2.53.0
+

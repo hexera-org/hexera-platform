@@ -594,3 +594,15 @@
 {"name": "uuid-download-both-bad", "method": "GET", "path": "/api/v1/simulation/x1/artifacts/y-2/download", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "uuid-job-bad-no-user", "method": "GET", "path": "/api/v1/simulation/not-an-id", "headers": {}}
 {"name": "uuid-surface-braces", "method": "GET", "path": "/api/v1/simulation/%7B0a10b000-0000-4000-8000-000000000001%7D/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-skin-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/skin", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-skin-s2", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000002/check/skin", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-edge-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-model-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-model-s2", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000002/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-model-other-org", "method": "GET", "path": "/api/v1/geometry/0b5e0000-0000-4000-8000-000000000001/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-card-a-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/card_a.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-card-a-ids-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/card_a_ids.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-parts-iso-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/parts_iso.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-card-upper", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/CARD_A.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-model-braces", "method": "GET", "path": "/api/v1/geometry/%7B0a5e0000-0000-4000-8000-000000000001%7D/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-model-bad-id", "method": "GET", "path": "/api/v1/geometry/x-1/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}

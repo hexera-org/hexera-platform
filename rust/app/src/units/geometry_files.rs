@@ -1,0 +1,149 @@
+//! The stored files of a session's geometry check that the stage reads as they are
+//! (`api/v1/geometry.py` `get_check_skin`, `get_check_edge_health`, `get_check_parts_picture`,
+//! `get_check_parts_model`): nothing about the CAD is read here, the bytes the worker stored are
+//! handed through. Behind the owner credential; the session must be the caller's
+//! (`_owned_session`). The skin and the edge health answer only where the geometry check is on
+//! (`GEOMETRY_CHECK_ENABLED`).
+
+use axum::extract::Request;
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use serde_json::json;
+
+use crate::auth::{self, Credential};
+use crate::python_api;
+
+/// `part_matches.CARD_PICTURES`: the console's card views, a shaded picture and its id picture each.
+const CARD_PICTURES: [&str; 4] = ["card_a", "card_a_ids", "card_b", "card_b_ids"];
+
+/// `settings/env.py` `bool_env`; `None` for a value that is no boolean (the app refuses to start).
+fn bool_env(name: &str, default: &str) -> Option<bool> {
+    let raw = python_api::optional_env(name, "");
+    let raw = match py_compat::strip(&raw).to_lowercase() {
+        s if s.is_empty() => py_compat::strip(default).to_lowercase(),
+        s => s,
+    };
+    match raw.as_str() {
+        "true" | "1" | "yes" | "on" => Some(true),
+        "false" | "0" | "no" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+/// `geometry_check.check_object_key`.
+fn check_key(session_id: uuid::Uuid, name: &str) -> String {
+    format!("sessions/{session_id}/geometry_check/{name}")
+}
+
+fn refused(status: StatusCode, detail: &str) -> Response {
+    python_api::json(status, &json!({ "detail": detail }))
+}
+
+fn bytes(body: Vec<u8>, media_type: &'static str, cached: bool) -> Response {
+    let mut res = (StatusCode::OK, axum::body::Body::from(body)).into_response();
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static(media_type));
+    if cached {
+        h.insert(
+            header::CACHE_CONTROL,
+            HeaderValue::from_static("private, max-age=3600"),
+        );
+    }
+    res.extensions_mut().insert(python_api::AnsweredHere);
+    python_api::with_security_headers(res)
+}
+
+/// `_owned_session`: whether the session is the caller's (tenant scoped).
+async fn owned(p: &auth::Principal, session_id: uuid::Uuid) -> Result<bool, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = super::scope("chat_sessions", p);
+    sqlx::query(&format!(
+        "SELECT chat_sessions.id FROM chat_sessions WHERE chat_sessions.id = $2 AND {where_}"
+    ))
+    .bind(arg)
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await
+    .map(|row| row.is_some())
+    .map_err(|e| e.to_string())
+}
+
+pub async fn handle(
+    route: &str,
+    session_id: uuid::Uuid,
+    name: Option<String>,
+    req: Request,
+) -> Response {
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("geometry_files", "unexpected credential");
+        }
+    };
+    let checked = route.ends_with("/skin") || route.ends_with("/edge-health");
+    if checked {
+        match bool_env("GEOMETRY_CHECK_ENABLED", "false") {
+            Some(true) => {}
+            Some(false) => {
+                return refused(
+                    StatusCode::NOT_FOUND,
+                    "The geometry check is not enabled on this deployment",
+                );
+            }
+            None => return python_api::server_error("geometry_files", "GEOMETRY_CHECK_ENABLED"),
+        }
+    }
+    match owned(&p, session_id).await {
+        Ok(true) => {}
+        Ok(false) => return refused(StatusCode::NOT_FOUND, "Session not found"),
+        Err(e) => return python_api::server_error("geometry_files", e),
+    }
+    if checked {
+        let (file, missing) = if route.ends_with("/skin") {
+            (
+                "skin.json",
+                "No skin has been stored for this session's geometry check",
+            )
+        } else {
+            (
+                "edge_health.json",
+                "No edge health has been stored for this session's geometry check",
+            )
+        };
+        // ObjectNotFound is the 404; any other store failure is unhandled (the blameless 500)
+        return match crate::storage::read_object(&check_key(session_id, file)).await {
+            Ok(raw) => bytes(raw, "application/json", false),
+            Err(crate::storage::ReadError::NotFound) => refused(StatusCode::NOT_FOUND, missing),
+            Err(e) => python_api::server_error("geometry_files", e.class()),
+        };
+    }
+    // `card_picture` / `model_bytes`: any failure reads as absent
+    if route.ends_with("/model") {
+        return match crate::storage::read_object(&check_key(session_id, "parts/model.json")).await {
+            Ok(raw) => bytes(raw, "application/json", true),
+            Err(_) => refused(StatusCode::NOT_FOUND, "No parts model for this session"),
+        };
+    }
+    let name = name.unwrap_or_default();
+    let found = if CARD_PICTURES.contains(&name.as_str()) {
+        crate::storage::read_object(&check_key(session_id, &format!("parts/{name}.png")))
+            .await
+            .ok()
+    } else {
+        None
+    };
+    match found {
+        Some(raw) => bytes(raw, "image/png", true),
+        None => refused(
+            StatusCode::NOT_FOUND,
+            "No such picture for this session's parts",
+        ),
+    }
+}
