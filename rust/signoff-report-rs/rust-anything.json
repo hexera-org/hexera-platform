@@ -1,0 +1,87 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/signoff_report.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "signoff-report-rs",
+  "exports": [
+    {
+      "name": "with_check",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 346,
+      "params": [
+        {
+          "name": "html",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "past_words",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 74,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "view_facts",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 82,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "asks_of",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 122,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "no_empty_leads",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 144,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "facts_of",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 205,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "none_past_words",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 356,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "signoff_html",
+      "file": "src/meshpipeline/render/signoff_report.py",
+      "line": 367,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

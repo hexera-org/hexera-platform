@@ -283,3 +283,14 @@ pub const ENGINES: &[Engine] = &[
 
 /// `registry.DEFAULT_ENGINE`: what `get_spec` answers for an empty name (it strips and lowers the rest).
 pub const DEFAULT_ENGINE: &str = "cfmesh";
+
+/// `solver_limits.SOLVERS`: a sign-off check's key and the solver's name.
+pub const SOLVERS: &[(&str, &str)] = &[
+    ("nastran", "Nastran"),
+    ("abaqus", "Abaqus"),
+    ("ansys", "Ansys"),
+    ("openfoam", "OpenFOAM checkMesh"),
+];
+
+/// `signoff_delivery.SIGNOFF_LOGICAL_KEY`.
+pub const SIGNOFF_LOGICAL_KEY: &str = "signoff_report";

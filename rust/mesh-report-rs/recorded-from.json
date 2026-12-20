@@ -1,0 +1,84 @@
+{
+  "unit": "src/meshpipeline/render/mesh_report.py",
+  "files": 13,
+  "fingerprint": "3412bbf2c060bd3f",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
+    "src/meshpipeline/contracts/geometry_units.py": "bacdd0fa70677c44b3e1cee234530d858e100bf8bde2c42347b8069abac0cb17",
+    "src/meshpipeline/contracts/mesh_controls.py": "00f7d83239b3b6d15e7491c93541786c6437fe6321383097b6fe9bbe60641beb",
+    "src/meshpipeline/contracts/mesh_units.py": "08e84c570e26bb69cadb1c8aa1fc7c8ca416dd8d075b7a56416549b46badfa9b",
+    "src/meshpipeline/contracts/narration.py": "79719276631ad2eee25c5387b354a6809cd51badc5fde812c9350c642f6675e0",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/contracts/solver_limits.py": "9af7d44e0030aa0482bcc185210f418fb2ce2ffc121ccbde9b06029f13d6ab14",
+    "src/meshpipeline/engines/__init__.py": "fc267deb3a699bcdb0aa4c06c48c12badf4464017e97292383c249ec7b83f8b9",
+    "src/meshpipeline/engines/mesh_requirements.py": "073a0076a5b34f095e6d2a00b8e6bf07ee4d2e95373bfdaff6a8d7aed00eeba6",
+    "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
+    "src/meshpipeline/render/mesh_report.py": "a33a9d075c5174fb14609cb25e09192db6a747c64413e9520cdb5570638bd3d0"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 287,
+  "cases_hash": "7a76027aefc54ea6",
+  "coverage": {
+    "lines": 323,
+    "reached": 323,
+    "files": [
+      {
+        "file": "src/meshpipeline/render/mesh_report.py",
+        "lines": 323,
+        "reached": 323,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 287,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/geometry_units.py",
+    "src/meshpipeline/contracts/mesh_controls.py",
+    "src/meshpipeline/contracts/mesh_units.py",
+    "src/meshpipeline/contracts/narration.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/solver_limits.py",
+    "src/meshpipeline/engines/__init__.py",
+    "src/meshpipeline/engines/mesh_requirements.py",
+    "src/meshpipeline/render/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/mesh-report-rs",
+      "--messages",
+      "--inputs",
+      "rust/mesh-report-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

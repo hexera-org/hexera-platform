@@ -1,0 +1,187 @@
+From 26abf874c0732ce0daad0d7bbf3e71724532e903 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 05:39:50 -0800
+Subject: [PATCH 1/2] codegen_py: an error class from the standard library is
+ raised even when the unit never imported its module
+
+---
+ src/codegen_py.rs | 26 ++++++++++++++++++++++++--
+ 1 file changed, 24 insertions(+), 2 deletions(-)
+
+diff --git a/src/codegen_py.rs b/src/codegen_py.rs
+index 8c97a82..b977bd1 100644
+--- a/src/codegen_py.rs
++++ b/src/codegen_py.rs
+@@ -466,6 +466,14 @@ fn encoded_error(message: &str) -> Option<PyErr> {
+ 
+         const IMPORTED_MODULES: &[&str] = &IMPORTED_MODULES_LIST;
+     const ORIGINAL_PACKAGES: &[&str] = &ORIGINAL_PACKAGES_LIST;
++    /// A module of Python's standard library (`sys.stdlib_module_names`, 3.10+): importing one to
++    /// raise its exception (`binascii.Error` from `base64`) runs nothing of the project's.
++    fn standard_library(py: Python<'_>, top: &str) -> bool {
++        py.import("sys")
++            .and_then(|sys| sys.getattr("stdlib_module_names"))
++            .and_then(|names| names.contains(top))
++            .unwrap_or(false)
++    }
+         let builtins = py.import("builtins").ok()?;
+         let text = pyconv::to_py(py, encoded).ok()?.into_bound(py).cast_into::<PyString>().ok()?;
+         let class = match kind.rsplit_once('.') {
+@@ -474,7 +482,7 @@ fn encoded_error(message: &str) -> Option<PyErr> {
+                 let top = module.split('.').next().unwrap_or(module);
+                 let target = match loaded.get_item(module) {
+                     Ok(module) => module,
+-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) => {
++                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) || standard_library(py, top) => {
+                         py.import(module).ok()?.into_any()
+                     }
+                     Err(_) => return None,
+@@ -580,6 +588,14 @@ fn error(message: String) -> PyErr {
+     use pyo3::exceptions as e;
+     const IMPORTED_MODULES: &[&str] = &IMPORTED_MODULES_LIST;
+     const ORIGINAL_PACKAGES: &[&str] = &ORIGINAL_PACKAGES_LIST;
++    /// A module of Python's standard library (`sys.stdlib_module_names`, 3.10+): importing one to
++    /// raise its exception (`binascii.Error` from `base64`) runs nothing of the project's.
++    fn standard_library(py: Python<'_>, top: &str) -> bool {
++        py.import("sys")
++            .and_then(|sys| sys.getattr("stdlib_module_names"))
++            .and_then(|names| names.contains(top))
++            .unwrap_or(false)
++    }
+     /// The class made without running its `__init__`, for a constructor that takes other arguments
+     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
+     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
+@@ -635,7 +651,7 @@ fn error(message: String) -> PyErr {
+                 let top = module.split('.').next().unwrap_or(module);
+                 match sys_modules.get_item(module) {
+                     Ok(loaded) => loaded,
+-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) => py.import(module).ok()?.into_any(),
++                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) || standard_library(py, top) => py.import(module).ok()?.into_any(),
+                     Err(_) => return None,
+                 }
+             };
+@@ -2536,6 +2552,12 @@ mod tests {
+             lib.contains("const IMPORTED_MODULES: &[&str] = &[\"json.decoder\", \"struct\"];"),
+             "{lib}"
+         );
++        // an error class from the standard library (binascii.Error, raised under base64) is made
++        // even when the unit never imported its module
++        assert!(
++            lib.contains("stdlib_module_names") && lib.contains("|| standard_library(py, top)"),
++            "{lib}"
++        );
+     }
+ 
+     #[test]
+-- 
+2.53.0
+
+From 81642976f55e72e6aba29c562185eea9803cfe0b Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 05:46:09 -0800
+Subject: [PATCH 2/2] codegen_py: an error class is found through the unit's
+ own imports (binascii via base64), never by importing the class's module from
+ error text
+
+---
+ src/codegen_py.rs | 50 ++++++++++++++++++++++++++---------------------
+ 1 file changed, 28 insertions(+), 22 deletions(-)
+
+diff --git a/src/codegen_py.rs b/src/codegen_py.rs
+index b977bd1..e3a3056 100644
+--- a/src/codegen_py.rs
++++ b/src/codegen_py.rs
+@@ -466,13 +466,14 @@ fn encoded_error(message: &str) -> Option<PyErr> {
+ 
+         const IMPORTED_MODULES: &[&str] = &IMPORTED_MODULES_LIST;
+     const ORIGINAL_PACKAGES: &[&str] = &ORIGINAL_PACKAGES_LIST;
+-    /// A module of Python's standard library (`sys.stdlib_module_names`, 3.10+): importing one to
+-    /// raise its exception (`binascii.Error` from `base64`) runs nothing of the project's.
+-    fn standard_library(py: Python<'_>, top: &str) -> bool {
+-        py.import("sys")
+-            .and_then(|sys| sys.getattr("stdlib_module_names"))
+-            .and_then(|names| names.contains(top))
+-            .unwrap_or(false)
++    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
++    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
++    /// class's module itself is never imported, so error text reaches only what the original loads.
++    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
++        for imported in IMPORTED_MODULES {
++            let _ = py.import(*imported);
++        }
++        py.import("sys").ok()?.getattr("modules").ok()?.get_item(module).ok()
+     }
+         let builtins = py.import("builtins").ok()?;
+         let text = pyconv::to_py(py, encoded).ok()?.into_bound(py).cast_into::<PyString>().ok()?;
+@@ -482,10 +483,10 @@ fn encoded_error(message: &str) -> Option<PyErr> {
+                 let top = module.split('.').next().unwrap_or(module);
+                 let target = match loaded.get_item(module) {
+                     Ok(module) => module,
+-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) || standard_library(py, top) => {
++                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) => {
+                         py.import(module).ok()?.into_any()
+                     }
+-                    Err(_) => return None,
++                    Err(_) => through_imports(py, module)?,
+                 };
+                 target.getattr(name).ok()?.cast_into::<PyType>().ok()?
+             }
+@@ -588,13 +589,14 @@ fn error(message: String) -> PyErr {
+     use pyo3::exceptions as e;
+     const IMPORTED_MODULES: &[&str] = &IMPORTED_MODULES_LIST;
+     const ORIGINAL_PACKAGES: &[&str] = &ORIGINAL_PACKAGES_LIST;
+-    /// A module of Python's standard library (`sys.stdlib_module_names`, 3.10+): importing one to
+-    /// raise its exception (`binascii.Error` from `base64`) runs nothing of the project's.
+-    fn standard_library(py: Python<'_>, top: &str) -> bool {
+-        py.import("sys")
+-            .and_then(|sys| sys.getattr("stdlib_module_names"))
+-            .and_then(|names| names.contains(top))
+-            .unwrap_or(false)
++    /// The module as the unit's own imports load it (`binascii` through `base64`, `json.decoder`
++    /// through `json`): each imported module is imported, then `sys.modules` is read again. The
++    /// class's module itself is never imported, so error text reaches only what the original loads.
++    fn through_imports<'py>(py: Python<'py>, module: &str) -> Option<Bound<'py, PyAny>> {
++        for imported in IMPORTED_MODULES {
++            let _ = py.import(*imported);
++        }
++        py.import("sys").ok()?.getattr("modules").ok()?.get_item(module).ok()
+     }
+     /// The class made without running its `__init__`, for a constructor that takes other arguments
+     /// than the message (or none): `__new__` keeps the message as the exception's `args`. A class
+@@ -651,8 +653,8 @@ fn error(message: String) -> PyErr {
+                 let top = module.split('.').next().unwrap_or(module);
+                 match sys_modules.get_item(module) {
+                     Ok(loaded) => loaded,
+-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) || standard_library(py, top) => py.import(module).ok()?.into_any(),
+-                    Err(_) => return None,
++                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) => py.import(module).ok()?.into_any(),
++                    Err(_) => through_imports(py, module)?,
+                 }
+             };
+             let class = target_mod.getattr(name).ok()?;
+@@ -2552,12 +2554,16 @@ mod tests {
+             lib.contains("const IMPORTED_MODULES: &[&str] = &[\"json.decoder\", \"struct\"];"),
+             "{lib}"
+         );
+-        // an error class from the standard library (binascii.Error, raised under base64) is made
+-        // even when the unit never imported its module
+-        assert!(
+-            lib.contains("stdlib_module_names") && lib.contains("|| standard_library(py, top)"),
++        // an error class whose module only the unit's imports load (binascii.Error, raised under
++        // base64) is found in sys.modules after importing them, in both error templates; the
++        // class's own module is never imported on the strength of the error text alone
++        assert_eq!(
++            lib.matches("Err(_) => through_imports(py, module)?,").count(),
++            2,
+             "{lib}"
+         );
++        assert_eq!(lib.matches("fn through_imports<'py>").count(), 2, "{lib}");
++        assert!(!lib.contains("stdlib_module_names"), "{lib}");
+     }
+ 
+     #[test]
+-- 
+2.53.0
+

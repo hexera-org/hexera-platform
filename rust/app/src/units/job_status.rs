@@ -740,3 +740,146 @@ pub async fn repair_report(
     }
     Ok(Ok(Value::Object(out)))
 }
+
+/// A download answered as Python's `Response(content, media_type, headers)` with an attachment name.
+pub struct Download {
+    pub body: Vec<u8>,
+    pub media_type: &'static str,
+    pub filename: String,
+}
+
+fn short(job: uuid::Uuid) -> String {
+    job.hyphenated().to_string()[..8].to_owned()
+}
+
+/// `GET /{job_id}/report.html`: the mesh report page from the stored viewer payload.
+pub async fn mesh_report(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<Download, Refused>, String> {
+    let data = match stored_payload(p, job, &VIEWER).await? {
+        Ok(d) => d,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let m = data
+        .as_object()
+        .ok_or("AttributeError: the viewer payload is not a dict")?;
+    if !m.get("surface").is_some_and(py_compat::truthy) {
+        return Ok(Err((
+            404,
+            "No delivered mesh was stored for this job".into(),
+        )));
+    }
+    let body = mesh_report_rs::port::mesh_report_html(Some(data.clone()))?;
+    Ok(Ok(Download {
+        body: body.into_bytes(),
+        media_type: "text/html; charset=utf-8",
+        filename: format!("mesh_report_{}.html", short(job)),
+    }))
+}
+
+/// `GET /{job_id}/surface.vtk`: the delivered boundary as a legacy VTK file.
+pub async fn surface_vtk(
+    p: &Principal,
+    job: uuid::Uuid,
+) -> Result<Result<Download, Refused>, String> {
+    let data = match stored_payload(p, job, &VIEWER).await? {
+        Ok(d) => d,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let m = data
+        .as_object()
+        .ok_or("AttributeError: the viewer payload is not a dict")?;
+    let none = || {
+        Ok(Err((
+            404,
+            "No delivered mesh surface was stored for this job".into(),
+        )))
+    };
+    let surface = match m.get("surface").filter(|s| py_compat::truthy(s)) {
+        None => return none(),
+        Some(Value::Object(s)) => s,
+        Some(_) => return Err("AttributeError: the surface is not a dict".into()),
+    };
+    let kind = surface.get("kind");
+    let delivered = kind == Some(&json!("polymesh"))
+        || (kind == Some(&json!("stl")) && surface.get("is_mesh") == Some(&json!(true)));
+    if !delivered {
+        return none();
+    }
+    match vtk_export_rs::port::surface_to_vtk(Value::Object(surface.clone())) {
+        Ok(body) => Ok(Ok(Download {
+            body,
+            media_type: "application/octet-stream",
+            filename: format!("mesh_quality_{}.vtk", short(job)),
+        })),
+        // `except ValueError as exc: raise HTTPException(404, str(exc))`
+        Err(e) if e.starts_with("ValueError: ") => {
+            Ok(Err((404, e["ValueError: ".len()..].to_owned())))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// `GET /{job_id}/signoff.html?check=`: the stored sign-off page with one solver's table shown.
+pub async fn signoff(
+    p: &Principal,
+    job: uuid::Uuid,
+    check: &str,
+) -> Result<Result<Download, Refused>, String> {
+    let Some((_, name)) = super::engine_tables::SOLVERS
+        .iter()
+        .find(|(k, _)| *k == check)
+    else {
+        return Ok(Err((404, "No such solver".into())));
+    };
+    let refusals = Refusals {
+        logical_key: super::engine_tables::SIGNOFF_LOGICAL_KEY,
+        cancelled: "",
+        missing: "No sign-off report was stored for this job",
+        unavailable: "The report is temporarily unavailable",
+        corrupt: "",
+        dict_only: false,
+    };
+    // the sign-off read does not refuse a cancelled run: only the job and its row
+    let Some(_) = own_job(p, job).await? else {
+        return Ok(Err((404, "Job not found".into())));
+    };
+    let raw = match stored_bytes_any(job, &refusals).await? {
+        Ok(raw) => raw,
+        Err(refused) => return Ok(Err(refused)),
+    };
+    let page = String::from_utf8_lossy(&raw).into_owned();
+    let body = signoff_report_rs::port::with_check(page, check.to_owned(), (*name).to_owned())?;
+    Ok(Ok(Download {
+        body: body.into_bytes(),
+        media_type: "text/html; charset=utf-8",
+        filename: format!("signoff_{}_{check}.html", short(job)),
+    }))
+}
+
+/// The stored bytes of a payload row, whatever the job's status (the caller has checked the job).
+async fn stored_bytes_any(
+    job: uuid::Uuid,
+    r: &Refusals,
+) -> Result<Result<Vec<u8>, Refused>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let rows = sqlx::query("SELECT artifacts.storage_key FROM artifacts WHERE artifacts.job_id = $1 AND artifacts.logical_key = $2")
+        .bind(job)
+        .bind(r.logical_key)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+    if rows.len() > 1 {
+        return Err(
+            "MultipleResultsFound: Multiple rows were found when one or none was required".into(),
+        );
+    }
+    let Some(row) = rows.first() else {
+        return Ok(Err((404, r.missing.into())));
+    };
+    let key: String = row.try_get("storage_key").map_err(|e| e.to_string())?;
+    Ok(crate::storage::read_object(&key)
+        .await
+        .map_err(|_| (503, r.unavailable.into())))
+}

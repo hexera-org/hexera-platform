@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/render/signoff_report.py",
+  "files": 3,
+  "fingerprint": "9a749cf54c45284f",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
+    "src/meshpipeline/render/signoff_report.py": "ba35dc0f3fc5ec01e5c1d09ad1271b3a7128d058fad1965c2808d531ce9b0524"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 305,
+  "cases_hash": "d3481b9c1c45dda6",
+  "coverage": {
+    "lines": 276,
+    "reached": 42,
+    "files": [
+      {
+        "file": "src/meshpipeline/render/signoff_report.py",
+        "lines": 276,
+        "reached": 42,
+        "missed": "29, 33, 41-49, 55-62, 66-71, 76, 85-105, 107-116, 126-129, 134-141, 147-157, 163-202, 209-233, 237-241, 244, 247-258, 292, 296-300, 304-316, 325-338, 340, 342-343, 359-364, 369-387, 389, 391-399"
+      }
+    ]
+  },
+  "generated": 305,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/render/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/signoff-report-rs",
+      "--messages",
+      "--inputs",
+      "rust/signoff-report-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

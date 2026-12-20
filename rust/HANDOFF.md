@@ -21,11 +21,11 @@ step at a time through `rust/capped.sh`).
   Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
-- Status: replay 681/681 through the front door, fallback 61.7% (815 cases). Replay the build with
+- Status: replay 826/826 through the front door, fallback 60.8% (826 cases). Replay the build with
   `rust-anything app replay . --build "$PWD/rust/app/target/debug/run_api"` (without `--build` it replays the original). Routes in Rust and units: see MAP.md. Shared app
   modules: python_api, rate_limit, auth, db, audit, queue (Celery producer, round-trip proven), storage (presign),
   original (proxy: streams bodies, splices WebSockets). Checks: check_rate_limit.sh, check_websocket.py,
-  check_celery_message.py, check_download.sh, check_ledger_sync.sh, check_raw_bodies.py. Every glue 500 is `python_api::server_error` (Python's blameless body, and none of the security headers: Starlette
+  check_celery_message.py, check_download.sh, check_ledger_sync.sh, check_raw_bodies.py, check_stored_files.sh (stored-file bodies byte for byte, and none proxied that Rust should answer). Every glue 500 is `python_api::server_error` (Python's blameless body, and none of the security headers: Starlette
   answers an unhandled exception outside the app's middleware; an HTTPException 500 keeps them); every body is rendered as FastAPI
   renders that route: `python_api::json` (pydantic-core floats: annotated routes, nearly all) or `json_dumps`
   (`json.dumps` floats: JSONResponse and unannotated routes; classify a route by its OpenAPI 200 schema: empty means
@@ -34,7 +34,7 @@ step at a time through `rust/capped.sh`).
   same; the recorder refuses a recording holding a secret's value). Export it and point `HEXERA_RECORD_ENV` at it.
 - Pattern: when Python's side effects depend on stored state (a reap, a stop), peek at the row BEFORE counting and
   proxy those cases; the rest are answered here.
-- Next: job cancel (final_result builders, outbox, revoke), simulation surfaces/reports, builds outputs
+- Next: `/repair/report.html` (waits on repair-plain-rs + repair-report-rs), job cancel (final_result builders, outbox, revoke), builds outputs
   (needs build-ledger-data-rs: parked on size, owner decision 3), geometry check reads (17 routes; deep application
   modules), chat (LLM calls), upload finalize (OCP in the API process), stripe webhook, auth session.
 - Open design: synchronous geometry calls from Rust (upload finalize reads the CAD with OCP in the API today).

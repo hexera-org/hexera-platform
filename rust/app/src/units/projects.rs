@@ -76,7 +76,10 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         "GET /api/v1/simulation/{job_id}/surface"
         | "GET /api/v1/simulation/{job_id}/repair/surfaces"
         | "GET /api/v1/simulation/{job_id}/repair/report.json"
-        | "GET /api/v1/simulation/{job_id}/section.bin" => stored_route(route, params, req).await,
+        | "GET /api/v1/simulation/{job_id}/section.bin"
+        | "GET /api/v1/simulation/{job_id}/report.html"
+        | "GET /api/v1/simulation/{job_id}/surface.vtk"
+        | "GET /api/v1/simulation/{job_id}/signoff.html" => stored_route(route, params, req).await,
         _ => one(route, params, req).await,
     }
 }
@@ -1003,6 +1006,18 @@ async fn stored_route(route: &str, params: HashMap<String, String>, req: Request
     let Some(job) = canonical_param(&params, "job_id") else {
         return to_python(req).await;
     };
+    // `check: str` is required: absent or repeated, FastAPI's own answer
+    let check = if route.ends_with("/signoff.html") {
+        let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
+            return to_python(req).await;
+        };
+        match super::pagination::single(&pairs, "check") {
+            Ok(Some(c)) => Some(c.to_owned()),
+            _ => return to_python(req).await,
+        }
+    } else {
+        None
+    };
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
@@ -1017,6 +1032,36 @@ async fn stored_route(route: &str, params: HashMap<String, String>, req: Request
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
+    let download = if route.ends_with("/report.html") {
+        Some(job_status::mesh_report(&principal, job).await)
+    } else if route.ends_with("/surface.vtk") {
+        Some(job_status::surface_vtk(&principal, job).await)
+    } else if let Some(check) = &check {
+        Some(job_status::signoff(&principal, job, check).await)
+    } else {
+        None
+    };
+    if let Some(got) = download {
+        return match got {
+            Ok(Ok(d)) => {
+                let mut res = (StatusCode::OK, axum::body::Body::from(d.body)).into_response();
+                let h = res.headers_mut();
+                h.insert(header::CONTENT_TYPE, HeaderValue::from_static(d.media_type));
+                if let Ok(v) =
+                    HeaderValue::from_str(&format!("attachment; filename=\"{}\"", d.filename))
+                {
+                    h.insert(header::CONTENT_DISPOSITION, v);
+                }
+                res.extensions_mut().insert(python_api::AnsweredHere);
+                python_api::with_security_headers(res)
+            }
+            Ok(Err((status, detail))) => python_api::json_dumps(
+                StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                &json!({ "detail": detail }),
+            ),
+            Err(e) => python_api::server_error("job_status", e),
+        };
+    }
     if route.ends_with("/section.bin") {
         return match job_status::stored_bytes(&principal, job, &job_status::SECTION).await {
             Ok(Ok(raw)) => {

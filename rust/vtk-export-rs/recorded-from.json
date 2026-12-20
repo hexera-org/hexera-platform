@@ -1,0 +1,64 @@
+{
+  "unit": "src/meshpipeline/render/vtk_export.py",
+  "files": 3,
+  "fingerprint": "fd80e161a7ded789",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
+    "src/meshpipeline/render/vtk_export.py": "84e1905b48d900463182bafdc6d48b3171d3a73594a908fe7cd962f98a1c75d1"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 88,
+  "cases_hash": "568304581a9b9022",
+  "coverage": {
+    "lines": 87,
+    "reached": 87,
+    "files": [
+      {
+        "file": "src/meshpipeline/render/vtk_export.py",
+        "lines": 87,
+        "reached": 87,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 88,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/render/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/vtk-export-rs",
+      "--messages",
+      "--inputs",
+      "rust/vtk-export-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

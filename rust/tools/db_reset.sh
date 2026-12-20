@@ -57,6 +57,7 @@ put("jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json", b"{not json"
 put("jobs/0a10b000-0000-4000-8000-000000000001/viewer.json", json.dumps({
     "engine": "snappy", "mesh_available": True,
     "surface": {"kind": "polymesh", "job_id": "from the payload", "points": [0.0, 1e-05, 2.5, 1e16, 1000000000000000.0],
+                "patches": [{"name": "inlet", "points_b64": "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAgD8AAAAAAAAAAAAAgD8AAAAA", "polys_b64": "BAAAAAAAAAABAAAAAgAAAAMAAAA="}, {"name": "wall", "positions_b64": "AAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAgD8AAIA/"}, {"name": "bad", "positions_b64": "AACAPwAAAEAAAEBAAACAQA=="}, "not a patch"], "quality_fields": {"patches": {"inlet": {"non_ortho_b64": "AACAPg=="}, "wall": {"skewness_b64": "AAAAPwAAQD8="}}, "metrics": {"non_ortho": {"limit": 70}, "skewness": {"limit": 4.5}}},
                 "place_index": {"a": 1}, "fields": {"quality": [0.25, 0.5]}},
     "review": {"verdict": "FAIL", "reasoning": "The $y^+$ estimate is high on the inlet: $k$-$\\omega$ needs $y^+ < 5$.",
                "axis_findings": [{"axis_key": "surface_staircasing_adequacy", "passed": False},
@@ -74,6 +75,10 @@ c.put_object(bucket, "jobs/0a10b000-0000-4000-8000-000000000001/viewer_section.b
              content_type="application/octet-stream")
 put("jobs/0a10b000-0000-4000-8000-000000000006/repair_viewer.json", b"[1, 2]")
 put("sessions/s1/0123456789abcdef/file", b"%PDF-1.4 a made-up spec")
+put("jobs/0a10b000-0000-4000-8000-000000000001/signoff_report.html", (
+    "<html><body><dl><dt>Checked against</dt><dd>The limits the run was judged with</dd></dl>"
+    '<section class="pre" id="check-nastran"><table><tr><td>Aspect ratio</td><td>3.1 \u2264 5</td></tr></table></section>'
+    "<p>caf\u00e9</p></body></html>").encode("utf-8") + b"\xff")
 for o in c.list_objects(bucket, prefix="studies/st-2/", recursive=True):
     c.remove_object(bucket, o.object_name)
 png = b"\x89PNG\r\n\x1a\n" + bytes(range(64))

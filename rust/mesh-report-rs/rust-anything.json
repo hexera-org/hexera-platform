@@ -1,0 +1,32 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/mesh_report.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "mesh-report-rs",
+  "exports": [
+    {
+      "name": "mesh_report_html",
+      "file": "src/meshpipeline/render/mesh_report.py",
+      "line": 419,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "Record<string, unknown> | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

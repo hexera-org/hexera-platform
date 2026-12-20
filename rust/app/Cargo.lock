@@ -1114,6 +1114,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 
 [[package]]
+name = "mesh-report-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "regex",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
+
+[[package]]
 name = "mimalloc"
 version = "0.1.52"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1730,6 +1742,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "intake-formats-rs",
+ "mesh-report-rs",
  "pagination-rs",
  "projects-rs",
  "py-compat",
@@ -1739,6 +1752,7 @@ dependencies = [
  "reqwest",
  "serde_json",
  "sha2",
+ "signoff-report-rs",
  "sqlx",
  "tenant-scope-rs",
  "tokio",
@@ -1746,6 +1760,7 @@ dependencies = [
  "upload-rs",
  "uuid",
  "version-service-rs",
+ "vtk-export-rs",
 ]
 
 [[package]]
@@ -1927,6 +1942,15 @@ checksum = "77549399552de45a898a580c1b41d445bf730df867cc44e6c0233bbc4b8329de"
 dependencies = [
  "digest",
  "rand_core 0.6.4",
+]
+
+[[package]]
+name = "signoff-report-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde_json",
 ]
 
 [[package]]
@@ -2563,6 +2587,17 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vtk-export-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "pyo3",
+ "serde",
+ "serde_json",
+ "unicode-general-category",
+]
 
 [[package]]
 name = "want"
