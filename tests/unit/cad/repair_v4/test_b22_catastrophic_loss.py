@@ -6,8 +6,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from meshpipeline.cad.repair_v4.loss import KEEP_FRACTION, LossReport, check_loss, from_kernel
-from meshpipeline.cad.repair_v4.search import deliverable
+from meshpipeline.cad.repair.loss import KEEP_FRACTION, LossReport, check_loss, from_kernel
+from meshpipeline.cad.repair.search import deliverable
 
 
 @dataclass
@@ -96,7 +96,7 @@ def test_a_failed_CALL_refuses_nothing_and_says_so() -> None:
 def test_the_gate_DELIVERS_a_destroyed_state_and_same_part_fails_it() -> None:
     """CRS rule 3 (2026-12-02): the destroyed-part thresholds are a SIGNAL, no longer a refusal on their own. The
     state ships (the best valid output), and `verdict.same_part` fails it as destroyed, which flags it for review."""
-    from meshpipeline.cad.repair_v4.verdict.same_part import same_part
+    from meshpipeline.cad.repair.verdict.same_part import same_part
 
     lost = from_kernel(_kernel({"S1": 0.0005}, part_kept=0.0005))
     assert lost.destroyed and lost.catastrophic          # the old name is the same signal

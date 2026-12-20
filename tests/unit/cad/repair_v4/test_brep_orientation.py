@@ -3,9 +3,9 @@
 # Boundaries: hermetic; a fake pool and a minimal verdict.
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict, with_brep_orientation
-from meshpipeline.cad.repair_v4.verdict.valid import SOFT_CODES, ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict.assemble import Verdict, with_brep_orientation
+from meshpipeline.cad.repair.verdict.valid import SOFT_CODES, ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 def _v() -> Verdict:

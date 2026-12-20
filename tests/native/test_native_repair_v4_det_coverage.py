@@ -20,12 +20,12 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_MakeFace  # noqa: E402
 from tests.native import test_native_repair_v4_ops_edges as E  # noqa: E402
 from tests.native import test_native_repair_v4_ops_faces as F  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import sites as sites_mod  # noqa: E402
-from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined  # noqa: E402
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState  # noqa: E402
-from meshpipeline.cad.repair_v4.types import Site  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair import sites as sites_mod  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined  # noqa: E402
+from meshpipeline.cad.repair.search import DetGenerator, SearchState  # noqa: E402
+from meshpipeline.cad.repair.types import Site  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 300
 

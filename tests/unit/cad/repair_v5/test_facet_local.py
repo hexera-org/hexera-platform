@@ -3,11 +3,10 @@ rule and the loop's row. Pure: no OCCT, no gmsh."""
 
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v5 import facet_local as FL
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5.diagnose import PRIORITY, order
+from meshpipeline.cad.repair import facet_local as FL
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair.diagnose import PRIORITY, order
+from meshpipeline.cad.repair.local_verify import Defect
 
 T1 = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
 
@@ -157,8 +156,8 @@ def test_cut_knife_is_sized_by_the_fidelity_bound_and_half_an_element() -> None:
 
 
 def test_the_new_ops_are_v5_class_only_and_bounded() -> None:
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
-    from meshpipeline.cad.repair_v4.proposer import offered_ops
+    from meshpipeline.cad.repair.ops import REGISTRY
+    from meshpipeline.cad.repair.proposer import offered_ops
 
     for name in ("split_turn", "cut_knife"):
         assert getattr(REGISTRY[name], "v5_class_only", False) and name not in offered_ops()
@@ -244,7 +243,7 @@ def test_the_closed_chain_walks_shared_edges_through_closed_faces_only() -> None
 
 
 def test_split_turn_takes_a_closed_turn_angle() -> None:
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     props = REGISTRY["split_turn"].params_schema["properties"]
     assert props["closed_deg"]["minimum"] >= 2 and props["closed_deg"]["maximum"] >= FL.CLOSED_TURN_DEG
@@ -290,7 +289,7 @@ def test_split_turn_is_widened_to_every_crossed_curved_face_of_the_body() -> Non
 def test_attach_local_measures_the_body_scope_once_the_site_names_a_turn() -> None:
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4.worker_pool import CallResult
+    from meshpipeline.cad.repair.worker_pool import CallResult
 
     FL._CACHE.clear()
     payloads: list[dict] = []

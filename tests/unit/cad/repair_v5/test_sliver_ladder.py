@@ -3,11 +3,10 @@ measurement whichever class found it. Pure: no OCCT, no gmsh."""
 
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v5 import facet_local as FL
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import quality as QL
+from meshpipeline.cad.repair import facet_local as FL
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import quality as QL
+from meshpipeline.cad.repair.local_verify import Defect
 
 #: kernel index -> stable id, as `sites._reverse` gives it
 REVERSE = {("F", 7): "F7", ("F", 8): "F8", ("F", 9): "F9", ("E", 21): "E21", ("E", 22): "E22", ("E", 23): "E23"}
@@ -33,7 +32,7 @@ def test_every_sliver_cause_runs_the_same_ladder() -> None:
                                                 "refit_cluster", "split_turn"}
     assert all(len(r) == 1 for r in QL.SLIVER_LADDER)
     # every rung can enter: the tournament admits at most MAX_ENTRANTS (Greptile: a 7th rung never ran)
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
 
     assert len(QL.SLIVER_LADDER) <= T.MAX_ENTRANTS
 
@@ -113,7 +112,7 @@ def test_split_turn_is_a_rung_aimed_only_at_a_crossing_cause_with_curved_faces()
 def test_the_cheap_local_check_runs_first_and_attach_local_reads_it_whatever_time_is_left() -> None:
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4.worker_pool import CallResult
+    from meshpipeline.cad.repair.worker_pool import CallResult
 
     calls: list[str] = []
     answer = {"faces": {"7": _sliver_row()}, "members": ["gmsh_prod"],
@@ -138,7 +137,7 @@ def test_the_cheap_local_check_runs_first_and_attach_local_reads_it_whatever_tim
     assert FL.measure_first(pool, ws, [mesher, validity], {"S@F7": ["F7", "F8"]}, h_mm=40.0) == 1
     pool.spent = True
     [got, _] = FL.attach_local(pool, ws, [mesher, validity], {"S@F7": ["F7", "F8"]}, h_mm=40.0)
-    assert calls == ["v5_local_cross"]                  # attach_local read the cache: no second call
+    assert calls == ["local_cross"]                  # attach_local read the cache: no second call
     assert got.cls == FL.CLASS and got.cause["kind"] == "sliver"
 
 

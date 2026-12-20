@@ -27,10 +27,10 @@ from tests.native.test_native_repair_v4_ops_bodies import (  # noqa: E402
     _write,
 )
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.ops.bodies import Conformalise  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.ops.bodies import Conformalise  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 300.0
 

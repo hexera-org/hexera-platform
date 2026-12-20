@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict.panel import CAPPED_KIND, MemberResult, evidence_order, run_panel
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict.panel import CAPPED_KIND, MemberResult, evidence_order, run_panel
 
 
 def _v(*members: MemberResult) -> SimpleNamespace:
@@ -73,7 +73,7 @@ def test_the_order_is_set_after_the_input_and_enters_the_key(monkeypatch, tmp_pa
     monkeypatch.setattr(assemble, "mesher_versions", lambda pool: {"gmsh": "x"})
     step = tmp_path / "s.step"
     step.write_text("x")
-    from meshpipeline.cad.repair_v4.verdict.cache import MemoryStore, VerdictCache
+    from meshpipeline.cad.repair.verdict.cache import MemoryStore, VerdictCache
     cache = VerdictCache(MemoryStore())
     members = [SimpleNamespace(name="gmsh_default", config={})]
     try:

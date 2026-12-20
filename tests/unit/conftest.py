@@ -334,7 +334,7 @@ def _crs_ports_composed():
     try:
         from meshpipeline.adapters.mesh_execution.gcs_exchange import bind_gcs_buckets
         from meshpipeline.adapters.model_inference.crs_wave import wave_router_parts
-        from meshpipeline.cad.repair_v4 import model_route
+        from meshpipeline.cad.repair import model_route
     except ImportError:
         yield
         return
@@ -678,25 +678,5 @@ _CAD_TIER = ("tests", "unit", "cad")
 def real_export_check():
     """Request this fixture to run `delivery_check.export_check` for real in a cad unit test."""
     return True
-
-
-@_pytest.fixture(autouse=True)
-def _stub_export_check(request):
-    """`session.try_package` re-reads every delivered file (delivery_check.export_check). On the
-    stub shapes the cad tier uses that read can never succeed, and an unmeasured answer is - by
-    design - a refusal, so every package would revert. Stubbed to "passes" for tests under
-    tests/unit/cad/ unless a test asks for `real_export_check`; every other test is untouched."""
-    parts = Path(str(request.node.path)).parts
-    in_cad = any(parts[i:i + 3] == _CAD_TIER for i in range(len(parts) - 2))
-    if not in_cad or "real_export_check" in request.fixturenames:
-        return
-    from meshpipeline.cad.repair import delivery_check
-
-    # `monkeypatch` is fetched HERE, only for cad tests - never requested in the signature. An
-    # autouse fixture that requests it for EVERY test instantiates monkeypatch first, so it tears
-    # down LAST: a module's own reload-on-teardown fixture (tests/unit/agents/builder/
-    # test_builder_settings.py) then re-imported its settings with the bad env still set.
-    monkeypatch = request.getfixturevalue("monkeypatch")
-    monkeypatch.setattr(delivery_check, "export_check", lambda *args, **kwargs: "")
 
 

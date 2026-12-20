@@ -2,7 +2,7 @@
 # Boundaries: hermetic; no kernel.
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4.local_verify import Defect, LocalResult, PairResult
+from meshpipeline.cad.repair.local_verify import Defect, LocalResult, PairResult
 
 
 def test_the_outcome_and_trace_line_say_what_was_measured() -> None:
@@ -24,7 +24,7 @@ def test_every_entrant_meshes_a_before_region_that_EXISTS(tmp_path, monkeypatch)
     import os
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4 import local_verify as lv
+    from meshpipeline.cad.repair import local_verify as lv
 
     brep = tmp_path / "before.brep"
     brep.write_text("x")

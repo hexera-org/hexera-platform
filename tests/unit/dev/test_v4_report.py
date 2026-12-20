@@ -79,7 +79,7 @@ def arm_row(base, i, arm, *, inconclusive=False, model=None, wall=10.0, **over):
 
 
 def _call_wall() -> float:
-    from meshpipeline.cad.repair_v4.limits import CHECKER_CALL_TIMEOUT_S
+    from meshpipeline.cad.repair.limits import CHECKER_CALL_TIMEOUT_S
 
     return float(CHECKER_CALL_TIMEOUT_S)
 
@@ -354,7 +354,7 @@ def test_a_model_arm_without_a_shard_ledger_is_refused(tmp_path) -> None:
 def _normal_cap_of(monkeypatch, files: int, cap: float = 50.0) -> None:
     """Price a normal wave of `files` files at `cap` (the per-file price lowered), so the slice arithmetic below keeps
     its old round numbers: at the owner's $5 x files + 20% (2026-12-02) honest $1 rows can never reach a slice."""
-    from meshpipeline.cad.repair_v4 import model_ledger
+    from meshpipeline.cad.repair import model_ledger
     monkeypatch.setattr(model_ledger, "WAVE_USD_PER_FILE", cap / files / (1.0 + model_ledger.WAVE_USD_MARGIN))
 
 
@@ -671,7 +671,7 @@ def test_cli_verifies_the_slot_against_a_directory_marker_store(tmp_path) -> Non
     args = ["--from", str(tmp_path / "w"), "--wave", "heldout", "--shards", "2", "--split", str(sp), "--frozen-commit", COMMIT,
             "--markers-dir", str(mk)]
     assert report.main(args) == 1  # an empty store: the slot was never claimed
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     assert FileMarkerStore(mk).create("slot/held_out/1", "wv1")
     assert report.main(args) == 0
@@ -973,7 +973,7 @@ def test_four_measured_arms_that_each_drop_different_files_warn_that_the_paired_
 def test_the_row_carries_exactly_the_fields_the_search_driver_defines() -> None:
     import dataclasses
 
-    from meshpipeline.cad.repair_v4 import measurement, search
+    from meshpipeline.cad.repair import measurement, search
 
     fields = {"reason", "verdict_candidates", "inconclusive_candidates", "infrastructure_failed"}
     assert fields <= {f.name for f in dataclasses.fields(search.SearchResult)}
@@ -988,7 +988,7 @@ def test_the_row_carries_exactly_the_fields_the_search_driver_defines() -> None:
 
 
 def test_a_real_search_result_and_the_report_row_agree_on_whether_a_file_was_measured() -> None:
-    from meshpipeline.cad.repair_v4 import search
+    from meshpipeline.cad.repair import search
 
     for reason in ("clean", "patience", "no_verdict"):
         for inc in (0, 2):
@@ -1102,7 +1102,7 @@ def _wall_excluded(base, wall: str = "file_timeout: file wall clock 1800s exceed
 
 
 def test_the_excluded_stratum_appears_in_the_report_named_with_the_walls_that_made_it(tmp_path) -> None:
-    from meshpipeline.cad.repair_v4.limits import CHECKER_CALL_TIMEOUT_S
+    from meshpipeline.cad.repair.limits import CHECKER_CALL_TIMEOUT_S
 
     split = split_rows()
     xs = [_wall_excluded(split[5]),
@@ -1478,7 +1478,7 @@ def test_every_field_the_sequential_arm_emits_is_declared_on_ArmRow() -> None:
 
     from devtools.validation.v4_eval.report import ArmRow
 
-    from meshpipeline.cad.repair_v4.seq import SeqCounters
+    from meshpipeline.cad.repair.seq import SeqCounters
 
     emitted = set(SeqCounters().row())
     declared = {f.name for f in dataclasses.fields(ArmRow)}
@@ -1528,7 +1528,7 @@ def test_the_conditional_seq_row_keys_are_declared_too() -> None:
 
     from devtools.validation.v4_eval.report import ArmRow
 
-    from meshpipeline.cad.repair_v4.seq import SeqCounters
+    from meshpipeline.cad.repair.seq import SeqCounters
 
     c = SeqCounters()
     c.add_phase("diagnose", 1.0)

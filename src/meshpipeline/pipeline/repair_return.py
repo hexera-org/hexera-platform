@@ -73,9 +73,10 @@ def returned(measurements: Mapping | None, destination: Path | str) -> dict:
 
 
 def pass_live() -> bool:
-    """CAD_REPAIR_MESHABILITY_PASS, failing closed: only the exact `live` (region_loop's own gate)."""
-    from meshpipeline.cad.repair.region_loop import meshability_pass_on
-    return meshability_pass_on()
+    """CAD_REPAIR_MESHABILITY_PASS, failing closed: only the exact `live`."""
+    import meshpipeline.settings.cad_repair as rcfg
+
+    return str(rcfg.CAD_REPAIR_MESHABILITY_PASS or "").strip().lower() == "live"
 
 
 def passthrough_without_repair(source: Path | str, destination: Path | str) -> dict:

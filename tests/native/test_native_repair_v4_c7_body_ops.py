@@ -13,9 +13,9 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 300
 
@@ -157,7 +157,7 @@ def _infinite_plane_face() -> Any:
 
 
 def test_trim_unbounded_bounds_an_infinite_surface_to_the_parts_extent(pool: WorkerPool, tmp_path: Path) -> None:
-    from meshpipeline.cad.repair_v4.ws_kernel import diagonal_of
+    from meshpipeline.cad.repair.ws_kernel import diagonal_of
 
     raw = [_box(0, 0, 0, 20, 10, 10), _infinite_plane_face()]
     path = _write(raw, tmp_path / "f.brep")

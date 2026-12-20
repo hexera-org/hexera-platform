@@ -245,7 +245,7 @@ async def read_job(job_id: str) -> dict:
     # the same evidence is reproducible while a stored guess is not checkable. When a model takes
     # this over, its output WILL have to be stored, because a model's answer is not a function of
     # the report alone.
-    from meshpipeline.cad.repair.triage import recommend
+    from meshpipeline.pipeline.repair_triage import recommend
 
     recommendation = recommend(
         repair_status=job.repair_status,

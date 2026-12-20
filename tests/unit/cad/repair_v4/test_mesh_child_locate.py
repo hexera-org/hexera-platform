@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import types
 
-from meshpipeline.cad.repair_v4.verdict import mesh_child
+from meshpipeline.cad.repair.verdict import mesh_child
 
 #: What gmsh 4.15.2 printed on the smoke's 0550171 file (default profile: PLC; prod profile: HXT), verbatim.
 PLC_OUTPUT = """Found two duplicated facets.
@@ -92,7 +92,7 @@ def test_the_capture_sees_c_level_output_on_both_streams_and_gives_it_back() -> 
 
     code = (
         "import ctypes, os\n"
-        "from meshpipeline.cad.repair_v4.verdict import mesh_child\n"
+        "from meshpipeline.cad.repair.verdict import mesh_child\n"
         "libc = ctypes.CDLL(None)\n"
         "with mesh_child._captured_stdout() as got:\n"
         "    libc.printf(b'el1 = np = 3 204 324 326\\n')\n"

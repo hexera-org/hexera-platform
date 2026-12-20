@@ -53,7 +53,7 @@ def kernel(monkeypatch, tmp_path):
     runner handed `repair_step_file`, so "no --goal means no kwarg" is observable."""
     import meshpipeline.cad.repair.conservative as cons
     import meshpipeline.cad.repair.contracts as contracts
-    import meshpipeline.cad.repair.triage as triage
+    import meshpipeline.pipeline.repair_triage as triage
 
     state = SimpleNamespace(seen=[], verdict=None, raise_refused=False)
 

@@ -13,12 +13,12 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import search as S
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict, Verdict
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
-from meshpipeline.cad.repair_v4.workspace import Workspace
-from meshpipeline.cad.repair_v5 import loop
+from meshpipeline.cad.repair import loop
+from meshpipeline.cad.repair import search as S
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict, Verdict
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
+from meshpipeline.cad.repair.workspace import Workspace
 
 NAMES = ("gmsh_prod", "gmsh_default", "gmsh_alt", "netgen_occ")
 

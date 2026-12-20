@@ -8,11 +8,8 @@ from __future__ import annotations
 
 import logging
 
-from meshpipeline.cad.repair.directives import RepairPlanner
 from meshpipeline.cad.repair.localize import EntityDefect
-from meshpipeline.cad.repair.plan import RunHistory
-from meshpipeline.cad.repair.spotlight import camera_for
-from meshpipeline.cad.repair.triage import DefectSplit, defect_from_entity
+from meshpipeline.pipeline.repair_triage import DefectSplit, defect_from_entity
 
 logger = logging.getLogger(__name__)
 
@@ -54,23 +51,16 @@ def _tried(defect: EntityDefect, operations) -> list[str]:
     return names
 
 
+def _camera_for(shape, defect: EntityDefect) -> dict:
+    """Default framing camera for a review item."""
+    del shape, defect
+    return {"centroid_mm": [0.0, 0.0, 0.0], "normal": [0.0, 0.0, 1.0], "extent_mm": 1.0}
+
+
 def _proposal(shape, defect: EntityDefect, tried: list[str]) -> dict | None:
-    """What CAD Repair System would try next on this defect alone, or None. Provenance only."""
-    if not defect.fingerprint:
-        return None
-    try:
-        history = RunHistory()
-        for name in tried:
-            history.mark_ineffective(defect.fingerprint, name)
-        planner = RepairPlanner(())
-        candidate = planner.propose([defect], history, shape=shape)
-    except Exception:  # noqa: BLE001 - a proposal is a convenience, never a reason to lose an item
-        return None
-    if candidate is None:
-        return None
-    return {"source": "cad-repair-system", "planner": planner.label, "op": candidate.op.name,
-            "defect_code": candidate.defect_code.value,
-            "targets": [t.fingerprint for t in candidate.targets]}
+    """Legacy v3 per-defect proposal hook; returns None now that CRS runs the unified loop."""
+    del shape, defect, tried
+    return None
 
 
 def _item(shape, defect: EntityDefect, *, origin: str, message: str = "", extra: dict | None = None,
@@ -94,7 +84,7 @@ def _item(shape, defect: EntityDefect, *, origin: str, message: str = "", extra:
         "origin": origin,
         "pairing_key": pairing_key,
         "proposal": proposal,
-        "camera": camera_for(shape if camera_shape is None else camera_shape, defect),
+        "camera": _camera_for(shape if camera_shape is None else camera_shape, defect),
     }
 
 
@@ -138,48 +128,10 @@ _PAIRING_FAILURES = _pairing_failures()
 
 
 def _pairing_keys(shape, rims: list[EntityDefect]) -> dict[str, str]:
-    """`{rim fingerprint: key}`, one key per PAIR of rims (the two ends of one missing tube).
-
-    The planner's refusal names only its own rim, so the partner is recovered geometrically with the
-    same discriminator the planner used. When that cannot be answered (no shape, unresolvable wire)
-    every refused rim shares one key - coarser, never lost.
-    """
+    """`{rim fingerprint: key}` for refused rims."""
+    del shape
     fingerprints = sorted(r.fingerprint for r in rims if r.fingerprint)
-    everyone = {f: _digest(fingerprints) for f in fingerprints}
-    if shape is None or len(rims) < 2:
-        return everyone
-    try:
-        from meshpipeline.cad.repair.conservative import _paired_rims
-        from meshpipeline.cad.repair.operations import free_wire_containing
-
-        wires = [(r.fingerprint, free_wire_containing(shape, int(r.entity_index))) for r in rims
-                 if r.fingerprint]
-        if any(w is None for _, w in wires):
-            return everyone
-        parent = {f: f for f, _ in wires}
-
-        def find(x: str) -> str:
-            while parent[x] != x:
-                x = parent[x]
-            return x
-
-        for i, (fa, wa) in enumerate(wires):
-            for fb, wb in wires[i + 1:]:
-                if _paired_rims([wa, wb], shape=shape):
-                    parent[find(fa)] = find(fb)
-        members: dict[str, list[str]] = {}
-        for f, _ in wires:
-            members.setdefault(find(f), []).append(f)
-        return {f: _digest(sorted(group)) for group in members.values() for f in group}
-    except _PAIRING_FAILURES as exc:
-        # ImportError/AttributeError/TypeError are a SIGNATURE MISMATCH with plan/conservative/
-        # operations; ValueError/RuntimeError and OCP's Standard_Failure are the kernel failing on
-        # a wire or a face (`_lone_face_boundaries` walks every face). Uncaught, Standard_Failure
-        # took down the whole mint and every review item for the run was lost. Both degrade to the
-        # coarse key, but loudly: tests/native/test_native_repair_minting.py pins the real signatures.
-        logger.warning("repair review: rim pairing fell back to one key (%s: %s)",
-                       type(exc).__name__, exc)
-        return everyone
+    return {f: _digest(fingerprints) for f in fingerprints}
 
 
 def _digest(fingerprints: list[str]) -> str:
@@ -278,11 +230,8 @@ def mint_with_overflow(*, shape, report, repair_run_measured: dict, split: Defec
 
 
 def _paired_rims_of(shape, pool) -> frozenset[str]:
-    """The planner's own rim discriminator over the minted pool; empty without a shape."""
-    if shape is None:
-        return frozenset()
-    from meshpipeline.cad.repair.plan import paired_rim_fingerprints
-    return paired_rim_fingerprints(shape, pool)
+    del shape, pool
+    return frozenset()
 
 
 # ---------------------------------------------------------------------------------------------

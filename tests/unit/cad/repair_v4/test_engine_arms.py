@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-import meshpipeline.cad.repair_v4 as v4
-from meshpipeline.cad.repair_v4 import search as search_mod
-from meshpipeline.cad.repair_v4.measurement import file_unmeasured
+import meshpipeline.cad.repair.search_entry as v4
+from meshpipeline.cad.repair import search as search_mod
+from meshpipeline.cad.repair.measurement import file_unmeasured
 
 from .test_engine_entry_exit import FakePool, FakeVerdict, World, _run, files, world  # noqa: F401  - shared fixtures
 
@@ -27,7 +27,7 @@ def staged(monkeypatch: pytest.MonkeyPatch) -> list[Any]:
         calls.append(ws)
         return SimpleNamespace(ws=dataclasses.replace(ws, brep_path="/w/staged.brep"))
 
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.stages.run_staged", run_staged)
+    monkeypatch.setattr("meshpipeline.cad.repair.stages.run_staged", run_staged)
     return calls
 
 
@@ -220,7 +220,7 @@ def test_nothing_changed_at_all_delivers_nothing(
     monkeypatch.setattr(v4, "_find_best", _REAL_FIND_BEST)
     monkeypatch.setattr(v4, "_ai_kwargs", lambda source, budget: {})
     monkeypatch.setattr(search_mod, "arm_generators", lambda name, **kw: ([], None))
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.stages.run_staged", lambda pool, ws, **_kw: SimpleNamespace(ws=ws))
+    monkeypatch.setattr("meshpipeline.cad.repair.stages.run_staged", lambda pool, ws, **_kw: SimpleNamespace(ws=ws))
     monkeypatch.setattr(v4, "_make_judge", lambda pool, ws: SimpleNamespace(full=lambda p, w, o: FakeVerdict(q=1)))
     monkeypatch.setattr(search_mod, "score", lambda v: (1, v.q, 0.0, 0.0, 0))
     monkeypatch.setattr(search_mod, "search", lambda pool, start, *a, **k: search_mod.SearchResult(

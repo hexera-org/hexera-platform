@@ -10,13 +10,12 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect, LocalResult
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Diff
-from meshpipeline.cad.repair_v5 import diagnose as D
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import quality as QL
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import quality as QL
+from meshpipeline.cad.repair.local_verify import Defect, LocalResult
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Diff
 
 H = 10.0                       # e = 1.0 mm, e^2 = 1.0 mm2
 REV = {("F", 1): "F10", ("F", 2): "F20", ("F", 3): "F30", ("F", 4): "F40", ("E", 5): "E50",
@@ -173,8 +172,8 @@ def test_every_low_quality_row_is_seeded_by_its_dedicated_merge() -> None:
 
 
 def test_the_v5_only_ops_are_not_offered_to_v4s_proposer() -> None:
-    from meshpipeline.cad.repair_v4 import proposer
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair import proposer
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     for op in ("merge_sliver", "collapse_edge", "drop_solid"):
         assert op in REGISTRY and op not in proposer.offered_ops()
@@ -203,7 +202,7 @@ def test_a_soft_defect_is_judged_by_re_measuring_not_by_the_blind_local_check(mo
                 declared_added=[], declared_removed=[], seconds=0.0)
     after = _ws({"F11": 1, "F30": 3}, [kept])
     monkeypatch.setattr(QL, "measure", lambda pool, ws, h_mm, faces=None: _facts(narrow_faces=[SLIVER]))
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.sites._reverse", lambda ws: {("F", 1): "F11", ("F", 3): "F30"})
+    monkeypatch.setattr("meshpipeline.cad.repair.sites._reverse", lambda ws: {("F", 1): "F11", ("F", 3): "F30"})
     res = verify(None, before, after, d, [], timeout_s=1)
     assert res.gone is False and "sliver" in res.detail["remeasured"][0]
     monkeypatch.setattr(QL, "measure", lambda pool, ws, h_mm, faces=None: _facts())

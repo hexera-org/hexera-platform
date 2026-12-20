@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import recipes as R
-from meshpipeline.cad.repair_v4.proposer import RECIPES_PARAGRAPH, system_prompt
-from meshpipeline.cad.repair_v4.search import DetGenerator
-from meshpipeline.cad.repair_v4.types import Site
+from meshpipeline.cad.repair import recipes as R
+from meshpipeline.cad.repair.proposer import RECIPES_PARAGRAPH, system_prompt
+from meshpipeline.cad.repair.search import DetGenerator
+from meshpipeline.cad.repair.types import Site
 
 SHA_A, SHA_B, SHA_C = "a" * 64, "b" * 64, "c" * 64
 
@@ -263,7 +263,7 @@ def test_a_site_of_another_kind_retrieves_nothing(tmp_path: Path) -> None:
 
 
 def _state(sites: list[Site]) -> Any:
-    from meshpipeline.cad.repair_v4.workspace import Workspace
+    from meshpipeline.cad.repair.workspace import Workspace
     ws = Workspace(brep_path="/x.brep", ids={"E7": "a", "E8": "b", "E9": "c", "E10": "d", "F1": "e"}, labels={},
                    history=[], original="/x.brep")
     return SimpleNamespace(id="S0", score=None, parent=None, via=None, depth=0, ws=ws, sites=sites, lineage=("S0",))

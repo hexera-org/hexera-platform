@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.loss import LossReport
-from meshpipeline.cad.repair_v4.verdict import same_part as SP
+from meshpipeline.cad.repair.loss import LossReport
+from meshpipeline.cad.repair.verdict import same_part as SP
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "devtools/validation/v4_eval"))

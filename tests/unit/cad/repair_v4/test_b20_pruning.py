@@ -7,10 +7,10 @@ from __future__ import annotations
 import itertools
 from typing import Any
 
-from meshpipeline.cad.repair_v4 import search as S
-from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair import search as S
+from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 _n = itertools.count(1)
 

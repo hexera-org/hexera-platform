@@ -12,10 +12,10 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.local_verify import Defect, touched_bodies, verify_local  # noqa: E402
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.local_verify import Defect, touched_bodies, verify_local  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 600
 
@@ -108,7 +108,7 @@ def test_a_repair_that_pushes_the_clash_onto_a_neighbour_is_a_new_defect(pool: W
     repair is not kept. The moved state is written by hand and joined to the lineage by a history entry naming B."""
     import dataclasses
 
-    from meshpipeline.cad.repair_v4.workspace import Diff
+    from meshpipeline.cad.repair.workspace import Diff
 
     before = Workspace.from_brep(pool, _write([_box(0, 50), _box(46, 50), _box(96, 30)], tmp_path / "b.brep"))
     moved = Workspace.from_brep(pool, _write([_box(0, 50), _box(50, 50), _box(96, 30)], tmp_path / "a.brep"))

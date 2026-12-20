@@ -10,10 +10,9 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v5 import crossing as X
-from meshpipeline.cad.repair_v5 import loop
+from meshpipeline.cad.repair import crossing as X
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair.local_verify import Defect
 
 TOL = 0.05
 
@@ -98,7 +97,7 @@ def test_only_surface_crossing_defects_are_measured_once_per_face_set_and_a_fail
     pool = _Pool(raw)
     other = _defect(cls="low_quality")
     out = X.measure_crossings(pool, _ws(), [_defect(), _defect(), other])
-    assert [fn for fn, _ in pool.calls] == ["v5_crossing_facts"]
+    assert [fn for fn, _ in pool.calls] == ["crossing_facts"]
     assert pool.calls[0][1]["tol_mm"] == X.tolerance_mm(20.0) == pytest.approx(0.02)
     assert out[0].cause["duplicate_pairs"] == [["F1", "F3"]] and out[2] is other
     failed = X.measure_crossings(_Pool(None), _ws(), [_defect()])
@@ -133,11 +132,11 @@ def injected(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
 
 
 def _measure(brep: Path) -> dict[str, list[dict]]:
-    from meshpipeline.cad.repair_v4 import (
+    from meshpipeline.cad.repair import (
         kernel_calls,  # noqa: F401 - registers the kernel fns
         ws_kernel,
     )
-    from meshpipeline.cad.repair_v5.crossing_kernel import v5_crossing_facts
+    from meshpipeline.cad.repair.crossing_kernel import v5_crossing_facts
 
     n = ws_kernel._maps(ws_kernel.read_brep(str(brep)))["face"].Extent()
     rows = v5_crossing_facts({"brep_path": str(brep), "tol_mm": X.tolerance_mm(45.0), "part_diag_mm": 45.0,
@@ -151,7 +150,7 @@ def _measure(brep: Path) -> dict[str, list[dict]]:
 
 
 def test_duplicate_faces_injected_is_detected_and_its_rule_seed_merges_the_pair(injected: dict[str, Path]) -> None:
-    from meshpipeline.cad.repair_v4.body_kernel import _remove_duplicate_faces
+    from meshpipeline.cad.repair.body_kernel import _remove_duplicate_faces
 
     kinds = _measure(injected["duplicate_faces"])
     assert set(kinds) == {"duplicate_faces"}
@@ -163,7 +162,7 @@ def test_duplicate_faces_injected_is_detected_and_its_rule_seed_merges_the_pair(
 
 
 def test_true_crossing_injected_is_detected_and_imprinted_along_the_crossing(injected: dict[str, Path]) -> None:
-    from meshpipeline.cad.repair_v4.ops.crossing import _imprint_crossing
+    from meshpipeline.cad.repair.ops.crossing import _imprint_crossing
 
     kinds = _measure(injected["true_crossing"])
     assert "true_crossing" in kinds and "duplicate_faces" not in kinds
@@ -178,7 +177,7 @@ def test_edge_through_face_injected_is_a_crossing_the_imprint_guard_refuses_to_s
         injected: dict[str, Path]) -> None:
     """The fin overlaps the part (layer 1's body_overlap, the overlap class's menu); imprinting its loop on both
     bodies would split a solid, and the split guard says so instead of delivering it."""
-    from meshpipeline.cad.repair_v4.ops.crossing import _imprint_crossing
+    from meshpipeline.cad.repair.ops.crossing import _imprint_crossing
 
     kinds = _measure(injected["edge_through_face"])
     assert "true_crossing" in kinds

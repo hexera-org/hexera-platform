@@ -192,7 +192,7 @@ def test_a_problem_with_only_bodies_gets_the_viewers_pin():
 
 def test_the_lanes_first_lines_carry_numbers_and_the_engines_steps_stay_plain(monkeypatch):
     # PR 1's ProgressMapper, fed raw v5 records whose defect turns carry NO problem number
-    from meshpipeline.cad.repair_v5.result import ProgressMapper as EngineMapper
+    from meshpipeline.cad.repair.result import ProgressMapper as EngineMapper
     engine = EngineMapper()
     records = [{"event": "v5_start"}, {"event": "diagnosed", "defects": 3},
                {"event": "phase", "phase": "conformal"},
@@ -220,7 +220,7 @@ def test_the_lanes_first_lines_carry_numbers_and_the_engines_steps_stay_plain(mo
 def test_a_later_look_that_finds_more_grows_the_lanes_total_and_says_so():
     # prod, 0057_00578564: "Found 1 problem to fix" on the lane, 5 problems in the result. The engine names its
     # problems; a later look's new ones are said as "more" and the total is every problem found so far.
-    from meshpipeline.cad.repair_v5.result import ProgressMapper as EngineMapper
+    from meshpipeline.cad.repair.result import ProgressMapper as EngineMapper
 
     def named(i, cls):
         return {"defect_code": "overlapping_facets", "defect_id": f"s{i}", "defect_class": cls}

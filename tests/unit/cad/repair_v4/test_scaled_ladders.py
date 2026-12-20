@@ -7,11 +7,11 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4.ops.shells import scaled_sew_ladder, scaled_sliver_widths
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-from meshpipeline.cad.repair_v4.stages import _shells, _Steps
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair.ops.shells import scaled_sew_ladder, scaled_sliver_widths
+from meshpipeline.cad.repair.search import DetGenerator, SearchState
+from meshpipeline.cad.repair.stages import _shells, _Steps
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Workspace
 
 #: watch component .. a 100 m assembly, decades apart (mm)
 DIAGONALS = [0.5, 1.7, 17.3, 173.0, 1_732.0, 17_320.0, 99_000.0]
@@ -64,7 +64,7 @@ def test_the_sweep_proposes_a_sew_inside_the_window_at_every_scale(diag: float) 
     assert len(sew) == 1
     lo, hi = _window(diag)
     assert all(lo <= r <= hi for r in sew[0].params["tol_ladder"])
-    from meshpipeline.cad.repair_v4.ops import validate_call
+    from meshpipeline.cad.repair.ops import validate_call
 
     assert validate_call("sew", sew[0].targets, sew[0].params, _state("open").ws) == []
 
@@ -91,7 +91,7 @@ def test_an_unmeasured_part_gets_no_sized_op_and_says_so() -> None:
 
 
 def test_a_diagonal_the_kernel_cannot_give_is_noted_not_invented() -> None:
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     def broken(ws: Workspace) -> float:
         raise CheckerUnavailable("ws_diagonal: crashed")
@@ -131,7 +131,7 @@ class _Pool:
 
 def test_the_staged_shells_default_is_sized_against_the_part(monkeypatch: pytest.MonkeyPatch) -> None:
     """`DEFAULTS["shells"]` carried absolute mm; its sew ladder and sliver width now come from the part's diagonal."""
-    from meshpipeline.cad.repair_v4 import stages
+    from meshpipeline.cad.repair import stages
 
     seen: list[tuple[str, dict]] = []
     for diag in (1.7, 1_732.0):
@@ -171,7 +171,7 @@ def test_the_sweep_proposes_fill_loop_for_every_loop_whatever_its_size() -> None
     got = [c for c in gen.propose(_state_of(_open_site_with([small, big])), 50) if c.op == "fill_loop"]
     assert [c.targets for c in got] == [small[0], big[0]] and got[0].params == {"continuity": "G0"}
     assert not any("fill cap" in n for n in gen.notes)
-    from meshpipeline.cad.repair_v4.ops import REGISTRY, validate_call
+    from meshpipeline.cad.repair.ops import REGISTRY, validate_call
 
     assert "fill_loop" in REGISTRY
     assert validate_call("fill_loop", got[0].targets, got[0].params, _state_of(_open_site_with([small])).ws) == []
@@ -227,7 +227,7 @@ def test_a_large_but_bounded_part_keeps_its_window_note() -> None:
 
 
 def test_the_staged_shells_note_an_unbounded_part_as_unbounded(monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4 import stages
+    from meshpipeline.cad.repair import stages
 
     steps = _Steps(_Pool(3.46e100), Workspace(brep_path="/fake/x.brep", ids={"F1": "fp"}, labels={}, history=[],
                                               original="/fake/o.brep"), 1.0)
@@ -252,7 +252,7 @@ def test_an_unbounded_part_gets_no_fill_loop_and_says_why() -> None:
 def test_the_det_widths_are_diagonal_relative_with_no_absolute_ceiling(diag: float) -> None:
     """LEAD-2's condition (a): a 1 m part and a 10 mm part are treated alike, so every width is a fixed fraction of
     the diagonal and none is pinned to a constant."""
-    from meshpipeline.cad.repair_v4.ops.shells import det_sliver_widths
+    from meshpipeline.cad.repair.ops.shells import det_sliver_widths
 
     widths = det_sliver_widths(diag)
     assert list(widths) == sorted(widths) and all(w > 0 for w in widths)
@@ -263,7 +263,7 @@ def test_the_det_widths_are_diagonal_relative_with_no_absolute_ceiling(diag: flo
 def test_the_det_widths_reach_the_tiny_edges_the_old_ceiling_could_not() -> None:
     """Measured (A11): 6 of the 16 faces a low_quality failure located carry an edge of 0.001 to 0.2 mm, which is 1
     to 4 times the old min(0.1 mm, 1e-3 x diagonal) ceiling. The worst case is a 0.202 mm edge on a 46.9 mm part."""
-    from meshpipeline.cad.repair_v4.ops.shells import det_sliver_widths, scaled_sliver_widths
+    from meshpipeline.cad.repair.ops.shells import det_sliver_widths, scaled_sliver_widths
 
     for diag, edge_mm in ((46.9, 0.202), (437.1, 0.129), (441.0, 0.110)):
         assert max(scaled_sliver_widths(diag)) < edge_mm, "the old ladder could not reach it"
@@ -275,7 +275,7 @@ def test_the_staged_healer_keeps_the_OLD_ladder_so_the_baseline_does_not_move() 
     that baseline and confound the comparison, so only the det sweep's ladder changed."""
     import inspect
 
-    from meshpipeline.cad.repair_v4 import stages
+    from meshpipeline.cad.repair import stages
 
     assert "scaled_sliver_widths" in inspect.getsource(stages._shells)
     assert "det_sliver_widths" not in inspect.getsource(stages._shells)
@@ -284,7 +284,7 @@ def test_the_staged_healer_keeps_the_OLD_ladder_so_the_baseline_does_not_move() 
 def test_widening_the_ladder_adds_no_candidates_per_expansion() -> None:
     """LEAD-2's condition (b): k and the op budget are what bind, so the width change must not cost candidates. It
     is the same three rungs, so a sliver site proposes exactly as many remove_small rows as before."""
-    from meshpipeline.cad.repair_v4.ops.shells import det_sliver_widths, scaled_sliver_widths
+    from meshpipeline.cad.repair.ops.shells import det_sliver_widths, scaled_sliver_widths
 
     for diag in DIAGONALS:
         assert len(det_sliver_widths(diag)) == len(scaled_sliver_widths(diag)) == 3

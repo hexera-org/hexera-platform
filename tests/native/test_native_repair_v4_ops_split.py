@@ -14,15 +14,15 @@ import pytest
 
 pytest.importorskip("OCP.ShapeUpgrade", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import (
+from meshpipeline.cad.repair.ops import (
     REGISTRY,
     OpDeclined,
     OpFailed,
     run_kernel_op,
     validate_call,
 )  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace, apply_history  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace, apply_history  # noqa: E402
 
 TIMEOUT_S = 600
 
@@ -399,7 +399,7 @@ def test_guard_declines_only_a_changed_solid_count_never_moved_geometry(
         tmp_path: Path) -> None:
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
 
-    from meshpipeline.cad.repair_v4.ops.split import guard
+    from meshpipeline.cad.repair.ops.split import guard
 
     box = BRepPrimAPI_MakeBox(10.0, 10.0, 10.0).Shape()
     assert guard(box, box) is None

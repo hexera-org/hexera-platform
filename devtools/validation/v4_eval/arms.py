@@ -46,7 +46,7 @@ class RealEngine:
     """The shipped functions, composed the way the contract's call order says (spec 04)."""
 
     def open_workspace(self, pool: Any, source: str, workdir: str) -> Any:
-        from meshpipeline.cad.repair_v4.workspace import Workspace
+        from meshpipeline.cad.repair.workspace import Workspace
 
         Path(workdir).mkdir(parents=True, exist_ok=True)
         read = pool.call("read_step_xcaf", {"path": source, "brep_out": os.path.join(workdir, "input.brep")},
@@ -58,7 +58,7 @@ class RealEngine:
     def judge(self, h_mm: float | None) -> Any:
         import dataclasses
 
-        from meshpipeline.cad.repair_v4.search import default_judge
+        from meshpipeline.cad.repair.search import default_judge
 
         if h_mm is not None:
             return default_judge(h_mm=h_mm)
@@ -70,7 +70,7 @@ class RealEngine:
         return dataclasses.replace(default_judge(h_mm=float("nan")), sites=no_sites)
 
     def run_staged(self, pool: Any, ws: Any, cheap_members: Any = None, budget_s: float | None = None) -> Any:
-        from meshpipeline.cad.repair_v4.stages import run_staged
+        from meshpipeline.cad.repair.stages import run_staged
 
         return run_staged(pool, ws, cheap_members=cheap_members, budget_s=budget_s)
 
@@ -135,8 +135,8 @@ class FileBudget:
         return self.base_wall_s * self.scale
 
     def apply(self, ws: Any) -> float:
-        from meshpipeline.cad.repair_v4.limits import budget_scale
-        from meshpipeline.cad.repair_v4.verdict import wall
+        from meshpipeline.cad.repair.limits import budget_scale
+        from meshpipeline.cad.repair.verdict import wall
 
         self.faces, self.solids = part_size(ws)
         self.scale = budget_scale(self.faces, self.solids)
@@ -151,7 +151,7 @@ class FileBudget:
     def close(self) -> None:
         if not self._set:
             return
-        from meshpipeline.cad.repair_v4.verdict import wall
+        from meshpipeline.cad.repair.verdict import wall
 
         if self.base_wall_s > 0:
             wall.set_file_deadline(None)   # clears the member scale too
@@ -185,7 +185,7 @@ def _same_part_row(out_v: Any, loss: Any, delivered: Any) -> dict | None:
     the input was shipped."""
     if delivered is None:
         return None
-    from meshpipeline.cad.repair_v4.verdict.same_part import same_part
+    from meshpipeline.cad.repair.verdict.same_part import same_part
 
     return same_part(getattr(out_v, "faithful", None), loss, getattr(delivered, "history", ()),
                      part_diag_mm=getattr(delivered, "part_diag_mm", None)).row()
@@ -252,7 +252,7 @@ def _target_fields(v: Any, prefix: str) -> dict:
 
 def _target_mode() -> str | None:
     try:
-        from meshpipeline.cad.repair_v4.verdict.assemble import target_mode
+        from meshpipeline.cad.repair.verdict.assemble import target_mode
 
         return target_mode()
     except Exception:  # noqa: BLE001 - a bad setting is the engine's to refuse; the row just does not name the mode
@@ -288,21 +288,21 @@ def _run_staged(engine: Any, pool: Any, ws: Any, v_in: Any, budget_s: float | No
     fails (`assemble.adaptive_cheap_members`). A test engine without that parameter is called as before.
     `budget_s` (CRS v5 r2h, the v5 arm only): the healer's size-scaled share of the file wall (`loop.HEAL_SHARE`)."""
     if isinstance(engine, RealEngine):
-        from meshpipeline.cad.repair_v4.verdict.assemble import adaptive_cheap_members
+        from meshpipeline.cad.repair.verdict.assemble import adaptive_cheap_members
 
         return engine.run_staged(pool, ws, cheap_members=adaptive_cheap_members(v_in), budget_s=budget_s)
     return engine.run_staged(pool, ws)
 
 
 def confirm_staged(pool: Any, ws: Any, staged: Any, *, full: Any, input_verdict: Any) -> Any:
-    from meshpipeline.cad.repair_v4.stages import confirm_staged as _confirm
+    from meshpipeline.cad.repair.stages import confirm_staged as _confirm
 
     return _confirm(pool, ws, staged, full=full, input_verdict=input_verdict)
 
 
 def _events() -> Any:
     """`repair_v5.events`, imported late like every engine module here."""
-    from meshpipeline.cad.repair_v5 import events
+    from meshpipeline.cad.repair import events
 
     return events
 
@@ -393,8 +393,8 @@ def run_file(arm_name: str, entry: Any, source: str, *, pool: Any, engine: Engin
 def _run_file(arm_name: str, entry: Any, source: str, *, pool: Any, engine: Engine, ledger: Any | None,
               arm: Any, budget: Any, h_mm: float | None, route: str | None, max_turns: int, job_id: str,
               workdir: str, workers: int, clock: Any, throttle: Any, recipes: Any, fb: FileBudget) -> ArmOutcome:
-    from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict, PanelWallExhausted
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict, PanelWallExhausted
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     if arm.uses_model and ledger is None:
         raise ModelArmWithoutLedger(f"arm {arm_name!r} makes model calls and needs the shard's WaveLedger")
@@ -405,7 +405,7 @@ def _run_file(arm_name: str, entry: Any, source: str, *, pool: Any, engine: Engi
         return ArmOutcome(excluded=why, info={"finish": finish, "finish_cause": cause})
 
     ph = _Phases(f"{entry.sha256[:12]} {arm_name}", clock)
-    from meshpipeline.cad.repair_v4.verdict.assemble import set_evidence_order
+    from meshpipeline.cad.repair.verdict.assemble import set_evidence_order
 
     set_evidence_order(None)   # lane C22: a new file starts in DOOM_ORDER; its input verdict sets the evidence order
 
@@ -416,7 +416,7 @@ def _run_file(arm_name: str, entry: Any, source: str, *, pool: Any, engine: Engi
         budget = scaled_budget(budget, fb.apply(ws))
         _events().set_context(part_faces=fb.faces, part_solids=fb.solids, budget_scale=fb.scale)
         if h_mm is not None and h_mm == H_MM_AUTO:
-            from meshpipeline.cad.repair_v4.search import h_mm_for
+            from meshpipeline.cad.repair.search import h_mm_for
 
             h_mm = ph.run("h_mm_for", h_mm_for, pool, ws)  # CheckerUnavailable (unmeasurable part) is caught below: infrastructure
         judge = engine.judge(h_mm)
@@ -424,7 +424,7 @@ def _run_file(arm_name: str, entry: Any, source: str, *, pool: Any, engine: Engi
         # 2026-12-05: the input's and the delivered output's verdicts are FINAL verdicts (`search.final_of`): in
         # `product` mode Hexera's own mesh pass decides them (`Verdict.target`), plus the diagnostics; every verdict
         # inside the healer and the search stays `judge.full` (the proxy), as the engine runs it
-        from meshpipeline.cad.repair_v4.search import final_of
+        from meshpipeline.cad.repair.search import final_of
 
         final = ph.counted(final_of(judge))
         v_in = ph.run("input_verdict", final, pool, ws, source)
@@ -479,7 +479,7 @@ def _run_file(arm_name: str, entry: Any, source: str, *, pool: Any, engine: Engi
         elif arm_name == "v5":
             # CRS v5 (2026-11-24): the same start as every search arm, then the class loop and the search_ai fallback.
             # r2h: the healer gets a size-scaled share of the file wall (the wall is already scaled by part size)
-            from meshpipeline.cad.repair_v5.loop import HEAL_SHARE
+            from meshpipeline.cad.repair.loop import HEAL_SHARE
 
             heal_s = HEAL_SHARE * fb.wall_s if fb.base_wall_s > 0 else None
             staged = ph.run("staged_healer", _run_staged, engine, pool, ws, v_in, heal_s)
@@ -523,9 +523,9 @@ def _search_arm(arm_name: str, *, pool: Any, ws: Any, start: Any, source: str, j
                 final: Any = None) -> tuple[Any, dict, float]:
     """(output verdict, the SearchResult's own measured-ness fields, model USD) for a search arm. `final` judges the
     delivered output (the FINAL verdict; None: `full`, for a caller without one)."""
-    from meshpipeline.cad.repair_v4 import search as S
-    from meshpipeline.cad.repair_v4.proposer import MODEL_UNAVAILABLE
-    from meshpipeline.cad.repair_v4.verdict.assemble import reset_verdict_phases, verdict_phases
+    from meshpipeline.cad.repair import search as S
+    from meshpipeline.cad.repair.proposer import MODEL_UNAVAILABLE
+    from meshpipeline.cad.repair.verdict.assemble import reset_verdict_phases, verdict_phases
 
     ai_kwargs: dict[str, Any] = {}
     if arm_name == "search_ai":
@@ -596,10 +596,10 @@ def _seq_arm(arm_name: str = "search_seq", *, pool: Any, ws: Any, start: Any, so
     """
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4 import seq as Q
-    from meshpipeline.cad.repair_v4.loss import check_loss
-    from meshpipeline.cad.repair_v4.search import deliverable
-    from meshpipeline.cad.repair_v4.trace import Trace
+    from meshpipeline.cad.repair import seq as Q
+    from meshpipeline.cad.repair.loss import check_loss
+    from meshpipeline.cad.repair.search import deliverable
+    from meshpipeline.cad.repair.trace import Trace
 
     trace = Trace()
     trace.record("start", arm=arm_name)
@@ -607,7 +607,7 @@ def _seq_arm(arm_name: str = "search_seq", *, pool: Any, ws: Any, start: Any, so
     # chooses an index among the candidates the arm built - it can neither name an op nor set a parameter.
     picker = None
     if arm_name == "search_seq_ai":
-        from meshpipeline.cad.repair_v4.seq_ai import SeqPicker
+        from meshpipeline.cad.repair.seq_ai import SeqPicker
         if not route:
             raise ValueError("search_seq_ai needs a route (provider:model)")
         picker = SeqPicker(route, ledger=ledger, usd_ceiling=budget.model_usd,
@@ -655,7 +655,7 @@ def _switch(name: str) -> bool:
 
 def _v5_describe_cls() -> Any:
     """`repair_v5.describe_ai.FileDescriber` (it moved into the engine so the product path shares it), imported late."""
-    from meshpipeline.cad.repair_v5.describe_ai import FileDescriber
+    from meshpipeline.cad.repair.describe_ai import FileDescriber
 
     return FileDescriber
 
@@ -670,7 +670,7 @@ def _deliver_reserve(ph: Any, scale: float = 1.0) -> float:
     """What the v5 arm keeps on the file wall for the delivery (its loss check and full panel): `limits.py`'s
     `deliver_reserve_s` from the input verdict's own seconds and the part's budget scale - never less than the floor,
     timed or not (hard phase limits, 2026-11-30)."""
-    from meshpipeline.cad.repair_v5.loop import deliver_reserve_s
+    from meshpipeline.cad.repair.loop import deliver_reserve_s
 
     took = (getattr(ph, "seconds", None) or {}).get("input_verdict")
     return deliver_reserve_s(took, scale)
@@ -709,16 +709,16 @@ def _v5_arm(*, pool: Any, ws: Any, start: Any, source: str, judge: Any, v_in: An
     as the fallback, through the same delivery gate and catastrophic-loss guard as every other arm."""
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4 import search as S
-    from meshpipeline.cad.repair_v4.loss import check_loss
-    from meshpipeline.cad.repair_v4.proposer import MODEL_UNAVAILABLE
-    from meshpipeline.cad.repair_v4.trace import Trace
-    from meshpipeline.cad.repair_v5.loop import repair_v5
+    from meshpipeline.cad.repair import search as S
+    from meshpipeline.cad.repair.loop import repair_v5
+    from meshpipeline.cad.repair.loss import check_loss
+    from meshpipeline.cad.repair.proposer import MODEL_UNAVAILABLE
+    from meshpipeline.cad.repair.trace import Trace
 
     if h_mm is None or not h_mm > 0:
         raise ValueError("v5 diagnoses at the mesh size: it needs --h-mm > 0 (or auto)")
-    from meshpipeline.cad.repair_v4.verdict import same_part as SP
-    from meshpipeline.cad.repair_v5 import verifier as V
+    from meshpipeline.cad.repair import verifier as V
+    from meshpipeline.cad.repair.verdict import same_part as SP
 
     trace = Trace()
     trace.record("start", arm="v5")
@@ -760,15 +760,15 @@ def _v5_arm(*, pool: Any, ws: Any, start: Any, source: str, judge: Any, v_in: An
 
     # CRS v5 step 12: the AGENT entrant tier and describe_ai, both on the file's ledger under the same $1 as the
     # fallback (one file id, one ceiling: `metered_call` admits against what the file already spent)
-    from meshpipeline.cad.repair_v5 import tournament as T
-    from meshpipeline.cad.repair_v5.agent_entrants import AgentSource
+    from meshpipeline.cad.repair import tournament as T
+    from meshpipeline.cad.repair.agent_entrants import AgentSource
 
     agent = (AgentSource(pool=pool, ledger=ledger, file_id=entry.sha256, route=route, job_id=job_id,
                          file_cap_usd=search_cap, trace=trace)
              if route and _switch(V5_AGENT_ENV) else None)
     describe = _v5_describe_cls()(ledger, entry.sha256, route, search_cap) if route else None
-    from meshpipeline.cad.repair_v4.verdict import wall
-    from meshpipeline.cad.repair_v4.verdict.assemble import bound_score
+    from meshpipeline.cad.repair.verdict import wall
+    from meshpipeline.cad.repair.verdict.assemble import bound_score
 
     wall.set_file_reserve(reserve_s)    # lane F: a full-limit re-run of a clipped member never takes the delivery's
     try:
@@ -853,7 +853,7 @@ def _v5_arm(*, pool: Any, ws: Any, start: Any, source: str, judge: Any, v_in: An
 
 
 def _diagonal_or_none(pool: Any, ws: Any) -> float | None:
-    from meshpipeline.cad.repair_v4.stages import diagonal_mm
+    from meshpipeline.cad.repair.stages import diagonal_mm
     try:
         return float(diagonal_mm(pool, ws))
     except Exception:  # noqa: BLE001 - the recipe falls back to the sites' own diagonal, or keeps raw mm
@@ -877,7 +877,7 @@ def cheap_full_cells(confirms: list[dict]) -> dict[str, int]:
     "valid + the proxy passes"; the confirm event's `clean` is the search's own full verdict (the proxy too, never the
     target), so the table measures the cheap proxy against the full-tier proxy - agreement between the tiers of one
     member, not between the search and Hexera's own mesh pass (that is the row's `out_target`)."""
-    from meshpipeline.cad.repair_v4.verdict.assemble import default_members
+    from meshpipeline.cad.repair.verdict.assemble import default_members
 
     n_cheap = len(default_members("cheap"))
     cells = dict.fromkeys(CHEAP_FULL_CELLS, 0)
@@ -974,8 +974,8 @@ def _confirmed_or_input(pool: Any, ws: Any, staged: Any, source: str, *, full: A
     the search's own `full` verdict, which in `product` mode is the proxy alone."""
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4.loss import check_loss
-    from meshpipeline.cad.repair_v4.search import deliverable
+    from meshpipeline.cad.repair.loss import check_loss
+    from meshpipeline.cad.repair.search import deliverable
 
     conf = confirm_staged(pool, ws, staged, full=lambda w: full(pool, w, source), input_verdict=v_in)
     out_v = conf.verdict if conf.verdict is not None else v_in
@@ -1121,7 +1121,7 @@ def overlap_triage(pool: Any, ws: Any, v_in: Any) -> dict | None:
             pairs.append(pair)
     if not pairs:
         return None
-    result = pool.call("v4_overlap_depths", {"brep_path": ws.brep_path, "pairs": pairs}, timeout_s=OVERLAP_TIMEOUT_S)
+    result = pool.call("overlap_depths", {"brep_path": ws.brep_path, "pairs": pairs}, timeout_s=OVERLAP_TIMEOUT_S)
     if not result.ok or result.value is None:
         return {"max_depth_mm": None, "method": None, "bound_mm": None, "within_bound": None, "pairs": [],
                 "error": f"{result.status}: {result.error}"[:200]}

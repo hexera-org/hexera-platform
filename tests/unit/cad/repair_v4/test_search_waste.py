@@ -21,10 +21,10 @@ from tests.unit.cad.repair_v4.test_search_wiring import (  # noqa: F401  (world 
     world,
 )
 
-from meshpipeline.cad.repair_v4 import search
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair import search
+from meshpipeline.cad.repair.search import DetGenerator, SearchState
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Workspace
 
 # --- the tie-break -------------------------------------------------------------------------------------------------
 
@@ -89,7 +89,7 @@ class _Jitter(T18Op):
 def test_the_order_does_not_depend_on_which_worker_finishes_first(monkeypatch: Any) -> None:
     """Task 44's race, for the tie-break: children are pushed in PROPOSAL order, not completion order, so equal score
     and equal depth are ordered by the proposal's position, every time, however the workers interleave."""
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     jitter = _Jitter()
     jitter.params_schema = {**T18Op.params_schema, "properties": {**T18Op.params_schema["properties"],

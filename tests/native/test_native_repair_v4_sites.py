@@ -19,15 +19,15 @@ from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox  # noqa: E402
 from OCP.BRepTools import BRepTools  # noqa: E402
 from OCP.gp import gp_Pnt  # noqa: E402
 
-from meshpipeline.cad.repair.mesh_probe import faces_for_tags, probe_file  # noqa: E402
-from meshpipeline.cad.repair_v4 import (
+from meshpipeline.cad.repair import (
     kernel_calls,  # noqa: E402,F401  (first: it wires the kernel modules)
     render,  # noqa: E402
 )
-from meshpipeline.cad.repair_v4.sites import find_sites, observation  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.mesh_probe import faces_for_tags, probe_file  # noqa: E402
+from meshpipeline.cad.repair.sites import find_sites, observation  # noqa: E402
+from meshpipeline.cad.repair.verdict.valid import ValidReport  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 _CORPUS = Path(os.environ.get("HEXERA_MESH_FAIL_CORPUS", "~/archductor/mesh-fail-corpus")).expanduser()
 _ABC = "abc/00500400_bce216c87d2d17025db6ab36_step_000.step"
@@ -74,13 +74,13 @@ def _two_boxes(tmp_path: Path, gap: float = 0.5) -> str:
 
 
 def _faces_at_x(pool: WorkerPool, brep: str, x: float) -> list[int]:
-    from meshpipeline.cad.repair_v4.ws_kernel import _maps, read_brep
+    from meshpipeline.cad.repair.ws_kernel import _maps, read_brep
 
     shape = read_brep(brep)
     faces = _maps(shape)["face"]
     out = []
     for i in range(1, faces.Extent() + 1):
-        from meshpipeline.cad.repair_v4.sites_kernel import _box
+        from meshpipeline.cad.repair.sites_kernel import _box
 
         box = _box(faces.FindKey(i))
         assert box is not None
@@ -181,7 +181,7 @@ def test_render_view_is_a_512px_png(pool: WorkerPool, tmp_path: Path) -> None:
     brep = _two_boxes(tmp_path)
     (a,) = _faces_at_x(pool, brep, 10.0)
     ws = Workspace(brep_path=brep, ids={"F1": "x"}, labels={}, history=[], original=brep, indices={"F1": a})
-    from meshpipeline.cad.repair_v4.types import Site
+    from meshpipeline.cad.repair.types import Site
 
     site = Site("S1", "proximity", ["F1"], [(10.0, 5.0, 5.0)], ["gmsh"], None, {}, None)
     png = render.view(pool, ws, site)

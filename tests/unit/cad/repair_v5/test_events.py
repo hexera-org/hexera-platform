@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v5 import events as EV
+from meshpipeline.cad.repair import events as EV
 
 
 def _lines(path: Path) -> list[dict]:
@@ -127,7 +127,7 @@ def test_stdout_gets_the_same_line_with_a_severity(log: Path, monkeypatch: pytes
 
 
 def test_trace_record_streams_every_trace_event(log: Path) -> None:
-    from meshpipeline.cad.repair_v4.trace import Trace
+    from meshpipeline.cad.repair.trace import Trace
 
     t = Trace()
     t.record("v5_match", defect_id="S1", op="sew", result="won")
@@ -137,7 +137,7 @@ def test_trace_record_streams_every_trace_event(log: Path) -> None:
 
 
 def test_a_crashed_kernel_worker_is_logged_with_its_exit_code(log: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     monkeypatch.setenv("HEXERA_TEST_KERNEL_FNS", "1")
     EV.file_start("c" * 64, "c.step")

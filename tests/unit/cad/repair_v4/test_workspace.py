@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import UnknownTarget, Workspace, apply_history
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import UnknownTarget, Workspace, apply_history
 
 
 def _ws() -> Workspace:

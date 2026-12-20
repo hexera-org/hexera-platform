@@ -120,8 +120,8 @@ def _cgroup() -> dict[str, float]:
 
 
 def cmd_probe(args: argparse.Namespace) -> int:
-    from meshpipeline.cad.repair_v4.verdict.cache import DirStore, VerdictCache
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.verdict.cache import DirStore, VerdictCache
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     sample = json.loads(Path(args.sample).read_text())["files"]
     i, n = evalspec.parse_shard(args.shard)
@@ -158,8 +158,8 @@ def cmd_probe(args: argparse.Namespace) -> int:
 def cmd_form(args: argparse.Namespace) -> int:
     """What judging the engine's form adds per file: `search.engine_form` (XCAF read -> BREP -> STEP export), timed
     alone, no meshing. The re-probe pays this once per file on top of the verdict."""
-    from meshpipeline.cad.repair_v4.search import engine_form
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.search import engine_form
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     sample = json.loads(Path(args.sample).read_text())["files"]
     i, n = evalspec.parse_shard(args.shard)

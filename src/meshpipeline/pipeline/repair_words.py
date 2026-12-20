@@ -144,9 +144,9 @@ def clean_with_details(state: Mapping, report: Mapping) -> str:
 
 
 def _judgement_count(report: Mapping) -> int:
-    """How many located defects triage leaves to a person (cad/repair/triage.split)."""
+    """How many located defects triage leaves to a person (pipeline/repair_triage.split)."""
     try:
-        from meshpipeline.cad.repair.triage import split
+        from meshpipeline.pipeline.repair_triage import split
         return len(split(dict(report)).judgement)
     except Exception:  # noqa: BLE001 - words never fail a run
         return 0

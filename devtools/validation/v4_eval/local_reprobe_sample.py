@@ -148,8 +148,8 @@ class Counters:
 
 def install_counters(c: Counters) -> None:
     """Count mesher invocations by wrapping the members' `run` and the cache's get/put. Observation only."""
-    from meshpipeline.cad.repair_v4.verdict import gmsh_members, netgen_member
-    from meshpipeline.cad.repair_v4.verdict.cache import VerdictCache
+    from meshpipeline.cad.repair.verdict import gmsh_members, netgen_member
+    from meshpipeline.cad.repair.verdict.cache import VerdictCache
 
     def wrap(cls) -> None:
         orig = cls.run
@@ -181,8 +181,8 @@ def install_counters(c: Counters) -> None:
 
 
 def cmd_probe(args: argparse.Namespace) -> int:
-    from meshpipeline.cad.repair_v4.verdict.cache import DirStore, VerdictCache
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.verdict.cache import DirStore, VerdictCache
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     sample = json.loads(Path(args.sample).read_text())
     i, n = (int(x) for x in args.shard.split("/"))

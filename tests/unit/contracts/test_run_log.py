@@ -198,7 +198,7 @@ def test_the_crs_relay_batches_engine_events_and_skips_the_noise(store):
 
 
 def test_the_crs_engine_events_reach_the_job_log_in_process_and_from_the_child(store):
-    from meshpipeline.cad.repair_v5 import events as EV
+    from meshpipeline.cad.repair import events as EV
     from meshpipeline.pipeline import crs_run_log
 
     stop = crs_run_log.start("job-c")

@@ -37,7 +37,7 @@ def test_a_wave_is_free_only_if_every_shard_ran_the_guard_and_none_tripped() -> 
 
 
 def test_a_shard_with_a_ledger_gets_the_wave_guard_and_records_the_floor(tmp_path: Path) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     class L:
         markers = FileMarkerStore(tmp_path)

@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from meshpipeline.cad.repair_v4.verdict import panel
-from meshpipeline.cad.repair_v4.verdict.cache import panel_config_hash
+from meshpipeline.cad.repair.verdict import panel
+from meshpipeline.cad.repair.verdict.cache import panel_config_hash
 
 
 class _Member:

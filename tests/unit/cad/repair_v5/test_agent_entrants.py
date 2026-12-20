@@ -10,9 +10,9 @@ from typing import Any
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _local, _patched
 from tests.unit.cad.repair_v5.test_tournament import _WS, _apply, _defect, _volume
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v5 import agent_entrants as A
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import agent_entrants as A
+from meshpipeline.cad.repair import seq
+from meshpipeline.cad.repair import tournament as T
 
 MENU = (("split_aligned",), ("defeature",))
 
@@ -144,7 +144,7 @@ def test_a_failed_or_refused_call_never_raises_and_the_tournament_goes_on() -> N
 def test_metered_call_lowers_the_output_allowance_and_the_reservation() -> None:
     import asyncio
 
-    from meshpipeline.cad.repair_v4 import model_route
+    from meshpipeline.cad.repair import model_route
     from meshpipeline.contracts import model_inference as MI
 
     seen: dict = {}
@@ -185,7 +185,7 @@ def test_the_v5_arm_describes_each_unknown_once_per_file_on_the_files_ledger() -
     sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "devtools/validation/v4_eval"))
     import arms
 
-    from meshpipeline.cad.repair_v5 import describe_ai
+    from meshpipeline.cad.repair import describe_ai
 
     asked: list = []
 

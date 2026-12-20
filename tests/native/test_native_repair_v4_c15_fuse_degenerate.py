@@ -13,9 +13,9 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "geometry" / "abc_00510567_staged_root.brep.gz"
 TIMEOUT = 600
@@ -59,9 +59,9 @@ def test_an_inside_out_solid_makes_an_op_made_state_invalid_before_the_step_expo
     it valid. On an op-made state (history) the BREP's signed volumes are now checked: INVALID, not clean."""
     import dataclasses
 
-    from meshpipeline.cad.repair_v4.search import _judged
-    from meshpipeline.cad.repair_v4.verdict.assemble import cheap_verdict
-    from meshpipeline.cad.repair_v4.workspace import Diff
+    from meshpipeline.cad.repair.search import _judged
+    from meshpipeline.cad.repair.verdict.assemble import cheap_verdict
+    from meshpipeline.cad.repair.workspace import Diff
 
     brep = tmp_path / "delivered.brep"
     brep.write_bytes(gzip.decompress(DELIVERED.read_bytes()))

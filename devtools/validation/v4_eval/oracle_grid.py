@@ -39,7 +39,7 @@ def _det_covers(site: Any) -> bool:
 
 
 def _cand(op: str, targets: list[str], params: dict, why: str) -> Any:
-    from meshpipeline.cad.repair_v4.search import Candidate
+    from meshpipeline.cad.repair.search import Candidate
 
     return Candidate(op, list(targets), dict(params), "det", f"oracle_grid: {why}")
 

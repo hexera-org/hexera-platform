@@ -7,13 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.seq import CHECKER_FAILED
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.verdict.valid import HARD_CODES, SOFT_CODES
-from meshpipeline.cad.repair_v5.describe_ai import describe_unknown
-from meshpipeline.cad.repair_v5.diagnose import PRIORITY, classify_site, facet_sag_mm, order
-from meshpipeline.cad.repair_v5.loop import CLASS_REPAIRS, table_key
+from meshpipeline.cad.repair.describe_ai import describe_unknown
+from meshpipeline.cad.repair.diagnose import PRIORITY, classify_site, facet_sag_mm, order
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.loop import CLASS_REPAIRS, table_key
+from meshpipeline.cad.repair.seq import CHECKER_FAILED
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.verdict.valid import HARD_CODES, SOFT_CODES
 
 
 def _site(kind: str, failures: list[dict], entities=("F1", "F2"), **graph) -> Site:

@@ -228,7 +228,7 @@ def repair_plan_rows(*, auto_accept: bool = False) -> list[dict[str, str]]:
     """THE REPAIR PLAN a "Repair CAD only" card shows in place of a mesh plan: what we check, what
     we may change, when a change waits for the customer, and what they get. Plain words only (the
     beta UX spec's language rule): no op, class or engine names."""
-    from meshpipeline.cad.repair_v4.limits import AUTO_ACCEPT_MM
+    from meshpipeline.cad.repair.limits import AUTO_ACCEPT_MM
     review = ("Repairs are applied without asking - you chose to accept them automatically."
               if auto_accept else
               f"Changes over {AUTO_ACCEPT_MM:g} mm wait for your approval before we apply them.")

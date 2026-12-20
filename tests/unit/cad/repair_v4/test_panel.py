@@ -17,17 +17,17 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import mesh_child, mesh_kernel, panel
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd, result_from_call
-from meshpipeline.cad.repair_v4.verdict.panel import (
+from meshpipeline.cad.repair.verdict import mesh_child, mesh_kernel, panel
+from meshpipeline.cad.repair.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd, result_from_call
+from meshpipeline.cad.repair.verdict.panel import (
     INFRASTRUCTURE_KIND,
     Located,
     MemberResult,
     PanelContractError,
     run_panel,
 )
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
-from meshpipeline.cad.repair_v4.worker_pool import CallResult, WorkerPool
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
+from meshpipeline.cad.repair.worker_pool import CallResult, WorkerPool
 
 
 @pytest.fixture
@@ -143,7 +143,7 @@ def test_member_names_are_distinct() -> None:
 
 
 def test_judge_requires_sicn_floor_and_no_inverted() -> None:
-    from meshpipeline.cad.repair_v4.verdict.mesh_kernel import MIN_SICN, judge
+    from meshpipeline.cad.repair.verdict.mesh_kernel import MIN_SICN, judge
 
     assert MIN_SICN == 0.01
     assert judge([0.4, 0.01, 0.9]) == ("pass", None)  # the floor itself passes
@@ -480,10 +480,10 @@ def test_no_verdict_module_but_panel_spells_the_infrastructure_literal() -> None
 
 _FOLLOW = """
 import importlib, pkgutil, sys
-from meshpipeline.cad.repair_v4.verdict import panel
+from meshpipeline.cad.repair.verdict import panel
 fresh = "".join(["not-", "the-marker-", "any-more"])
 panel.INFRASTRUCTURE_KIND = fresh            # BEFORE anything that imports it by name
-pkg = importlib.import_module("meshpipeline.cad.repair_v4.verdict")
+pkg = importlib.import_module("meshpipeline.cad.repair.verdict")
 imported, copies = [], []
 for info in pkgutil.iter_modules(pkg.__path__):
     if info.name == "panel":
@@ -494,8 +494,8 @@ for info in pkgutil.iter_modules(pkg.__path__):
         continue
     imported.append(info.name)
     copies += [f"{info.name}.{k}" for k, v in vars(mod).items() if isinstance(v, str) and v == "infrastructure"]
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import result_from_call
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict.gmsh_members import result_from_call
+from meshpipeline.cad.repair.worker_pool import CallResult
 r = result_from_call("m", CallResult(ok=False, value=None, error="x", status="crashed", seconds=0.0))
 print(repr((sorted(imported), copies, r.error_kind == fresh)))
 """

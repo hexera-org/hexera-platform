@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
-from meshpipeline.cad.repair_v4 import model_ledger as ml  # noqa: E402
+from meshpipeline.cad.repair import model_ledger as ml  # noqa: E402
 
 V4 = Path(__file__).resolve().parents[3] / "devtools/validation/v4_eval"
 sys.path.insert(0, str(V4))
