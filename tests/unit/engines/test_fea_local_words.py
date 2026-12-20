@@ -1,9 +1,8 @@
-# Responsibility: Verify the words of a local FEA change (VER-mark24): "Only the marked area was re-meshed: N elements replaced, the rest unchanged." with each mark's measured before -> after; better shapes said as worst shape X -> Y; a refused or stepped-back ask said as not done / partly done in one plain sentence with the tool's numbers and what to try; the reply before the run promises the rest stays as it is only when the change will be made there.
+# Responsibility: Verify the words of a local FEA change (VER-mark24): "Only the marked area was re-meshed: N elements replaced, the rest unchanged." with each mark's measured before -> after; better shapes said as worst shape X -> Y; a refused or stepped-back ask said as not done / partly done in one plain sentence with the tool's numbers and what to try; the reply before the run never promises the rest stays as it is (the result measures it).
 # Boundaries: pure - the tool's results are stood in for (the notes engines/gmsh/fea_region_tools writes); no gmsh, no mesher, no model.
 from __future__ import annotations
 
 import re
-from types import SimpleNamespace
 
 import pytest
 
@@ -139,45 +138,24 @@ def test_the_result_row_carries_the_local_reason_and_what_to_try(tmp_path):
 
 
 # ------------------------------------------------------------------------------ the reply before the run ----
-def _ask(kind, **kw):
-    return SimpleNamespace(kind=kind, also=(), **kw)
-
-
-def test_will_be_local_only_on_a_solid_with_local_asks():
-    from meshpipeline.engines.fea_review import FEA_PURPOSE
-    assert FLR.will_be_local(purpose=FEA_PURPOSE, asks=[_ask("finer")])
-    assert FLR.will_be_local(purpose=FEA_PURPOSE, asks=[_ask("finer"), _ask("quality")])
-    assert not FLR.will_be_local(purpose="cfd", asks=[_ask("finer")])                     # a flow mesh
-    assert not FLR.will_be_local(purpose=FEA_PURPOSE, mesh_as="shell", asks=[_ask("finer")])
-    assert not FLR.will_be_local(purpose=FEA_PURPOSE, input_kind="solid-assembly", asks=[_ask("finer")])
-    assert not FLR.will_be_local(purpose=FEA_PURPOSE, asks=[_ask("layers")])
-    assert not FLR.will_be_local(purpose=FEA_PURPOSE, asks=[_ask("finer"), None])         # a mark asking nothing
-    assert not FLR.will_be_local(purpose=FEA_PURPOSE, asks=[_ask("finer")], all_tied=False)
-    assert not FLR.will_be_local(purpose=FEA_PURPOSE, asks=[SimpleNamespace(kind="finer", also=({"kind": "quality"},))])
-
-
-def _facts(local: bool) -> dict:
+def _facts() -> dict:
     return CR.ChangeFacts(kind=CR.KIND_CHANGE, words="finer here", faces=[{"id": "Face_2", "label": "Face_2"}],
-                          marks=1, local_only=local).as_dict()
+                          marks=1).as_dict()
 
 
-def test_the_plain_reply_promises_the_rest_only_when_local():
-    local, whole = _facts(True), _facts(False)
-    assert local["local_only"] is True and local["rest_of_mesh"] == CR.REST_LOCAL
-    assert CR.REST_SAID_LOCAL in local["plain_version_that_is_exactly_right"]
-    assert "local_only" not in whole and whole["rest_of_mesh"] == CR.REST_OF_MESH
-    assert CR.REST_SAID in whole["plain_version_that_is_exactly_right"]
-    assert CR.REST_SAID_LOCAL not in whole["plain_version_that_is_exactly_right"]
+def test_the_plain_reply_never_promises_the_rest():
+    facts = _facts()
+    assert "local_only" not in facts and facts["rest_of_mesh"] == CR.REST_OF_MESH
+    assert CR.REST_SAID in facts["plain_version_that_is_exactly_right"]
 
 
-def test_a_model_reply_promising_the_rest_is_refused_unless_local():
-    where = _facts(False)["message"]["faces_picked"][0]
+def test_a_model_reply_promising_the_rest_is_refused():
+    where = _facts()["message"]["faces_picked"][0]
     # (one card, 18 Dec: only the card's Proceed starts the run, so every reply sends the user there)
     promise = f"Finer mesh on {where} only; the rest stays as it is. {CR.ON_THE_CARD}."
     hedge = f"Finer mesh on {where} only; the rest should stay as it is, and I'll tell you if it moved. {CR.ON_THE_CARD}."
-    assert CHR.check(promise, _facts(False)) == "promises the rest stays as it is when the whole part is meshed again"
-    assert CHR.check(promise, _facts(True)) == ""
-    assert CHR.check(hedge, _facts(False)) == ""
+    assert CHR.check(promise, _facts()) == "promises the rest stays as it is when the whole part is meshed again"
+    assert CHR.check(hedge, _facts()) == ""
     # a reply that says a run starts by itself, with no word of the card's Proceed, is refused first
-    assert CHR.check(f"Finer mesh on {where} only. Starting a new run now.", _facts(True)) == "the card's Proceed not said"
-    assert "local_only" in CHR.compose_system()
+    assert CHR.check(f"Finer mesh on {where} only. Starting a new run now.", _facts()) == "the card's Proceed not said"
+    assert "local_only" not in CHR.compose_system()

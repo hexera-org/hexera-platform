@@ -33,12 +33,6 @@ def test_quality_only_asks_are_read_as_quality_only():
     assert FLR.quality_only([{"kind": "quality"}, {"kind": "quality"}])
     assert not FLR.quality_only([{"kind": "quality"}, {"kind": "finer"}]) and not FLR.quality_only(None)
 
-    from types import SimpleNamespace as A
-
-    from meshpipeline.engines.fea_review import FEA_PURPOSE
-    assert FLR.will_be_local(purpose=FEA_PURPOSE, asks=[A(kind="quality", also=())])
-    assert FLR.will_be_local(purpose=FEA_PURPOSE, asks=[A(kind="finer", also=())])
-
 
 def test_nothing_better_keeps_the_delivered_mesh_and_says_already_good(parent, tmp_path, monkeypatch):  # noqa: F811
     from meshpipeline.engines.gmsh import fea_region_tools as RT

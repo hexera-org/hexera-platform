@@ -821,26 +821,6 @@ def say_local(ws: Path, done: Mapping, plan: Mapping | None = None) -> None:
         logger.warning("fea local rework: the change's lines were not said", exc_info=True)
 
 
-def will_be_local(*, purpose: str, mesh_as: str = "", input_kind: str = "", asks=(), all_tied: bool = True,
-                  words: str = "") -> bool:
-    """Whether a change about to start will be made on the delivered mesh at the marks (the reply before the run may
-    then say the rest stays as it is): a solid FEA part of one body, every mark tied to the part and
-    asking one of LOCAL_KINDS alone, and no words that ask the model for more than sizes (VER-any3: `words`, every
-    word of the request - "finer here and make it a shell" is a whole rebuild). The run still re-meshes the whole part
-    when nothing can be made there (said by the result, measured)."""
-    from meshpipeline.engines.fea_review import FEA_PURPOSE
-    asks = list(asks or ())
-    if purpose != FEA_PURPOSE or not all_tied:
-        return False
-    if str(mesh_as or "").lower() in ("shell", "mixed", "surface") or input_kind not in ("", "solid-body"):
-        return False
-    from meshpipeline.application.change_spec import asks_more_than_sizes
-    if asks_more_than_sizes(words):
-        return False
-    return bool(asks) and all(a is not None and getattr(a, "kind", None) in LOCAL_KINDS and not getattr(a, "also", ())
-                              for a in asks)
-
-
 def replace_rows(ws: Path, done: Mapping) -> None:
     """Each locally changed mark's row is this rule's (the plan's own row for that mark, said before the change was
     made, is replaced). Never raises."""
@@ -857,4 +837,4 @@ def replace_rows(ws: Path, done: Mapping) -> None:
 __all__ = ["AI_GROWTH_SHARE", "AI_LOCAL_SHARE", "GOOD_SHAPE", "LOCAL_KINDS", "RULE", "RULE_AI", "RULE_QUALITY",
            "RULE_WHOLE", "TRY_LARGER", "WHOLE_SHARE", "local_asks", "plan_core",
            "quality_only", "replace_rows", "rework", "rows_for_result", "say_local", "summary", "whole_said",
-           "whole_share", "will_be_local"]
+           "whole_share"]

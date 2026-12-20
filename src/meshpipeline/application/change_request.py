@@ -536,13 +536,8 @@ def minutes_of(started, ended) -> int | None:
 #: can move (c2, 10 Dec: 61 % of the elements went while the reply said "Everything else stays as it was"); the result
 #: measures it (engines/mark_measure.elsewhere)
 REST_OF_MESH = ("the rest of the mesh is meant to stay as it is, but the whole part is meshed again, so it can move a little; the result will measure it and say if it did")
-#: ...and the code sentence that says it
+#: ...and the code sentence that says it (no promise before the run: what moved is measured after it, rule 6)
 REST_SAID = "The rest should stay as it is; I'll measure it and tell you if it moved."
-#: VER-mark24 (engines/fea_local_rework.will_be_local): the change is made on the delivered mesh at
-#: the marks, every other element kept as it was - the only time the rest may be promised to stay as it is
-REST_LOCAL = ("only the marked area is re-meshed, on the delivered mesh; every other element stays exactly as it is "
-              "(if nothing can be made there, the whole part is meshed again and the result says so)")
-REST_SAID_LOCAL = "Only the marked area is re-meshed; the rest stays as it is."
 #: VER-any2: words read by the new run's own reader into the model (shell, solid, hex, left out, order, analysis...)
 READ_BY_RUN = ("their words go to the new run as they are; the run reads them into how the part is meshed (shell, "
                "solid, hex, a body left out, element order, analysis, sizes, counts) and meshes the whole part again; "
@@ -572,18 +567,14 @@ class ChangeFacts:
     each_mark: list[dict] = field(default_factory=list)
     #: VER-mark13: spots marked by a click that this route can only change as their whole face (the face's words)
     whole_face_only: list[str] = field(default_factory=list)
-    #: VER-mark24: the change will be made on the delivered mesh at the marks only
-    local_only: bool = False
     #: VER-any2: words the quick rules do not read (or that ask the model for more than sizes) go to the new run's
     #: reader, which may change how the whole part is meshed
     read_by_run: bool = False
 
     def rest(self) -> str:
-        """What is said of the rest of the mesh: kept as it is only when the change is made there alone; nothing promised
-        when the words go to the run's reader (VER-any3: what they set re-meshes the whole part)."""
-        if self.read_by_run:
-            return READ_BY_RUN
-        return REST_LOCAL if self.local_only else REST_OF_MESH
+        """What is said of the rest of the mesh: never promised before the run - the result measures what moved;
+        nothing at all when the words go to the run's reader (VER-any3: what they set re-meshes the whole part)."""
+        return READ_BY_RUN if self.read_by_run else REST_OF_MESH
     #: VER-mark25: the asks at marks this kind of mesh cannot make at a spot ([{"mark", "asked"}], cannot_here)
     cannot: list[dict] = field(default_factory=list)
 
@@ -677,8 +668,6 @@ class ChangeFacts:
                                  "there and the result will say what it did")
         if self.last_run_minutes:
             out["last_run_took_minutes"] = self.last_run_minutes
-        if self.local_only and self.kind == KIND_CHANGE:
-            out["local_only"] = True
         if self.read_by_run and self.kind == KIND_CHANGE:
             out["read_by_the_run"] = READ_BY_RUN
         out["plain_version_that_is_exactly_right"] = plain_reply(self)
@@ -724,7 +713,7 @@ def plain_reply(f: ChangeFacts) -> str:
                 "itself and send it again.")
     if f.kind == KIND_REVIEW:
         return _plain_review(f)
-    rest = REST_SAID_LOCAL if f.local_only else REST_SAID
+    rest = REST_SAID
     if f.kind == KIND_CANNOT:
         return (f"This kind of mesh can't make {f.cannot_words()} at one spot, so nothing has started and your mesh "
                 "stays as it is.")

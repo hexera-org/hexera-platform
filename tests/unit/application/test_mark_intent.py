@@ -188,7 +188,6 @@ def test_even_smooth_and_quality_are_made_on_the_delivered_solid_mesh():
     from meshpipeline.engines import fea_local_rework as FLR
     asks = [MA.read(EVEN), MA.read(SMOOTH), MA.read(METRICS)]
     assert FLR.always_local(asks)
-    assert FLR.will_be_local(purpose="structural", asks=asks, words=f"{EVEN} {SMOOTH}")
     assert not FLR.always_local([MA.read("finer here")])
     local = FLR.local_asks({"user_notes": _notes()})
     assert [a["kind"] for a in local] == ["even", "smooth", "quality"]

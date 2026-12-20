@@ -884,19 +884,13 @@ def _change_facts(flags: list[dict], comment: str, *, session_id: str, payload: 
             and not (m.ordinal in cannot_marks and all(s.get("kind") in CR.BUILT_MESH_KINDS for s in MA.asks_of(a)))
             ] if (own or differ) else []
     whole = CR.spot_whole_face(flags, marks, asks, payload={**payload, **({"mesh_engine": engine} if engine else {})})
-    # VER-mark24: the rest may be promised to stay as it is only when the change is made on the delivered mesh there
     from meshpipeline.application.change_spec import asks_more_than_sizes
-    from meshpipeline.engines.fea_local_rework import will_be_local
     said = " ".join([str(comment or ""), *(str(f.get("note") or "") for f in flags if isinstance(f, dict))])
-    local = (kind == CR.KIND_CHANGE and bool(faces) and not marks_lost
-             and will_be_local(purpose=str(payload.get("purpose") or ""), mesh_as=str(payload.get("mesh_as") or ""),
-                               input_kind=str(payload.get("input_kind") or ""), asks=asks,
-                               all_tied=all(m.tied for m in marks), words=said))
     # VER-any1 / VER-any2: words the quick rules do not read go to the run's reader, which may change how the part is
     # meshed - the reply says so, and promises nothing of the rest
     read_by_run = kind == CR.KIND_CHANGE and (any(s.get("kind") == "words" for a in asks for s in MA.asks_of(a))
                                               or asks_more_than_sizes(said))
-    facts = CR.ChangeFacts(each_mark=each, whole_face_only=whole, local_only=local, cannot=cannot,
+    facts = CR.ChangeFacts(each_mark=each, whole_face_only=whole, cannot=cannot,
         kind=kind, words=" ".join(str(comment or "").split())[:600], faces=faces, marks=len(flags),
         untied=[m.ordinal for m in marks if not m.tied] if faces else [],
         spots=CR.separate_spots(marks), one_place=CR.one_place_words(comment),
@@ -1102,11 +1096,18 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
         raise HTTPException(422, "Flag at least one region or describe the change you want")
     if len(body.flags) > polcfg.DISPUTE_MAX_FLAGS:
         raise HTTPException(422, f"Too many flagged regions (max {polcfg.DISPUTE_MAX_FLAGS})")
+    _mode = body.mode if body.mode in ("rebuild", "accept") else "rebuild"
+    if not pressed:
+        # OPUS'S PART: the words and the marks are Opus's to read (a card pressed holds what was sent before this)
+        opus = await _to_opus(job_id, body, mode=_mode, owner_id=owner_id, organization_id=organization_id,
+                              from_chat=from_chat)
+        if opus is not None:
+            opus.card = await _card_of(opus.session_id, owner_id) if opus.session_id else None
+            return opus
 
     # BUILT BEFORE THE TRANSACTION, because it is what the operation is identified by. This is the
     # same dict that is dispatched below - identity and intent cannot drift apart if there is only
     # one of them.
-    _mode = body.mode if body.mode in ("rebuild", "accept") else "rebuild"
     user_dispute = {
         "of_job_id": str(job_id),
         "mode": _mode,
@@ -1128,9 +1129,10 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     _card = start_gate.card_pressed() if pressed else ""
     _operation = dispute_operation.operation_key(owner_id, job_id, {**user_dispute, **({"card": _card} if _card else {})})
 
-    # VER-mark2: a mark's own ask (its button or its words) is a change at that mark. Marks that only ask for a look
-    # ("this looks wrong", a bare mark) keep the second look (VER-11), which now carries each mark's ask so the
-    # rebuild never answers words it did not get (no "finer" put in their place).
+    # THE KEPT ROUTES (a shell, shell + solid, ECXML, a drawing, electronics - no Opus path): VER-mark2: a mark's own
+    # ask (its button or its words) is a change at that mark. Marks that only ask for a look ("this looks wrong", a
+    # bare mark) keep the second look (VER-11), which carries each mark's ask so the rebuild never answers words it did
+    # not get (no "finer" put in their place).
     from meshpipeline.application import mark_asks as MA
     _asks = MA.for_flags(user_dispute["flags"], body.comment)
     user_dispute["asks"] = [a.as_dict() if a is not None else None for a in _asks]
@@ -1144,6 +1146,111 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     out, said_by_them = await _second_look(job_id, body, user_dispute, mode=_mode, owner_id=owner_id, plan=plan,
                                            organization_id=organization_id, operation=_operation, pressed=pressed)
     return await _answered(out, "" if from_chat else "Proceed" if pressed else said_by_them, owner_id=owner_id)
+
+
+#: DisputeOut.kind of a send-back that went to Opus's conversation: Opus answers it there (its reply comes as the
+#: chat's engineer reply), and whatever it plans goes on the part's card
+KIND_OPUS = "engineer"
+
+
+def _tied_marks(session_id: str, flags: list[dict]):
+    """(the marks tied to the upload's faces, whether the face list is gone): the same tie a change on a kept route
+    makes (application/change_request.resolve_marks) - facts of where each mark is, nothing read into its words. Reads
+    the face map from the object store: call it off the event loop."""
+    from meshpipeline.application import change_request as CR
+    from meshpipeline.application import face_pick
+
+    if not flags:
+        return [], False
+    fm, scale = face_pick.current(session_id) if session_id else (None, 1.0)
+    return CR.resolve_marks(fm, flags, scale=scale, span_factor=polcfg.VIEWER_FLAG_SPAN_FACTOR), fm is None
+
+
+def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool) -> str:
+    """What Opus reads for a send-back: where it was sent from, the person's words as typed, then a line per mark - the
+    faces it ties and what they put on it (its own words, its button, a size typed beside it), as sent. Facts only:
+    nothing here reads what they mean - that is Opus's to read."""
+    from meshpipeline.cad.face_map import plain_label
+
+    n = len(flags)
+    if mode == "accept":
+        head = (f"[Sent on the delivered mesh (run {of_job}) from its box \"is this mesh good enough for your study?\": "
+                "the box told them the same mesh is checked again against what they say, and delivered if it holds "
+                "up. Their words:]")
+    else:
+        head = (f"[Sent back on the delivered mesh (run {of_job})"
+                + (f", with {n} mark{'' if n == 1 else 's'} on it" if n else "") + ". Their words:]")
+    lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
+    for i, f in enumerate(flags, 1):
+        m = marks[i - 1] if i - 1 < len(marks) else None
+        if m is not None and m.tied:
+            where = "on " + ", ".join(plain_label(str(x.get("label") or x.get("id"))) for x in m.faces[:4])
+        elif marks_lost:
+            where = "not tied to a face (the upload's face list is no longer kept)"
+        else:
+            where = "on no face of the part (off it, or on a cut through it)"
+        put = [f'their words there: "{" ".join(str(f.get("note")).split())}"'] if f.get("note") else []
+        put += [f"button: {f['ask']}"] if f.get("ask") else []
+        put += [f"size typed: {f['size_mm']:g} mm"] if f.get("size_mm") else []
+        lines.append(f"Mark {i} {where}" + (f"; {'; '.join(put)}" if put else ""))
+    return "\n".join(lines)
+
+
+async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: str, organization_id: str,
+                   from_chat: bool) -> DisputeOut | None:
+    """A SEND-BACK ON OPUS'S PART IS A TURN OF OPUS'S (19 Dec: Opus governs every step; send-back is conversational -
+    any words at a mark, Opus reads the intent). On a part Opus owns (engineer_chat.owns) the person's words, each mark
+    with what was put on it, and the faces the marks tie go into Opus's conversation the one way a message after a run
+    does (api/v1/chat._engineer_reply -> engineer_chat.ask). Opus reads what they want and answers in the chat; a change
+    it plans goes on the part's card (a change of the delivered mesh) and only that card's Proceed builds it, under
+    Opus's own review - the second look. No word rule reads the request here and nothing is promised. None when the part
+    is not Opus's (a shell, shell + solid, ECXML, a drawing, electronics: the older path answers), or while Opus's chat
+    takes no message (the part check opened again after the run: the part check speaks first)."""
+    from meshpipeline.api.v1 import chat as CHAT
+    from meshpipeline.application import change_request as CR
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+
+    repo = SessionRepository()
+    async with get_db() as db:
+        parent = await _finished_parent(db, job_id, owner_id, organization_id, needs_the_mesh=False)
+        payload = parent.dispatch_payload if isinstance(parent.dispatch_payload, dict) else {}
+        session = await repo.get_by_job_id(db, job_id)
+        if session is None and payload.get("session_id"):
+            try:
+                session = await repo.get_for_owner(db, uuid.UUID(str(payload["session_id"])), owner_id,
+                                                   organization_id=organization_id)
+            except ValueError:
+                session = None
+    if session is None or not await asyncio.to_thread(EC.owns, session):
+        return None
+    applies = await asyncio.to_thread(EC.applies, session)
+    early = None if applies else await asyncio.to_thread(EC.early_route, session)
+    if not applies and early is None:
+        return None
+    sid = str(session.id)
+    flags = [f.model_dump(exclude_none=True) for f in body.flags]
+    marks, lost = await asyncio.to_thread(_tied_marks, sid, flags)
+    faces = CR.faces_of(marks)
+    text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost)
+    if not from_chat:
+        # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows it
+        said = CR.said_in_chat(body.comment, marks=len(flags),
+                               where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
+        async with get_db() as db:
+            await repo.append_message(db, session.id, "user", said)
+            await db.commit()
+    got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=text, faces=faces,
+                                     session=session, early=early)
+    key = str(getattr(got, "engineer_reply", "") or "")
+    logger.info("send-back on run %s to Opus (%s, %d mark(s), %d face(s)) - session=%s key=%s", job_id, mode,
+                len(flags), len(faces), sid, key or "not queued")
+    return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS,
+                      reply=str(getattr(got, "reply", "") or "") if got is not None else EC.NO_ANSWER,
+                      faces=[DisputeFace(id=str(f["id"]), label=str(f.get("label") or "")) for f in faces],
+                      marks_not_on_the_part=[m.ordinal for m in marks if not m.tied] if not lost else [],
+                      session_id=sid, last_run_minutes=CR.minutes_of(_run_start(parent),
+                                                                     getattr(parent, "ended_at", None)))
 
 
 async def _answered(out: DisputeOut, said_by_them: str, *, owner_id: str) -> DisputeOut:

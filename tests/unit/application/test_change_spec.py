@@ -186,15 +186,6 @@ def test_a_spec_change_is_never_made_locally():
     assert CS.whole_why(state) and not CS.whole_why({"user_notes": notes})
 
 
-def test_words_asking_more_than_sizes_are_never_promised_local(monkeypatch):
-    from meshpipeline.engines import fea_local_rework as FLR
-    asks = [MA.read("Finer here")]
-    kw = {"purpose": "structural", "asks": asks}
-    assert FLR.will_be_local(**kw, words="Finer here")
-    assert not FLR.will_be_local(**kw, words="finer here and make it a shell")
-    assert not FLR.will_be_local(**kw, words="make it hexahedral")
-
-
 def test_shell_local_route_steps_aside_for_a_spec_change():
     from meshpipeline.engines import shell_mark as SM
     change = {"marks": [{"ordinal": 1}], "other_notes": 0, "whole": CS.WHOLE_CLAUSE}

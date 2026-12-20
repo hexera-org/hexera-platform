@@ -363,6 +363,10 @@ def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: b
                                    intake_patches=[{"name": "aircraft", "type": "wall"}],
                                    dimensionality="3D", purpose="external_cfd",
                                    input_kind="body-surface")
+
+        async def get_for_owner(self, db, session_id, owner_id, *, organization_id=""):
+            # (the send-back's look for Opus's part by the payload's session: none here, so the older path answers)
+            return None
     monkeypatch.setattr(sr, "SessionRepository", FakeSessionRepo)
 
     # dispatch now goes through the execution seam (which persists the run snapshot on
