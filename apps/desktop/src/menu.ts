@@ -1,4 +1,4 @@
-import { Menu, shell, type BrowserWindow, type MenuItemConstructorOptions } from "electron";
+import { BrowserWindow, Menu, shell, type MenuItemConstructorOptions } from "electron";
 
 import { HEXERA_WEBSITE_URL } from "./config.ts";
 
@@ -23,6 +23,19 @@ export function installApplicationMenu({
       label: "File",
       submenu: [
         {
+          label: "New Run",
+          accelerator: "CmdOrCtrl+T",
+          click: () => {
+            const focused = BrowserWindow.getFocusedWindow();
+            const targetUrl = new URL("/runs/new", consoleUrl.origin).toString();
+            if (focused) {
+              void focused.loadURL(targetUrl);
+            } else {
+              createWindow();
+            }
+          },
+        },
+        {
           label: "New Window",
           accelerator: "CmdOrCtrl+N",
           click: () => {
@@ -39,6 +52,27 @@ export function installApplicationMenu({
     {
       label: "View",
       submenu: [
+        {
+          label: "Back",
+          accelerator: "CmdOrCtrl+[",
+          click: () => {
+            const wc = BrowserWindow.getFocusedWindow()?.webContents;
+            if (wc?.navigationHistory.canGoBack()) {
+              wc.navigationHistory.goBack();
+            }
+          },
+        },
+        {
+          label: "Forward",
+          accelerator: "CmdOrCtrl+]",
+          click: () => {
+            const wc = BrowserWindow.getFocusedWindow()?.webContents;
+            if (wc?.navigationHistory.canGoForward()) {
+              wc.navigationHistory.goForward();
+            }
+          },
+        },
+        { type: "separator" },
         { role: "reload" },
         { role: "forceReload" },
         { type: "separator" },
