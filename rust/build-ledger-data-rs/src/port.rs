@@ -27,7 +27,13 @@ const FIELDS: [(&str, &str, &str, &str, &str); 30] = [
     ("cells", "Cells", "", "measure", "low"),
     ("nodes", "Nodes", "", "measure", "low"),
     ("worst_shape", "Worst shape", "", "measure", "high"),
-    ("under_floor", "Cells under the shape floor", "", "measure", "low"),
+    (
+        "under_floor",
+        "Cells under the shape floor",
+        "",
+        "measure",
+        "low",
+    ),
     ("inverted", "Inverted elements", "", "measure", "low"),
     ("size_min_mm", "Smallest size", "mm", "measure", ""),
     ("size_median_mm", "Median size", "mm", "measure", ""),
@@ -35,12 +41,36 @@ const FIELDS: [(&str, &str, &str, &str, &str); 30] = [
     ("growth_max", "Largest growth", "", "measure", "low"),
     ("layers_built", "Layers built", "", "measure", "high"),
     ("layer_cover_pct", "Layer cover", "%", "measure", "high"),
-    ("first_layer_built_mm", "First layer built", "mm", "measure", ""),
+    (
+        "first_layer_built_mm",
+        "First layer built",
+        "mm",
+        "measure",
+        "",
+    ),
     ("y_plus_est_max", "y+ estimate, highest", "", "measure", ""),
     ("y_plus_est_min", "y+ estimate, lowest", "", "measure", ""),
-    ("cad_gap_max_mm", "Distance to CAD, largest", "mm", "measure", "low"),
-    ("cells_across_min", "Fewest cells across a wall", "", "measure", "high"),
-    ("max_non_ortho", "Worst non-orthogonality", "°", "measure", "low"),
+    (
+        "cad_gap_max_mm",
+        "Distance to CAD, largest",
+        "mm",
+        "measure",
+        "low",
+    ),
+    (
+        "cells_across_min",
+        "Fewest cells across a wall",
+        "",
+        "measure",
+        "high",
+    ),
+    (
+        "max_non_ortho",
+        "Worst non-orthogonality",
+        "°",
+        "measure",
+        "low",
+    ),
     ("max_skewness", "Worst skewness", "", "measure", "low"),
     ("seconds", "Build time", "s", "measure", "low"),
 ];
@@ -51,7 +81,16 @@ const BIG: f64 = 1.7014118346046923e38;
 
 // ------------------------------------------------------------------------------- Python values
 const MARKERS: [&str; 10] = [
-    "$tuple", "$set", "$dict", "$object", "$bytes", "$int", "$num", "$path", "$utf16", "$codepoints",
+    "$tuple",
+    "$set",
+    "$dict",
+    "$object",
+    "$bytes",
+    "$int",
+    "$num",
+    "$path",
+    "$utf16",
+    "$codepoints",
 ];
 
 fn marker(v: &Value) -> Option<(&str, &Value)> {
@@ -74,7 +113,10 @@ enum Mapping<'a> {
 impl<'a> Mapping<'a> {
     fn items(&self) -> Vec<(Value, &'a Value)> {
         match self {
-            Self::S(m) => m.iter().map(|(k, v)| (Value::String(k.clone()), v)).collect(),
+            Self::S(m) => m
+                .iter()
+                .map(|(k, v)| (Value::String(k.clone()), v))
+                .collect(),
             Self::P(p) => p
                 .iter()
                 .filter_map(|kv| match kv.as_array()?.as_slice() {
@@ -125,7 +167,10 @@ fn type_name(v: &Value) -> &'static str {
 }
 
 fn attr(v: &Value, name: &str) -> String {
-    format!("AttributeError: '{}' object has no attribute '{name}'", type_name(v))
+    format!(
+        "AttributeError: '{}' object has no attribute '{name}'",
+        type_name(v)
+    )
 }
 
 fn truthy(v: &Value) -> bool {
@@ -153,7 +198,9 @@ fn get<'a>(m: &'a Value, name: &str) -> R<Option<&'a Value>> {
 fn items(v: Option<&Value>) -> R<Vec<(Value, &Value)>> {
     match v.filter(|v| truthy(v)) {
         None => Ok(vec![]),
-        Some(v) => mapping(v).map(|m| m.items()).ok_or_else(|| attr(v, "items")),
+        Some(v) => mapping(v)
+            .map(|m| m.items())
+            .ok_or_else(|| attr(v, "items")),
     }
 }
 
@@ -169,7 +216,10 @@ fn list(v: Option<&Value>) -> R<Vec<Value>> {
         (None, Value::String(s)) => Ok(s.chars().map(|c| Value::String(c.into())).collect()),
         _ => match mapping(v) {
             Some(m) => Ok(m.items().into_iter().map(|(k, _)| k).collect()),
-            None => Err(format!("TypeError: '{}' object is not iterable", type_name(v))),
+            None => Err(format!(
+                "TypeError: '{}' object is not iterable",
+                type_name(v)
+            )),
         },
     }
 }
@@ -185,7 +235,9 @@ fn hash(v: &Value) -> R<()> {
             _ => None,
         }
     }
-    unhashable(v).map_or(Ok(()), |t| Err(format!("TypeError: unhashable type: '{t}'")))
+    unhashable(v).map_or(Ok(()), |t| {
+        Err(format!("TypeError: unhashable type: '{t}'"))
+    })
 }
 
 /// `a == b` for hashable values.
@@ -237,7 +289,9 @@ fn num(v: &Value, bools: bool) -> Option<N> {
 fn to_f(n: N) -> R<f64> {
     match n {
         N::I(i) => Ok(i as f64),
-        N::B(f) if f.is_infinite() => Err("OverflowError: int too large to convert to float".into()),
+        N::B(f) if f.is_infinite() => {
+            Err("OverflowError: int too large to convert to float".into())
+        }
         N::B(f) | N::F(f) => Ok(f),
     }
 }
@@ -302,8 +356,12 @@ fn int_of(v: &Value) -> R<N> {
         return int_n(n);
     }
     match v {
-        Value::String(s) => parse_int(s)
-            .ok_or_else(|| format!("ValueError: invalid literal for int() with base 10: {}", repr_str(s))),
+        Value::String(s) => parse_int(s).ok_or_else(|| {
+            format!(
+                "ValueError: invalid literal for int() with base 10: {}",
+                repr_str(s)
+            )
+        }),
         _ => Err(format!(
             "TypeError: int() argument must be a string, a bytes-like object or a real number, not '{}'",
             type_name(v)
@@ -317,8 +375,12 @@ fn float_of(v: &Value) -> R<f64> {
         return to_f(n);
     }
     match v {
-        Value::String(s) => parse_float(s)
-            .ok_or_else(|| format!("ValueError: could not convert string to float: {}", repr_str(s))),
+        Value::String(s) => parse_float(s).ok_or_else(|| {
+            format!(
+                "ValueError: could not convert string to float: {}",
+                repr_str(s)
+            )
+        }),
         _ => Err(format!(
             "TypeError: float() argument must be a string or a real number, not '{}'",
             type_name(v)
@@ -337,7 +399,14 @@ fn ascii(s: &str) -> String {
     let digit = |c: char| {
         let nd = |c: char| get_general_category(c) == GeneralCategory::DecimalNumber;
         nd(c).then(|| {
-            let back = (1..).take_while(|k| (c as u32).checked_sub(k).and_then(char::from_u32).is_some_and(nd)).count();
+            let back = (1..)
+                .take_while(|k| {
+                    (c as u32)
+                        .checked_sub(*k)
+                        .and_then(char::from_u32)
+                        .is_some_and(nd)
+                })
+                .count();
             char::from(b'0' + (back % 10) as u8)
         })
     };
@@ -349,7 +418,8 @@ fn ascii(s: &str) -> String {
             c => digit(c).unwrap_or('?'),
         })
         .collect();
-    t.trim_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']).to_string()
+    t.trim_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r'])
+        .to_string()
 }
 
 /// Underscores only between two digits, as Python's number parsing allows them.
@@ -366,13 +436,22 @@ fn parse_int(s: &str) -> Option<N> {
     if !ok || !underscores_ok(body) {
         return None;
     }
-    let d = format!("{}{}", if t.starts_with('-') { "-" } else { "" }, body.replace('_', ""));
-    Some(d.parse::<i128>().map_or_else(|_| N::B(d.parse().unwrap_or(f64::NAN)), N::I))
+    let d = format!(
+        "{}{}",
+        if t.starts_with('-') { "-" } else { "" },
+        body.replace('_', "")
+    );
+    Some(
+        d.parse::<i128>()
+            .map_or_else(|_| N::B(d.parse().unwrap_or(f64::NAN)), N::I),
+    )
 }
 
 fn parse_float(s: &str) -> Option<f64> {
     let t = ascii(s);
-    underscores_ok(&t).then(|| t.replace('_', "").parse().ok()).flatten()
+    underscores_ok(&t)
+        .then(|| t.replace('_', "").parse().ok())
+        .flatten()
 }
 
 // ----------------------------------------------------------------------------------- str / repr
@@ -386,7 +465,11 @@ fn is_printable(c: char) -> bool {
 }
 
 fn repr_str(s: &str) -> String {
-    let q = if s.contains('\'') && !s.contains('"') { '"' } else { '\'' };
+    let q = if s.contains('\'') && !s.contains('"') {
+        '"'
+    } else {
+        '\''
+    };
     let mut out = String::from(q);
     for c in s.chars() {
         match c {
@@ -406,8 +489,15 @@ fn repr_str(s: &str) -> String {
 }
 
 fn repr_bytes(b: &[Value]) -> String {
-    let b: Vec<u8> = b.iter().filter_map(|x| u8::try_from(x.as_u64()?).ok()).collect();
-    let q = if b.contains(&b'\'') && !b.contains(&b'"') { b'"' } else { b'\'' };
+    let b: Vec<u8> = b
+        .iter()
+        .filter_map(|x| u8::try_from(x.as_u64()?).ok())
+        .collect();
+    let q = if b.contains(&b'\'') && !b.contains(&b'"') {
+        b'"'
+    } else {
+        b'\''
+    };
     let body: String = b
         .iter()
         .map(|&c| match c {
@@ -426,7 +516,14 @@ fn repr_bytes(b: &[Value]) -> String {
 /// `repr(x)` for a float.
 fn repr_float(x: f64) -> String {
     if !x.is_finite() {
-        return (if x.is_nan() { "nan" } else if x > 0.0 { "inf" } else { "-inf" }).into();
+        return (if x.is_nan() {
+            "nan"
+        } else if x > 0.0 {
+            "inf"
+        } else {
+            "-inf"
+        })
+        .into();
     }
     let sci = format!("{x:e}");
     let (mant, exp) = sci.split_once('e').unwrap_or((&sci, "0"));
@@ -434,7 +531,11 @@ fn repr_float(x: f64) -> String {
     let (sign, mant) = mant.strip_prefix('-').map_or(("", mant), |m| ("-", m));
     let digits: String = mant.chars().filter(char::is_ascii_digit).collect();
     if !(-4..16).contains(&exp) {
-        return format!("{sign}{mant}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
+        return format!(
+            "{sign}{mant}e{}{:02}",
+            if exp < 0 { '-' } else { '+' },
+            exp.abs()
+        );
     }
     let point = exp + 1;
     let body = if point <= 0 {
@@ -462,8 +563,10 @@ fn repr(v: &Value) -> String {
         (Some(("$path", Value::String(p))), _) => format!("PosixPath({})", repr_str(p)),
         (Some(("$dict" | "$object", _)), _) | (None, Value::Object(_)) => {
             let m = mapping(v).map(|m| m.items()).unwrap_or_default();
-            let body: Vec<String> =
-                m.iter().map(|(k, x)| format!("{}: {}", repr(k), repr(x))).collect();
+            let body: Vec<String> = m
+                .iter()
+                .map(|(k, x)| format!("{}: {}", repr(k), repr(x)))
+                .collect();
             format!("{{{}}}", body.join(", "))
         }
         (_, Value::Null) => "None".into(),
@@ -507,17 +610,31 @@ fn fmt_g(x: f64, p: usize) -> String {
             ("0".into(), format!("{}{d}", "0".repeat((-e - 1) as usize)))
         };
         let frac = frac.trim_end_matches('0');
-        return if frac.is_empty() { format!("{sign}{int}") } else { format!("{sign}{int}.{frac}") };
+        return if frac.is_empty() {
+            format!("{sign}{int}")
+        } else {
+            format!("{sign}{int}.{frac}")
+        };
     }
     let frac = d[1..].trim_end_matches('0');
     let dot = if frac.is_empty() { "" } else { "." };
-    format!("{sign}{}{dot}{frac}e{}{:02}", &d[..1], if e < 0 { '-' } else { '+' }, e.abs())
+    format!(
+        "{sign}{}{dot}{frac}e{}{:02}",
+        &d[..1],
+        if e < 0 { '-' } else { '+' },
+        e.abs()
+    )
 }
 
 /// `f"{i:,}"` for an int's decimal digits.
 fn commas(d: &str) -> String {
     let (sign, mag) = d.strip_prefix('-').map_or(("", d), |m| ("-", m));
-    let groups: Vec<&str> = mag.as_bytes().rchunks(3).rev().filter_map(|c| std::str::from_utf8(c).ok()).collect();
+    let groups: Vec<&str> = mag
+        .as_bytes()
+        .rchunks(3)
+        .rev()
+        .filter_map(|c| std::str::from_utf8(c).ok())
+        .collect();
     format!("{sign}{}", groups.join(","))
 }
 
@@ -531,7 +648,9 @@ fn fmt(v: &Value, n: N) -> R<String> {
         if d.trim_start_matches('-').len() < 7 {
             return Ok(commas(&d));
         }
-        let q: f64 = format!("{d}e-6").parse().map_err(|e| format!("ValueError: {e}"))?;
+        let q: f64 = format!("{d}e-6")
+            .parse()
+            .map_err(|e| format!("ValueError: {e}"))?;
         if q.is_infinite() {
             return Err("OverflowError: integer division result too large for a float".into());
         }
@@ -543,7 +662,11 @@ fn fmt(v: &Value, n: N) -> R<String> {
         commas(&(f as i64).to_string())
     } else if f.abs() < 1.0 {
         let two = format!("{f:.2}");
-        if two.parse::<f64>() == Ok(f) { two } else { fmt_g(f, 3) }
+        if two.parse::<f64>() == Ok(f) {
+            two
+        } else {
+            fmt_g(f, 3)
+        }
     } else {
         fmt_g(f, 4)
     })
@@ -583,8 +706,14 @@ fn title(c: char) -> String {
         0x1fb3 => "\u{1fbc}",
         0x1fc3 => "\u{1fcc}",
         0x1ff3 => "\u{1ffc}",
-        0x10d0..=0x10fa | 0x10fd..=0x10ff | 0x1f88..=0x1f8f | 0x1f98..=0x1f9f | 0x1fa8..=0x1faf
-        | 0x1fbc | 0x1fcc | 0x1ffc => return c.to_string(),
+        0x10d0..=0x10fa
+        | 0x10fd..=0x10ff
+        | 0x1f88..=0x1f8f
+        | 0x1f98..=0x1f9f
+        | 0x1fa8..=0x1faf
+        | 0x1fbc
+        | 0x1fcc
+        | 0x1ffc => return c.to_string(),
         0x1f80..=0x1f87 | 0x1f90..=0x1f97 | 0x1fa0..=0x1fa7 => {
             return char::from_u32(u + 8).map_or_else(String::new, String::from);
         }
@@ -647,7 +776,10 @@ pub fn fields_of(builds: Vec<Value>) -> Result<Vec<Value>, String> {
             }
         }
     }
-    let mut keys = have.iter().map(|k| Ok((rank(str_key(k)?), str_key(k)?))).collect::<R<Vec<_>>>()?;
+    let mut keys = have
+        .iter()
+        .map(|k| Ok((rank(str_key(k)?), str_key(k)?)))
+        .collect::<R<Vec<_>>>()?;
     keys.sort();
     Ok(keys.into_iter().map(|(_, k)| info(k)).collect())
 }
@@ -682,8 +814,12 @@ fn names(checks: &[Value], results: &[&str]) -> R<Vec<Value>> {
     let mut out = vec![];
     for c in checks {
         let r = get(c, "result")?;
-        if r.and_then(Value::as_str).is_some_and(|r| results.contains(&r)) {
-            out.push(Value::String(to_str(get(c, "name")?.unwrap_or(&Value::Null))));
+        if r.and_then(Value::as_str)
+            .is_some_and(|r| results.contains(&r))
+        {
+            out.push(Value::String(to_str(
+                get(c, "name")?.unwrap_or(&Value::Null),
+            )));
         }
     }
     Ok(out)
@@ -693,14 +829,21 @@ fn names(checks: &[Value], results: &[&str]) -> R<Vec<Value>> {
 pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
     let sget = |k: &str| get(&spec, k).map(|v| v.cloned().unwrap_or(Value::Null));
     let kind_v = sget("kind")?;
-    let kind = if truthy(&kind_v) { to_str(&kind_v) } else { "scatter".into() };
+    let kind = if truthy(&kind_v) {
+        to_str(&kind_v)
+    } else {
+        "scatter".into()
+    };
     let want: Vec<N> = list(Some(&sget("builds")?))?
         .iter()
         .filter_map(|n| num(n, false).filter(|n| !matches!(n, N::F(_))))
         .collect();
     let mut chosen: Vec<&Value> = vec![];
     for b in &builds {
-        if want.is_empty() || { let n = number(b)?; want.iter().any(|w| num_cmp(*w, n) == Some(Equal)) } {
+        if want.is_empty() || {
+            let n = number(b)?;
+            want.iter().any(|w| num_cmp(*w, n) == Some(Equal))
+        } {
             chosen.push(b);
         }
     }
@@ -709,7 +852,10 @@ pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
         x_key = json!(BUILD_FIELD);
     }
     let with_checks = get(&spec, "checks")? != Some(&Value::Bool(false));
-    let mut sorted = chosen.iter().map(|b| Ok((number(b)?, *b))).collect::<R<Vec<_>>>()?;
+    let mut sorted = chosen
+        .iter()
+        .map(|b| Ok((number(b)?, *b)))
+        .collect::<R<Vec<_>>>()?;
     sorted.sort_by(|a, b| num_cmp(a.0, b.0).unwrap_or(Equal));
     let mut points = vec![];
     for (_, b) in sorted {
@@ -717,7 +863,11 @@ pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
         if x.is_null() || (kind != "histogram" && y.is_null()) {
             continue;
         }
-        let checks = if with_checks { list(get(b, "checks")?)? } else { vec![] };
+        let checks = if with_checks {
+            list(get(b, "checks")?)?
+        } else {
+            vec![]
+        };
         let n = get(b, "number")?.ok_or_else(|| "KeyError: 'number'".to_string())?;
         let mut point = json!({"build": out_int(int_of(n)?), "x": x,
             "y": if kind != "histogram" { y } else { Value::Null },
@@ -729,9 +879,17 @@ pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
         }
         points.push(point);
     }
-    let limits = if with_checks { limits(&chosen, &[&x_key, &y_key])? } else { vec![] };
+    let limits = if with_checks {
+        limits(&chosen, &[&x_key, &y_key])?
+    } else {
+        vec![]
+    };
     let mut out = json!({"points": points, "limits": limits});
-    let spread = if kind == "scatter" || kind == "line" { spread(&chosen, &x_key, &y_key)? } else { vec![] };
+    let spread = if kind == "scatter" || kind == "line" {
+        spread(&chosen, &x_key, &y_key)?
+    } else {
+        vec![]
+    };
     if !spread.is_empty() {
         out["spread"] = Value::Array(spread);
     }
@@ -758,7 +916,10 @@ fn limits(builds: &[&Value], keys: &[&Value]) -> R<Vec<Value>> {
             }
             let Some(n) = num(&lim, false) else { continue };
             hash(&op)?;
-            if seen.iter().any(|[a, b, c]| py_eq(a, &f) && py_eq(b, &op) && py_eq(c, &lim)) {
+            if seen
+                .iter()
+                .any(|[a, b, c]| py_eq(a, &f) && py_eq(b, &op) && py_eq(c, &lim))
+            {
                 continue;
             }
             let label = format!("limit {}", fmt(&lim, n)?);
@@ -771,8 +932,14 @@ fn limits(builds: &[&Value], keys: &[&Value]) -> R<Vec<Value>> {
 
 /// Port of `limits_of`.
 pub fn limits_of(builds: Vec<Value>, keys: Vec<Option<String>>) -> Result<Vec<Value>, String> {
-    let keys: Vec<Value> = keys.into_iter().map(|k| k.map_or(Value::Null, Value::String)).collect();
-    limits(&builds.iter().collect::<Vec<_>>(), &keys.iter().collect::<Vec<_>>())
+    let keys: Vec<Value> = keys
+        .into_iter()
+        .map(|k| k.map_or(Value::Null, Value::String))
+        .collect();
+    limits(
+        &builds.iter().collect::<Vec<_>>(),
+        &keys.iter().collect::<Vec<_>>(),
+    )
 }
 
 fn spread(builds: &[&Value], x_key: &Value, y_key: &Value) -> R<Vec<Value>> {
@@ -794,7 +961,11 @@ fn spread(builds: &[&Value], x_key: &Value, y_key: &Value) -> R<Vec<Value>> {
             hash(v)?;
         }
         let same = |g: &&mut Group| {
-            g.0.len() == s.len() && g.0.iter().zip(&s).all(|(a, c)| a.0 == c.0 && py_eq(&a.1, &c.1))
+            g.0.len() == s.len()
+                && g.0
+                    .iter()
+                    .zip(&s)
+                    .all(|(a, c)| a.0 == c.0 && py_eq(&a.1, &c.1))
         };
         match groups.iter_mut().find(same) {
             Some(g) => g.1.push(b),
@@ -803,9 +974,16 @@ fn spread(builds: &[&Value], x_key: &Value, y_key: &Value) -> R<Vec<Value>> {
     }
     let mut out = vec![];
     for (_, members) in groups.iter().filter(|g| g.1.len() >= 2) {
-        let ys = members.iter().map(|b| float_of(&value(b, y_key)?)).collect::<R<Vec<f64>>>()?;
-        let lo = ys[1..].iter().fold(ys[0], |m, &y| if y < m { y } else { m });
-        let hi = ys[1..].iter().fold(ys[0], |m, &y| if y > m { y } else { m });
+        let ys = members
+            .iter()
+            .map(|b| float_of(&value(b, y_key)?))
+            .collect::<R<Vec<f64>>>()?;
+        let lo = ys[1..]
+            .iter()
+            .fold(ys[0], |m, &y| if y < m { y } else { m });
+        let hi = ys[1..]
+            .iter()
+            .fold(ys[0], |m, &y| if y > m { y } else { m });
         out.push(json!({"x": value(members[0], x_key)?, "y_min": fl(lo), "y_max": fl(hi), "n": members.len()}));
     }
     Ok(out)
@@ -874,7 +1052,9 @@ fn py_sum(items: &[Value]) -> R<N> {
     let mut it = items.iter();
     let mut i: i64 = 0;
     let mut acc = loop {
-        let Some(v) = it.next() else { return Ok(N::I(i.into())) };
+        let Some(v) = it.next() else {
+            return Ok(N::I(i.into()));
+        };
         match long(num(v, true)).and_then(|b| i.checked_add(b)) {
             Some(s) => i = s,
             None => break add(N::I(i.into()), v)?,
@@ -887,7 +1067,11 @@ fn py_sum(items: &[Value]) -> R<N> {
             let n = v.and_then(|v| num(v, true));
             if let Some(N::F(x)) = n {
                 let t = f + x;
-                c += if f.abs() >= x.abs() { (f - t) + x } else { (x - t) + f };
+                c += if f.abs() >= x.abs() {
+                    (f - t) + x
+                } else {
+                    (x - t) + f
+                };
                 f = t;
             } else if let Some(b) = long(n) {
                 f += b as f64;
@@ -931,7 +1115,11 @@ fn sort_by_key(v: &mut Vec<(f64, Value)>) {
         let (mut l, mut r) = (0, start);
         while l < r {
             let p = l + (r - l) / 2;
-            if v[start].0 < v[p].0 { r = p } else { l = p + 1 }
+            if v[start].0 < v[p].0 {
+                r = p
+            } else {
+                l = p + 1
+            }
         }
         let item = v.remove(start);
         v.insert(l, item);
@@ -943,20 +1131,29 @@ pub fn histogram_of(surface: Option<Value>, measure: String) -> Result<Option<Va
     let empty = json!({});
     let surface = surface.as_ref().filter(|s| truthy(s)).unwrap_or(&empty);
     let sub_map = |m: &Value, k: &str| -> R<Value> {
-        Ok(get(m, k)?.filter(|v| mapping(v).is_some()).cloned().unwrap_or(json!({})))
+        Ok(get(m, k)?
+            .filter(|v| mapping(v).is_some())
+            .cloned()
+            .unwrap_or(json!({})))
     };
     let qf = sub_map(surface, "quality_fields")?;
     let metrics = sub_map(&qf, "metrics")?;
     let Some(md) = get(&metrics, &measure)?.filter(|v| mapping(v).is_some()) else {
         return Ok(None);
     };
-    let Some(sp) = (if truthy(md) { get(md, "spread")? } else { None }).filter(|v| mapping(v).is_some()) else {
+    let Some(sp) =
+        (if truthy(md) { get(md, "spread")? } else { None }).filter(|v| mapping(v).is_some())
+    else {
         return Ok(None);
     };
     let edges = list(get(sp, "edges")?)?;
     let counts = list(get(sp, "counts")?)?;
     let zeros = Value::Array(vec![json!(0); counts.len()]);
-    let past_counts = list(Some(get(sp, "past_counts")?.filter(|p| truthy(p)).unwrap_or(&zeros)))?;
+    let past_counts = list(Some(
+        get(sp, "past_counts")?
+            .filter(|p| truthy(p))
+            .unwrap_or(&zeros),
+    ))?;
     if edges.len() != counts.len() + 1 {
         return Ok(None);
     }
@@ -972,7 +1169,10 @@ pub fn histogram_of(surface: Option<Value>, measure: String) -> Result<Option<Va
         let count = out_int(int_of(c)?);
         let past = past_counts.get(i).is_some_and(truthy);
         let band = band((lo + hi) / 2.0, limit, low, best, past)?;
-        bins.push((lo, json!({"from": fl(lo), "to": fl(hi), "count": count, "band": band})));
+        bins.push((
+            lo,
+            json!({"from": fl(lo), "to": fl(hi), "count": count, "band": band}),
+        ));
     }
     sort_by_key(&mut bins);
     let n = match get(sp, "n")?.filter(|n| truthy(n)) {
@@ -981,7 +1181,9 @@ pub fn histogram_of(surface: Option<Value>, measure: String) -> Result<Option<Va
     };
     let bins: Vec<Value> = bins.into_iter().map(|(_, b)| b).collect();
     let limit = lim_v.cloned().unwrap_or(Value::Null);
-    Ok(Some(json!({"measure": measure, "limit": limit, "n": out_int(n), "bins": bins})))
+    Ok(Some(
+        json!({"measure": measure, "limit": limit, "n": out_int(n), "bins": bins}),
+    ))
 }
 
 // ------------------------------------------------------------------------------------- outputs
@@ -1024,7 +1226,15 @@ mod tests {
             (1e-7, "0.00", "1e-07", "1e-07"),
         ];
         for (v, f2, g3, g4) in cases {
-            assert_eq!((format!("{v:.2}").as_str(), fmt_g(v, 3).as_str(), fmt_g(v, 4).as_str()), (f2, g3, g4), "{v}");
+            assert_eq!(
+                (
+                    format!("{v:.2}").as_str(),
+                    fmt_g(v, 3).as_str(),
+                    fmt_g(v, 4).as_str()
+                ),
+                (f2, g3, g4),
+                "{v}"
+            );
         }
         assert_eq!(fmt(&json!(1234567), N::I(1234567)).unwrap(), "1.23 M");
         assert_eq!(fmt(&json!(-999999), N::I(-999999)).unwrap(), "-999,999");
@@ -1043,16 +1253,27 @@ mod tests {
     fn sums_and_sorts_as_python() {
         let tenths = vec![json!(0.1); 10];
         assert!(matches!(py_sum(&tenths), Ok(N::F(f)) if f == 1.0));
-        assert!(matches!(py_sum(&[json!(1), json!(0.1), json!(0.2), json!(0.3)]), Ok(N::F(f)) if f == 1.6));
-        assert_eq!(py_sum(&[json!(1), json!("2")]).unwrap_err(), "TypeError: unsupported operand type(s) for +: 'int' and 'str'");
+        assert!(
+            matches!(py_sum(&[json!(1), json!(0.1), json!(0.2), json!(0.3)]), Ok(N::F(f)) if f == 1.6)
+        );
+        assert_eq!(
+            py_sum(&[json!(1), json!("2")]).unwrap_err(),
+            "TypeError: unsupported operand type(s) for +: 'int' and 'str'"
+        );
         for (keys, want) in [
             (vec![3.0, f64::NAN, 1.0, 2.0], "[3.0, NaN, 1.0, 2.0]"),
-            (vec![3.0, 1.0, f64::NAN, 2.0, 0.5], "[0.5, 1.0, 2.0, 3.0, NaN]"),
+            (
+                vec![3.0, 1.0, f64::NAN, 2.0, 0.5],
+                "[0.5, 1.0, 2.0, 3.0, NaN]",
+            ),
             (vec![2.0, 1.0, f64::NAN, 0.5], "[0.5, 1.0, 2.0, NaN]"),
         ] {
             let mut v: Vec<(f64, Value)> = keys.iter().map(|&x| (x, Value::Null)).collect();
             sort_by_key(&mut v);
-            assert_eq!(format!("{:?}", v.iter().map(|p| p.0).collect::<Vec<_>>()), want);
+            assert_eq!(
+                format!("{:?}", v.iter().map(|p| p.0).collect::<Vec<_>>()),
+                want
+            );
         }
         assert!(matches!(parse_int(" ٤٢ "), Some(N::I(42))));
         assert!(parse_int("1__0").is_none());

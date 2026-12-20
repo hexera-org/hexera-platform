@@ -28,7 +28,17 @@ fn console_settings() -> Result<Value, String> {
 }
 
 /// `route` is the route as wired (`GET /users/{id}`, or `*`), `params` its path parameters.
-pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+/// `meshpipeline.__version__`, as `GET /health` reports it.
+const VERSION: &str = "0.1";
+
+pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+    if route == "GET /health" {
+        // `api/app.py` `health`: exempt from the limiter, no credential read
+        return respond(
+            StatusCode::OK,
+            &json!({ "status": "ok", "version": VERSION }),
+        );
+    }
     let counted = crate::rate_limit::plan(&req);
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
@@ -49,5 +59,19 @@ pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request
         Ok(body) => respond(StatusCode::OK, &body),
         // Python fails at import on a malformed setting; the Rust route says why instead.
         Err(e) => python_api::server_error("intake_formats", e),
+    }
+}
+
+#[cfg(test)]
+mod version_tests {
+    /// `VERSION` is `meshpipeline.__version__` while the Python package exists.
+    #[test]
+    fn health_reports_the_python_package_version() {
+        let init = include_str!("../../../../src/meshpipeline/__init__.py");
+        let line = init
+            .lines()
+            .find(|l| l.starts_with("__version__"))
+            .unwrap_or_default();
+        assert_eq!(line, format!("__version__ = \"{}\"", super::VERSION));
     }
 }

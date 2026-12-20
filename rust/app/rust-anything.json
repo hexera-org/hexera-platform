@@ -9,7 +9,8 @@
       "path": "../intake-formats-rs",
       "commands": [],
       "routes": [
-        "GET /api/v1/client-config"
+        "GET /api/v1/client-config",
+        "GET /health"
       ],
       "switch": "RUST_ANYTHING_UNIT_INTAKE_FORMATS"
     },
