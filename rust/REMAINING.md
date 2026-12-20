@@ -103,6 +103,17 @@ cad 143k) stays Python by ADR-001.
 - `GET /readyz`: it describes the serving process, including its in-process circuit breakers, which the front
   door cannot see while Python serves behind it. After the lift Rust reports its own.
 - `POST /auth/session`: Firebase token verification (Google's certificates) and account provisioning. Only
-  the refusals can be recorded locally; the accepted path needs canned certificates and keys.
+  the refusals can be recorded locally; the accepted path needs canned certificates and keys. Plan:
+  - verification (adapters/firebase_token/identity_platform.py over google.auth.jwt.decode, .venv) must accept
+    exactly what Python accepts: alg RS256 or ES256 only; `kid` picks the cert, no `kid` tries every cert;
+    RS256 over `header.payload`; `iat` and `exp` required and checked against the clock with no skew; `aud`
+    equal to the project id (a list aud is refused); then `iss`, a subject (`user_id` or `sub`) and an email;
+    the certs cached an hour. Every refusal is the same 401 (REFUSAL), so only the accept set must match;
+  - an optional certs URL setting (default Google's) lets a check serve its own certificate and sign its own
+    tokens, then compare accept/reject on both sides over many forged and valid tokens (expired, early, wrong
+    kid, wrong alg, `none`, wrong aud/iss, list aud, missing claims, a signature from another key);
+  - account_service.resolve_or_provision (307 lines: the uid path, linking, LinkRefused, SignupDisabled, the
+    signup grant) as SQL in one transaction, compared as rows like check_erasure.sh; the audit lines after the
+    commit.
 - `GET /health`, the WebSockets (`/api/v1/ws/{job_id}/stream`, `/api/v1/ws/chat/{session_id}/stream`; the
   tickets are in Rust and the sockets are spliced to Python today), the docs, `/metrics` and the static UI.
