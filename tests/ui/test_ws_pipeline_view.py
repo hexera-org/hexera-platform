@@ -314,3 +314,14 @@ def test_the_flow_is_one_column_at_every_width_and_its_wires_join_the_cards(live
     live.wait_for("document.querySelectorAll('#t-host .wpl-wire.is-lit').length === 0", what="the wires to go quiet")
     live.evaluate("document.getElementById('t-host').style.width = '800px'")
     assert_clean(live, "the flow's shapes")
+
+
+def test_a_check_with_no_result_says_not_measured_and_is_never_drawn_as_passed(live):
+    # NOTHING SHOWN AS PASSED WHEN IT WAS NOT: a check the build carries without a result reads as the Checks window
+    # reads it ("Not measured"), never as a met limit with no word
+    build = {**BUILD, "checks": [{"name": "Cells", "field": "cells", "op": "<=", "limit": 20000000, "value": None,
+                                  "measure": None}]}
+    setup(live, build=build)
+    got = live.evaluate("""[...document.querySelectorAll('#t-host .wpl-check')].map(li => ({
+      cls: li.className, word: (li.querySelector('.wpl-word') || {}).textContent || ''}))""")
+    assert got == [{"cls": "wpl-check is-not_measured", "word": "not measured"}], got

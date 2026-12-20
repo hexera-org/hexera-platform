@@ -21,7 +21,7 @@ import time
 
 import numpy as np
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 from test_fea_stage_mesh_as import _check, _proceed
 from test_geometry_stage_open_ends import LENGTH, ORIGIN, R_IN, R_OUT, _skin, _tube
 
@@ -348,7 +348,7 @@ def test_picking_stays_on_after_each_requirement_and_sent_faces_stay_marked(live
     live.wait_for("window._vdbg && window._vdbg['gstage:pk-send']", timeout=90, what="the stage")
     _proceed(live, "pk-send")
     live.wait_for("window._vdbg.facepick.ready()", timeout=10, what="the stage to settle")
-    live.evaluate("window.__t.C.say('static stress')", timeout=30)
+    live.evaluate("(" + TYPED + ")('static stress')", timeout=30)
     live.wait_for("document.querySelector('#cc .req-card')", timeout=10, what="the plan card")
     # 1) two faces on the stage, one requirement; its reply in the send's own answer
     _pick(live, "Face_1", _outer(0.4 * math.pi))

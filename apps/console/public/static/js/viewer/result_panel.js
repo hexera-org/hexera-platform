@@ -4,6 +4,7 @@
 import { esc, fmtBytes, sigHalfUp } from "../core/format.js";
 import { downloadAttrs } from "../render/download.js";
 import { roundNumbers, asksWords } from "../render/outcome.js";
+import { notReviewed } from "../core/run_format.js";
 // a limit as every screen writes it (two decimals below 1, "limit 0.10"; a degree sign on the number): 07's rule
 import { fmtValue } from "../workspace/measures/ramp.js";
 
@@ -48,10 +49,11 @@ export function verdictOf(opts = {}, fea = null) {
     const missed = asksWords(opts.asks) || "something you asked for was not met";
     return { cls: "warn", head: `Delivered, but ${missed}.`, sub: "" };
   }
-  // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive"): the mesh is valid and delivered,
-  // but no review passed it - never a tick, never "Passed."
-  if (opts.outcome === "review_inconclusive")
-    return { cls: "warn", head: "Delivered, not reviewed.", sub: "The review could not finish; check the mesh before you rely on it." };
+  // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT (the API's "review_inconclusive" / "delivered_not_reviewed"): the
+  // mesh is valid and delivered, but no review passed it - never a tick, never "Passed."
+  if (notReviewed(opts.outcome))
+    return { cls: "warn", head: "Delivered, not reviewed.", sub: opts.outcome === "review_inconclusive"
+      ? "The review could not finish; check the mesh before you rely on it." : "Check the mesh before you rely on it." };
   // ...and a figure only this page measured (`pageNotes`), or the reviewer's notes, are listed under Notes here
   const notes = (opts.withNotes || []).length || opts.outcome === "passed_with_notes"
     || outcome === "concerns" || outcome === "unmeasured" || Number(opts.pageNotes) > 0;

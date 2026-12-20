@@ -57,7 +57,9 @@ def _view(said: bool = True) -> dict:
 
 
 def _check() -> dict:
-    return {"status": "ready", "named": True, "skin": True, "route": "fea", "pictures": [], "proposal": {
+    # `opus` false: the kept analysis-deck / shell route ("Your model" is answered `status: none` on Opus's part,
+    # api/v1/geometry read_check_model)
+    return {"status": "ready", "named": True, "skin": True, "route": "fea", "pictures": [], "opus": False, "proposal": {
         "part": "satellite", "input_kind": "body-surface", "size_mm": [600.0, 600.0, 600.0], "unit": "mm",
         "unit_basis": "file", "notes": [], "openings": [], "faces": [], "holes": []},
         "fea": {"question": "Is this your part and are the units right?", "bodies": 6, "clean": True,
@@ -69,17 +71,14 @@ def _check() -> dict:
 def _open(live, sid: str, view: dict, *, part: np.ndarray | None = None, check: dict | None = None) -> None:
     live.evaluate("""(async () => {
       const SKIN = __SKIN__, CHECK = __CHECK__;
-      window.__view = __VIEW__; window.__edits = []; window.__reads = 0;
+      window.__view = __VIEW__; window.__reads = 0;
       const real = window.fetch.bind(window);
       const json = (x) => Promise.resolve(new Response(JSON.stringify(x), {status: 200, headers: {'Content-Type': 'application/json'}}));
       window.fetch = (u, o) => {
-        const url = String(u), post = o && o.method === 'POST';
+        const url = String(u);
         if (url.includes('/geometry/__S__/check/skin')) return json(SKIN);
         if (url.includes('/geometry/__S__/check/model/read')) { window.__reads++; return json(window.__view); }
-        if (url.includes('/geometry/__S__/check/model')) {
-          if (post) window.__edits.push(JSON.parse(o.body).edits);
-          return json(window.__view);
-        }
+        if (url.includes('/geometry/__S__/check/model')) return json(window.__view);
         return real(u, o);
       };
       window.__confirmed = window.__confirmed || {};
@@ -185,7 +184,6 @@ def test_the_card_groups_the_requirements_read_only_and_points_at_the_part(live)
     live.evaluate("window.dispatchEvent(new CustomEvent('hexera:face-picked', {detail: {id: 'Part_3_Face_2'}}))")
     lit = {r["what"] for g in _card(live, sid)["groups"] for r in g["rows"] if r["lit"]}
     assert {"Aluminium", "Shell (mid-surface)", "1st-order elements"} <= lit and "3D solid, hex (swept hexahedra)" not in lit
-    assert live.evaluate("window.__edits") == []
     assert_clean(live, "the model card")
 
 

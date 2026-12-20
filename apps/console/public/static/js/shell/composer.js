@@ -136,9 +136,10 @@ let _pressing = false;
 /** ONLY THE CARD'S PROCEED STARTS ANYTHING (Areen, 18 Dec): the press goes with the id and the revision of the card on
  *  screen, so one that changed meanwhile is refused and shown as it is now. `of`: the card the button stands on
  *  ({study} | {version} | {}), never another one's. `tell(line)`: where a press that started nothing says why (the
- *  slot's card itself), else the chat. A repair pick still being saved goes first. Resolves to whether it started. The
- *  approved card goes into the conversation as the record (it stands for the press: no "Proceed" line is said). */
-export async function pressCard(of = {}, tell = (line) => deps.chat("assistant", line)) {
+ *  slot's card itself), else the line under the chat box (the box's own notice, never drawn as Opus speaking). A
+ *  repair pick still being saved goes first. Resolves to whether it started. The approved card goes into the
+ *  conversation as the record (it stands for the press: no "Proceed" line is said). */
+export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)) {
   const sessionId = getState.sessionId();
   if (!sessionId || _pressing) return false;
   _pressing = true;
@@ -149,12 +150,13 @@ export async function pressCard(of = {}, tell = (line) => deps.chat("assistant",
     if (!card || (ref != null && String(card.ref) !== String(ref))) {
       await refreshCard(sessionId);
       tell(_card ? `That card is out of date. The one waiting now is "${_card.title}".`
-        : "Nothing is waiting for Proceed. Tell me what to mesh.");
+        : "Nothing is waiting for Proceed. Say in the chat what to mesh.");
       return false;
     }
     // a change on the part's panel still on its way goes first: what starts is what is on screen
     await flushIntake();
     const d = await approveCard(sessionId, card.id, card.revision);
+    sayUnder("chat", "");
     noteCard(d.card);
     if (d.change_of && d.job_id) {
       if (d.reply) deps.chat("assistant", d.reply);
@@ -649,49 +651,20 @@ async function pickUpAfterConfirm(sessionId, since) {
    server keeps a message typed while the part is checked (application/geometry_hold) and the route's screen goes on
    by itself, so nothing typed can run the intake past it. INFO-ONLY (Areen, 17 Dec): no panel holds the box - a
    thermal model's included - since every panel is information only and the chat is the one place to type. */
-let _holdTimer = null, _held = false;
-// what the poll last saw of the check, so a chat reply that arrives late installs the hold that
-// matches: none once the check gave up or was confirmed, the stage's once the stage is open
+// what the poll last saw of the check (support hook for the ui tier: holdState)
 let _checkState = null;
-// what the stage waits on: the openings of a part, or the detail level of a thermal model
-let _checkMode = "";
-let _stageOpen = false;
 // the last refusal of the confirm said in the chat, so a stage trying again says it once
 let _refusalSaid = "";
 // the open stage, so a flow the user says in the chat (the flow-kind question's buttons) reaches its form
 let _stage = null;
-let _holdMs = 0;
 /* D1: how long a words-opened flow screen waits on the naming before it goes on by itself with the measured part
    (the model's names are an improvement, not a gate) */
 export const NAMING_GRACE_MS = 45 * 1000;
 let _namingGraceMs = NAMING_GRACE_MS;
 /* support hook for the ui tier: a short grace (null: back to NAMING_GRACE_MS) */
 export function setNamingGrace(ms) { _namingGraceMs = ms == null ? NAMING_GRACE_MS : ms; }
-/* a hold whose check is still at work (its worker beating) is not let go on the clock: each live
-   poll starts its wait again, so a big file is not released into the chat mid-drawing */
-function keepHolding() {
-  if (!_held || !_holdMs) return;
-  clearTimeout(_holdTimer); _holdTimer = setTimeout(releaseHold, _holdMs);
-}
-export function holdForDrawing() {
-  if (_checkState === "done" || _checkState === "over") return enableInput();
-  // RENDER FIRST (Areen, 10 Dec): the chat stays open the whole time - while the part is drawn and while the route's
-  // screen is up (INFO-ONLY: no panel holds it)
-  if (_held) return releaseHold();
-  return enableInput();
-}
-export function releaseHold() {
-  if (!_held) return;
-  _held = false; clearTimeout(_holdTimer); _holdTimer = null;
-  setPlaceholder("Message Opus"); enableInput();
-}
-export function isHeld() { return _held; }
-/* support hook for the ui tier: what the poll has seen and whether the box is held */
-export function holdState() { return { held: _held, check: _checkState, stage: _stageOpen }; }
-/** The stage opened (true) or went (false). The box stays open either way (INFO-ONLY). */
-export function noteStageOpen(open) {
-  _stageOpen = !!open;
-}
+/* support hook for the ui tier: what the poll has seen of the check */
+export function holdState() { return { check: _checkState }; }
 export function noteCheckState(s) { _checkState = s; }
 
 /** The stage told what the check now says - and a stage that cannot redraw a line never ends the
@@ -715,7 +688,7 @@ function followCheckAfterWords(sessionId) {
 /** THE STAGE OPENS AGAIN (the analysis changed after it, or the openings are marked again): the part is checked on the
  *  new route's stage. Also after a reload of a finished run's page (chat history's `restage`). */
 export function reopenStage(sessionId) {
-  _checkState = null; _stageOpen = false; holdForDrawing();
+  _checkState = null; enableInput();
   return watchGeometryCheck(sessionId);
 }
 
@@ -734,7 +707,6 @@ export async function watchGeometryCheck(sessionId) {
   // CFD, a thermal model) is the part and one read-only panel - the same screen however the timing fell; it goes on
   // by itself with what the check measured (viewer/geometry_stage autoGo) and the chat stays open; the chat's words
   // change anything, and its plan bar is the one Proceed
-  const holds = () => false;
   // a flow screen goes on once the part is named and the chat has nothing waiting on the user (through or around)
   // D1 (the yacht, 11 Dec: "Naming what it sees" for 9 min): past NAMING_GRACE_MS of naming it goes on by itself
   // with the measured part; the model's names, when they land later, reach it as an amendment
@@ -812,8 +784,7 @@ export async function watchGeometryCheck(sessionId) {
     // THE CHAT PICKS UP: the confirm ran one chat turn, and its reply is the next question or the plan (never a run:
     // only the card's Proceed starts one). The turn's own words are the application's ("continued_with"), never the
     // user's: the Confirmed card above already says it.
-    _checkState = "done"; _stageOpen = false;
-    releaseHold();
+    _checkState = "done";
     let next = reply.next;
     noteOwner(next);
     if (!reply.amended && !saysSomething(next)) {
@@ -849,8 +820,8 @@ export async function watchGeometryCheck(sessionId) {
     let d = null;
     try { d = await getGeometryCheck(sessionId); } catch { /* transient; try again */ }
     const status = d && d.status;
-    if (d) { _checkMode = d.check_mode || (d.route === "fea" ? "fea" : ""); noteOwner(d); }
-    if (d && d.progress && d.progress.live) { n = 0; keepHolding(); }   // at work: not idle
+    if (d) noteOwner(d);
+    if (d && d.progress && d.progress.live) n = 0;   // at work: not idle
     if (confirmedSeen) {
       // AFTER PROCEED THE WATCH IS QUIET: no live line, only the mid-surface the stage still waits on
       followShell(d);
@@ -875,7 +846,7 @@ export async function watchGeometryCheck(sessionId) {
       }
       // answered, on the stage or the card, whatever the naming did afterwards
       // the part stays on the stage, settled, beside the rest of the intake (viewer/intake_view.js)
-      _checkState = "done"; _stageOpen = false; releaseHold(); if (stage) (stage.settle || stage.release)();
+      _checkState = "done"; if (stage) (stage.settle || stage.release)();
       // THE SHELL CHECK TAKES MINUTES and the user may answer in seconds: an FEA stage whose settled choice is a
       // shell is told the check as it lands, until its mid-surface is drawn (or the run starts)
       // VIEW-2: so is one whose plan is still sizing - it goes on by itself, and the plan lands after Proceed: told it,
@@ -896,7 +867,7 @@ export async function watchGeometryCheck(sessionId) {
       stageKind = kindOf(d);
       stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn);
       if (stage === null) stageFailed = true;
-      noteStageOpen(!!stage && holds()); pace(d);
+      pace(d);
     }
     // RENDER FIRST (Areen, 10 Dec): THE PART IS DRAWN THE MOMENT IT IS MEASURED, before anything is said - no
     // question first. The chat stays open and a click on the part picks a face; the words then open the stage for
@@ -912,9 +883,8 @@ export async function watchGeometryCheck(sessionId) {
         deps.notice.show("The geometry check could not read this file; the questions will "
           + "cover it instead.", "warn");
       }
-      _checkState = "over"; _stageOpen = false;
+      _checkState = "over";
       startSays(NOT_DRAWN);
-      releaseHold();                               // nothing to wait for any more
       return;
     }
     if (status === "failed" && !stage) {
@@ -932,14 +902,12 @@ export async function watchGeometryCheck(sessionId) {
             retryFn(d.retry).catch((e) => deps.notice.show("Could not run the geometry check again: " + e.message, "error"));
           } });
       }
-      _checkState = "over"; _stageOpen = false;
+      _checkState = "over";
       startSays(NOT_DRAWN);
-      releaseHold();
     } else if (status === "failed" && stage) {
       // the naming gave up after the stage opened: the code's labels stand, the user proceeds -
       // or runs the naming again from the stage, so the watch goes on
       safeUpdate(stage, d); _checkState = "ready";
-      noteStageOpen(holds());
       if (!d.retry) return;
     } else if (status === "scouted") {
       // THE STAGE OPENS ONCE THE PURPOSE IS KNOWN (`route`: what the user said the mesh is for):
@@ -949,8 +917,8 @@ export async function watchGeometryCheck(sessionId) {
         stageKind = kindOf(d);
         stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn);   // null: cannot draw
         if (stage === null) stageFailed = true;
-        // the part is on the stage (a preview while a big file is still measured): a thermal panel holds the box
-        else { noteStageOpen(holds()); pace(d); }
+        // the part is on the stage (a preview while a big file is still measured); the box stays open (INFO-ONLY)
+        else pace(d);
       }
       if (stage) { safeUpdate(stage, d); pace(d); }   // the banner: waiting on the chat, the unit, or the naming
     } else if (status === "ready" && d.named !== false && (!stage || stageKind === "view") && !stageFailed
@@ -973,8 +941,7 @@ export async function watchGeometryCheck(sessionId) {
         if (stage) safeUpdate(stage, d);
         else if (!readySeen) {
           stageKind = kindOf(d); stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn); }
-        if (stage) { noteStageOpen(holds()); pace(d); }
-        else if (isHeld()) releaseHold();
+        if (stage) pace(d);
       }
       // THROUGH OR AROUND, still undecided once the part is named (FLOW-4): the server asked its one question,
       // drawn here with its two buttons beside the stage; a press sets the stage's form (sendText)
@@ -1106,8 +1073,8 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
     noteCard(d.card);
     deps.brief(d.brief);
     followCheckAfterWords(sessionId);
-    // NOTE-spec1: the words go into "Your model" on the part; its one question, when it has one, is asked here once
-    if (!d.done) modelAfterWords(sessionId).then((ask) => { if (ask && getState.sessionId() === sessionId) deps.chat("assistant", ask); });
+    // NOTE-spec1: the words go into "Your model" on the part (its question stays with the reading, never a bubble)
+    if (!d.done) void modelAfterWords(sessionId);
     // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
     if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); offerChoices(d.then.choices); }
     if (d.engineer_reply) {
@@ -1133,19 +1100,20 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
     // A CHANGE ASKED HERE ON THE DELIVERED MESH (CHAT-llm13): its reply is said above; the run is a change - that mesh
     // held as "being changed", its faces ringed on the new one
     else if (older && d.change_of && d.job_id) deps.onChangeStarted(d.change_of, d.job_id, { faces: d.change_faces || [], sessionId });
-    else if (_stageOpen) holdForDrawing();
     else enableInput();
   } catch (e) {
-    if (carries) {
-      // A SEND THAT CARRIED SOMETHING, REFUSED: the words go back in the box, the chips stay, the server's one line
-      // under the box - the user fixes it and sends again (no bubble left for a message that was not taken)
+    // A SEND REFUSED: the words go back in the box, the chips stay, the server's one line under the box - the user
+    // fixes it and sends again (no bubble left for a message that was not taken; words typed before the part keep
+    // theirs). The line is the box's own notice, never drawn as Opus speaking.
+    if (!drawn) {
       if (bubble && bubble.remove) bubble.remove();
-      inp.value = txt; autoResize(inp);
-      if (e.status !== 401) sayUnder("chat", (e && e.message) || "That was not sent. Try again.");
-    } else if (e.status !== 401) {
-      deps.chat("assistant", "Could not send that: " + e.message + ". Try again.");
+      if (!inp.value.trim()) { inp.value = txt; autoResize(inp); }
     }
-    if (_stageOpen) holdForDrawing(); else enableInput();
+    if (e.status !== 401) {
+      sayUnder("chat", carries ? ((e && e.message) || "That was not sent. Try again.")
+        : `Could not send that: ${(e && e.message) || "no answer"}. Try again.`);
+    }
+    enableInput();
   }
 }
 
@@ -1224,9 +1192,6 @@ export function draft(text) {
   inp.dispatchEvent(new Event("input", { bubbles: true }));
   return true;
 }
-
-/** Say something in the chat for the user, as if typed (a note that chooses the engine). */
-export function say(text) { return sendText(String(text || "").trim()); }
 
 export function mountComposer() {
   // Fill the picker's advisory accept list from the backend, so what the browser OFFERS and what

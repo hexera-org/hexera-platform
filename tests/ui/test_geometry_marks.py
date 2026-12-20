@@ -36,27 +36,18 @@ def test_the_marks_are_stripped_in_the_conversation_and_plain_text_is_untouched(
     assert_clean(live, "the conversation with the marks stripped")
 
 
-def test_the_hold_follows_what_the_poll_saw(live):
-    # a drawing reply that arrives after the poll already knows the outcome installs the hold
-    # that matches: none once the check gave up or was confirmed, the stage's once the stage is
-    # open, the drawing hold otherwise; and Proceed (releaseHold) opens the box again. INFO-ONLY (17 Dec): no panel
-    # holds the box - a thermal model's neither
+def test_the_box_stays_open_whatever_the_poll_saw(live):
+    # RENDER FIRST (Areen, 10 Dec) + INFO-ONLY (17 Dec): nothing holds the chat box - not the drawing, not a route's
+    # screen, not a thermal model's panel - whatever the poll last saw of the check
     out = live.evaluate("""(async () => {
       const c = await import('/static/js/shell/composer.js');
       c.mountComposer();
       const inp = document.getElementById('chat-input');
-      const snap = () => ({disabled: inp.disabled, placeholder: inp.placeholder, held: c.holdState().held});
+      const snap = () => ({disabled: inp.disabled, placeholder: inp.placeholder, check: c.holdState().check});
       const r = {};
-      c.noteCheckState(null); c.enableInput(); c.holdForDrawing(); r.drawing = snap();
-      c.releaseHold(); r.released = snap();
-      c.noteCheckState('over'); c.holdForDrawing(); r.over = snap();
-      c.noteCheckState('done'); c.holdForDrawing(); r.done = snap();
-      c.noteCheckState('ready'); c.holdForDrawing(); r.ready = snap();
-      c.noteStageOpen(true); c.holdForDrawing(); r.thermal = snap();
-      c.noteStageOpen(false); c.releaseHold(); r.afterProceed = snap();
+      for (const s of [null, 'over', 'done', 'ready']) { c.noteCheckState(s); r[String(s)] = snap(); }
       return r;
     })()""", timeout=60)
-    # RENDER FIRST (Areen, 10 Dec): the chat stays open while the part is drawn and while the route's screen is up
-    for k in ("drawing", "released", "over", "done", "ready", "thermal", "afterProceed"):
-        assert out[k]["disabled"] is False and out[k]["held"] is False, (k, out)
+    for k in ("null", "over", "done", "ready"):
+        assert out[k]["disabled"] is False, (k, out)
         assert out[k]["placeholder"] != "Finish on the panel →", (k, out)

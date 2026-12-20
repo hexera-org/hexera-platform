@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 from test_ws_chat_live_card import chat  # noqa: F401  (the workspace page with its slot, on ?mock=1)
 
 pytestmark = pytest.mark.ui
@@ -67,9 +67,9 @@ def _said(page) -> list:
     return page.evaluate("""[...document.querySelectorAll('#cc .im.assistant .txt')].map(e => e.innerText.replace(/[\\u202f\\u00a0\\u2009]/g, ' ').trim())""")
 
 
-def test_a_message_sent_while_the_part_is_read_gets_opuss_answer(chat):
+def test_a_message_sent_while_the_part_is_read_gets_opuss_answer(chat):  # noqa: F811  (the imported fixture)
     _open(chat, None)
-    chat.evaluate(f"(async () => {{ (await import('/static/js/shell/composer.js')).say({json.dumps(ASKED)}); }})()")
+    chat.evaluate(f"(async () => {{ ({TYPED})({json.dumps(ASKED)}); }})()")
     chat.wait_for("window.__N.asks['k-msg'] >= 1", timeout=10, what="the reply's key asked for")
     held = chat.evaluate("""({pending: document.querySelectorAll('#cc .im-pending').length,
       user: [...document.querySelectorAll('#cc .im.user')].map(e => e.innerText.trim()).pop(),
@@ -79,7 +79,7 @@ def test_a_message_sent_while_the_part_is_read_gets_opuss_answer(chat):
     assert chat.evaluate("window.__N.sent") == [ASKED]
     chat.evaluate("window.__N.ready['k-msg'] = true")
     chat.wait_for("!document.querySelector('#cc .im-pending')", timeout=10, what="Opus's answer")
-    chat.wait_for(f"[...document.querySelectorAll('#cc .im.assistant .txt')].some(e => e.innerText.includes('two bolt holes'))",
+    chat.wait_for("[...document.querySelectorAll('#cc .im.assistant .txt')].some(e => e.innerText.includes('two bolt holes'))",
                   timeout=10, what="the answer's words")
     said = _said(chat)
     assert said.count(ANSWER) == 1, said
@@ -89,7 +89,7 @@ def test_a_message_sent_while_the_part_is_read_gets_opuss_answer(chat):
     assert_clean(chat, "a message while the part is read")
 
 
-def test_the_reading_ending_wakes_opus_and_that_turn_is_drawn_once(chat):
+def test_the_reading_ending_wakes_opus_and_that_turn_is_drawn_once(chat):  # noqa: F811  (the imported fixture)
     _open(chat, "k-wake")
     before = len(_said(chat))
     chat.evaluate("window.__N.readDone = true")
@@ -99,7 +99,7 @@ def test_the_reading_ending_wakes_opus_and_that_turn_is_drawn_once(chat):
     assert chat.evaluate("document.querySelector('#live-card') && document.querySelector('#live-card').dataset.mode") == "done"
     chat.evaluate("window.__N.ready['k-wake'] = true")
     chat.wait_for("!document.querySelector('#cc .im-pending')", timeout=10, what="Opus's words on the part")
-    chat.wait_for(f"[...document.querySelectorAll('#cc .im.assistant .txt')].some(e => e.innerText.includes('Your part is read'))",
+    chat.wait_for("[...document.querySelectorAll('#cc .im.assistant .txt')].some(e => e.innerText.includes('Your part is read'))",
                   timeout=10, what="the wake reply's words")
     # read again (another push or answer): the same turn is not drawn twice
     chat.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).refreshCard('mock-wing'); })()")
@@ -109,7 +109,7 @@ def test_the_reading_ending_wakes_opus_and_that_turn_is_drawn_once(chat):
     assert_clean(chat, "the reading's end wakes Opus")
 
 
-def test_a_reading_met_already_ended_draws_nothing_of_its_own(chat):
+def test_a_reading_met_already_ended_draws_nothing_of_its_own(chat):  # noqa: F811  (the imported fixture)
     # a reload after the part was read: the history has kept Opus's words; the page asks for no turn of its own
     cfg = {"wakeKey": "k-wake", "replies": {"k-wake": WOKE}}
     assert chat.evaluate(SETUP.replace("__CFG__", json.dumps(cfg)).replace("readDone: false", "readDone: true")) is True

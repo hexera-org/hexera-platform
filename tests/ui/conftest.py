@@ -204,6 +204,20 @@ def live(page, base_url):
     return page
 
 
+#: WORDS AS A PERSON SENDS THEM: typed into #chat-input and the Send button pressed (the console has no helper that
+#: says words in the user's name). A JS async function of the words, for an evaluate: `await (TYPED)('static stress')`.
+#: It resolves once the box took the words and the send itself is answered (the box open again) - not when a reply
+#: the answer says comes later (engineerLater) lands.
+TYPED = """(async (text) => {
+  const inp = document.getElementById('chat-input'), btn = document.getElementById('send-btn');
+  const sleep = (ms) => new Promise((res) => setTimeout(res, ms));
+  inp.value = text; inp.dispatchEvent(new Event('input', {bubbles: true}));
+  btn.click();
+  for (let i = 0; i < 250 && inp.value === text; i++) await sleep(20);
+  for (let i = 0; i < 1000 && inp.disabled; i++) await sleep(20);
+})"""
+
+
 def assert_clean(page, what: str) -> None:
     page.settle()
     problems = []

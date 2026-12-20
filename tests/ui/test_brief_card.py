@@ -160,7 +160,6 @@ def test_a_briefs_rows_show_grouped_weighed_and_quoted(live, case):
     _shot(live, f"general/{case}.png")
     # read-only (INFO-ONLY, 17 Dec): no row is removed on the card - a change is said in the chat
     assert live.evaluate(f"document.querySelectorAll('#gstage-{sid} .ms-card :is(button, input, select, .ms-x)').length") == 0
-    assert live.evaluate("window.__edits") == []
     card = _card(live, sid)
     assert card["visible"]
     assert_clean(live, f"the {case} brief's card")

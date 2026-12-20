@@ -1,5 +1,6 @@
-# Responsibility: Verify the run box is an item of the conversation (Areen, 2026-11-16): a run starts below the
-# message that started it with every earlier message still there, a reload (or the run re-opened) draws the same
+# Responsibility: Verify the run box is an item of the conversation (Areen, 2026-11-16): a run started by the card's
+# Proceed (the only start: words typed in the chat start nothing) sits below the conversation with every earlier
+# message still there, a reload (or the run re-opened) draws the same
 # order, a re-run's boxes each sit where their run began, the composer says a run is going while it is, and the
 # conversation stays where the user scrolled while the run updates.
 # Boundaries: the page's own wiring (apps/console/public/static/js/main.js, a real reload through ?job=); only the network is stood in for.
@@ -9,13 +10,14 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from conftest import TYPED
 
 pytestmark = pytest.mark.ui
 
 RUNNING = "Generating the mesh…"
 
 # The network a run page talks to, stood in for: the job reads, the conversation's history, the chat's replies
-# (in order) and no live stream (its ticket is refused, as on a page whose socket cannot open). Installed with
+# (in order), the live card and its Proceed (each press starts the next of `presses`, in order) and no live stream (its ticket is refused, as on a page whose socket cannot open). Installed with
 # `Page.addScriptToEvaluateOnNewDocument` it also holds across a real reload.
 STUB = r"""(() => {
   window.__RB = __CFG__;
@@ -26,6 +28,11 @@ STUB = r"""(() => {
     const s = String(u), c = window.__RB;
     if (s.includes('/api/v1/ws/ticket')) return json({detail: 'no stream here'}, 404);
     if (s.includes('/api/v1/chat/message')) return json(c.replies.shift());
+    if (s.includes('/api/v1/chat/card/')) {
+      if (!s.endsWith('/approve')) return json({card: c.card || null});
+      c.card = {...c.card, state: 'approved', can_approve: false};
+      return json({card: c.card, reply: '', job_id: c.presses.shift(), study_id: null, change_of: null});
+    }
     let m = s.match(/\/api\/v1\/chat\/history\/([^/?]+)/);
     if (m) return json(c.history[m[1]] || {messages: []});
     m = s.match(/\/api\/v1\/simulation\/([^/?]+)(\/[^?]*)?/);
@@ -51,7 +58,12 @@ READ = r"""(() => {
 })()"""
 
 INTAKE = ["Geometry received. What are you meshing this for?", "static stress, about 800k elements",
-          "Here is the plan. Shall I proceed?"]
+          "Here is the plan."]
+# the plan card waiting for its Proceed (application/card_rule); a press stored by the server is the word "Proceed"
+# carrying the run's id (agents/intake/message.keep_change_request)
+CARD = {"id": "c1", "revision": 1, "kind": "plan", "title": "Mesh plan", "rows": [["Elements", "about 800 k"]],
+        "state": "waiting", "can_approve": True, "missing": "", "button": "Proceed", "started": None}
+PRESSED = "Proceed"
 
 
 def _ago(seconds: int) -> str:
@@ -85,10 +97,18 @@ def _talk(live, session: str, lines: list[str]) -> None:
 
 
 def _say(live, text: str) -> None:
+    """Typed into the chat box and sent with the Send button, as a person does."""
+    live.evaluate("(async () => { await (" + TYPED + ")(__T__); })()".replace("__T__", json.dumps(text)), timeout=30)
+
+
+def _press(live, card: dict | None = None) -> None:
+    """THE CARD'S PROCEED, pressed (composer.pressCard: the one start); `card`: a new plan the server put up first."""
     live.evaluate("""(async () => {
       const c = await import('/static/js/shell/composer.js');
-      await c.say(__T__);
-    })()""".replace("__T__", json.dumps(text)), timeout=30)
+      const card = __C__;
+      if (card) { window.__RB.card = card; c.noteCard({...card}); }
+      await c.pressCard();
+    })()""".replace("__C__", json.dumps(card)), timeout=30)
 
 
 def _reload(live, base_url: str, cfg: dict, job: str, ready: str) -> None:
@@ -97,8 +117,13 @@ def _reload(live, base_url: str, cfg: dict, job: str, ready: str) -> None:
 
 
 def _kinds(order: list[str]) -> list[str]:
-    """The user's messages and the run boxes, in order: what decides where each run sits."""
-    return [o if o.startswith("U:") else "BOX" for o in order if o.startswith(("U:", "BOX:"))]
+    """The user's messages and the run boxes, in order: what decides where each run sits. The press itself (drawn live
+    as the approved card's record, stored as the word "Proceed" a reload draws) is neither."""
+    return [o if o.startswith("U:") else "BOX" for o in order if o.startswith(("U:", "BOX:")) and o != "U:" + PRESSED]
+
+
+def _boxes(order: list[str]) -> list[str]:
+    return [o for o in order if o.startswith("BOX:")]
 
 
 def test_a_run_starts_below_the_message_that_started_it_and_a_reload_draws_the_same(live, base_url):
@@ -108,41 +133,39 @@ def test_a_run_starts_below_the_message_that_started_it_and_a_reload_draws_the_s
             {"role": "user", "content": "Close the conversation now.", "_synthetic": True},
             {"role": "assistant", "content": "", "tool_calls": [{"id": "c1"}]},
             {"role": "assistant", "content": INTAKE[2]},
-            {"role": "user", "content": "yes, proceed", "job_id": job}]
+            {"role": "user", "content": PRESSED, "job_id": job}]
     cfg = {"jobs": {job: _job(job, session)}, "history": {session: _history(session, said)},
-           "replies": [{"session_id": session, "done": True, "job_id": job,
-                        "reply": f"Mesh generation accepted and queued for bracket.step. Job ID: {job}"}]}
+           "card": CARD, "presses": [job], "replies": []}
     live.evaluate(_stub(cfg))
     _talk(live, session, INTAKE)
-    _say(live, "yes, proceed")
+    _press(live)
     live.wait_for("document.querySelector('#cc .proc')", what="the run box")
     seen = live.evaluate(READ)
-    # THE CONVERSATION STAYS: every earlier message, then the user's yes, then the box
-    assert seen["order"] == ["A:" + INTAKE[0], "U:" + INTAKE[1], "A:" + INTAKE[2], "U:yes, proceed",
-                             "BOX:Generating mesh"], seen["order"]
-    # the box is the answer: no "Job ID" line the reload could never draw again
-    assert "Job ID" not in seen["text"], seen["text"]
+    # THE CONVERSATION STAYS: every earlier message, then the box
+    assert _kinds(seen["order"]) == ["U:" + INTAKE[1], "BOX"], seen["order"]
+    assert seen["order"][:3] == ["A:" + INTAKE[0], "U:" + INTAKE[1], "A:" + INTAKE[2]], seen["order"]
+    assert seen["order"][-1] == "BOX:Generating mesh", seen["order"]
     # LIVE RUN 1 (15 Dec): the box says the run is going and stays open, so a message can be sent during it
     assert seen["placeholder"] == RUNNING and not seen["disabled"], seen
 
     _reload(live, base_url, cfg, job,
             ready="document.querySelectorAll('#cc .im').length >= 4 && document.querySelector('#cc .proc')")
     again = live.evaluate(READ)
-    assert again["order"] == seen["order"], again["order"]
+    assert _kinds(again["order"]) == _kinds(seen["order"]), again["order"]
     assert again["placeholder"] == RUNNING and not again["disabled"], again
 
 
 def test_the_box_and_send_stay_open_during_a_run_and_a_message_goes_to_that_run(live):
     # LIVE RUN 1 (15 Dec): the box was closed for the whole run, so nothing could be said to the run while it built
     job, session = "rb-open", "rb-sess-open"
-    said = [{"role": "assistant", "content": INTAKE[0]}, {"role": "user", "content": "yes, proceed", "job_id": job}]
+    said = [{"role": "assistant", "content": INTAKE[0]}, {"role": "user", "content": PRESSED, "job_id": job}]
     cfg = {"jobs": {job: _job(job, session)}, "history": {session: _history(session, said)},
-           "replies": [{"session_id": session, "done": True, "job_id": job, "reply": "queued"},
-                       {"session_id": session, "done": True, "job_id": job,
+           "card": CARD, "presses": [job],
+           "replies": [{"session_id": session, "done": True, "job_id": job,
                         "reply": "Noted: finer holes go into this mesh."}]}
     live.evaluate(_stub(cfg))
     _talk(live, session, INTAKE[:1])
-    _say(live, "yes, proceed")
+    _press(live)
     live.wait_for("document.querySelector('#cc .proc')", what="the run box")
     # typed in the box and sent with the Send button, as a person would
     live.evaluate("""(() => {
@@ -176,27 +199,31 @@ def test_each_run_of_a_conversation_sits_where_it_started_live_and_reloaded(live
     first, second, session = "rb-first", "rb-second", "rb-sess-two"
     said = [{"role": "assistant", "content": INTAKE[0]}, {"role": "user", "content": INTAKE[1]},
             {"role": "assistant", "content": INTAKE[2]},
-            {"role": "user", "content": "yes, proceed", "job_id": first},
-            {"role": "user", "content": "Run it again with the same requirements.", "job_id": second}]
+            {"role": "user", "content": PRESSED, "job_id": first},
+            {"role": "user", "content": "Mesh it again with the same requirements."},
+            {"role": "assistant", "content": "Here is the plan again."},
+            {"role": "user", "content": PRESSED, "job_id": second}]
     cfg = {"jobs": {first: _job(first, session), second: _job(second, session)},
-           "history": {session: _history(session, said)},
-           "replies": [{"session_id": session, "done": True, "job_id": first, "reply": "queued"},
-                       {"session_id": session, "done": True, "job_id": second, "reply": "queued"}]}
+           "history": {session: _history(session, said)}, "card": CARD, "presses": [first, second],
+           "replies": [{"session_id": session, "reply": "Here is the plan again."}]}
     live.evaluate(_stub(cfg))
     _talk(live, session, INTAKE)
-    _say(live, "yes, proceed")
+    _press(live)
     live.wait_for("document.querySelector('#cc .proc')", what="the first run's box")
     # the first run ends (the poller reads it), and the conversation goes on under it
     live.evaluate("""(() => { Object.assign(window.__RB.jobs['__J__'],
       {status: 'failed', ended_at: new Date().toISOString()}); })()""".replace("__J__", first))
     live.wait_for("document.querySelector('#cc .proc.done') && !document.getElementById('chat-input').disabled",
                   timeout=30, what="the first run to end")
-    _say(live, "Run it again with the same requirements.")
+    # words ask for the run again; the server answers with a new plan, and only its Proceed starts the run
+    _say(live, "Mesh it again with the same requirements.")
+    live.wait_for("document.getElementById('cc').innerText.includes('Here is the plan again.')", what="the new plan")
+    _press(live, {**CARD, "id": "c2"})
     live.wait_for("document.querySelectorAll('#cc .proc').length === 2", what="the second run's box")
     seen = live.evaluate(READ)
-    assert _kinds(seen["order"]) == ["U:" + INTAKE[1], "U:yes, proceed", "BOX",
-                                     "U:Run it again with the same requirements.", "BOX"], seen["order"]
-    assert seen["order"][seen["order"].index("U:yes, proceed") + 1] == "BOX:Run failed", seen["order"]
+    assert _kinds(seen["order"]) == ["U:" + INTAKE[1], "BOX",
+                                     "U:Mesh it again with the same requirements.", "BOX"], seen["order"]
+    assert _boxes(seen["order"])[0] == "BOX:Run failed", seen["order"]
     # one box is live: the newest; the first keeps what it said
     assert seen["liveIds"] == 1 and seen["liveInLast"], seen
 
@@ -204,7 +231,7 @@ def test_each_run_of_a_conversation_sits_where_it_started_live_and_reloaded(live
     _reload(live, base_url, cfg, second, ready="document.querySelectorAll('#cc .proc').length === 2")
     again = live.evaluate(READ)
     assert _kinds(again["order"]) == _kinds(seen["order"]), again["order"]
-    assert again["order"][again["order"].index("U:yes, proceed") + 1] == "BOX:Run failed", again["order"]
+    assert _boxes(again["order"])[0] == "BOX:Run failed", again["order"]
     assert again["liveIds"] == 1 and again["liveInLast"], again
 
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from tests.ui.test_run_in_chat import INTAKE, READ, _history, _job, _say, _stub, _talk
+from tests.ui.test_run_in_chat import CARD, INTAKE, PRESSED, READ, _history, _job, _press, _say, _stub, _talk
 
 pytestmark = pytest.mark.ui
 
@@ -37,11 +37,10 @@ LINE = ("This run did not deliver a mesh. Now trying again with the change you s
 
 def test_a_message_sent_during_a_run_gets_its_follow_up_however_long_the_run_takes(live):
     first, second, session = "fu-first", "fu-second", "fu-sess"
-    said = [{"role": "assistant", "content": INTAKE[0]}, {"role": "user", "content": "yes, proceed", "job_id": first}]
+    said = [{"role": "assistant", "content": INTAKE[0]}, {"role": "user", "content": PRESSED, "job_id": first}]
     cfg = {"jobs": {first: _job(first, session), second: _job(second, session)},
-           "history": {session: _history(session, said)},
-           "replies": [{"session_id": session, "done": True, "job_id": first, "reply": "queued"},
-                       {"session_id": session, "reply": "", "reply_later": True, "engineer_reply": "k1",
+           "history": {session: _history(session, said)}, "card": CARD, "presses": [first],
+           "replies": [{"session_id": session, "reply": "", "reply_later": True, "engineer_reply": "k1",
                         "done": True, "job_id": first}],
            # more "waiting" answers than the old wait's 30 tries
            "waiting": 40, "reply": "Noted: that goes into the next version.",
@@ -50,7 +49,7 @@ def test_a_message_sent_during_a_run_gets_its_follow_up_however_long_the_run_tak
     live.evaluate(ENGINEER)
     live.evaluate("""(async () => { (await import('/static/js/shell/composer.js')).setEngineerPoll(40); })()""")
     _talk(live, session, INTAKE[:1])
-    _say(live, "yes, proceed")
+    _press(live)
     live.wait_for("document.querySelector('#cc .proc')", what="the run's box")
     _say(live, "make it 2 mm instead")
     live.wait_for("document.getElementById('cc').innerText.includes('Noted: that goes into the next version.')",

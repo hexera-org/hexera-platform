@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 
 pytestmark = pytest.mark.ui
 
@@ -64,9 +64,8 @@ def test_the_engine_is_chosen_with_no_card_and_the_plan_names_it_in_one_line(liv
       };
       const st = await import('/static/js/core/state.js');
       st.set.sessionId('__S__');
-      const c = await import('/static/js/shell/composer.js');
-      await c.say('air over this car, external aero');
-    })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps(_brief()))
+      await (__TYPED__)('air over this car, external aero');
+    })()""".replace("__TYPED__", TYPED).replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps(_brief()))
        .replace("__S__", session), timeout=60)
     live.wait_for("document.getElementById('cc').innerText.includes('What speed is the car going?')", timeout=30,
                   what="Opus's reply")
@@ -101,9 +100,8 @@ def test_an_engine_named_at_the_plan_step_is_typed_in_the_chat_as_said(live):
       };
       const st = await import('/static/js/core/state.js');
       st.set.sessionId('__S__');
-      const c = await import('/static/js/shell/composer.js');
-      await c.say('external aero of this car');
-    })()""".replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps({**_brief(), "proceed_ask": "x"}))
+      await (__TYPED__)('external aero of this car');
+    })()""".replace("__TYPED__", TYPED).replace("__JSON__", _json_fetch()).replace("__BRIEF__", json.dumps({**_brief(), "proceed_ask": "x"}))
        .replace("__S__", session), timeout=60)
     live.wait_for("document.getElementById('cc').innerText.includes('Here is the plan.')", timeout=30,
                   what="Opus's plan")
@@ -178,7 +176,7 @@ def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_as
       return {disabled: i.disabled, send: document.getElementById('send-btn').disabled, hint: i.placeholder};})()""")
     # RENDER FIRST (Areen, 10 Dec): the chat stays open beside the route's screen
     assert box["disabled"] is False and box["hint"] != "Finish on the panel →", box
-    live.evaluate("(async () => { const c = await import('/static/js/shell/composer.js'); await c.say('hello'); })()")
+    live.evaluate("(async () => { await (" + TYPED + ")('hello'); })()")
     live.wait_for("window.__bodies.length === 1", timeout=20, what="the message to be answered")
     assert live.evaluate("document.getElementById('chat-input').disabled") is False
     # INFO-ONLY (17 Dec): a doubtful unit no longer stops the screen for a pick on the panel - it goes on by itself

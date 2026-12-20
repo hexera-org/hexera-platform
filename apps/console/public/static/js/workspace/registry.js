@@ -53,7 +53,6 @@ export function registerCard(kind, { render, onButton } = {}) {
   if (!kind || typeof render !== "function") { warn("registerCard", "a card needs a kind and a render"); return; }
   _cards.set(kind, { render, onButton: onButton || null });
 }
-export function cardKinds() { return [..._cards.keys()]; }
 
 /** Draw `card` into `el` (used by the chat for pushed and reloaded cards). A button press inside `el` with
  *  data-button="<name>" goes to B1's own buttons first, then to the kind's onButton. */
@@ -120,7 +119,7 @@ export function sidePanels() { return [..._side.values()]; }
 
 /* ------------------------------------------------------------------ chat pushes, history, answers */
 
-export const PUSH_STATUSES = ["view", "card", "study", "worker"];
+const PUSH_STATUSES = ["view", "card", "study", "worker"];
 const _push = new Map(PUSH_STATUSES.map((s) => [s, new Set()]));
 
 /** fn(msg) for each chat push of `status` ("view" | "card" | "study" | "worker"). Returns an off() function. */
@@ -295,7 +294,7 @@ export function _bindChat(impl) {
 
 // one object for tests and the browser console
 globalThis.__hexeraWorkspace = {
-  registerWindow, openWindow, windows, registerCard, drawCard, cardKinds, registerSidePanel, sidePanels, onPush, emitPush,
+  registerWindow, openWindow, windows, registerCard, drawCard, registerSidePanel, sidePanels, onPush, emitPush,
   onHistoryMessage, onChoice, setContext, getContext, onContext, chat, registerColourBy, colourByRows, onViewer,
   openViewers, css, currentPart,
 };

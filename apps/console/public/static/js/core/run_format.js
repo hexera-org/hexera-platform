@@ -181,12 +181,21 @@ export function engineFacts(engine) {
   return out;
 }
 
+/** NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: the API's review outcomes (application/final_result
+ *  review_outcome_of) of a delivered mesh no review passed - "review_inconclusive" (the review did not finish) and
+ *  "delivered_not_reviewed" (nobody reviewed it: a safety mesh, a mesh another mesher built on Opus's run). The one test
+ *  the review row, the run box's mark, the verdict word and the result screen share. */
+export function notReviewed(outcome) {
+  const o = String(outcome || "");
+  return o === "review_inconclusive" || o === "delivered_not_reviewed";
+}
+
 /** THE REVIEW SECTION'S VERDICT, in three words at most: Passed, Passed with notes, Not reviewed, or Not delivered. */
 export function verdictWords(data) {
   const d = data || {};
   if (!d.pass) return d.cancelled ? "Cancelled" : "Not delivered";
   const o = String(d.reviewOutcome || "");
   // a mesh delivered with no review that passed it is never "Passed"
-  if (o === "review_inconclusive") return "Not reviewed";
+  if (notReviewed(o)) return "Not reviewed";
   return o && o !== "passed" ? "Passed with notes" : "Passed";
 }

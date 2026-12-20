@@ -13,7 +13,7 @@ import json
 import os
 
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 
 pytestmark = pytest.mark.ui
 
@@ -110,12 +110,12 @@ SETUP = """
             aboveBox: r.bottom <= box.top + 1, goRight: Math.round(box.right - g.right),
             inside: r.left >= -0.5 && r.right <= window.innerWidth + 0.5 && document.documentElement.scrollWidth <= window.innerWidth}; };
   window.__t = {C, A, chips, sleep, pic, type, paste, inp, bar};
-  await C.say('static stress');
+  await (__TYPED__)('static stress');
 """
 
 
 def _setup() -> str:
-    return (SETUP.replace("__BRIEF__", json.dumps(BRIEF)).replace("__ROW_FACE__", json.dumps(ROW_FACE))
+    return (SETUP.replace("__TYPED__", TYPED).replace("__BRIEF__", json.dumps(BRIEF)).replace("__ROW_FACE__", json.dumps(ROW_FACE))
             .replace("__ROW_PIC__", json.dumps(ROW_PIC)).replace("__ROW_RAIL__", json.dumps(ROW_RAIL))
             .replace("__REPLY_FACE__", json.dumps(REPLY_FACE)).replace("__REPLY_PIC__", json.dumps(REPLY_PIC))
             .replace("__REPLY_RAIL__", json.dumps(REPLY_RAIL)))

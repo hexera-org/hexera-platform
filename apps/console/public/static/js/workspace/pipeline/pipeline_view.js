@@ -528,8 +528,10 @@ export function createPipelineView(deps) {
       }),
       ...box.checks.map((c) => {
         const lim = c.op && c.limit !== undefined && c.limit !== null ? `${OP[c.op] || c.op} ${num(c.limit)}` : "";
-        const word = c.result === "failed" ? "failed" : c.result === "not_measured" ? "not measured" : "";
-        return { sec: "checks", el: h("li", { class: `wpl-check is-${c.result || "passed"}` },
+        // a check with no result was not measured (as the Checks window says): never drawn as passed
+        const res = c.result === "passed" || c.result === "failed" ? c.result : "not_measured";
+        const word = res === "failed" ? "failed" : res === "not_measured" ? "not measured" : "";
+        return { sec: "checks", el: h("li", { class: `wpl-check is-${res}` },
           chip(kv(c.name, lim), lim ? `${c.name} ${lim}` : c.name, { step: box.name, input: c.field || null }, "wpl-set"),
           word ? h("span", { class: "wpl-word" }, word) : null) };
       }),

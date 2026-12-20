@@ -176,11 +176,12 @@ function pairKind(r) {
   return "touch";
 }
 
-/** The type a pair takes by rule under the assembly's answers (the server's `defaults`, by
- *  "bonded|on" = Bonded with small gaps joined, ...). */
+/** The type a pair takes under the assembly's answers (the server's `defaults`, by "bonded|on" = Bonded with small
+ *  gaps joined, ...), else the server's own `type`. "" when the server states neither: no join is shown that the
+ *  server did not say (never a made-up Bonded). */
 export function pairDefault(r, conn, gapOn) {
   const k = `${conn === "contact" ? "contact" : "bonded"}|${gapOn === false ? "off" : "on"}`;
-  return ((r.defaults || {})[k]) || r.type || "bonded";
+  return ((r.defaults || {})[k]) || r.type || "";
 }
 
 /** A pair's type in the panel's own word ("Bonded"), from the server's list of types. */
@@ -789,9 +790,8 @@ export function feaPanelHtml(f, p) {
 export function readFeaForm(root, p) {
   const body = { part: p.part || "", size_mm: p.size_mm || null, unit: unitOf(p),
                  scale_to_m: p.scale_to_m == null ? null : Number(p.scale_to_m) };
-  const upSel = root && root.closest ? root.closest(".gc-stage")?.querySelector(".v-up select") : null;
-  const up = (upSel && upSel.value) || p.up_axis;
-  if (up) body.up_axis = up;
+  // which way is up: what the check proposed (the stage's Up select turns the view only, it is no answer sent)
+  if (p.up_axis) body.up_axis = p.up_axis;
   return body;
 }
 

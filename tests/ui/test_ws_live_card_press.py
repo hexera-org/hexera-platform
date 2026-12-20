@@ -34,6 +34,8 @@ SERVER = """(async () => {
   C.noteCard({...S.card});
   S.lines = () => [...document.querySelectorAll('#cc > .im .txt, #cc > .im .bub')].map((e) => e.textContent.trim());
   S.press = (of) => C.pressCard(of);
+  // a press that started nothing says why on the chat box's own line, never as Opus speaking in the chat
+  S.under = () => (document.querySelector('#input-bar > .box-msg') || {}).textContent || '';
   S.held = () => C.liveCard();
 })()"""
 
@@ -61,10 +63,11 @@ def test_a_card_that_changed_is_refused_shown_as_it_is_now_and_pressed_again(pag
       const S = window.__card;
       S.card = {...S.card, revision: 2, rows: [['Coarse', '5 mm'], ['Medium', '3.6 mm'], ['Fine', '2.5 mm']]};
       const first = await S.press({study: 'st_fam'});
-      const now = S.held(), said = S.lines().at(-1);
+      const now = S.held(), said = S.under(), bubble = S.lines().at(-1);
       const second = await S.press({study: 'st_fam'});
-      return {first, now, said, second, posts: S.posts}; })()""")
+      return {first, now, said, bubble, second, posts: S.posts, cleared: S.under()}; })()""")
     assert got["first"] is False and got["said"] == "The plan changed. Here is the card as it is now."
+    assert got["bubble"] != got["said"] and got["cleared"] == "", got
     assert got["now"]["revision"] == 2 and got["now"]["rows"][0] == ["Coarse", "5 mm"]
     assert got["second"] is True and [p["revision"] for p in got["posts"]] == [1, 2]
 
@@ -74,9 +77,10 @@ def test_an_older_card_never_presses_the_one_that_took_its_place(page, base_url)
     got = page.evaluate("""(async () => {
       const S = window.__card;
       const ok = await S.press({study: 'st_older'});
-      return {ok, posts: S.posts, said: S.lines().at(-1)}; })()""")
+      return {ok, posts: S.posts, said: S.under(), bubble: S.lines().at(-1)}; })()""")
     assert got["ok"] is False and got["posts"] == []
     assert got["said"] == 'That card is out of date. The one waiting now is "Family".'
+    assert got["bubble"] != got["said"], got
 
 
 @pytest.mark.parametrize("words", ["Proceed", "okay go", "mesh it now"])

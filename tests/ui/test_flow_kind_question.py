@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 
 pytestmark = pytest.mark.ui
 
@@ -79,7 +79,7 @@ def test_the_flow_kind_question_is_a_sentence_and_a_typed_answer_sets_the_screen
     assert before == {"buttons": 0, "input": False, "confirmed": None}, before
 
     # the user types the answer in their own words; the reply picks the screen, which then goes on by itself
-    live.evaluate("(async () => { const c = await import('/static/js/shell/composer.js'); await c.say('through it'); })()")
+    live.evaluate("(async () => { await (" + TYPED + ")('through it'); })()")
     live.wait_for("window.__confirmed !== null", timeout=30, what="the screen to go on once answered")
     assert live.evaluate("window.__sent") == ["through it"]
     body = live.evaluate("window.__confirmed")

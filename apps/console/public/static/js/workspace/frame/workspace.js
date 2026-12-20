@@ -11,7 +11,7 @@ import * as reg from "../registry.js";
 import * as api from "../../api/workspace.js";
 import { get as getState, watch } from "../../core/state.js";
 import { Stage, openLightbox } from "../../render/stage.js";
-import { holdPush } from "../../shell/composer.js";
+import { draft, holdPush } from "../../shell/composer.js";
 import { getGeometrySkin } from "../../api/endpoints.js";
 import { openViewer } from "../../viewer/viewer.js";
 import { renderBuildHeader } from "../builds/header.js";
@@ -263,8 +263,8 @@ function frame() {
       ws.part = ws.part || partName(($("file-label") || {}).textContent || "");
       mountCrumbs(top.querySelector(".ws-crumbs-host"), {
         part: ws.part, sid: () => ws.sid, projectsHref: globalThis.__HEXERA_ROUTED__ ? "/runs" : "",
-        // a menu item that asks Opus sends the words, as if typed and sent (the chat draws them)
-        onSend: (text) => reg.chat.send(text),
+        // a menu item that asks Opus puts the words in the chat box; the user sends them (never sent in their name)
+        onDraft: (text) => draft(text),
         onRenamed: (title) => { ws.part = title; },
         onNewPart: () => { location.href = globalThis.__HEXERA_ROUTED__ ? "/runs/new" : location.pathname; },
       });

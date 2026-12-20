@@ -27,7 +27,7 @@ import { displayText } from "./geometry_form.js";
 import { createRunProgress } from "./run_progress.js";
 // THE ONE FORMAT: the five build steps, the one caption under the one bar, each section's fixed facts
 import { BUILD_KEYS, RUNNING, attemptHeading, caption, designFacts, elapsedWords, engineFacts, engineLabel, isMended, isNewTry, stepOf,
-  stepTitle, verdictWords, cadWords } from "../core/run_format.js";
+  stepTitle, verdictWords, cadWords, notReviewed } from "../core/run_format.js";
 // the repair lane's words: every line it shows is built there, from the typed event
 import { foundWords, headlineOf, meshersLine, progressLine, statusOf } from "../core/repair_words.js";
 // the lane's last line for a repair parked for a person: the API's own words (pipeline/repair_attempt._WAITING_LINE)
@@ -1489,8 +1489,8 @@ export const Stage = {
     // WORD-tmp1: a typed ask the mesh did not meet - never a pass with notes: the warning mark and the count in words
     const asks=data.pass&&data.reviewOutcome==='asks_not_met'?(data.asks||{missed:1,total:0}):null;
     const missed=asks?(asksWords(asks)||'something you asked for was not met'):'';
-    // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: a mesh delivered with its review inconclusive wears the warning mark
-    const unreviewed=data.pass&&data.reviewOutcome==='review_inconclusive';
+    // NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: a mesh delivered that no review passed wears the warning mark
+    const unreviewed=data.pass&&notReviewed(data.reviewOutcome);
     const failed=!data.pass&&!cancelled;
     const outcome=concerns||asks||unreviewed?'concerns':notes?'notes':data.pass?'pass':cancelled?'cancelled':'fail';
     // THE MARKS FOLLOW HOW THE RUN ENDED (see markOf). A cancelled run's open row stopped; a failed

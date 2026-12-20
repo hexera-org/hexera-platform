@@ -4,6 +4,7 @@
 // Boundaries: pure - the row's model in, HTML out; render/stage.js draws it and owns the DOM, the pictures and the mark.
 import { esc } from "../core/format.js";
 import { asksWords } from "./outcome.js";
+import { notReviewed } from "../core/run_format.js";
 
 /* THE REVIEW ROW (owner, 3 Dec: "reviewer doesn't even give me pictures, useless"). In view, top to bottom:
  *   what was checked - "8 of 9 checks passed." - what did not pass, and the figures past a limit, each with its
@@ -81,8 +82,8 @@ export function reviewEnd(data, row) {
   const missed = outcome === "asks_not_met" ? (asksWords(d.asks) || "something you asked for was not met") : "";
   const verdict = outcome === "delivered_with_concerns" ? "Delivered with concerns."
     : missed ? `Delivered, but ${missed}.`
-    // nothing is shown as reviewed when it was not (the API's review_inconclusive)
-    : outcome === "review_inconclusive" ? "Delivered, not reviewed."
+    // nothing is shown as reviewed when it was not (the API's review_inconclusive / delivered_not_reviewed)
+    : notReviewed(outcome) ? "Delivered, not reviewed."
     : outcome === "passed_with_notes" ? "Delivered with notes."
       : row && row.verdict === "PASS" && !noted.length ? "The mesh meets your brief." : "Delivered.";
   return { outcome, limits, noted, verdict, rebuildSkipped: !!(row && row.rebuild) };
@@ -94,7 +95,7 @@ export function reviewMark(end, row) {
   if (!end) return null;
   const short = (row.checks && row.checks.bad.length) || end.limits.length;
   return short || end.outcome === "passed_with_notes" || end.outcome === "delivered_with_concerns"
-    || end.outcome === "asks_not_met" || end.outcome === "review_inconclusive" ? "warn" : "done";
+    || end.outcome === "asks_not_met" || notReviewed(end.outcome) ? "warn" : "done";
 }
 
 function list(items) {

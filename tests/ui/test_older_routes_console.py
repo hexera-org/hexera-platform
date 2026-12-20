@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from conftest import assert_clean
+from conftest import TYPED, assert_clean
 from test_check_panel_route import PROPOSAL, _skin
 
 pytestmark = pytest.mark.ui
@@ -50,7 +50,7 @@ def test_no_question_buttons_on_a_part_opus_owns_before_the_plan_step(live):
     sid = "or-choices-opus"
     _chat_answers(live, sid, {"session_id": sid, "reply": "What will you analyze?", "choices": CHOICES,
                               "brief": OPUS_BRIEF})
-    live.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).say('fea'); })()", timeout=30)
+    live.evaluate("(async () => { await (" + TYPED + ")('fea'); })()", timeout=30)
     live.wait_for("document.getElementById('cc').innerText.includes('What will you analyze?')", what="the reply")
     assert _buttons(live) == []
     assert live.evaluate("(async () => (await import('/static/js/core/state.js')).get.opus())()") is True
@@ -61,7 +61,7 @@ def test_an_older_route_keeps_its_buttons_without_a_coming_soon_tooltip(live):
     sid = "or-choices-older"
     _chat_answers(live, sid, {"session_id": sid, "reply": "What will you analyze?", "choices": CHOICES,
                               "brief": OLDER_BRIEF})
-    live.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).say('shell fea'); })()",
+    live.evaluate("(async () => { await (" + TYPED + ")('shell fea'); })()",
                   timeout=30)
     live.wait_for("document.querySelectorAll('#cc .qc-btn').length === 2", what="the question's buttons")
     got = _buttons(live)
@@ -334,7 +334,7 @@ def test_a_chat_reply_naming_a_run_or_a_change_attaches_nothing_on_opus_part(liv
     sid = "or-reply-run"
     _chat_answers(live, sid, {"session_id": sid, "reply": "Noted.", "choices": [], "brief": OPUS_BRIEF,
                               "done": True, "job_id": "run-from-reply", "change_of": "run-before"})
-    live.evaluate("(async () => { await (await import('/static/js/shell/composer.js')).say('change the inlet'); })()",
+    live.evaluate("(async () => { await (" + TYPED + ")('change the inlet'); })()",
                   timeout=30)
     live.wait_for("document.getElementById('cc').innerText.includes('Noted.')", what="the reply")
     live.settle(1.0)
@@ -344,25 +344,107 @@ def test_a_chat_reply_naming_a_run_or_a_change_attaches_nothing_on_opus_part(liv
     assert_clean(live, "a chat reply naming a run on Opus's part")
 
 
-def test_nothing_is_shown_as_reviewed_when_the_review_was_inconclusive(live):
-    """R8: a run delivered with its review inconclusive is never "Passed." (nor a tick), and a run the review found
-    for the wrong problem is a fail - on the result panel, the review row, its verdict word and the run box."""
+@pytest.mark.parametrize("outcome", ["review_inconclusive", "delivered_not_reviewed"])
+def test_nothing_is_shown_as_reviewed_when_the_review_was_inconclusive(live, outcome):
+    """R8: a run delivered with its review inconclusive - or that nobody reviewed (application/final_result
+    "delivered_not_reviewed": a safety mesh, another mesher's build on Opus's run) - is never "Passed." (nor a tick),
+    and a run the review found for the wrong problem is a fail - on the result panel, the review row, its verdict word
+    and the run box."""
     out = live.evaluate("""(async () => {
       const { verdictOf } = await import('/static/js/viewer/result_panel.js');
       const { reviewEnd, reviewMark } = await import('/static/js/render/review_row.js');
       const { verdictWords } = await import('/static/js/core/run_format.js');
       const { createRunProgress } = await import('/static/js/render/run_progress.js');
-      const data = {pass: true, reviewOutcome: 'review_inconclusive', concerns: [], notes: [], findings: []};
+      const data = {pass: true, reviewOutcome: '__O__', concerns: [], notes: [], findings: []};
       const end = reviewEnd(data, {checks: {bad: []}, verdict: 'PASS'});
       let t = 0; const m = createRunProgress(() => t);
       m.final({pass: true, unreviewed: true, totalMs: 60000}, 0);
-      return {panel: verdictOf({outcome: 'review_inconclusive', withNotes: []}),
+      return {panel: verdictOf({outcome: '__O__', withNotes: []}),
               wrong: verdictOf({outcome: 'wrong_problem'}),
               row: end.verdict, mark: reviewMark(end, {checks: {bad: []}}), word: verdictWords(data),
               box: m.view().current};
-    })()""")
+    })()""".replace("__O__", outcome))
     assert out["panel"]["cls"] == "warn" and out["panel"]["head"] == "Delivered, not reviewed.", out
     assert out["wrong"]["cls"] == "fail" and "Passed" not in out["wrong"]["head"], out
     assert out["row"] == "Delivered, not reviewed." and out["mark"] == "warn", out
     assert out["word"] == "Not reviewed" and out["box"].startswith("Mesh ready, not reviewed"), out
     assert_clean(live, "an inconclusive review")
+
+
+def test_a_press_that_starts_nothing_says_why_on_the_box_never_as_opus_speaking(live):
+    """Decision 3: the console's own line for a Proceed that started nothing (no card waiting, before the plan step) is
+    the chat box's notice - never an assistant bubble in the first person."""
+    sid = "or-press-nothing"
+    _chat_answers(live, sid, {"session_id": sid, "reply": "", "brief": OPUS_BRIEF})
+    got = live.evaluate("""(async () => {
+      const C = await import('/static/js/shell/composer.js');
+      const before = document.querySelectorAll('#cc .im').length;
+      const ok = await C.pressCard();
+      return {ok, bubbles: document.querySelectorAll('#cc .im').length - before,
+              under: document.querySelector('#input-bar > .box-msg').textContent};
+    })()""")
+    assert got == {"ok": False, "bubbles": 0, "under": "Nothing is waiting for Proceed. Say in the chat what to mesh."}, got
+    assert_clean(live, "a press with nothing waiting")
+
+
+def test_a_send_that_fails_says_so_on_the_box_and_gives_the_words_back(live):
+    """Decision 3: "Could not send that" is the chat box's own notice, never Opus speaking; the words go back in the
+    box to send again, and no bubble stands for a message that was not taken."""
+    sid = "or-send-fails"
+    live.evaluate("""(async () => {
+      const real = window.fetch.bind(window);
+      window.fetch = (u, o) => {
+        const url = String(u);
+        if (url.includes('/chat/message')) return Promise.resolve(new Response(JSON.stringify({detail: 'the server is busy'}),
+          {status: 503, headers: {'Content-Type': 'application/json'}}));
+        if (url.includes('/chat/card/')) return Promise.resolve(new Response(JSON.stringify({card: null}),
+          {status: 200, headers: {'Content-Type': 'application/json'}}));
+        return real(u, o);
+      };
+      (await import('/static/js/core/state.js')).set.sessionId('__S__');
+      (await import('/static/js/shell/composer.js')).enableInput();
+    })()""".replace("__S__", sid))
+    live.evaluate("(async () => { await (" + TYPED + ")('finer at the holes'); })()", timeout=30)
+    got = live.evaluate("""({bubbles: [...document.querySelectorAll('#cc .im')].map(e => e.innerText.trim()),
+      under: document.querySelector('#input-bar > .box-msg').textContent,
+      box: document.getElementById('chat-input').value})""")
+    assert got["under"].startswith("Could not send that") and got["box"] == "finer at the holes", got
+    assert not [b for b in got["bubbles"] if "finer at the holes" in b or "Could not send" in b], got
+    assert_clean(live, "a send that failed")
+
+
+def test_the_cad_revisions_menu_puts_its_words_in_the_box_and_sends_nothing(page, base_url):
+    """R1 (console): the part menu's "CAD revisions" never sends words the user did not type - it drafts them in the
+    chat box, and the user sends them (or not)."""
+    from test_projects_ui import _demo
+    _demo(page, base_url)
+    before = page.evaluate("document.querySelectorAll('#cc .im.user').length")
+    page.evaluate("document.querySelector('#workbench > .ws-top .ws-cr-part').click()")
+    page.wait_for("document.querySelector('.ws-cr-menu').matches(':popover-open')", what="the part's menu")
+    page.evaluate("document.querySelector('.ws-cr-menu [data-a=revisions]').click()")
+    page.settle(0.6)
+    got = page.evaluate("""({box: document.getElementById('chat-input').value,
+      users: document.querySelectorAll('#cc .im.user').length})""")
+    assert got == {"box": "Show the CAD revisions of this part", "users": before}, got
+
+
+def test_the_plan_card_names_no_elements_the_plan_did_not(live):
+    """D8: an FEA solid's plan with no `elements` shows no "Tetrahedra" row made up from its element order; a plan that
+    names them shows them as named."""
+    got = live.evaluate("""(async () => {
+      const { planRows } = await import('/static/js/render/plan_card.js');
+      const b = {purpose: 'structural', engine_params: {element_order: 2}, mesh_plan: {base_size_mm: 2}};
+      return {bare: planRows(b), named: planRows({...b, mesh_plan: {...b.mesh_plan, elements: 'Hexahedra'}})};
+    })()""")
+    assert not [r for r in got["bare"] if r[0] == "Elements"], got
+    assert ["Elements", "Hexahedra"] in got["named"], got
+
+
+def test_a_join_the_server_did_not_state_is_shown_as_none(live):
+    """D9: the FEA panel shows a pair's join only as the server states it - never a made-up Bonded."""
+    got = live.evaluate("""(async () => {
+      const { pairDefault } = await import('/static/js/render/fea_form.js');
+      return {none: pairDefault({}, 'bonded', true), stated: pairDefault({type: 'contact'}, 'bonded', true),
+              ruled: pairDefault({defaults: {'bonded|on': 'bonded'}, type: 'contact'}, 'bonded', true)};
+    })()""")
+    assert got == {"none": "", "stated": "contact", "ruled": "bonded"}, got

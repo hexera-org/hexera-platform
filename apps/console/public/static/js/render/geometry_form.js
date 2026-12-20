@@ -600,10 +600,8 @@ export function readForm(root, p) {
                  scale_to_m: p.scale_to_m == null ? null : Number(p.scale_to_m), unit: unitOf(p) };
   if (flow === "external") Object.assign(body, readExternal(root, p));
   else { const leaks = readLeaks(root, p); if (leaks !== undefined) body.close_leaks_mm = leaks; }
-  // WHICH WAY IS UP: the stage's Up control where it has one, else what the check proposed
-  const upSel = root.closest ? root.closest(".gc-stage")?.querySelector(".v-up select") : null;
-  const up = (upSel && upSel.value) || p.up_axis;
-  if (up) body.up_axis = up;
+  // WHICH WAY IS UP: what the check proposed (the stage's Up select turns the view only, it is no answer sent)
+  if (p.up_axis) body.up_axis = p.up_axis;
   return body;
 }
 

@@ -199,12 +199,10 @@ export async function refreshModel(sessionId, { read = false } = {}) {
   } finally { c.busy = false; }
 }
 
-/** The user said something: their words are read into the model; resolves to the one question to ask in the chat
- *  ("" when there is none, or it was asked before). */
+/** The user said something: their words are read into the model and the card follows. Nothing is asked in the chat
+ *  from here: the server keeps the reader's question with the reading (api/v1/geometry read_check_model, CHAT-llm12). */
 export async function modelAfterWords(sessionId) {
-  if (!cards.has(sessionId)) return "";
-  const v = await refreshModel(sessionId, { read: true });
-  return (v && v.ask) || "";
+  if (cards.has(sessionId)) await refreshModel(sessionId, { read: true });
 }
 
 /** Whether the card still waits on the part's measurement or on a reading of newer words. */

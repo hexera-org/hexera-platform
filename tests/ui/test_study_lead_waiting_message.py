@@ -41,7 +41,10 @@ def _open(live, session: str, replies: list, by: dict) -> None:
 def test_the_message_that_waited_is_answered_after_the_answer_it_waited_for(live):
     _open(live, "wm-both", ["k1", "k2"], {"k1": THINKING, "k2": THINKING})
     _say(live, ASK)
-    _say(live, GO)
+    # the second message goes while the first answer is still on its way: the chat's own send (registry.chat.send, the
+    # way the workspace's queued message goes) - a Send typed now would wait in the queue for the turn to end
+    live.evaluate("(async () => { await (await import('/static/js/workspace/registry.js')).chat.send(__GO__); })()"
+                  .replace("__GO__", _js(GO)), timeout=30)
     live.wait_for("window.__RB.asked.k1 > 1 && window.__RB.asked.k2 > 1", what="both asked for")
     live.evaluate(f"window.__RB.by.k1 = {_js({**DONE, 'reply': CARD, 'next_reply': 'k2'})}")
     live.wait_for(f"document.getElementById('cc').innerText.includes({_js(CARD)})", what="the first answer")

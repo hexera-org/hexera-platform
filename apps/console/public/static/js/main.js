@@ -28,7 +28,7 @@ import { configure as configureStream, lastSeq, replay, start as startStream, te
 import { confirmCancel } from "./shell/cancel.js";
 import { REPAIR_GOING, REVIEW_WAITING, RUN_GOING, browseForPart, configureComposer, continueSession, disableInput,
   draft, enableInput, holdForRun, mountComposer, noteCard, noteOwner, offerNewRun, planAfterModel, promptForRun, reopenStage,
-  resumeEngineerReply, resumeSession, say, setPlaceholder, showRunFile, waitForPart }
+  resumeEngineerReply, resumeSession, setPlaceholder, showRunFile, waitForPart }
   from "./shell/composer.js";
 import { intakeOrder, runOrder } from "./core/conversation.js";
 import { refreshHealth } from "./shell/settings.js";
