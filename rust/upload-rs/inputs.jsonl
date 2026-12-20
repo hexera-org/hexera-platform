@@ -1,0 +1,30 @@
+{"fn": "sanitised_upload_name", "args": ["Bracket v2.STEP"]}
+{"fn": "sanitised_upload_name", "args": ["a/b/../c d.Stp"]}
+{"fn": "sanitised_upload_name", "args": ["../../etc/passwd"]}
+{"fn": "sanitised_upload_name", "args": [".bashrc"]}
+{"fn": "sanitised_upload_name", "args": ["x.STÉP"]}
+{"fn": "sanitised_upload_name", "args": [""]}
+{"fn": "sanitised_upload_name", "args": ["a."]}
+{"fn": "sanitised_upload_name", "args": ["dir/"]}
+{"fn": "sanitised_upload_name", "args": ["ünïcode name.igs"]}
+{"fn": "sanitised_upload_name", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.stl"]}
+{"fn": "sanitised_upload_name", "args": ["a.b.c.STL"]}
+{"fn": "sanitised_upload_name", "args": [".."]}
+{"fn": "sanitised_upload_name", "args": ["x\\y.stl"]}
+{"fn": "sanitised_upload_name", "args": ["ΣΑΣ.STL"]}
+{"fn": "sanitised_upload_name", "args": ["İnput.Step"]}
+{"fn": "sanitised_upload_name", "args": ["name.tar.gz"]}
+{"fn": "sanitised_upload_name", "args": ["x.Ǆ"]}
+{"fn": "sanitised_upload_name", "args": ["./x.obj"]}
+{"fn": "sanitised_upload_name", "args": ["a//b.ply"]}
+{"fn": "sanitised_upload_name", "args": ["x.3DM"]}
+{"fn": "sanitised_upload_name", "args": ["spaced .stl "]}
+{"fn": "named_as_read", "args": ["x.dat", ".dat", ".stl"]}
+{"fn": "named_as_read", "args": ["x.stl", ".stl", ".step"]}
+{"fn": "named_as_read", "args": ["x", "", ""]}
+{"fn": "named_as_read", "args": ["", "x", ".stl"]}
+{"fn": "named_as_read", "args": ["a.b.c", ".c", ".obj"]}
+{"fn": "named_as_read", "args": ["x.3dm", ".3dm", ".stl"]}
+{"fn": "named_as_read", "args": ["x.STL", ".STL", ".stl"]}
+{"fn": "named_as_read", "args": ["noext", "", ".step"]}
+{"fn": "named_as_read", "args": ["d/x.y", ".y", ".igs"]}

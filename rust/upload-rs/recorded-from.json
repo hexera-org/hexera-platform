@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/api/v1/upload.py",
+  "files": 1,
+  "fingerprint": "e634b3adbb52152a",
+  "file_sha256": {
+    "src/meshpipeline/api/v1/upload.py": "a01abb8fd479e9e65870f59dacf6cb70c221ed4fd3ff7af61d3d67e9e54e41e7"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 539,
+  "cases_hash": "0fe1caa9e4aac770",
+  "coverage": {
+    "lines": 308,
+    "reached": 54,
+    "files": [
+      {
+        "file": "src/meshpipeline/api/v1/upload.py",
+        "lines": 308,
+        "reached": 54,
+        "missed": "76-80, 97, 99-114, 123-136, 145, 147, 157-168, 171-188, 190-198, 231-232, 234-247, 249-250, 254, 256-269, 271-275, 277-279, 282-285, 287-288, 290-291, 293-294, 299-301, 303-305, 312-313, 316, 318, 321-327, 329-335, 339-343, 345, 347-354, 360-361, 363-375, 385, 388-391, 394-399, 401-406, 411-423, 427, 429-432, 437-439, 444-445, 451-452, 454-461, 463-467, 474, 476-478, 482, 486-496, 500-501"
+      }
+    ]
+  },
+  "generated": 539,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/upload-rs",
+      "--messages",
+      "--inputs",
+      "rust/upload-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

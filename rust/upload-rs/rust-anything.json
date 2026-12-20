@@ -1,0 +1,87 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/api/v1/upload.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "upload-rs",
+  "exports": [
+    {
+      "name": "sanitised_upload_name",
+      "file": "src/meshpipeline/api/v1/upload.py",
+      "line": 57,
+      "params": [
+        {
+          "name": "filename",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "named_as_read",
+      "file": "src/meshpipeline/api/v1/upload.py",
+      "line": 83,
+      "params": [
+        {
+          "name": "filename",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "asked",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "found",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "StepFileOut",
+      "file": "src/meshpipeline/api/v1/upload.py",
+      "line": 201,
+      "reason": "class: inherits from BaseModel, public class attribute `intake_greeting`, public class attribute `session_id`, public class attribute `step_filename`, public class attribute `trace`"
+    },
+    {
+      "name": "name_gate",
+      "file": "src/meshpipeline/api/v1/upload.py",
+      "line": 71,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "checked_upload",
+      "file": "src/meshpipeline/api/v1/upload.py",
+      "line": 89,
+      "reason": "reads the uploaded bytes with the geometry core (cad.ingest.check_upload); stays with the Python geometry workers"
+    },
+    {
+      "name": "upload_step_file",
+      "file": "src/meshpipeline/api/v1/upload.py",
+      "line": 219,
+      "reason": "decorated with `@router.post`"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
