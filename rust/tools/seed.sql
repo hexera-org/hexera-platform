@@ -458,3 +458,26 @@ INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt,
 ('0aa00000-0000-4000-8000-000000000071', '0a10b000-0000-4000-8000-000000000007', 'repair_report', 'repair_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json', 9, NULL, '2026-03-08 12:46:00+00', '2026-03-08 12:46:00+00'),
 ('0aa00000-0000-4000-8000-000000000041', '0a10b000-0000-4000-8000-000000000004', 'repair_report', 'repair_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000004/repair_report.json', 9, NULL, '2026-03-07 10:30:00+00', '2026-03-07 10:30:00+00');
 COMMIT;
+
+-- studies (rust port recordings): s1 has an ended family and a running study with rounds and workers; org B has one
+BEGIN;
+INSERT INTO studies (id, session_id, owner_id, organization_id, kind, name, status, aim, limits, vary, worker_mode, plan,
+                     budget_builds, used_builds, estimate, card_numbers, best, user_cells, ended_hook, started_at, ended_at, created_at, updated_at) VALUES
+('st-1', '0a5e0000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'family', 'Wing family', 'ended',
+ NULL, '[]', '[]', 'as_set', '', 3, 3, NULL, '["cells"]', NULL, NULL, true, '2026-11-08 08:00:00+00', '2026-11-08 09:00:00+00',
+ '2026-11-08 07:59:00+00', '2026-11-08 09:00:00+00'),
+('st-2', '0a5e0000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'study', '', 'running',
+ '{"field": "worst_shape", "better": "high", "tolerance": 0.05}', '[{"field": "cells", "op": "<=", "value": 2000000}]',
+ '[{"field": "base_size_mm", "from": 4, "to": 1.5}]', 'fix', 'Shrink the base size until the worst shape stops improving.',
+ 6, 2, '{"seconds": 1500.5, "at_once": 2, "basis": "history"}', '["cells", "worst_shape"]',
+ '{"build": 3, "value": 0.41, "why": "highest worst shape"}', 2000000, false, '2026-11-09 08:00:00+00', NULL,
+ '2026-11-09 07:59:00+00', '2026-11-09 08:30:00+00'),
+('st-3', '0b5e0000-0000-4000-8000-000000000001', 'other@example.com', '0b000000-0000-4000-8000-000000000001', 'study', 'Theirs', 'waiting_proceed',
+ NULL, '[]', '[]', 'free', '', 2, 0, NULL, '[]', NULL, NULL, false, NULL, NULL, '2026-11-09 09:00:00+00', '2026-11-09 09:00:00+00');
+INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, updated_at) VALUES
+('0a5d0000-0000-4000-8000-000000000001', 'st-2', 1, 'first spread', '[
+  {"build": 3, "state": "done", "doing": "", "step": 5, "of": 5, "status": "passed", "numbers": {"cells": 812000, "worst_shape": 0.41}, "since": "2026-11-09T08:10:00Z", "brief": {"x": 1}, "dispatched": true},
+  {"build": 4, "state": "working", "doing": "meshing the surface", "step": 2, "of": 5, "status": null, "numbers": {}, "since": "2026-11-09T08:20:00Z"},
+  {"build": null, "state": "", "doing": null}]', true, '2026-11-09 08:00:00+00', '2026-11-09 08:20:00+00'),
+('0a5d0000-0000-4000-8000-000000000002', 'st-2', 2, '', '[]', false, '2026-11-09 08:25:00+00', '2026-11-09 08:25:00+00');
+COMMIT;

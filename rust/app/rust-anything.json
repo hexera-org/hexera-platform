@@ -132,7 +132,9 @@
       "commands": [],
       "routes": [
         "GET /api/v1/parts/{sid}/builds",
-        "GET /api/v1/parts/{sid}/builds/{n}"
+        "GET /api/v1/parts/{sid}/builds/{n}",
+        "GET /api/v1/parts/{sid}/studies",
+        "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}"
       ],
       "switch": "RUST_ANYTHING_UNIT_BUILD_LEDGER_RECORD"
     }

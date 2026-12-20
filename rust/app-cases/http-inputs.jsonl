@@ -201,6 +201,17 @@
 {"name": "get-api-v1-parts-sid-studies-study-id-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/studies/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-parts-sid-studies-study-id-builds-build-pictures-name", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/studies/00000000-0000-4000-8000-000000000001/builds/1/pictures/sample", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-parts-sid-studies-study-id-builds-build-pictures-name-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/studies/not-an-id/builds/not-an-id/pictures/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-studies-s1", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-studies-s2-none", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000002/studies", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-studies-other-org", "method": "GET", "path": "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/studies", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-studies-as-other", "method": "GET", "path": "/api/v1/parts/0b5e0000-0000-4000-8000-000000000001/studies", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-study-picture-ok", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/3/pictures/look.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-picture-missing", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/3/pictures/none.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-picture-bad-name", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/3/pictures/look.jpg", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-picture-other-study", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-3/builds/1/pictures/look.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-picture-no-study", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-9/builds/3/pictures/look.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-picture-build-word", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/x/pictures/look.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-study-picture-build-007", "method": "GET", "path": "/api/v1/parts/0a5e0000-0000-4000-8000-000000000001/studies/st-2/builds/003/pictures/look.png", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-parts-sid-studies-study-id-stop", "method": "POST", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/studies/00000000-0000-4000-8000-000000000001/stop", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-parts-sid-studies-study-id-stop-bad-id", "method": "POST", "path": "/api/v1/parts/not-an-id/studies/not-an-id/stop", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-parts-sid-versions", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/versions", "headers": {"X-User-Id": "recorder-user"}}

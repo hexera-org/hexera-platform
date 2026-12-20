@@ -15,7 +15,10 @@ import sys
 folder = pathlib.Path(sys.argv[1])
 changed = 0
 for body in folder.glob("*.body"):
-    original = body.read_text(encoding="utf-8")
+    try:
+        original = body.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        continue  # a binary body (a picture) holds nothing to narrow
     text = original
     if text.endswith('"key_prefix":"hx_live_[..]"}') and '"presented"' not in text:
         text = text[:-1] + ',"presented":"hx_live_[..]"}'

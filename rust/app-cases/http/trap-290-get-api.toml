@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/versions/v-wing-1-0/bundle"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/versions/v-wing-1-1/diff?from=v-wing-1-2"
 
 [request.headers]
 X-User-Id = "recorder-user"

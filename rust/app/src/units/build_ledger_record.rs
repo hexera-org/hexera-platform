@@ -19,6 +19,12 @@ use sqlx::Row;
 use sqlx::postgres::PgRow;
 
 use super::projects::{canonical_param, scope, to_python, unreachable_proxy};
+
+/// The workspace contract's shapes, shared with the other workspace glue.
+#[path = "contract.rs"]
+pub(super) mod contract;
+#[path = "studies.rs"]
+mod studies;
 use super::version_service::py_eq;
 use crate::auth::{self, Credential};
 use crate::python_api::{self, json_dumps as respond};
@@ -36,6 +42,9 @@ const STATUS_WORDS: [(&str, &str); 5] = [
 ];
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route.contains("/studies") {
+        return studies::handle(route, params, req).await;
+    }
     let Some(sid) = canonical_param(&params, "sid") else {
         return to_python(req).await;
     };
@@ -706,127 +715,7 @@ fn to_build(r: &Ledger, numbers: &HashMap<uuid::Uuid, i64>) -> Result<Map<String
 
 // ------------------------------------------------------------------------------------------- the contract
 
-/// One field of a contract shape: how a value is validated (pydantic, lax) and dumped.
-#[derive(Clone, Copy)]
-enum Ty {
-    Str,
-    OptStr,
-    Number,
-    OptNumber,
-    Bool,
-    Lit(&'static [&'static str]),
-    OptLit(&'static [&'static str]),
-}
-
-const OPS: &[&str] = &["<=", ">=", "<", ">", "=="];
-
-/// A shape's fields: (name, type, default when absent; `None` = required).
-type Shape = &'static [(&'static str, Ty, Option<fn() -> Value>)];
-
-const CHECK: Shape = &[
-    ("name", Ty::Str, None),
-    ("field", Ty::Str, None),
-    ("op", Ty::Lit(OPS), None),
-    ("limit", Ty::Number, None),
-    ("value", Ty::OptNumber, None),
-    (
-        "result",
-        Ty::Lit(&["passed", "failed", "not_measured"]),
-        None,
-    ),
-    ("measure", Ty::OptStr, Some(|| Value::Null)),
-];
-const STEP: Shape = &[
-    ("name", Ty::Str, None),
-    ("seconds", Ty::OptNumber, None),
-    ("reused", Ty::Bool, Some(|| Value::Bool(false))),
-];
-const TRY: Shape = &[
-    ("id", Ty::Str, None),
-    ("kept", Ty::Bool, None),
-    ("why", Ty::Str, Some(|| json!(""))),
-];
-const PICTURE: Shape = &[
-    ("url", Ty::Str, None),
-    ("caption", Ty::Str, Some(|| json!(""))),
-];
-
-fn invalid(what: &str) -> String {
-    format!("1 validation error for Build: {what}")
-}
-
-/// A number as `int | float` takes it in pydantic's smart mode: an int stays an int, a float a
-/// float, a bool or a numeric string is coerced; anything else is refused.
-fn number(v: &Value) -> Option<Value> {
-    match v {
-        Value::Number(_) => Some(v.clone()),
-        Value::Bool(b) => Some(json!(i64::from(*b))),
-        Value::String(s) => {
-            let t = s.trim();
-            t.parse::<i64>().map(|i| json!(i)).ok().or_else(|| {
-                t.parse::<f64>()
-                    .ok()
-                    .and_then(|f| serde_json::Number::from_f64(f).map(Value::Number))
-            })
-        }
-        _ => None,
-    }
-}
-
-fn boolean(v: &Value) -> Option<Value> {
-    match v {
-        Value::Bool(_) => Some(v.clone()),
-        Value::Number(n) => match n.as_f64() {
-            Some(0.0) => Some(json!(false)),
-            Some(1.0) => Some(json!(true)),
-            _ => None,
-        },
-        Value::String(s) => match s.to_lowercase().as_str() {
-            "0" | "off" | "f" | "false" | "n" | "no" => Some(json!(false)),
-            "1" | "on" | "t" | "true" | "y" | "yes" => Some(json!(true)),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-fn valid(ty: Ty, v: &Value, field: &str) -> Result<Value, String> {
-    let bad = || invalid(field);
-    let lit = |set: &[&str]| {
-        v.as_str()
-            .filter(|s| set.contains(s))
-            .map(|s| json!(s))
-            .ok_or_else(bad)
-    };
-    match (ty, v) {
-        (Ty::OptStr | Ty::OptNumber | Ty::OptLit(_), Value::Null) => Ok(Value::Null),
-        (Ty::Str | Ty::OptStr, Value::String(_)) => Ok(v.clone()),
-        (Ty::Number | Ty::OptNumber, _) => number(v).ok_or_else(bad),
-        (Ty::Bool, _) => boolean(v).ok_or_else(bad),
-        (Ty::Lit(set) | Ty::OptLit(set), _) => lit(set),
-        _ => Err(bad()),
-    }
-}
-
-/// `Shape.model_validate(item).model_dump()`: every field in order, defaults filled, no extras.
-fn shaped(item: &Value, shape: Shape, what: &str) -> Result<Value, String> {
-    let m = mapping(Some(item)).ok_or_else(|| invalid(what))?;
-    if let Some(extra) = m.keys().find(|k| !shape.iter().any(|(n, _, _)| n == k)) {
-        return Err(invalid(&format!(
-            "{what}.{extra}: extra inputs are not permitted"
-        )));
-    }
-    let mut out = Map::new();
-    for (name, ty, default) in shape {
-        let v = match (m.get(*name), default) {
-            (Some(v), _) => valid(*ty, v, &format!("{what}.{name}"))?,
-            (None, Some(d)) => d(),
-            (None, None) => return Err(invalid(&format!("{what}.{name}: field required"))),
-        };
-        out.insert((*name).into(), v);
-    }
-    Ok(Value::Object(out))
-}
+use contract::{BUILD_STATUS, CHECK, PICTURE, STEP, TRY, Ty, WORKER_MODES, shaped, valid};
 
 /// `Build.model_validate(b).model_dump(mode="json", by_alias=True)`.
 fn dumped(b: Map<String, Value>) -> Result<Value, String> {
@@ -836,37 +725,11 @@ fn dumped(b: Map<String, Value>) -> Result<Value, String> {
         out.insert(k.into(), v);
         Ok(())
     };
-    check(
-        "worker_mode",
-        Ty::OptLit(&["as_set", "fix", "free"]),
-        &mut out,
-    )?;
-    check(
-        "status",
-        Ty::Lit(&["building", "passed", "notes", "not_delivered", "stopped"]),
-        &mut out,
-    )?;
+    check("worker_mode", Ty::OptLit(WORKER_MODES), &mut out)?;
+    check("status", Ty::Lit(BUILD_STATUS), &mut out)?;
     check("seconds", Ty::OptNumber, &mut out)?;
-    if let Some(Value::Object(facts)) = out.get("facts") {
-        for (k, v) in facts {
-            if !matches!(v, Value::Number(_) | Value::String(_)) && number(v).is_none() {
-                return Err(invalid(&format!("facts.{k}")));
-            }
-        }
-        let coerced: Map<String, Value> = facts
-            .iter()
-            .map(|(k, v)| {
-                (
-                    k.clone(),
-                    if v.is_boolean() {
-                        number(v).unwrap_or_default()
-                    } else {
-                        v.clone()
-                    },
-                )
-            })
-            .collect();
-        out.insert("facts".into(), Value::Object(coerced));
+    if let Some(facts) = out.get("facts").cloned() {
+        out.insert("facts".into(), valid(Ty::Facts, &facts, "facts")?);
     }
     for (k, shape) in [
         ("checks", CHECK),
