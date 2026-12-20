@@ -1316,7 +1316,6 @@ body:has(#settings-btn) .fea-head{padding-right:34px}
 /* a narrow screen: the live line keeps its mark, words, time and toggle on one row (the grid in
    css/chat.css already does that), and the words wrap against the top of the row */
 @media(max-width:560px){
-  .gp-head{align-items:start}
   .proc-head{flex-wrap:wrap}
 }
 
