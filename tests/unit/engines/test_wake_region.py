@@ -217,16 +217,6 @@ class TestTheDictionary:
         assert all(t["box_min"][2] == pytest.approx(0.0) for t in summary["wake"]["tiers"])
 
 
-class TestTheDriverKeepsTheKnob:
-    def test_a_revised_plan_that_drops_the_wake_inherits_it(self, tmp_path):
-        from meshpipeline.engines.snappy.drivers import _inherit_durable_plan_fields
-        (tmp_path / "attempt_1").mkdir()
-        (tmp_path / "attempt_1" / ".last_plan.json").write_text(json.dumps({"wake": False}))
-        (tmp_path / "attempt_2").mkdir()
-        out = _inherit_durable_plan_fields({"n_layers": 3}, tmp_path / "attempt_2")
-        assert out["wake"] is False
-
-
 class TestTheBodyKeepsItsShare:
     def test_the_body_estimate_caps_what_the_wake_may_spend(self):
         p = _plan(budget_cells=4_000_000, body_cells=3_800_000)

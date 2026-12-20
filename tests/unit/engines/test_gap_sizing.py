@@ -262,45 +262,6 @@ def test_the_gap_between_two_bodies_is_boxed_and_one_body_alone_is_not():
 
 # SNAPPY REFINES A NARROW SPOT BY DISTANCE FROM ITS OWN WALL, NOT BY A BOX ROUND IT
 
-def test_a_narrow_spot_is_refined_by_distance_from_its_own_wall_never_as_a_patch(tmp_path):
-    from meshpipeline.cad.stl_io import read_stl_triangles
-    from meshpipeline.engines.snappy import drivers as D
-    from meshpipeline.engines.snappy.snappy_runner import render_internal_case
-    # a strip of wall: 40 points along x, two rows; the first half bounds a 2 mm passage
-    xs = np.linspace(0.0, 0.2, 40)
-    pts = np.concatenate([np.c_[xs, np.zeros(40), np.zeros(40)],
-                          np.c_[xs, np.full(40, 0.005), np.zeros(40)]])
-    faces = np.array([[i, i + 1, 40 + i] for i in range(39)]
-                     + [[i + 1, 41 + i, 40 + i] for i in range(39)])
-    r = np.where(pts[:, 0] < 0.1, 0.001, 0.02)
-    areas = np.full(len(pts), 2.5e-5)
-    field = (pts, r, areas, faces)
-    plan = D._gap_plan(field, wall_cell=0.002, target=13.0, budget=2_000_000, band_m=0.0,
-                       near_cell=0.002, surface_cell=0.002, base_cell=0.008,
-                       accept_fewer=False)
-    assert plan.regions and all("refine_m3" in b for b in plan.regions)
-    ws = tmp_path / "case"
-    (ws / "system").mkdir(parents=True)
-    surfaces, boxes = D._narrow_surfaces(ws, list(plan.regions), field)
-    assert surfaces and not boxes
-    stl = ws / "constant" / "triSurface" / surfaces[0]["file"]
-    tris = np.asarray(read_stl_triangles(stl)).reshape(-1, 3, 3)
-    assert len(tris) and tris[:, :, 0].max() <= 0.1 + 0.2 / 39 + 1e-9, "the narrow wall only"
-    assert surfaces[0]["distance_m"] == pytest.approx(D._REACH_MARGIN * 0.001)
-    render_internal_case(
-        ws, names={"wall": "wall", "inlet": "inlet"},
-        features={"wall": "w.eMesh", "inlet": "i.eMesh"}, interior_point=(0, 0, 0),
-        bbox_min=(-0.1, -0.1, -0.1), bbox_max=(0.1, 0.1, 0.1), base_cell=0.01,
-        surface_level=2, feature_level=3, n_layers=0, wall_key="wall",
-        distance_regions=surfaces)
-    text = (ws / "system" / "snappyHexMeshDict").read_text()
-    name = surfaces[0]["name"]
-    assert f'{name} {{ type triSurfaceMesh; file "refine/{name}.stl"; name {name}; }}' in text
-    assert f"{name} {{ mode distance; levels ((" in text
-    surfaces_block = text.split("refinementSurfaces")[1].split("resolveFeatureAngle")[0]
-    assert name not in surfaces_block, "a refinement surface, never a patch"
-    assert f"constant/triSurface/refine/{name}.stl" in D._native_payload_members(ws)
-
 
 def _strip_field():
     xs = np.linspace(0.0, 0.2, 40)
@@ -310,37 +271,6 @@ def _strip_field():
                      + [[i + 1, 41 + i, 40 + i] for i in range(39)])
     r = np.where(pts[:, 0] < 0.1, 0.001, 0.02)
     return pts, r, np.full(len(pts), 2.5e-5), faces
-
-
-def test_the_snappy_gap_plan_prices_the_wall_layers_it_adds():
-    from meshpipeline.engines.snappy import drivers as D
-    field = _strip_field()
-    kw = {"wall_cell": 0.002, "target": 13.0, "budget": 2_000_000, "band_m": 0.0,
-          "near_cell": 0.002, "surface_cell": 0.002, "base_cell": 0.008, "accept_fewer": False}
-    bare = D._gap_plan(field, **kw)
-    plan = D._gap_plan(field, n_layers=5, **kw)
-    wall = float(field[2].sum())
-    # one wall face per wall cell squared, one layer cell per face per layer
-    assert plan.base_after == pytest.approx(5 * wall / 0.002 ** 2)
-    assert bare.base_after == 0.0
-    assert plan.regions and all(b["layer_cells"] > 0.0 for b in plan.regions)
-    assert plan.cost > bare.cost
-    # a pass held to a lower limit (after a raised mesh came out over the limit) is planned on it
-    held = D._gap_plan(field, n_layers=5, limit=1_000, **kw)
-    assert held.limit == 1_000 and held.ceiling() == 2_000_000 and held.status == G.OVER_LIMIT
-
-
-def test_a_sound_mesh_over_the_standard_machine_is_never_re_meshed_smaller():
-    # Areen, 14 Nov: "if they say 7 M but we produce a mesh over 8 M, just move it onto the big machine" - the
-    # internal driver no longer throws a sound pass over the cell limit away to re-mesh it at the plan's own
-    # budget, and no later attempt is held smaller for it (the hold that did both is gone)
-    import inspect
-
-    from meshpipeline.engines.snappy import drivers as D
-    assert not hasattr(D, "_raised_over_limit")
-    src = inspect.getsource(D._build_internal_deterministic)
-    assert "_hold_gaps = int(_planned_budget)" not in src
-    assert "_hold_gaps: int | None = None" in src
 
 
 def test_cfmesh_never_stops_before_meshing_over_the_limit(tmp_path):

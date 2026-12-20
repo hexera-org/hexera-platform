@@ -141,25 +141,6 @@ def test_a_run_its_share_stopped_steps_aside_with_its_reason(job):
     assert M._past_its_share(ws2, {"timed_out": True}) is None        # not the share: the guard trip as before
 
 
-def test_a_snapped_pass_its_share_stopped_hands_over_and_says_so(job):
-    """fb5 lab, 4 Dec: the hull's snapped cube mesh was stopped at its share and recorded as a guard trip - "this
-    attempt is run again as it was" - into a spent clock; the run ended with no mesh."""
-    from meshpipeline.contracts.work_limits import guard_for
-    from meshpipeline.engines.determinism import guard_trips
-    from meshpipeline.engines.preflight import read_refusal
-    from meshpipeline.engines.snappy import drivers as D
-    from meshpipeline.pipeline.executor import refusal_stands_over_mesh
-    ws = job(1)
-    RC.open_attempt(ws, engine="snappy", now=time.time() - 4000)
-    RC.plan(ws, cells=4_000_000)
-    D._trip_pass(ws, guard_for("snappy", cells=4_000_000), 1)
-    assert guard_trips(ws) == []                                      # no replay
-    r = read_refusal(ws)
-    assert r is not None and r.facts["stepped_aside"] and refusal_stands_over_mesh(r)
-    words = D._shortfall("x", "", timed_out=True, minutes=17, repeat=False, by_clock=D._by_clock(ws))
-    assert "share of this run's time" in words and "run again" not in words
-
-
 def test_the_rate_is_the_one_the_cell_need_says():
     from meshpipeline.engines.cell_need import ROUGH_CELLS_PER_S
     assert RC.ROUGH_CELLS_PER_S == ROUGH_CELLS_PER_S

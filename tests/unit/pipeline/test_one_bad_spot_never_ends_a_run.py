@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import types
 
 import pytest
@@ -13,22 +12,13 @@ import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.pipeline import engine_fallback as lad
 
+# the four shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
 
 @pytest.fixture(autouse=True)
 def _ladder_on(monkeypatch):
     monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 2)
     monkeypatch.setattr(polcfg, "ENGINE_FALLBACK_ENABLED", True)
 
-
-def _sound_ws(tmp_path, name="attempt_1"):
-    ws = tmp_path / name
-    ws.mkdir()
-    (ws / "mesh_manifest.json").write_text(json.dumps(
-        {"mesh_mode": "snappy", "cell_count": 3_000_000, "quality": {"fatal": []}}))
-    return str(ws)
-
-
-# the four shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
 
 @pytest.mark.parametrize("engine", ["snappy", "cfmesh", "bodyfit", "gmsh"])
 @pytest.mark.parametrize("gate, quality, facts", [
@@ -97,12 +87,6 @@ def test_an_attempt_stopped_at_its_share_never_says_mesh_built(tmp_path):
     assert _closing_note(attempt, 0, 1).startswith("Mesh built")
     write_step_aside(ws)
     assert _closing_note(attempt, 0, 1) == "No mesh came out of this attempt"
-
-
-def test_the_share_stop_is_said_to_the_minute_it_ran():
-    from meshpipeline.engines.snappy.drivers import _shortfall
-    said = _shortfall("", "", timed_out=True, minutes=37, repeat=False, by_clock=True)
-    assert "37 min" in said and "next engine" not in said
 
 
 # the routes

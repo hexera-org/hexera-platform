@@ -61,7 +61,6 @@ def test_the_audit_can_actually_see_a_publication():
 
 
 @pytest.mark.parametrize("expected_site", [
-    ("engines/snappy/drivers.py", "pass-open"),          # inside an attempt loop
     ("pipeline/executor.py", "outcome"),                 # re-runs once per builder retry
     ("agents/builder/loop.py", "round"),                 # model narration, positional identity
     ("application/artifact_uploader.py", "delivery-failed"),  # run-scoped, fires at most once

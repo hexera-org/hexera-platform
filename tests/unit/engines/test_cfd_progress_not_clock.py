@@ -11,7 +11,6 @@ import asyncio
 import subprocess
 import sys
 import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -88,45 +87,6 @@ def test_a_stuck_cfmesh_run_says_it_stalled(tmp_path, monkeypatch):
 
 
 # THE snappy PASS: off the wall, onto a VM
-
-def _pass(tmp_path, monkeypatch, results):
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.engines.snappy import drivers as drv
-
-    seen = []
-
-    async def _timed(R, workspace, cap, publish, engine, purpose, *, run, native_attempt=1):
-        seen.append((cap, (MM.read(workspace) or {}).get("where", "cloud_run")))
-        return results[min(len(seen), len(results)) - 1]
-
-    class _Pub:
-        async def anote(self, *a, **k):
-            return None
-
-    monkeypatch.setattr(drv, "_run_snappy_timed", _timed)
-    out = asyncio.run(drv._run_snappy_on_its_machine(None, tmp_path, _Pub(), "snappy", "external_cfd",
-                                                     run=SimpleNamespace(job_id="t"), native_attempt=1))
-    return out, seen
-
-
-def test_a_pass_still_working_at_the_cloud_run_wall_runs_again_on_a_vm(tmp_path, monkeypatch):
-    wall = {"rc": -1, "timed_out": True}
-    done = {"rc": 0, "timed_out": False}
-    out, seen = _pass(tmp_path, monkeypatch, [wall, done])
-    assert out == done
-    assert seen == [(NT.CLOUD_RUN_WALL_S, "cloud_run"), (NT.VM_WALL_S, "gce")]
-
-
-def test_a_stuck_pass_comes_back_at_once_for_the_re_plan(tmp_path, monkeypatch):
-    stuck = {"rc": -1, "timed_out": True, "stalled": True}
-    out, seen = _pass(tmp_path, monkeypatch, [stuck])
-    assert out is stuck and len(seen) == 1
-
-
-def test_a_pass_at_a_vms_wall_comes_back_for_the_re_plan(tmp_path, monkeypatch):
-    wall = {"rc": -1, "timed_out": True}
-    out, seen = _pass(tmp_path, monkeypatch, [wall, wall])
-    assert out["timed_out"] and len(seen) == 2 and seen[1][1] == "gce"
 
 
 # A RUN ON A VM IS A RUN OF ITS OWN

@@ -29,6 +29,12 @@ meshQualityControls { maxNonOrtho 65; minVol 1.95e-18; relaxed { maxNonOrtho 75;
 _POLY = ("points", "faces", "owner", "neighbour", "boundary")
 
 
+@pytest.fixture(autouse=True)
+def _switched_on(monkeypatch):
+    """The layers-only retry is off by default (snapped_keep.LAYERS_ONLY_RETRY); these tests are of the path when on."""
+    monkeypatch.setattr(SK, "LAYERS_ONLY_RETRY", True)
+
+
 def _case(ws: Path, shm: str) -> Path:
     (ws / "system").mkdir(parents=True, exist_ok=True)
     (ws / "constant" / "triSurface").mkdir(parents=True, exist_ok=True)
@@ -82,12 +88,6 @@ class _Fake:
         class _Done:
             returncode = rc
         return _Done()
-
-
-@pytest.fixture(autouse=True)
-def _switched_on(monkeypatch):
-    """The layers-only retry is off by default (snapped_keep.LAYERS_ONLY_RETRY); these tests are of the path when on."""
-    monkeypatch.setattr(SK, "LAYERS_ONLY_RETRY", True)
 
 
 def test_by_default_the_retry_rebuilds_in_full_and_nothing_is_kept(tmp_path, monkeypatch):
@@ -237,15 +237,3 @@ def test_the_kept_mesh_is_the_first_thing_left_out_of_an_archive_over_the_ceilin
     assert not (ws / SK.KEEP_DIR).exists() and (ws / "constant" / "polyMesh" / "owner").is_file()
 
 
-def test_a_retry_inherits_the_plans_budget_not_the_raised_one(tmp_path):
-    from meshpipeline.engines.snappy import drivers as D
-    a1 = tmp_path / "attempt_1"
-    a2 = tmp_path / "attempt_2"
-    a1.mkdir()
-    a2.mkdir()
-    # the render raised 4,000,000 for the near wake and the near-body box; the plan memory keeps both
-    (a1 / ".last_plan.json").write_text(json.dumps({"max_cells": 4_345_373, D._PLAN_MAX_CELLS: 4_000_000}))
-    assert D._inherit_durable_plan_fields({}, a2)["max_cells"] == 4_000_000
-    # an older memory without the plan's own budget is read as before
-    (a1 / ".last_plan.json").write_text(json.dumps({"max_cells": 4_345_373}))
-    assert D._inherit_durable_plan_fields({}, a2)["max_cells"] == 4_345_373

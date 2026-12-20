@@ -89,13 +89,6 @@ def test_the_netgen_route_sends_the_marks(tmp_path):
     assert MRW.FILE in NetgenCfd.__new__(NetgenCfd).payload(tmp_path)
 
 
-def test_the_snappy_payload_lists_the_asks(tmp_path):
-    from meshpipeline.engines.snappy import drivers as SD
-    (tmp_path / "system").mkdir()
-    MRW.write_asks(tmp_path, [_c07_note()])
-    assert MRW.FILE in SD._native_payload_members(tmp_path)
-
-
 # -- the wall's own faces ----------------------------------------------------------------------------------------------
 
 def test_the_wall_faces_are_read_from_their_start(tmp_path):

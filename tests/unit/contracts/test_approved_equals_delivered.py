@@ -11,7 +11,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from tests._geometry_support import geometry_state, prepared_surface
+from tests._geometry_support import prepared_surface
 
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.agents.intake import admission_token as at
@@ -388,10 +388,6 @@ class _Publish:
 def world(monkeypatch, tmp_path):
     """The seams every engine run passes through, pointed at the fake mesher; and the
     geometry-only steps stood in for."""
-    import meshpipeline.engines.snappy.drivers as drv
-    import meshpipeline.engines.snappy.layer_policy as LP
-    import meshpipeline.engines.snappy.planner as planner
-    from meshpipeline.contracts.model_inference import ModelRoundResult, ProviderAttemptInfo
     from meshpipeline.engines.cfmesh import cfmesh_runner as C
     from meshpipeline.engines.snappy import snappy_runner as R
 
@@ -399,15 +395,6 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr(mesh_execution, "_executor", mesher)
     monkeypatch.setattr(mesh_execution, "_launch_check", case_contract.launch_check)
 
-    async def _plan(**_kw):
-        rr = ModelRoundResult(tool_calls=(), assistant_text="{}", finish_reason="stop",
-                              provider=ProviderAttemptInfo(1, "p", "m"),
-                              input_tokens=1, output_tokens=1)
-        return planner.PlanOutcome({"approach": "fuzz", "max_cells": 200000}, rr)
-
-    monkeypatch.setattr(planner, "plan_with_accounting", _plan)
-    monkeypatch.setattr(drv.scfg, "MAX_SNAPPY_ATTEMPTS", 1, raising=False)
-    monkeypatch.setattr(LP, "measure_field", lambda *_a, **_k: None)
     # symmetry DETECTION is geometry; the declared names are what is under test
     monkeypatch.setattr(R, "detect_symmetry_plane", lambda _an, name, **_k: {
         "axis": 1, "pos": 0.0, "side": "min", "name": name})
@@ -470,29 +457,26 @@ def _internal_tessellation(ws: Path, patches: list[dict]):
 # each engine's real path, from the approved workspace to a built mesh
 
 def _run_snappy(world, sc: Scenario, ws: Path, patches: list[dict]) -> None:
-    import meshpipeline.engines.snappy.drivers as drv
-    from meshpipeline.agents.builder.driver_run import BuilderDriverRun
+    # the case writers Opus's snappyHexMesh routes call (engineer/routes/foam_cfd): round a body configure_mesh, through
+    # a part the staged fluid's patches (bound to the declaration as engines/bodyfit/internal.stage_fluid binds them)
+    from meshpipeline.cad.alpha_wrap.inside_stage import bind_or_wrap
     from meshpipeline.engines.snappy import snappy_runner as R
+    from meshpipeline.engines.snappy.native import run_snappy
 
-    internal = topology_of(sc.purpose) == "internal"
-    src = ws.parent / "_src"
-    geom = geometry_state(src, unit=LengthUnit.metre,
-                          filename="part.step" if internal else "body.stl")
-    if internal:
-        world.monkeypatch.setattr(R, "tessellate_internal", _internal_tessellation(ws, patches))
-    run = BuilderDriverRun(job_id="j", engine="snappy", mode="initial", deadline_s=600.0)
-
-    async def _fence(*_a, **_k):
-        return None
-    world.monkeypatch.setattr(run, "fence", _fence)
-    state = {"builder_mode": "initial", "engine": "snappy", "request_txt": "r",
-             "intake_patches": patches, "dimensionality": sc.dimensionality,
-             "flow_topology": topology_of(sc.purpose), "flow_axis": "+x",
-             "purpose": sc.purpose, "input_kind": sc.input_kind, "geometry": geom}
-    ok, _value, _outcome = asyncio.run(drv.drive(ws, state, job_id="j", publish=_Publish(),
-                                                 run=run, source_path=str(geom["local_path"])
-                                                 if internal else ""))
-    assert ok, f"the snappy driver did not produce a mesh ({sc.label})"
+    if topology_of(sc.purpose) == "internal":
+        t, wall, _note = bind_or_wrap(_internal_tessellation(ws, patches)(), patches, bore=True)
+        prep = R.prepare_surface_internal(ws, surfaces_src=dict(t["stls"]))
+        R.render_internal_case(ws, names=prep["names"], features=prep["features"], wall_key=wall,
+                               interior_point=t["interior_point"], bbox_min=t["bbox_min"], bbox_max=t["bbox_max"],
+                               base_cell=0.05, surface_level=2, feature_level=3, n_layers=3)
+    else:
+        wall = contract_wall_patch(ws) or "body"
+        out = R.configure_mesh(ws, geometry_file="input.stl", strategy={"max_cells": 200000}, wall_patch=wall,
+                               contract_patches=contract_patches(ws), args={},
+                               cell_budget=polcfg.CELL_HARD_LIMIT, surface=prepared_surface(ws / "input.stl"))
+        assert out.get("success"), f"snappyHexMesh configure_mesh refused an approved case: {out}"
+    res = run_snappy(ws, timeout=60)
+    assert res.get("rc") == 0, f"snappyHexMesh did not produce a mesh ({sc.label}): {res}"
 
 
 def _run_cfmesh(world, sc: Scenario, ws: Path, patches: list[dict]) -> None:
@@ -897,30 +881,19 @@ def test_what_no_case_writer_can_build_is_refused_at_intake_with_the_way_on(worl
 
 
 def test_a_case_that_drops_an_approved_name_stops_before_the_mesher(world, monkeypatch):
-    # the old far-field renderer, put back: the pre-flight must stop it in the first pass, with no
-    # re-plan and no mesher run, and the executor must end the job as the contract mismatch it is
-    # - named, and not retried - with the operator's internal-defect record beside it
-    import meshpipeline.engines.snappy.drivers as drv
-    import meshpipeline.engines.snappy.planner as planner
+    # the old far-field renderer, put back: the pre-flight must stop it before any mesher runs, and the executor
+    # must end the job as the contract mismatch it is - named, and not retried - with the operator's internal-defect
+    # record beside it
     import meshpipeline.errors as errors
     from meshpipeline.errors import FailureClass
 
     monkeypatch.setattr("meshpipeline.engines.declared_boundary.farfield_name",
                         lambda *_a, **_k: "farfield")
-    monkeypatch.setattr(drv.scfg, "MAX_SNAPPY_ATTEMPTS", 3, raising=False)
-    plans = []
-    real_plan = planner.plan_with_accounting
-
-    async def _counting(**kw):
-        plans.append(kw)
-        return await real_plan(**kw)
-    monkeypatch.setattr(planner, "plan_with_accounting", _counting)
     oc, ws = _walk_one(world, "sabotage", Scenario(
         "old far field", "snappy", "external_cfd", "body-surface", "3D",
         [{"name": "wing", "type": "wall"}, {"name": "freestream", "type": "farfield"}]))
     assert oc.approved
     assert world.mesher.runs == [], "a mesher ran on a case the pre-flight refused"
-    assert len(plans) == 1, "the driver re-planned a case whose names cannot change"
     refusal = case_contract.refusal_of(ws)
     assert refusal and any("freestream" in p for p in refusal["problems"])
 

@@ -1,6 +1,6 @@
 # Responsibility: The flow route's use of the user's words tied to parts (cad/part_words, NOTE-4): on a surface of several named parts, the cell size the user asked for on each part ("2 mm cells on the fins", "refine the inlet duct", "coarser on the housing") becomes that part's own snappyHexMesh surface level against the background cell (PLAN-cfd-4).
 # Boundaries: reads the staged STL's named solids and asks cad/part_words once per run; writes nothing but the per-part refinement surfaces it hands the dict writer (engines/snappy/snappy_runner.render_snappy_case). With no words, one part, or no answer: nothing applied, said - never a failed run.
-# Collaborates with: engines/snappy/drivers.py (calls it before the dict is written), engines/snappy/snappy_runner.py (writes the levels), cad/part_words.py (the shared reading), application/part_matches.py (the reading the user checked before approval).
+# Collaborates with: engines/snappy/snappy_runner.py (calls it and writes the levels), cad/part_words.py (the shared reading), application/part_matches.py (the reading the user checked before approval).
 """SIZES PER PART ON THE FLOW ROUTE (PLAN-cfd-4).
 
 A size becomes a level against the background cell: level = round(log2(base / size)), the coarsest level inside the

@@ -65,9 +65,3 @@ def test_the_legacy_no_axis_box_also_takes_the_ruler():
     assert abs((0.0 - dmin[0]) - 5 * _DIAMETER) < 1e-9
 
 
-def test_the_planner_is_briefed_in_the_same_unit():
-    from meshpipeline.engines.snappy.planner import PLANNER_SYSTEM
-    txt = PLANNER_SYSTEM
-    assert "reference length" in txt and "domain_margin" in txt
-    # the brief must no longer claim the ruler changes nothing about the box
-    assert "changes nothing about how you size the box" not in txt

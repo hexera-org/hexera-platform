@@ -158,54 +158,6 @@ def test_a_determinant_limit_of_the_users_holds_the_layer_stage_too():
     assert _num(text, "minDeterminant", inside="relaxed") is None
 
 
-def _cylinder_stl(path: Path, r: float = 0.15, length: float = 1.0, n: int = 64) -> None:
-    from meshpipeline.cad.stl_io import write_stl_binary
-    tris = []
-    for i in range(n):
-        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
-        p = [(0.0, r * math.cos(a), r * math.sin(a)) for a in (a0, a1)]
-        q = [(length, y, z) for _x, y, z in p]
-        tris += [(p[0], p[1], q[1]), (p[0], q[1], q[0])]
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_stl_binary(path, tris)
-
-
-def test_the_internal_case_bridges_from_the_cells_its_layers_grow_into(tmp_path):
-    from meshpipeline.engines.snappy.snappy_runner import render_internal_case
-    ws = tmp_path / "case"
-    (ws / "system").mkdir(parents=True)
-    _cylinder_stl(ws / "constant" / "triSurface" / "wall.stl")
-    names = {"wall": "wall", "inlet": "inlet", "outlet": "outlet"}
-    ask = _first()
-    summary = render_internal_case(
-        ws, names=names, features={k: f"{k}.eMesh" for k in names}, interior_point=(0.5, 0.01, 0.01),
-        bbox_min=(0.0, -0.15, -0.15), bbox_max=(1.0, 0.15, 0.15), base_cell=0.0175, surface_level=1,
-        feature_level=2, n_layers=5, wall_key="wall", requirements=ask)
-    text = (ws / "system" / "snappyHexMeshDict").read_text()
-    base = max((summary["domain_max"][i] - summary["domain_min"][i]) / summary["divisions"][i] for i in range(3))
-    cell = base / 2 ** summary["near_band_level"]
-    assert summary["near_band_level"] > summary["surface_level"][1] and cell < 0.006
-    # bridged from the band's cells (half the wall level's), with the wall's own area for the room
-    n = int(_num(text, "nSurfaceLayers"))
-    n_b, _f, stack = CR.layer_bridge(FIRST_MM * 1e-3, cell, n_plan=5, growth=1.2, last_rel=0.3)
-    # the bridged stack is thicker than the cells it grows into, so it is capped there from the asked first
-    # height (CFDREQ-9 on a curved wall, rulebook 75) - fewer layers than the bridge, still far more than 5
-    n_c, g_c, _s, _l = CR.capped_stack(FIRST_MM * 1e-3, cell, stack, cell, 1.2)
-    assert stack > cell and abs(n - n_c) <= 1 and 5 < n < n_b
-    assert abs(_num(text, "firstLayerThickness") - FIRST_MM * 1e-3) < 1e-12
-    assert _num(text, "minDeterminant", inside="relaxed") < 0.001
-    row = ask.rows[ask.rid("layers:first_height")]
-    assert f"{n} layers, each" in row["built"] and "a thicker stack is not kept" in row["built"]
-    # nothing asked: the case it always wrote
-    ws2 = tmp_path / "bare"
-    (ws2 / "system").mkdir(parents=True)
-    render_internal_case(ws2, names=names, features={k: f"{k}.eMesh" for k in names}, interior_point=(0.5, 0.01, 0.01),
-                         bbox_min=(0.0, -0.15, -0.15), bbox_max=(1.0, 0.15, 0.15), base_cell=0.0175,
-                         surface_level=1, feature_level=2, n_layers=5, wall_key="wall")
-    bare = (ws2 / "system" / "snappyHexMeshDict").read_text()
-    assert "nSurfaceLayers 5;" in bare and "minDeterminant 0.001;" in bare and "relaxed { maxNonOrtho" in bare
-
-
 def _hollow_pipe(tri_dir: Path, r_in: float = 0.05, r_out: float = 0.06, length: float = 1.0, n: int = 48) -> None:
     """A hollow pipe staged for a carve, as tessellate_internal stages a hollow part: its whole metal skin (bore,
     outer skin, two end rings) as the wall, and a cap over each WHOLE mouth (end ring + bore disc)."""

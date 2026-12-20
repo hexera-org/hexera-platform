@@ -64,7 +64,7 @@ def test_the_builder_its_workspace_file_the_snappy_planner_and_the_reviewer_read
     assert INTENT in note and CFD_ONLY in note and note.index(INTENT) < note.index(RUN_NOTE)
     # the snappy planner reads the attempt's user_notes.txt (written from the same notes)
     assert un.write_file(tmp_path, attempt._guidance_notes(state))
-    planner = un.workspace_block(tmp_path, consumer="snappy_planner")
+    planner = un.workspace_block(tmp_path, consumer="builder_workspace")
     assert INTENT in planner and planner.index(INTENT) < planner.index(RUN_NOTE)
     # the reviewer: context only, never a criterion (NOTE-3)
     ctx = un.context_block(MS.guidance_notes(state), consumer="reviewer")

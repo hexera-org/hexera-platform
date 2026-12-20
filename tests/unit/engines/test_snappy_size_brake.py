@@ -12,7 +12,6 @@ import sys
 import pytest
 
 from meshpipeline.engines import size_brake as SB
-from meshpipeline.engines.snappy.planner import coarsen_after_timeout
 from meshpipeline.engines.snappy.snappy_runner import castellation_budget, final_estimate
 from meshpipeline.sandbox.safe_exec import StoppedByWatch, run_guarded
 
@@ -90,19 +89,6 @@ def test_the_brake_stops_a_real_process_through_the_watch_hook(tmp_path):
     assert "6.5 times its budget" in err.value.reason and brake.tripped["stage"] == "with layers"
 
 
-def test_the_next_pass_is_cut_by_how_far_over_it_was_headed():
-    tripped = {"stage": "with layers", "cells": 13_076_800, "budget": 2_000_000}
-    factor = SB.scaled_budget_factor(tripped)
-    assert factor == SB.SIZE_BRAKE_STEP == 0.5          # never deeper than half in one pass
-    plan = {"max_cells": 2_000_000}
-    out, changes = coarsen_after_timeout({**plan, "_why": "oversize", "_budget_factor": factor},
-                                         dict(plan), ceiling=8_000_000, internal=False)
-    assert out["max_cells"] == int(factor * 2_000_000) and changes
-    # a stall or a wall still halves it, as before
-    out, _ = coarsen_after_timeout(dict(plan), dict(plan), ceiling=8_000_000, internal=False)
-    assert out["max_cells"] == 1_000_000
-
-
 def test_the_case_budget_is_read_from_the_case(tmp_path):
     (tmp_path / "system").mkdir()
     (tmp_path / "system" / "snappyHexMeshDict").write_text("castellatedMeshControls { maxLocalCells 2000000; "
@@ -131,7 +117,6 @@ def test_a_bulky_body_within_its_budget_keeps_its_plan_unchanged():
     assert final < 1.5 * 2_000_000
     assert castellation_budget(2_000_000, final, margin=1.5) == 2_000_000
     assert castellation_budget(2_000_000, None, margin=1.5) == 2_000_000
-
 
 
 def test_the_brake_measures_against_the_plans_budget_not_the_castellation_budget(tmp_path):

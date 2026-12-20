@@ -212,25 +212,6 @@ def test_a_face_that_is_not_on_the_staged_wall_is_told_never_every_wall(tmp_path
     assert plan[e["id"]]["status"] == "not_applied"
 
 
-def test_snappy_inside_a_part_splits_the_wall_and_folds_it_back(tmp_path):
-    from meshpipeline.engines.snappy.snappy_runner import render_internal_case
-    fm = _box_map()
-    req = _picked_req("8 layers on this face", None, _face(fm))
-    ws = tmp_path / "i"
-    _ready(ws, req, fm)
-    (ws / "system").mkdir(parents=True, exist_ok=True)
-    _staged_box(ws / "constant" / "triSurface" / "wall.stl")
-    names = {"wall": "wall", "inlet": "inlet", "outlet": "outlet"}
-    render_internal_case(ws, names=names, features={k: f"{v}.eMesh" for k, v in names.items()},
-                         interior_point=[0.02, 0.01, 0.005], bbox_min=list(LO), bbox_max=list(HI),
-                         base_cell=0.004, surface_level=2, feature_level=3, n_layers=3, wall_key="wall",
-                         requirements=CR.Ask.of(ws, "snappy"))
-    shm = (ws / "system" / "snappyHexMeshDict").read_text()
-    assert 'wall.stl { type triSurfaceMesh; file "layers_here/wall.stl"; name wall; regions {' in shm
-    assert "wall { nSurfaceLayers 3; } wall_lay1 { nSurfaceLayers 8; }" in shm
-    assert "patches (wall wall_lay1)" in (ws / "system" / "createPatchDict").read_text()
-
-
 def test_cfmesh_cuts_geom_stl_and_writes_the_picked_patch_its_own_layers(tmp_path):
     from meshpipeline.engines.cfmesh import cfmesh_runner as C
     fm = _box_map()

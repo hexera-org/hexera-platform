@@ -4,22 +4,6 @@
 from __future__ import annotations
 
 import meshpipeline.events as E
-from meshpipeline.engines.snappy.drivers import plan_refinements
-
-
-def test_the_plan_is_one_plain_line():
-    ev = E.plan("builder", cells=2_081_224, layers=5,
-                refinements=plan_refinements(surface_level=3, wake=True, boxes=2)).wire()
-    assert ev["type"] == "plan" and ev["stage"] == "builder"
-    assert ev["summary"] == ("about 2.1M cells, 5 wall layers, surface refinement level 3, "
-                             "finer cells in the wake, 2 refinement boxes")
-    assert E.plan("builder", cells=850_000, layers=0).wire()["summary"] == "about 850k cells, no wall layers"
-    assert E.plan("builder", layers=1).wire()["summary"] == "1 wall layer"
-
-
-def test_an_internal_plan_says_the_cells_across_the_bore():
-    assert plan_refinements(cells_across=24, near_wall=True) == ["about 24 cells across the bore",
-                                                                 "a finer band near the wall"]
 
 
 def test_the_mesher_stage_is_carried_as_it_was_said():

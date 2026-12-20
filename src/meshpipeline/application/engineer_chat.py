@@ -106,7 +106,8 @@ def cfd_path(session) -> bool:
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import cfd_engineer as CE
-    return CE.applies({"purpose": getattr(session, "purpose", None) or ""}) \
+    return CE.applies({"purpose": getattr(session, "purpose", None) or "",
+                       "dimensionality": getattr(session, "dimensionality", None) or ""}) \
         and CE.engineer_upload(getattr(session, "geometry_source", None))
 
 

@@ -726,7 +726,6 @@ INVENTORY: list[Group] = [
         EnvVar("DEEPINFRA_WRITE_TIMEOUT", "30", kind="int"),
         EnvVar("MAX_BUILDER_RETRIES", "1", kind="int",
                help="mesh retries after a quality judgement; total build attempts = this + 2 (3 total)"),
-        EnvVar("MAX_SNAPPY_ATTEMPTS", "3", kind="int"),
         EnvVar("BUILDER_INFRA_RETRY_MAX", "2", kind="int",
                help="replays of a builder attempt killed by a TRANSIENT system failure; 0 disables"),
         EnvVar("BUILDER_INFRA_RETRY_BACKOFF_S", "90", kind="int",
@@ -795,11 +794,6 @@ INVENTORY: list[Group] = [
 
     # INTERNAL: the snappy engine's thin-feature layer policy (engines/snappy/layer_policy.py).
     Group("Advanced: snappy thin-feature layer policy", note="INTERNAL. Geometry-adaptive local prism layers: the classifier measures local thickness/sharpness on the tessellated surface and locally reduces layer counts at thin/razor features instead of letting one global count fold cells or collapse everywhere.", vars=[
-        EnvVar("SNAPPY_THIN_LAYER_POLICY", "true", kind="bool", exposure="internal", help="master switch for the thin-feature classifier and its local layer policy"),
-        EnvVar("SNAPPY_THIN_AREA_FLOOR", "0.002", kind="float", exposure="internal", help="act only when thin+razor classes cover at least this wetted-area fraction"),
-        EnvVar("SNAPPY_RAZOR_CELL_FACTOR", "1.0", kind="float", exposure="internal", help="razor threshold: locally thinner than this many wall cells"),
-        EnvVar("SNAPPY_THIN_STACK_FACTOR", "2.0", kind="float", exposure="internal", help="thin threshold: locally thinner than this many two-sided prism stacks"),
-        EnvVar("SNAPPY_SEAL_CAVITIES", "true", kind="bool", exposure="internal", help="external flow: keep out of the mesh any space inside the body that the far field reaches only through gaps narrower than two wall cells (snappy closes the gap on the leak path)"),
     ]),
 
     # EXTERNAL: nobody edits these in .env; a platform or a library supplies them.

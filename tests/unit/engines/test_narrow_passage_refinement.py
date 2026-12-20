@@ -146,16 +146,6 @@ def test_cfmesh_refines_the_narrow_branch_in_a_box_and_sizes_the_band_from_the_t
         for b in out["narrow_regions"])
 
 
-def test_snappy_turns_the_narrow_boxes_into_thin_regions_over_the_wall_level():
-    from meshpipeline.engines.snappy import drivers as D
-    pts = _line([0, 0, 0], [1, 0, 0], 50, 0.002)
-    r = np.full(50, 0.002)
-    field = (pts, r, np.full(50, 1e-5))
-    boxes = D._narrow_passage_boxes(field, wall_cell=0.001, budget_cells=1e7)
-    assert boxes and all({"min", "max", "level_bump"} <= set(b) for b in boxes)
-    assert D._narrow_passage_boxes(None, wall_cell=0.001, budget_cells=1e7) == []
-
-
 def test_a_lid_reads_its_hydraulic_diameter(tmp_path):
     import pyvista as pv
     # annular_001's annulus: a 151 mm bore around a 125 mm rod - the flow crosses a 13 mm gap
@@ -217,12 +207,3 @@ def test_the_declared_size_gives_each_port_its_hydraulic_diameter():
     assert set(dh) == {"pipe", "annulus", "duct"}
 
 
-def test_snappy_sizes_its_bore_by_the_smaller_hydraulic_diameter(monkeypatch):
-    from meshpipeline.engines.snappy import drivers as D
-    monkeypatch.setattr(D, "_lid_hydraulic_diameters", lambda *_a, **_k: {"inlet": 0.037})
-    decl = [{"name": "inlet", "type": "inlet", "diameter_mm": 151.19, "inner_diameter_mm": 124.75}]
-    assert D._port_hydraulic_diameters({}, "wall", decl)["inlet"] == pytest.approx(0.02644)
-    t = {"binding": {"ports": [{"name": "inlet", "role": "inlet", "area_m2": 0.0027,
-                                "opening_area_m2": 0.0179},
-                               {"name": "outlet", "role": "outlet", "area_m2": 0.0027}]}}
-    assert D._bore_port_name(t) == "inlet"

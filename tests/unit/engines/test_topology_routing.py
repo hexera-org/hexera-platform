@@ -55,10 +55,9 @@ def test_unknown_pinned_engine_is_rejected_not_silently_meshed(monkeypatch, tmp_
 
 
 def test_builder_and_executor_key_off_the_neutral_flow_topology():
-    driver_src = (APP / "engines" / "snappy" / "drivers.py").read_text()
     executor_src = (APP / "pipeline" / "executor.py").read_text()
     graph_src = (APP / "pipeline/graph.py").read_text()
-    for src in (driver_src, executor_src):
+    for src in (executor_src,):
         assert 'flow_topology' in src and '"internal"' in src
         # NOT read out of engine_params any more
         assert '("topology") == "internal"' not in src.replace(".get", "")

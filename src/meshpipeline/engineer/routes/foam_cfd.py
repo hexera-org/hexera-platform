@@ -1,7 +1,7 @@
-# Responsibility: The engineer's CFD routes on the OpenFOAM meshers a user names (snappyHexMesh, cfMesh): each build's case written by that mesher's own configure step from the engineer's commands, run by its own runner where the CFD mesher runs, then measured the same way as the hex core's.
+# Responsibility: The engineer's CFD routes on the OpenFOAM meshers a user names (snappyHexMesh, cfMesh), round a body and through a part: each build's case written by that mesher's own configure step from the engineer's commands, run by its own runner where the CFD mesher runs, then measured the same way as the hex core's.
 # Owns: the command-to-strategy mapping for snappyHexMesh and cfMesh, the child program (`python -m meshpipeline.engineer.routes.foam_cfd measure|scene <job.json>`) and the parent's build.
 # Boundaries: no sizing rule of its own - what the engineer did not command is the mesher's own sizing from the part (snappy_runner.configure_mesh, cfmesh_runner.configure_mesh). A command the mesher has no setting for comes back as not done, in plain words, so the engineer can say so or ask for another engine.
-# Collaborates with: engines/cfd_engineer.py (picks this route for a typed engine), engineer/routes/hexcore.py (staging, measures), engines/snappy/snappy_runner.py, engines/cfmesh/cfmesh_runner.py, engines/dispatch.run_engine_local, engines/far_field.py.
+# Collaborates with: engines/cfd_engineer.py (picks this route for a typed engine), engineer/routes/hexcore.py (staging, measures), engineer/routes/hexcore_internal.py and engines/bodyfit/internal.py (the fluid found once through a part, its openings' facts), engines/snappy/snappy_runner.py, engines/cfmesh/cfmesh_runner.py, engines/dispatch.run_engine_local, engines/far_field.py.
 from __future__ import annotations
 
 import json
@@ -163,13 +163,42 @@ class FoamCfd(GmshCfd):
         commands_only(case, None)
         return ""
 
-    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
-              stall_s: float = STALL_S) -> BuildResult:
+    def _configure(self, run_dir: Path, case: Path, job: dict[str, Any], controls: list[dict[str, Any]],
+                   applied: list[dict[str, Any]], notes: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+        """This build's case written by the mesher's own configure step: (what it wrote, the plan kept beside the
+        build). Round a body: the far-field box and the mesher's strategy from the engineer's commands."""
         import meshpipeline.settings.policy as polcfg
         from meshpipeline.cad.analysis import analyze_surface
         from meshpipeline.engines.runtime import get_engine
         from meshpipeline.engines.workspace_facts import contract_patches, contract_wall_patch, read_far_field_request
+        self._stage(case, job)
+        scene = json.loads(Path(job["scene"]).read_text(encoding="utf-8"))
+        surface = self._surface(case)
+        analysis = analyze_surface(surface)
+        ff = read_far_field_request(case) or {}
+        dmin, dmax = far_box(analysis, controls, ff, applied, notes)
+        strategy = self.strategy(controls, scene, analysis, applied, notes)
+        self._last_rows(controls, applied)
+        wall = contract_wall_patch(case) or "wall"
+        got = get_engine(self.name).configure_mesh(
+            case, geometry_file=SURFACE, strategy=strategy, wall_patch=wall,
+            contract_patches=contract_patches(case), args={"domain_min": dmin, "domain_max": dmax},
+            cell_budget=int(polcfg.CELL_HARD_LIMIT), surface=surface)
+        return got, {"engine": self.name, "strategy": strategy, "wall": wall, "domain_min": dmin, "domain_max": dmax}
 
+    def _last_rows(self, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> None:
+        """The rows of the commands this mesher has no setting for (a local rework, the rest): not done, said."""
+        for c in controls:
+            if c.get("op") == "rework":
+                _rows(applied, c, False, f"{self.makes.split(':')[0]} remeshes the whole case: a rework of one "
+                                         "area inside a kept mesh is the hex core's")
+        from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
+        unused_rows(controls, applied)
+        for r in applied:
+            r["note"] = str(r.get("note") or "").replace("the gmsh flow route", self.makes.split(":")[0])
+
+    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
+              stall_s: float = STALL_S) -> BuildResult:
         out = run_dir / "builds" / build_id
         case = out / "case"
         shutil.rmtree(case, ignore_errors=True)
@@ -187,26 +216,11 @@ class FoamCfd(GmshCfd):
                                engine=self.name, applied=applied, notes=notes, error=why)
 
         try:
-            self._stage(case, job)
-            scene = json.loads(scene_path.read_text(encoding="utf-8"))
-            surface = self._surface(case)
-            analysis = analyze_surface(surface)
-            ff = read_far_field_request(case) or {}
-            dmin, dmax = far_box(analysis, controls, ff, applied, notes)
-            strategy = self.strategy(controls, scene, analysis, applied, notes)
-            for c in controls:
-                if c.get("op") == "rework":
-                    _rows(applied, c, False, f"{self.makes.split(':')[0]} remeshes the whole case: a rework of one "
-                                             "area inside a kept mesh is the hex core's")
-            from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
-            unused_rows(controls, applied)
-            for r in applied:
-                r["note"] = str(r.get("note") or "").replace("the gmsh flow route", self.makes.split(":")[0])
-            wall = contract_wall_patch(case) or "wall"
-            got = get_engine(self.name).configure_mesh(
-                case, geometry_file=SURFACE, strategy=strategy, wall_patch=wall,
-                contract_patches=contract_patches(case), args={"domain_min": dmin, "domain_max": dmax},
-                cell_budget=int(polcfg.CELL_HARD_LIMIT), surface=surface)
+            # the mesher's own case skeleton (system/controlDict and the rest), as every fresh attempt of it gets one -
+            # the staged inputs copied in after are files only (19 Dec lab: cfMesh stopped on no controlDict)
+            from meshpipeline.engines.registry import get_spec
+            get_spec(self.name).scaffold_workspace(case)
+            got, plan = self._configure(run_dir, case, job, controls, applied, notes)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the {self.makes.split(':')[0]} case could not be written: {type(exc).__name__}: {exc}")
         if not isinstance(got, dict) or not got.get("success"):
@@ -214,9 +228,7 @@ class FoamCfd(GmshCfd):
         for key in ("size_floor_note", "layers_note"):
             if got.get(key):
                 notes.append(str(got[key]))
-        write_json(out / "plan.json", {"engine": self.name, "strategy": strategy, "wall": wall,
-                                       "domain_min": dmin, "domain_max": dmax,
-                                       "configured": {k: v for k, v in got.items() if k not in ("next",)}})
+        write_json(out / "plan.json", {**plan, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
         try:
             from meshpipeline.engineer.routes.hexcore import run_case
             ran = run_case(case, job_id=self.job_id, pass_no=self._pass(run_dir), engine=self.name)
@@ -274,7 +286,9 @@ class SnappyCfd(FoamCfd):
             _rows(applied, count, True, f"the case is planned for about {int(count['elements']):,} cells (max_cells; "
                                         "snappyHexMesh may build more where the wall needs it - the built count is "
                                         "measured)")
-        base = float(recommend_refinement(analysis, max_cells=int(s.get("max_cells", 8_000_000)))["base_cell"])
+        import meshpipeline.settings.policy as polcfg
+        base = float(recommend_refinement(analysis, max_cells=int(s.get("max_cells", polcfg.CELL_HARD_LIMIT)))
+                     ["base_cell"])
         wall_m = None
         for c in controls:
             if c.get("op") != "size" or not c.get("size_mm"):
@@ -370,8 +384,294 @@ class CfMeshCfd(FoamCfd):
         return s
 
 
-#: the engineer's OpenFOAM routes, by engine name
+#: the engineer's OpenFOAM routes round a body, by engine name
 ROUTES: dict[str, type[FoamCfd]] = {"snappy": SnappyCfd, "cfmesh": CfMeshCfd}
+
+
+# ------------------------------------------------------------------------------------------- through a part
+#: the patch files the inside routes stage each opening and the wall into, under the build's case
+INSIDE_PATCHES = "_inside_patches"
+
+
+def _bore_m(rec: dict[str, Any]) -> float:
+    """The passage the mesher's own wall cell is sized from: the narrowest inlet's hydraulic diameter (metres), else the
+    narrowest opening's, else a quarter of the fluid's smallest side."""
+    from meshpipeline.engines.bodyfit.internal_plan import hydraulic_diameter
+    roles = rec.get("roles") or {}
+    rows = [(str(roles.get(n) or ""), float(o.get("flow_area") or o.get("area") or 0.0))
+            for n, o in (rec.get("openings") or {}).items() if isinstance(o, dict)]
+    inlets = [a for r, a in rows if r == "inlet" and a > 0.0] or [a for _r, a in rows if a > 0.0]
+    if inlets:
+        return hydraulic_diameter(min(inlets))
+    lo, hi = rec.get("bbox_min") or [0, 0, 0], rec.get("bbox_max") or [1, 1, 1]
+    return max(min(float(hi[i]) - float(lo[i]) for i in range(3)) / 4.0, 1e-6)
+
+
+class _Inside:
+    """Flow through a part on an OpenFOAM mesher the user named: the fluid the run found once (engines/bodyfit/
+    internal.stage_fluid, the same staging the hex core plans from), each opening its own patch under the user's
+    name, the wall the fluid touches; the case written by that mesher's own internal configure step from the
+    engineer's commands, run where the CFD mesher runs and measured as the hex core's inside builds are. Mixed in
+    before the mesher's round-a-body route."""
+
+    flow = "internal"
+    #: a chat on this route settles no other engine (engineer/catalog.connected)
+    also_builds: tuple[str, ...] = ()
+
+    def job_words(self) -> str:
+        return (f"This is INTERNAL flow on {self.makes.split(':')[0]}, the mesher the user asked for: the fluid fills "
+                "the part's inside and flows between its openings (the named inlets and outlets below). There is no "
+                "far-field box, no ground and no flow axis to set. " + self.makes.split(":", 1)[-1].strip().capitalize()
+                + "; boundary layers on the whole wetted wall.")
+
+    def named(self) -> list[dict[str, Any]]:
+        from meshpipeline.engineer.routes.hexcore_internal import HexCoreInternal
+        return HexCoreInternal.named(self)  # type: ignore[arg-type]
+
+    def _staged_base(self, run_dir: Path) -> tuple[str, str]:
+        from meshpipeline.engineer.routes.hexcore_internal import HexCoreInternal
+        return HexCoreInternal._staged_base(self, run_dir)  # type: ignore[arg-type]
+
+    def _patch_files(self, case: Path, rec: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        """(the wall's name, each patch's triangle file in the build's case): the wall as the staged one-file boundary
+        holds it (every blind face and left-out opening folded in), each opening its staged lid."""
+        from meshpipeline.cad.stl_io import read_stl_solids, write_stl_binary
+        from meshpipeline.engines.bodyfit.internal import FLUID_BOUNDARY, _abs
+        wall = str(rec.get("wall_name") or "wall")
+        here = case / INSIDE_PATCHES
+        here.mkdir(parents=True, exist_ok=True)
+        srcs: dict[str, Any] = {}
+        for k, v in (rec.get("stls") or {}).items():
+            srcs[wall if k in ("wall", wall) else str(k)] = str(_abs(case, str(v)))
+        try:
+            solids = read_stl_solids(case / FLUID_BOUNDARY) if (case / FLUID_BOUNDARY).exists() else {}
+        except Exception:  # noqa: BLE001 - the staged wall file stands
+            solids = {}
+        import numpy as np
+        tris = np.asarray(solids.get(wall) or [], float).reshape(-1, 3, 3)
+        if len(tris):
+            write_stl_binary(here / "wall.stl", tris)
+            srcs[wall] = str(here / "wall.stl")
+        return wall, srcs
+
+    def _configure(self, run_dir: Path, case: Path, job: dict[str, Any], controls: list[dict[str, Any]],
+                   applied: list[dict[str, Any]], notes: list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+        from meshpipeline.engineer.routes.hexcore import commands_only
+        from meshpipeline.engineer.routes.hexcore_internal import NO_BOX, copy_staged
+        from meshpipeline.engines.bodyfit.internal import read_staged
+        base, why = self._staged_base(run_dir)
+        if not base:
+            return {"success": False, "error": why}, {}
+        self.base = base
+        if not copy_staged(Path(base), case):
+            return {"success": False, "error": "the fluid inside the part was not found before this build"}, {}
+        commands_only(case, None)
+        rec = dict((read_staged(case) or {}).get("rec") or {})
+        if not rec.get("interior_point") or not rec.get("stls"):
+            return {"success": False, "error": "the fluid inside the part was not found before this build"}, {}
+        scene = json.loads(Path(job["scene"]).read_text(encoding="utf-8"))
+        wall, srcs = self._patch_files(case, rec)
+        for c in controls:
+            if c.get("op") in ("flow", "domain", "ground"):
+                _rows(applied, c, False, NO_BOX)
+        strategy = self.inside_strategy(controls, scene, rec, applied, notes)
+        self._last_rows(controls, applied)
+        got = self.write_inside(case, rec, wall, srcs, strategy)
+        roles = rec.get("roles") or {}
+        # each opening as the case's patch is named (the meshers' surface names: letters, digits and _)
+        ports = [{"name": _surface_name(n), "role": str(roles.get(n) or "outlet")} for n in srcs if n != wall]
+        return got, {"engine": self.name, "flow": "internal", "strategy": strategy, "wall": wall, "ports": ports}
+
+    def inside_strategy(self, controls, scene, rec, applied, notes) -> dict[str, Any]:
+        raise NotImplementedError
+
+    def write_inside(self, case: Path, rec: dict[str, Any], wall: str, srcs: dict[str, Any],
+                     strategy: dict[str, Any]) -> dict[str, Any]:
+        raise NotImplementedError
+
+
+def _surface_name(name: str) -> str:
+    """An opening's name as the meshers name its surface: ASCII letters, digits and _, every other character _."""
+    return "".join(ch if (ch.isascii() and ch.isalnum()) or ch == "_" else "_" for ch in name) or name
+
+
+def _box_of_region(r: dict[str, Any]) -> tuple[list[float], list[float], str] | None:
+    """A region in the fluid (the engineer's mm) as the box round it, in metres, with what it was."""
+    from meshpipeline.engineer.routes.hexcore import _region_m
+    got = _region_m(r)
+    if got is None:
+        return None
+    kind, v = next(iter(got.items()))
+    if kind == "box":
+        return [min(v[i], v[i + 3]) for i in range(3)], [max(v[i], v[i + 3]) for i in range(3)], "the box"
+    if kind == "sphere":
+        return [v[i] - v[3] for i in range(3)], [v[i] + v[3] for i in range(3)], "the box round the sphere"
+    rad = max(v[6:]) if len(v) > 6 else 0.0
+    return ([min(v[i], v[i + 3]) - rad for i in range(3)], [max(v[i], v[i + 3]) + rad for i in range(3)],
+            f"the box round the {kind}")
+
+
+class SnappyInside(_Inside, SnappyCfd):
+    """snappyHexMesh through a part: the background box round the fluid, castellated to the wall and the openings,
+    cut at the point inside the fluid the staging found, snapped, layers added. Sizes are levels: each halves the
+    background cell; the cells touching the wall are one level finer than the wall's own in a band eight cells deep."""
+
+    def defaults(self, scene) -> dict[str, Any]:
+        from meshpipeline.engines.snappy import snappy_runner as R
+        return {"wall_cells": {"rule": f"the narrowest inlet's hydraulic diameter over {R.INTERNAL_CELLS_ACROSS}, "
+                               "halved again in a band of cells along the wall (snappyHexMesh's near-wall band)"},
+                "openings": "each opening its own patch, refined until its mouth stays open",
+                "layers": {"count": R.INTERNAL_LAYERS, "growth": R.INTERNAL_EXPANSION,
+                           "rule": f"{R.INTERNAL_LAYERS} layers growing {R.INTERNAL_EXPANSION:g}, the last "
+                                   f"{R.INTERNAL_LAST_LAYER_REL:g} of the wall cell, on the whole wetted wall"},
+                "cells_without_asking": _cell_limit(),
+                "not_on_this_mesher": "a far-field box, a ground, a flow axis, sizes on single faces, layers on "
+                                      "chosen faces only (count 0 for none); a region in the fluid is refined as the "
+                                      "box round it"}
+
+    def inside_strategy(self, controls, scene, rec, applied, notes) -> dict[str, Any]:
+        from meshpipeline.engines.snappy import snappy_runner as R
+        bore = _bore_m(rec)
+        wall_m = bore / R.INTERNAL_CELLS_ACROSS / 2.0      # the cells on the wall: the near-wall band's
+        s: dict[str, Any] = {"max_cells": _cell_limit(), "quality": "balanced", "n_layers": R.INTERNAL_LAYERS,
+                             "expansion": R.INTERNAL_EXPANSION, "last_layer_rel": R.INTERNAL_LAST_LAYER_REL}
+        sized = False
+        for c in controls:
+            if c.get("op") == "count_target" and c.get("elements"):
+                s["max_cells"] = int(float(c["elements"]))
+                _rows(applied, c, True, f"snappyHexMesh may make at most {s['max_cells']:,} cells (maxGlobalCells: it "
+                                        "stops refining there); the wall cell sets how fine it is - the built count "
+                                        "is measured")
+        boxes: list[tuple[dict[str, Any], float, list, list, str]] = []
+        for c in controls:
+            if c.get("op") != "size" or not c.get("size_mm"):
+                continue
+            size = float(c["size_mm"]) * 1e-3
+            regions = [w for w in c.get("where") or [] if isinstance(w, dict)]
+            if regions:
+                for r in regions:
+                    got = _box_of_region(r)
+                    if got is not None:
+                        boxes.append((c, size, got[0], got[1], got[2]))
+                if not any(b[0] is c for b in boxes):
+                    _rows(applied, c, False, "not applied: the region could not be read (a box, sphere, cylinder, "
+                                             "cone or point with a radius)")
+            elif not _whole_wall(c.get("where"), scene):
+                _rows(applied, c, False, "not applied: snappyHexMesh's settings here size the whole wall, not single "
+                                         "faces; set the size on the whole wall, or use the hex core for one face")
+            else:
+                wall_m, sized = size, True
+                _rows(applied, c, True, f"wall cells of {_mm(size)} in a band along the wall, twice that beyond it "
+                                        "(snappyHexMesh sizes in halvings; the built size is measured)")
+        if not sized:
+            notes.append(f"wall cells: snappyHexMesh's own size inside a part, {_mm(wall_m)} (the inlet's "
+                         f"{_mm(bore)} bore over {R.INTERNAL_CELLS_ACROSS}, halved along the wall)")
+        s["wall_m"] = wall_m
+        thin = []
+        for c, size, lo, hi, what in boxes:
+            bump = max(1, int(round(math.log2(max(2.0 * wall_m / size, 1.0)))))
+            thin.append({"min": lo, "max": hi, "level_bump": bump})
+            _rows(applied, c, True, f"cells of about {_mm(2.0 * wall_m / 2 ** bump)} in {what} (snappyHexMesh refines "
+                                    f"{bump} level(s) past the wall's there; the built size is measured)")
+        s["boxes"] = thin
+        for c in controls:
+            if c.get("op") != "layers":
+                continue
+            if not _whole_wall(c.get("where"), scene):
+                _rows(applied, c, False, "inside a part the layers grow on the whole wetted wall, not on chosen faces "
+                                         "only: set them on the wall (count 0 for none)")
+                continue
+            n = int(c.get("count") if c.get("count") is not None else R.INTERNAL_LAYERS)
+            s["n_layers"] = max(0, n)
+            words = f"{n} layers on the whole wetted wall" if n else "no boundary layers"
+            if n and c.get("growth"):
+                s["expansion"] = max(float(c["growth"]), 1.0)
+                words += f", growing {s['expansion']:g}"
+            if n and c.get("first_mm"):
+                g = float(s["expansion"])
+                s["last_layer_rel"] = round(float(c["first_mm"]) * 1e-3 * g ** (n - 1) / wall_m, 4)
+                words += (f", the last {s['last_layer_rel']:g} of the wall cell (from a first layer of "
+                          f"{float(c['first_mm']):g} mm)")
+            _rows(applied, c, True, words)
+        for c in controls:
+            if c.get("op") == "quality_limits":
+                skew = c.get("max_skewness")
+                if skew is not None and float(skew) <= 4.0:
+                    s["quality"] = "strict"
+                    _rows(applied, c, True, "snappyHexMesh's strict quality controls (checkMesh skewness under 4)")
+                else:
+                    _rows(applied, c, False, "not applied: snappyHexMesh has its balanced and strict quality controls "
+                                             "only (strict: skewness under 4); the built figures are measured")
+        return s
+
+    def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:
+        from meshpipeline.engines.bodyfit.internal_plan import hydraulic_diameter
+        from meshpipeline.engines.snappy import snappy_runner as R
+        prep = R.prepare_surface_internal(case, surfaces_src=srcs)
+        level = R.INTERNAL_SURFACE_LEVEL
+        planned = 2.0 * float(strategy["wall_m"])          # the wall's level; the band along it is one finer
+        sizes = {n: hydraulic_diameter(float(o.get("flow_area") or o.get("area") or 0.0))
+                 for n, o in (rec.get("openings") or {}).items()
+                 if isinstance(o, dict) and float(o.get("flow_area") or o.get("area") or 0.0) > 0.0}
+        summary = R.render_internal_case(
+            case, names=prep["names"], features=prep["features"], wall_key=wall,
+            interior_point=rec["interior_point"], bbox_min=rec["bbox_min"], bbox_max=rec["bbox_max"],
+            base_cell=planned * 2 ** level, surface_level=level, feature_level=level + 1,
+            n_layers=int(strategy["n_layers"]), last_layer_rel=float(strategy["last_layer_rel"]),
+            max_cells=int(strategy["max_cells"]), quality=str(strategy["quality"]), port_sizes=sizes,
+            thin_regions=list(strategy.get("boxes") or []), expansion_ratio=float(strategy["expansion"]))
+        return {"success": True, **summary}
+
+
+class CfMeshInside(_Inside, CfMeshCfd):
+    """cfMesh through a part: the fluid's own closed boundary (the wall and each opening's lid), filled with hexahedra
+    inside and polyhedra at the wall, every passage that carries an opening meshed (cartesianMesh has no seed point)."""
+
+    def defaults(self, scene) -> dict[str, Any]:
+        return {"wall_cells": "cfMesh's own size inside a part: about 15 cells across the passages it measures on the "
+                              "staged wall, refined by halving from its background cell",
+                "openings": "each opening its own patch",
+                "layers": "cfMesh's own standard stack on the whole wetted wall when no layers are set",
+                "cells_without_asking": _cell_limit(),
+                "not_on_this_mesher": "a far-field box, a ground, a flow axis, sizes on single faces, layers on "
+                                      "chosen faces only (count 0 for none)"}
+
+    def inside_strategy(self, controls, scene, rec, applied, notes) -> dict[str, Any]:
+        s = self.strategy([c for c in controls if c.get("op") != "layers" or _whole_wall(c.get("where"), scene)],
+                          scene, {}, applied, notes)
+        for c in controls:
+            if c.get("op") == "layers" and not _whole_wall(c.get("where"), scene):
+                _rows(applied, c, False, "inside a part the layers grow on the whole wetted wall, not on chosen faces "
+                                         "only: set them on the wall (count 0 for none)")
+            elif c.get("op") == "count_target" and c.get("elements"):
+                s["_cells"] = int(float(c["elements"]))
+                _rows(applied, c, True, f"cfMesh's plan is held to about {s['_cells']:,} cells (its own estimate; the "
+                                        "built count is measured)")
+        return s
+
+    def write_inside(self, case, rec, wall, srcs, strategy) -> dict[str, Any]:
+        from meshpipeline.cad.internal_surface import bound_patches
+        from meshpipeline.engines.cfmesh import cfmesh_runner as C
+        from meshpipeline.engines.region_check import record_port_openings, trusted_declaration
+        from meshpipeline.engines.workspace_facts import contract_patches, contract_wall_patch
+        decl = bound_patches(case, [p for p in self.state.get("intake_patches") or [] if isinstance(p, dict)])
+        bore = not rec.get("fluid_domain")
+        sizing = trusted_declaration(decl, record_port_openings(case, rec.get("openings"), bore=bore,
+                                                                intake_patches=decl))
+        cells = int(strategy.pop("_cells", 0) or 0) or _cell_limit()
+        return C.configure_staged(case, t=rec, srcs=srcs, wall_key=wall, declaration=decl,
+                                  sizing_declaration=sizing, strategy=strategy,
+                                  wall_patch=contract_wall_patch(case) or wall,
+                                  contract_patches=contract_patches(case), args={}, cell_budget=cells)
+
+
+def _cell_limit() -> int:
+    import meshpipeline.settings.policy as polcfg
+    return int(polcfg.CELL_HARD_LIMIT)
+
+
+#: the engineer's OpenFOAM routes through a part, by engine name (engines/cfd_engineer.THROUGH_A_PART)
+INSIDE_ROUTES: dict[str, type[FoamCfd]] = {"snappy": SnappyInside, "cfmesh": CfMeshInside}
 
 
 # ---------------------------------------------------------------------------------------------------- child side
@@ -421,10 +721,16 @@ def _measure(job: dict[str, Any]) -> None:
         if built is not None:
             facts["layers"] = {"all": built, **{p["id"]: built for p in scene["parts"]},
                                **{f["id"]: built for f in scene["faces"]}}
-        dmin, dmax = plan.get("domain_min") or [], plan.get("domain_max") or []
         facts["cfd"] = {"engine": engine, "patches": [p["name"] for p in patches],
-                        "box_mm": [round(float(v) * 1e3, 3) for v in [*dmin, *dmax]],
                         "layer_coverage_pct": q.get("layer_coverage_pct")}
+        if plan.get("flow") == "internal":
+            # through a part: each opening as the delivered patch is, and the fluid the staging found
+            from meshpipeline.engineer.routes.hexcore_internal import opening_facts
+            from meshpipeline.engines.bodyfit.internal import staged_facts
+            facts["cfd"].update(flow="internal", openings=opening_facts(ws, plan), fluid=staged_facts(ws))
+        else:
+            dmin, dmax = plan.get("domain_min") or [], plan.get("domain_max") or []
+            facts["cfd"]["box_mm"] = [round(float(v) * 1e3, 3) for v in [*dmin, *dmax]]
         facts["downloads"] = downloads(ws)
         np.savez_compressed(out / "mesh_facts.npz", **arrays)
         write_json(out / "mesh_facts.json", facts)

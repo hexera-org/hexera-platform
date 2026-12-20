@@ -91,6 +91,6 @@ def test_only_a_kept_route_s_flow_run_still_moves_for_the_asks(ES, monkeypatch):
     # on Opus's run - whichever engine it is on - no rule moves it for the words (clean-out wave 2, R/D3)
     assert asyncio.run(ES.engine_for_asks(_opus_run(ask, engine="vmtk", purpose="internal_cfd"), "vmtk")) == {}
     # a kept route's run (the 2D flow route, lead decision 2) keeps ENG-10
-    st = _opus_run(ask, engine="vmtk", purpose="internal_cfd", run_owner="kept")
+    st = _opus_run(ask, engine="vmtk", purpose="internal_cfd", run_owner="kept", dimensionality="2D")
     up = asyncio.run(ES.engine_for_asks(st, "vmtk"))
     assert up["engine"] in ("snappy", "cfmesh") and up["engine_ladder"]["asks"]["from"] == "vmtk"

@@ -6,10 +6,6 @@ from __future__ import annotations
 
 import math
 
-import pytest
-
-from meshpipeline.engines.snappy.drivers import _bind_declared_ports, _bore_area_m2
-
 
 def circle_area(d_mm: float) -> float:
     return math.pi * (d_mm / 2.0) ** 2 * 1e-6
@@ -36,69 +32,6 @@ WYE_PATCHES = [
      "interchangeable_with": ["inlet_1"]},
     {"name": "outlet", "type": "outlet", "diameter_mm": 60},
 ]
-
-
-class TestTheBindingSeam:
-    def test_declared_patches_rekey_the_tessellation(self):
-        t, wall_key, note = _bind_declared_ports(WYE_T, WYE_PATCHES)
-        assert wall_key == "pipe_wall"
-        assert set(t["stls"]) == {"pipe_wall", "inlet_1", "inlet_2", "outlet"}
-        assert set(t["openings"]) == {"inlet_1", "inlet_2", "outlet"}
-        assert "pipe_wall" in note and "outlet" in note
-
-    def test_no_declaration_keeps_engine_names_and_the_guess_note(self):
-        t, wall_key, note = _bind_declared_ports(WYE_T, [])
-        assert t is WYE_T and wall_key == "wall" and note == ""
-
-    def test_a_bind_failure_propagates_as_binderror(self):
-        from meshpipeline.engines.port_binding import BindError
-        bad = [{"name": "pipe_wall", "type": "wall"},
-               {"name": "feed", "type": "inlet", "diameter_mm": 200}]  # matches nothing
-        with pytest.raises(BindError):
-            _bind_declared_ports(WYE_T, bad)
-
-    def test_the_bore_comes_from_the_declared_inlet_not_the_biggest_hole(self):
-        t, _wall, _note = _bind_declared_ports(WYE_T, WYE_PATCHES)
-        # engine guessed the 60mm collector as "inlet"; the DECLARED inlets are the 40mm feeds
-        assert _bore_area_m2(t) == pytest.approx(circle_area(40))
-
-    def test_without_a_declaration_the_bore_keeps_the_engine_guess(self):
-        assert _bore_area_m2(WYE_T) == pytest.approx(circle_area(60))
-
-
-class TestRingPortBoreSizing:
-    # Job 11b50253 follow-up: a thin-walled duct's bound port face is ~5014 mm2 of ring
-    # metal around a 497,059 mm2 bore. The resolution yardstick must follow the BORE the
-    # evidence row's opening_area_m2 carries - sizing from the metal ring re-runs the
-    # mesh ~10x over-refined into the cell budget. Rows without an opening (solid-disc
-    # ports) must size by area_m2 exactly as before.
-    def _t(self, ports):
-        return {"binding": {"wall_name": "duct_wall", "ports": ports,
-                            "folded_into_wall": []}}
-
-    def test_a_ring_port_sizes_by_the_opening_its_inner_wire_encloses(self):
-        t = self._t([{"name": "inlet", "role": "inlet", "engine_key": "outlet",
-                      "centroid": [0.0, 0.0, 0.0],
-                      "area_m2": 5014e-6, "opening_area_m2": 0.497059}])
-        assert _bore_area_m2(t) == 0.497059
-
-    def test_a_disc_port_without_an_opening_sizes_exactly_as_before(self):
-        t = self._t([{"name": "inlet", "role": "inlet", "engine_key": "inlet",
-                      "centroid": [0.0, 0.0, 0.0], "area_m2": 0.004}])
-        assert _bore_area_m2(t) == 0.004          # the pre-ring behaviour, byte-exact
-
-    def test_the_largest_declared_inlet_still_wins_across_mixed_rows(self):
-        # a ring inlet's true bore competes against a disc inlet's face area; outlets
-        # stay out of the pool while any inlet exists - both rules unchanged
-        t = self._t([
-            {"name": "feed_a", "role": "inlet", "engine_key": "inlet",
-             "centroid": [0.0, 0.0, 0.0], "area_m2": 5014e-6,
-             "opening_area_m2": 0.497059},
-            {"name": "feed_b", "role": "inlet", "engine_key": "outlet_1",
-             "centroid": [0.1, 0.0, 0.0], "area_m2": 0.004},
-            {"name": "drain", "role": "outlet", "engine_key": "outlet_2",
-             "centroid": [0.2, 0.0, 0.0], "area_m2": 0.9}])
-        assert _bore_area_m2(t) == 0.497059
 
 
 class TestRendererWallKeyThreading:

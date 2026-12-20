@@ -87,6 +87,46 @@ from meshpipeline.render.review_artifacts import (  # noqa: F401
 
 logger = logging.getLogger(__name__)
 
+
+def _finite_number(v: object) -> float | None:
+    """A finite float from a number or a clean numeric string, else None. A bool is not one."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        f = float(v)
+    elif isinstance(v, str):
+        try:
+            f = float(v.strip())
+        except ValueError:
+            return None
+    else:
+        return None
+    return f if math.isfinite(f) else None
+
+
+def plan_int(strategy: object, key: str, default: int) -> int:
+    """`strategy[key]` as a whole number, or `default` when it is missing or not a usable number.
+    A list (a [min, max] level pair) reads its last entry. Never raises."""
+    v = strategy.get(key) if isinstance(strategy, dict) else None
+    if isinstance(v, (list, tuple)):
+        v = v[-1] if v else None
+    f = _finite_number(v)
+    return int(round(f)) if f is not None else int(default)
+
+
+def plan_float(strategy: object, key: str, default: float) -> float:
+    """`strategy[key]` as a finite float, or `default`. Never raises."""
+    v = strategy.get(key) if isinstance(strategy, dict) else None
+    f = _finite_number(v)
+    return f if f is not None else float(default)
+
+
+#: THE INTERNAL CASE'S OWN SIZES when nothing is set (PLAN-cfd-new1, the snappy internal route since 2026-10): the
+#: wall cell is the inlet bore's hydraulic diameter over 24, written as surface level 2 on a background cell four wall
+#: cells wide; 3 layers, the last 0.3 of the wall cell (relative sizes), growing 1.2
+INTERNAL_CELLS_ACROSS, INTERNAL_SURFACE_LEVEL, INTERNAL_LAYERS, INTERNAL_LAST_LAYER_REL = 24, 2, 3, 0.3
+INTERNAL_EXPANSION = 1.2
+
 #: The wake's refinement boxes are named <_WAKE_BOX><tier> in the dictionary's geometry.
 _WAKE_BOX = "wakeTier"
 #: PLAN-cfd-7: the refinement box round the body (engines/wake_region.plan_near_body)
@@ -560,7 +600,6 @@ def _domain_box(analysis: dict, strategy, symmetry, flow_axis, ruler_m, ground, 
         raise ValueError(f"a ground plane lies across {'xyz'[int(floor[0])]}, so the flow cannot "
                          f"travel along {flow_axis} as well")
     m = (strategy or {}).get("domain_margin") or {}
-    from meshpipeline.engines.snappy.planner import plan_float
     m = m if isinstance(m, dict) else {}
     up, dn = plan_float(m, "up", 2.0), plan_float(m, "down", 4.0)
     side, vert = plan_float(m, "side", 2.0), plan_float(m, "vert", 2.0)
@@ -825,7 +864,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     strategy = strategy or {}
     rec = recommendation
     base = rec["base_cell"]
-    # CFDREQ-1..7: THE USER'S REQUIREMENTS from their notes (engines/cfd_requirements.Ask, the driver reads it). None:
+    # CFDREQ-1..7: THE USER'S REQUIREMENTS from their notes (engines/cfd_requirements.Ask; no caller passes one since the rules driver left). None:
     # every line below writes exactly the case it always has
     _ask = requirements
     if (dimensionality or "3D").upper() == "2D":
@@ -876,7 +915,6 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
     if _ask is not None:
         floor = max(0, floor)
     ceil_ = min(_HARD_MAX_LEVEL, max(floor, int(rec.get("afford_level", floor)) + deficit))
-    from meshpipeline.engines.snappy.planner import plan_float, plan_int
     so = strategy.get("surface_level")
     lvl = floor if not so else max(floor, min(plan_int(strategy, "surface_level", floor - deficit)
                                               + deficit, ceil_))
@@ -1172,7 +1210,7 @@ def render_snappy_case(workspace, *, surface_name: str, feature_file: str, analy
             base_cells=_body_cast(),
             n_layers=max([n_layers, *layer_counts.values()]) if _any_layers else 0,
             wall_area=analysis.get("surface_area"),
-            # CFDREQ-3: within the user's own count when they set one (engines/snappy/drivers._plan_limit)
+            # CFDREQ-3: within the user's own count when they set one (the strategy's _cell_limit)
             limit=strategy.get("_cell_limit"))
         for k, b in enumerate(_gap.regions if _gap is not None else []):
             _lvl = min(_HARD_MAX_LEVEL, smax + int(b.get("level_bump", 1)))
@@ -1547,29 +1585,52 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
     from meshpipeline.engines.declared_boundary import body_walls, farfield_name
     measured = require_metre_surface(surface, workspace, geometry_file)
     analysis = analyze_surface(measured)
-    rec = recommend_refinement(analysis, max_cells=int(strategy.get("max_cells", 8_000_000)))
+    import meshpipeline.settings.policy as polcfg
+    rec = recommend_refinement(analysis, max_cells=int(strategy.get("max_cells", polcfg.CELL_HARD_LIMIT)))
     # a declared ground plane is the box's floor, laid by the domain whichever path authors it -
     # and where it sits is the body's contact's call, the same on both paths
     ground = ground_patch_name(contract_patches)
     contact = measure_contact(read_stl_triangles(Path(measured.path))) if ground else None
     # the far field and the body walls under the names the user approved - never the model's args
     farfield = farfield_name(contract_patches)
+    # THE DECLARED SYMMETRY: one patch is a half-model cut on a plane, two the end caps of a swept slab - placed on the
+    # body's own cut faces, or the case is refused here in plain words (never a case the patch contract stops later)
+    syms = [str(p.get("name")) for p in contract_patches or []
+            if isinstance(p, dict) and str(p.get("type") or "").strip() == "symmetry" and p.get("name")]
+    symmetry = None
+    if syms:
+        symmetry = (detect_slab_symmetry(analysis, syms[0], syms[1]) if len(syms) >= 2
+                    else detect_symmetry_plane(analysis, syms[0]))
+        if symmetry is None:
+            return {"success": False, "error": (
+                f"the symmetry boundaries {', '.join(repr(n) for n in syms)} were declared, but this body has no "
+                "coplanar cut face" + ("s at both ends" if len(syms) >= 2 else "") + " to lay them on - mesh the "
+                "whole body without symmetry, or upload the half-model")}
     if args.get("domain_min") and args.get("domain_max"):
         dmin, dmax = list(args["domain_min"]), list(args["domain_max"])
         if ground:
             _lay_floor(dmin, analysis["bbox_min"], contact)
+        if symmetry and symmetry.get("slab"):
+            ax = int(symmetry["axis"])
+            dmin[ax], dmax[ax] = symmetry["pos_lo"], symmetry["pos_hi"]
+        elif symmetry:
+            ax = int(symmetry["axis"])
+            if symmetry["side"] == "min":
+                dmin[ax] = symmetry["pos"]
+            else:
+                dmax[ax] = symmetry["pos"]
     else:
-        dmin, dmax = domain_from_strategy(analysis, strategy, ground=bool(ground),
+        dmin, dmax = domain_from_strategy(analysis, strategy, symmetry, ground=bool(ground),
                                           contact=contact)
     prep = prepare_surface(
         workspace, geometry_file=geometry_file, domain_min=dmin, domain_max=dmax,
         wall_patch=wall_patch, farfield_patch=farfield,
         feature_angle=float(args.get("feature_angle", 150)),
-        body_walls=body_walls(contract_patches) or None)
+        body_walls=body_walls(contract_patches) or None, symmetry_faces=symmetry_box_faces(symmetry))
     summary = render_snappy_case(
         workspace, surface_name=prep["surface_name"], feature_file=prep["feature_file"],
         analysis=analysis, recommendation=rec, domain_min=dmin, domain_max=dmax,
-        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground,
+        strategy=strategy, dimensionality=args.get("dimensionality", "3D"), ground=ground, symmetry=symmetry,
         surface_regions=prep.get("surface_regions") or None, farfield=farfield,
         class_regions=False,
         # no flow axis reaches this tool: the wake goes where the box has the most room behind
@@ -1622,7 +1683,7 @@ def prepare_surface_internal(workspace, *, surfaces_src: dict, feature_angle: fl
 NEAR_BAND_WALL_CELLS = 8.0
 NEAR_BAND_EXTENT_FRACTION = 0.02
 #: The share of the run's cell budget the band may spend. The narrow-passage and thin-feature
-#: boxes are each held to half the budget too (drivers.py); what the band costs is estimated by
+#: boxes are each held to half the budget too; what the band costs is estimated by
 #: near_band_cost, and a band over its share is made shallower - or dropped - before the mesher
 #: runs, not cut off by maxGlobalCells part way through a refinement level.
 NEAR_BAND_BUDGET_SHARE = 0.5
@@ -1673,7 +1734,7 @@ def plan_near_band(*, wall_cell: float, default_depth: float, budget_cells: floa
     - and when even that one wall cell of band would cost more than `share` of the HARD limit
       (`hard_cells`) - the layers on the finer wall faces alone can be - there is no band, and the
       wall is meshed at its planned cell. Every passage still gets its cells across from the
-      wall cell, and a passage too narrow for it is refined locally (drivers._narrow_passage_boxes).
+      wall cell, and a passage too narrow for it is refined locally (a thin-region box).
     """
     h = float(wall_cell)
     allowance = float(share) * float(budget_cells)
@@ -1807,14 +1868,6 @@ class _LayerBridge(Mapping):
         return 3
 
 
-def _narrowest_planned_gap(ws: Path) -> float | None:
-    """The narrowest gap the case's gap plan found (engines/gap_sizing's record beside the case), or None."""
-    from meshpipeline.engines.gap_sizing import read_record
-    rec = read_record(ws) or {}
-    v = rec.get("narrowest_m")
-    return float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
-
-
 def stack_cap(layer_cell: float, narrowest_gap_m: float | None) -> float:
     """CFDREQ-9, THE STACK'S CEILING (rulebook 75): a resolved wall's stack no thicker than the cells it grows into,
     nor than STACK_GAP_SHARE of the narrowest gap the plan found - past either, snappyHexMesh cuts the stack where the
@@ -1859,9 +1912,8 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                          thin_regions: list | None = None,
                          near_band_depth: float | None = None,
                          distance_regions: list | None = None,
-                         requirements=None) -> dict:
+                         expansion_ratio: float = 1.2) -> dict:
     ws = Path(workspace)
-    _ask = requirements          # CFDREQ-1..7 (engines/cfd_requirements.Ask); None: the case it always wrote
     ext = [float(bbox_max[i] - bbox_min[i]) for i in range(3)]
     maxext = max(ext)
     pad = max(2.0 * base_cell, 0.03 * maxext)
@@ -1896,10 +1948,6 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
     port_lvls = _port_levels(base_cell=base_actual, default_level=port_level, smin=smin,
                              port_sizes=port_sizes, sealed_before=sealed_before,
                              hard_max=_HARD_MAX_LEVEL)
-    if _ask is not None:
-        from meshpipeline.engines import cfd_requirements as CR
-        port_lvls = CR.snappy_port_levels(_ask, port_lvls, names, wall_key, base_m=base_actual,
-                                          hard_max=_HARD_MAX_LEVEL, roles=CR.port_roles(ws))
     # The near-wall band exists to give the wall a few FINE cells of depth. Scaling it by
     # base_cell made it 3 base cells deep - with an inflated base_cell that was most of
     # the domain at max level (the same detonation). Scale by the actual WALL cell.
@@ -1980,27 +2028,6 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                  f"name {_dr['name']}; }} ")
         thin_refine += (f"{_dr['name']} {{ mode distance; "
                         f"levels (({float(_dr['distance_m']):.6g} {_lvl})); }} ")
-    # CFDREQ-34: a size typed with faces picked on the model - each picked place's own surface (picked_<n>.stl)
-    # refines the cells within a few of its cells; a distance refinement, so never a patch and the wall's layers stay
-    _picked: list[dict] = []
-    _layer_bridge = None
-    if _ask is not None:
-        from meshpipeline.engines import cfd_requirements as _CRp
-        # CFDREQ-9 / CFDREQ-36: the layer bridge snappy_dict sizes the y+ stack with below, read once - the picked
-        # face is priced with the stack the dict will write (the elbow: 16 layers, not the plan's 3)
-        _layer_bridge = _layer_bridge_room(ws / "constant" / "triSurface" / f"{names[wall_key]}.stl",
-                                           base_actual / (2 ** near_level), max_cells,
-                                           [ws / "constant" / "triSurface" / f"{n}.stl"
-                                            for k, n in names.items() if k != wall_key],
-                                           narrowest_gap_m=_narrowest_planned_gap(ws))
-        _stack = _CRp.snappy_layers_written(_ask, n_layers, wall_cell_m=base_actual / (2 ** near_level),
-                                            bridge=_layer_bridge, last_rel=last_rel)
-        # the wall's own cell is the near band's (CFDREQ-36 prices the picked face against the wall as built)
-        _picked = _CRp.snappy_picked(_ask, ws, base_m=base_actual, wall_level=int(max(smax, near_level)),
-                                     hard_max=_HARD_MAX_LEVEL, box=(bbox_min, bbox_max), layers=_stack)
-    for _pk in _picked:
-        geom += f"{_pk['name']} {{ type triSurfaceMesh; file \"{_pk['file']}\"; name {_pk['name']}; }} "
-        thin_refine += f"{_pk['name']} {{ mode distance; levels (({_pk['distance_m']:.6g} {_pk['level']})); }} "
     # a small port's rim must be feature-snapped at least as finely as its surface is
     # refined, or snapping re-opens the very cells the refinement just won
     feat_entries = "".join(
@@ -2012,28 +2039,8 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
                               f"{port_lvls.get(p, port_level)}); "
                               f"patchInfo {{ type patch; }} }} "
                               for p in names if p != wall_key))
-    # CFDREQ-64: BOUNDARY LAYERS TYPED WITH FACES PICKED - the wall's triangles on those faces become regions of their
-    # own (a split surface under triSurface/layers_here), each with its own count, folded back into the wall after
-    from meshpipeline.engines import cfd_layers_here as _LH
-    _lh_split = None
     _wall_layers = f"{wall} {{ nSurfaceLayers {n_layers}; }}"
     _any_lay = n_layers > 0
-    _lh_n: dict = {}
-    if _ask is not None:
-        _lh_split = _LH.split_surface(_ask, ws, ws / "constant" / "triSurface" / f"{wall}.stl", wall, None,
-                                      box=(bbox_min, bbox_max))
-        if _lh_split is not None:
-            _lh_n = _LH.counts(_ask, _lh_split, {wall: n_layers}, default=n_layers)
-            _regs = " ".join(f"{r} {{ name {r}; }}" for r in _lh_split.names)
-            geom = geom.replace(f"{wall}.stl {{ type triSurfaceMesh; name {wall}; }} ",
-                                f'{wall}.stl {{ type triSurfaceMesh; file "{_lh_split.file}"; name {wall}; '
-                                f"regions {{ {_regs} }} }} ", 1)
-            _rlv = " ".join(f"{r} {{ level ({smin} {smax}); patchInfo {{ type wall; }} }}" for r in _lh_split.names)
-            refine_surfs = refine_surfs.replace(f"{wall} {{ level ({smin} {smax}); patchInfo {{ type wall; }} }} ",
-                                                f"{wall} {{ level ({smin} {smax}); patchInfo {{ type wall; }} "
-                                                f"regions {{ {_rlv} }} }} ", 1)
-            _wall_layers = " ".join(f"{r} {{ nSurfaceLayers {_lh_n.get(r, n_layers)}; }}" for r in _lh_split.names)
-            _any_lay = any(int(v) > 0 for v in _lh_n.values())
     # volume refinement near each SMALL port: surface levels alone act at the surface, but
     # the cells that decide whether the opening survives castellation live in a band around
     # it - refine within a few port-cells of any port raised above the default level
@@ -2056,7 +2063,7 @@ def render_internal_case(workspace, *, names: dict, features: dict, interior_poi
     # millimetres across has layer cells far below the tutorials' absolute 1e-13 m^3
     _top = max([smax, flevel, near_level, *port_lvls.values(),
                 *(min(_HARD_MAX_LEVEL, smin + int(r.get("level_bump", 1)))
-                  for r in [*_thin, *_dist]), *(int(_pk["level"]) for _pk in _picked)])
+                  for r in [*_thin, *_dist])])
     _min_vol = layer_min_vol(min(dext[i] / max(div[i], 1) for i in range(3)) / (2 ** _top),
                              n_layers=n_layers, min_thickness_rel=0.05)
     _shm = (
@@ -2071,7 +2078,7 @@ castellatedMeshControls {{ maxLocalCells {max_cells}; maxGlobalCells {max_cells}
 snapControls {{ nSmoothPatch 3; tolerance 2.0; nSolveIter 50; nRelaxIter 8; nFeatureSnapIter 15;
   implicitFeatureSnap false; explicitFeatureSnap true; multiRegionFeatureSnap false; }}
 addLayersControls {{ relativeSizes true; layers {{ {_wall_layers} }}
-  expansionRatio 1.2; finalLayerThickness {last_rel:g}; minThickness 0.05; nGrow 0; featureAngle 130;
+  expansionRatio {float(expansion_ratio):g}; finalLayerThickness {last_rel:g}; minThickness 0.05; nGrow 0; featureAngle 130;
   slipFeatureAngle 30; nRelaxIter 8; nSmoothSurfaceNormals 2; nSmoothNormals 3; nSmoothThickness 10;
   maxFaceThicknessRatio 0.5; maxThicknessToMedialRatio {medial}; minMedialAxisAngle 90;
   layerTerminationAngle {LAYER_TERMINATION_ANGLE};
@@ -2082,25 +2089,7 @@ meshQualityControls {{ maxNonOrtho 65; maxBoundarySkewness 20; maxInternalSkewne
   relaxed {{ maxNonOrtho {relaxed_no}; maxInternalSkewness 4;{relaxed_tet} }} }}
 mergeTolerance 1e-6; debug 0;
 """)
-    if _ask is not None:
-        from meshpipeline.engines import cfd_requirements as CR
-        # the cells the layers grow into: the near-wall band's, one level finer than the wall's, where there is one
-        _layer_cell = base_actual / (2 ** near_level)
-        # the same bridge the picked face was priced with (CFDREQ-36: one source for the stack)
-        _shm = CR.snappy_dict(_ask, _shm, wall_cell_m=_layer_cell, bridge=_layer_bridge)
-        if _lh_split is not None:
-            # CFDREQ-64: each picked region's count as decided, after snappy_dict rewrote the wall's
-            _lh_n = _LH.resolve_defaults(_ask, _lh_split, _lh_n, _shm)
-            _shm = _LH.snappy_counts(_shm, {r: c for r, c in _lh_n.items() if r in _lh_split.source or c == 0})
-            _LH.told(_ask, _lh_split, {r: int(_LH.layers_of(_shm, r) or 0) for r in _lh_split.names}, ws)
-        _ask.write(ws)
     (ws / "system" / "snappyHexMeshDict").write_text(_shm)
-    _cp = ws / "system" / "createPatchDict"
-    if _lh_split is not None:
-        # CFDREQ-64: the picked regions folded back into the wall after meshing (engines/snappy/native runs it)
-        _LH.write_create_patch(ws, _LH.fold_patches(_lh_split), _HDR.format(cls="dictionary", obj="createPatchDict"))
-    elif _cp.exists() and _LH.SUFFIX in _cp.read_text(errors="replace"):
-        _cp.unlink()                      # a re-plan without the split leaves no stale fold behind
     # WHERE THE CELLS WILL GO (engines/snappy/cell_record, rulebook 75): every refinement this dict
     # asks for, with its level and the rule behind it; the mesher's log says what each level cost
     from meshpipeline.engines.snappy import cell_record as CRec

@@ -331,58 +331,6 @@ def test_limit_named_only_near_it(estimate, limit, named):
 # NOTHING ASKED ON AN INTERNAL FLOW: the rules size the mesh, the same every time; the model explains
 # #
 
-def test_internal_first_plan_numbers_are_the_rules():
-    from meshpipeline.engines.snappy import planner as PL
-    said = {"approach": "a bend", "cells_across_diameter": 32, "surface_level": 3, "feature_level": 4,
-            "n_layers": 5, "last_layer_rel": 0.25, "max_cells": 6_000_000, "quality": "strict", "focus": "the bend"}
-    got, aside = PL.rules_decide(said, flow_regime="internal", revision=False)
-    assert got == {"approach": "a bend", "focus": "the bend"}
-    assert set(aside) == set(PL.INTERNAL_RULE_KNOBS)
-    assert PL.rules_decide(said, flow_regime="internal", revision=True)[0] == said      # a revision may move them
-    assert PL.rules_decide(said, flow_regime="external", revision=False)[0] == said
-
-
-def test_internal_plan_is_the_same_whatever_the_model_picks(tmp_path, monkeypatch):
-    """Three plans of one part, the model answering differently each time: the plan the driver sizes from is one."""
-    from meshpipeline.contracts import execution_guard
-    from meshpipeline.contracts import model_inference as mi
-    from meshpipeline.engines.snappy import planner as PL
-    _box_stl(tmp_path / "input.stl", 0.4, 0.05, 0.05)
-    picks = iter([(24, 2, 3, 0.3), (32, 3, 5, 0.25), (40, 1, 6, 0.4)])
-
-    async def fake(messages, tools=None, tool_choice="none", job_id="", **_kw):
-        ca, lv, nl, rel = next(picks)
-        text = json.dumps({"approach": "straight duct", "cells_across_diameter": ca, "surface_level": lv,
-                           "feature_level": lv + 1, "n_layers": nl, "last_layer_rel": rel, "quality": "balanced",
-                           "max_cells": 3_000_000, "focus": "walls", "risks": "none"})
-        return SimpleNamespace(assistant_text=text, failure_marker="", input_tokens=0, output_tokens=0,
-                               tool_calls=(), content=text)
-
-    async def owner(_where):
-        return None
-    monkeypatch.setattr(mi, "call_planner_model", fake)
-    monkeypatch.setattr(PL.llm_router, "call_planner_model", fake)
-    monkeypatch.setattr(execution_guard, "assert_still_owner", owner)
-    monkeypatch.setattr(PL, "_log_plan_event", lambda *a, **k: None)
-    # the part's measured facts, as the staged surface gives them (the same three times)
-    from meshpipeline.cad import analysis, prepared_surface
-    monkeypatch.setattr(prepared_surface, "require_metre_surface", lambda *a, **k: object())
-    monkeypatch.setattr(analysis, "analyze_surface", lambda _s: {"diag": 0.41, "extent": [0.4, 0.05, 0.05],
-                                                                  "surface_area": 0.085, "min_feature": 0.05})
-    monkeypatch.setattr(analysis, "recommend_refinement", lambda *_a, **_k: {"surface_level": 2, "feature_level": 3})
-    plans = [asyncio.run(PL.plan_with_accounting(workspace=tmp_path, job_id="conform", request_txt="internal flow",
-                                                  flow_regime="internal")).plan for _ in range(3)]
-    assert plans[0] and plans[0] == plans[1] == plans[2], plans
-    assert not set(PL.INTERNAL_RULE_KNOBS) & set(plans[0])
-
-
-def test_internal_sizes_said_once_in_plain_words():
-    from meshpipeline.engines.snappy import drivers as D
-    words = D.internal_sizes_words(bore_D=0.05, cells_across=24, n_layers=3, last_rel=0.3, ruled=True)
-    assert words == ("Wall cells 2.08 mm: 24 across the 50 mm bore; 3 boundary layers, the last 0.3 of the wall cell "
-                     "thick - our rules for an internal flow.")
-    assert D._internal_by_rules(24, 2, 3, 0.3, None, 1) and not D._internal_by_rules(32, 2, 3, 0.3, None, 1)
-
 
 # ---------------------------------------------------------------- the shell's design as built (SHMESH-new1) ----
 def _grid_shell(nx: int = 10, ny: int = 10, h: float = 5.0, tri: bool = False, wall: float = 2.0):
@@ -820,37 +768,11 @@ def test_hex_core_internal_count_short_is_said():
     assert "your wall cell size" in kept.get("count_why", "")
 
 
-def test_snappy_internal_cells_across_sized_to_the_count(tmp_path):
-    import math
-
-    from meshpipeline.engines.snappy import drivers as SD
-    r, length = 0.048, 1.0
-    n = 200
-    area = np.full(n, 2 * math.pi * r * length / n)
-    field = (None, np.full(n, r), area)
-    t = {"bbox_min": [-r, -r, 0.0], "bbox_max": [r, r, length]}
-    rules = SD.INTERNAL_CELLS_ACROSS
-    got = {}
-    for target in (200_000, 3_000_000):
-        a = _ask_with_target(target)
-        got[target] = SD.count_cells_across(a, bore_D=2 * r, cells_across=rules, n_layers=5, field=field,
-                                            wall_stl=tmp_path / "none.stl", t=t)
-        planned = next(v["estimate"] for v in a.rows.values() if "estimate" in v)
-        assert MR.count_met(planned, target), (planned, target, got)
-    assert got[200_000] < rules < got[3_000_000], got
-    # no count typed: the rules' cells across, untouched
-    assert SD.count_cells_across(_ask_with_target(None), bore_D=2 * r, cells_across=rules, n_layers=5, field=field,
-                                 wall_stl=tmp_path / "none.stl", t=t) == rules
+def test_hex_core_external_cap_holds(stand_in, tmp_path):
+    plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.max"])
+    assert int(plan["estimated_cells"]) <= 1_000_000
 
 
-def _ask_with_target(target):
-    from meshpipeline.engines import cfd_requirements as CR
-    counts = [{"what": "target", "value": target, "quote": f"about {target} cells"}] if target else []
-    req, _d, _n = MR.check(json.dumps(T.reading(counts=counts, applies_to={"whole": ["any"], "lines": []})),
-                           _notes(f"about {target} cells"), "flow")
-    a = CR.Ask(req, "snappy")
-    a.budget(4_000_000)                    # the driver's _ask_budget decides the count row first
-    return a
 # ---------------------------------------------------------------- the CFD wall, as built (CFDREQ-new11..15) ----
 def _layered_polymesh(pm: Path, *, first: float, growth: float = 1.2, n: int = 5, core: float = 1e-3,
                       cells: int = 4, width: float = 1e-3, core_cells: int = 3, jitter: float = 0.0) -> None:

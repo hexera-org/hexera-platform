@@ -92,13 +92,6 @@ def test_every_internal_engine_declares_how_many_passages_one_job_meshes():
                         "gmsh": 1, "bodyfit": MAX_PASSAGES}
 
 
-def test_the_snappy_refusal_names_the_engines_the_declarations_name():
-    from meshpipeline.engines.snappy.drivers import _meshes_them
-    assert _meshes_them(2) == ("Mesh it with even-layer cube mesh, hex core or tetrahedral mesh with wall layers, which take separate passages side by "
-                               "side, or ")
-    assert _meshes_them(MAX_PASSAGES + 1) == "Or "        # past every engine: one file per passage
-
-
 @pytest.mark.parametrize("n, flow, expect", [
     (None, "internal", {"cfmesh", "snappy", "vmtk", "gmsh", "netgen", "bodyfit"}),   # not counted: nothing ruled out
     (1, "internal", {"cfmesh", "snappy", "vmtk", "gmsh", "netgen", "bodyfit"}),
@@ -228,7 +221,6 @@ def test_a_snappy_run_on_a_case_of_two_still_moves_to_cfmesh():
     st["engine_ladder"]["approved"] = "snappy"
     d = lad.decide(st, record=lad.with_attempt(st, lad.classify(st)), now=0.0)
     assert d.switch_to == "cfmesh"
-
 
 
 # the offer a failed run ends with

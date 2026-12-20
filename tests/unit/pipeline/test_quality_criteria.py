@@ -7,7 +7,6 @@ from meshpipeline.engines.quality_criteria import (  # noqa: E402
     render_report,
 )
 from meshpipeline.engines.registry import engine_names  # noqa: E402
-from meshpipeline.engines.snappy.drivers import _judge_snappy  # noqa: E402
 
 _CLEAN_SNAPPY = {"timed_out": False, "rc": 0, "wall_faces": 227461,
                  "fatal": [], "skew_fraction": 3e-6}
@@ -85,40 +84,4 @@ def test_render_defaults_block_covers_both_engines_with_links():
 
 # --- judge parity: same verdicts + repair guidance as the pre-registry chain --- #
 
-def test_judge_clean_mesh_is_production_grade():
-    ok, reason = _judge_snappy({"rc": 0, "timed_out": False},
-                               {"fatal": [], "skew_fraction": 3e-6, "skew_faces": 19}, 227461)
-    assert ok and reason == "production-grade"
 
-
-def test_judge_repair_guidance_parity():
-    cases = [
-        ({"timed_out": True}, {}, 100, "TIMEOUT"),
-        ({"rc": 1}, {}, 100, "snappyHexMesh FAILED"),
-        ({"rc": 0}, {}, 0, "CARVE LEAKED"),
-        ({"rc": 0}, {"fatal": ["incorrectly oriented faces"]}, 100, "prism LAYERS are inverting"),
-        ({"rc": 0}, {"fatal": ["open cells"]}, 100, "topology/carve defect"),
-        ({"rc": 0}, {"fatal": [], "skew_fraction": 1e-3, "skew_faces": 4000}, 100,
-         "WIDESPREAD skewness"),
-    ]
-    for result, q, wall_faces, expect in cases:
-        ok, reason = _judge_snappy(result, q, wall_faces)
-        assert not ok, (result, q, wall_faces)
-        assert expect in reason, f"expected {expect!r} in {reason!r}"
-
-
-def test_widespread_skew_is_repaired_by_the_driver_but_is_not_a_validity_bar():
-    """The driver still tries passes for a mesh under the share (its judge says no), while the
-    criterion is a production limit: a sound mesh over it is never failed (VER-2, LAD-cfd-3)."""
-    ok, _ = _judge_snappy({"rc": 0}, {"fatal": [], "skew_fraction": 1e-3, "skew_faces": 4000},
-                          100)
-    assert not ok
-    ok, _ = production_grade("snappy", {**_CLEAN_SNAPPY, "skew_fraction": 1e-3})
-    assert ok
-
-
-def test_judge_rc_none_means_no_run_recorded_and_passes_rc_gate():
-    # historic behavior: only an explicit nonzero rc fails; None is tolerated
-    ok, _ = _judge_snappy({"rc": None, "timed_out": False},
-                          {"fatal": [], "skew_fraction": 0.0}, 100)
-    assert ok

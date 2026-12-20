@@ -121,46 +121,12 @@ def test_a_background_or_staircase_mesh_is_never_kept(tmp_path):
     assert kept_snapped_phase(tmp_path, _LOG, ranks=10)["time"] == "2"
 
 
-def test_a_kept_pass_is_said_with_its_missing_layers():
-    from meshpipeline.engines.snappy import drivers as D
-    words = D._shortfall("4,278,093 cells", "", timed_out=False, minutes=37, repeat=True, kept_pass=4278093)
-    assert words.startswith("ran out of its share of this run's time while adding the wall layers after 37 min")
-    assert "is kept" in words and "no wall layers" in words
-
-
 # G7: the best sound pass, not the newest
 
 def _mesh(ws, tag):
     d = ws / "constant" / "polyMesh"
     d.mkdir(parents=True, exist_ok=True)
     (d / "owner").write_text(tag)
-
-
-def test_the_best_sound_pass_is_kept_not_the_newest(tmp_path):
-    from meshpipeline.engines.snappy import drivers as D
-    _mesh(tmp_path, "A")
-    assert D._keep_sound_mesh(tmp_path, [0, -0.9, 0.0])         # layers on 90% of the wall
-    _mesh(tmp_path, "B")
-    assert D._keep_sound_mesh(tmp_path, [1, -0.2, 0.0])         # worse: A stays kept
-    assert D._end_passes(tmp_path, True, "j", [1, -0.2, 0.0])
-    assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "A"
-
-
-def test_a_newer_pass_that_measures_no_worse_is_delivered(tmp_path):
-    from meshpipeline.engines.snappy import drivers as D
-    _mesh(tmp_path, "A")
-    D._keep_sound_mesh(tmp_path, [1, -0.5, 0.0])
-    _mesh(tmp_path, "B")
-    assert D._end_passes(tmp_path, True, "j", [1, -0.5, 0.0])
-    assert (tmp_path / "constant" / "polyMesh" / "owner").read_text() == "B"
-
-
-def test_a_pass_with_more_wall_layers_scores_better():
-    from meshpipeline.engines.snappy import drivers as D
-    q = {"fatal": [], "skew_fraction": 0.0, "max_non_ortho": 60.0, "cells": 1000}
-    with_layers = D._pass_score({"rc": 0, "layer_coverage": 0.9}, q, 100)
-    without = D._pass_score({"rc": 0, "kept_pass": {"cells": 1000}}, q, 100)
-    assert with_layers < without
 
 
 # G5: the model-led loop never loses a valid mesh

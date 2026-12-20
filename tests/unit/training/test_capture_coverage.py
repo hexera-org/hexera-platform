@@ -15,6 +15,13 @@ import meshpipeline.settings.runtime as rtcfg
 _GEOMETRY_SOURCE = {'source_id': '11111111-1111-4111-8111-111111111111', 'owner_id': 'o', 'object_key': 'sources/11111111-1111-4111-8111-111111111111', 'sha256': '1cf0557a718c367ab1cb8e34e7a86a191fbc5f1ff9f1b64f4466c8d2784ba4b8', 'size_bytes': 512, 'original_filename': 'wing.step', 'suffix_hint': '.step'}
 
 
+@pytest.fixture(autouse=True)
+def _execution_publisher(monkeypatch):
+    from tests.execution_publisher_double import install
+
+    import meshpipeline.application.execution_publisher as _ep
+    return install(monkeypatch, _ep)
+
 
 def _events(authority, job_id: str) -> list[dict]:
     return [{"event_type": r["name"], "payload": r["payload"], "attempt": r["attempt"]}
@@ -31,9 +38,10 @@ def test_pinned_engine_emits_event_with_user_source(capture_authority, monkeypat
     evs = _events(capture_authority, "j1")
     assert evs[0]["event_type"] == "engine_select_run"
     # who chose the engine and the ladder it could fall back to ride along: with no purpose
-    # declared there is no topology, so the ladder is the pinned engine alone
+    # declared there is no topology, so the ladder is the pinned engine alone; snappy has no planner since the
+    # clean-out (20 Dec: Opus plans its case)
     assert evs[0]["payload"] == {"chosen": "snappy", "source": "user",
-                                 "model": None, "usage": None, "planner_required": True,
+                                 "model": None, "usage": None, "planner_required": False,
                                  "engine_source": "",
                                  "ladder": [{"engine": "snappy", "same_contract": True,
                                              "changes": [], "kind_only": False}]}
@@ -77,48 +85,6 @@ def test_internal_purpose_force_emits_event(capture_authority, monkeypatch, tmp_
 
 
 # planner_run events  #
-
-def test_planner_call_is_captured(capture_authority, monkeypatch, tmp_path):
-    monkeypatch.setattr(rtcfg, "JOBS_DIR", tmp_path, raising=False); monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path)); set_modes(monkeypatch, collection=True)
-    import meshpipeline.engines.snappy.planner as pl
-
-    # geometry analysis stubbed - this test is about CAPTURE, not measuring
-    monkeypatch.setattr("meshpipeline.cad.analysis.analyze_surface",
-                        lambda p: {"diag": 1.0, "extent": [1, 1, 1],
-                                   "surface_area": 6.0, "min_feature": 0.01})
-    monkeypatch.setattr("meshpipeline.cad.analysis.recommend_refinement",
-                        lambda a, max_cells: {"surface_level": 5, "feature_level": 6,
-                                              "max_cells": max_cells})
-    ws = tmp_path / "ws"; ws.mkdir()
-    (ws / "input.stl").write_text("solid s\nendsolid s\n")
-
-    def _R():
-        from meshpipeline.contracts.model_inference import ModelRoundResult
-        return ModelRoundResult(
-            assistant_text='plan: {"approach": "wrap", "quality": "production", '
-                           '"n_layers": 5, "max_cells": 4000000}',
-            finish_reason="stop", input_tokens=100, output_tokens=40)
-
-    # The planner is its OWN logical role, so its capture test fakes the planner's operation -
-    # not the builder's, which it merely happens to share a model with today.
-    async def _reply(messages, tools=None, tool_choice=None, job_id="", user_id="", **_kw):
-        return _R()
-    import meshpipeline.adapters.model_inference.router as r
-    monkeypatch.setattr(r, "call_planner_model", _reply)
-
-    from tests._geometry_support import prepared_surface
-    plan = asyncio.run(pl.make_mesh_plan(workspace=ws, job_id="jp",
-                                         surface=prepared_surface(ws / "input.stl"),
-                                         request_txt="wing mesh"))
-    assert plan and plan["approach"] == "wrap"
-    evs = _events(capture_authority, "jp")
-    assert evs and evs[0]["event_type"] == "planner_run"
-    payload = evs[0]["payload"]
-    assert payload["status"] == "ok"
-    assert payload["plan"]["n_layers"] == 5
-    assert "system_snapshot" in payload and payload["system_snapshot"]
-    assert payload["response_text"].startswith("plan:")
-    assert payload["usage"] == {"prompt_tokens": 100, "completion_tokens": 40}
 
 
 # intake-phase search capture  #
@@ -184,9 +150,3 @@ def test_completeness_requires_engine_and_conditionally_planner():
 
 
 # engine selection publishes through the ownership-checked port; this suite is about capture.
-@pytest.fixture(autouse=True)
-def _execution_publisher(monkeypatch):
-    from tests.execution_publisher_double import install
-
-    import meshpipeline.application.execution_publisher as _ep
-    return install(monkeypatch, _ep)

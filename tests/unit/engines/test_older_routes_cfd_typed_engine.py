@@ -1,5 +1,5 @@
 # Responsibility: Verify A TYPED ENGINE GOES THROUGH OPUS (clean-out, 20 Dec): a CFD run starts on the hex core unless the
-#   user named another engine; a typed snappyHexMesh or cfMesh round a body is built by Opus in the engineer's run (its
+#   user named another engine; a typed snappyHexMesh or cfMesh round a body or through a part is built by Opus in the engineer's run (its
 #   own route, engineer/routes/foam_cfd), settled at intake or with Opus in the chat; an engine Opus has no route for
 #   here keeps its own driver; a run nobody chose an engine for starts on the catalog default, said with why.
 # Boundaries: engines/cfd_engineer, engineer/catalog.connected, engineer/routes/foam_cfd strategies (no mesher run),
@@ -39,7 +39,15 @@ def test_a_typed_engine_round_a_body_goes_to_opus_with_that_engine(engine, sourc
     assert CE.job_for(st).route_name == engine
 
 
-@pytest.mark.parametrize("engine,state", [("gmsh", EXT), ("vmtk", EXT), ("snappy", INT), ("cfmesh", INT),
+def test_a_typed_gmsh_cfd_run_is_said_as_gmsh_s_own_build_never_opus_s():
+    # gmsh CFD has no Opus route yet (it needs a polyMesh deliverable where OpenFOAM runs): the run box says so
+    got = CE.start_engine("external_cfd", None, "gmsh", "user_direct")
+    assert got == ("gmsh", CE.GMSH_TYPED_LINE) and "Opus does not build or review" in got[1]
+    st = {**EXT, "engine": "gmsh"}
+    assert CE.driver_for(st) is None and not CE.engineer_reads_words("gmsh", st)
+
+
+@pytest.mark.parametrize("engine,state", [("vmtk", EXT), ("netgen", EXT),
                                           ("snappy", {**EXT, "dimensionality": "2D"})])
 def test_a_typed_engine_opus_has_no_route_for_keeps_its_own_driver(engine, state):
     assert CE.start_engine(state["purpose"], None, engine, "user_direct",
@@ -48,11 +56,11 @@ def test_a_typed_engine_opus_has_no_route_for_keeps_its_own_driver(engine, state
     assert CE.driver_for(st) is None and not CE.engineer_reads_words(engine, st)
 
 
-def test_the_typed_engines_spec_drives_through_opus_round_a_body_only():
+def test_the_typed_engines_spec_drives_through_opus_round_a_body_and_through_a_part():
     from meshpipeline.engines.registry import get_spec
     for engine in ("snappy", "cfmesh"):
         assert get_spec(engine).build_driver_for({**EXT, "engine": engine}) is CE.drive
-        assert get_spec(engine).build_driver_for({**INT, "engine": engine}) is not CE.drive
+        assert get_spec(engine).build_driver_for({**INT, "engine": engine}) is CE.drive
 
 
 def test_through_a_part_is_the_hex_core_job():
@@ -94,8 +102,8 @@ def test_the_engine_settled_in_the_chat_is_the_one_the_run_builds(tmp_path):
     assert CE.asked_in_record(tmp_path / "a", EXT) == "snappy"
     _record(tmp_path / "b", "cfmesh", as_asked=False)          # proposed by Opus, not asked for: the hex core stays
     assert CE.asked_in_record(tmp_path / "b", EXT) == ""
-    _record(tmp_path / "c", "snappy")                          # through a part: the hex core is Opus's only route
-    assert CE.asked_in_record(tmp_path / "c", INT) == ""
+    _record(tmp_path / "c", "snappy")                          # through a part: Opus builds snappy there too
+    assert CE.asked_in_record(tmp_path / "c", INT) == "snappy"
     assert CE.asked_in_record(tmp_path / "none", EXT) == ""
 
 
@@ -188,7 +196,6 @@ def test_a_run_nobody_chose_an_engine_for_says_the_default_with_why(monkeypatch,
 
 # ------------------------------------------------------------------- a typed engine before the plan step: Opus's part
 def test_a_typed_engine_before_the_plan_step_leaves_the_part_opus_s():
-    pytest.importorskip("meshpipeline.application.study_service")
     from tests._geometry_support import source_ref, source_row
 
     from meshpipeline.application import engineer_chat as EC

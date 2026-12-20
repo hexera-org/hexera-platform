@@ -140,31 +140,6 @@ def test_a_map_that_cannot_place_the_seed_drops_nothing(tmp_path):
     assert not P.FluidMap(W, None, SEED, hollow=True).ok
 
 
-def test_the_wrap_rung_reads_the_passages_on_the_part_as_drawn(tmp_path, monkeypatch):
-    from meshpipeline.engines.snappy import drivers as D
-    seen = {}
-
-    def fake(t, srcs, wall_key, decl, **kw):
-        seen.update(t=t, srcs=srcs, kw=kw)
-        return None
-
-    monkeypatch.setattr(P, "staged_passage_field", fake)
-    drawn = {"wall": tmp_path / "drawn_wall.stl", "inlet": tmp_path / "drawn_inlet.stl"}
-    for p in drawn.values():
-        p.write_bytes(b"x")
-    t = {"wall_bounds_fluid": True, "drawn_wall_bounds_fluid": False, "interior_point": [0.0, 0.0, 0.0],
-         "drawn_stls": {k: str(v) for k, v in drawn.items()}}
-    wrapped = {"wall": tmp_path / "wall.stl", "inlet": tmp_path / "inlet.stl"}
-    assert D._staged_passage_field(t, wrapped, "wall", []) is None
-    assert seen["srcs"] == drawn                               # the part's own faces, not the skin
-    assert seen["t"]["wall_bounds_fluid"] is False             # read as the hollow part it was drawn as
-    assert seen["kw"]["fluid_seed"] == [0.0, 0.0, 0.0]
-    # without a wrap the staged surfaces are read, from the seed
-    seen.clear()
-    D._staged_passage_field({"interior_point": [1.0, 0.0, 0.0]}, wrapped, "wall", [])
-    assert seen["srcs"] == wrapped and seen["kw"]["fluid_seed"] == [1.0, 0.0, 0.0]
-
-
 def test_the_thin_note_never_says_a_dropped_spot_was_refined():
     # CFDREQ-24 x CFDREQ-29 (cad/thin_features): a 0.05 mm reading no reachable level captures is dropped, a 2.2 mm
     # plate beside it is refined - the note says the 0.05 mm spot was NOT refined, never "refined to ... one across"
@@ -178,44 +153,6 @@ def test_the_thin_note_never_says_a_dropped_spot_was_refined():
     assert held                                                # the 2.2 mm plate keeps its box
     assert "were not refined" in held.layer_note
     assert "refined to" not in held.layer_note and "one across" not in held.layer_note
-
-
-def _field(r_mm: float):
-    pts = np.array([[0, 0, 0], [0.001, 0, 0], [0, 0.001, 0], [0.001, 0.001, 0]], dtype=float)
-    faces = np.array([[0, 1, 2], [1, 3, 2]])
-    return pts, faces, np.full(4, r_mm / 1000.0)
-
-
-def _vouch_as(monkeypatch, *, plain: bool, fluid: bool):
-    from meshpipeline.engines.snappy import drivers as D
-    monkeypatch.setattr(D, "_port_hydraulic_diameters", lambda *a, **k: {})
-    monkeypatch.setattr(D, "_reading_vouched", lambda t, raw, ports, what: fluid if "CFDREQ-58" in what else plain)
-
-    def fake(t, srcs, wall_key, decl, *, corrected=True, field=None, read_sharp_edges=False, fluid_seed=None):
-        if field is not None:
-            return field
-        return _field(0.12 if fluid_seed is not None else 0.4)
-    monkeypatch.setattr(P, "staged_passage_field", fake)
-    return D
-
-
-def test_only_removes_a_reading_the_ports_refused_stays_refused_and_is_named(monkeypatch):
-    # 00305605: the reading as always was refused by the ports; the fluid's reading would pass - it is NOT planned,
-    # only handed on to be named
-    D = _vouch_as(monkeypatch, plain=False, fluid=True)
-    named: list = []
-    assert D._staged_passage_field({"interior_point": [0, 0, 0]}, {}, "wall", [], named) is None
-    assert len(named) == 1 and float(named[0][1][0]) == pytest.approx(0.00012)
-
-
-def test_a_reading_the_ports_accept_is_planned_on_the_fluid_reading(monkeypatch):
-    D = _vouch_as(monkeypatch, plain=True, fluid=True)
-    named: list = []
-    got = D._staged_passage_field({"interior_point": [0, 0, 0]}, {}, "wall", [], named)
-    assert got is not None and float(got[1][0]) == pytest.approx(0.00012) and not named
-    # ...and a fluid reading the ports refuse removes the plan the plain one would have made
-    D = _vouch_as(monkeypatch, plain=True, fluid=False)
-    assert D._staged_passage_field({"interior_point": [0, 0, 0]}, {}, "wall", [], named) is None and not named
 
 
 def test_the_named_gap_reaches_the_delivery_in_one_plain_line(tmp_path):

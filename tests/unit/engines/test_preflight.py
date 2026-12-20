@@ -15,7 +15,6 @@ from meshpipeline.engines.preflight import (
     read_refusal,
     zero_face_feedback,
 )
-from meshpipeline.engines.snappy import snappy_runner as R
 
 #: what recommend_refinement hands the renderer, cut to the keys it reads
 REC = {"base_cell": 0.1, "surface_level": [2, 3], "afford_level": 3, "feature_level": 3,
@@ -121,171 +120,10 @@ def test_the_record_round_trips(tmp_path):
 
 # the snappy driver re-plans a doomed box instead of meshing it
 
-class _Publish:
-    def __init__(self):
-        self.calls: list[tuple[str, tuple, dict]] = []
-
-    def _rec(self, name, a, k):
-        self.calls.append((name, a, k))
-
-    async def anote(self, *a, **k): self._rec("anote", a, k)
-    async def awarn(self, *a, **k): self._rec("awarn", a, k)
-    async def aerror(self, *a, **k): self._rec("aerror", a, k)
-    async def astage(self, *a, **k): self._rec("astage", a, k)
-    async def aattempt(self, *a, **k): self._rec("aattempt", a, k)
-    async def acheck(self, *a, **k): self._rec("acheck", a, k)
-    async def aaction(self, *a, **k): self._rec("aaction", a, k)
-    async def arationale(self, *a, **k): self._rec("arationale", a, k)
-    async def areasoning(self, *a, **k): self._rec("areasoning", a, k)
-    async def atool_call(self, *a, **k): self._rec("atool_call", a, k)
-    async def atool_result(self, *a, **k): self._rec("atool_result", a, k)
-    async def ameshing(self, *a, **k): self._rec("ameshing", a, k)
-    async def ameshed(self, *a, **k): self._rec("ameshed", a, k)
-    async def aplan(self, *_a, **_k): pass
-    async def amesh_stage(self, *_a, **_k): pass
-    async def averdict(self, *a, **k): self._rec("averdict", a, k)
-    async def aclosing(self, *a, **k): self._rec("aclosing", a, k)
-
-
-@pytest.fixture
-def driver(monkeypatch, tmp_path):
-    """The real snappy driver and case renderer; only the planner, the geometry measurement and
-    the native mesher are stood in for."""
-    from tests._geometry_support import geometry_state
-
-    import meshpipeline.engines.snappy.drivers as drv
-    import meshpipeline.engines.snappy.planner as planner
-    from meshpipeline.agents.builder.driver_run import BuilderDriverRun
-    from meshpipeline.contracts.geometry_units import LengthUnit
-    from meshpipeline.contracts.model_inference import ModelRoundResult, ProviderAttemptInfo
-
-    seen: dict = {"native": 0, "plans": 0, "boxes": []}
-    (tmp_path / "input.stl").write_text("solid x\nendsolid x\n")
-    real_render = R.render_snappy_case
-
-    def _prepare(ws, **k):
-        (Path(ws) / "system").mkdir(parents=True, exist_ok=True)
-        return {"surface_name": k["wall_patch"], "feature_file": f"{k['wall_patch']}.eMesh"}
-
-    def _domain(*a, **k):
-        box = seen["boxes"].pop(0) if seen["boxes"] else ([-5.0, -5.2, -5.0], [11.0, 5.2, 5.3])
-        return list(box[0]), list(box[1])
-
-    def _native(*a, **k):
-        seen["native"] += 1
-        return {"rc": 0}
-
-    for name, fn in {
-        "detect_symmetry_plane": lambda *a, **k: None,
-        "domain_from_strategy": _domain,
-        "prepare_surface": _prepare,
-        "render_snappy_case": lambda ws, **k: real_render(ws, **{**k, "recommendation": REC}),
-        "run_snappy": _native,
-        "check_mesh": lambda *a, **k: {"cells": 1000, "fatal": [], "skew_fraction": 0.0,
-                                       "skew_faces": 0},
-        "_patch_face_counts": lambda *a, **k: {"car": 500, "farfield": 300},
-    }.items():
-        monkeypatch.setattr(R, name, fn, raising=False)
-    monkeypatch.setattr("meshpipeline.cad.analysis.analyze_surface",
-                        lambda *a, **k: {"diag": 1.0, "extent": [1.0, 0.4, 0.3],
-                                         "bbox_min": [0.0, -0.2, 0.0], "bbox_max": [1.0, 0.2, 0.3],
-                                         "surface_area": 1.0, "min_feature": 0.01, "L": 1.0})
-    monkeypatch.setattr("meshpipeline.cad.analysis.recommend_refinement", lambda *a, **k: REC)
-    monkeypatch.setattr("meshpipeline.engines.workspace_facts.contract_wall_patch",
-                        lambda *a, **k: "car")
-    monkeypatch.setattr(drv, "read_purpose", lambda *a, **k: "external_cfd")
-    monkeypatch.setattr("meshpipeline.engines.mesh_history.estimate", lambda *a, **k: None,
-                        raising=False)
-    monkeypatch.setattr("meshpipeline.engines.mesh_history.record", lambda *a, **k: None,
-                        raising=False)
-    monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit", lambda rec: {})
-    monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit_superseded", lambda **kw: {})
-
-    async def _plan(**_kw):
-        seen["plans"] += 1
-        rr = ModelRoundResult(tool_calls=(), assistant_text="{}", finish_reason="stop",
-                              provider=ProviderAttemptInfo(1, "p", "m"),
-                              input_tokens=1, output_tokens=1)
-        return planner.PlanOutcome({"approach": "a", "max_cells": 100000}, rr)
-
-    monkeypatch.setattr(planner, "plan_with_accounting", _plan)
-    monkeypatch.setattr(planner, "clamp_cell_budget", lambda v, ceiling=None: v or 100000)
-
-    def run(passes=1, **state_extra):
-        monkeypatch.setattr(drv.scfg, "MAX_SNAPPY_ATTEMPTS", passes, raising=False)
-        builder_run = BuilderDriverRun(job_id="j", engine="snappy", mode="initial",
-                                       deadline_s=60.0)
-
-        async def _fence(*_a, **_k):
-            return None
-        monkeypatch.setattr(builder_run, "fence", _fence)
-        pub = _Publish()
-        state = {"builder_mode": "initial", "engine": "snappy", "request_txt": "r",
-                 "intake_patches": _patches(CAR), "dimensionality": "3D",
-                 "flow_topology": "external", "flow_axis": "+x",
-                 "geometry": geometry_state(Path(tmp_path) / "_src", unit=LengthUnit.metre,
-                                            filename="body.stl"), **state_extra}
-        ok, _value, _outcome = asyncio.run(drv.drive(Path(tmp_path), state, job_id="j",
-                                                     publish=pub, run=builder_run))
-        return ok, pub
-
-    return run, seen, tmp_path
-
 
 SHORT_BOX = ([-0.5, -5.0, -5.0], [1.5, 5.0, 5.0])         # 0.5 L downstream: under half of 5
 GOOD_BOX = ([-3.0, -5.0, -5.0], [7.0, 5.0, 5.0])
 ASKED = {"requested_extents": {"upstream": 2.0, "downstream": 5.0}, "reference_length_m": 1.0}
-
-
-class TestTheDriverStopsBeforeTheMesher:
-    def test_a_box_that_would_fail_the_extent_gate_is_replanned_not_meshed(self, driver):
-        run, seen, ws = driver
-        seen["boxes"] = [SHORT_BOX, GOOD_BOX]
-        ok, pub = run(passes=2, **ASKED)
-        assert ok is True and seen["native"] == 1, "only the right-sized box is meshed"
-        assert seen["plans"] == 2, "the refused box was re-planned"
-        notes = [a[0] for name, a, _k in pub.calls if name == "anote" and a]
-        assert any("not meshed" in n and "re-planning" in n for n in notes), notes
-        assert not (ws / PREFLIGHT_RECORD).exists()
-
-    def test_every_pass_refused_never_starts_the_mesher_and_says_why(self, driver):
-        run, seen, ws = driver
-        seen["boxes"] = [SHORT_BOX, SHORT_BOX]
-        ok, pub = run(passes=2, **ASKED)
-        assert ok is False and seen["native"] == 0
-        rec = read_refusal(ws)
-        assert rec is not None and rec.gate == "domain_extent" and rec.cause == "domain_extent"
-        errors = [(a, k) for name, a, k in pub.calls if name == "aerror"]
-        assert errors and errors[0][1]["op_id"] == "snappy:preflight-refused:domain_extent"
-        assert "downstream is 0.5 reference lengths" in errors[0][0][0]
-
-    def test_without_a_stated_request_the_box_is_never_judged_early(self, driver):
-        run, seen, _ws = driver
-        seen["boxes"] = [SHORT_BOX]
-        ok, _pub = run()
-        assert ok is True and seen["native"] == 1
-
-    def test_a_half_model_on_its_symmetry_plane_is_meshed_not_refused(self, driver, monkeypatch):
-        # job 011e1fe0 (the CRM high-lift half model): the box sat on the cut, as it must, and
-        # every pass of both attempts was refused as "the box touches the body on the lateral
-        # side". The plane is now judged as what it is, and recorded for the post-mesh gate.
-        run, seen, _ws = driver
-        cut = {"axis": 1, "pos": -0.2, "side": "min", "name": "symmetry"}   # the body's y-min
-        monkeypatch.setattr(R, "detect_symmetry_plane", lambda *a, **k: cut)
-        recorded: list = []
-        stub_prepare = R.prepare_surface
-
-        def _prepare(ws, **k):
-            recorded.append(k.get("symmetry_faces"))
-            return stub_prepare(ws, **k)
-        monkeypatch.setattr(R, "prepare_surface", _prepare)
-        seen["boxes"] = [([-3.0, -0.2, -5.0], [7.0, 5.2, 5.3])]
-        asked = {"requested_extents": {"upstream": 2.0, "downstream": 5.0, "lateral": 5.0,
-                                       "vertical": 5.0}, "reference_length_m": 1.0}
-        ok, pub = run(passes=1, intake_patches=_patches(CAR + [("symmetry", "symmetry")]),
-                      requirements_strict=True, **asked)
-        assert ok is True and seen["native"] == 1, [c for c in pub.calls if c[0] == "anote"]
-        assert recorded == [[{"patch": "symmetry", "axis": "y", "side": "min"}]]
 
 
 # the executor reports a recorded refusal instead of a mesher that "did not finish"

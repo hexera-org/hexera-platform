@@ -1973,6 +1973,19 @@ def _configure_internal(workspace, *, strategy: dict, wall_patch: str,
     if t.get("folded_stls"):
         # blind plugs are wall, physically: their triangles join the wall surface
         _srcs[_wall_key] = [_srcs[_wall_key], *t["folded_stls"].values()]
+    return configure_staged(workspace, t=t, srcs=_srcs, wall_key=str(_wall_key), declaration=_decl,
+                            sizing_declaration=_sizing_decl, strategy=strategy, wall_patch=wall_patch,
+                            contract_patches=contract_patches, args=args, cell_budget=cell_budget)
+
+
+def configure_staged(workspace, *, t: dict, srcs: dict, wall_key: str, declaration: list, sizing_declaration: list,
+                     strategy: dict, wall_patch: str, contract_patches: list, args: dict, cell_budget: int) -> dict:
+    """The internal case written from a fluid already staged and bound to the declaration (`t`: the staging record,
+    `srcs`: each patch's triangle file(s), the wall under `wall_key`) - the tail of _configure_internal, and the
+    engineer's cfMesh route through a part (engineer/routes/foam_cfd), which stages the fluid once with the hex core's
+    staging (engines/bodyfit/internal.stage_fluid)."""
+    ws = Path(workspace)
+    _srcs, _wall_key, _decl, _sizing_decl = dict(srcs), wall_key, declaration, sizing_declaration
     from meshpipeline.engines.workspace_facts import read_input_kind
     _fluid_declared = read_input_kind(workspace) == "fluid-domain"
     if not t.get("wall_bounds_fluid") and not _fluid_declared and t.get("source") != "surface":

@@ -159,15 +159,6 @@ def test_the_plain_sentences_of_a_note_are_kept():
     assert N.model_note("`submit_mesh()`") == ""
 
 
-def test_the_plan_line_names_no_mesher():
-    from meshpipeline.engines.snappy.drivers import _approach_words
-    assert _approach_words({"approach": "Body-fitted hex-dominant snappyHexMesh for external flow"}) == \
-        "the plan for your part"
-    assert _approach_words({"approach": "pass 2"}) == "the plan for your part"
-    assert _approach_words({"approach": "Finer cells round the nose and in the wake"}) == \
-        "Finer cells round the nose and in the wake"
-
-
 # ENG-tmp7: a case that comes out the same size again is built
 
 def _log(tmp: Path, cells: int) -> Path:

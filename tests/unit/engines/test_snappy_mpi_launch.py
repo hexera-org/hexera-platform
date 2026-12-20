@@ -5,7 +5,6 @@
 # OpenMPI 4 does; the VM route with Compute Engine stood in for. No OpenFOAM, no cloud.
 from __future__ import annotations
 
-import asyncio
 import os
 from pathlib import Path
 
@@ -128,33 +127,6 @@ def test_the_vm_makes_its_workspace_writable_for_the_container_user():
 
 
 # THE DRIVER STOPS ON THE FIRST PASS THAT NEVER STARTED
-
-class _Pub:
-    def __init__(self):
-        self.errors: list[str] = []
-
-    async def aerror(self, text, **_k):
-        self.errors.append(text)
-
-
-def test_the_driver_stops_its_passes_on_an_unstarted_run_and_says_why(tmp_path):
-    from meshpipeline.contracts.failure_cause import FailureCause, describe
-    from meshpipeline.engines.preflight import read_refusal
-    from meshpipeline.engines.snappy import drivers as drv
-    pub = _Pub()
-    why = ps.launch_failure(SITE_LOG)
-    assert asyncio.run(drv._stop_on_launch_failure(tmp_path, {"rc": 1, "launch_failed": why}, pub, attempt=1,
-                                                   job_id="j")) is True
-    ref = read_refusal(tmp_path)
-    assert ref is not None and ref.cause == FailureCause.RUN_INFRASTRUCTURE.value
-    assert ref.facts["launch_failed"] == why
-    said = " ".join(describe(FailureCause.RUN_INFRASTRUCTURE, ref.facts))
-    assert "could not start the mesher" in said and "Nothing about your part" in said
-    assert pub.errors and "could not start the mesher" in pub.errors[0]
-    from meshpipeline.pipeline.executor import refusal_stands_over_mesh
-    assert refusal_stands_over_mesh(ref)
-    # a pass that ran is never stopped here
-    assert asyncio.run(drv._stop_on_launch_failure(tmp_path / "x", {"rc": 1}, pub, attempt=1, job_id="j")) is False
 
 
 # THE JOB'S HELD VM: ONE CLAIM REFERENCE PER RUN

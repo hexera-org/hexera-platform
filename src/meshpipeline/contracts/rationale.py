@@ -131,19 +131,6 @@ async def abuilder_configuration(publish: ExecutionEventPublisher, *, ready: boo
                     detail or "a required value is missing or inconsistent")
 
 
-def builder_mesh_ready(publish: Any, *, cells: int | None = None) -> None:
-    _say(publish, "The mesh was generated and is ready for review.",
-         f"the mesher produced {cells:,} cells and reported no fatal errors"
-         if cells else "the mesher completed without fatal errors")
-
-
-async def abuilder_mesh_ready(publish: ExecutionEventPublisher, *,
-                              cells: int | None = None) -> None:
-    await _asay(publish, "The mesh was generated and is ready for review.",
-                f"the mesher produced {cells:,} cells and reported no fatal errors"
-                if cells else "the mesher completed without fatal errors")
-
-
 # reviewer
 
 
