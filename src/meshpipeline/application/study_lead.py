@@ -774,8 +774,8 @@ def _busy(session_id: str) -> bool:
     if "busy" in _ports:
         return bool(_ports["busy"](session_id))
     try:
-        from meshpipeline.application.engineer_chat import owed
-        return str((owed(str(session_id)) or {}).get("status") or "") == "thinking"
+        from meshpipeline.application import engineer_chat as EC
+        return EC.busy(str(session_id)) or bool(EC.running_key(str(session_id)))
     except Exception:  # noqa: BLE001 - not known: wake now
         return False
 
@@ -896,14 +896,16 @@ def _this_message(sid: str, session: Any) -> list[str]:
     """The true facts of this message for Opus: how long it has waited, and whether it was sent before
     the last answer was seen."""
     from meshpipeline.application import card_rule as CR
+    from meshpipeline.application import chat_extras as CX
     from meshpipeline.application import engineer_chat as EC
     try:
-        row = EC.owed(sid) or {}
+        turn = CX.current(sid)
+        row = (EC.slot(sid, turn.key) if turn is not None else None) or {}
         if row.get("status") != "thinking" or CR.NOT_TYPED in turn_words(session)[0]:
             return []
-        waited = EC.waited_for_answer(sid, str(row.get("key") or ""))
-        # (one that waited for your answer before it was sent when it was kept, not when it was handed over)
-        sent = (EC.waiting(sid) or {}).get("at") if waited else row.get("since")
+        # (queued behind an answer the user had not seen yet when they sent it: engineer_chat.ask's "behind")
+        waited = bool(row.get("behind"))
+        sent = row.get("since")
         out = [f"This message reached you {max(0, round(time.time() - float(sent)))} s after the user sent it."] if sent else []
         if waited:
             out.append("They sent it while you were still writing your last answer, before they had seen it.")

@@ -393,9 +393,12 @@ def test_the_chat_writes_and_pushes_the_reply_before_the_record_is_stored(tmp_pa
     order = []
     monkeypatch.setattr(REC, "restore", lambda sid, here: None)
     monkeypatch.setattr(REC, "save", lambda here, sid: order.append("record stored"))
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, row: order.append(("written", row["status"], row["reply"])))
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1"})
-    monkeypatch.setattr(chat_push, "publish", lambda sid, key, status, doing="": order.append(("pushed", status, doing)))
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: order.append(("written", row["status"],
+                                                                                 row.get("reply"))))
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, row: None)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "k1"})
+    monkeypatch.setattr(chat_push, "publish", lambda sid, key, status, doing="", **k: order.append(("pushed", status,
+                                                                                                  doing)))
 
     async def _talk(here, **k):
         k["on_reply"]("Yes, 4 mm.", "4 mm everywhere", True)
@@ -403,9 +406,10 @@ def test_the_chat_writes_and_pushes_the_reply_before_the_record_is_stored(tmp_pa
         return "Yes, 4 mm.", "4 mm everywhere", None, True
     monkeypatch.setattr(EC, "_talk", _talk)
     assert EC.run_talk(session_id="s1", owner_id="u1", key="k1", text="Is 4 mm fine?") == {"status": "done"}
-    # a status line first; the reply written and pushed before the turn's end and the record's store
-    assert order[0] == ("pushed", "thinking", "Reading your message…")
-    assert order[1:4] == [("written", "done", "Yes, 4 mm."), ("pushed", "done", ""), "turn over"]
+    # the first sign first (no made-up status line, 20 Dec); the reply written and pushed before the turn's end and
+    # the record's store
+    assert order[0] == ("pushed", "thinking", "") and order[1] == ("written", "thinking", None)
+    assert order[2:5] == [("written", "done", "Yes, 4 mm."), ("pushed", "done", ""), "turn over"]
     assert order.index("record stored") > order.index("turn over")
 
 

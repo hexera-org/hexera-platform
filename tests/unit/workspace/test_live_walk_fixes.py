@@ -1,7 +1,7 @@
 # Responsibility: Verify the server fixes from integration's live walk of 19 Dec (fea_bracket.step): no OK to press is
-#   ever told, the server confirms the measured check by itself (a second confirm a no-op), the app's marks never reach
+#   ever told, the app's marks never reach
 #   Opus or a person, the Proceed reply in plain words, a change carries only what the user asked, a message sent while
-#   Opus answers waits for that answer, a change's press names the mesh it changes, and the expected count comes from
+#   Opus answers is queued at once, a change's press names the mesh it changes, and the expected count comes from
 #   the part and the sizes.
 # Boundaries: the real modules; the object store, the database and the route's neighbours stood in for.
 from __future__ import annotations
@@ -14,7 +14,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from fastapi import HTTPException
 
 SID = uuid.UUID("ddddeeee-4444-4444-b444-dddddddddddd")
 
@@ -31,144 +30,9 @@ def test_the_check_facts_never_tell_of_an_ok_to_press():
     assert "once the part check is confirmed" not in typed and "once the part check is done" in typed
 
 
-# -------------------------------------------------------------------- (2) the server confirms the check by itself
-def _check(**fea):
-    from meshpipeline.application import fea_check
-    return {"route": fea_check.STAGE_FEA, "status": "ready",
-            "proposal": {"part": "fea_bracket", "size_mm": [120.0, 40.0, 30.0], "unit": "mm", "scale_to_m": 0.001,
-                         "up_axis": "+z", "openings": []},
-            "fea": {"single_part_only": False, "waiting": False, **fea}}
-
-
-def test_the_body_is_what_the_page_sends_and_nothing_while_something_holds_the_part():
-    from meshpipeline.application import check_by_itself as CB
-    assert CB.measured_body(_check()) == {"part": "fea_bracket", "size_mm": [120.0, 40.0, 30.0], "unit": "mm",
-                                          "scale_to_m": 0.001, "up_axis": "+z"}
-    assert CB.measured_body(_check(single_part_only=True)) is None      # (fea_form.feaHolds)
-    assert CB.measured_body(_check(waiting=True)) is None
-    assert CB.measured_body({**_check(), "confirmed": {"by": "page"}}) is None
-    assert CB.measured_body({**_check(), "status": "pending"}) is None
-    assert CB.measured_body({**_check(), "route": "flow"}) is None
-    odd = _check()
-    odd["proposal"]["unit"] = "furlong"
-    assert CB.measured_body(odd)["unit"] == "mm"                          # (geometry_form.unitOf)
-
-
-async def test_the_server_confirms_what_was_measured_in_its_own_name(monkeypatch):
-    from meshpipeline.api.v1 import geometry as G
-    from meshpipeline.application import check_by_itself as CB
-    seen = {}
-
-    async def confirm(sid, body, owner, org, *, go_on, by):
-        seen.update(sid=sid, body=body, owner=owner, go_on=go_on, by=by)
-        return {"ok": True, "next": {"engineer_reply": "k1"}}
-    monkeypatch.setattr(G, "get_check", AsyncMock(return_value=_check()))
-    monkeypatch.setattr(G, "confirm_measured", confirm)
-    got = await CB.confirm_if_free(SID, "alice", "", go_on=True)
-    assert got["next"]["engineer_reply"] == "k1"
-    assert seen["by"] == G.BY_SERVER and seen["go_on"] is True and seen["owner"] == "alice"
-    assert seen["body"].part == "fea_bracket" and seen["body"].up_axis == "+z" and not seen["body"].amend
-
-
-async def test_a_refused_or_held_confirm_is_none_and_never_raises(monkeypatch):
-    from meshpipeline.api.v1 import geometry as G
-    from meshpipeline.application import check_by_itself as CB
-    monkeypatch.setattr(G, "get_check", AsyncMock(return_value=_check()))
-    monkeypatch.setattr(G, "confirm_measured", AsyncMock(side_effect=HTTPException(409, "dispatched")))
-    assert await CB.confirm_if_free(SID, "alice", go_on=False) is None
-    monkeypatch.setattr(G, "get_check", AsyncMock(return_value=_check(waiting=True)))
-    monkeypatch.setattr(G, "confirm_measured", AsyncMock(side_effect=AssertionError("confirmed while held")))
-    assert await CB.confirm_if_free(SID, "alice", go_on=False) is None
-    monkeypatch.setattr(G, "get_check", AsyncMock(side_effect=RuntimeError("store down")))
-    assert await CB.confirm_if_free(SID, "alice", go_on=False) is None
-
-
-async def test_the_page_s_confirm_after_the_server_s_is_answered_as_done(monkeypatch):
-    from meshpipeline.api.v1 import geometry as G
-    monkeypatch.setattr(G, "_owned_session", AsyncMock(return_value=SimpleNamespace(job_id=None,
-                                                                                    geometry_source_id="src-1")))
-    monkeypatch.setattr(G, "_read_json", lambda key: {"by": G.BY_SERVER, "source_id": "src-1",
-                                                      "message": "GEOMETRY CHECK (confirmed by the user): x",
-                                                      "patches": [{"p": 1}]})
-    got = await G.confirm_check(SID, G.ConfirmIn(part="fea_bracket"), owner_id="alice", organization_id="")
-    assert got["ok"] is True and got["already"] is True and got["next"] is None
-    assert got["patches"] == [{"p": 1}]
-
-
-@pytest.mark.parametrize("earlier", [{"by": "server", "source_id": "src-1", "message": "m"},      # another upload
-                                     {"by": "page", "source_id": "src-2", "message": "m"},        # the page's own
-                                     None])
-async def test_only_the_server_s_confirm_of_this_upload_is_taken_as_done(monkeypatch, earlier):
-    from meshpipeline.api.v1 import geometry as G
-    from meshpipeline.application import geometry_confirmation as GCF
-    monkeypatch.setattr(G, "_owned_session", AsyncMock(return_value=SimpleNamespace(job_id=None,
-                                                                                    geometry_source_id="src-2")))
-    monkeypatch.setattr(G, "_read_json", lambda key: earlier)
-
-    class WentOn(Exception):
-        pass
-
-    def past(*a, **k):
-        raise WentOn
-    monkeypatch.setattr(GCF, "distinct_opening_names", past)     # (the route's next step: it went on to confirm)
-    with pytest.raises(WentOn):
-        await G.confirm_measured(SID, G.ConfirmIn(part="fea_bracket"), "alice", "")
-
-
-def test_the_server_s_copy_says_who_confirmed_it_and_for_which_upload():
-    from meshpipeline.api.v1 import geometry as G
-    src = inspect.getsource(G.confirm_measured)
-    assert '"by": by' in src and '"source_id"' in src
-    assert "return await confirm_measured(session_id, body, owner_id, organization_id)" in inspect.getsource(
-        G.confirm_check)
-
-
-async def test_a_message_once_the_part_is_read_confirms_before_opus_answers(monkeypatch):
-    from meshpipeline.agents.intake import reply_writer as RW
-    from meshpipeline.api.v1 import chat
-    from meshpipeline.application import card_press as CP
-    from meshpipeline.application import check_by_itself as CB
-    from meshpipeline.application import engineer_chat as EC
-    row = SimpleNamespace(id=SID, owner_id="alice")
-    repo = SimpleNamespace(get_for_owner=AsyncMock(return_value=row))
-
-    @asynccontextmanager
-    async def db():
-        yield AsyncMock()
-    monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: False)
-    monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
-    monkeypatch.setattr(EC, "owns", lambda s: True)            # (any part Opus owns: FEA solid or CFD - 19 Dec)
-    went = AsyncMock(return_value={"ok": True})
-    monkeypatch.setattr(CB, "confirm_if_free", went)
-    assert await chat._go_on_by_itself(SID, "alice", "", repo) is True
-    assert went.await_args.kwargs["go_on"] is False       # (this message is the turn)
-    went.reset_mock()
-    monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "running"})
-    assert await chat._go_on_by_itself(SID, "alice", "", repo) is False and not went.await_count
-    monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
-    monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: True)
-    assert await chat._go_on_by_itself(SID, "alice", "", repo) is False and not went.await_count
-    monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: False)
-    monkeypatch.setattr(EC, "owns", lambda s: False)
-    assert await chat._go_on_by_itself(SID, "alice", "", repo) is False and not went.await_count
-
-
-def test_the_reading_s_end_confirms_and_its_turn_is_opus_s_answer(monkeypatch):
-    from meshpipeline.application import check_by_itself as CB
-    from meshpipeline.application import engineer_chat as EC
-    seen = {}
-
-    async def confirm(sid, owner, org, *, go_on):
-        seen.update(sid=sid, go_on=go_on)
-        return {"ok": True, "next": {"engineer_reply": "k-went-on"}}
-    monkeypatch.setattr(CB, "confirm_if_free", confirm)
-    assert EC._went_on(SimpleNamespace(id=SID, owner_id="alice", organization_id=None)) == "k-went-on"
-    assert seen["go_on"] is True
-    monkeypatch.setattr(CB, "confirm_if_free", AsyncMock(return_value=None))
-    assert EC._went_on(SimpleNamespace(id=SID, owner_id="alice", organization_id=None)) == ""
-    src = inspect.getsource(EC.wake_reading)
-    assert "_went_on(row)" in src and "key or str(ask(" in src
+# ---------------------------------------- (2) the server confirmed the check by itself: gone (chat flow, 20 Dec)
+# Code never sends for the user: application/check_by_itself, chat._go_on_by_itself and engineer_chat._went_on are
+# deleted, and on a part Opus owns the confirm is silent bookkeeping (tests/unit/api/test_chatflow_upload_check.py).
 
 
 # ------------------------------------------------------------------------------------ (3) the app's marks stripped
@@ -214,21 +78,22 @@ def test_after_a_delivery_every_talk_turn_says_to_set_only_what_was_asked():
     assert "_unasked_change" not in src
 
 
-# -------------------------------------------------------------- (6) a message sent while Opus answers waits for it
-def test_opus_is_answering_while_its_slot_thinks(monkeypatch):
+# ------------------------------------------- (6) a message sent while Opus answers is queued at once (chat flow, 20 Dec)
+def test_opus_is_busy_while_the_newest_message_is_queued_or_answered(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1", "status": "thinking", "since": time.time()})
-    assert EC.answering(str(SID)) is True
+    for status in ("queued", "thinking"):
+        monkeypatch.setattr(EC, "owed", lambda sid, st=status: {"key": "k1", "status": st, "since": time.time()})
+        assert EC.busy(str(SID)) is True
     monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1", "status": "thinking", "since": 1.0})
-    assert EC.answering(str(SID)) is False              # (overdue: the next message is asked at once)
+    assert EC.busy(str(SID)) is False                    # (overdue)
     monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1", "status": "done"})
-    assert EC.answering(str(SID)) is False
+    assert EC.busy(str(SID)) is False
     monkeypatch.setattr(EC, "owed", lambda sid: (_ for _ in ()).throw(RuntimeError("store")))
-    assert EC.answering(str(SID)) is False
+    assert EC.busy(str(SID)) is False
 
 
-@pytest.mark.parametrize("answering", [True, False])
-async def test_the_second_message_on_a_delivered_mesh_waits_for_the_first_answer(monkeypatch, answering):
+@pytest.mark.parametrize("busy", [True, False])
+async def test_the_second_message_on_a_delivered_mesh_is_asked_at_once(monkeypatch, busy):
     from meshpipeline.api.v1 import chat
     from meshpipeline.application import chat_attachments as ca
     from meshpipeline.application import engineer_chat as EC
@@ -239,20 +104,13 @@ async def test_the_second_message_on_a_delivered_mesh_waits_for_the_first_answer
     async def db():
         yield AsyncMock()
     monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(chat, "_send_waiting", AsyncMock())
     monkeypatch.setattr(chat, "_no_card_yet", AsyncMock(return_value=False))
     monkeypatch.setattr(chat, "_brief", AsyncMock(return_value=None))
     monkeypatch.setattr(ca, "resolve", lambda s, a: [])
-    monkeypatch.setattr(EC, "answering", lambda sid: answering)
-    monkeypatch.setattr(EC, "hold", lambda sid, **k: "k-held")
+    monkeypatch.setattr(EC, "busy", lambda sid: busy)
     monkeypatch.setattr(EC, "ask", lambda s, **k: "k-asked")
     got = await chat._engineer_reply(repo, "alice", SID, "", text="make the ring finer still, about 0.8 mm")
-    assert got.reply_later is True and got.engineer_reply == ("k-held" if answering else "k-asked")
-
-
-def test_the_waiting_line_fits_any_answer_not_only_the_first():
-    from meshpipeline.application import engineer_chat as EC
-    assert "first" not in EC.WAITING_WORDS
+    assert got.reply_later is True and got.engineer_reply == "k-asked"
 
 
 # -------------------------------------------------------------------- (7) a change's press names the mesh it changes

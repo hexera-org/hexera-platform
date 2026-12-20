@@ -2,9 +2,9 @@
 #   (engineer_chat.owns) every chat turn goes to Opus - before the plan step (geometry_source set, no intake approval,
 #   no job) where the older stage lines leaked, the plan step's and a run's too - with the authority's line taken back,
 #   Opus told what the authority's bookkeeping did (the part check opened again, the stage's flow set) and the console's
-#   restage / stage_flow kept; Opus not answering is said plainly and the message kept for it, never an older line;
-#   Opus's brief is the engineer flag alone; every turn marks the route it is asked on; the check goes on by itself on
-#   an early CFD part. The routes with no Opus path (a shell here) keep their own replies.
+#   restage / stage_flow kept; Opus not answering is said plainly in one line, never an older line; Opus's brief is
+#   the engineer flag alone; every turn marks the route it is asked on. The routes with no Opus path (a shell here)
+#   keep their own replies.
 # Boundaries: the real chat turn (api/v1/chat._chat_turn) with the message authority, the intake turn and Opus's queue
 #   faked; the real engineer_chat.owns over test_opus_owns's `solid` reading.
 from __future__ import annotations
@@ -76,14 +76,10 @@ def part(monkeypatch):
     monkeypatch.setattr(msg, "accept", accept)
     monkeypatch.setattr(msg, "take_back_turn_reply", take_back)
     monkeypatch.setattr(chat, "_keep_unasked_before", AsyncMock())
-    monkeypatch.setattr(chat, "_go_on_by_itself", AsyncMock(return_value=False))
-    monkeypatch.setattr(chat, "_send_waiting", AsyncMock())
     monkeypatch.setattr(chat, "_no_card_yet", AsyncMock(return_value=False))
     monkeypatch.setattr(chat, "_live_card", AsyncMock(return_value=None))
     monkeypatch.setattr(CA, "resolve", lambda s, a: [])
-    monkeypatch.setattr(EC, "answering", lambda sid: False)
     monkeypatch.setattr(EC, "ask", ask)
-    monkeypatch.setattr(EC, "hold", lambda sid, **kw: got.held.append(kw) or "k-held")
     return got
 
 
@@ -185,22 +181,13 @@ async def test_on_a_kept_route_the_intake_s_plan_reply_stays(part, monkeypatch):
 
 
 # ---------------------------------------------------------------------------------------- 3. Opus not answering
-async def test_opus_not_answering_is_said_plainly_and_the_message_kept_for_it(part):
+async def test_opus_not_answering_is_said_plainly_in_one_line(part):
+    # (20 Dec: nothing is held for a later read - asked once more, then one plain line)
     part.keys = ["", ""]
     part.outcome = _outcome(restage=True)
     got = await _turn(part)
     assert len(part.asked) == 2                                          # (asked once more)
-    assert part.held and part.held[0]["text"].startswith("actually it is CFD") \
-        and chat.REOPENED_NOTE in part.held[0]["text"]                  # (kept for Opus, with what the app did)
-    assert got.reply == EC.OPUS_DOWN and part.said == [EC.OPUS_DOWN] and part.taken == [HOLD_LINE]
-
-
-async def test_with_nowhere_to_keep_it_the_user_is_asked_to_send_it_again(part, monkeypatch):
-    part.keys = ["", ""]
-    monkeypatch.setattr(EC, "hold", lambda sid, **kw: "")
-    part.outcome = _outcome()
-    got = await _turn(part, "hello")
-    assert got.reply in (EC.NO_ANSWER, EC.NO_PLAN_YET) and part.said == [got.reply]
+    assert got.reply in (EC.NO_ANSWER, EC.NO_PLAN_YET) and part.said == [got.reply] and part.taken == [HOLD_LINE]
 
 
 # -------------------------------------------------------------------------------------------- 4. Opus's brief
@@ -225,7 +212,7 @@ async def test_a_kept_route_s_brief_keeps_its_proceed_line(part, monkeypatch):
 
 # ------------------------------------------------------------------------- 5. every turn marks the route it is on
 def test_every_turn_asked_marks_its_route_and_carries_what_the_app_did(monkeypatch):
-    # (a held message, a turn nobody typed and a typed one all go through ask: none reads an earlier turn's route)
+    # (a turn nobody typed and a typed one both go through ask: none reads an earlier turn's route)
     from meshpipeline.contracts import geometry_check as seam
     marked, sent = [], []
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
@@ -235,59 +222,10 @@ def test_every_turn_asked_marks_its_route_and_carries_what_the_app_did(monkeypat
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "_write_owed", lambda sid, row: None)
     monkeypatch.setattr(seam, "enqueue_engineer_talk", lambda **kw: sent.append(kw) or True)
-    assert EC.ask(_session(), owner_id="alice", text="what is this?", told=chat.REOPENED_NOTE, key="k7") == "k7"
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: None)
+    key = EC.ask(_session(), owner_id="alice", text="what is this?", told=chat.REOPENED_NOTE)
+    assert key and sent[0]["key"] == key
     assert marked == [EC.EARLY_FEA] and sent[0]["text"] == "what is this?\n\n" + chat.REOPENED_NOTE
     # (at the plan step, or a run going: the plan route)
-    EC.ask(_session(job_id=uuid.uuid4()), owner_id="alice", text="finer", key="k8")
+    EC.ask(_session(job_id=uuid.uuid4()), owner_id="alice", text="finer")
     assert marked[-1] is None and sent[-1]["text"] == "finer"
-
-
-async def test_a_held_message_goes_on_to_opus_told_the_check_is_open_again(part, monkeypatch):
-    # (before 19 Dec a message held while Opus answered was dropped when that answer opened the part check again)
-    async def collect(*a, **kw):
-        return {"status": "done"}
-
-    async def take(*a, **kw):
-        return {"key": "k2", "rows": [{"text": "and make the fillets finer"}]}
-    dropped = []
-    monkeypatch.setattr(chat, "_send_waiting", _REAL_SEND_WAITING)
-    monkeypatch.setattr(EC, "waiting_ready", lambda sid: {"after": "k1"})
-    monkeypatch.setattr(EC, "collect", collect)
-    monkeypatch.setattr(chat, "_after_reply", AsyncMock(return_value={"restage": True}))
-    monkeypatch.setattr(msg, "take_waiting_message", take)
-    monkeypatch.setattr(EC, "drop_waiting", lambda sid: dropped.append(sid))
-    await chat._send_waiting(SID, _repo(part), "alice")
-    assert not dropped and part.asked[0]["text"] == "and make the fillets finer"
-    assert part.asked[0]["told"] == chat.REOPENED_NOTE and part.asked[0]["key"] == "k2"
-
-
-def _repo(part):
-    class Repo:
-        async def get_for_owner(self, db, sid, owner, organization_id=None):
-            return part.row
-    return Repo()
-
-
-_REAL_SEND_WAITING = chat._send_waiting
-
-
-# ------------------------------------------------------------------------- 6. the check goes on by itself, CFD too
-async def test_the_check_goes_on_by_itself_on_an_early_cfd_part_and_not_on_a_kept_route(part, monkeypatch):
-    from meshpipeline.agents.intake import reply_writer as RW
-    from meshpipeline.application import card_press as CP
-    from meshpipeline.application import check_by_itself as CB
-    monkeypatch.setattr(chat, "_go_on_by_itself", _REAL_GO_ON)
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW,
-                                                                              topology="external"))
-    monkeypatch.setattr(RW, "check_confirmed", lambda sid, *a: False)
-    monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
-    went = AsyncMock(return_value={"ok": True})
-    monkeypatch.setattr(CB, "confirm_if_free", went)
-    part.row = _session(messages=[{"role": "user", "content": "CFD, air around this car"}])
-    assert EC.early_route(part.row) == EC.EARLY_CFD and not EC.solid_path(part.row)
-    assert await chat._go_on_by_itself(SID, "alice", "", _repo(part)) is True and went.await_count == 1
-    part.row = _session(geometry_source=SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml"))
-    assert await chat._go_on_by_itself(SID, "alice", "", _repo(part)) is False and went.await_count == 1
-
-
-_REAL_GO_ON = chat._go_on_by_itself

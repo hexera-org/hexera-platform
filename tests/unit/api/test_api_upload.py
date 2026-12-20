@@ -101,7 +101,7 @@ async def test_valid_step_file_accepted(tmp_path):
     data = resp.json()
     assert "session_id" in data
     assert "intake_greeting" in data
-    assert data["intake_greeting"] == ""        # a STEP part is Opus's from the upload on: nothing fixed is said
+    assert data["intake_greeting"] == "Got your part."   # a STEP part is Opus's from the upload on: the one fixed line
 
 
 

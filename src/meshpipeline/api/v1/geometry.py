@@ -291,8 +291,8 @@ async def _opus_reads(session) -> bool:
     """A PART OPUS OWNS (engineer_chat.owns, the one check, from the upload on; clean-out 20 Dec). Opus reads every word
     the user says and plans its own mesh, so on such a part the stage serves none of the older route's readings: no
     rule sizing, count or offers on the card (_with_stand, fea_feature_offers), no planned sizes (/check/plan-sizes),
-    no parts checklist or its replies (/check/parts), no "Your model" panel or its word reader (/check/model - before,
-    the reader ran and only its verdicts were hidden: live run 1, 15 Dec), and no fixed flow-kind question. A shell, a
+    no parts checklist or its replies (/check/parts) and no fixed flow-kind question. (The "Your model" panel and its
+    word-reader routes are gone from every part: chat flow, 20 Dec.) A shell, a
     2D part, an ECXML thermal model or a drawing keeps them. Never raises (owns does not)."""
     from meshpipeline.application import engineer_chat as EC
     return bool(await asyncio.to_thread(EC.owns, session))
@@ -917,45 +917,6 @@ async def pick_check_parts(session_id: uuid.UUID, body: PartPickIn, owner_id: st
     return got
 
 
-@router.get("/{session_id}/check/model")
-async def get_check_model(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
-                          organization_id: str = Depends(org_dep)) -> dict:
-    """NOTE-spec1: the "Your model" panel as it stands - each body's shell / solid / hex, thickness, material and
-    order, the connections, constraints, loads and analyses, what the deck will carry, and every ask told back.
-    {"status": "none"} off the FEA route and on a part Opus owns (_opus_reads), "waiting" until the parts are
-    measured."""
-    session = await _owned_session(session_id, owner_id, organization_id)
-    if await _opus_reads(session):
-        return {"status": "none"}
-    from meshpipeline.application import model_spec as SPEC
-    return await asyncio.to_thread(SPEC.view, session)
-
-
-@router.post("/{session_id}/check/model/read")
-async def read_check_model(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
-                           organization_id: str = Depends(org_dep)) -> dict:
-    """NOTE-spec1: the user's words as they stand read into the spec (once per change of the words), answered as the
-    panel; `ask`: the one short question the words leave, the first time it comes up. Once the run started the panel
-    is answered as it stands."""
-    session = await _owned_session(session_id, owner_id, organization_id)
-    if await _opus_reads(session):
-        return {"status": "none"}
-    from meshpipeline.application import model_spec as SPEC
-    if session.job_id is not None:
-        return await asyncio.to_thread(SPEC.view, session)
-    # CHAT-llm12: the read shared with the chat's reply (application/card_read): whichever asks first reads, the
-    # other gets the stored reading - one model call per message
-    from meshpipeline.application import card_read
-    got = await asyncio.to_thread(lambda: card_read.read_shared(session, owner_id=owner_id))
-    # CHAT-llm12: the reader's question is never posted as a bubble of its own beside the chat's reply (the console
-    # posts `ask` as one: "Please click the bolt holes...", four times in a turn, every turn). What waits for a click
-    # is in the reply writer's note (did_this_turn: not_placed / waiting_for_a_click), said by the model in its own
-    # words when it matters; the question stays kept with the reading (application/model_spec "asked").
-    if isinstance(got, dict) and got.pop("ask", None):
-        logger.info("model read: the reader's question kept, not posted (CHAT-llm12) - session=%s", session_id)
-    return got
-
-
 class FaceAtIn(BaseModel):
     #: where the viewer's ray met the part's skin (metres, the skin's own coordinates), and the skin's normal there
     point_m: list[float] = Field(min_length=3, max_length=3)
@@ -1003,12 +964,6 @@ async def get_check_shell_surface(session_id: uuid.UUID, owner_id: str = Depends
     return Response(content=raw, media_type="application/json")
 
 
-#: who confirmed the check: the page (what the user sees on the part, sent by itself) or the server, which goes on by
-#: itself once the part is read and nothing holds it (application/check_by_itself) - no page need be open
-BY_PAGE = "page"
-BY_SERVER = "server"
-
-
 @router.post("/{session_id}/check/confirm")
 async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = Depends(owner_dep),
                         organization_id: str = Depends(org_dep)) -> dict:
@@ -1016,27 +971,17 @@ async def confirm_check(session_id: uuid.UUID, body: ConfirmIn, owner_id: str = 
     in the conversation the intake treats as declared, and a copy in the check's folder.
 
     `repair_goal: "off"` meshes the file exactly as uploaded: the run skips CAD repair entirely.
-    The server's own confirmation of this upload stands: the page's, sent after it, is answered as done."""
-    return await confirm_measured(session_id, body, owner_id, organization_id)
+    On a route no Opus path owns one chat turn follows a confirm (not an amend), so the intake picks up.
 
-
-async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str, organization_id: str, *,
-                           go_on: bool = True, by: str = BY_PAGE) -> dict:
-    """The confirmation itself (the route's, and the server's own: application/check_by_itself). `go_on`: one chat turn
-    follows it, as the page's does (False when a message of the user's is being answered anyway). `by`: kept on the
-    stored copy, with the upload it was for."""
+    ON A PART OPUS OWNS (engineer_chat.owns; chat flow, 20 Dec: code never speaks or sends for the user) the
+    confirmation is SILENT BOOKKEEPING: the stored copy, the input kind, the openings and the unit are recorded as
+    always, but nothing joins the conversation - no declaration (the "✓ Confirmed" block), no unit question - the
+    reply's `message` is "", and no turn runs. Opus reads the part itself; Proceed never waits on this confirmation
+    (application/card_press.missing: only flow through a part needs its openings, which this records)."""
     session = await _owned_session(session_id, owner_id, organization_id)
     if session.job_id is not None:
         raise HTTPException(409, "This session has already been dispatched")
-    if not body.amend:
-        # THE SERVER WENT ON ALREADY (19 Dec): the page, open meanwhile, sends the same measured part by itself - it is
-        # answered as done, nothing is declared twice and no second turn runs
-        from meshpipeline.application.geometry_check import check_object_key as _ck
-        _before = await asyncio.to_thread(_read_json, _ck(str(session_id), "confirmed.json"))
-        if isinstance(_before, dict) and _before.get("by") == BY_SERVER \
-                and _before.get("source_id") == str(getattr(session, "geometry_source_id", "") or ""):
-            return {"ok": True, "message": str(_before.get("message") or ""), "patches": _before.get("patches") or [],
-                    "already": True, "next": None}
+    silent = await _opus_reads(session)
     # THE REVIEW BYPASS IS THE ORGANISATION'S TO ALLOW (CRS v5 beta): asked for without that
     # permission it is refused here, in the same request, rather than silently dropped later
     if body.repair_auto_accept and body.repair_goal != "off":
@@ -1240,6 +1185,9 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
         body = body.model_copy(update={"openings_reason": _why})
     current = str(interpretation.get("unit")) if interpretation else None
     corrected = body.unit if body.unit and body.unit != current else None
+    if corrected is None and interpretation is None and silent:
+        # (Opus asks for the unit in its own words and records it with its set_unit; the card holds Proceed meanwhile)
+        raise HTTPException(409, UNIT_FIRST)
     if corrected is None and interpretation is None:
         # the numbers on the form are the file's own, read as millimetres until somebody says
         # otherwise; a declaration in a unit nobody named would bind the ports at the wrong scale
@@ -1294,7 +1242,7 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
     # the copy says the scale its sizes are in - the unit in force, which every length above was
     # re-read into - so a later change of unit re-reads it from that, never from a guess
     record = {"confirmed_at": time.time(), "owner_id": owner_id, "message": message,
-              "patches": patches, **body.model_dump(), "scale_to_m": float(scale), "by": by,
+              "patches": patches, **body.model_dump(), "scale_to_m": float(scale),
               "source_id": str(getattr(session, "geometry_source_id", "") or "")}
     ours = json.dumps(record).encode()
     _put_bytes(store, key, ours)
@@ -1314,9 +1262,11 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
                 # intake authority withdraw it in this same transaction.
             session.input_kind = body.input_kind
             session.intake_patches = patches
-            # an amendment re-words the declaration where it stands; a confirm puts it last, as the newest answer
-            from meshpipeline.application.geometry_confirmation import replace_declaration
-            session.messages = (replace_declaration if body.amend else with_declaration)(session.messages, message)
+            if not silent:
+                # an amendment re-words the declaration where it stands; a confirm puts it last, as the newest answer
+                from meshpipeline.application.geometry_confirmation import replace_declaration
+                session.messages = (replace_declaration if body.amend else with_declaration)(session.messages,
+                                                                                             message)
             await db.commit()
     except BaseException:
         # THE STORED COPY GOES BACK: the session never took the declaration (nor the unit), so a
@@ -1324,13 +1274,13 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
         # the console would stop waiting for one.
         _take_back(store, key, ours=ours, earlier=earlier, session_id=str(session_id))
         raise
-    logger.info("geometry check %s - session_id=%s openings=%d", "amended" if body.amend else "confirmed",
-                session_id, len(body.openings))
+    logger.info("geometry check %s%s - session_id=%s openings=%d", "amended" if body.amend else "confirmed",
+                " (silent: Opus's part)" if silent else "", session_id, len(body.openings))
+    if silent:
+        return {"ok": True, "message": "", "patches": patches, "next": None, **({"amended": True} if body.amend else {})}
     if body.amend:
         # A CHANGE AFTER THE CONFIRMATION moves nothing on: the intake already went on from the first one
         return {"ok": True, "message": message, "patches": patches, "amended": True, "next": None}
-    if not go_on:
-        return {"ok": True, "message": message, "patches": patches, "next": None}
     # THE INTAKE PICKS UP FROM HERE. The hold left the conversation waiting on this button; one
     # ordinary chat turn, in the user's name, lets the intake ask what is still missing. A turn
     # that fails leaves the confirmation in place; the user's next message runs it again.

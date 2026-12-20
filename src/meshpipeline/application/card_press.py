@@ -143,8 +143,7 @@ def _openings_due(session: Any) -> bool:
 
 def _opus_answering(session_id: str) -> bool:
     from meshpipeline.application import engineer_chat as EC
-    row = EC.owed(session_id) or {}
-    return row.get("status") == "thinking" and not EC.overdue(row)
+    return EC.busy(session_id)
 
 
 async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Callable[[], Any]) -> str:

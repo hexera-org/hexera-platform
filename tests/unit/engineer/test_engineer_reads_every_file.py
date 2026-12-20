@@ -446,16 +446,21 @@ def test_a_size_nobody_has_measured_is_never_said(upload_read, tmp_path, monkeyp
 
 
 def test_the_wake_gives_opus_the_part_unless_a_run_is_going(monkeypatch):
-    """The turn nobody typed: none while a run is going, none once the chat is not the engineer's."""
+    """The turn nobody typed, after a message answered while the part was unread: none while a run is going, none
+    once the chat is not the engineer's. (Its other rules: tests/unit/workspace/test_chatflow_turns.)"""
     from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import engineer_part as EP
     row, asked = SimpleNamespace(id="s1", owner_id="u1"), []
     monkeypatch.setattr(EC, "ask", lambda session, **kw: asked.append(kw) or "k1")
-    for going, applies in ((True, True), (False, False)):
-        monkeypatch.setattr(EP, "_in_own_loop", lambda load, going=going: (row, going))
-        monkeypatch.setattr(EC, "applies", lambda session, applies=applies: applies)
+    monkeypatch.setattr(EC, "keep_wake", lambda sid, key: None)
+    monkeypatch.setattr(EC, "_last_answered", lambda sid: {"key": "u1", "ended": 1.0, "unread": True})
+    monkeypatch.setattr(EC, "busy", lambda sid: False)
+    monkeypatch.setattr(EC, "running_key", lambda sid: "")
+    monkeypatch.setattr(EC, "_claim_continuation", lambda sid, key: True)
+    for going, owns in ((True, True), (False, False)):
+        monkeypatch.setattr(EC, "_load_row", lambda sid, going=going: (row, going))
+        monkeypatch.setattr(EC, "owns", lambda session, owns=owns: owns)
         assert not EC.wake_reading("s1", "done") and asked == []
-    monkeypatch.setattr(EC, "applies", lambda session: True)
+    monkeypatch.setattr(EC, "owns", lambda session: True)
     assert EC.wake_reading("s1", "done") and EC.wake_reading("s1", "failed")
     assert [a["text"] for a in asked] == [EC.PART_READ_TEXT, EC.PART_NOT_READ_TEXT]
     assert {a["kind"] for a in asked} == {EC.PART_READ_KIND}

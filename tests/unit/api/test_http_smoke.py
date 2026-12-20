@@ -124,7 +124,7 @@ def test_minimal_geometry_submission_is_accepted(client, tmp_path):
     body = r.json()
     assert body["session_id"] == str(session_id)
     assert body["step_filename"].endswith(".stl")
-    assert body["intake_greeting"] == ""        # an STL part is Opus's from the upload on: nothing fixed is said
+    assert body["intake_greeting"] == "Got your part."   # an STL part is Opus's from the upload on: the one fixed line
     # The bytes reached DURABLE storage - that, not a local file, is what an upload produces now.
     assert uploaded["bytes"] == _MINIMAL_STL
     assert uploaded["key"].startswith("sources/")

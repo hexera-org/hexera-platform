@@ -135,7 +135,6 @@ def _route(monkeypatch, *, send_change):
         return None
     # (the chat's send-back way is a kept route's - a shell, ECXML: on a part Opus owns the change is Opus's turn)
     monkeypatch.setattr(C, "_opus_turn", not_opus_s)
-    monkeypatch.setattr(C, "_go_on_by_itself", not_opus_s)
 
     async def accept(inbound, **kw):
         return SimpleNamespace(status=None, write_reply="", answered=False, previous_run=None,

@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import time
 import uuid
-from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
@@ -103,35 +102,6 @@ async def test_no_card_yet_is_read_on_the_early_route(solid, monkeypatch):
     assert await chat._no_card_yet(_session())
     # ...and never once the older authority's plan moved past waiting
     assert not await chat._no_card_yet(_session(intake_gate={"approval": {"status": ap.DISPATCHED}}))
-
-
-async def test_a_message_held_while_opus_answers_goes_on_to_opus_on_the_early_route(solid, monkeypatch):
-    @asynccontextmanager
-    async def db():
-        yield None
-    asked, dropped = [], []
-
-    async def collect(*a, **kw):
-        return {"status": "done"}
-
-    async def after(*a, **kw):
-        return {}
-
-    async def take(*a, **kw):
-        return {"key": "k2", "rows": [{"text": "make the fillets finer"}]}
-
-    class Repo:
-        async def get_for_owner(self, db, sid, owner, organization_id=None):
-            return _session()
-    monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(EC, "waiting_ready", lambda sid: {"after": "k1"})
-    monkeypatch.setattr(EC, "collect", collect)
-    monkeypatch.setattr(chat, "_after_reply", after)
-    monkeypatch.setattr(msg, "take_waiting_message", take)
-    monkeypatch.setattr(EC, "drop_waiting", lambda sid: dropped.append(sid))
-    monkeypatch.setattr(EC, "ask", lambda s, **kw: asked.append(kw) or "k2")
-    await chat._send_waiting(SID, Repo(), "alice")
-    assert not dropped and asked and asked[0]["text"] == "make the fillets finer"
 
 
 async def test_the_history_never_draws_the_older_card_on_an_opus_part(solid):
