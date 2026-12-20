@@ -18,18 +18,13 @@ import time
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as REG
+from meshpipeline.engineer.tools import _tool
 
 logger = logging.getLogger(__name__)
 
 #: the user's flow, as the stage records it
 FLOW_KINDS = {"through": "internal", "around": "external"}
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
-
-
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    # (the shape engineer/tools.py's _tool makes)
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "required": required}}}
 
 
 def _confirmed(session_id: str) -> bool:
@@ -89,7 +84,8 @@ def settings_from(args: dict[str, Any], said: str, why: str) -> tuple[dict[str, 
      "up_axis": {"type": "string", "enum": list(AXES)},
      "flow_direction": {"type": "string", "enum": list(AXES)},
      "on_ground": {"type": "boolean"}},
-    ["said", "why"]))
+    ["said", "why"], {"said": "z is up and the car sits on the road", "why": "z up, on the ground", "flow": "around",
+                      "up_axis": "+z", "on_ground": True}))
 def set_stage_flow(session, args: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application import card_rule as CR
     from meshpipeline.application import geometry_check as GC

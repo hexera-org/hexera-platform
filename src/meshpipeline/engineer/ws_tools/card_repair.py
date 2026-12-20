@@ -13,6 +13,7 @@ import uuid
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as REG
+from meshpipeline.engineer.tools import _tool
 
 logger = logging.getLogger(__name__)
 
@@ -20,12 +21,6 @@ logger = logging.getLogger(__name__)
 CAD_REFUSED = "input_rejected"
 #: why the card comes back with "repair" chosen
 REPAIR_WHY = "The CAD could not be meshed as it is{detail}. Repairing it first should let it mesh."
-
-
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    # (the shape engineer/tools.py's _tool makes)
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "required": required}}}
 
 
 @REG.tool(_tool(
@@ -36,7 +31,7 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
                 "description": "direct: mesh the CAD as it is; repair: repair it first, then mesh"},
      "said": {"type": "string", "description": "the user's own words from this message that ask for it"},
      "why": {"type": "string", "description": "one short line the card shows beside the choice"}},
-    ["choice", "said"]))
+    ["choice", "said"], {"choice": "repair", "said": "fix the CAD first", "why": "238 gaps in the CAD"}))
 def set_repair(session, args: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application import card_rule as CR
     choice = str(args.get("choice") or "").strip().lower()

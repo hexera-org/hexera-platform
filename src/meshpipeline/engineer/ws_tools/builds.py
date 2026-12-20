@@ -26,12 +26,13 @@ LOOK_BUILDS = _tool(
      "status": {"type": "array", "items": {"type": "string", "enum": ["building", "passed", "notes",
                                                                        "not_delivered", "stopped"]}},
      "study": {"type": "string"},
-     "fields": {"type": "array", "items": {"type": "string"}}}, [])
+     "fields": {"type": "array", "items": {"type": "string"}}}, [],
+    {"status": ["passed"], "fields": ["cells", "worst_shape"]})
 
 LOOK_BUILD = _tool(
     "look_build", "One build of this part in full (look_builds lists them): its settings and measured numbers, checks, "
     "the steps with their times, your own tries inside it and which one was kept, its pictures.",
-    {"number": {"type": "integer"}}, ["number"])
+    {"number": {"type": "integer"}}, ["number"], {"number": 5})
 
 
 def _ints(xs: Any) -> set[int]:

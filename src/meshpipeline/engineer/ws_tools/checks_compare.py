@@ -20,6 +20,7 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.engineer import ws_registry as R
+from meshpipeline.engineer.tools import with_example
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +260,7 @@ SET_CHECKS_SPEC = {"type": "function", "function": {
             "limit": {"type": "number"},
             "measure": {"type": "string", "description": "the viewer measure that shows it, if any"}},
         "required": ["field", "op", "limit"]}}}, "required": ["checks"]}}}
+with_example(SET_CHECKS_SPEC, {"checks": [{"name": "Cells", "field": "cells", "op": "<=", "limit": 2000000}]})
 
 
 @R.tool(SET_CHECKS_SPEC, lists=("talk", "running"), roles=("lead",))
@@ -302,6 +304,7 @@ COMPARE_SPEC = {"type": "function", "function": {
         "measure": {"type": "string"},
         "camera": {"type": "string", "enum": list(CAMERAS)}},
         "required": ["numbers"]}}}
+with_example(COMPARE_SPEC, {"numbers": [2, 4], "measure": "size", "camera": "iso"})
 
 
 @R.tool(COMPARE_SPEC, lists=("look", "talk", "running"), roles=("lead",))

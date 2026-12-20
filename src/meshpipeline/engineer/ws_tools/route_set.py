@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as REG
+from meshpipeline.engineer.tools import _tool
 
 logger = logging.getLogger(__name__)
 
@@ -103,12 +104,6 @@ def _early(session_id: str) -> str | None:
 
 
 # ---------------------------------------------------------------------------------------------------- the tool
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    # (the shape engineer/tools.py's _tool makes)
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "required": required}}}
-
-
 @REG.tool(_tool(
     "set_route",
     "Say what the mesh is for, from the user's words, before the part check is confirmed. Code's word patterns only "
@@ -125,7 +120,9 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
      "why": {"type": "string", "description": "what you read, in a few plain words"},
      "analysis": {"type": "string", "enum": ["fea", "external_cfd", "internal_cfd", "cfd"]},
      "opus_meshes": {"type": "boolean", "default": True}},
-    ["said", "why", "analysis"]))
+    ["said", "why", "analysis"],
+    {"said": "stress in the pipe wall from the water flowing through it", "why": "a structural load on the wall",
+     "analysis": "fea"}))
 def set_route(session, args: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application import card_rule as CR
     from meshpipeline.application import chat_extras as CX
