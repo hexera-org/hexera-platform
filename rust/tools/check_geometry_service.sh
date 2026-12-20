@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at and
-# POST /api/v1/simulation/{job}/faces/at (a finished run's face pick), GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) asked of
+# POST /api/v1/simulation/{job}/faces/at (a finished run's face pick), GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) and
+# GET .../check/model (the "Your model" panel, model_spec.view) asked of
 # the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
@@ -24,6 +25,14 @@ done
 
 "$ROOT/rust/tools/db_reset.sh"
 rm -f "$FALLBACKS"
+# the "Your model" panel (GET .../check/model): s8 (structural, 3D) and s2 (structural, 2D) on the FEA route, by the
+# part check's confirmation; s8 is the AI mesh engineer's solid (the word reader's verdicts are not said), s2 is not
+docker exec -i hexera-record-postgres-1 psql -q -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline >/dev/null <<'SQL'
+UPDATE chat_sessions SET messages = '[{"role": "user", "content": "Static load on the fin plate, steel, 3 mm wall"},
+  {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA)."}]'
+ WHERE id IN ('0a5e0000-0000-4000-8000-000000000008', '0a5e0000-0000-4000-8000-000000000002');
+UPDATE chat_sessions SET purpose = 'structural', dimensionality = '2D' WHERE id = '0a5e0000-0000-4000-8000-000000000002';
+SQL
 "$ROOT/.venv/bin/python" -I - <<'PY'
 import json, sys
 sys.path.insert(0, "src")
@@ -54,6 +63,22 @@ with tempfile.TemporaryDirectory() as tmp:
     path.write_text(json.dumps(record))
     get_object_store().upload_file(local_path=path, object_key=check_object_key(sid, "scout.json"))
 print("face map kept for s5:", kept["faces"], "faces")
+from meshpipeline.application import model_spec as SPEC
+from meshpipeline.contracts import model_spec as MS
+read = MS.empty()
+read["said"] = [{"text": "steel", "applied_as": "material steel", "status": "applied", "why": ""},
+                {"text": "3 mm wall", "applied_as": "shell 3 mm", "status": "next_best", "why": "a solid is meshed"},
+                {"text": "bolt preload", "applied_as": "", "status": "not_possible", "why": "no preload yet"}]
+read["by"], read["by_why"] = "words", "the reader"
+for n, size in (("8", [100.0, 50.0, 3.0]), ("2", [40.0, 20.0, 2.0])):
+    other = "0a5e0000-0000-4000-8000-00000000000" + n
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "scout.json"
+        path.write_text(json.dumps({"status": "ready", "session_id": other,
+                                    "proposal": {"size_mm": size, "part": "Fin plate", "up_axis": "+z"}}))
+        get_object_store().upload_file(local_path=path, object_key=check_object_key(other, "scout.json"))
+    SPEC.save(other, {"read": read, "edits": [{"path": "bodies.Part_1.material", "value": "aluminium"}], "key": "x"})
+print("model panels kept for s8, s2")
 PY
 
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/gs-python.log" 2>&1 & PY=$!
@@ -81,14 +106,16 @@ RUN = [(J5, {"point_m": [0.005, 0.005, 0.0]}), (J5, {"point_m": [0.005, 0.005, 0
        (J5, {"point_m": [0.005, 0.005, 0], "normal": [0, 0, None]}), (J6, {"point_m": [0, 0, 0]}),
        (JB, {"point_m": [0, 0, 0]}), (J5, {"point_m": ["1", 0, 0]}), (J5, [1, 2, 3])]
 CASES += [("run:" + j, b) for j, b in RUN]
+S8, S2 = "0a5e0000-0000-4000-8000-000000000008", "0a5e0000-0000-4000-8000-000000000002"
+CASES += [(sid, "model") for sid in (S8, S2, S5, S6, S1, SB, "0a5e0000-0000-4000-8000-000000000003", "x" + S5)]
 LEFT = 4  # the two bodies pydantic judges, and the two the finished-run pick leaves to Python (a string, a list)
 def ask(port, sid, body):
     if sid.startswith("run:"):
         req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{sid[4:]}/faces/at",
                                      data=json.dumps(body).encode(),
                                      headers={"X-User-Id": "recorder-user", "Content-Type": "application/json"})
-    elif body is None or body == "sizes":
-        view = "thickness" if body is None else "plan-sizes"
+    elif body is None or body in ("sizes", "model"):
+        view = {None: "thickness", "sizes": "plan-sizes", "model": "model"}[body]
         req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/{view}",
                                      headers={"X-User-Id": "recorder-user"})
     else:

@@ -39,6 +39,8 @@ PATHS = [G + S1 + "/check/skin", G + S2 + "/check/skin", G + SB + "/check/skin",
          G + SB + "/check/shell-surface", G + S1 + "/check/parts/model", G + S2 + "/check/parts/model",
          G + S1 + "/check/parts/card_a.png", G + S1 + "/check/parts/card_b.png", G + S1 + "/check/parts/parts_iso.png",
          G + "%7B" + S1 + "%7D/check/skin", G + "x-1/check/skin"]
+# the "Your model" panel needs the geometry service (ADR-012), not set here: Python's, though s1 has a parts model
+PYTHONS = [G + S1 + "/check/model", G + S2 + "/check/model"]
 def ask(port, path):
     req = urllib.request.Request(f"http://127.0.0.1:{port}{path}", headers={"X-User-Id": "recorder-user"})
     try:
@@ -48,7 +50,7 @@ def ask(port, path):
     body = r.read()
     return (r.status, r.headers.get("Content-Type"), r.headers.get("Cache-Control"), hashlib.sha256(body).hexdigest()[:16])
 bad = 0
-for path in PATHS:
+for path in PATHS + PYTHONS:
     py, rs = ask(18100, path), ask(18200, path)
     bad += py != rs
     print("SAME" if py == rs else "DIFF", rs[0], path.replace(G, ""))
@@ -60,5 +62,9 @@ for path in PATHS:
     if path in proxied:
         bad += 1
         print("PROXIED, expected Rust:", path)
+for path in PYTHONS:
+    if path not in proxied:
+        bad += 1
+        print("ANSWERED BY RUST, expected Python:", path)
 sys.exit(1 if bad else 0)
 PY

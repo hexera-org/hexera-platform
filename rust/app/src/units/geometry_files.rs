@@ -134,7 +134,7 @@ pub async fn handle(
         };
     }
     // `card_picture` / `model_bytes`: any failure reads as absent
-    if route.ends_with("/model") {
+    if route.ends_with("/parts/model") {
         return match crate::storage::read_object(&check_key(session_id, "parts/model.json")).await {
             Ok(raw) => bytes(raw, "application/json", true),
             Err(_) => refused(StatusCode::NOT_FOUND, "No parts model for this session"),
@@ -389,6 +389,34 @@ async fn stage_view(
     match crate::geometry::call(function, &args).await {
         Ok(serde_json::Value::Null) => refused(StatusCode::NOT_FOUND, missing),
         Ok(view) => python_api::json(StatusCode::OK, &view),
+        Err(e) => python_api::server_error("geometry_files", e),
+    }
+}
+
+/// `GET /api/v1/geometry/{session_id}/check/model` (`get_check_model`): the "Your model" panel, drawn by the geometry
+/// service (`model_spec.view`, and `_panel_for`'s engineer rule). The caller has checked a service is configured.
+pub async fn model_panel(session_id: uuid::Uuid, req: Request) -> Response {
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("geometry_files", "unexpected credential");
+        }
+    };
+    match owned(&p, session_id).await {
+        Ok(true) => {}
+        Ok(false) => return refused(StatusCode::NOT_FOUND, "Session not found"),
+        Err(e) => return python_api::server_error("geometry_files", e),
+    }
+    let args = json!({ "session_id": session_id.hyphenated().to_string() });
+    match crate::geometry::call("model_panel", &args).await {
+        Ok(panel) => python_api::json(StatusCode::OK, &panel),
         Err(e) => python_api::server_error("geometry_files", e),
     }
 }

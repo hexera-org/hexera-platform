@@ -21,7 +21,7 @@ step at a time through `rust/capped.sh`).
   Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
-- Status: replay 1035/1035 through the front door, fallback 11.0% (1035 cases). Replay the build with
+- Status: replay 1035/1035 through the front door, fallback 10.9% (1035 cases). Replay the build with
   `rust-anything app replay . --build "$PWD/rust/app/target/debug/run_api"` (without `--build` it replays the original). Routes in Rust and units: see MAP.md. Shared app
   modules: python_api, rate_limit, auth, db, audit, queue (Celery producer, round-trip proven), storage (presign),
   original (proxy: streams bodies, splices WebSockets). Checks: check_rate_limit.sh, check_websocket.py,
@@ -39,10 +39,11 @@ step at a time through `rust/capped.sh`).
   1. The four units parked on size are being made to fit (ADR-014; a helper): goog4, body-names, repair-report,
      build-ledger-data. When repair-report passes, wire `/repair/report.html`; when build-ledger-data passes, the
      builds outputs/fields/series/spreads/histogram/surface/grid-surface/compare routes.
-  2. The geometry service (ADR-012, accepted): a contract file per function the request path needs (face_pick.face_at
-     and face_among for the two faces/at routes, wall_map.payload, plan_sizes.next_payload, model_spec.view, the
-     stage's fea view, cad unit evidence for upload finalize and step-file), a Python service in the worker image,
-     and a Rust client; each compared against the in-process call. Deploying it is a human's step.
+  2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
+     each function checked against the in-process call by check_geometry_service.sh (39 requests). Done: face_at and
+     face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
+     ("Your model", GET .../check/model). Next: the stage's fea view (GET .../check, .../check/parts), cad unit evidence
+     for upload finalize and step-file. Putting the service in the worker image and deploying it is a human's step.
   3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat
      message, card, history), then the engineer; each checked against canned provider answers.
   4. Before the lift: present the obligation registry's out-of-scope families (engines/, cad/, the frontend,

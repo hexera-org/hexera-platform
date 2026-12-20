@@ -77,8 +77,9 @@ Reads of stored facts only (API-NO-CAD), but through numpy: face maps loaded fro
 ordering, float sums. They need careful units of their own (application/face_pick, plan_sizes.merged, wall_map).
 
 - (the Thickness and Sizes views are in Rust through the geometry service when it is configured; the Sizes view's
-  check covers its no-plan and ownership answers only, as no seeded session holds a plan face by face),
-  `.../check/model`, `.../check/parts`, `GET /api/v1/geometry/{session_id}/check` (the stage's main read).
+  check covers its no-plan and ownership answers only, as no seeded session holds a plan face by face; the "Your
+  model" panel, `GET .../check/model`, is in Rust the same way: model_spec.view and the engineer's solid-path rule),
+  `.../check/parts`, `GET /api/v1/geometry/{session_id}/check` (the stage's main read).
 
 ## Scale
 

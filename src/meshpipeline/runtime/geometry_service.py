@@ -99,10 +99,27 @@ async def _finished_face(args: dict):
     return got
 
 
+async def _model_panel(args: dict):
+    """`api/v1/geometry.get_check_model` after the backend checked the session is the caller's: the "Your model" panel
+    (`model_spec.view`), without the word reader's verdicts on the AI mesh engineer's FEA solid (`_panel_for`)."""
+    import uuid
+
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import model_spec as SPEC
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    from meshpipeline.persistence.session import get_db
+    async with get_db() as db:
+        session = await SessionRepository().get_internal(db, uuid.UUID(str(args["session_id"])))
+    got = await asyncio.to_thread(SPEC.view, session)
+    if isinstance(got, dict) and await asyncio.to_thread(EC.solid_path, session):
+        return SPEC.without_verdicts(got)
+    return got
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
-             "finished_face": _finished_face}
+             "finished_face": _finished_face, "model_panel": _model_panel}
 
 
 def _token() -> str:

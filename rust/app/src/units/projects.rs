@@ -132,6 +132,16 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         if auth::needs_python(req.headers()) {
             return to_python(req).await;
         }
+        if route.ends_with("{session_id}/check/model") {
+            // the "Your model" panel is drawn by the geometry service (ADR-012); without one it is Python's
+            let Some(session_id) = canonical_param(&params, "session_id") else {
+                return to_python(req).await;
+            };
+            if !crate::geometry::configured() {
+                return to_python(req).await;
+            }
+            return geometry_files::model_panel(session_id, req).await;
+        }
         let off_first = route.ends_with("{session_id}/check")
             || route.ends_with("/plan-sizes")
             || route.ends_with("/thickness");
