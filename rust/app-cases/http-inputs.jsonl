@@ -375,6 +375,16 @@
 {"name": "post-api-v1-ws-ticket", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"job_id\": \"00000000-0000-4000-8000-000000000001\"}"}
 {"name": "post-api-v1-ws-ticket-empty-body", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "post-auth-session", "method": "POST", "path": "/auth/session", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "auth-session-empty-token", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "{\"id_token\": \"\"}"}
+{"name": "auth-session-blank-token", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "{\"id_token\": \"  \\t \", \"organization_name\": \"Acme\"}"}
+{"name": "auth-session-garbage-token", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "{\"id_token\": \"a.b.c\"}"}
+{"name": "auth-session-null-token", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "{\"id_token\": null, \"organization_name\": null}"}
+{"name": "auth-session-no-body", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": ""}
+{"name": "auth-session-number-token", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "{\"id_token\": 5}"}
+{"name": "auth-session-list-body", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "[1]"}
+{"name": "auth-session-bad-json", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json"}, "body": "{\"id_token\": "}
+{"name": "auth-session-api-key-header", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/json", "X-API-Key": "anything"}, "body": "{\"id_token\": \"x.y.z\"}"}
+{"name": "auth-session-form", "method": "POST", "path": "/auth/session", "headers": {"Content-Type": "application/x-www-form-urlencoded"}, "body": "id_token=abc"}
 {"name": "get-health", "method": "GET", "path": "/health", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-readyz", "method": "GET", "path": "/readyz", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-project-part-file", "method": "GET", "path": "/api/v1/projects/0a5e0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}

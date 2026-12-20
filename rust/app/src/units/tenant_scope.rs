@@ -1,7 +1,8 @@
 //! Glue from the front door to `tenant-scope-rs`: the organisation routes (`api/v1/organization.py`)
 //! `GET /api/v1/organization`, `GET` and `PUT /api/v1/organization/repair-settings`
 //! (`account_service.organization_view`, `application/repair_settings.py`), and the account export
-//! `GET /api/v1/account/export` (`privacy_service.export_account`, in `account_export.rs`).
+//! `GET /api/v1/account/export` (`privacy_service.export_account`, in `account_export.rs`), and the
+//! console's sign-in `POST /auth/session` (`api/auth.py`, in `auth_session.rs` over `firebase_token.rs`).
 
 use std::collections::HashMap;
 
@@ -17,8 +18,12 @@ use crate::auth::{self, Credential, Principal};
 mod account_erasure;
 #[path = "account_export.rs"]
 mod account_export;
+#[path = "auth_session.rs"]
+mod auth_session;
 #[path = "export_columns.rs"]
 mod export_columns;
+#[path = "firebase_token.rs"]
+mod firebase_token;
 use crate::original;
 use crate::python_api::{self, json as respond};
 
@@ -36,6 +41,10 @@ async fn to_python(req: Request) -> Response {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route == "POST /auth/session" {
+        // the console's sign-in seam: no credential dependency, its own gate
+        return auth_session::handle(req).await;
+    }
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }

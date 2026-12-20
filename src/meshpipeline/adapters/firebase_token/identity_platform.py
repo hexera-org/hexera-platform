@@ -11,6 +11,7 @@ from collections.abc import Callable
 import httpx
 from google.auth import jwt as google_jwt
 
+import meshpipeline.settings.policy as polcfg
 from meshpipeline.contracts.firebase_token import InvalidToken, VerifiedToken
 
 #: Where Google publishes the certificates Identity Platform signs ID tokens with. This is the
@@ -61,7 +62,8 @@ def google_certs() -> dict:
             return cached
     # httpx, not requests: requests reaches this project only as a transitive dependency of
     # google-cloud-storage, and a runtime that imports it directly depends on that accident.
-    response = httpx.get(CERTS_URL, timeout=10.0)
+    # FIREBASE_CERTS_URL names another key set only for a local check; blank is Google's.
+    response = httpx.get(polcfg.FIREBASE_CERTS_URL.strip() or CERTS_URL, timeout=10.0)
     response.raise_for_status()
     certs = response.json()
     with _certs_lock:

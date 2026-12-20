@@ -2,7 +2,7 @@
 
 Writes `[case, ...]` to the file named by argv[1]. Each case is one request (route, method, raw path,
 raw query, content type, body) and what the real routers answered for it: the 422 body text, or the
-values the endpoint would have been called with. The routers are the app's own (`api/v1/router.py`);
+values the endpoint would have been called with. The routers are the app's own (`api/v1/router.py`, `api/auth.py`);
 only the credential dependencies are overridden (they never add a validation error: their
 parameters are optional headers) and the endpoint call is replaced, so nothing reaches a database.
 `validation.rs`'s ignored test replays every case through the Rust validator
@@ -24,6 +24,7 @@ from fastapi import FastAPI  # noqa: E402
 from fastapi.responses import Response  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
+from meshpipeline.api.auth import router as auth_router  # noqa: E402
 from meshpipeline.api.v1.router import router  # noqa: E402
 
 # the routes whose 422s the Rust validator answers, as rust/app/src/validation.rs names them
@@ -66,12 +67,14 @@ ROUTES = {
     "POST /api/v1/billing/checkout": "/api/v1/billing/checkout",
     "POST /api/v1/billing/credits/checkout": "/api/v1/billing/credits/checkout",
     "POST /api/v1/billing/plan": "/api/v1/billing/plan",
+    "POST /auth/session": "/auth/session",
 }
 
 OVERRIDDEN = {"principal_dep", "owner_dep", "org_dep", "plan_dep", "admin_dep"}
 
 app = FastAPI()
 app.include_router(router)
+app.include_router(auth_router)
 own_params: dict[str, list[str]] = {}
 
 
@@ -275,6 +278,7 @@ MODELS = {
     "POST /api/v1/billing/checkout": {"plan": "text"},
     "POST /api/v1/billing/credits/checkout": {"quantity": "int"},
     "POST /api/v1/billing/plan": {"plan": "text"},
+    "POST /auth/session": {"id_token": "text", "organization_name": "text"},
 }
 
 LONG = {"text": ["x" * n for n in (0, 1, 2, 3, 4, 31, 32, 33, 63, 64, 65, 127, 128, 129, 255, 256, 257,

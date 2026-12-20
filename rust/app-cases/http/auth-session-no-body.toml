@@ -1,0 +1,17 @@
+[request]
+method = "POST"
+path = "/auth/session"
+body = ""
+
+[request.headers]
+Content-Type = "application/json"
+
+[response]
+status = 401
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

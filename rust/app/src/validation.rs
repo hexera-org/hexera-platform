@@ -18,7 +18,7 @@ use axum::http::StatusCode;
 use axum::response::Response;
 use serde_json::{Map, Value, json};
 
-mod py_json;
+pub(crate) mod py_json;
 use py_json::{Loaded, Py};
 
 /// A `uuid.UUID` path parameter pydantic-core refuses (`Input should be a valid UUID, {error}`).
@@ -984,6 +984,17 @@ const JOB_PATH: &[Field] = &[field("job_id", TEXT, Default::Required)];
 const PLAN: &[Field] = &[field("plan", TEXT, Default::Required)];
 
 const SPECS: &[(&str, Spec)] = &[
+    (
+        "POST /auth/session",
+        Spec {
+            path: NO_PATH,
+            query: NO_QUERY,
+            body: BodySpec::Embedded(&[
+                field("id_token", TEXT, Default::Str("")),
+                field("organization_name", TEXT, Default::Str("")),
+            ]),
+        },
+    ),
     ("GET /api/v1/projects", query(&[int_query("limit", 500)])),
     (
         "PATCH /api/v1/projects/{session_id}",

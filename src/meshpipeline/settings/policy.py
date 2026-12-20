@@ -114,6 +114,10 @@ CONSOLE_SIGNUP_ENABLED: bool = optional_env("CONSOLE_SIGNUP_ENABLED", "true").lo
 # posture for a deployment that has not been given a project, and is why the verifier refuses
 # rather than comparing `aud` against the empty string.
 FIREBASE_PROJECT_ID: str = optional_env("FIREBASE_PROJECT_ID", "")
+# WHERE THE SIGNING CERTIFICATES ARE FETCHED FROM. Blank (the ordinary state) is Google's own
+# securetoken key set (adapters/firebase_token/identity_platform.CERTS_URL); a value names another
+# URL serving the same JSON shape, which is how a local check verifies tokens it signed itself.
+FIREBASE_CERTS_URL: str = optional_env("FIREBASE_CERTS_URL", "")
 #: How long a retryable reconciliation failure waits before it may be claimed again. The
 #: sweep runs far more often than a transient object-store fault clears, so without a delay
 #: the five attempts RECONCILE_MAX_RETRIES allows are spent in five consecutive sweeps.

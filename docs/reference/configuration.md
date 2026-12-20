@@ -666,7 +666,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (396 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (397 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -738,6 +738,7 @@ Every supported setting (396 entries). `template` settings are the ones `.env.ex
 | `ADMIN_API_KEY` | template | app | yes |
 | `CORS_ORIGINS` | template | app |  |
 | `ENV` | template | app |  |
+| `FIREBASE_CERTS_URL` | internal | app |  |
 | `FIREBASE_PROJECT_ID` | template | app |  |
 | `MESH_API_KEY` | template | app | yes |
 | `USER_TOKEN_SECRET` | template | app | yes |

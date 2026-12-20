@@ -373,6 +373,9 @@ INVENTORY: list[Group] = [
         EnvVar("CORS_ORIGINS", "*"),
         EnvVar("FIREBASE_PROJECT_ID", "",
                help="the Identity Platform project whose ID tokens the console signs in with"),
+        EnvVar("FIREBASE_CERTS_URL", "", exposure="internal",
+               help="where the Identity Platform signing certificates are fetched from; blank is "
+                    "Google's own key set. Set only to point a local check at certificates it made"),
     ]),
     Group("Product modes", vars=[
         EnvVar("DATA_COLLECTION_ENABLED", "false",

@@ -24,7 +24,7 @@ py-compat = { version = "0.1.0", path = "../py-compat" }
 projects-rs = { path = "../projects-rs", default-features = false }
 regex = "1"
 percent-encoding = "2"
-uuid = { version = "1", features = ["v4"] }
+uuid = { version = "1", features = ["v4", "v5"] }
 pagination-rs = { path = "../pagination-rs", default-features = false }
 api-key-rs = { path = "../api-key-rs", default-features = false }
 getrandom = "0.3"
@@ -46,5 +46,6 @@ mesh-report-rs = { path = "../mesh-report-rs", default-features = false }
 vtk-export-rs = { path = "../vtk-export-rs", default-features = false }
 signoff-report-rs = { path = "../signoff-report-rs", default-features = false }
 build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
+num-bigint = "0.4"
 
 [workspace]

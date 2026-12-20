@@ -19,6 +19,16 @@
     "db_reset": "/home/raymondl/hexera-platform/rust/tools/db_reset.sh"
   },
   "recorded": [
+    "auth-session-api-key-header",
+    "auth-session-bad-json",
+    "auth-session-blank-token",
+    "auth-session-empty-token",
+    "auth-session-form",
+    "auth-session-garbage-token",
+    "auth-session-list-body",
+    "auth-session-no-body",
+    "auth-session-null-token",
+    "auth-session-number-token",
     "cancel-j1-bad-reason",
     "cancel-j1-finished",
     "cancel-j1-long-reason",
