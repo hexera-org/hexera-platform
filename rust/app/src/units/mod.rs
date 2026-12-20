@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use axum::Router;
 use axum::extract::{Request, State};
 use axum::response::Response;
-use axum::routing::{get, patch};
+use axum::routing::get;
 
 use crate::original::{self, Original};
 

@@ -1,0 +1,40 @@
+From 5db4980fa543d2d3590e24db24c5d9082405d6fb Mon Sep 17 00:00:00 2001
+From: port <port@example.com>
+Date: Sun, 20 Dec 2026 00:34:48 -0800
+Subject: [PATCH] front door router: import only the route functions called as
+ functions
+
+---
+ src/front_door_http.rs | 7 ++++++-
+ 1 file changed, 6 insertions(+), 1 deletion(-)
+
+diff --git a/src/front_door_http.rs b/src/front_door_http.rs
+index 6a8c49c..6a650a9 100644
+--- a/src/front_door_http.rs
++++ b/src/front_door_http.rs
+@@ -652,9 +652,12 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+         return out;
+     }
+     let state_ty = if lifted { "" } else { "<Original>" };
++    // Only the first route of each path is a free function (`get(route_0)`); the others are
++    // chained as methods (`.patch(route_1)`), so importing their functions is an unused import.
++    let mut first_of_path = std::collections::BTreeSet::new();
+     let mut methods: Vec<String> = handlers
+         .iter()
+-        .filter(|(_, r, _)| r.path != "*")
++        .filter(|(_, r, _)| r.path != "*" && first_of_path.insert(r.path.as_str()))
+         .map(|(_, r, _)| method_fn(&r.method))
+         .collect();
+     methods.sort();
+@@ -979,6 +982,8 @@ mod tests {
+             "{code}"
+         );
+         assert!(code.contains("if sent_to_original(\"API\")"), "{code}");
++        // `post` is chained as a method on `/div/...`: only `get` is imported as a function.
++        assert!(code.contains("use axum::routing::{get};"), "{code}");
+         assert!(
+             code.contains("api::handle(\"*\", HashMap::new(), req).await"),
+             "{code}"
+-- 
+2.53.0
+
