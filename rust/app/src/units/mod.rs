@@ -135,30 +135,31 @@ pub fn router() -> Router<Original> {
         .route("/api/v1/credits", any(path_22))
         .route("/api/v1/credits/history", any(path_23))
         .route("/api/v1/organization", any(path_24))
-        .route("/api/v1/organization/repair-settings", any(path_25))
-        .route("/api/v1/parts/{sid}/builds", any(path_26))
-        .route("/api/v1/parts/{sid}/builds/{n}", any(path_27))
-        .route("/api/v1/parts/{sid}/studies", any(path_28))
-        .route("/api/v1/parts/{sid}/studies/{study_id}", any(path_29))
+        .route("/api/v1/organization/meshing-standard", any(path_25))
+        .route("/api/v1/organization/repair-settings", any(path_26))
+        .route("/api/v1/parts/{sid}/builds", any(path_27))
+        .route("/api/v1/parts/{sid}/builds/{n}", any(path_28))
+        .route("/api/v1/parts/{sid}/studies", any(path_29))
+        .route("/api/v1/parts/{sid}/studies/{study_id}", any(path_30))
         .route(
             "/api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}",
-            any(path_30),
+            any(path_31),
         )
-        .route("/api/v1/parts/{sid}/studies/{study_id}/stop", any(path_31))
-        .route("/api/v1/parts/{sid}/versions", any(path_32))
-        .route("/api/v1/projects", any(path_33))
-        .route("/api/v1/projects/{session_id}", any(path_34))
-        .route("/api/v1/simulation", any(path_35))
+        .route("/api/v1/parts/{sid}/studies/{study_id}/stop", any(path_32))
+        .route("/api/v1/parts/{sid}/versions", any(path_33))
+        .route("/api/v1/projects", any(path_34))
+        .route("/api/v1/projects/{session_id}", any(path_35))
+        .route("/api/v1/simulation", any(path_36))
         .route(
             "/api/v1/simulation/{job_id}/artifacts/{artifact_id}/download",
-            any(path_36),
+            any(path_37),
         )
-        .route("/api/v1/upload/direct", any(path_37))
-        .route("/api/v1/versions/{version_id}", any(path_38))
-        .route("/api/v1/versions/{version_id}/bundle", any(path_39))
-        .route("/api/v1/versions/{version_id}/diff", any(path_40))
-        .route("/api/v1/ws/ticket", any(path_41))
-        .route("/health", any(path_42))
+        .route("/api/v1/upload/direct", any(path_38))
+        .route("/api/v1/versions/{version_id}", any(path_39))
+        .route("/api/v1/versions/{version_id}/bundle", any(path_40))
+        .route("/api/v1/versions/{version_id}/diff", any(path_41))
+        .route("/api/v1/ws/ticket", any(path_42))
+        .route("/health", any(path_43))
         .fallback(original::proxy)
 }
 
@@ -173,7 +174,7 @@ async fn path_0(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/billing/organizations` a unit answers; every other method goes on as it came.
 async fn path_1(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_25(State(original), req).await,
+        "GET" => route_26(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -181,7 +182,7 @@ async fn path_1(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/billing/organizations/{organization_id}` a unit answers; every other method goes on as it came.
 async fn path_2(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_26(State(original), req).await,
+        "GET" => route_27(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -189,7 +190,7 @@ async fn path_2(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/billing/organizations/{organization_id}/ledger` a unit answers; every other method goes on as it came.
 async fn path_3(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_29(State(original), req).await,
+        "GET" => route_30(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -197,7 +198,7 @@ async fn path_3(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/billing/plans` a unit answers; every other method goes on as it came.
 async fn path_4(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_27(State(original), req).await,
+        "GET" => route_28(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -205,7 +206,7 @@ async fn path_4(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/billing/usage` a unit answers; every other method goes on as it came.
 async fn path_5(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_28(State(original), req).await,
+        "GET" => route_29(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -213,7 +214,7 @@ async fn path_5(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/activity` a unit answers; every other method goes on as it came.
 async fn path_6(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_20(State(original), req).await,
+        "GET" => route_21(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -221,7 +222,7 @@ async fn path_6(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/jobs/{job_id}/repair-trace` a unit answers; every other method goes on as it came.
 async fn path_7(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_32(State(original), req).await,
+        "GET" => route_33(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -229,7 +230,7 @@ async fn path_7(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/jobs/{job_id}/run-log` a unit answers; every other method goes on as it came.
 async fn path_8(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_30(State(original), req).await,
+        "GET" => route_31(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -237,7 +238,7 @@ async fn path_8(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/jobs/{job_id}/why` a unit answers; every other method goes on as it came.
 async fn path_9(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_31(State(original), req).await,
+        "GET" => route_32(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -245,7 +246,7 @@ async fn path_9(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/organizations` a unit answers; every other method goes on as it came.
 async fn path_10(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_21(State(original), req).await,
+        "GET" => route_22(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -253,7 +254,7 @@ async fn path_10(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/organizations/{organization_id}` a unit answers; every other method goes on as it came.
 async fn path_11(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_22(State(original), req).await,
+        "GET" => route_23(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -261,7 +262,7 @@ async fn path_11(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/organizations/{organization_id}/credit-grants` a unit answers; every other method goes on as it came.
 async fn path_12(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "POST" => route_23(State(original), req).await,
+        "POST" => route_24(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -269,7 +270,7 @@ async fn path_12(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/ops/organizations/{organization_id}/manual-plan` a unit answers; every other method goes on as it came.
 async fn path_13(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "POST" => route_24(State(original), req).await,
+        "POST" => route_25(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -277,7 +278,7 @@ async fn path_13(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/repair/jobs/{job_id}` a unit answers; every other method goes on as it came.
 async fn path_14(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_40(State(original), req).await,
+        "GET" => route_41(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -285,7 +286,7 @@ async fn path_14(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/repair/queue` a unit answers; every other method goes on as it came.
 async fn path_15(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_38(State(original), req).await,
+        "GET" => route_39(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -293,7 +294,7 @@ async fn path_15(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/admin/repair/throughput` a unit answers; every other method goes on as it came.
 async fn path_16(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_39(State(original), req).await,
+        "GET" => route_40(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -318,7 +319,7 @@ async fn path_18(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/billing` a unit answers; every other method goes on as it came.
 async fn path_19(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_18(State(original), req).await,
+        "GET" => route_19(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -326,7 +327,7 @@ async fn path_19(State(original): State<Original>, req: Request) -> Response {
 /// The methods of `/api/v1/billing/plans` a unit answers; every other method goes on as it came.
 async fn path_20(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_19(State(original), req).await,
+        "GET" => route_20(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
@@ -363,8 +364,16 @@ async fn path_24(State(original): State<Original>, req: Request) -> Response {
     }
 }
 
-/// The methods of `/api/v1/organization/repair-settings` a unit answers; every other method goes on as it came.
+/// The methods of `/api/v1/organization/meshing-standard` a unit answers; every other method goes on as it came.
 async fn path_25(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_17(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/organization/repair-settings` a unit answers; every other method goes on as it came.
+async fn path_26(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_13(State(original), req).await,
         "PUT" => route_14(State(original), req).await,
@@ -373,14 +382,6 @@ async fn path_25(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/api/v1/parts/{sid}/builds` a unit answers; every other method goes on as it came.
-async fn path_26(State(original): State<Original>, req: Request) -> Response {
-    match req.method().as_str() {
-        "GET" => route_41(State(original), req).await,
-        _ => original::proxy(State(original), req).await,
-    }
-}
-
-/// The methods of `/api/v1/parts/{sid}/builds/{n}` a unit answers; every other method goes on as it came.
 async fn path_27(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_42(State(original), req).await,
@@ -388,7 +389,7 @@ async fn path_27(State(original): State<Original>, req: Request) -> Response {
     }
 }
 
-/// The methods of `/api/v1/parts/{sid}/studies` a unit answers; every other method goes on as it came.
+/// The methods of `/api/v1/parts/{sid}/builds/{n}` a unit answers; every other method goes on as it came.
 async fn path_28(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_43(State(original), req).await,
@@ -396,7 +397,7 @@ async fn path_28(State(original): State<Original>, req: Request) -> Response {
     }
 }
 
-/// The methods of `/api/v1/parts/{sid}/studies/{study_id}` a unit answers; every other method goes on as it came.
+/// The methods of `/api/v1/parts/{sid}/studies` a unit answers; every other method goes on as it came.
 async fn path_29(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_44(State(original), req).await,
@@ -404,32 +405,40 @@ async fn path_29(State(original): State<Original>, req: Request) -> Response {
     }
 }
 
-/// The methods of `/api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}` a unit answers; every other method goes on as it came.
+/// The methods of `/api/v1/parts/{sid}/studies/{study_id}` a unit answers; every other method goes on as it came.
 async fn path_30(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_46(State(original), req).await,
+        "GET" => route_45(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}` a unit answers; every other method goes on as it came.
+async fn path_31(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_47(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
 /// The methods of `/api/v1/parts/{sid}/studies/{study_id}/stop` a unit answers; every other method goes on as it came.
-async fn path_31(State(original): State<Original>, req: Request) -> Response {
+async fn path_32(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "POST" => route_45(State(original), req).await,
+        "POST" => route_46(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
 /// The methods of `/api/v1/parts/{sid}/versions` a unit answers; every other method goes on as it came.
-async fn path_32(State(original): State<Original>, req: Request) -> Response {
+async fn path_33(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_33(State(original), req).await,
+        "GET" => route_34(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
 /// The methods of `/api/v1/projects` a unit answers; every other method goes on as it came.
-async fn path_33(State(original): State<Original>, req: Request) -> Response {
+async fn path_34(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_2(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -437,7 +446,7 @@ async fn path_33(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/api/v1/projects/{session_id}` a unit answers; every other method goes on as it came.
-async fn path_34(State(original): State<Original>, req: Request) -> Response {
+async fn path_35(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_3(State(original), req).await,
         "PATCH" => route_4(State(original), req).await,
@@ -446,7 +455,7 @@ async fn path_34(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/api/v1/simulation` a unit answers; every other method goes on as it came.
-async fn path_35(State(original): State<Original>, req: Request) -> Response {
+async fn path_36(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_5(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -454,7 +463,7 @@ async fn path_35(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/api/v1/simulation/{job_id}/artifacts/{artifact_id}/download` a unit answers; every other method goes on as it came.
-async fn path_36(State(original): State<Original>, req: Request) -> Response {
+async fn path_37(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_6(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -462,40 +471,40 @@ async fn path_36(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/api/v1/upload/direct` a unit answers; every other method goes on as it came.
-async fn path_37(State(original): State<Original>, req: Request) -> Response {
+async fn path_38(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "POST" => route_17(State(original), req).await,
+        "POST" => route_18(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
 /// The methods of `/api/v1/versions/{version_id}` a unit answers; every other method goes on as it came.
-async fn path_38(State(original): State<Original>, req: Request) -> Response {
+async fn path_39(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
-        "GET" => route_34(State(original), req).await,
-        "DELETE" => route_37(State(original), req).await,
+        "GET" => route_35(State(original), req).await,
+        "DELETE" => route_38(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
 /// The methods of `/api/v1/versions/{version_id}/bundle` a unit answers; every other method goes on as it came.
-async fn path_39(State(original): State<Original>, req: Request) -> Response {
+async fn path_40(State(original): State<Original>, req: Request) -> Response {
+    match req.method().as_str() {
+        "GET" => route_37(State(original), req).await,
+        _ => original::proxy(State(original), req).await,
+    }
+}
+
+/// The methods of `/api/v1/versions/{version_id}/diff` a unit answers; every other method goes on as it came.
+async fn path_41(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_36(State(original), req).await,
         _ => original::proxy(State(original), req).await,
     }
 }
 
-/// The methods of `/api/v1/versions/{version_id}/diff` a unit answers; every other method goes on as it came.
-async fn path_40(State(original): State<Original>, req: Request) -> Response {
-    match req.method().as_str() {
-        "GET" => route_35(State(original), req).await,
-        _ => original::proxy(State(original), req).await,
-    }
-}
-
 /// The methods of `/api/v1/ws/ticket` a unit answers; every other method goes on as it came.
-async fn path_41(State(original): State<Original>, req: Request) -> Response {
+async fn path_42(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "POST" => route_15(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -503,7 +512,7 @@ async fn path_41(State(original): State<Original>, req: Request) -> Response {
 }
 
 /// The methods of `/health` a unit answers; every other method goes on as it came.
-async fn path_42(State(original): State<Original>, req: Request) -> Response {
+async fn path_43(State(original): State<Original>, req: Request) -> Response {
     match req.method().as_str() {
         "GET" => route_1(State(original), req).await,
         _ => original::proxy(State(original), req).await,
@@ -663,41 +672,53 @@ async fn route_16(State(original): State<Original>, req: Request) -> Response {
 }
 
 async fn route_17(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TENANT_SCOPE") {
+        return original::proxy(State(original), req).await;
+    }
+    tenant_scope::handle(
+        "GET /api/v1/organization/meshing-standard",
+        HashMap::new(),
+        req,
+    )
+    .await
+}
+
+async fn route_18(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("UPLOAD") {
         return original::proxy(State(original), req).await;
     }
     upload::handle("POST /api/v1/upload/direct", HashMap::new(), req).await
 }
 
-async fn route_18(State(original): State<Original>, req: Request) -> Response {
+async fn route_19(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/billing", HashMap::new(), req).await
 }
 
-async fn route_19(State(original): State<Original>, req: Request) -> Response {
+async fn route_20(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/billing/plans", HashMap::new(), req).await
 }
 
-async fn route_20(State(original): State<Original>, req: Request) -> Response {
+async fn route_21(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/admin/ops/activity", HashMap::new(), req).await
 }
 
-async fn route_21(State(original): State<Original>, req: Request) -> Response {
+async fn route_22(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/admin/ops/organizations", HashMap::new(), req).await
 }
 
-async fn route_22(State(original): State<Original>, req: Request) -> Response {
+async fn route_23(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -712,7 +733,7 @@ async fn route_22(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_23(State(original): State<Original>, req: Request) -> Response {
+async fn route_24(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -727,7 +748,7 @@ async fn route_23(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_24(State(original): State<Original>, req: Request) -> Response {
+async fn route_25(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -742,7 +763,7 @@ async fn route_24(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_25(State(original): State<Original>, req: Request) -> Response {
+async fn route_26(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -754,7 +775,7 @@ async fn route_25(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_26(State(original): State<Original>, req: Request) -> Response {
+async fn route_27(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -769,21 +790,21 @@ async fn route_26(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_27(State(original): State<Original>, req: Request) -> Response {
+async fn route_28(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/admin/billing/plans", HashMap::new(), req).await
 }
 
-async fn route_28(State(original): State<Original>, req: Request) -> Response {
+async fn route_29(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle("GET /api/v1/admin/billing/usage", HashMap::new(), req).await
 }
 
-async fn route_29(State(original): State<Original>, req: Request) -> Response {
+async fn route_30(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -798,7 +819,7 @@ async fn route_29(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_30(State(original): State<Original>, req: Request) -> Response {
+async fn route_31(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -810,7 +831,7 @@ async fn route_30(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_31(State(original): State<Original>, req: Request) -> Response {
+async fn route_32(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -822,7 +843,7 @@ async fn route_31(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_32(State(original): State<Original>, req: Request) -> Response {
+async fn route_33(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -837,7 +858,7 @@ async fn route_32(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_33(State(original): State<Original>, req: Request) -> Response {
+async fn route_34(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("VERSION_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -849,7 +870,7 @@ async fn route_33(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_34(State(original): State<Original>, req: Request) -> Response {
+async fn route_35(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("VERSION_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -861,7 +882,7 @@ async fn route_34(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_35(State(original): State<Original>, req: Request) -> Response {
+async fn route_36(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("VERSION_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -873,7 +894,7 @@ async fn route_35(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_36(State(original): State<Original>, req: Request) -> Response {
+async fn route_37(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("VERSION_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -885,7 +906,7 @@ async fn route_36(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_37(State(original): State<Original>, req: Request) -> Response {
+async fn route_38(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("VERSION_SERVICE") {
         return original::proxy(State(original), req).await;
     }
@@ -897,21 +918,21 @@ async fn route_37(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_38(State(original): State<Original>, req: Request) -> Response {
+async fn route_39(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("REPAIR_JOB_STATE") {
         return original::proxy(State(original), req).await;
     }
     repair_job_state::handle("GET /api/v1/admin/repair/queue", HashMap::new(), req).await
 }
 
-async fn route_39(State(original): State<Original>, req: Request) -> Response {
+async fn route_40(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("REPAIR_JOB_STATE") {
         return original::proxy(State(original), req).await;
     }
     repair_job_state::handle("GET /api/v1/admin/repair/throughput", HashMap::new(), req).await
 }
 
-async fn route_40(State(original): State<Original>, req: Request) -> Response {
+async fn route_41(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("REPAIR_JOB_STATE") {
         return original::proxy(State(original), req).await;
     }
@@ -923,7 +944,7 @@ async fn route_40(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_41(State(original): State<Original>, req: Request) -> Response {
+async fn route_42(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BUILD_LEDGER_RECORD") {
         return original::proxy(State(original), req).await;
     }
@@ -935,7 +956,7 @@ async fn route_41(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_42(State(original): State<Original>, req: Request) -> Response {
+async fn route_43(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BUILD_LEDGER_RECORD") {
         return original::proxy(State(original), req).await;
     }
@@ -947,7 +968,7 @@ async fn route_42(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_43(State(original): State<Original>, req: Request) -> Response {
+async fn route_44(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BUILD_LEDGER_RECORD") {
         return original::proxy(State(original), req).await;
     }
@@ -959,7 +980,7 @@ async fn route_43(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_44(State(original): State<Original>, req: Request) -> Response {
+async fn route_45(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BUILD_LEDGER_RECORD") {
         return original::proxy(State(original), req).await;
     }
@@ -971,7 +992,7 @@ async fn route_44(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_45(State(original): State<Original>, req: Request) -> Response {
+async fn route_46(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BUILD_LEDGER_RECORD") {
         return original::proxy(State(original), req).await;
     }
@@ -986,7 +1007,7 @@ async fn route_45(State(original): State<Original>, req: Request) -> Response {
     .await
 }
 
-async fn route_46(State(original): State<Original>, req: Request) -> Response {
+async fn route_47(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BUILD_LEDGER_RECORD") {
         return original::proxy(State(original), req).await;
     }

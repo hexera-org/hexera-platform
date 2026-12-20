@@ -159,6 +159,9 @@
 {"name": "get-api-v1-geometry-session-id-check-thickness-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/thickness", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-organization", "method": "GET", "path": "/api/v1/organization", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-organization-meshing-standard", "method": "GET", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-meshing-standard-org-a", "method": "GET", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-meshing-standard-org-b-read", "method": "GET", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-meshing-standard-no-org", "method": "GET", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "nobody@example.com"}}
 {"name": "put-api-v1-organization-meshing-standard", "method": "PUT", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "get-api-v1-organization-repair-settings", "method": "GET", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "put-api-v1-organization-repair-settings", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": false}"}

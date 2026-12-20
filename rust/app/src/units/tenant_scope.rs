@@ -58,6 +58,9 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
     if route == "POST /api/v1/ws/ticket" {
         return ws_ticket(req).await;
     }
+    if route == "GET /api/v1/organization/meshing-standard" {
+        return meshing_standard(req).await;
+    }
     let (allowed, req) = if route.starts_with("PUT") {
         let (parts, body) = req.into_parts();
         let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
@@ -383,4 +386,157 @@ async fn issue_ticket(owner_id: &str, job_id: &str) -> Result<String, String> {
         .await
         .map_err(|e| e.to_string())?;
     Ok(ticket)
+}
+
+/// The standard's row: (text, reading, updated_by, updated_at, shell_elements, shell_elements_set).
+type StandardRow = (
+    String,
+    Option<Value>,
+    String,
+    chrono::DateTime<chrono::Utc>,
+    String,
+    bool,
+);
+
+/// `meshing_standard_service._own`: the caller's organisation when they belong to it.
+async fn own_organization(p: &Principal) -> Result<Option<uuid::Uuid>, String> {
+    let parsed = tenant_scope_rs::port::parsed_organization_id(p.organization_id.clone())?
+        .and_then(|v| {
+            v["$uuid"]
+                .as_str()
+                .and_then(|s| uuid::Uuid::parse_str(s).ok())
+        });
+    let Some(parsed) = parsed.filter(|_| !p.owner_id.is_empty()) else {
+        return Ok(None);
+    };
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let own: Option<(uuid::Uuid,)> = sqlx::query_as(
+        "SELECT memberships.organization_id FROM memberships JOIN users ON users.id = memberships.user_id \
+         WHERE users.email = lower($1) ORDER BY memberships.created_at ASC LIMIT 1",
+    )
+    .bind(py_compat::strip(&p.owner_id))
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok((own.map(|(o,)| o) == Some(parsed)).then_some(parsed))
+}
+
+async fn standard_row(org: uuid::Uuid) -> Result<Option<StandardRow>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let row = sqlx::query(
+        "SELECT text, reading, updated_by, updated_at, shell_elements, shell_elements_set \
+         FROM organization_meshing_standards WHERE organization_id = $1",
+    )
+    .bind(org)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    row.map(|r| {
+        Ok((
+            r.try_get("text").map_err(col)?,
+            r.try_get("reading").map_err(col)?,
+            r.try_get("updated_by").map_err(col)?,
+            r.try_get("updated_at").map_err(col)?,
+            r.try_get("shell_elements").map_err(col)?,
+            r.try_get("shell_elements_set").map_err(col)?,
+        ))
+    })
+    .transpose()
+}
+
+/// `view_of`'s `read`: the reading holds the reader's arguments.
+fn was_read(reading: Option<&Value>) -> bool {
+    matches!(reading, Some(Value::Object(m)) if m.get("arguments").is_some_and(Value::is_string))
+}
+
+/// `engines/meshing_standard.pick_of`.
+fn pick_of(value: &str) -> &'static str {
+    match py_compat::strip(value).to_lowercase().as_str() {
+        "quads" => "quads",
+        "triangles" => "triangles",
+        _ => "",
+    }
+}
+
+/// `GET /api/v1/organization/meshing-standard` (`meshing_standard_service.view`). A standard that
+/// was read and has words needs the reader's own understanding (`MS.understood`): that one is
+/// Python's, decided before counting.
+async fn meshing_standard(req: Request) -> Response {
+    let peeked = match auth::resolve(req.headers()).await {
+        Credential::Resolved(p) => match own_organization(&p).await {
+            Ok(Some(org)) => match standard_row(org).await {
+                Ok(Some(row))
+                    if was_read(row.1.as_ref()) && !py_compat::strip(&row.0).is_empty() =>
+                {
+                    return to_python(req).await;
+                }
+                Ok(row) => Some(row),
+                Err(_) => return to_python(req).await,
+            },
+            Ok(None) => None,
+            Err(_) => return to_python(req).await,
+        },
+        _ => None,
+    };
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("tenant_scope", "unexpected credential");
+        }
+    };
+    let row = match peeked {
+        Some(row) => row,
+        // the read decided before counting found no organisation of the caller's
+        None => match own_organization(&principal).await {
+            Ok(None) => {
+                return respond(StatusCode::NOT_FOUND, &json!({ "detail": NO_ORGANISATION }));
+            }
+            Ok(Some(org)) => match standard_row(org).await {
+                Ok(r) => r,
+                Err(e) => return python_api::server_error("tenant_scope", e),
+            },
+            Err(e) => return python_api::server_error("tenant_scope", e),
+        },
+    };
+    let Some((text, reading, updated_by, updated_at, shell, shell_set)) = row else {
+        return respond(
+            StatusCode::OK,
+            &json!({ "text": "", "lines": [], "status": "empty", "shell_elements": "quads",
+                     "shell_elements_set": false, "updated_by": null, "updated_at": null }),
+        );
+    };
+    let read = was_read(reading.as_ref());
+    let status = if py_compat::strip(&text).is_empty() {
+        "empty"
+    } else if read {
+        "read"
+    } else {
+        "unread"
+    };
+    let pick = pick_of(&shell);
+    let at = if updated_at.timestamp_subsec_micros() == 0 {
+        updated_at.format("%Y-%m-%dT%H:%M:%S+00:00").to_string()
+    } else {
+        updated_at.format("%Y-%m-%dT%H:%M:%S%.6f+00:00").to_string()
+    };
+    respond(
+        StatusCode::OK,
+        &json!({
+            "text": text,
+            "lines": [],
+            "status": status,
+            "shell_elements": if pick.is_empty() { "quads" } else { pick },
+            "shell_elements_set": shell_set || pick == "triangles",
+            "updated_by": if updated_by.is_empty() { Value::Null } else { json!(updated_by) },
+            "updated_at": at,
+        }),
+    )
 }

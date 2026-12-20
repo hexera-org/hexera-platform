@@ -1,0 +1,246 @@
+From 02025da5f0e417f0c341fbc33e204e71f5a16861 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 04:13:59 -0800
+Subject: [PATCH] record: the files a Python unit's cases ran, for the literals
+ check (size stays on the unit)
+
+---
+ src/gate.rs       | 48 +++++++++++++++++++++++++-
+ src/harness.rs    |  8 ++---
+ src/harness_py.rs | 11 +++++-
+ src/recording.rs  | 85 +++++++++++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 146 insertions(+), 6 deletions(-)
+
+diff --git a/src/gate.rs b/src/gate.rs
+index a27f6e9..139dd7b 100644
+--- a/src/gate.rs
++++ b/src/gate.rs
+@@ -449,7 +449,11 @@ pub(crate) fn source_rs(crate_dir: &Path) -> Vec<PathBuf> {
+ /// The original's files `size` compares the port with, and how they were found: the files the
+ /// recorded cases ran when `record` saved them from V8 coverage, else [`source_files`].
+ fn size_sources(crate_dir: &Path, manifest: &Manifest) -> (Vec<PathBuf>, &'static str) {
+-    if let Some(ran) = crate::recording::ran_files(crate_dir, manifest).filter(|r| !r.is_empty()) {
++    // A Python unit's ran files (the modules it imports) say what its port may spell, never how
++    // large it may be: its size stays measured against the unit itself.
++    if let Some(ran) = crate::recording::ran_files(crate_dir, manifest)
++        .filter(|r| !r.is_empty() && manifest.language == crate::lang::Lang::Ts)
++    {
+         return (ran, "the recorded cases ran (V8 coverage of `record`)");
+     }
+     let how = match manifest.language {
+@@ -6242,6 +6246,48 @@ mod tests {
+         std::fs::remove_dir_all(dir).unwrap();
+     }
+ 
++    #[test]
++    fn a_python_unit_may_spell_what_the_modules_its_cases_ran_spell_but_not_grow_by_them() {
++        let dir = crate::app::temp_dir("gate-literals-py-ran").unwrap();
++        std::fs::create_dir_all(dir.join("src")).unwrap();
++        std::fs::create_dir_all(dir.join("pkg")).unwrap();
++        // the unit takes its words from another module of the project
++        std::fs::write(dir.join("pkg/words.py"), "LOST = \"the repair was lost on the way\"\nGONE = \"the store could not be reached\"\nLATE = \"the worker answered after the deadline\"\n").unwrap();
++        std::fs::write(dir.join("unit.py"), "from pkg.words import GONE, LATE, LOST\n\n\ndef why(k):\n    return [LOST, GONE, LATE][k]\n").unwrap();
++        std::fs::write(
++            dir.join(CASES),
++            "{\"fn\":\"why\",\"args\":[0],\"ok\":\"the repair was lost on the way\"}\n\
++             {\"fn\":\"why\",\"args\":[1],\"ok\":\"the store could not be reached\"}\n\
++             {\"fn\":\"why\",\"args\":[2],\"ok\":\"the worker answered after the deadline\"}\n",
++        )
++        .unwrap();
++        let manifest: crate::bridge::Manifest = serde_json::from_value(serde_json::json!({
++            "schema": crate::bridge::SCHEMA,
++            "root": dir,
++            "unit": "unit.py",
++            "language": "python",
++            "crate_name": "demo",
++            "kind": "pyo3",
++            "exports": [],
++        }))
++        .unwrap();
++        let port = "pub fn why(k: usize) -> &'static str {\n    [\"the repair was lost on the way\", \"the store could not be reached\", \"the worker answered after the deadline\"][k]\n}\n";
++        std::fs::write(dir.join("src/port.rs"), port).unwrap();
++        // without the ran files the words read as written into the port
++        assert!(!super::literals_check(&dir, &manifest).unwrap().passed);
++        std::fs::write(
++            dir.join(crate::recording::RECORDED_FROM),
++            r#"{"ran": ["pkg/words.py"]}"#,
++        )
++        .unwrap();
++        let spelled = super::literals_check(&dir, &manifest).unwrap();
++        assert!(spelled.passed, "{spelled:?}");
++        // and the size still counts the unit alone
++        let size = super::size_check(&dir, &manifest, &mut Vec::new()).unwrap();
++        assert!(size.detail.contains("(the unit)"), "{size:?}");
++        std::fs::remove_dir_all(dir).unwrap();
++    }
++
+     #[test]
+     fn python_concatenated_strings_decode_like_python() {
+         let src = "A = (\"x \" 'y'\n     \"\\tz\\x41\\u00e9\\101\")\nB = r\"\\d\" \"+\"\nC = \"single\"\nD = b\"no\" b\"bytes\"\nE = f\"{x}\" \"skip\"\nF = \"\\N{BULLET}\" \"skip\"\nG = f\"{{a}}\" \"!\"\nH = f\"\\x7b\\x7b\" \"!\"\nI = t\"tmpl\" \"x\"\nJ = (\"cont \" \\\n     \"inued\")\nK = f\"{'in ' 'ner'}\" \"o\"\nL = (\"crlf \"\r\n    \"ok\")\nM = \"not \"\n\"joined\"\n";
+diff --git a/src/harness.rs b/src/harness.rs
+index 79b6b89..9b6210d 100644
+--- a/src/harness.rs
++++ b/src/harness.rs
+@@ -1300,10 +1300,10 @@ pub fn record_exploring(
+     } else {
+         crate::recording::node_coverage(&coverage_dir, &manifest)
+     };
+-    let ran = if manifest.language == crate::lang::Lang::Ts {
+-        crate::recording::node_ran(&coverage_dir, &manifest)
+-    } else {
+-        Vec::new()
++    let ran = match manifest.language {
++        crate::lang::Lang::Ts => crate::recording::node_ran(&coverage_dir, &manifest),
++        crate::lang::Lang::Python => crate::recording::python_ran(&coverage_dir, &manifest),
++        _ => Vec::new(),
+     };
+     let unwalked = crate::recording::unwalked(&manifest, &ran);
+     if !unwalked.is_empty() {
+diff --git a/src/harness_py.rs b/src/harness_py.rs
+index cc6838d..22c2b18 100644
+--- a/src/harness_py.rs
++++ b/src/harness_py.rs
+@@ -1220,11 +1220,16 @@ def coverage_start():
+     files = {os.path.realpath(f) for f in json.load(open(files_path, encoding="utf-8"))}
+     hit = {f: set() for f in files}
+     names = {}
++    # the other files code ran in (the modules the unit takes its constants and helpers from):
++    # `record` keeps the project's own among them, as V8 coverage gives them for TS/JS
++    ran = set()
+ 
+     def watched(filename):
+         if filename not in names:
+             real = os.path.realpath(filename) if filename and filename[0] != "<" else None
+             names[filename] = real if real in files else None
++            if real is not None and real not in files:
++                ran.add(real)
+         return names[filename]
+ 
+     monitoring = getattr(sys, "monitoring", None)
+@@ -1265,7 +1270,7 @@ def coverage_start():
+     saved = [-1]
+ 
+     def save():
+-        count = sum(len(h) for h in hit.values())
++        count = sum(len(h) for h in hit.values()) + len(ran)
+         if count == saved[0]:
+             return
+         report = {}
+@@ -1281,6 +1286,10 @@ def coverage_start():
+             with open(path + ".tmp", "w", encoding="utf-8") as out:
+                 json.dump(report, out)
+             os.replace(path + ".tmp", path)
++            ran_path = os.path.join(out_dir, "ran-python-%d.json" % os.getpid())
++            with open(ran_path + ".tmp", "w", encoding="utf-8") as out:
++                json.dump(sorted(ran), out)
++            os.replace(ran_path + ".tmp", ran_path)
+         except OSError:
+             return
+         saved[0] = count
+diff --git a/src/recording.rs b/src/recording.rs
+index 8b1ed68..e2b1c96 100644
+--- a/src/recording.rs
++++ b/src/recording.rs
+@@ -157,6 +157,48 @@ pub fn node_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
+     ran_in_reports(node_reports(dir), m)
+ }
+ 
++/// The files of the original the Python driver saw code run in (`ran-python-*.json` in `dir`):
++/// under the repository root, Python, not in a Rust crate (the driver, another unit's bindings) or
++/// an installed package. Real paths, sorted.
++pub fn python_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
++    let root = m.root.canonical().unwrap_or_else(|_| m.root.clone());
++    let mut out = std::collections::BTreeSet::new();
++    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
++        if !entry
++            .file_name()
++            .to_string_lossy()
++            .starts_with("ran-python-")
++        {
++            continue;
++        }
++        let Some(list) = std::fs::read_to_string(entry.path())
++            .ok()
++            .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
++        else {
++            continue;
++        };
++        for file in list {
++            let Ok(path) = Path::new(&file).canonical() else {
++                continue;
++            };
++            let Ok(rel) = path.strip_prefix(&root) else {
++                continue;
++            };
++            let in_crate = path
++                .ancestors()
++                .skip(1)
++                .take_while(|a| *a != root && a.starts_with(&root))
++                .any(|a| a.join("Cargo.toml").is_file());
++            let installed = rel.components().any(|c| c.as_os_str() == "site-packages");
++            let python = path.extension().is_some_and(|e| e == "py");
++            if python && path.is_file() && !in_crate && !installed {
++                out.insert(path);
++            }
++        }
++    }
++    out.into_iter().collect()
++}
++
+ #[cfg(test)]
+ thread_local! {
+     // Coverage report files parsed on this thread, for the test that checks each is read once.
+@@ -2966,6 +3008,49 @@ pub(crate) fn rehash_cases(crate_dir: &Path, prior: &str, mut note: Value) -> Re
+ 
+ #[cfg(test)]
+ mod tests {
++    #[test]
++    fn python_ran_keeps_the_projects_own_python_files() {
++        let root = crate::app::temp_dir("python-ran").unwrap();
++        for f in [
++            "pkg/words.py",
++            "pkg/data.json",
++            ".venv/lib/python3.12/site-packages/x/y.py",
++            "rust/u-rs/python/u/__init__.py",
++        ] {
++            std::fs::create_dir_all(root.join(f).parent().unwrap()).unwrap();
++            std::fs::write(root.join(f), "").unwrap();
++        }
++        std::fs::write(root.join("rust/u-rs/Cargo.toml"), "").unwrap();
++        let cov = root.join("cov");
++        std::fs::create_dir_all(&cov).unwrap();
++        let listed: Vec<String> = [
++            "pkg/words.py",
++            "pkg/data.json",
++            ".venv/lib/python3.12/site-packages/x/y.py",
++            "rust/u-rs/python/u/__init__.py",
++            "gone.py",
++        ]
++        .iter()
++        .map(|f| root.join(f).to_string_lossy().into_owned())
++        .chain(["/usr/lib/python3.12/json/__init__.py".to_owned()])
++        .collect();
++        std::fs::write(
++            cov.join("ran-python-1.json"),
++            serde_json::to_string(&listed).unwrap(),
++        )
++        .unwrap();
++        std::fs::write(cov.join("python-1.json"), "{}").unwrap();
++        let m: Manifest = serde_json::from_value(json!({
++            "schema": crate::bridge::SCHEMA, "root": root, "unit": "unit.py", "language": "python",
++            "crate_name": "u", "kind": "pyo3", "exports": [],
++        }))
++        .unwrap();
++        let got = python_ran(&cov, &m);
++        let real = root.canonical().unwrap();
++        assert_eq!(got, vec![real.join("pkg/words.py")]);
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     use super::*;
+ 
+     #[test]
+-- 
+2.53.0
+

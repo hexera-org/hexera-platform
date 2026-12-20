@@ -481,3 +481,10 @@ INSERT INTO study_rounds (id, study_id, n, why, workers, done_hook, created_at, 
   {"build": null, "state": "", "doing": null}]', true, '2026-11-09 08:00:00+00', '2026-11-09 08:20:00+00'),
 ('0a5d0000-0000-4000-8000-000000000002', 'st-2', 2, '', '[]', false, '2026-11-09 08:25:00+00', '2026-11-09 08:25:00+00');
 COMMIT;
+
+-- meshing standards (rust port recordings): org A's is saved unread (its words not read yet), org B's was read
+BEGIN;
+INSERT INTO organization_meshing_standards (organization_id, text, reading, updated_by, updated_at, shell_elements, shell_elements_set) VALUES
+('0a000000-0000-4000-8000-000000000001', E'  Global size 10 mm.\n', NULL, 'recorder@example.com', '2026-11-10 09:00:00.5+00', 'Triangles ', false),
+('0b000000-0000-4000-8000-000000000001', 'Aspect ratio under 4.', '{"arguments": "{\"rows\": []}", "key": "k1"}', '', '2026-11-10 10:00:00+00', 'quads', true);
+COMMIT;
