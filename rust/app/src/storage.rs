@@ -188,6 +188,7 @@ async fn internal(
         "HEAD" => client.head(url),
         "GET" => client.get(url),
         "PUT" => client.put(url),
+        "DELETE" => client.delete(url),
         other => return Err(format!("no {other} to the store")),
     };
     let req = match body {
@@ -264,4 +265,32 @@ pub async fn read_object(key: &str) -> Result<Vec<u8>, ReadError> {
         404 => Err(ReadError::NotFound),
         _ => Err(ReadError::Storage),
     }
+}
+
+/// `MinioStore.stat_object(...).size_bytes`, with the reason a stat failed: a HEAD that finds no key is
+/// `ObjectNotFound` (minio-py names a 404 on an object `NoSuchKey`), anything else `StorageError`.
+pub async fn stat_object(key: &str) -> Result<i64, ReadError> {
+    let res = internal("HEAD", key, None)
+        .await
+        .map_err(|_| ReadError::Storage)?;
+    match res.status().as_u16() {
+        200..=299 => Ok(res
+            .headers()
+            .get(reqwest::header::CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<i64>().ok())
+            .unwrap_or(0)),
+        404 => Err(ReadError::NotFound),
+        _ => Err(ReadError::Storage),
+    }
+}
+
+/// `MinioStore.delete_object`: this exact key removed (a key that is already gone is no failure, as
+/// S3's DELETE answers 204 for it); `Err` is the `StorageError` it raises.
+pub async fn delete_object(key: &str) -> Result<(), String> {
+    let res = internal("DELETE", key, None).await?;
+    if !res.status().is_success() {
+        return Err(format!("minio delete failed for {key}: {}", res.status()));
+    }
+    Ok(())
 }

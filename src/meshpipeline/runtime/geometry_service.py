@@ -4,7 +4,8 @@
 #             arguments, calls the application function the Python API route calls, and returns its value as JSON;
 #             it reads no tenant data the caller did not name and decides nothing about ownership (the backend has
 #             checked the session belongs to the caller before it asks).
-# Collaborates with: rust/app/src/geometry.rs (the client); application/face_pick.py, application/wall_map.py.
+# Collaborates with: rust/app/src/geometry.rs (the client); application/face_pick.py, application/wall_map.py,
+#                    api/v1/upload_direct.py (the direct upload's read-back and checks), application/geometry_check.py.
 #
 # Run: python -m meshpipeline.runtime.geometry_service   (binds GEOMETRY_SERVICE_HOST:GEOMETRY_SERVICE_PORT,
 #      default 127.0.0.1:8090; refuses to start without GEOMETRY_SERVICE_TOKEN).
@@ -143,11 +144,90 @@ def _standard_lines(args: dict):
     return MS.understood(str(args["text"]), args.get("reading"))
 
 
+async def _upload_evidence(args: dict):
+    """`api/v1/upload_direct.finalize_direct_upload` step 3, for an upload the backend found to be the caller's,
+    still pending, and stored at `size` bytes within the limit: the object read back into this process's own staging
+    (it shares no disk with the backend), then the multipart upload's checks in the route's order - `checked_upload`
+    and `named_as_read`, `sha256_of` against the size, `_declared_unit_evidence` - one large object staged at a time
+    (`_large_slot`), the staging removed before the slot is handed on.
+
+    Answers the route's refusal as {"refused": {"status", "detail", "discard"}} (`discard`: the route's words for
+    the `_discard` it makes before refusing, None when it keeps the object), else {"suffix", "filename", "digest",
+    "counted", "evidence": {"resolved", "unit", "detail"} or None}."""
+    import shutil
+    import tempfile
+    from pathlib import Path
+
+    from fastapi import HTTPException
+
+    from meshpipeline.api.v1 import upload as _multipart
+    from meshpipeline.api.v1 import upload_direct as _direct
+    from meshpipeline.contracts.geometry_source import sha256_of
+    from meshpipeline.contracts.intake_formats import staged_name_for
+    from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
+
+    object_key, suffix, filename = str(args["object_key"]), str(args["suffix"]), str(args["filename"])
+    size, source_id = int(args["size"]), str(args.get("source_id") or "")
+
+    def refused(status: int, detail, discard: str | None) -> dict:
+        return {"refused": {"status": status, "detail": detail, "discard": discard}}
+
+    try:
+        store = get_object_store()
+    except Exception:  # noqa: BLE001 - the route's 503 for a store it cannot reach
+        return refused(503, _direct._STORE_DOWN, None)
+    slot = _direct._large_slot if size > _direct._LARGE_BYTES else None
+    if slot is not None:
+        await slot.acquire()
+    try:
+        staging = Path(tempfile.mkdtemp(prefix="direct-", dir=_multipart._JOBS_DIR))
+        try:
+            dest = staging / staged_name_for(suffix)
+            try:
+                await asyncio.to_thread(store.download_file, object_key=object_key, destination=dest)
+            except ObjectNotFound:
+                return refused(409, _direct._NOT_ARRIVED, None)
+            except Exception as exc:  # noqa: BLE001 - the route's 503
+                logger.error("upload_evidence: read-back failed for %s: %s", source_id, exc)
+                return refused(503, _direct._STORE_DOWN, None)
+            try:
+                asked = suffix
+                dest, suffix = await asyncio.to_thread(_multipart.checked_upload, dest, suffix)
+                filename = _multipart.named_as_read(filename, asked, suffix)
+            except HTTPException as exc:
+                return refused(exc.status_code, exc.detail, "the uploaded object is not geometry this product reads")
+            digest, counted = await asyncio.to_thread(sha256_of, dest)
+            if counted != size:
+                # a second PUT to the same link landed between the size check and the read
+                return refused(409, "The file changed while it was being checked. Upload it again.",
+                               "the uploaded object changed while it was checked")
+            evidence = await asyncio.to_thread(_multipart._declared_unit_evidence, dest)
+        finally:
+            shutil.rmtree(staging, ignore_errors=True)
+    finally:
+        if slot is not None:
+            slot.release()
+    return {"suffix": suffix, "filename": filename, "digest": digest, "counted": counted,
+            "evidence": None if evidence is None else {
+                "resolved": bool(evidence.resolved),
+                "unit": evidence.unit.value if evidence.unit is not None else None,
+                "detail": evidence.detail}}
+
+
+def _start_scout(args: dict):
+    """`api/v1/upload._enqueue_geometry_check` as the upload calls it once the source is committed: behind
+    GEOMETRY_CHECK_ENABLED, `geometry_check.start_scout` (the pending marker, then the queued scout; never raises)."""
+    from meshpipeline.api.v1 import upload as _multipart
+    _multipart._enqueue_geometry_check(str(args["session_id"]), str(args["owner_id"]), source_payload=args["source"],
+                                       interpretation_payload=args.get("interpretation"))
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
              "finished_face": _finished_face, "model_panel": _model_panel,
-             "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines}
+             "stage_check": _stage_check, "standard_reading": _standard_reading, "standard_lines": _standard_lines,
+             "upload_evidence": _upload_evidence, "start_scout": _start_scout}
 
 
 def _token() -> str:

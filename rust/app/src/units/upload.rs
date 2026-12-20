@@ -1,7 +1,7 @@
 //! Glue from the front door to `upload-rs`: `POST /api/v1/upload/direct` (`api/v1/upload_direct.py`
 //! `begin_direct_upload`): check the name and size, the caller's quotas, record the cleanup intent and
-//! hand out a presigned PUT URL. Finishing the upload reads the bytes with the geometry core and stays
-//! with Python.
+//! hand out a presigned PUT URL. Finishing the upload (`POST /api/v1/upload/direct/{upload_id}/finalize`)
+//! is `upload_finalize.rs`: the bytes are read by the geometry service (ADR-012).
 
 use std::collections::HashMap;
 
@@ -14,6 +14,9 @@ use serde_json::{Value, json};
 use crate::auth::{self, Credential, Principal};
 use crate::original;
 use crate::python_api::{self, int_env, json as respond};
+
+#[path = "upload_finalize.rs"]
+mod upload_finalize;
 
 const MAX_FILE_BYTES: i64 = 500 * 1024 * 1024;
 const UPLOAD_URL_TTL_SECONDS: i64 = 30 * 60;
@@ -30,6 +33,9 @@ async fn to_python(req: Request) -> Response {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if route == "POST /api/v1/upload/direct/{upload_id}/finalize" {
+        return upload_finalize::handle(route, params, req).await;
+    }
     // `DirectUploadIn` (`filename`: 1 to 1024 characters, `size_bytes`: an int of at least 0)
     let (req, v) = match crate::validation::values_for_owner(route, req, &params).await {
         Ok(checked) => checked,
@@ -112,9 +118,9 @@ async fn quota_refusal(
     Ok(None)
 }
 
-/// `begin_direct_upload`.
-async fn begin(p: &Principal, filename: &str, size: i64) -> Result<(StatusCode, Value), String> {
-    // _checked_name: the name the upload is recorded under, and what the name alone refuses
+/// `_checked_name`: the name the upload is recorded under and its suffix, or the 422 body for what the
+/// name alone refuses (`name_gate`).
+fn checked_name(filename: &str) -> Result<Result<(String, String), Value>, String> {
     let named = upload_rs::port::sanitised_upload_name(filename.to_owned())?;
     let (cleaned, suffix) = (
         named["$tuple"][0].as_str().unwrap_or(""),
@@ -125,11 +131,18 @@ async fn begin(p: &Principal, filename: &str, size: i64) -> Result<(StatusCode, 
     if !(accepted && suffix.starts_with('.') && suffix == suffix.to_lowercase()) {
         let said = intake_formats_rs::port::refusal_suffix(cleaned.to_owned())?;
         if !said.is_empty() {
-            return Ok((
-                StatusCode::UNPROCESSABLE_ENTITY,
+            return Ok(Err(
                 json!({ "detail": intake_formats_rs::port::unsupported_message(said)? }),
             ));
         }
+    }
+    Ok(Ok((cleaned.to_owned(), suffix.to_owned())))
+}
+
+/// `begin_direct_upload`.
+async fn begin(p: &Principal, filename: &str, size: i64) -> Result<(StatusCode, Value), String> {
+    if let Err(refusal) = checked_name(filename)? {
+        return Ok((StatusCode::UNPROCESSABLE_ENTITY, refusal));
     }
     if size == 0 {
         return Ok((

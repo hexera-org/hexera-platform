@@ -32,8 +32,6 @@ fn client() -> &'static reqwest::Client {
     static CLIENT: std::sync::OnceLock<reqwest::Client> = std::sync::OnceLock::new();
     CLIENT.get_or_init(|| {
         reqwest::Client::builder()
-            // the in-process call had no bound; this one only catches a service that hangs
-            .timeout(std::time::Duration::from_secs(300))
             .redirect(reqwest::redirect::Policy::none())
             .build()
             .unwrap_or_default()
@@ -42,6 +40,12 @@ fn client() -> &'static reqwest::Client {
 
 /// `POST <url>/v1/<function>` with `args`: the function's value (`Value::Null` for Python's None).
 pub async fn call(function: &str, args: &Value) -> Result<Value, Failed> {
+    call_within(function, args, 300).await
+}
+
+/// `call` with its own bound, for a function whose in-process call could run long on a big input (reading
+/// back and checking an uploaded file of up to the size limit): the bound only catches a hang.
+pub async fn call_within(function: &str, args: &Value, seconds: u64) -> Result<Value, Failed> {
     let base = crate::python_api::optional_env("GEOMETRY_SERVICE_URL", "");
     let token = crate::python_api::optional_env("GEOMETRY_SERVICE_TOKEN", "");
     let url = format!("{}/v1/{function}", base.trim().trim_end_matches('/'));
@@ -49,6 +53,7 @@ pub async fn call(function: &str, args: &Value) -> Result<Value, Failed> {
         .post(&url)
         .header("x-geometry-token", token)
         .header(reqwest::header::CONTENT_TYPE, "application/json")
+        .timeout(std::time::Duration::from_secs(seconds))
         .body(serde_json::to_vec(args).unwrap_or_default())
         .send()
         .await

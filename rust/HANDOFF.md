@@ -42,10 +42,15 @@ step at a time through `rust/capped.sh`).
   2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
      each function checked against the in-process call by check_geometry_service.sh (48 requests). Done: face_at and
      face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
-     ("Your model", GET .../check/model), and the stage's main read GET .../check with the check on (the service runs
+     ("Your model", GET .../check/model), upload finalize (upload_evidence: the stored object read back and checked
+     by the service in its own staging, then start_scout; Rust keeps the intent, the store stat, the adopt transaction
+     and the greeting; check_upload_finalize.sh: 25 steps with real STEP/STL files, rows, objects, markers and Celery
+     messages identical), and the stage's main read GET .../check with the check on (the service runs
      get_check's own body for the caller Rust resolved; its pure pieces - time_boxed, progress_view, stage_route,
-     fea_view, unit_suggestion - are still Python and are units to port). Next: cad unit evidence for upload finalize
-     and step-file. GET .../check/parts waits for the intake agent (step 3): it writes the reply owed. Putting the service in the worker image and deploying it is a human's step.
+     fea_view, unit_suggestion - are still Python and are units to port). Next: POST /api/v1/upload/step-file (the same
+     evidence, from a multipart body). Deploy notes for the service: GEOMETRY_CHECK_ENABLED is read in the service's
+     environment for start_scout (keep it equal to the API's); upload_evidence is bounded at 3600 s; if the service
+     cannot be reached for start_scout the upload still stands (as in process) but no pending marker is written. GET .../check/parts waits for the intake agent (step 3): it writes the reply owed. Putting the service in the worker image and deploying it is a human's step.
   3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat
      message, card, history), then the engineer; each checked against canned provider answers.
   4. Before the lift: present the obligation registry's out-of-scope families (engines/, cad/, the frontend,

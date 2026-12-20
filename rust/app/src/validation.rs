@@ -1146,6 +1146,14 @@ const SPECS: &[(&str, Spec)] = &[
         ),
     ),
     (
+        // `upload_id: str` (the handler parses it itself), `FinalizeIn`
+        "POST /api/v1/upload/direct/{upload_id}/finalize",
+        model(
+            &[field("upload_id", TEXT, Default::Required)],
+            &[field("filename", text(1, 1024), Default::Required)],
+        ),
+    ),
+    (
         "PUT /api/v1/organization/repair-settings",
         model(
             NO_PATH,
