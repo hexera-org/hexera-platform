@@ -119,11 +119,13 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
     """OPUS SET WHAT THE MESH IS FOR (its set_route, engineer/ws_tools/route_set) in turn `key`, before the part check
     is confirmed: done here, once that turn's reply is collected - its reading is kept on the user's own message
     (purpose_map.with_route_set), where every reader of the route reads it (engineer_chat.early_route, the part check's
-    stage, the intake). Dropped when the user has written again since, or the part check was confirmed meanwhile. When
-    Opus meshes the route it set, one turn nobody typed follows (route_set.FOLLOW_TEXT: the plan on the new route at
-    once) - unless a message of the user's waits, which is answered on the new route anyway. {"restage": True} when
-    the stage was open on another route (the console watches the check again); {} when applied; None when nothing was
-    set or it was dropped. Never raises."""
+    stage, the intake). Applied when a newer message has been answered since too: that turn was answered on it
+    (engineer_chat._route_now, 20 Dec). Dropped when the part check was confirmed meanwhile. An FEA solid Opus meshes
+    was in force in its own turn, whose reply has the plan and its card; otherwise, when Opus meshes the route it set,
+    one turn nobody typed follows (route_set.FOLLOW_TEXT: the plan on the new route at once, route_set.follow_due) -
+    unless a message of the user's waits, which is answered on the new route anyway. {"restage": True} when the stage
+    was open on another route (the console watches the check again); {} when applied; None when nothing was set or it
+    was dropped. Never raises."""
     import asyncio
 
     from meshpipeline.application import engineer_chat as EC
@@ -133,11 +135,6 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
     try:
         row = await asyncio.to_thread(RS.pending, sid, str(key))
         if row is None:
-            return None
-        if await asyncio.to_thread(EC.superseded, sid, str(key)):
-            logger.info("chat: the route Opus set is dropped - a newer message has been answered since - session=%s",
-                        session_id)
-            await asyncio.to_thread(RS.settled, sid, row, RS.FAILED)
             return None
         got = await msg.keep_route_set(session_id, row, session_repo=repo, db_factory=get_db)
         if got is None:
@@ -150,7 +147,8 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
         logger.info("chat: Opus set the route (%s, %s) - session=%s", row.get("analysis"),
                     "Opus meshes it" if row.get("opus", True) else "an older route answers", session_id)
         follow = RS.follow_text(row)
-        if follow and not await asyncio.to_thread(EC.busy, sid):
+        due = await asyncio.to_thread(_follow_due, sid, str(key), row) if follow else False
+        if due and not await asyncio.to_thread(EC.busy, sid):
             async with get_db() as db:
                 held = await repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
             if held is not None and await asyncio.to_thread(EC.owns, held):
@@ -159,6 +157,15 @@ async def _route_set(session_id, key: str, repo, owner_id: str, organization_id:
     except Exception:  # noqa: BLE001 - LOCAL FIX, NEVER FATAL: the request stays kept; the next read applies it
         logger.warning("chat: the route Opus set was not applied - session=%s", session_id, exc_info=True)
         return None
+
+
+def _follow_due(session_id: str, key: str, row: dict) -> bool:
+    """Whether the one turn nobody typed follows turn `key`, which set route `row` (route_set.follow_due)."""
+    from meshpipeline.application import chat_extras as CX
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.engineer.ws_tools import route_set as RS
+    asked = bool(CX.turn_record(session_id, key).get("asked"))
+    return RS.follow_due(row, EC.slot(session_id, key), asked=asked)
 
 
 async def _after_reply(session_id, key: str, repo, owner_id: str, organization_id: str = "") -> dict:

@@ -252,6 +252,35 @@ def mark_early(session_id: str, route: str | None) -> None:
         logger.warning("engineer chat: the early route was not kept - session=%s", session_id, exc_info=True)
 
 
+def _route_now(session_id: str, purpose: str, flow: dict | None) -> tuple[str, dict | None]:
+    """THE ROUTE IN FORCE AS A TURN STARTS (dev-areen, 20 Dec, session 0ce4b579: a message queued behind the one whose
+    turn set the route was asked "what is it for?" again): the early marker (mark_early) is written as each message is
+    queued - before an earlier turn's set_route is applied, or even made. So before the plan step a turn starting now
+    reads it again: the route Opus set that the API has not applied yet (route_set.pending), else - on a marker that
+    says nothing is set - the session's row as it stands (the route applied since the message was queued). The marker
+    is written again and the turn's purpose and flow follow it. (the turn's purpose, its flow); as given when nothing
+    changed. Never raises."""
+    from meshpipeline.engineer.ws_tools import route_set as RS
+    try:
+        early = RS._early(session_id)
+        if early is None or early == "plan":
+            return purpose, flow
+        purpose_now, flow_now, route = RS.carry(session_id, RS.pending(session_id), purpose, flow)
+        if not route and early == EARLY_UNSAID:
+            row, run_going = _load_row(session_id)
+            route = (turn_route(row) or "") if row is not None and not run_going else ""
+            if route:
+                purpose_now, flow_now = purpose_of(row), flow_of(row) or None
+        if not route or (route == early and purpose_now == purpose):
+            return purpose, flow
+        mark_early(session_id, route)
+        logger.info("engineer chat: the turn starts on the route set before it (%s) - session=%s", route, session_id)
+        return purpose_now, flow_now
+    except Exception:  # noqa: BLE001 - the turn goes on the route it was asked on
+        logger.warning("engineer chat: the route in force was not read again - session=%s", session_id, exc_info=True)
+        return purpose, flow
+
+
 def purpose_unsaid(session_id: str) -> bool:
     """Whether this part's last turn was asked before the user said what the mesh is for: no plan, no card."""
     from meshpipeline.artifact_keys import engineer_chat_key
@@ -555,7 +584,8 @@ def ask(session, *, owner_id: str, text: str, faces: list | tuple = (), images: 
     is kept in the conversation by itself (keep_unasked), with its steps and cards, whether or not a page is watching.
     `first`: the plan's first turn - nothing of an earlier plan is carried. `told`: what the app did for this message
     (the part check opened again, the stage's flow set), said to Opus after the user's words - never kept as their
-    answer. Every turn marks the route it is asked on (mark_early), so the turn reads this one's."""
+    answer. Every turn marks the route it is asked on (mark_early), so the turn reads this one's - and reads it again as
+    it starts (_route_now: a route an earlier turn set since)."""
     from meshpipeline.application import chat_extras as CX
     from meshpipeline.contracts.geometry_check import enqueue_engineer_talk
     from meshpipeline.contracts.geometry_source import GeometrySourceRef
@@ -975,6 +1005,8 @@ def run_talk(*, session_id: str, owner_id: str, key: str, text: str, faces: list
     # HOW LONG THE MESSAGE WAITED before this worker took it (live run 3, 15 Dec): kept as a timing line with the
     # record's restore, beside the model calls
     started = time.time()
+    # (the route an earlier turn set, applied or not yet: this turn is on it - never asked for again)
+    purpose, flow = _route_now(sid, purpose, flow)
     queued = (slot(sid, key) or {}) if unasked is None else {}
     waited = started - float(queued["since"]) if queued.get("since") else None
     context = (unasked or {}).get("context") if unasked is not None else queued.get("context")
@@ -1272,13 +1304,18 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     # ...and its looks read any build of the part by its number, a family's or a study's too (19 Dec)
     from meshpipeline.application.study_workers import ledger_entry
     session.ledger_build = lambda n: ledger_entry(session_id, n, here / "part_builds")
-    # (nothing said yet of what the mesh is for: no plan, so no card - 18 Dec)
-    unsaid = await asyncio.to_thread(purpose_unsaid, session_id)
+    # (nothing said yet of what the mesh is for: no plan, so no card - 18 Dec; until Opus's set_route puts the FEA
+    # solid in force in this very turn - route_set.IN_TURN: its plan goes on the card in this reply, 20 Dec)
+    from meshpipeline.engineer.ws_tools.route_set import IN_TURN
+    unsaid_at_start = await asyncio.to_thread(purpose_unsaid, session_id)
+
+    def unsaid() -> bool:
+        return unsaid_at_start and not (getattr(session, "t", None) or {}).get(IN_TURN)
     if on_reply is not None:
         # (the reply with what the plan card shows, as the turn's end would write it - the card first, so a page that
         # fetches the reply finds the card it speaks of)
         def said(text: str) -> None:
-            if not running and not unsaid:
+            if not running and not unsaid():
                 _plan_card(session_id, session, began)
             from meshpipeline.contracts.user_notes import without_lead
             on_reply(without_lead(text), str(session.s.get("card_plan") or ""), bool(session.s.get("plan_to_build")),
@@ -1297,7 +1334,7 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
     ctx = {"context": context} if context else {}
     out = await session.talk(words, picks=_picks(faces, text), images=images, running=running, into=into, **ctx)
     session.save()
-    if not running and not unsaid:
+    if not running and not unsaid():
         _plan_card(session_id, session, began)       # (a turn that ended on a question has changed the plan too)
     if str(part.reading.get("state") or "done") != read_before:
         # (the reading moved on since the last turn: the page reads the card and the reading again - GET /chat/card)
