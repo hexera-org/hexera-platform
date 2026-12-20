@@ -426,19 +426,27 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         # the part, its unit and size (the proposal), its bodies and the clean check - no flow form
         # SURF-18: a file with no solid still being read as a surface waits while the check runs (`live`)
         _live = fea_check.check_live(payload)
-        # NOTE-26: the card's count for "go now" is the count such a run plans (with the team's standard and the AI
-        # step's decision): kept, it is shown; not yet, it is asked for on the geometry worker
-        _facts = await _with_stand(str(session_id), payload.get("facts"), session, owner_id, organization_id)
-        # PLAN-fea-46: the offers of the plan the next run will mesh (the plan kept with the notes; stored, not measured)
-        from meshpipeline.engines.fea_feature_offers import next_run_offers
-        _offers = await asyncio.to_thread(next_run_offers, str(session_id), session, _facts)
+        # THE AI MESH ENGINEER OWNS THE PART (engineer_chat.owns, from the upload on): no "Mesh size: about N elements,
+        # up to about 1 minute" from the rules - Opus says its own plan, as targets, in the chat (live run 1, 15 Dec).
+        # Nothing of the rule sizing is built for its card: no count asked of the worker, no offers, no size line
+        from meshpipeline.application import engineer_chat as _EC
+        _opus = await asyncio.to_thread(_EC.owns, session)
+        _facts, _offers = payload.get("facts"), None
+        if _opus:
+            if isinstance(_facts, dict):
+                _facts = {k: v for k, v in _facts.items() if k != fea_check.PLAN_FACT_KEY}
+        else:
+            # NOTE-26: the card's count for "go now" is the count such a run plans (with the team's standard and the AI
+            # step's decision): kept, it is shown; not yet, it is asked for on the geometry worker
+            _facts = await _with_stand(str(session_id), _facts, session, owner_id, organization_id)
+            # PLAN-fea-46: the offers of the plan the next run will mesh (the plan kept with the notes; stored, not
+            # measured)
+            from meshpipeline.engines.fea_feature_offers import next_run_offers
+            _offers = await asyncio.to_thread(next_run_offers, str(session_id), session, _facts)
         payload["fea"] = await asyncio.to_thread(fea_check.fea_view, _facts,
                                                  getattr(session, "messages", None), live=_live,
                                                  notes=getattr(session, "user_notes", None), offers=_offers)
-        # THE AI MESH ENGINEER'S FEA SOLID: no "Mesh size: about N elements, up to about 1 minute" from the rules - the
-        # engineer says its own plan, as targets, in the chat (live run 1, 15 Dec)
-        from meshpipeline.application import engineer_chat as _EC
-        if isinstance(payload["fea"], dict) and await asyncio.to_thread(_EC.solid_path, session):
+        if _opus and isinstance(payload["fea"], dict):
             # null, not left out (live run 2, 15 Dec: the line drawn before the part was known to be an FEA solid stood
             # on - a poll without the key changes nothing): null takes the drawn line away (fea_form.dropPlan)
             payload["fea"]["plan"] = None
@@ -935,11 +943,12 @@ async def get_check_model(session_id: uuid.UUID, owner_id: str = Depends(owner_d
 
 
 async def _panel_for(session, got):
-    """The "Your model" panel as answered - on the AI mesh engineer's FEA solid without the word reader's "Next best" /
-    "Not possible yet" verdicts: the engineer decides what is applied and says it (live run 1, 15 Dec: "Next best: Hole
-    edge faces can't be picked from the facts" beside a mesh the engineer had given 0.8 mm hole edges)."""
+    """The "Your model" panel as answered - on a part Opus owns (engineer_chat.owns, from the upload on) without the word
+    reader's "Next best" / "Not possible yet" verdicts: the engineer decides what is applied and says it (live run 1,
+    15 Dec: "Next best: Hole edge faces can't be picked from the facts" beside a mesh the engineer had given 0.8 mm hole
+    edges)."""
     from meshpipeline.application import engineer_chat as EC
-    if isinstance(got, dict) and await asyncio.to_thread(EC.solid_path, session):
+    if isinstance(got, dict) and await asyncio.to_thread(EC.owns, session):
         from meshpipeline.application.model_spec import without_verdicts
         return without_verdicts(got)
     return got
@@ -1180,9 +1189,6 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
             "gap_summary": (("Joined across small gaps: " if gap_on else "Left open (small gaps not joined): ")
                             + "; ".join(g["words"].split(" - ")[0] for g in gaps[:8])
                             + (f" and {len(gaps) - 8} more" if len(gaps) > 8 else "") + ".") if gaps else ""})
-        # PLAN-fea-22: the size the user picked, when the check offered a choice (the recommended one when unsent)
-        plan = fea_check.plan_answer(body.fea_plan, facts)
-        body = body.model_copy(update={"fea_plan": plan, "plan_summary": fea_check.plan_words(plan, facts)})
         # SHSTAGE-5: SHELL OR SOLID, SETTLED NOW - a shell only when the user's words asked for one (never the
         # form's: it has no pick), else a solid as before shell existed. The run never waits on the user after this.
         from meshpipeline.application import shell_check, surface_check
@@ -1196,6 +1202,10 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
                 logger.warning("geometry confirm: the shell check was not started (%s)", type(exc).__name__)
             _view = await asyncio.to_thread(shell_check.view_for, str(session_id), facts, session.messages)
         _settled = shell_check.settle(_view)
+        # PLAN-fea-22: the size the user picked, when the check offered a choice (the recommended one when unsent) - a
+        # part settled solid is Opus's (engines/fea_engineer plans its own mesh): no rule size is picked or said for it
+        plan = fea_check.plan_answer(body.fea_plan, facts) if _settled["mesh_as"] != "solid" else ""
+        body = body.model_copy(update={"fea_plan": plan, "plan_summary": fea_check.plan_words(plan, facts)})
         if _settled["mesh_as"] == "solid":
             # BACKGROUND MID-SURFACE: settled solid - the mid-surface started when FEA was picked stops, quietly
             await asyncio.to_thread(shell_check.cancel_quietly, str(session_id))

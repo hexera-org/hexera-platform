@@ -2938,21 +2938,22 @@ def _name_after_wait(*, session_id: str, owner_id: str, purpose_text: str, inter
             gp.note_work(sheet=False)           # faces that close: measured as a solid's are
         # NOTE-17: the faces a click on the settled stage can pick
         keep_face_map(session_id, stored, facts, interpretation)
-        # PLAN-fea-22: A CAD PART'S MESH IS SIZED once the stage is shown (the size choice lands on it after)
-        from meshpipeline.application.fea_check import PLAN_FACT_KEY
-        sizing = ""
-        if (facts[FACT_KEY].get("measured") and facts[FACT_KEY].get("basis") == "cad"
-                and not fea_blocker(facts)):
-            sizing = uuid.uuid4().hex
-            # TIME-11: the marker carries its own end - every reader settles it past that (fea_check.sizing_now)
-            facts[PLAN_FACT_KEY] = {"sizing": True, "token": sizing, "since": round(time.time(), 1),
-                                    "until": round(time.time() + sizing_deadline_s(), 1)}
         # SHSTAGE-1: SHELL OR SOLID, when the user's words say it: the word table, the model only for a
         # paraphrase (checked against the allowed values); the stage opens on it and never overrides it
         from meshpipeline.application import mesh_as
 
         facts[MESH_AS_KEY] = mesh_as.as_record(mesh_as.read_mesh_as_sync(purpose_text, session_id=session_id,
                                                                           owner_id=owner_id))
+        # PLAN-fea-22: A CAD PART'S MESH IS SIZED once the stage is shown (the size choice lands on it after) - only
+        # for the older FEA route that reads it (rule_sizing_due): never on Opus's solid
+        from meshpipeline.application.fea_check import PLAN_FACT_KEY
+        sizing = ""
+        if (facts[FACT_KEY].get("measured") and facts[FACT_KEY].get("basis") == "cad"
+                and not fea_blocker(facts) and rule_sizing_due(session_id, facts)):
+            sizing = uuid.uuid4().hex
+            # TIME-11: the marker carries its own end - every reader settles it past that (fea_check.sizing_now)
+            facts[PLAN_FACT_KEY] = {"sizing": True, "token": sizing, "since": round(time.time(), 1),
+                                    "until": round(time.time() + sizing_deadline_s(), 1)}
         # SHSTAGE-2: THE SHELL CHECK, ONLY WHEN THE USER'S WORDS ASKED FOR A SHELL (plain FEA is a solid, and costs
         # the worker nothing): its status says "measuring" before the stage opens, and the stage never waits on it.
         # A shell asked for later is started by the stage's read (application/shell_check.start_if_asked)
@@ -3038,6 +3039,27 @@ def fea_blocker(facts: dict) -> bool:
     """Whether the FEA stage stops this part (a surface, not a closed solid): nothing to size then."""
     from meshpipeline.application.fea_check import blocker
     return bool(blocker(facts)[0])
+
+
+def rule_sizing_due(session_id: str, facts: dict | None) -> bool:
+    """WHETHER THE STAGE'S RULE SIZING RUNS (cleanout, 19 Dec): only for a part the older FEA route meshes
+    (engines/fea_driver.drive, which reuses the kept plans: fea_driver.size_choice) - a shell the user's words asked
+    for (shell_check.wants_shell: the naming's reading), or a shell / shell + solid already confirmed on the stage (a
+    naming run again after a unit change). Anything else is Opus's FEA solid (engineer_chat.owns reads the same two
+    facts: the words and the stage's settled choice): Opus plans its own mesh and never reads these plans, so the
+    sizing (up to fea_plan_options.BUDGET_S, or a VM of its own: application/big_sizing) is not started. A shell said
+    only after the naming gets no stage sizing: its card counts from the shell check (shell_check.with_shell_card) and
+    its run sizes the mesh itself, as every run that starts before the sizing lands does. Never raises: unknown is
+    Opus's solid (nothing started)."""
+    try:
+        from meshpipeline.application import shell_check
+        if shell_check.wants_shell(facts):
+            return True
+        return shell_check.confirmed_choice(session_id)[0] in ("shell", "mixed")
+    except Exception:  # noqa: BLE001 - unknown: no sizing; a run sizes its own mesh
+        logger.warning("geometry naming: whether the part is sized was not read - session=%s", session_id,
+                       exc_info=True)
+        return False
 
 
 #: PLAN-fea-22: THE SIZING'S OWN TIME. It runs after the stage is shown (the naming has landed), for up to
