@@ -200,7 +200,8 @@ def test_final_verdict_skips_product_fea_when_layer1_is_invalid(monkeypatch) -> 
                SimpleNamespace(name="gmsh_prod", config={"profile": "gmsh_prod"})]
     v = assemble.final_verdict(object(), "x.step", "x.step", members=members, run_panel=run_panel)
     assert ran == [["gmsh_prod"]]
-    assert v.target is None
+    assert v.target is not None and v.target.name == "product_fea" and v.target.status == "fail"
+    assert v.target.cause == "layer1_invalid"
     assert v.clean is False and v.meshes_with_hexera is False and not v.inconclusive
 
 
