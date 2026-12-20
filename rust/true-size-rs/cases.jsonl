@@ -1,0 +1,91 @@
+{"fn": "plain_factor", "args": [1000000.0], "ok": {"$float": "1000000.0"}, "post": true}
+{"fn": "plain_factor", "args": [100.0], "ok": {"$float": "100.0"}, "post": true}
+{"fn": "plain_factor", "args": [2147483648.0], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [{"$num": "-0"}], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [9007199254740992.0], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [{"$num": "NaN"}], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [{"$num": "Infinity"}], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [3], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [{"$num": "-Infinity"}], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [-1.0], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [0.0], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [2], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [1.0], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [1000.0], "ok": {"$float": "1000.0"}, "post": true}
+{"fn": "plain_factor", "args": [10.0], "ok": {"$float": "10.0"}, "post": true}
+{"fn": "plain_factor", "args": [0.5], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [42.0], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [-2.5], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [-7.5], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [0.1], "ok": 0.1, "post": true}
+{"fn": "plain_factor", "args": [0.30000000000000004], "ok": 0.3048, "post": true}
+{"fn": "plain_factor", "args": [1e+21], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [1e-07], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [5e-324], "ok": null, "post": true}
+{"fn": "plain_factor", "args": [1.7976931348623157e+308], "ok": null, "post": true}
+{"fn": "mm_words", "args": [{"a": {"b": "c"}}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [["a", 1]], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [[]], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"a": "b"}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [0], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [true], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [null], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": ["x"], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"extra": {"keep": "v1"}}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": "0 x 0 x 0 mm", "post": true}
+{"fn": "mm_words", "args": [[3, 1, 2]], "ok": "3 x 1 x 2 mm", "post": true}
+{"fn": "plain_factor", "args": [25.4], "ok": 25.4, "post": true,"from":{"source":"inputs","line":1,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.0393700787], "ok": 0.03937007874015748, "post": true,"from":{"source":"inputs","line":2,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1000], "ok": {"$float": "1000.0"}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.001], "ok": 0.001, "post": true,"from":{"source":"inputs","line":4,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [12], "ok": 12.000000000000002, "post": true,"from":{"source":"inputs","line":5,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.08333333333333333], "ok": 0.08333333333333333, "post": true,"from":{"source":"inputs","line":6,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.3048], "ok": 0.3048, "post": true,"from":{"source":"inputs","line":7,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [3.28084], "ok": 3.280839895013123, "post": true,"from":{"source":"inputs","line":8,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [100], "ok": {"$float": "100.0"}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.01], "ok": 0.01, "post": true,"from":{"source":"inputs","line":10,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1000000.0], "ok": {"$float": "1000000.0"}, "post": true,"from":{"source":"inputs","line":11,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1e-06], "ok": 1e-06, "post": true,"from":{"source":"inputs","line":12,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [39.37], "ok": 39.37007874015748, "post": true,"from":{"source":"inputs","line":13,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.0254], "ok": 0.0254, "post": true,"from":{"source":"inputs","line":14,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [25.0], "ok": 25.4, "post": true,"from":{"source":"inputs","line":15,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [26.9], "ok": 25.4, "post": true,"from":{"source":"inputs","line":16,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [24.0], "ok": 25.4, "post": true,"from":{"source":"inputs","line":17,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1.0], "ok": null, "post": true,"from":{"source":"inputs","line":18,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.5], "ok": null, "post": true,"from":{"source":"inputs","line":19,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [2.0], "ok": null, "post": true,"from":{"source":"inputs","line":20,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1e-09], "ok": null, "post": true,"from":{"source":"inputs","line":21,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1000000000.0], "ok": null, "post": true,"from":{"source":"inputs","line":22,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [1.06], "ok": null, "post": true,"from":{"source":"inputs","line":23,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.94], "ok": null, "post": true,"from":{"source":"inputs","line":24,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [304.8], "ok": 304.8, "post": true,"from":{"source":"inputs","line":25,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "plain_factor", "args": [0.00328], "ok": 0.0032808398950131233, "post": true,"from":{"source":"inputs","line":26,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1200, 1350, 110]], "ok": "1,200 x 1,350 x 110 mm", "post": true,"from":{"source":"inputs","line":27,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1200.4, 1350.5, 110.5]], "ok": "1,200 x 1,350 x 110 mm", "post": true,"from":{"source":"inputs","line":28,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[9.99, 10, 10.01]], "ok": "9.99 x 10 x 10 mm", "post": true,"from":{"source":"inputs","line":29,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[0.5, 0.05, 0.005]], "ok": "0.5 x 0.05 x 0.005 mm", "post": true,"from":{"source":"inputs","line":30,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[5e-05, 1, 2]], "ok": "5e-05 x 1 x 2 mm", "post": true,"from":{"source":"inputs","line":31,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1e-07, 2e-07, 3e-07]], "ok": "1e-07 x 2e-07 x 3e-07 mm", "post": true,"from":{"source":"inputs","line":32,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[12345678.9, 1, 2]], "ok": "12,345,679 x 1 x 2 mm", "post": true,"from":{"source":"inputs","line":33,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[2.5, 3.5, 10.5]], "ok": "2.5 x 3.5 x 10 mm", "post": true,"from":{"source":"inputs","line":34,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[11.5, 12.5, 13.5]], "ok": "12 x 12 x 14 mm", "post": true,"from":{"source":"inputs","line":35,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1e+22, 1, 1]], "ok": "10,000,000,000,000,000,000,000 x 1 x 1 mm", "post": true,"from":{"source":"inputs","line":36,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["10", "20", "30"]], "ok": "10 x 20 x 30 mm", "post": true,"from":{"source":"inputs","line":37,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[" 1_200 ", "3e2", "inf"]], "ok": "1,200 x 300 x inf mm", "post": true,"from":{"source":"inputs","line":38,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [["nan", 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":39,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[true, false, 2]], "ok": "1 x 0 x 2 mm", "post": true,"from":{"source":"inputs","line":40,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[-5, -6, -7]], "ok": "5 x 6 x 7 mm", "post": true,"from":{"source":"inputs","line":41,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[0, 0, 1e-300]], "ok": "0 x 0 x 1e-300 mm", "post": true,"from":{"source":"inputs","line":42,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1, 2, 3, 4]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":43,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":44,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [{"a": 1}], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":45,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": ["999"], "ok": "9 x 9 x 9 mm", "post": true,"from":{"source":"inputs","line":46,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": ["1.5"], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":47,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[null, 1, 2]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":48,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[[1], 2, 3]], "ok": "0 x 0 x 0 mm", "post": true,"from":{"source":"inputs","line":49,"file":"rust/true-size-rs/inputs.jsonl"}}
+{"fn": "mm_words", "args": [[1.005, 2.675, 0.125]], "ok": "1 x 2.67 x 0.125 mm", "post": true,"from":{"source":"inputs","line":50,"file":"rust/true-size-rs/inputs.jsonl"}}

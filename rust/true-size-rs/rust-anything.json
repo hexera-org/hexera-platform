@@ -1,0 +1,63 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/true_size.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "true-size-rs",
+  "exports": [
+    {
+      "name": "plain_factor",
+      "file": "src/meshpipeline/contracts/true_size.py",
+      "line": 27,
+      "params": [
+        {
+          "name": "ratio",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "mm_words",
+      "file": "src/meshpipeline/contracts/true_size.py",
+      "line": 49,
+      "params": [
+        {
+          "name": "sides",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "SizeVerdict",
+      "file": "src/meshpipeline/contracts/true_size.py",
+      "line": 58,
+      "reason": "class: `@property` method `flat_mid_surface`, `@property` method `wrong`, decorated with `@dataclass`, public class attribute `confirmed_mm`, public class attribute `factor`, public class attribute `measured_mm`, public class attribute `ratio`, public class attribute `status`"
+    },
+    {
+      "name": "judge",
+      "file": "src/meshpipeline/contracts/true_size.py",
+      "line": 99,
+      "reason": "returns an instance of `SizeVerdict`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

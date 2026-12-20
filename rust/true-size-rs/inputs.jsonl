@@ -1,0 +1,50 @@
+{"fn": "plain_factor", "args": [25.4]}
+{"fn": "plain_factor", "args": [0.0393700787]}
+{"fn": "plain_factor", "args": [1000]}
+{"fn": "plain_factor", "args": [0.001]}
+{"fn": "plain_factor", "args": [12]}
+{"fn": "plain_factor", "args": [0.08333333333333333]}
+{"fn": "plain_factor", "args": [0.3048]}
+{"fn": "plain_factor", "args": [3.28084]}
+{"fn": "plain_factor", "args": [100]}
+{"fn": "plain_factor", "args": [0.01]}
+{"fn": "plain_factor", "args": [1000000.0]}
+{"fn": "plain_factor", "args": [1e-06]}
+{"fn": "plain_factor", "args": [39.37]}
+{"fn": "plain_factor", "args": [0.0254]}
+{"fn": "plain_factor", "args": [25.0]}
+{"fn": "plain_factor", "args": [26.9]}
+{"fn": "plain_factor", "args": [24.0]}
+{"fn": "plain_factor", "args": [1.0]}
+{"fn": "plain_factor", "args": [0.5]}
+{"fn": "plain_factor", "args": [2.0]}
+{"fn": "plain_factor", "args": [1e-09]}
+{"fn": "plain_factor", "args": [1000000000.0]}
+{"fn": "plain_factor", "args": [1.06]}
+{"fn": "plain_factor", "args": [0.94]}
+{"fn": "plain_factor", "args": [304.8]}
+{"fn": "plain_factor", "args": [0.00328]}
+{"fn": "mm_words", "args": [[1200, 1350, 110]]}
+{"fn": "mm_words", "args": [[1200.4, 1350.5, 110.5]]}
+{"fn": "mm_words", "args": [[9.99, 10, 10.01]]}
+{"fn": "mm_words", "args": [[0.5, 0.05, 0.005]]}
+{"fn": "mm_words", "args": [[5e-05, 1, 2]]}
+{"fn": "mm_words", "args": [[1e-07, 2e-07, 3e-07]]}
+{"fn": "mm_words", "args": [[12345678.9, 1, 2]]}
+{"fn": "mm_words", "args": [[2.5, 3.5, 10.5]]}
+{"fn": "mm_words", "args": [[11.5, 12.5, 13.5]]}
+{"fn": "mm_words", "args": [[1e+22, 1, 1]]}
+{"fn": "mm_words", "args": [["10", "20", "30"]]}
+{"fn": "mm_words", "args": [[" 1_200 ", "3e2", "inf"]]}
+{"fn": "mm_words", "args": [["nan", 1, 2]]}
+{"fn": "mm_words", "args": [[true, false, 2]]}
+{"fn": "mm_words", "args": [[-5, -6, -7]]}
+{"fn": "mm_words", "args": [[0, 0, 1e-300]]}
+{"fn": "mm_words", "args": [[1, 2, 3, 4]]}
+{"fn": "mm_words", "args": [[1, 2]]}
+{"fn": "mm_words", "args": [{"a": 1}]}
+{"fn": "mm_words", "args": ["999"]}
+{"fn": "mm_words", "args": ["1.5"]}
+{"fn": "mm_words", "args": [[null, 1, 2]]}
+{"fn": "mm_words", "args": [[[1], 2, 3]]}
+{"fn": "mm_words", "args": [[1.005, 2.675, 0.125]]}

@@ -45,8 +45,9 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/mesh_purpose.py` | `rust/mesh-purpose-rs` | **done**: gate passed (36 recorded) | |
 | `contracts/review_outcome.py` | `rust/review-outcome-rs` | **done**: gate passed (227 recorded, 64 held-out) | `ReviewVerdict`, `ReviewExecution` enums kept in Python |
 | `contracts/display_names.py` | `rust/display-names-rs` | **done**: gate passed (565 recorded, 165 held-out) | |
+| `contracts/true_size.py` | `rust/true-size-rs` | **done**: gate passed (91 recorded, 41 held-out) | `SizeVerdict`, `judge` kept in Python (return a dataclass). `float()` of non-ASCII digit strings not ported (ASCII only) |
 
-Next leaves to take: the remaining pure `contracts/` files (`true_size`, `body_names`, `engine_text`,
+Next leaves to take: the remaining pure `contracts/` files (`body_names`, `engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`, `api_key`), then `redis_keys.py` with `settings`.
 Shared Python-semantics helpers (whitespace, IGNORECASE classes, mapping markers) repeat per crate
 for now; fold them into one crate at the lift.

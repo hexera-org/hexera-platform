@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/contracts/true_size.py",
+  "files": 1,
+  "fingerprint": "435587de10ee5faf",
+  "file_sha256": {
+    "src/meshpipeline/contracts/true_size.py": "9c0491e44d80aa0d5c634a58e5562766b2db1c1f79e7ecf24fbef300e8525fd9"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 91,
+  "cases_hash": "3df9fc52ee8e60b0",
+  "coverage": {
+    "lines": 80,
+    "reached": 45,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/true_size.py",
+        "lines": 80,
+        "reached": 45,
+        "missed": "31-32, 71-74, 78, 84-92, 95-96, 105-121"
+      }
+    ]
+  },
+  "generated": 91,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/true-size-rs",
+      "--messages",
+      "--inputs",
+      "rust/true-size-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
