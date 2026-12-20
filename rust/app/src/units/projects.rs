@@ -97,9 +97,29 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
+    if route.starts_with("POST /api/v1/geometry/{session_id}/check/retry") {
+        if auth::needs_python(req.headers())
+            || canonical_param(&params, "session_id").is_none()
+            || !geometry_files::off_first(route)
+        {
+            return to_python(req).await;
+        }
+        return geometry_files::while_off(route, req).await;
+    }
     if route.starts_with("GET /api/v1/geometry/{session_id}") {
         if auth::needs_python(req.headers()) {
             return to_python(req).await;
+        }
+        let off_first = route.ends_with("{session_id}/check")
+            || route.ends_with("/plan-sizes")
+            || route.ends_with("/thickness")
+            || route.ends_with("/shell-surface");
+        if off_first {
+            if !geometry_files::off_first(route) || canonical_param(&params, "session_id").is_none()
+            {
+                return to_python(req).await;
+            }
+            return geometry_files::while_off(route, req).await;
         }
         let Some(session_id) = canonical_param(&params, "session_id") else {
             return to_python(req).await;

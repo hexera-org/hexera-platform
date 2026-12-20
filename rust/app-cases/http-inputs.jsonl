@@ -699,6 +699,16 @@
 {"name": "review-decision-unknown-job", "method": "POST", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-0000000000ff/review/decision", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"action\": \"redirect\", \"text\": \"try a fillet\"}"}
 {"name": "review-run-j12", "method": "POST", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000012/review/run", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": ""}
 {"name": "review-run-unknown", "method": "POST", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-0000000000ff/review/run", "headers": {"X-User-Id": "recorder-user"}, "body": ""}
+{"name": "geo-off-check-s1", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-off-check-other-org", "method": "GET", "path": "/api/v1/geometry/0b5e0000-0000-4000-8000-000000000001/check", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-off-plan-sizes", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/plan-sizes", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-off-thickness", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/thickness", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-off-shell-surface", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/shell-surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-off-check-braces", "method": "GET", "path": "/api/v1/geometry/%7B0a5e0000-0000-4000-8000-000000000001%7D/check", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "geo-off-retry-empty", "method": "POST", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/retry", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": ""}
+{"name": "geo-off-retry-scout", "method": "POST", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/retry", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"step\": \"scout\"}"}
+{"name": "geo-off-retry-null", "method": "POST", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/retry", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"step\": null}"}
+{"name": "geo-off-retry-bad", "method": "POST", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/retry", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"step\": \"later\"}"}
 {"name": "erasure-wrong-confirm", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"confirm_email\": \"nobody@example.com\"}"}
 {"name": "erasure-no-body", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user"}, "body": ""}
 {"name": "erasure-member", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"confirm_email\": \"recorder-user\"}"}

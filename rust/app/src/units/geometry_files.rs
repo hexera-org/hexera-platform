@@ -147,3 +147,78 @@ pub async fn handle(
         ),
     }
 }
+
+/// The routes that read the switch before anything else, and what they answer with the check off.
+const OFF_FIRST: [&str; 5] = [
+    "/check",
+    "/check/plan-sizes",
+    "/check/thickness",
+    "/check/shell-surface",
+    "/check/retry",
+];
+
+/// Whether this route answers here with the geometry check off: it is one of `OFF_FIRST` and the
+/// switch reads off. With it on, every one of them is Python's.
+pub fn off_first(route: &str) -> bool {
+    OFF_FIRST
+        .iter()
+        .any(|tail| route.ends_with(&format!("{{session_id}}{tail}")))
+        && bool_env("GEOMETRY_CHECK_ENABLED", "false") == Some(false)
+}
+
+/// `RetryIn | None` as pydantic reads it: no body, or an object whose `step` is absent, null,
+/// "scout" or "naming". Anything else is Python's to judge.
+fn retry_body_ok(headers: &axum::http::HeaderMap, body: &[u8]) -> bool {
+    if body.is_empty() {
+        return true;
+    }
+    let json_body = headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    json_body
+        && matches!(
+            serde_json::from_slice::<serde_json::Value>(body),
+            Ok(serde_json::Value::Object(m)) if matches!(
+                m.get("step"),
+                None | Some(serde_json::Value::Null)
+            ) || matches!(m.get("step").and_then(serde_json::Value::as_str), Some("scout" | "naming"))
+        )
+}
+
+/// The answer with the check off (`get_check`: `{"status": "off"}`; the others' 404), after the
+/// credential, as every one of them reads the switch first.
+pub async fn while_off(route: &str, req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
+        return refused(StatusCode::PAYLOAD_TOO_LARGE, "body too large");
+    };
+    if route.ends_with("/check/retry") && !retry_body_ok(&parts.headers, &bytes) {
+        return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    }
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    match auth::resolve(&headers).await {
+        Credential::Resolved(_) => {}
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("geometry_files", "unexpected credential");
+        }
+    }
+    if route.ends_with("{session_id}/check") {
+        return python_api::json(StatusCode::OK, &json!({ "status": "off" }));
+    }
+    python_api::json_dumps(
+        StatusCode::NOT_FOUND,
+        &json!({ "detail": "The geometry check is not enabled on this deployment" }),
+    )
+}

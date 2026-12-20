@@ -1,0 +1,1 @@
+{"detail":[{"type":"literal_error","loc":["body","step"],"msg":"Input should be 'scout' or 'naming'","input":"later","ctx":{"expected":"'scout' or 'naming'"}}]}

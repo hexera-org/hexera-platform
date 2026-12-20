@@ -1,0 +1,25 @@
+[package]
+name = "model-inference"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+publish = false
+description = "The model-inference layer (adapters/model_inference, contracts/model_inference, model_routing, model_capacity, inference_telemetry, the circuit breakers) over the providers' HTTP APIs"
+
+[dependencies]
+py-compat = { path = "../py-compat" }
+serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "net"] }
+reqwest = { version = "0.12.4", default-features = false, features = ["stream", "rustls-tls"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+bytes = "1"
+redis = { version = "0.32", features = ["tokio-comp", "aio", "script"] }
+chrono = { version = "0.4.46", default-features = false, features = ["clock", "std"] }
+regex = "1"
+uuid = { version = "1", features = ["v4"] }
+log = "0.4"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[workspace]
