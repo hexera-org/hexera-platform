@@ -35,9 +35,18 @@ step at a time through `rust/capped.sh`).
   same; the recorder refuses a recording holding a secret's value). Export it and point `HEXERA_RECORD_ENV` at it.
 - Pattern: when Python's side effects depend on stored state (a reap, a stop), peek at the row BEFORE counting and
   proxy those cases; the rest are answered here.
-- Next: `/repair/report.html` (waits on repair-plain-rs + repair-report-rs), job cancel (final_result builders, outbox, revoke), builds outputs
-  (needs build-ledger-data-rs: parked on size, owner decision 3), geometry check reads (17 routes; deep application
-  modules), chat (LLM calls), upload finalize (OCP in the API process).
+- Next (2026-12-20; rust/REMAINING.md has every route left by blocker, rust/PORT_MAP.md the measured units):
+  1. The four units parked on size are being made to fit (ADR-014; a helper): goog4, body-names, repair-report,
+     build-ledger-data. When repair-report passes, wire `/repair/report.html`; when build-ledger-data passes, the
+     builds outputs/fields/series/spreads/histogram/surface/grid-surface/compare routes.
+  2. The geometry service (ADR-012, accepted): a contract file per function the request path needs (face_pick.face_at
+     and face_among for the two faces/at routes, wall_map.payload, plan_sizes.next_payload, model_spec.view, the
+     stage's fea view, cad unit evidence for upload finalize and step-file), a Python service in the worker image,
+     and a Rust client; each compared against the in-process call. Deploying it is a human's step.
+  3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat
+     message, card, history), then the engineer; each checked against canned provider answers.
+  4. Before the lift: present the obligation registry's out-of-scope families (engines/, cad/, the frontend,
+     devtools, tests) to the owner for their waive/attest decision; the agent never waives (whole-app.md rules).
 - Open design: synchronous geometry calls from Rust (upload finalize reads the CAD with OCP in the API today).
 - Open (found by check_auth.sh, 2026-12-20): hyper trims a header value's trailing whitespace, uvicorn's httptools
   keeps it, so `X-API-Key: <key> ` matches `MESH_API_KEY` in Rust and not in Python alone (behind the front door Python
