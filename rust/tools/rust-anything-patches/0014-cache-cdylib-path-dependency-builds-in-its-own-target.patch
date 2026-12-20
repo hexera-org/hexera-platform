@@ -1,0 +1,135 @@
+From 7ecc19c2a60e5204e7989d6bf04030e98bcb9db2 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:04:01 -0800
+Subject: [PATCH 3/3] cache: a crate whose path dependency builds a cdylib
+ never shares the target folder with that dependency's owner
+
+---
+ src/cache.rs | 91 ++++++++++++++++++++++++++++++++++++++++++++++++++--
+ 1 file changed, 88 insertions(+), 3 deletions(-)
+
+diff --git a/src/cache.rs b/src/cache.rs
+index 72c7b21..37b2a5c 100644
+--- a/src/cache.rs
++++ b/src/cache.rs
+@@ -207,10 +207,47 @@ fn names(crate_dir: &Path) -> Option<Vec<String>> {
+     if lib != names[0] {
+         names.push(lib);
+     }
++    // A path dependency that builds a cdylib, dylib or staticlib is written to `release/deps`
++    // under its library name alone, with no hash for the features it was built with: this crate's
++    // build of it (without the dependency's `python-module`, say) lands on the file the
++    // dependency's own build left there, and cargo, finding that unit fresh, copies the wrong
++    // library up for the dependency's next build. So that name is this crate's too, and a crate
++    // whose dependency owns it builds in its own `target/`.
++    for dep in path_dependencies(&doc, crate_dir) {
++        let Some(dep_lib) = unhashed_library(&dep) else {
++            continue;
++        };
++        if !names.contains(&dep_lib) {
++            names.push(dep_lib);
++        }
++    }
+     Some(names)
+ }
+ 
+-fn has_inner_path_dependency(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> bool {
++/// The library name of a crate whose `crate-type` builds a cdylib, dylib or staticlib.
++fn unhashed_library(crate_dir: &Path) -> Option<String> {
++    let text = std::fs::read_to_string(crate_dir.join("Cargo.toml")).ok()?;
++    let doc: toml_edit::DocumentMut = text.parse().ok()?;
++    let package = doc.get("package")?.get("name")?.as_str()?;
++    let lib = doc.get("lib");
++    let unhashed = lib
++        .and_then(|l| l.get("crate-type"))
++        .and_then(|t| t.as_array())
++        .is_some_and(|types| {
++            types
++                .iter()
++                .filter_map(|t| t.as_str())
++                .any(|t| matches!(t, "cdylib" | "dylib" | "staticlib"))
++        });
++    unhashed.then(|| {
++        lib.and_then(|l| l.get("name"))
++            .and_then(|n| n.as_str())
++            .map_or_else(|| package.replace('-', "_"), str::to_string)
++    })
++}
++
++/// The folders of the crate's path dependencies, of every kind and target.
++fn path_dependencies(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> Vec<PathBuf> {
+     const KINDS: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
+     let targets = doc
+         .get("target")
+@@ -226,10 +263,17 @@ fn has_inner_path_dependency(doc: &toml_edit::DocumentMut, crate_dir: &Path) ->
+         })
+         .flat_map(|deps| deps.iter().map(|(_, dep)| dep))
+         .filter_map(|dep| dep.get("path")?.as_str())
+-        .any(|path| {
++        .map(|path| {
+             let dep = crate_dir.join(path);
+-            dep.canonicalize().unwrap_or(dep).starts_with(crate_dir)
++            dep.canonicalize().unwrap_or(dep)
+         })
++        .collect()
++}
++
++fn has_inner_path_dependency(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> bool {
++    path_dependencies(doc, crate_dir)
++        .iter()
++        .any(|dep| dep.starts_with(crate_dir))
+ }
+ 
+ /// Copies the crate's built libraries (`lib<name>.so`, `.dylib`, `.a`, `<name>.dll`, ...) from
+@@ -452,6 +496,47 @@ mod tests {
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
++    #[test]
++    fn a_crate_never_shares_the_folder_with_a_cdylib_it_depends_on() {
++        let root = scratch("cdylib-dep");
++        let shared = root.join("shared");
++        let (plain, report, other) = (root.join("plain"), root.join("report"), root.join("other"));
++        std::fs::create_dir_all(&plain).unwrap();
++        std::fs::write(
++            plain.join("Cargo.toml"),
++            "[package]\nname = \"plain-rs\"\nversion = \"0.1.0\"\n\n[lib]\ncrate-type = [\"cdylib\", \"rlib\"]\n",
++        )
++        .unwrap();
++        std::fs::create_dir_all(&report).unwrap();
++        std::fs::write(
++            report.join("Cargo.toml"),
++            "[package]\nname = \"report-rs\"\nversion = \"0.1.0\"\n\n[dependencies]\nplain-rs = { path = \"../plain\", default-features = false }\n",
++        )
++        .unwrap();
++        // an rlib-only path dependency writes hashed files: sharing stays
++        krate(&root.join("helper"), "helper-rs");
++        std::fs::create_dir_all(&other).unwrap();
++        std::fs::write(
++            other.join("Cargo.toml"),
++            "[package]\nname = \"other-rs\"\nversion = \"0.1.0\"\n\n[dependencies]\nhelper-rs = { path = \"../helper\" }\n",
++        )
++        .unwrap();
++
++        assert!(target_in(&shared, &plain).unwrap().shared);
++        let dependent = target_in(&shared, &report).unwrap();
++        assert_eq!(
++            (dependent.dir, dependent.shared),
++            (report.join("target"), false),
++            "report-rs would write plain_rs's library over the owner's"
++        );
++        assert!(
++            target_in(&shared, &plain).unwrap().shared,
++            "the owner keeps the folder"
++        );
++        assert!(target_in(&shared, &other).unwrap().shared);
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[test]
+     fn a_crate_taking_over_a_name_never_reuses_the_last_owners_build() {
+         let root = scratch("takeover");
+-- 
+2.53.0
+

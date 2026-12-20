@@ -1,0 +1,81 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/repair_plain.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "repair-plain-rs",
+  "exports": [
+    {
+      "name": "leaks",
+      "file": "src/meshpipeline/contracts/repair_plain.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "type_key",
+      "file": "src/meshpipeline/contracts/repair_plain.py",
+      "line": 107,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "type_words",
+      "file": "src/meshpipeline/contracts/repair_plain.py",
+      "line": 115,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "plain",
+      "file": "src/meshpipeline/contracts/repair_plain.py",
+      "line": 99,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "a_or_an",
+      "file": "src/meshpipeline/contracts/repair_plain.py",
+      "line": 124,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

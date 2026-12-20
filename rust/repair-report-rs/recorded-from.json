@@ -1,0 +1,78 @@
+{
+  "unit": "src/meshpipeline/render/repair_report.py",
+  "files": 10,
+  "fingerprint": "3bffa9d5a1d3bd6d",
+  "file_sha256": {
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/event_stream.py": "2f14f7912eb555a2f74ec4f304dddc59c00499575d349ab5b3805b6dc5b5a1e1",
+    "src/meshpipeline/contracts/narration.py": "79719276631ad2eee25c5387b354a6809cd51badc5fde812c9350c642f6675e0",
+    "src/meshpipeline/contracts/quality_limits.py": "b597553948f729a5312e093417d758e2a83f9fca18e48b9defd1104f65f8b88b",
+    "src/meshpipeline/contracts/repair_plain.py": "3f5162b66894e7e23346248630e0a4ec4d68fe5433c14ad2edc138269e28f286",
+    "src/meshpipeline/pipeline/__init__.py": "81d13633fdcf3b1f208cf38a55136ea9c6fb1bb40da855ff65722f7a3d54280f",
+    "src/meshpipeline/pipeline/repair_result.py": "9f85de5f88a850473f06130711ac41c300d47f6a0de96f885f811d2b2e9d9015",
+    "src/meshpipeline/render/__init__.py": "00bb0915aeddee5fd4e9a706c4356d47b77eb938ba41377950c08eff675a6b20",
+    "src/meshpipeline/render/repair_report.py": "6899791f275884e90893a4103d8775d5457bdb2b37b31b634c95008f42845706"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 249,
+  "cases_hash": "552f68c5964f85de",
+  "coverage": {
+    "lines": 91,
+    "reached": 91,
+    "files": [
+      {
+        "file": "src/meshpipeline/render/repair_report.py",
+        "lines": 91,
+        "reached": 91,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 249,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/event_stream.py",
+    "src/meshpipeline/contracts/narration.py",
+    "src/meshpipeline/contracts/quality_limits.py",
+    "src/meshpipeline/contracts/repair_plain.py",
+    "src/meshpipeline/pipeline/__init__.py",
+    "src/meshpipeline/pipeline/repair_result.py",
+    "src/meshpipeline/render/__init__.py"
+  ],
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/repair-report-rs",
+      "--messages",
+      "--inputs",
+      "rust/repair-report-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

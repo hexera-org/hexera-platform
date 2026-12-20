@@ -85,6 +85,8 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `render/mesh_report.py` | `rust/mesh-report-rs` | **done + wired**: gate passed (287 recorded); `mesh_report_html`, served at `/report.html` | |
 | `render/vtk_export.py` | `rust/vtk-export-rs` | **done + wired**: gate passed (88 recorded, coverage 100%) after patch 0013 (`binascii.Error` raised as itself); `surface_to_vtk`, served at `/surface.vtk` | |
 | `render/signoff_report.py` | `rust/signoff-report-rs` | **done + wired**: gate passed (305 recorded); `with_check`, served at `/signoff.html` | |
+| `contracts/repair_plain.py` | `rust/repair-plain-rs` | **done** (ported by a helper, gate re-run here): 589 recorded, held-out 17 + 50; `leaks`, `type_key`, `type_words`, `STATUS_WORDS` | `plain`, `a_or_an` kept until a ported route calls them |
+| `render/repair_report.py` | `rust/repair-report-rs` | **parked**: 249/249 recorded, held-out 25 + 50; gate fails only `size` (570 vs 347) | Owner decision 4 |
 | `application/build_ledger_data.py` | `rust/build-ledger-data-rs` | **parked** (ported by a helper): 1684/1684 recorded, held-out 214 + 250; gate fails only `size` (935 vs 617) | Owner decision 3. Reviewed by a fresh agent; its reachable findings fixed |
 | `application/build_ledger_record.py` | `rust/build-ledger-record-rs` | **done + wired** (`GET /api/v1/parts/{sid}/builds`, `GET /api/v1/parts/{sid}/builds/{n}`, `GET /api/v1/parts/{sid}/studies[/{id}]`, `POST .../stop`, the study build picture (`units/studies.rs`; a read of a running study (it reaps) and a stop of a live one are sent to Python, decided before counting by a peek at the study's row); the workspace contract's shapes in `units/contract.rs`; the ledger sync with its writes, `to_build`, the Build dump, the study-view backfill; check_ledger_sync.sh SAME for inserts, study points and the queued view): gate passed (1739 recorded, held-out 171 + 218; ported by a helper, gate re-run here) | `number_new` kept (`list(range(...))` exhausts memory on the counts its type allows); narration.STAGES copied with `// recorded-literal:` marks |
 
@@ -117,6 +119,13 @@ for now; fold them into one crate at the lift.
    check passes; the port is 935 lines against a 617-line budget (4.9x). A `[[size]]` entry for
    `src/meshpipeline/application/build_ledger_data.py` (max 5) would let it pass. Until then it is parked and the
    builds routes that need it (outputs, fields, series, spreads, histogram) stay in Python.
+4. **`repair_report` size.** The 99-line page renderer (`render/repair_report.py`) applies `str()`, `float()`,
+   `.3g`/`+.2f`/`.0f` formatting and truthiness to whatever JSON the stored section holds. Every recorded case
+   matches (249/249, held-out 25 + 50); the port is 570 lines (486 port + 84 `py-re` through `repair-plain-rs`)
+   against a 347-line budget (5.8x). Its regex guard was split out as `repair-plain-rs`, which passes its own gate.
+   The tool's Python type table has no TypedDict, so the section's real (typed) domain cannot be declared to shrink
+   it. A `[[size]]` entry for `src/meshpipeline/render/repair_report.py` (max 6) would let it pass; until then
+   `/repair/report.html` stays in Python.
 
 ## Open questions
 

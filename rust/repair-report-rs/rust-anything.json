@@ -1,0 +1,47 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/render/repair_report.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "repair-report-rs",
+  "exports": [
+    {
+      "name": "repair_report_html",
+      "file": "src/meshpipeline/render/repair_report.py",
+      "line": 78,
+      "params": [
+        {
+          "name": "section",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "job_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "key_rows",
+      "file": "src/meshpipeline/render/repair_report.py",
+      "line": 45,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
