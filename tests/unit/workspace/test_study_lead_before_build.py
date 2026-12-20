@@ -329,6 +329,7 @@ class _Settled:
         self.gate, self.said, self.recorded = dict(gate or {}), [], []
         from meshpipeline.application import shell_check
         monkeypatch.setattr(shell_check, "confirmed_choice", lambda *a, **k: ("solid" if opus_part else "shell", ""))
+        monkeypatch.setattr(shell_check, "stage_choice", lambda *a, **k: "solid" if opus_part else "shell")
         monkeypatch.setattr(gh, "measured_size_mm", lambda sid: MISSILE if size is None else size)
         monkeypatch.setattr(gh, "measured_unit_inference", lambda sid, words="": None)
         monkeypatch.setattr(gh, "check_ready", lambda sid: ready, raising=False)

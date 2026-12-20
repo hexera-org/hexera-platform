@@ -30,6 +30,7 @@ def _world(monkeypatch, name: str = "car.step") -> World:
                                                     original_filename=name, suffix_hint="")
     from meshpipeline.application import shell_check
     monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     return world
 
 
@@ -52,6 +53,8 @@ async def test_a_flow_said_before_the_plan_step_goes_on_no_form_by_rule(monkeypa
     world = _world(monkeypatch)
     _no_word_rule(monkeypatch)
     out = await _accept(world, "external aero over this car")
+    from meshpipeline.application import purpose_map as pm
+    world.session.messages = pm.with_route_set(world.session.messages, "external_cfd")   # Opus's set_route (no words route)
     assert EC.owns(world.session) and EC.early_route(world.session) == EC.EARLY_CFD
     out = await _accept(world, words)
     assert out.status is msg.MessageStatus.opus_reads and out.reply == ""

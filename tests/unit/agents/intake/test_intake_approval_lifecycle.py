@@ -317,7 +317,9 @@ def _route(user_message, approval, selection, *, owned: bool = False):
           patch("meshpipeline.application.pipeline_run.dispatch", _never),
           # (the stage's settled choice: a shell on the kept route; Opus's solid is never this)
           patch("meshpipeline.application.shell_check.confirmed_choice",
-                lambda *_a, **_k: ("solid" if owned else "shell", ""))):
+                lambda *_a, **_k: ("solid" if owned else "shell", "")),
+          patch("meshpipeline.application.shell_check.stage_choice",
+                lambda *_a, **_k: "solid" if owned else "shell")):
         body = SimpleNamespace(session_id=sid, content=user_message)
         resp = asyncio.run(chat_mod.chat_message(body, owner_id="alice"))
     return resp, calls, repo
