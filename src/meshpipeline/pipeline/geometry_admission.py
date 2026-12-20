@@ -189,7 +189,7 @@ async def _refuse(state, job_id: str, engine: str, rejections: list, *, analysis
         # (an engine we chose ourselves hands over: the ladder's switch note says which engine takes it, and why)
     else:
         # (the engine's own limit on this surface, said as that - never "input rejected" as if no engine could take
-        # it: the ladder's wrap rung still can, and the run's end says what comes next)
+        # it: the run's end says what comes next)
         await _publish(job_id, "ERROR", f"{_engine_label(engine)} could not take "
                                         f"this surface, so nothing was built on it: {reason}")
     try:

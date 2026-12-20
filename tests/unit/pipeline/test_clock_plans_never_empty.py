@@ -41,49 +41,19 @@ def test_the_default_bound_is_90_min_and_the_first_engine_gets_40_percent():
     assert RC.share_s(4000, first=True) == pytest.approx(1600)
 
 
-def test_the_last_rung_is_reserved_before_any_share_is_dealt(job):
-    ws = job(1)
-    RC.open_attempt(ws, engine="bodyfit")
-    rec = RC.plan(ws, cells=4_000_000)
-    res = RC.reserve_s(rec)
-    assert RC.NEXT_RUNG_MIN_S <= res <= RC.LAST_RUNG_MAX_SHARE * rec["bound_s"] + 1
-    assert RC.ladder_ends_at(RC.job_root(ws)) == pytest.approx(RC.ends_at(RC.job_root(ws)) - res)
-    # the first engine's share is of the ladder's time, never of the reserve
-    assert RC.share_by(ws) <= RC.ladder_ends_at(RC.job_root(ws))
-
-
-def test_the_last_rung_always_runs_and_past_the_bound_says_so(job):
+def test_a_spent_bound_starts_no_other_engine(job):
     from meshpipeline.pipeline.engine_fallback import run_clock_spent
     ws1 = job(1)
     RC.open_attempt(ws1, engine="snappy")
     RC.plan(ws1, cells=4_000_000)
-    _age(ws1, 7000)                                              # the whole 89-min bound is used up
-    root = RC.job_root(ws1)
-    assert RC.past_bound(root) and run_clock_spent({"job_id": "job-1"})   # no other engine of the ladder starts
-    ws2 = job(2)
-    RC.open_attempt(ws2, engine="gmsh", last=True, final=True)
-    by = RC.share_by(ws2)
-    assert by is not None and by - time.time() >= RC.reserve_s(RC.clock(root)) - 2    # it still gets its time
-    said = RC.over_words(root)
-    assert said.startswith("The 90 min planned for this run are used up") and "takes longer than planned" in said
+    _age(ws1, 7000)                                              # the whole bound is used up
+    assert RC.spent(RC.job_root(ws1)) and run_clock_spent({"job_id": "job-1"})
 
 
-def test_past_the_bound_the_wrap_goes_to_its_quickest_step(job):
-    from meshpipeline.pipeline import cfd_wrap as W
-    ws = job(1)
-    RC.open_attempt(ws, engine="snappy")
-    RC.plan(ws, cells=4_000_000)
-    steps = ["snappy", "cfmesh", W.DEGRADED_ENGINE]
-    assert W._step_due(steps, 1, {"job_id": "job-1"}) == 1
-    _age(ws, 7000)
-    assert W._step_due(steps, 1, {"job_id": "job-1"}) == 2
-    assert W._step_due(steps, 1, {"job_id": "job-1", "user_dispute": "finer"}) == 1
-
-
-def test_the_plan_line_says_engines_plan_to_fit_and_a_last_try_always_runs():
+def test_the_plan_line_says_engines_plan_to_fit():
     words = RC.plan_words({"bound_s": 5400})
     assert words == ("This run takes up to about 90 min. Each engine it tries gets a share of that time and plans its "
-                     "mesh to fit it. A last try always runs, even if that takes longer.")
+                     "mesh to fit it.")
 
 
 # planning: the share is the deadline, before the plan
@@ -350,8 +320,7 @@ CONCERN_INPUTS = [
 
 @pytest.mark.parametrize("concerns", CONCERN_INPUTS, ids=["one", "several", "none"])
 def test_our_headline_is_the_results_word_for_word(concerns):
-    """The fallback sentence is the shared one (final_result.concerns_headline, LOCAL-tmp117) word for word: the
-    expected strings below are that function's output for these inputs."""
+    """The delivery's concerns headline, word for word."""
     from meshpipeline.pipeline import graph as G
     expected = {
         0: "Delivered with concerns: The wall-function first layer sits under a cell more than twice thinner on 22% "
@@ -360,13 +329,7 @@ def test_our_headline_is_the_results_word_for_word(concerns):
            "result",
         2: "Delivered with concerns",
     }[CONCERN_INPUTS.index(concerns)]
-    assert G._own_concerns_headline(concerns) == expected
     assert G.concerns_headline(concerns) == expected
-    try:
-        from meshpipeline.application.final_result import concerns_headline as shared
-    except ImportError:
-        return
-    assert shared(list(concerns)) == expected
 
 
 def test_the_headline_uses_the_results_own_words():

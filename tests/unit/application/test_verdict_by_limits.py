@@ -80,9 +80,13 @@ def test_a_failing_review_ends_the_run_at_every_attempt(retry_count):
     assert graph.route_after_reviewer(state) == graph._END
 
 
+#: the graph's dispute and review routes are a kept route's (a shell): Opus's runs end on Opus's own review
+_SHELL = {"engine": "gmsh", "purpose": "structural", "flow_topology": "", "dimensionality": "3D", "fea_mesh_as": "shell"}
+
+
 def test_a_users_dispute_still_rebuilds():
     # the user asked for the rebuild; the review only says what to look at
-    state = _state(user_dispute={"mode": "rebuild"})
+    state = _state(user_dispute={"mode": "rebuild"}, **_SHELL)
     assert graph.route_after_reviewer(state) == "node_classifier"
 
 
@@ -98,14 +102,14 @@ def test_a_review_that_could_not_finish_ends_the_run(marker):
 def test_a_disputes_review_that_could_not_finish_is_looked_at_again_or_ends():
     # a dispute keeps its own routing: its review feeds the rebuild the user asked for
     state = _state(api_failure="<<API_FAILURE:reviewer_timeout>>", reviewer_verdict="",
-                   user_dispute={"mode": "rebuild"})
+                   user_dispute={"mode": "rebuild"}, **_SHELL)
     assert graph.route_after_reviewer(state) in ("node_review_retry", "node_failure_handler")
 
 
 def test_the_review_route_is_in_the_why_record():
     dr._CITED.pop("v5-why", None)
     graph.route_after_reviewer(_state(job_id="v5-why", api_failure="reviewer_stalled",
-                                      reviewer_verdict=""))
+                                      reviewer_verdict="", **_SHELL))
     rows = [e for e in dr.cited_for("v5-why") if e["stage"] == "review_route"]
     assert rows and rows[0]["rule"] == "VER-5" and rows[0]["value"] == "end"
     assert rows[0]["inputs"]["review_concluded"] is False

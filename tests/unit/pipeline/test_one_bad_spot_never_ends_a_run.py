@@ -107,32 +107,6 @@ def test_the_share_stop_is_said_to_the_minute_it_ran():
 
 # the routes
 
-def test_a_closed_part_still_delivers_an_earlier_valid_mesh(tmp_path):
-    from meshpipeline.pipeline.graph import route_after_executor
-    s = {"job_id": "j", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "internal_cfd",
-         "retry_count": 2, "executor_success": False, "executor_failed_gate": "finalize",
-         "executor_failure_cause": "engine_crashed", "executor_failure_facts": {"part_closed": True},
-         "engine_ladder": {}, "intake_patches": [],
-         "sound_attempts": [{"attempt": 1, "workspace": _sound_ws(tmp_path), "engine": "snappy",
-                             "requirement_caveats": []}]}
-    assert route_after_executor(s) == "node_deliver_sound"
-    s["sound_attempts"] = []
-    assert route_after_executor(s) == "__end__"
-
-
-def test_a_guard_trip_hands_over_instead_of_an_unchanged_replay(monkeypatch):
-    from meshpipeline.pipeline import graph as G
-    s = {"job_id": "j", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "external_cfd",
-         "retry_count": 1, "executor_success": False, "executor_failed_gate": "finalize",
-         "executor_failure_cause": "engine_timed_out", "engine_ladder": {}, "intake_patches": [],
-         "executor_failure_facts": {"guard_trip": {"where": "snappy", "rule": "TIME-3", "guard_s": 2000.0}}}
-    monkeypatch.setattr(G, "guard_trip_of", lambda st: {"where": "snappy", "rule": "TIME-3", "guard_s": 2000.0})
-    monkeypatch.setattr(G, "another_engine_takes_over", lambda st: True)
-    assert G.route_after_executor(s) == "node_classifier"
-    monkeypatch.setattr(G, "another_engine_takes_over", lambda st: False)
-    assert G.route_after_executor(s) != "node_classifier"
-
-
 def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
     from meshpipeline.pipeline import geometry_admission as GA
     said = []

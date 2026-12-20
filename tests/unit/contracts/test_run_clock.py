@@ -71,13 +71,13 @@ def test_a_run_past_its_share_is_cut_over_while_the_next_engine_has_time(job):
     from meshpipeline.pipeline.engine_fallback import run_clock_spent
     t0 = time.time()
     ws1 = job(1)
-    RC.open_attempt(ws1, engine="bodyfit", now=t0 - 1700)            # started 1,700 s ago
+    RC.open_attempt(ws1, engine="bodyfit", now=t0 - 2200)            # started 2,200 s ago
     RC.plan(ws1, cells=4_000_000)
-    assert RC.past_share(ws1)                                         # its 1,600 s share of the ladder is over
-    assert not run_clock_spent({"job_id": "job-1"})                   # 2,300 s of the ladder left: the next starts
+    assert RC.past_share(ws1)                                         # its 2,133 s share of the bound is over
+    assert not run_clock_spent({"job_id": "job-1"})                   # 3,133 s of the bound left: the next starts
     ws2 = job(2)
     RC.open_attempt(ws2, engine="snappy")
-    assert RC.share_by(ws2) - t0 == pytest.approx(RC.share_s(2300), abs=2)          # most of what is left
+    assert RC.share_by(ws2) - t0 == pytest.approx(RC.share_s(3133), abs=2)          # most of what is left
     assert "share of this run's time" in RC.share_words(ws1)
     # ...and with less than one engine's least time left, nothing else starts
     rec = json.loads((RC.job_root(ws2) / RC.CLOCK_FILE).read_text())
@@ -110,7 +110,7 @@ def test_the_user_hears_the_bound_once_before_the_mesher_starts(job):
     assert asyncio.run(RC.asay_plan(Pub(), ws)) is False
     n = RC.minutes(RC.clock(RC.job_root(ws))["bound_s"])
     assert said == [f"This run takes up to about {n} min. Each engine it tries gets a share of that time and plans "
-                    "its mesh to fit it. A last try always runs, even if that takes longer."]
+                    "its mesh to fit it."]
 
 
 def test_no_clock_outside_a_flow_run(job):

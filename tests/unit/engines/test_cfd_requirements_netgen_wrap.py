@@ -118,41 +118,7 @@ def test_a_mesh_built_on_a_thinner_rung_is_told_on_the_layer_rows(tmp_path):
     assert "no layers could be built" in rows[ask.rid("layers:count")]["built"]
 
 
-def _on_wrap(ws, engine):
-    (ws / "cfd_wrap.json").write_text(json.dumps({"flow": "internal", "engine": engine, "rule": "LAD-cfd-5"}))
-    (ws / "cfd_wrap_report.json").write_text(json.dumps({"max_on_cad_m": 0.00012, "max_m": 0.0003}))
-
-
-def test_on_the_wrap_rung_every_size_row_says_it_was_applied_to_the_wrap(tmp_path):
-    from meshpipeline.cad.surface_wrap import WRAP_REPORT_FILE, WRAP_REQUEST_FILE
-    assert (WRAP_REQUEST_FILE, WRAP_REPORT_FILE) == ("cfd_wrap.json", "cfd_wrap_report.json")
-    req = _read("cells 2 mm, 5 layers", sizes=[{"what": "global", "value": 2, "unit": "mm", "quote": "cells 2 mm"}],
-                layers=[{"what": "count", "value": 5, "unit": "none", "quote": "5 layers"}])
-    _on_wrap(tmp_path, "snappy")
-    ask = CR.Ask(req, "snappy")
-    ask.done("global", "base cells of 2 mm")
-    ask.done("layers:count", "5 layers")
-    ask.write(tmp_path)
-    rows = json.loads((tmp_path / CR.PLAN_FILE).read_text())["rows"]
-    assert "on the wrapped surface, which lies within 0.12 mm of your CAD" in rows[ask.rid("global")]["note"]
-    assert rows[ask.rid("layers:count")]["status"] == "applied"
-
-
-def test_on_the_wraps_last_step_no_layers_and_the_wall_keeps_the_wraps_triangles(tmp_path):
-    req = _read("cells 1 mm at the wall, 5 layers",
-                sizes=[{"what": "near_wall", "value": 1, "unit": "mm", "quote": "cells 1 mm at the wall"}],
-                layers=[{"what": "count", "value": 5, "unit": "none", "quote": "5 layers"}])
-    _on_wrap(tmp_path, "gmsh")
-    ask = CR.Ask(req, "gmsh")
-    CR.gmsh_sizes(ask, 0.01, external=False)
-    ask.write(tmp_path)
-    rows = json.loads((tmp_path / CR.PLAN_FILE).read_text())["rows"]
-    assert rows[ask.rid("near_wall")]["status"] == "nearest"
-    assert "own triangles" in rows[ask.rid("near_wall")]["built"]
-    assert "builds no wall layers" in rows[ask.rid("layers:count")]["built"]
-
-
-def test_off_the_wrap_rung_the_record_is_what_it_was(tmp_path):
+def test_the_record_is_what_the_engine_did(tmp_path):
     req = _read("cells 2 mm", sizes=[{"what": "global", "value": 2, "unit": "mm", "quote": "cells 2 mm"}])
     ask = CR.Ask(req, "snappy")
     ask.done("global", "base cells of 2 mm")

@@ -1,16 +1,16 @@
-# Responsibility: Classify measured quality into the outcome vocabulary.
-# Boundaries: a narrow mapping, kept separate so both the executor and the reviewer read one rule.
+# Responsibility: Classify a run's measured outcome into the corpus vocabulary.
+# Boundaries: a narrow mapping, kept separate so the corpus export reads one rule. The measured limits decide (VER-5):
+#   a mesh every gate passed is the run's success, whatever a review said of it - the review only adds notes.
 from __future__ import annotations
 
 from meshpipeline.contracts.review_outcome import normalize_verdict
-from meshpipeline.pipeline.enums import QualityOutcome, Verdict
+from meshpipeline.pipeline.enums import QualityOutcome
 
 __all__ = ["normalize_verdict", "classify_quality"]
 
 
 def classify_quality(
     *,
-    reviewer_verdict: str = "",
     api_failure: str = "",
     solvability_failed: bool = False,
     executor_ever_succeeded: bool = False,
@@ -21,6 +21,4 @@ def classify_quality(
         return QualityOutcome.UNSOLVABLE
     if not executor_ever_succeeded:
         return QualityOutcome.PIPELINE_FAILURE
-    if normalize_verdict(reviewer_verdict) == Verdict.PASS:
-        return QualityOutcome.SUCCEEDED
-    return QualityOutcome.REVIEWER_REJECTION
+    return QualityOutcome.SUCCEEDED

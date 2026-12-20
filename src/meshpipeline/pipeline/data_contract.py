@@ -562,9 +562,6 @@ STATE_FIELDS: dict[str, str] = {
     "check_said":            "what the check told the user about the part and they went on with (CHECK-1, "
                              "CHECK-3), from the stored confirmation; said on the result as 'Checked before "
                              "meshing: ...'; [] = nothing",
-    "cfd_wrap":              "the CFD wrap rung (LAD-cfd-5, pipeline/cfd_wrap): whether the run meshes a "
-                             "wrapped copy of the surface after every engine failed on it as drawn, on "
-                             "which engine, from which attempt; {} = never on it",
     "requested_extents":     "typed per-direction far-field multiples the user stated (contract)",
     "reference_length_m":    "the metre ruler the extents multiply, pinned at approval (contract)",
     "requirements_strict":   "whether near-misses block (true) or deliver with the miss stated",
@@ -611,6 +608,8 @@ STATE_FIELDS: dict[str, str] = {
     "effective_mesh_fidelity": "the deterministic operational tier actually used (draft/standard/max); soft engine-owned authoring input only, never a gate or a cell target",
     "mesh_fidelity_source":    "user | default - which of the two produced the effective tier, so a system default is never presented as a user choice",
     "builder_noop_count":    "no-op builder rounds counter (retry-storm guard)",
+    "engineer_refusal":      "the check that refused the mesh Opus delivered, as measured (pipeline/opus_run.refusal_of): "
+                             "Opus's next turn reads it (graph.node_engineer_refused); {} = none",
     "builder_stop":          "the Builder's declared stop (driver_run.STOP_*): it built nothing because "
                              "another attempt cannot change the outcome (a review retry that wrote the "
                              "rejected case again); the graph ends on the verdict already reached",

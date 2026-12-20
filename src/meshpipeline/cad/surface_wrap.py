@@ -5,13 +5,11 @@
 # Owns: the wrap grid, the wrap distance, the flood of the fluid side, the skin drawn from it, the
 # naming of the skin's faces, and the measured deviation from the original with the bridged spots.
 # Boundaries: numpy, scipy.ndimage and VTK over triangles in metres. It never touches the
-# customer's file and never runs a mesher: the run's staging calls it (pipeline/cfd_wrap.py says
-# when) and meshes what it returns. No OpenCASCADE, no storage, no model, never a file name.
-# Collaborates with: pipeline/cfd_wrap.py (when the rung runs, the words), cad/internal_surface.py
-# and cad/cad_tessellate.py (the staged fluid boundary it wraps for internal flow),
-# agents/builder/attempt.py (the body it wraps for external flow), cad/inside_space.py (the grid's
-# conservative raster and the exact point-to-triangle distance).
-"""THE WRAP, IN ONE PARAGRAPH (docs/RULES.md LAD-cfd-5..7).
+# customer's file and never runs a mesher. No OpenCASCADE, no storage, no model, never a file name.
+# Collaborates with: cad/triangle_solid.py (closes an open triangle file for FEA), cad/alpha_wrap (the exact
+# point-to-surface distance), cad/inside_space.py (the grid's conservative raster and the exact point-to-triangle
+# distance).
+"""THE WRAP, IN ONE PARAGRAPH (docs/RULES.md LAD-cfd-6).
 
 The surface is drawn into a grid of cubes. Every cube centre gets its distance to the surface
 (exact near the surface). The FREE space is every point farther than the wrap distance r from the
@@ -96,15 +94,8 @@ MAX_SKIN_TRIANGLES = 600_000
 MIN_SKIN_TRIANGLES = 20_000
 SKIN_EDGE_SHARE = 0.7
 
-#: Where the wrap's own records live, beside the run's surface (the run's workspace).
-WRAP_REQUEST_FILE = "cfd_wrap.json"
-WRAP_REPORT_FILE = "cfd_wrap_report.json"
-
-RULE_RUNG = "LAD-cfd-5"
 RULE_DISTANCE = "LAD-cfd-6"
 RULE_REPORT = "LAD-cfd-7"
-#: LAD-cfd-16: the wrapped skin of a flow through a part bounds the fluid alone - no staging step cuts it again
-RULE_WRAP_BOUNDS_FLUID = "LAD-cfd-16"
 
 
 class WrapError(RuntimeError):
@@ -1022,23 +1013,6 @@ def _mm(m: float) -> str:
     return f"{mm:.2g} mm"
 
 
-def summary_words(report: dict) -> str:
-    """The plain sentence: "meshed on a wrapped surface: within 0.4 mm of your CAD everywhere
-    except 3 bridged spots" (LAD-cfd-7)."""
-    if not report:
-        return ""
-    within = report.get("max_on_cad_m")
-    n = int(report.get("bridged_spots") or 0)
-    head = "meshed on a wrapped surface"
-    if within is None:
-        return head
-    text = f"{head}: within {_mm(within)} of your CAD everywhere"
-    if n:
-        text += (f" except {n} bridged spot{'s' if n != 1 else ''}, where it spans a gap of up to "
-                 f"{_mm(2.0 * float(report.get('distance_m') or 0.0))}")
-    return text
-
-
 # ---------------------------------------------------------------------------- the files ----
 def read_named_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
     """(triangles (n, 3, 3), name per triangle) of an STL; a binary or nameless file is one name,
@@ -1083,54 +1057,6 @@ def _facets_text(T: np.ndarray) -> str:
                    for a, b, c in rows.tolist())
 
 
-# ---------------------------------------------------------------------- the run's staging ----
-#: The run's surface as drawn, kept beside the wrapped one it is replaced by.
-UNWRAPPED_SUFFIX = ".unwrapped.stl"
-
-
-def _request(workspace: Path) -> dict | None:
-    import json
-    try:
-        rec = json.loads((Path(workspace) / WRAP_REQUEST_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    return rec if isinstance(rec, dict) else None
-
-
-def _write_report(workspace: Path, report: dict) -> None:
-    import json
-    rep = {**report, "words": summary_words(report)}
-    (Path(workspace) / WRAP_REPORT_FILE).write_text(json.dumps(rep, indent=1, default=float),
-                                                    encoding="utf-8")
-
-
-def wrap_body_if_asked(workspace: Path) -> dict | None:
-    """FLOW ROUND A BODY, ON THE WRAP RUNG: the run's staged body (input.stl, metres) is replaced by
-    its wrap, each solid's name kept; the surface as drawn stays beside it (input.unwrapped.stl).
-    Nothing happens without the run's request (pipeline/cfd_wrap.write_request), or for flow through
-    a part (its staged fluid boundary is wrapped instead: wrap_staged_if_asked). Returns the
-    report, or None when not asked. A wrap that cannot be made raises WrapError."""
-    ws = Path(workspace)
-    req = _request(ws)
-    if not req or req.get("flow") != "external":
-        return None
-    surface = ws / "input.stl"
-    drawn = ws / ("input" + UNWRAPPED_SUFFIX)
-    if not drawn.exists():
-        if not surface.exists():
-            raise WrapError("the run's surface (input.stl) is missing, so there is nothing to wrap")
-        drawn.write_bytes(surface.read_bytes())
-    from meshpipeline.cad.stl_io import is_ascii_stl
-    T, labels = read_named_stl(drawn)
-    names = list(dict.fromkeys(labels.tolist()))
-    res = wrap_surface(T, labels, flow="external")
-    write_named_stl(surface, res.verts, res.faces, res.labels, names=names,
-                    binary_single=len(names) == 1 and not is_ascii_stl(drawn))
-    _write_report(ws, {**res.report, "route": "body", "source_triangles": int(len(T))})
-    logger.info("cfd wrap: the body is wrapped - %s", summary_words(res.report))
-    return res.report
-
-
 #: LAD-cfd-14: a stranded opening the wrap puts on a wall farther than its own size from where it is drawn
 RULE_OPENING_LOST = "LAD-cfd-14"
 
@@ -1161,100 +1087,6 @@ def moved_beyond_own_size(report: dict) -> list[dict]:
     return out
 
 
-#: CFDREQ-58: where the wrap rung keeps the staged surfaces as drawn (beside the wrapped ones), and the record's key
-DRAWN_DIR = "drawn"
-DRAWN_KEY = "drawn_stls"
-
-
-def wrap_staged_if_asked(record: dict, out_dir: Path) -> dict:
-    """FLOW THROUGH A PART, ON THE WRAP RUNG: the staged fluid boundary (every patch's STL in the
-    record the internal staging returns - cad/internal_surface, cad/cad_tessellate) is replaced by
-    its wrap, from the record's point inside the flow, every lid still reached; each STL is written
-    again in place with the wrapped faces named after it, and the record's openings, box, point
-    inside the flow and the one-file boundary follow. The record is returned unchanged when the run
-    did not ask (pipeline/cfd_wrap.write_request). A wrap that cannot be made raises WrapError."""
-    out_dir = Path(out_dir)
-    ws = out_dir.parent
-    req = _request(ws)
-    if not req or req.get("flow") != "internal" or not isinstance(record, dict):
-        return record
-    stls = {str(k): Path(v) for k, v in (record.get("stls") or {}).items()}
-    if "wall" not in stls:
-        raise WrapError("the staged fluid boundary has no wall to wrap")
-    parts_T, parts_L = [], []
-    for key, path in stls.items():
-        tris, _names = read_named_stl(path)
-        parts_T.append(tris)
-        parts_L.append(np.full(len(tris), key, dtype=object))
-    T, labels = np.concatenate(parts_T), np.concatenate(parts_L)
-    ports = tuple(k for k in stls if k != "wall")
-    seed = record.get("interior_point")
-    res = wrap_surface(T, labels, flow="internal", seed=seed, ports=ports)
-    from meshpipeline.cad.stl_io import write_stl_binary
-    Tw = res.verts[res.faces]
-    # CFDREQ-58: the surfaces as drawn are kept beside the wrap - the narrow passages are read on the part's own faces,
-    # never on the wrap's terraced skin (its steps read as gaps a fraction of a millimetre wide)
-    drawn = dict(record.get(DRAWN_KEY) or {})
-    if not drawn:
-        drawn_dir = out_dir / DRAWN_DIR
-        drawn_dir.mkdir(parents=True, exist_ok=True)
-        for key, path in stls.items():
-            cp = drawn_dir / Path(path).name
-            cp.write_bytes(Path(path).read_bytes())
-            drawn[key] = str(cp)
-    for key, path in stls.items():
-        write_stl_binary(path, Tw[res.labels == key])
-    rec = dict(record)
-    rec[DRAWN_KEY] = drawn
-    rec.setdefault("drawn_wall_bounds_fluid", bool(record.get("wall_bounds_fluid")))
-    lo, hi = res.verts.min(axis=0), res.verts.max(axis=0)
-    rec["bbox_min"] = [round(float(v), 6) for v in lo]
-    rec["bbox_max"] = [round(float(v), 6) for v in hi]
-    rec["n_wall_faces"] = int(np.sum(res.labels == "wall"))
-    openings = dict(rec.get("openings") or {})
-    for key in ports:
-        o = dict(openings.get(key) or {})
-        lid = Tw[res.labels == key]
-        if len(lid):
-            nrm = np.cross(lid[:, 1] - lid[:, 0], lid[:, 2] - lid[:, 0])
-            area = float(np.linalg.norm(nrm, axis=1).sum() / 2.0)
-            cen = (lid.mean(axis=1) * (np.linalg.norm(nrm, axis=1) / 2.0)[:, None]).sum(axis=0) / max(area, 1e-300)
-            o["area"] = round(area, 10)
-            o["centroid"] = [round(float(v), 6) for v in cen]
-            if "flow_area" in o:
-                o["flow_area"] = round(area, 10)
-        openings[key] = o
-    rec["openings"] = openings
-    seed_ok = bool(res.seed_in_fluid)
-    if not seed_ok and res.inside is not None:
-        # the point inside the flow stood within the wrap distance of a wall: the fluid side's
-        # deepest point stands in for it (well inside the wrap, by construction)
-        rec["interior_point"] = [round(float(v), 7) for v in res.inside]
-    fb = rec.get("fluid_boundary")
-    if fb:
-        wall_name = str(rec.get("wall_name") or "wall")
-        named = np.asarray([wall_name if x == "wall" else x for x in res.labels.tolist()], dtype=object)
-        write_named_stl(Path(fb), res.verts, res.faces, named,
-                        names=[wall_name, *ports])
-    facts = dict(rec.get("facts") or {})
-    facts["wrap"] = {k: res.report.get(k) for k in ("rule", "distance_m", "cube_m", "max_m",
-                                                      "p95_m", "bridged_spots", "closed", "openings_moved")}
-    rec["facts"] = facts
-    rec["wrapped"] = True
-    # LAD-cfd-16: THE WRAP IS THE FLUID'S OWN CLOSED BOUNDARY - drawn on the flow's side from the point inside it, every
-    # lid still reached (LAD-cfd-6) - so it bounds the fluid alone, and no step cuts a fluid boundary out of it again.
-    # Before, a record the staging had marked as a hollow wall stayed so, and cfMesh's bore-only cut (cad/bore_staging)
-    # cast rays from every lid triangle of the 1.1 M-triangle skin of abc 00136432 for three hours before its mesher
-    rec["wall_bounds_fluid"] = True
-    (out_dir / "internal_surface.json").write_text(__import__("json").dumps(rec, indent=1, default=str))
-    _write_report(ws, {**res.report, "route": "fluid boundary", "source_triangles": int(len(T)),
-                       **({"seed_moved": True} if not seed_ok else {})})
-    logger.info("cfd wrap: the fluid boundary is wrapped - %s", summary_words(res.report))
-    return rec
-
-
-__all__ = ["DRAWN_DIR", "DRAWN_KEY", "MAX_SPOTS","RULE_DISTANCE", "RULE_OPENING_LOST", "RULE_REPORT", "RULE_RUNG",
-           "RULE_WRAP_BOUNDS_FLUID", "UNWRAPPED_SUFFIX",
-           "WRAP_REPORT_FILE", "WRAP_REQUEST_FILE", "SurfaceDistance", "WrapError", "WrapResult",
-           "edge_counts", "grid_for", "moved_beyond_own_size", "opening_lost_words", "read_named_stl", "summary_words", "wrap_body_if_asked",
-           "wrap_distance", "wrap_staged_if_asked", "wrap_surface", "write_named_stl"]
+__all__ = ["MAX_SPOTS", "RULE_DISTANCE", "RULE_OPENING_LOST", "RULE_REPORT", "SurfaceDistance", "WrapError",
+           "WrapResult", "edge_counts", "grid_for", "moved_beyond_own_size", "opening_lost_words", "read_named_stl",
+           "wrap_distance", "wrap_surface", "write_named_stl"]

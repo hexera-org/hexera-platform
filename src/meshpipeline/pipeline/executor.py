@@ -226,12 +226,6 @@ def refusal_stands_over_mesh(refusal) -> bool:
                                               or facts.get("step_budget")))
 
 
-#: ENG-tmp4: a sound mesh refused by one check stays deliverable when the checks after it refuse it only on refusals a
-#: sound mesh is delivered on (engine_fallback.DELIVERABLE_GATES) - each said beside it. On 4 Dec a production-grade
-#: 4.89 M-cell mesh refused for its wall-function layer was dropped this way, and the run went on to a wrap.
-RULE_KEPT_WITH_ALL = "ENG-tmp4"
-
-
 def rest_deliverable(gates: tuple, ctx, quality) -> tuple[bool, str, object, list[dict]]:
     """Run the checks after a deliverable refusal: (ok, the check that refused it for good, its words, the concerns of
     the later checks that refused it on a deliverable refusal). Each later refusal that is itself deliverable is kept as a
@@ -752,14 +746,7 @@ async def node_executor(state: PipelineState) -> dict:
                         _lim = next((float(r["limit"]) for r in _fea_rows(_q)
                                      if r.get("key") == "fea_min_scaled_jacobian"
                                      and isinstance(r.get("limit"), (int, float))), None)
-                    _fq = _q
-                    if not isinstance(_q.get("wrap"), dict):
-                        # WRAP-told: a mesh built on the rung's wrap is noted in the run box like an engine's own wrap
-                        from meshpipeline.pipeline import cfd_wrap as _CW
-                        _rung = _CW.fact_record(_CW.delivered(state))
-                        if _rung:
-                            _fq = {**_q, "wrap": _rung}
-                    _facts = _N.quality_facts(_fq, worst_limit=_lim)
+                    _facts = _N.quality_facts(_q, worst_limit=_lim)
                     if _facts:
                         await _receipt(_N.QUALITY_TITLE, _facts, op_id=f"quality-facts:{_manifest_stamp(workspace)}")
                 except _ESE2:
@@ -869,11 +856,15 @@ async def node_executor(state: PipelineState) -> dict:
                     executor_success = False
                     failed_gate = "true_size"
                     failure_cause = SEAM_CAUSES["true_size"].value
-                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _tsg.reason(_tsv, state)}
+                    # ON OPUS'S RUN the refusal goes back to Opus as measured (graph.node_engineer_refused) and Opus
+                    # writes the words; a kept route keeps the check's own sentence
+                    from meshpipeline.pipeline import opus_run as _opus_run
+                    _said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
+                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _said}
                     contract_failed = True
-                    executor_output += f"\n[TRUE_SIZE] {_tsg.reason(_tsv, state)}"
+                    executor_output += f"\n[TRUE_SIZE] {_said}"
                     logger.warning("Executor: true-size check REJECTED mesh (%s) - job_id=%s - %s", _tsv.status,
-                                   job_id, _tsg.reason(_tsv, state))
+                                   job_id, _said)
                 if _tsv.wrong or _tsv.status == "match":
                     # ONE publication site for the size check, said whichever way it went (unmeasured: not said)
                     await _pub.acheck("The mesh is the size of your part", ok=not _tsv.wrong)
@@ -1056,7 +1047,7 @@ async def node_executor(state: PipelineState) -> dict:
         if _refusal is None and _refused_deliverable is None:
             # WORD-tmp10: (no mesh, no checks: nothing is said about checks that never ran) - and a sound mesh kept
             # deliverable (LAD-cfd-8) is never put under "did not pass": its check row already said what it found, and
-            # when it is the one delivered the run says so in its delivery headline (graph.node_deliver_sound)
+            # when it is the one delivered the run says so in its delivery headline (graph.node_deliver_sound, kept routes)
             await _pub.anote("The mesh did not pass its checks", op_id=f"outcome:{_n}")
 
     _attempt_log = ""

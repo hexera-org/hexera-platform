@@ -414,8 +414,7 @@ def lever_bears(gate: str, engine: str, facts: Mapping | None = None) -> bool:
 def refused_as_wrong_region(state: Mapping) -> bool:
     """The attempt that just failed meshed another region than the fluid (engines/cad_fidelity.wrong_region),
     or bound its openings to other faces than the ones the user confirmed (region_check's bound_elsewhere): the
-    STAGING's reading, which every engine and the wrap rung share - no engine and no wrap rung runs on the same
-    staging after it (LAD-cfd-8)."""
+    STAGING's reading, which every engine shares - no other engine runs on the same staging after it (LAD-cfd-8)."""
     facts = state.get("executor_failure_facts")
     if state.get("executor_success") or not isinstance(facts, Mapping):
         return False
@@ -1287,7 +1286,7 @@ def classify(state: Mapping) -> Failure | None:
                        "every engine stages them the same way", stopped)
     if facts.get("wrong_region"):
         # THE WRONG REGION (LAD-cfd-8 applied to the region): a mesh of the part's metal or the space outside it
-        # is the staging's region, and every engine and the wrap rung mesh the same staging - another would mesh
+        # is the staging's region, and every engine meshes the same staging - another would mesh
         # the same wrong region (the siphoned box: four hours of it). The run stops with the reason and the way on
         return Failure(NEVER, cause.value, "its mesh filled the part's metal or the space outside it, not the "
                        "fluid - every engine meshes the same staged region", stopped)

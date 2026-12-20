@@ -97,9 +97,8 @@ def drivable(workspace) -> bool:
     except Exception:  # noqa: BLE001 - an unread flow is not driven
         return False
     from meshpipeline.cad.fluid_passages import PASSAGES_FILE
-    from meshpipeline.engines.cfmesh.cfmesh_runner import wrapped_skin
     from meshpipeline.engines.cfmesh.native import TWO_D_MARKER
-    return (not any((ws / f).exists() for f in (TWO_D_MARKER, PASSAGES_FILE)) and not wrapped_skin(ws)
+    return (not any((ws / f).exists() for f in (TWO_D_MARKER, PASSAGES_FILE))
             and not typed_size(ws))
 
 

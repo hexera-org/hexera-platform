@@ -58,7 +58,7 @@ def read_report(workspace) -> dict | None:
 
 
 #: INS-54: the inside wrap's refusals that are facts about the PART - no way from the inlet to an outlet, separate
-#: spaces - hold for every engine: the run ends on them (pipeline/graph.route_after_executor, cfd_wrap.why_not)
+#: spaces - hold for every engine: the run ends on them (pipeline/graph.route_after_executor)
 PART_CLOSED_CODES: tuple[str, ...] = ()       # held: today's rules (INS-39/40) stand until the founder rules
 PART_CLOSED_RULE = "INS-54"
 

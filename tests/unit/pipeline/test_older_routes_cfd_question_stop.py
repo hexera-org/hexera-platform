@@ -1,9 +1,9 @@
 # Responsibility: Verify a stop where the AI mesh engineer ASKED THE USER A QUESTION is no engine failure: the driver's
 #       marker reaches the graph as a declared stop, and a run holding that stop ends waiting on the answer - no other
-#       engine, no wrap rung. A REAL failure of the engineer (no mesh, no question) still reaches the fallback ladder
-#       and the wrap rung: the rail that a valid mesh is always delivered.
-# Boundaries: agents/builder/invoke (the driver's marker), pipeline/graph.route_after_builder, pipeline/cfd_wrap.why_not,
-#       pipeline/engine_fallback.decide; the driver is a stub, no mesher runs.
+#       engine. A REAL failure of the engineer (no mesh, no question) ends on Opus's own words: it never reaches the
+#       fallback ladder (the run is Opus's from its start, pipeline/opus_run.owns).
+# Boundaries: agents/builder/invoke (the driver's marker), pipeline/graph.route_after_builder / route_after_executor;
+#       the driver is a stub, no mesher runs.
 from __future__ import annotations
 
 import asyncio
@@ -13,9 +13,8 @@ import pytest
 
 import meshpipeline.agents.builder.invoke as invoke
 from meshpipeline.engines import cfd_engineer as CE
-from meshpipeline.pipeline import cfd_wrap as W
 from meshpipeline.pipeline import engine_fallback as lad
-from meshpipeline.pipeline.graph import route_after_builder
+from meshpipeline.pipeline.graph import route_after_builder, route_after_executor
 
 
 def _driver(marker: str):
@@ -59,28 +58,25 @@ def test_the_question_stop_is_a_declared_stop_and_a_real_failure_is_not(monkeypa
 def test_a_run_that_stopped_on_a_question_ends_waiting_on_the_answer():
     st = _opus_cfd(builder_stop=invoke.STOP_ASKED_USER)
     assert route_after_builder(st) == "__end__"            # no executor, so no failure for the ladder to read
-    assert W.why_not(st) != ""                             # no wrap rung either
 
 
-def test_a_real_failure_of_the_engineer_still_reaches_the_ladder_and_the_wrap_rung(monkeypatch):
+def test_a_real_failure_of_the_engineer_ends_on_its_own_words_and_never_reaches_the_ladder():
     st = _opus_cfd()
     assert route_after_builder(st) == "node_executor"
-    d = lad.decide(st, record=st["engine_ladder"])
-    assert d.switch_to and d.switch_to != "bodyfit", d.why
-    import meshpipeline.settings.policy as polcfg
-    monkeypatch.setattr(polcfg, "CFD_WRAP_ENABLED", True)
-    monkeypatch.setattr(lad, "able_engines", lambda *_a, **_k: ["bodyfit", "snappy", "cfmesh"])
-    assert W.why_not(st) == ""
+    # Opus built nothing: its session already said why (engines/fea_engineer.drive_with._stop) - no classifier, no
+    # other engine
+    assert route_after_executor(st) == "__end__"
 
 
 @pytest.mark.xfail(strict=True, reason="agents/builder/agent.py reads only repeats_reviewed_case and patches "
                                       "builder_stop=STOP_REVIEWED_CASE_REPEATS: it must carry outcome.driver_stop "
                                       "(lead to wire; not this agent's file)")
 def test_node_builder_carries_the_question_stop_to_the_graph(monkeypatch, tmp_path):
+    from tests.execution_publisher_double import install
+
     import meshpipeline.agents.builder.agent as agent
     import meshpipeline.agents.builder.attempt_capture as attempt_capture
     import meshpipeline.settings.runtime as rtcfg
-    from tests.execution_publisher_double import install
     install(monkeypatch, agent)
     monkeypatch.setattr(rtcfg, "WORKSPACE_BASE", tmp_path / "workspaces")
 

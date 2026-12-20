@@ -88,44 +88,18 @@ def open_run_clock(workspace, state, engine: str) -> bool:
     """TIME-tmp1: on a flow run the run's one clock is started (at its first attempt) and this attempt's share kept
     beside its case (contracts/run_clock). True when the clock is already spent: no other attempt is started."""
     try:
-        from meshpipeline.pipeline import cfd_wrap
-        if cfd_wrap.flow_of_state(state) not in cfd_wrap.WRAP_FLOWS or state.get("user_dispute"):
+        from meshpipeline.engines.capability import flow_of
+        if flow_of(state.get("purpose", "")) not in ("external", "internal") or state.get("user_dispute"):
             return False
         from meshpipeline.contracts import run_clock
         from meshpipeline.engines.live_estimate import planned_live_count
         run_clock.set_planned_reader(planned_live_count)
-        if cfd_wrap.tried(state):
-            # THE GUARANTEE: a step of the last rung always runs - with its reserve, or past the bound when the ladder
-            # used it up - and its last step gets all the time it is given
-            rec = cfd_wrap.record(state)
-            steps = list(rec.get("steps") or [])
-            final = engine == cfd_wrap.DEGRADED_ENGINE or int(rec.get("step", 0)) >= len(steps) - 1
-            run_clock.open_attempt(workspace, engine=engine, last=True, final=final)
-            return False
         if run_clock.spent(run_clock.job_root(workspace)):
             return True
         run_clock.open_attempt(workspace, engine=engine)
     except Exception:  # noqa: BLE001 - a clock not started never stops an attempt
         logger.debug("builder: run clock not opened", exc_info=True)
     return False
-
-
-def attempt_guard_s(budget, state) -> int:
-    """TIME-24: the guard of this attempt's builder. On the wrap rung (LAD-cfd-5) each step brings its own time,
-    CFD_WRAP_TIME_S, and that is its guard - never the builder's 3,600 s per attempt (TIME-5), which stopped a
-    cfMesh step on a wrapped surface after one hour of the two the rung promises. Elsewhere, as before."""
-    try:
-        from meshpipeline.pipeline import cfd_wrap
-        if not cfd_wrap.tried(state):
-            return int(budget.attempt_timeout_s)
-        import meshpipeline.settings.policy as polcfg
-        guard = max(int(budget.attempt_timeout_s), min(int(polcfg.CFD_WRAP_TIME_S), int(budget.remaining_s)))
-        # LAD-cfd-29: a rung capped after a user-named engine stepped aside keeps to its cap, whatever else is left
-        left = cfd_wrap.cap_left_s(state)
-        return guard if left is None else max(1, min(guard, int(left)))
-    except Exception:  # noqa: BLE001 - a question about the guard never stops an attempt
-        logger.debug("builder: wrap guard not read", exc_info=True)
-        return int(budget.attempt_timeout_s)
 
 
 async def _held_to_handback(work, workspace, *, job_id: str) -> tuple:
@@ -278,17 +252,15 @@ async def node_builder(state: PipelineState) -> dict:
         # THE ATTEMPT'S GUARD TRIPS (docs/RULES.md TIME-3, TIME-5): every guard clock that trips
         # while this attempt is built - a measurement in the driver, the attempt's own clock - is
         # written beside its case, where the executor reads it and ends the attempt as ours.
-        from meshpipeline.contracts.work_limits import TIME_HELD_ATTEMPT, TIME_JOB_GUARD, TIME_WRAP_STEP_GUARD
+        from meshpipeline.contracts.work_limits import TIME_HELD_ATTEMPT, TIME_JOB_GUARD
         from meshpipeline.engines import determinism as _det
         # ...and the workspace as the attempt found it, so a guard replay starts from there
         _det.mark_attempt_start(attempt.workspace)
-        # TIME-24: a wrap-rung step is guarded by the rung's own time, not the builder's hour
-        _rung_s = attempt_guard_s(budget, state)
+        _rung_s = int(budget.attempt_timeout_s)
         # TIME-27: with a kept mesh in hand, the whole attempt ends by the hand-back time
         from meshpipeline.contracts.native_time import within_handback
         _guard_s = within_handback(attempt.workspace, _rung_s)
-        _rule = (TIME_HELD_ATTEMPT if _guard_s < _rung_s
-                 else TIME_WRAP_STEP_GUARD if _rung_s != budget.attempt_timeout_s else TIME_JOB_GUARD)
+        _rule = TIME_HELD_ATTEMPT if _guard_s < _rung_s else TIME_JOB_GUARD
         # TIME-tmp1: and no longer than the attempt's share of the flow run's one clock (and a little more: the native
         # run, capped at the share, hands over first with its reason)
         from meshpipeline.contracts import run_clock as _clock

@@ -13,7 +13,6 @@ from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import resolution_policy as RP
 from meshpipeline.engines import verdict_limits as VL
 from meshpipeline.pipeline import engine_fallback as EF
-from meshpipeline.pipeline import graph as G
 
 
 def _mesh(ws, engine, **q):
@@ -101,17 +100,6 @@ def _one_engine(tmp_path, q1, q2):
             "openfoam_workspace": w2, RP.SOUND_KEY: rows}
 
 
-def test_one_engine_the_earlier_mesh_is_delivered_when_it_measures_better(tmp_path):
-    # attempt 1: layers on 79% (1% short); attempt 2: layers on 10% - the aircraft's full-rule attempt dropped them
-    state = _one_engine(tmp_path, {"layer_coverage_pct": 79.0}, {"layer_coverage_pct": 10.0})
-    assert RP.deliverable_sound(state)["attempt"] == 1
-    assert RP.better_earlier_sound(state)["attempt"] == 1
-    choice = RP.attempt_choice(state)
-    assert choice["rule"] == RP.SAME_ENGINE_BY_VERDICT == "LAD-cfd-3"
-    assert "mesh of attempt 2 (snapped cube mesh) was not chosen" in choice["line"] and "10 against 80" in choice["line"]
-    assert G.route_after_executor(state) == "node_deliver_sound"
-
-
 def test_one_engine_the_later_mesh_is_delivered_when_it_measures_better(tmp_path):
     state = _one_engine(tmp_path, {"layer_coverage_pct": 10.0}, {"layer_coverage_pct": 79.0})
     assert RP.deliverable_sound(state)["attempt"] == 2
@@ -122,20 +110,6 @@ def test_one_engine_two_meshes_that_measure_alike_deliver_the_newer(tmp_path):
     state = _one_engine(tmp_path, {"layer_coverage_pct": 79.5}, {"layer_coverage_pct": 79.5})
     assert RP.deliverable_sound(state)["attempt"] == 2
     assert RP.better_earlier_sound(state) is None
-
-
-def test_a_sound_mesh_from_the_second_engine_goes_to_the_choice(tmp_path):
-    state = _state(tmp_path)
-    assert G.route_after_executor(state) == "node_deliver_sound"
-
-
-def test_a_guard_trip_with_a_kept_mesh_hands_it_back(tmp_path):
-    from meshpipeline.contracts.failure_cause import FailureCause
-    state = _state(tmp_path)
-    state[RP.SOUND_KEY] = state[RP.SOUND_KEY][:1]
-    state.update(executor_success=False, executor_failure_cause=FailureCause.ENGINE_TIMED_OUT.value,
-                 executor_failure_facts={"guard": {"where": "cfmesh", "native_run": True}})
-    assert G.route_after_executor(state) == "node_deliver_sound"
 
 
 def test_a_held_run_ends_by_the_hand_back_time_and_is_not_moved_off_the_wall(tmp_path):

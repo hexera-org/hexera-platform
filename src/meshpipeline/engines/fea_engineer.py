@@ -993,6 +993,11 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     if read_again:
         session.s["scene_from"] = read_again
     words, picks = turn_input(state, list(session.s.get("said") or []))
+    # A CHECK AFTER THE BUILD REFUSED OPUS'S LAST MESH (pipeline/graph.node_engineer_refused): Opus reads what it
+    # measured and decides - fix and deliver, deliver its best and say why, or ask the user
+    from meshpipeline.pipeline.opus_run import handback_words
+    if back := handback_words(state):
+        words = f"{words}\n{back}" if words else back
     if not words:
         words = ("[The user pressed Proceed: build the plan you told them.]" if session.s.get("chat")
                  else kind.first_words)

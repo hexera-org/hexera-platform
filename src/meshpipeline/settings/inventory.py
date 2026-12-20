@@ -674,15 +674,8 @@ INVENTORY: list[Group] = [
                help="rebuild a sound mesh that is not the part (its boundary off the CAD, part of "
                     "the CAD surface missing, its volume far from the CAD's); off = those misses "
                     "are only said beside the delivered mesh - the numbers are recorded either way"),
-        EnvVar("CFD_WRAP_ENABLED", "true", kind="bool",
-               help="when every engine failed on a flow case's surface as drawn, mesh a wrapped copy "
-                    "of it once (closed, clean, within a measured distance of the CAD; LAD-cfd-5); "
-                    "off = such a run ends with no mesh"),
-        EnvVar("CFD_WRAP_TIME_S", "7200", kind="int",
-               help="the wrap rung's own time: each of its steps starts with at least this many "
-                    "seconds ahead of it, whatever the earlier attempts spent (LAD-cfd-5)"),
         EnvVar("CFD_RUN_TIME_CEILING_S", "5400", kind="int", exposure="internal",
-               help="the most a whole flow run is held to, every engine and the wrap rung included (TIME-tmp1): the "
+               help="the most a whole flow run is held to, every engine included (TIME-tmp1): the "
                     "run's bound is set from its plan's cells and machine, never past this; each attempt gets a share"),
         EnvVar("BODYFIT_WRAPPED_ATTEMPT_MAX_S", "3600", kind="int",
                help="the most a hex core attempt on a WRAPPED surface may plan to take, on top of its 60% share of "

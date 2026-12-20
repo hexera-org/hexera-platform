@@ -292,7 +292,7 @@ def test_the_graph_wires_the_handback_both_ways():
     assert 'b.add_node("node_repair_handback"' in src
     assert '"node_repair_handback": "node_repair_handback"' in src
     assert 'route_after_handback' in src
-    for target in ("node_geometry_admission", "node_deliver_sound", "node_cfd_wrap"):
+    for target in ("node_geometry_admission", "node_deliver_sound"):
         assert target in src
 
 

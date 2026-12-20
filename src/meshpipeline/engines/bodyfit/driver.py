@@ -157,11 +157,10 @@ def ground_of(tris, state, flow_ax: int) -> dict | None:
 
 
 def may_wrap(state) -> bool:
-    """LAD-cfd-30: the run allows the wrapped path - external flow, the CFD wrap switched on (the switch the wrap rung
-    reads, pipeline/cfd_wrap). Whether the file needs it is measured where the mesh is built (engines/bodyfit/runner)."""
-    import meshpipeline.settings.policy as polcfg
+    """LAD-cfd-30: the run allows the wrapped path - external flow (the hex core's wrap is always on). Whether the file
+    needs it is measured where the mesh is built (engines/bodyfit/runner)."""
     flow = str((state or {}).get("flow_topology") or "")
-    return bool(polcfg.CFD_WRAP_ENABLED) and flow in ("", "external")
+    return flow in ("", "external")
 
 
 def count_short(ask, est: int, wall_m: float, why_finer: str = "") -> str:

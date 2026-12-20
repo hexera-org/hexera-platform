@@ -32,9 +32,6 @@ CARRY_FILES = (
     # vmtk: the engine-opened lumen and its staging facts (engines/vmtk/lumen_staging.py)
     "lumen_open.vtp", "lumen.vtp", "vmtk_staging.json",
     ".last_plan.json",    # planner memory across an across-node retry
-    # the CFD wrap rung (pipeline/cfd_wrap, cad/surface_wrap): the surface as drawn beside its
-    # wrap, so a later attempt on the rung wraps the drawn surface again, never the wrap
-    "input.unwrapped.stl", "cfd_wrap_report.json",
     # LAD-cfd-8: the levers a refused attempt leaves its successor - the ports castellation sealed
     # (engines/snappy/drivers) and the refused gate's facts (pipeline/engine_fallback.GATE_FACTS_FILE)
     ".sealed_ports.json", "gate_facts.json",
@@ -283,25 +280,6 @@ def _stage_mesh_hints(workspace: Path, geometry, state) -> None:
         logger.warning("Builder: mesh hints not staged (%s)", type(exc).__name__)
 
 
-def _stage_wrap(workspace: Path, state, engine: str) -> None:
-    """ON THE CFD WRAP RUNG (pipeline/cfd_wrap, LAD-cfd-5): the request beside the run's surface,
-    which every internal staging route reads, and - for flow round a body - the body wrapped now
-    (cad/surface_wrap.wrap_body_if_asked). A wrap that cannot be made is the attempt's recorded
-    staging failure, said in its own words. Off the rung: nothing, and no request left behind."""
-    from meshpipeline.pipeline.cfd_wrap import write_request
-    if not write_request(workspace, state):
-        return
-    from meshpipeline.cad.surface_wrap import WrapError, wrap_body_if_asked
-    try:
-        wrap_body_if_asked(workspace)
-    except _SYSTEM_ERRORS as exc:
-        logger.exception("Builder: the wrap hit a system error - the attempt stops")
-        _record_staging_failure(workspace, engine, exc, ours=True)
-    except (WrapError, ValueError) as exc:
-        logger.warning("Builder: the surface could not be wrapped: %s", exc)
-        _record_staging_failure(workspace, engine, WrapError(f"the surface could not be wrapped: {exc}"))
-
-
 def _stage_declared(workspace: Path, geometry, state, engine: str) -> None:
     """Engine-owned preparation that needs the INTAKE, not just the file: an engine exposing
     `stage_declared` (vmtk opens a CAD body at the declared inlet/outlet faces) gets the
@@ -516,7 +494,6 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
             # the holes the user marked not an opening (INS-54), for the inside wrap
             from meshpipeline.agents.builder.workspace import write_closed_holes
             write_closed_holes(workspace, state.get("closed_holes") or None)
-            _stage_wrap(workspace, state, engine)
             _stage_declared(workspace, geometry, state, engine)
         messages = _opening(workspace, state, engine=engine, source_path=source_path)
         if mode == "rebuild":
@@ -540,7 +517,6 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
         _ensure_surface(workspace, geometry, source_path, engine, job_id)
         _stage_mesh_hints(workspace, geometry, state)
         if source_path and Path(source_path).exists():
-            _stage_wrap(workspace, state, engine)
             _stage_declared(workspace, geometry, state, engine)
         messages = _opening(workspace, state, engine=engine, source_path=source_path)
         _append_to_opening(messages, _retry_note(state, retry_count))

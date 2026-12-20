@@ -605,9 +605,7 @@ class Ask:
 
     def write(self, workspace) -> None:
         """The record beside the case: what this engine did with each requirement. A row it never decided is
-        "not applied on this mesher" - told, never silently dropped. On the CFD wrap rung (LAD-cfd-5) every row
-        also says it was applied to the wrapped surface (wrap_rows)."""
-        wrap_rows(self, workspace)
+        "not applied on this mesher" - told, never silently dropped."""
         name = _ENGINE_WORDS.get(self.engine, self.engine)
         fid = self.rid("layers:first_height")
         if self.regime and fid in self.rows and self.rows[fid].get("status") in ("applied", "nearest"):
@@ -1271,55 +1269,6 @@ def wall_words(ask: Ask, fit: Mapping, n: int, g: float, *, engine_words: str = 
     if fit.get("why"):
         out += f" ({fit['why']})"
     return out + engine_words
-
-
-def _wrap_of(workspace) -> dict | None:
-    """The CFD wrap rung's request and measured report when this attempt meshes a wrapped surface, else None."""
-    try:
-        from meshpipeline.pipeline import cfd_wrap
-        req = cfd_wrap.read_request(Path(workspace))
-        if not req:
-            return None
-        return {**req, "report": cfd_wrap.read_report(workspace) or {}}
-    except Exception:  # noqa: BLE001 - a wrap we cannot read is no wrap for the notes
-        return None
-
-
-#: the wrap rung's degraded step: tetrahedra filled against the wrap's own triangles (pipeline/cfd_wrap)
-_WRAP_AS_IS = "gmsh"
-_SIZE_FIELDS = ("global", "near_wall", "min_edge", "max_edge")
-_LAYER_FIELDS = ("layers:count", "layers:first_height", "layers:total_thickness", "layers:growth", "layers:y_plus")
-
-
-def wrap_rows(ask: Ask, workspace) -> bool:
-    """LAD-cfd-5 x CFDREQ-1: on the wrap rung the mesh is built on the wrapped surface, not the CAD. Each engine
-    applies the notes there as on any surface; what that changes is said on its rows. On the degraded step (gmsh
-    filling the wrap's own triangles) the wall keeps the wrap's triangles, so a size at the wall is the nearest,
-    and no wall layers are built. The wrap's own distance is set by the geometry, not by the notes. True when the
-    attempt is on the rung."""
-    wrap = _wrap_of(workspace)
-    if not wrap:
-        return False
-    rep = wrap.get("report") or {}
-    far = rep.get("max_on_cad_m") if rep.get("max_on_cad_m") is not None else rep.get("max_m")
-    within = f"within {_mm(float(far))} of your CAD" if isinstance(far, (int, float)) else "close to your CAD"
-    clause = f"on the wrapped surface, which lies {within}; details narrower than the wrap are not in the mesh"
-    as_is = ask.engine == _WRAP_AS_IS and bool(wrap.get("engine") == _WRAP_AS_IS or wrap.get("degraded"))
-    for r in ask.req.get("rows") or []:
-        rid, field = r["id"], str(r["field"])
-        row = ask.rows.get(rid)
-        if as_is and field in _LAYER_FIELDS:
-            ask.rows[rid] = {"status": "not_applied", "built": "the last step of the wrap rung builds no wall layers "
-                                                              "(tetrahedra filled against the wrapped surface)"}
-            continue
-        if as_is and field in ("near_wall", "min_edge") and row and row.get("status") == "applied":
-            ask.rows[rid] = {**row, "status": "nearest",
-                             "built": f"{row['built']} inside the volume; the wall keeps the wrapped surface's own "
-                                      "triangles"}
-            continue
-        if row and row.get("status") in ("applied", "nearest") and field in _SIZE_FIELDS:
-            row["note"] = clause if not row.get("note") else f"{row['note']}; {clause}"
-    return True
 
 
 #: how a line the user reads names the mesher: never by its name (contracts/narration's guard)
@@ -5216,5 +5165,5 @@ __all__ = ["Ask", "CONSUMER", "DEFINITIONS", "ENGINES", "NU", "PLAN_FILE", "ROUT
            "RULE_LIMITS", "RULE_REPORT", "RULE_SAME", "RULE_SEAM", "RULE_SIZES", "SNAPPY_QUALITY", "attach",
            "cells_between_levels", "flow_run", "level_for", "netgen_built", "netgen_inputs", "netgen_planned",
            "read_for_attempt", "relative_on_retry",
-           "report", "requirements_for", "wrap_rows",
+           "report", "requirements_for",
            "skin_friction", "snappy_dict", "summary", "y_plus_height"]

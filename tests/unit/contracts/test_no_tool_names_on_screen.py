@@ -9,7 +9,6 @@ import pytest
 
 from meshpipeline.contracts import display_names as DN
 from meshpipeline.engines.registry import ENGINE_CATALOG, engine_label, engine_names
-from meshpipeline.pipeline import cfd_wrap as cw
 from meshpipeline.pipeline import engine_fallback as lad
 
 _TOOL = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(t) for t in DN.TOOL_NAMES) + r")(?![\w-])", re.I)
@@ -39,8 +38,7 @@ def test_every_switch_note_and_account_is_plain():
     specs = {k: s for k, s in ENGINE_CATALOG.items() if s.implemented}
     for frm, to in itertools.permutations(sorted(specs), 2):
         changes = lad._kind_changes(specs[frm], specs[to])
-        for text in (lad.switch_note(frm, to, fail), lad.switch_note(frm, to, fail, changes),
-                     cw.step_note(frm, to, "its first layer sat under much thinner cells")):
+        for text in (lad.switch_note(frm, to, fail), lad.switch_note(frm, to, fail, changes)):
             _clean(text)
             assert text[:1].isupper(), text
         rec = {"attempts": [{"attempt": 1, "engine": frm, "reason": fail.reason},

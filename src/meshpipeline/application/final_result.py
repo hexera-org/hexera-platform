@@ -1178,8 +1178,7 @@ def _render_outcome(fr: FinalResult) -> str:
                 elif kind == PHYSICAL_SCALE:
                     lines.extend(_physical_scale_lines(c))
                 elif kind == WRAPPED_SURFACE:
-                    from meshpipeline.pipeline.cfd_wrap import caveat_lines
-                    lines.extend(caveat_lines(c))
+                    lines.extend(_mesh_wrap_lines(c))
                 elif kind in (_RESOLUTION_SHORT, _OVER_CELL_LIMIT):
                     # a sound mesh short of one of our own bars: the note says it all
                     from meshpipeline.engines.resolution_policy import note_lines
@@ -1206,7 +1205,6 @@ def _render_outcome(fr: FinalResult) -> str:
                             WRAPPED_SURFACE, CAD_FIDELITY, GATE_CONCERN, PART_NEEDS_MORE,
                             FLUID_GAP_NAMED}
             if WRAPPED_SURFACE in kinds and not core:
-                from meshpipeline.pipeline.cfd_wrap import WRAPPED_SURFACE_CLOSING
                 lines.append(WRAPPED_SURFACE_CLOSING)
             if GATE_CONCERN in kinds:
                 # RESULT-1: a check did not pass - never "every automatic check passed" under it
@@ -1433,8 +1431,6 @@ class RunOutcome:
     manifest: Any = None
     requirement_caveats: tuple = ()
     layers_planned: bool = False
-    #: the wrap the delivered mesh was built on (pipeline/cfd_wrap.delivered), None for any other
-    cfd_wrap: Any = None
     #: LOOSE-1: the check's measure of faces in no solid beside the solids (application/loose_surface), None for none
     loose_surface: Any = None
     #: A STANDALONE repair job's ending (pipeline/repair_deliver.py), None on every other run. That
@@ -1473,7 +1469,6 @@ class RunOutcome:
                    requirement_caveats=tuple(c for c in (state.get("requirement_caveats") or ())
                                              if isinstance(c, Mapping)),
                    layers_planned=_layers_planned(state),
-                   cfd_wrap=_delivered_wrap(state),
                    loose_surface=(dict(state["loose_surface"]) if isinstance(state.get("loose_surface"), Mapping)
                                   else None),
                    standalone_delivery=_standalone_delivery(state))
@@ -1496,14 +1491,6 @@ def _standalone_delivery(state: Mapping) -> dict | None:
         delivery = state.get("repair_delivery")
         return dict(delivery) if isinstance(delivery, Mapping) else {}
     except Exception:  # noqa: BLE001 - an unreadable goal is today's run
-        return None
-
-
-def _delivered_wrap(state: Mapping) -> dict | None:
-    try:
-        from meshpipeline.pipeline.cfd_wrap import delivered
-        return delivered(state)
-    except Exception:  # noqa: BLE001 - an unreadable record says nothing about the mesh
         return None
 
 
@@ -2051,10 +2038,44 @@ def fluid_gap_named_caveat(outcome: RunOutcome) -> dict | None:
             "narrowest_m": rec.get("narrowest_m"), "words": str(rec["words"]).strip()}
 
 
-#: The caveat kind a delivery carries when its mesh was built on the WRAPPED surface: every engine
-#: failed on the surface as drawn, and the CFD ladder's last rung (pipeline/cfd_wrap, LAD-cfd-5)
-#: meshed a wrapped copy of it. The delivery says how far the wrap lies from the CAD.
+#: The caveat kind a delivery carries when its mesh was built on a WRAPPED wall the engine laid over the CAD (the hex
+#: core's wrapped wall, engines/bodyfit/wrapped_run, WRAP-6; the inside wrap's fluid wall, cad/alpha_wrap/inside_stage,
+#: WRAP-8). Both write {"wrap": {"wrapped": True, ...}} into the delivered mesh's quality record. A wall re-meshed from
+#: a clean triangle file (wrap.direct, LAD-cfd-tmp15) is no wrap and carries no note.
 WRAPPED_SURFACE = "wrapped_surface"
+MESH_WRAP_KEYS = ("rule", "reason", "inside", "sealed_gap_mm", "wall_to_file_p95_mm", "wall_to_file_max_mm",
+                  "file_to_wall_max_mm", "sharp_edges_max_mm", "bare_spots", "words")
+WRAPPED_SURFACE_CLOSING = (
+    "The mesh passed every automatic check. It follows the wrap, not your exact CAD: for a mesh on "
+    "your exact surface, close the gaps and remove the crossing faces in the CAD, then run it again.")
+
+
+def _wrap_mm(m: Any) -> str:
+    from meshpipeline.cad.surface_wrap import _mm as mm
+    try:
+        return mm(float(m))
+    except (TypeError, ValueError):
+        return "an unmeasured distance"
+
+
+def _mesh_wrap_lines(c: Mapping) -> list[str]:
+    """The short note for an engine's own wrap: that it was wrapped, then the engine's own sentence (why, what changed
+    in mm, which spots); only when the engine said none, what changed from its numbers."""
+    lines = ["  - The mesh was built on a wrapped surface laid over your CAD, not on your exact faces."]
+    words = str(c.get("words") or "").strip()
+    if words:
+        return [*lines, f"    {words}"]
+    changed = []
+    if c.get("sealed_gap_mm"):
+        changed.append(f"gaps narrower than about {_wrap_mm(float(c['sealed_gap_mm']) / 1000.0)} were closed")
+    if c.get("sharp_edges_max_mm"):
+        changed.append(f"sharp edges were rounded by up to {_wrap_mm(float(c['sharp_edges_max_mm']) / 1000.0)}")
+    if c.get("wall_to_file_max_mm"):
+        changed.append(f"the wall sits up to {_wrap_mm(float(c['wall_to_file_max_mm']) / 1000.0)} from your CAD at "
+                       "the worst point")
+    if changed:
+        lines.append(f"    What changed: {'; '.join(changed)}.")
+    return lines
 
 
 def loose_surface_caveat(outcome: RunOutcome) -> dict | None:
@@ -2067,16 +2088,18 @@ def loose_surface_caveat(outcome: RunOutcome) -> dict | None:
 
 
 def wrapped_surface_caveat(outcome: RunOutcome) -> dict | None:
-    """THE one predicate for the wrapped-surface note (pipeline/cfd_wrap.caveat_of), read at
-    terminal assembly: None unless the executor validated a mesh built on the wrap. Like the size
-    note it never enters the graph state, so it can never start a retry. WRAP-told: a mesh an engine built on its
-    own wrapped wall (the hex core's, the inside wrap's) carries the same note, read off the delivered mesh's
-    quality record - before, it was said only inside the size line and the delivery read as a clean pass."""
-    from meshpipeline.pipeline.cfd_wrap import caveat_of, mesh_wrap_caveat
-    wrap = outcome.cfd_wrap if isinstance(outcome.cfd_wrap, Mapping) else None
-    return (caveat_of(wrap, executor_success=outcome.executor_success, failed_gate=outcome.failed_gate)
-            or mesh_wrap_caveat(outcome.quality, executor_success=outcome.executor_success,
-                                failed_gate=outcome.failed_gate))
+    """THE one predicate for the wrapped-surface note, read at terminal assembly (WRAP-told): None unless the executor
+    validated a mesh an engine built on its own wrapped wall (the hex core's, the inside wrap's), read off the
+    delivered mesh's quality record. Like the size note it never enters the graph state, so it can never start a
+    retry."""
+    q = outcome.quality
+    if not outcome.executor_success or outcome.failed_gate or not isinstance(q, Mapping):
+        return None
+    w = q.get("wrap")
+    if not isinstance(w, Mapping) or not w.get("wrapped"):
+        return None
+    return {"kind": WRAPPED_SURFACE, "source": "mesh",
+            **{k: w.get(k) for k in MESH_WRAP_KEYS if w.get(k) not in (None, "")}}
 
 
 #: The caveat kind a delivery carries when the mesh is not a believable size for what it is: the

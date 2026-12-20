@@ -119,7 +119,6 @@ def test_with_no_outlet_left_the_refusal_stands_on_every_engine(tmp_path, proble
 
 def test_an_opening_already_left_as_wall_is_bound_by_no_engine_and_not_staged_again(tmp_path, monkeypatch):
     from meshpipeline.cad import cad_tessellate as CT
-    from meshpipeline.cad import surface_wrap as SW
     from meshpipeline.cad.internal_surface import write_left_as_wall
     ws = tmp_path / "ws"
     t = _staged(ws)
@@ -129,7 +128,6 @@ def test_an_opening_already_left_as_wall_is_bound_by_no_engine_and_not_staged_ag
     # the CAD tessellation is given no port for it
     seen = {}
     monkeypatch.setattr(CT, "_tessellate_internal", lambda g, o, **kw: seen.update(kw) or {"stls": {}})
-    monkeypatch.setattr(SW, "wrap_staged_if_asked", lambda rec, out: rec)
     CT.tessellate_internal("part.step", ws / "_internal_stls",
                            declared_ports=[{"name": "feed"}, {"name": "exit"}, {"name": "vent"}])
     assert [p["name"] for p in seen["declared_ports"]] == ["feed", "exit"]

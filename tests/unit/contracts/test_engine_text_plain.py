@@ -12,7 +12,6 @@ import pytest
 from meshpipeline.contracts import display_names as DN
 from meshpipeline.contracts import engine_text as ET
 from meshpipeline.contracts import failure_cause as FC
-from meshpipeline.pipeline import cfd_wrap as cw
 from meshpipeline.pipeline import engine_fallback as lad
 
 _TOOL = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(t) for t in DN.TOOL_NAMES) + r"|hxt|tetwild)(?![\w-])", re.I)
@@ -91,15 +90,12 @@ def test_a_refusal_the_result_says_is_plain():
     assert what.startswith("No mesh was built: the snapped cube mesh could not prepare its input") and REAL[0][1] in what
 
 
-def test_the_staging_note_and_the_wrap_note_are_plain():
+def test_the_staging_note_is_plain():
     from meshpipeline.agents.builder.agent import _staging_note
     note = _staging_note(SimpleNamespace(engine="vmtk"),
                          SimpleNamespace(facts={"reason": "[VMTK] stopped: RuntimeError: vtkPolyData::GetPoint"}))
     _plain(note)
     assert note.startswith("The tube mesh could not prepare its input") and ET.OWN_ERROR in note
-    note = cw.step_note("bodyfit", "snappy", REAL[0][0])
-    _plain(note)
-    assert REAL[0][1] in note
 
 
 # ---- the chat: the model's own words leave without a tool's name; the user's are kept ----------------------------

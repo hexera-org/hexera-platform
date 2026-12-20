@@ -260,33 +260,15 @@ def input_words(count: Mapping) -> str:
     return f"Loose surfaces ({int(count['loose']):,} of {int(count['faces']):,} faces are in no solid)"
 
 
-def wrap_on() -> bool:
-    """Whether the run may wrap a flow model (settings.policy.CFD_WRAP_ENABLED: hex core's wrap and the CFD ladder's
-    wrap rung read the same switch). Never raises."""
-    try:
-        import meshpipeline.settings.policy as polcfg
-        return bool(polcfg.CFD_WRAP_ENABLED)
-    except Exception:  # noqa: BLE001 - said as not wrapped
-        return False
-
-
-def meshed_words(engine: str, *, wrapping: bool | None = None) -> str:
+def meshed_words(engine: str) -> str:
     """How a model of loose surfaces is meshed for flow around it, in plain words, by the engine the plan names
     (engines/bodyfit: the CAD wall stops "not closed" and the wrap runs, engines/bodyfit/wrapped_run.wanted; the other
-    flow engines mesh the surfaces as drawn, and the CFD ladder's last rung wraps them when that fails,
-    pipeline/cfd_wrap). Pure but for the policy switch."""
+    flow engines mesh the surfaces as drawn). Pure."""
     from meshpipeline.engines.registry import engine_label
-    on = wrap_on() if wrapping is None else bool(wrapping)
     name = engine_label(str(engine or ""), start=True) if engine else "The mesher"
     if str(engine) == HEX_CORE:
-        if on:
-            return (f"{name} wraps the loose surfaces into one closed wall first, then meshes the flow around that "
-                    "wall")
-        return (f"{name} cannot mesh loose surfaces without wrapping them, and the wrap is off here: the standard "
-                "mesher meshes the surfaces as drawn instead")
-    if on:
-        return (f"{name} meshes the flow around the loose surfaces as drawn; if gaps between them stop it, they are "
-                "wrapped into one closed wall and meshed again, and you are told")
+        return (f"{name} wraps the loose surfaces into one closed wall first, then meshes the flow around that "
+                "wall")
     return f"{name} meshes the flow around the loose surfaces as drawn; gaps between them can stop it"
 
 
