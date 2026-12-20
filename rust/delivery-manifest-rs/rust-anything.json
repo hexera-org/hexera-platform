@@ -1,0 +1,73 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/delivery_manifest.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "delivery-manifest-rs",
+  "exports": [
+    {
+      "name": "build_from_entries",
+      "file": "src/meshpipeline/application/delivery_manifest.py",
+      "line": 63,
+      "params": [
+        {
+          "name": "job_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "entries",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "evidence_gaps",
+      "file": "src/meshpipeline/application/delivery_manifest.py",
+      "line": 102,
+      "params": [
+        {
+          "name": "parcel",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "build",
+      "file": "src/meshpipeline/application/delivery_manifest.py",
+      "line": 51,
+      "reason": "takes artifact ORM rows (attribute reads); build_from_entries is its pure half"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

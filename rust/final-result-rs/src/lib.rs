@@ -507,19 +507,6 @@ fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
         .unbind()
 }
 
-fn render_message_dict_inner(fr: Bound<'_, PyAny>) -> Result<String, String> {
-    let fr: serde_json::Value = crate::pyconv::FromPy::from_py(&fr)?;
-    let out = port::render_message_dict(fr)?;
-    Ok(out)
-}
-
-/// `render_message_dict`.
-#[pyfunction]
-#[pyo3(name = "render_message_dict", signature = (fr))]
-fn render_message_dict_py(fr: Bound<'_, PyAny>) -> PyResult<String> {
-    render_message_dict_inner(fr).map_err(crate::error)
-}
-
 fn asks_of_inner(fr: Option<Bound<'_, PyAny>>) -> Result<Option<serde_json::Value>, String> {
     let fr: Option<serde_json::Value> = match &fr {
         None => None,
@@ -593,7 +580,6 @@ fn native_module(m: &Bound<'_, PyModule>) -> PyResult<()> {
     let _ = crate::NATIVE.set(m.py(), m.clone().unbind());
     m.add_function(wrap_pyfunction!(crate::unpickled_error, m)?)?;
     m.add_function(wrap_pyfunction!(crate::replay_error, m)?)?;
-    m.add_function(wrap_pyfunction!(crate::render_message_dict_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::asks_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::review_outcome_of_py, m)?)?;
     m.add_function(wrap_pyfunction!(crate::review_concerns_of_py, m)?)?;
