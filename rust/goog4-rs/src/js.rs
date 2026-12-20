@@ -2,18 +2,32 @@
 
 #![forbid(unsafe_code)]
 
-const MARKER_KEYS: [&str; 11] =
-    ["$undefined", "$utf16", "$num", "$bigint", "$date", "$regexp", "$bytes", "$buffer", "$map", "$set", "$object"];
+const MARKER_KEYS: [&str; 11] = [
+    "$undefined",
+    "$utf16",
+    "$num",
+    "$bigint",
+    "$date",
+    "$regexp",
+    "$bytes",
+    "$buffer",
+    "$map",
+    "$set",
+    "$object",
+];
 
 fn is_marker_object(o: &serde_json::Map<String, serde_json::Value>) -> bool {
-    o.len() == 1 && o.keys().next().is_some_and(|k| MARKER_KEYS.contains(&k.as_str()))
+    o.len() == 1
+        && o.keys()
+            .next()
+            .is_some_and(|k| MARKER_KEYS.contains(&k.as_str()))
 }
 
 fn parse_json_value(text: &str) -> Result<serde_json::Value, String> {
     let mut de = serde_json::Deserializer::from_str(text);
     de.disable_recursion_limit();
-    let value =
-        <serde_json::Value as serde::Deserialize>::deserialize(&mut de).map_err(|e| format!("TypeError: {e}"))?;
+    let value = <serde_json::Value as serde::Deserialize>::deserialize(&mut de)
+        .map_err(|e| format!("TypeError: {e}"))?;
     de.end().map_err(|e| format!("TypeError: {e}"))?;
     Ok(value)
 }
@@ -25,26 +39,39 @@ fn unwrap_object_markers(value: serde_json::Value) -> serde_json::Value {
         }
         serde_json::Value::Object(mut o) => {
             if o.len() == 1
-                && o.get("$object").and_then(serde_json::Value::as_object).is_some_and(is_marker_object)
+                && o.get("$object")
+                    .and_then(serde_json::Value::as_object)
+                    .is_some_and(is_marker_object)
                 && let Some(serde_json::Value::Object(inner)) = o.remove("$object")
             {
                 return serde_json::Value::Object(
-                    inner.into_iter().map(|(k, v)| (k, unwrap_object_markers(v))).collect(),
+                    inner
+                        .into_iter()
+                        .map(|(k, v)| (k, unwrap_object_markers(v)))
+                        .collect(),
                 );
             }
-            serde_json::Value::Object(o.into_iter().map(|(k, v)| (k, unwrap_object_markers(v))).collect())
+            serde_json::Value::Object(
+                o.into_iter()
+                    .map(|(k, v)| (k, unwrap_object_markers(v)))
+                    .collect(),
+            )
         }
         other => other,
     }
 }
 
 fn is_json_marker_key_token(key_token: &str) -> bool {
-    if let Some(inner) = key_token.strip_prefix('"').and_then(|s| s.strip_suffix('"'))
+    if let Some(inner) = key_token
+        .strip_prefix('"')
+        .and_then(|s| s.strip_suffix('"'))
         && !inner.contains('\\')
     {
         return MARKER_KEYS.contains(&inner);
     }
-    serde_json::from_str::<String>(key_token).ok().is_some_and(|k| MARKER_KEYS.contains(&k.as_str()))
+    serde_json::from_str::<String>(key_token)
+        .ok()
+        .is_some_and(|k| MARKER_KEYS.contains(&k.as_str()))
 }
 
 struct JsonMarkerEscaper<'a> {
@@ -178,7 +205,11 @@ impl<'a> JsonMarkerEscaper<'a> {
 }
 
 fn escape_json_markers(text: &str) -> String {
-    let mut escaper = JsonMarkerEscaper { bytes: text.as_bytes(), pos: 0, wraps: Vec::new() };
+    let mut escaper = JsonMarkerEscaper {
+        bytes: text.as_bytes(),
+        pos: 0,
+        wraps: Vec::new(),
+    };
     let mut out = String::with_capacity(text.len());
     escaper.write_escaped(&mut out);
     if escaper.wraps.is_empty() {
@@ -207,7 +238,8 @@ pub fn from_json<T: serde::de::DeserializeOwned>(text: &str) -> Result<T, String
     }
     let mut de = serde_json::Deserializer::from_str(text);
     de.disable_recursion_limit();
-    let value = <T as serde::Deserialize>::deserialize(&mut de).map_err(|e| format!("TypeError: {e}"))?;
+    let value =
+        <T as serde::Deserialize>::deserialize(&mut de).map_err(|e| format!("TypeError: {e}"))?;
     de.end().map_err(|e| format!("TypeError: {e}"))?;
     Ok(value)
 }
@@ -245,7 +277,9 @@ pub fn undefined() -> serde_json::Value {
 
 /// Whether a structured value received from JS was `undefined`.
 pub fn is_undefined(value: &serde_json::Value) -> bool {
-    value.as_object().is_some_and(|o| o.len() == 1 && o.get("$undefined") == Some(&serde_json::Value::Bool(true)))
+    value.as_object().is_some_and(|o| {
+        o.len() == 1 && o.get("$undefined") == Some(&serde_json::Value::Bool(true))
+    })
 }
 
 /// A JS string from UTF-16 code units: a plain string when well-formed, else a marker that
@@ -261,9 +295,12 @@ pub fn utf16_string(units: &[u16]) -> serde_json::Value {
 pub fn string_units(value: &serde_json::Value) -> Option<Vec<u16>> {
     match value {
         serde_json::Value::String(s) => Some(s.encode_utf16().collect()),
-        serde_json::Value::Object(o) if o.len() == 1 => {
-            o.get("$utf16")?.as_array()?.iter().map(|u| u.as_u64().and_then(|u| u16::try_from(u).ok())).collect()
-        }
+        serde_json::Value::Object(o) if o.len() == 1 => o
+            .get("$utf16")?
+            .as_array()?
+            .iter()
+            .map(|u| u.as_u64().and_then(|u| u16::try_from(u).ok()))
+            .collect(),
         _ => None,
     }
 }
@@ -292,7 +329,11 @@ pub struct RegExp {
 
 impl RegExp {
     pub fn from_value(value: &serde_json::Value) -> Option<Self> {
-        let inner = value.as_object().filter(|o| o.len() == 1)?.get("$regexp")?.as_object()?;
+        let inner = value
+            .as_object()
+            .filter(|o| o.len() == 1)?
+            .get("$regexp")?
+            .as_object()?;
         Some(Self {
             source: inner.get("source")?.as_str()?.to_string(),
             flags: inner.get("flags")?.as_str()?.to_string(),
@@ -313,7 +354,8 @@ impl serde::Serialize for RegExp {
 impl<'de> serde::Deserialize<'de> for RegExp {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
-        Self::from_value(&value).ok_or_else(|| serde::de::Error::custom(format!("expected a RegExp, got {value}")))
+        Self::from_value(&value)
+            .ok_or_else(|| serde::de::Error::custom(format!("expected a RegExp, got {value}")))
     }
 }
 
@@ -346,7 +388,12 @@ pub fn sort<T>(items: &mut [T], mut compare: impl FnMut(&T, &T) -> f64) {
             let v = compare(&items[a], &items[b]);
             if v.is_nan() { 0.0 } else { v }
         };
-        TimSort { cmp: &mut cmp, min_gallop: MIN_GALLOP, runs: Vec::new() }.sort(&mut order);
+        TimSort {
+            cmp: &mut cmp,
+            min_gallop: MIN_GALLOP,
+            runs: Vec::new(),
+        }
+        .sort(&mut order);
     }
     let mut placed = vec![false; n];
     for start in 0..n {
@@ -497,7 +544,14 @@ impl TimSort<'_> {
         }
     }
 
-    fn gallop_left(&mut self, array: &[usize], key: usize, base: usize, length: usize, hint: usize) -> usize {
+    fn gallop_left(
+        &mut self,
+        array: &[usize],
+        key: usize,
+        base: usize,
+        length: usize,
+        hint: usize,
+    ) -> usize {
         let (mut last, mut offset) = (0, 1);
         let (mut lo, mut hi);
         if self.lt(array[base + hint], key) {
@@ -536,7 +590,14 @@ impl TimSort<'_> {
         hi
     }
 
-    fn gallop_right(&mut self, array: &[usize], key: usize, base: usize, length: usize, hint: usize) -> usize {
+    fn gallop_right(
+        &mut self,
+        array: &[usize],
+        key: usize,
+        base: usize,
+        length: usize,
+        hint: usize,
+    ) -> usize {
         let (mut last, mut offset) = (0, 1);
         let (mut lo, mut hi);
         if self.lt(key, array[base + hint]) {
@@ -575,7 +636,14 @@ impl TimSort<'_> {
         hi
     }
 
-    fn merge_low(&mut self, a: &mut [usize], base_a: usize, len_a: usize, base_b: usize, len_b: usize) {
+    fn merge_low(
+        &mut self,
+        a: &mut [usize],
+        base_a: usize,
+        len_a: usize,
+        base_b: usize,
+        len_b: usize,
+    ) {
         let tmp: Vec<usize> = a[base_a..base_a + len_a].to_vec();
         let (mut len_a, mut len_b) = (len_a, len_b);
         let (mut dest, mut ct, mut cb) = (base_a, 0, base_b);
@@ -679,7 +747,14 @@ impl TimSort<'_> {
         }
     }
 
-    fn merge_high(&mut self, a: &mut [usize], base_a: usize, len_a: usize, base_b: usize, len_b: usize) {
+    fn merge_high(
+        &mut self,
+        a: &mut [usize],
+        base_a: usize,
+        len_a: usize,
+        base_b: usize,
+        len_b: usize,
+    ) {
         let tmp: Vec<usize> = a[base_b..base_b + len_b].to_vec();
         let (mut len_a, mut len_b) = (len_a, len_b);
         let at = |i: isize| usize::try_from(i).unwrap_or(0);

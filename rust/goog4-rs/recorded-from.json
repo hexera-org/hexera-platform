@@ -1,9 +1,15 @@
 {
   "unit": "src/meshpipeline/adapters/object_storage/goog4.py",
-  "files": 1,
-  "fingerprint": "675baa6fb5449d5b",
+  "files": 7,
+  "fingerprint": "5b917c9e8dc84955",
   "file_sha256": {
-    "src/meshpipeline/adapters/object_storage/goog4.py": "e0f3b125ac96af0b1d333ed3238071b91589b28ae2b80dbb696a623e9d347aa4"
+    "src/meshpipeline/__init__.py": "8be4c4a5570860b1814fb028891b1566e0a811d3484922583ad5e6e08fb60dd7",
+    "src/meshpipeline/adapters/__init__.py": "69978e12b9e9f34a770962f5cfeaf6fe2f4a47c2095494f7d180839c301c1d72",
+    "src/meshpipeline/adapters/object_storage/__init__.py": "bd98ccd9b68ea285626fc7590148135c60cce3d037ae5c436f50d15490d8bfd3",
+    "src/meshpipeline/adapters/object_storage/factory.py": "3df16b0ff767cb2a01179b599a1e5fdf8f03793fab98fc07f92c732670cfb173",
+    "src/meshpipeline/adapters/object_storage/goog4.py": "e0f3b125ac96af0b1d333ed3238071b91589b28ae2b80dbb696a623e9d347aa4",
+    "src/meshpipeline/contracts/__init__.py": "a03896ecb56c2af4e081506e8f691557120bdda6015777bd4b6072ba76b6ff83",
+    "src/meshpipeline/contracts/object_storage.py": "94e94f1d68e741e09c6598f8adea39c0c57c7cf670693bd812fa7eed2ba24560"
   },
   "closure": 2,
   "loosened": {
@@ -22,8 +28,8 @@
     "LC_MESSAGES": null,
     "LANG": "en_US.UTF-8"
   },
-  "cases": 234,
-  "cases_hash": "1c8aae579ea27615",
+  "cases": 255,
+  "cases_hash": "6e8c5138bd9e57ea",
   "coverage": {
     "lines": 29,
     "reached": 14,
@@ -36,11 +42,19 @@
       }
     ]
   },
-  "generated": 234,
+  "generated": 255,
   "dropped": 0,
   "inapplicable": 0,
   "explored": [],
   "sources": true,
+  "ran": [
+    "src/meshpipeline/__init__.py",
+    "src/meshpipeline/adapters/__init__.py",
+    "src/meshpipeline/adapters/object_storage/__init__.py",
+    "src/meshpipeline/adapters/object_storage/factory.py",
+    "src/meshpipeline/contracts/__init__.py",
+    "src/meshpipeline/contracts/object_storage.py"
+  ],
   "runtime": {
     "program": "python3",
     "version": "Python 3.12.14"

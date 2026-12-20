@@ -25,9 +25,14 @@ use pynum::Num;
 /// The subclass that prints the message, made once per original class and kept, so every raise
 /// of the class gives the same type. It pickles through `_unpickled_error`, since pickle looks the
 /// name up and finds the original.
-fn printing<'py>(py: Python<'py>, class: &Bound<'py, pyo3::types::PyType>) -> Option<Bound<'py, pyo3::types::PyType>> {
+fn printing<'py>(
+    py: Python<'py>,
+    class: &Bound<'py, pyo3::types::PyType>,
+) -> Option<Bound<'py, pyo3::types::PyType>> {
     static MADE: pyo3::sync::PyOnceLock<Py<pyo3::types::PyDict>> = pyo3::sync::PyOnceLock::new();
-    let made = MADE.get_or_init(py, || pyo3::types::PyDict::new(py).unbind()).bind(py);
+    let made = MADE
+        .get_or_init(py, || pyo3::types::PyDict::new(py).unbind())
+        .bind(py);
     if let Ok(Some(found)) = made.get_item(class) {
         return found.cast_into().ok();
     }
@@ -58,10 +63,22 @@ def reduce(self):
         None,
     )
     .ok()?;
-    attrs.set_item("__str__", globals.get_item("render").ok()??).ok()?;
-    attrs.set_item("__reduce__", globals.get_item("reduce").ok()??).ok()?;
-    let built = py.import("builtins").ok()?.getattr("type").ok()?.call1((class.name().ok()?, (class,), attrs)).ok()?;
-    let kept = made.call_method1("setdefault", (class, &built)).unwrap_or(built);
+    attrs
+        .set_item("__str__", globals.get_item("render").ok()??)
+        .ok()?;
+    attrs
+        .set_item("__reduce__", globals.get_item("reduce").ok()??)
+        .ok()?;
+    let built = py
+        .import("builtins")
+        .ok()?
+        .getattr("type")
+        .ok()?
+        .call1((class.name().ok()?, (class,), attrs))
+        .ok()?;
+    let kept = made
+        .call_method1("setdefault", (class, &built))
+        .unwrap_or(built);
     kept.cast_into().ok()
 }
 
@@ -81,14 +98,21 @@ fn encoded_error(message: &str) -> Option<PyErr> {
         const IMPORTED_MODULES: &[&str] = &["datetime", "hashlib", "hmac", "urllib.parse"];
         const ORIGINAL_PACKAGES: &[&str] = &["meshpipeline"];
         let builtins = py.import("builtins").ok()?;
-        let text = pyconv::to_py(py, encoded).ok()?.into_bound(py).cast_into::<PyString>().ok()?;
+        let text = pyconv::to_py(py, encoded)
+            .ok()?
+            .into_bound(py)
+            .cast_into::<PyString>()
+            .ok()?;
         let class = match kind.rsplit_once('.') {
             Some((module, name)) => {
                 let loaded = py.import("sys").ok()?.getattr("modules").ok()?;
                 let top = module.split('.').next().unwrap_or(module);
                 let target = match loaded.get_item(module) {
                     Ok(module) => module,
-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) => {
+                    Err(_)
+                        if ORIGINAL_PACKAGES.contains(&top)
+                            || IMPORTED_MODULES.contains(&module) =>
+                    {
                         py.import(module).ok()?.into_any()
                     }
                     Err(_) => return None,
@@ -99,7 +123,10 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             // source module also defines a TypeError or KeyError.
             None => builtins.getattr(kind).ok()?.cast_into::<PyType>().ok()?,
         };
-        if !class.is_subclass_of::<pyo3::exceptions::PyException>().ok()? {
+        if !class
+            .is_subclass_of::<pyo3::exceptions::PyException>()
+            .ok()?
+        {
             return None;
         }
         let value = if let Some(args) = recorded_args {
@@ -115,8 +142,15 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                 Ok(value) if value.get_type().is(&class) => value,
                 _ => {
                     let base = builtins.getattr("BaseException").ok()?;
-                    let needs_text = !class.getattr("__str__").ok()?.is(&base.getattr("__str__").ok()?);
-                    let target = if needs_text { printing(py, &class)? } else { class.clone() };
+                    let needs_text = !class
+                        .getattr("__str__")
+                        .ok()?
+                        .is(&base.getattr("__str__").ok()?);
+                    let target = if needs_text {
+                        printing(py, &class)?
+                    } else {
+                        class.clone()
+                    };
                     let value = base
                         .call_method1("__new__", (&target,))
                         .or_else(|_| target.call_method1("__new__", (&target,)))
@@ -152,7 +186,9 @@ fn encoded_error(message: &str) -> Option<PyErr> {
                         // __setattr__. A subclass may override a slot with a property.
                         let lookup = py.import("inspect").ok()?.getattr("getattr_static").ok()?;
                         let field = lookup.call1((value.get_type(), key, py.None())).ok()?;
-                        let setter = lookup.call1((field.get_type(), "__set__", py.None())).ok()?;
+                        let setter = lookup
+                            .call1((field.get_type(), "__set__", py.None()))
+                            .ok()?;
                         let restored = pyconv::to_py(py, v).ok()?;
                         if setter.is_none() {
                             // On Unix, winerror can be an ordinary instance attribute.
@@ -175,7 +211,11 @@ fn encoded_error(message: &str) -> Option<PyErr> {
             }
             value
         } else if class.is(&builtins.getattr("KeyError").ok()?) {
-            let key = py.import("ast").ok()?.call_method1("literal_eval", (&text,)).ok()?;
+            let key = py
+                .import("ast")
+                .ok()?
+                .call_method1("literal_eval", (&text,))
+                .ok()?;
             class.call1((key,)).ok()?
         } else {
             match class.call1((&text,)) {
@@ -212,11 +252,21 @@ fn error(message: String) -> PyErr {
     /// whose own `__str__` reads what its `__init__` would have set is raised through a subclass of
     /// the same name and module that prints the message, so `except` on the class still catches it.
     fn without_init<'py>(
-        py: Python<'py>, class: &Bound<'py, pyo3::types::PyType>, text: &str,
+        py: Python<'py>,
+        class: &Bound<'py, pyo3::types::PyType>,
+        text: &str,
     ) -> Option<Bound<'py, PyAny>> {
         let builtins = py.import("builtins").ok()?;
-        let base_str = builtins.getattr("BaseException").ok()?.getattr("__str__").ok()?;
-        let target = if class.getattr("__str__").ok()?.is(&base_str) { class.clone() } else { printing(py, class)? };
+        let base_str = builtins
+            .getattr("BaseException")
+            .ok()?
+            .getattr("__str__")
+            .ok()?;
+        let target = if class.getattr("__str__").ok()?.is(&base_str) {
+            class.clone()
+        } else {
+            printing(py, class)?
+        };
         let value = target.call_method1("__new__", (&target, text)).ok()?;
         // A `__new__` of the class's own may hand back another object: leave that one alone.
         if !value.is_instance(class).ok()? {
@@ -256,7 +306,10 @@ fn error(message: String) -> PyErr {
                 let top = module.split('.').next().unwrap_or(module);
                 match sys_modules.get_item(module) {
                     Ok(loaded) => loaded,
-                    Err(_) if ORIGINAL_PACKAGES.contains(&top) || IMPORTED_MODULES.contains(&module) => {
+                    Err(_)
+                        if ORIGINAL_PACKAGES.contains(&top)
+                            || IMPORTED_MODULES.contains(&module) =>
+                    {
                         py.import(module).ok()?.into_any()
                     }
                     Err(_) => return None,
@@ -264,7 +317,10 @@ fn error(message: String) -> PyErr {
             };
             let class = target_mod.getattr(name).ok()?;
             let class = class.cast_into::<pyo3::types::PyType>().ok()?;
-            if !class.is_subclass_of::<pyo3::exceptions::PyException>().ok()? {
+            if !class
+                .is_subclass_of::<pyo3::exceptions::PyException>()
+                .ok()?
+            {
                 return None;
             }
             let value = match class.call1((text,)) {
@@ -303,7 +359,11 @@ fn key_error(text: String) -> PyErr {
             .ok()?
             .call_method1("literal_eval", (&text,))
             .ok()
-            .filter(|key| key.repr().and_then(|r| r.extract::<String>()).is_ok_and(|r| r == text));
+            .filter(|key| {
+                key.repr()
+                    .and_then(|r| r.extract::<String>())
+                    .is_ok_and(|r| r == text)
+            });
         if let Some(key) = literal {
             return Some(key.unbind());
         }
@@ -348,7 +408,11 @@ static NATIVE: pyo3::sync::PyOnceLock<Py<PyModule>> = pyo3::sync::PyOnceLock::ne
 #[pyfunction]
 #[pyo3(name = "_unpickled_error")]
 fn unpickled_error(py: Python<'_>, kind: &str, text: &str) -> Py<PyAny> {
-    error(format!("{kind}: {text}")).value(py).clone().into_any().unbind()
+    error(format!("{kind}: {text}"))
+        .value(py)
+        .clone()
+        .into_any()
+        .unbind()
 }
 
 mod py_str {
@@ -367,19 +431,26 @@ mod py_str {
 
     #[allow(dead_code)]
     fn one(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<String> {
-        obj.extract::<String>().map_err(|e| if lone(obj) { refused(name) } else { e })
+        obj.extract::<String>()
+            .map_err(|e| if lone(obj) { refused(name) } else { e })
     }
 
     #[allow(dead_code)]
     fn optional(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Option<String>> {
-        if obj.is_none() { Ok(None) } else { one(obj, name).map(Some) }
+        if obj.is_none() {
+            Ok(None)
+        } else {
+            one(obj, name).map(Some)
+        }
     }
 
     #[allow(dead_code)]
     fn list(obj: &Bound<'_, PyAny>, name: &str) -> PyResult<Vec<String>> {
         obj.extract::<Vec<String>>().map_err(|e| {
             let holds_lone = !obj.is_instance_of::<PyString>()
-                && obj.try_iter().is_ok_and(|items| items.flatten().any(|x| lone(&x)));
+                && obj
+                    .try_iter()
+                    .is_ok_and(|items| items.flatten().any(|x| lone(&x)));
             if holds_lone { refused(name) } else { e }
         })
     }
@@ -422,13 +493,33 @@ mod py_str {
 }
 
 fn sign_inner(
-    method: String, host: String, path: String, region: String, access_key: String, secret_key: String,
-    headers: Bound<'_, PyAny>, now: Bound<'_, PyAny>, scheme: String, payload_hash: Option<String>, query: String,
+    method: String,
+    host: String,
+    path: String,
+    region: String,
+    access_key: String,
+    secret_key: String,
+    headers: Bound<'_, PyAny>,
+    now: Bound<'_, PyAny>,
+    scheme: String,
+    payload_hash: Option<String>,
+    query: String,
 ) -> Result<serde_json::Value, String> {
     let headers: serde_json::Value = crate::pyconv::FromPy::from_py(&headers)?;
     let now: serde_json::Value = crate::pyconv::FromPy::from_py(&now)?;
-    let out =
-        port::sign(method, host, path, region, access_key, secret_key, headers, now, scheme, payload_hash, query)?;
+    let out = port::sign(
+        method,
+        host,
+        path,
+        region,
+        access_key,
+        secret_key,
+        headers,
+        now,
+        scheme,
+        payload_hash,
+        query,
+    )?;
     Ok(out)
 }
 
@@ -436,19 +527,34 @@ fn sign_inner(
 #[pyfunction]
 #[pyo3(name = "sign", signature = (*, method, host, path, region, access_key, secret_key, headers, now, scheme=String::from("GOOG4"), payload_hash=None, query=String::from("")))]
 fn sign_py(
-    py: Python<'_>, #[pyo3(from_py_with = crate::py_str::one_method)] method: String,
+    py: Python<'_>,
+    #[pyo3(from_py_with = crate::py_str::one_method)] method: String,
     #[pyo3(from_py_with = crate::py_str::one_host)] host: String,
     #[pyo3(from_py_with = crate::py_str::one_path)] path: String,
     #[pyo3(from_py_with = crate::py_str::one_region)] region: String,
     #[pyo3(from_py_with = crate::py_str::one_access_key)] access_key: String,
-    #[pyo3(from_py_with = crate::py_str::one_secret_key)] secret_key: String, headers: Bound<'_, PyAny>,
-    now: Bound<'_, PyAny>, #[pyo3(from_py_with = crate::py_str::one_scheme)] scheme: String,
+    #[pyo3(from_py_with = crate::py_str::one_secret_key)] secret_key: String,
+    headers: Bound<'_, PyAny>,
+    now: Bound<'_, PyAny>,
+    #[pyo3(from_py_with = crate::py_str::one_scheme)] scheme: String,
     #[pyo3(from_py_with = crate::py_str::optional_payload_hash)] payload_hash: Option<String>,
     #[pyo3(from_py_with = crate::py_str::one_query)] query: String,
 ) -> PyResult<Py<PyAny>> {
-    sign_inner(method, host, path, region, access_key, secret_key, headers, now, scheme, payload_hash, query)
-        .map_err(crate::error)
-        .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
+    sign_inner(
+        method,
+        host,
+        path,
+        region,
+        access_key,
+        secret_key,
+        headers,
+        now,
+        scheme,
+        payload_hash,
+        query,
+    )
+    .map_err(crate::error)
+    .and_then(|v| crate::pyconv::ToPy::into_py(v, py))
 }
 
 #[cfg(feature = "python-module")]
