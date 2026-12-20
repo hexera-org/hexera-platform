@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/ops/jobs/0a10b000-0000-4000-8000-000000000001/run-log?limit=0"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/ops/jobs/0A10B000-0000-4000-8000-000000000002/repair-trace"
 
 [request.headers]
 X-Admin-Key = "recording-admin-key-example"

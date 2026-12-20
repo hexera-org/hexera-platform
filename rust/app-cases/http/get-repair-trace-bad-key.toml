@@ -1,0 +1,17 @@
+[request]
+method = "GET"
+path = "/api/v1/admin/ops/jobs/0a10b000-0000-4000-8000-000000000002/repair-trace"
+
+[request.headers]
+X-Admin-Key = "x"
+X-User-Id = "recorder-user"
+
+[response]
+status = 403
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

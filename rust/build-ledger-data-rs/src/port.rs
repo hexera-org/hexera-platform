@@ -30,6 +30,8 @@ const INT_TYPE: &str =
     "TypeError: int() argument must be a string, a bytes-like object or a real number,";
 const FLOAT_TYPE: &str = "TypeError: float() argument must be a string or a real number,";
 const ADD_TYPES: &str = "TypeError: unsupported operand type(s) for +:";
+const TOO_LONG: &str = "ValueError: Exceeds the limit (4300 digits) for integer string conversion:";
+const SET_MAX: &str = "use sys.set_int_max_str_digits() to increase the limit";
 /// 2**127: past it a float's integer value no longer fits an `i128`.
 const BIG: f64 = 1.7014118346046923e38;
 /// The first characters whose title case is not their upper case: the character, then its title.
@@ -87,7 +89,7 @@ enum P<'a> {
     Set(&'a [Value]),
     Bytes(&'a [Value]),
     Dict(Mapping<'a>),
-    Other(&'static str),
+    Other(&'a str),
 }
 
 fn py(v: &Value) -> P<'_> {
@@ -105,6 +107,9 @@ fn py(v: &Value) -> P<'_> {
         }
         Value::Object(m) => m,
     };
+    if let (2, Some(Value::String(class)), Some(_)) = (m.len(), m.get("$object"), m.get("attrs")) {
+        return P::Other(class); // an instance of a class of its own
+    }
     let Some((k, x)) = m.iter().next().filter(|_| m.len() == 1) else {
         return P::Dict(Mapping::S(m));
     };
@@ -133,7 +138,7 @@ fn big(d: &str) -> N {
         .map_or_else(|_| N::B(d.parse().unwrap_or(f64::NAN)), N::I)
 }
 
-fn type_name(v: &Value) -> &'static str {
+fn type_name(v: &Value) -> &str {
     match py(v) {
         P::None => "NoneType",
         P::Bool(_) => "bool",
@@ -345,8 +350,16 @@ fn int_of(v: &Value) -> R<N> {
     let body = t.strip_prefix(['+', '-']).unwrap_or(&t);
     let digits = body.bytes().all(|b| b.is_ascii_digit() || b == b'_');
     let d = format!("{}{}", &t[..t.len() - body.len()], body.replace('_', ""));
-    let ok = !body.is_empty() && digits && underscores_ok(body);
-    ok.then(|| big(&d)).ok_or(format!(
+    if !body.is_empty() && digits && underscores_ok(body) {
+        let n = body.len() - body.matches('_').count();
+        return if n > 4300 {
+            Err(format!("{TOO_LONG} value has {n} digits; {SET_MAX}"))
+        } else {
+            Ok(big(&d))
+        };
+    }
+    let r: String = r.chars().take(200).collect(); // `%.200R`
+    Err(format!(
         "ValueError: invalid literal for int() with base 10: {r}"
     ))
 }
@@ -401,12 +414,20 @@ fn underscores_ok(t: &str) -> bool {
 
 // ----------------------------------------------------------------------------------- str / repr
 fn is_printable(c: char) -> bool {
-    !matches!(c as u32,
-        0x00..=0x1f | 0x7f..=0xa0 | 0xad | 0x600..=0x605 | 0x61c | 0x6dd | 0x70f | 0x890..=0x891
-        | 0x8e2 | 0x1680 | 0x180e | 0x2000..=0x200f | 0x2028..=0x202f | 0x205f..=0x2064
-        | 0x2066..=0x206f | 0x3000 | 0xe000..=0xf8ff | 0xfeff | 0xfff9..=0xfffb | 0x110bd | 0x110cd
-        | 0x13430..=0x1343f | 0x1bca0..=0x1bca3 | 0x1d173..=0x1d17a | 0xe0001 | 0xe0020..=0xe007f
-        | 0xf0000..=0x10ffff)
+    use GeneralCategory as G;
+    let hidden = [
+        G::Control,
+        G::Format,
+        G::Surrogate,
+        G::PrivateUse,
+        G::Unassigned,
+        G::LineSeparator,
+    ];
+    c == ' '
+        || !hidden
+            .into_iter()
+            .chain([G::ParagraphSeparator, G::SpaceSeparator])
+            .any(|g| g == get_general_category(c))
 }
 
 /// `repr` of a str, or of bytes given as their Latin-1 characters.
@@ -579,19 +600,28 @@ fn capitalize(s: &str) -> String {
     let Some(c) = s.chars().next() else {
         return String::new();
     };
-    let u = c as u32;
-    let title: String = match TITLE.split(' ').find_map(|e| e.strip_prefix(c)) {
+    let (u, new) = (c as u32, |c: char| {
+        get_general_category(c) == GeneralCategory::Unassigned
+    });
+    let mut out: String = match TITLE.split(' ').find_map(|e| e.strip_prefix(c)) {
         Some(t) => t.into(),
-        None if matches!(u, 0x10d0..=0x10fa | 0x10fd..=0x10ff)
-            || (0x1f80..=0x1faf).contains(&u) && u & 8 != 0 =>
-        {
-            c.into()
-        }
+        None if new(c) || matches!(u, 0x10d0..=0x10fa | 0x10fd..=0x10ff) => c.into(),
+        None if (0x1f80..=0x1faf).contains(&u) && u & 8 != 0 => c.into(),
         None if (0x1f80..=0x1faf).contains(&u) => char::from_u32(u + 8).into_iter().collect(),
         None => c.to_uppercase().collect(),
     };
-    let lower = s.to_lowercase();
-    title + &lower[c.to_lowercase().map(char::len_utf8).sum::<usize>()..]
+    // The rest in lower case, but a character Unicode 15 (Python 3.12's) does not assign kept as it is.
+    let (lower, mut at) = (s.to_lowercase(), 0);
+    for (i, ch) in s.chars().enumerate() {
+        let n: usize = ch.to_lowercase().map(char::len_utf8).sum();
+        match () {
+            _ if i == 0 => {}
+            _ if new(ch) => out.push(ch),
+            _ => out.push_str(&lower[at..at + n]),
+        }
+        at += n;
+    }
+    out
 }
 
 fn info(key: &str) -> Value {

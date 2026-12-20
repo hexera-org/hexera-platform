@@ -28,3 +28,30 @@ docker exec "$REDIS" redis-cli RPUSH "job:$J1:run_log" \
   '{"seq":6,"ts":"2026-03-05T10:04:00Z","job_id":"'"$J1"'","source":"mesh","event":"ended","severity":"CRITICAL","file_sha256":"bb22","cells":1000000000000000.0}' \
   '{"seq":7,"ts":"2026-03-05T10:05:00Z","job_id":"'"$J1"'","source":"node","event":"done","severity":"INFO","file_name":null,"note":"é ✓"}' >/dev/null
 docker exec "$REDIS" redis-cli SET "job:$J1:run_log:seq" 7 >/dev/null
+# Seed the object store: repair reports for the admin repair trace (made-up), each run's report under its job, and the
+# investigation transcript one of them points at. Written with minio-py, as the API writes objects.
+"$(dirname "$0")/../../.venv/bin/python" -I - <<'PY'
+import io, json, os
+from minio import Minio
+c = Minio(os.environ.get("MINIO_ENDPOINT", "localhost:9000"), access_key=os.environ.get("MINIO_ACCESS_KEY", "minioadmin"),
+          secret_key=os.environ.get("MINIO_SECRET_KEY", "minioadmin"), secure=False, region=os.environ.get("MINIO_REGION", "us-east-1"))
+bucket = os.environ.get("MINIO_BUCKET", "mesh-artifacts")
+if not c.bucket_exists(bucket):
+    c.make_bucket(bucket)
+for prefix in ("traces/", "jobs/0a10b000-0000-4000-8000-000000000002/", "jobs/0a10b000-0000-4000-8000-000000000003/",
+               "jobs/0a10b000-0000-4000-8000-000000000007/"):
+    for o in c.list_objects(bucket, prefix=prefix, recursive=True):
+        c.remove_object(bucket, o.object_name)
+def put(key, data):
+    c.put_object(bucket, key, io.BytesIO(data), len(data), content_type="application/json")
+trace = {"outcomes": [{"region": "fillet-3", "ended": "concluded", "package": None}, {"region": "hole-1", "ended": "budget"}],
+         "truncated": True, "transcript": {"object_key": "traces/j2/transcript.jsonl", "lines": 4}}
+put("jobs/0a10b000-0000-4000-8000-000000000002/repair_report.json", json.dumps({
+    "repair_attempt": {"measurements": {"investigation_trace": trace, "wall_s": 1e-05}},
+    "repair_handback": {"report": {"investigation_trace": {"outcomes": "ab", "transcript": {"object_key": "traces/missing.jsonl"}}}}}).encode())
+put("traces/j2/transcript.jsonl", "\n".join([json.dumps({"turn": 1, "said": "look"}), "not json", "42",
+    json.dumps({"turn": 2, "said": "édit\u2028next"}), "", json.dumps({"turn": 3})]).encode() + b"\r\n" + b'{"turn": 4}\x85{"turn": 5}')
+put("jobs/0a10b000-0000-4000-8000-000000000003/repair_report.json", json.dumps({
+    "repair_attempt": {"detail": {"measurements": {"investigation_trace": {"outcomes": [], "transcript": {"object_key": 5}}}}}}).encode())
+put("jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json", b"{not json")
+PY

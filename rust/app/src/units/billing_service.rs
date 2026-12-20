@@ -15,6 +15,8 @@ use crate::auth::{self, Credential};
 use crate::original;
 use crate::python_api::{self, int_env, json as respond, optional_env};
 
+#[path = "admin_repair_trace.rs"]
+mod admin_repair_trace;
 #[path = "admin_run_log.rs"]
 mod admin_run_log;
 #[path = "admin_why.rs"]
@@ -258,7 +260,8 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         }
         "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
         // `_parse_job`: uuid.UUID reads other spellings too; Python answers those
-        "GET /api/v1/admin/ops/jobs/{job_id}/why" => {
+        "GET /api/v1/admin/ops/jobs/{job_id}/why"
+        | "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => {
             if super::projects::canonical_param(&_params, "job_id").is_some() {
                 Ok(0)
             } else {
@@ -310,6 +313,14 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         }
         "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
             read_ledger(_params.get("organization_id").map_or("", String::as_str), n).await
+        }
+        "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => {
+            match super::projects::canonical_param(&_params, "job_id") {
+                Some(job) => admin_repair_trace::read(job).await.and_then(|b| {
+                    b.ok_or_else(|| "__404__no investigation trace for this run".to_owned())
+                }),
+                None => Err("a trace read without its job".to_owned()),
+            }
         }
         "GET /api/v1/admin/ops/jobs/{job_id}/why" => {
             match super::projects::canonical_param(&_params, "job_id") {

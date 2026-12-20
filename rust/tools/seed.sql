@@ -448,3 +448,13 @@ INSERT INTO capture_operations (id, seq, owner_id, job_id, execution_generation,
  'final_result_built', 'record', 1, '{"agent_model_configs": {"reproducibility": {}}}', '00', false, NULL,
  '2026-03-05 11:40:00+00', '0a000000-0000-4000-8000-000000000001');
 COMMIT;
+
+-- repair reports (rust port recordings): j2 has an investigation trace with a transcript, j3 one under detail with an
+-- unreadable transcript key, j7's report is not JSON, j4's report object is missing from the store
+BEGIN;
+INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
+('0aa00000-0000-4000-8000-000000000021', '0a10b000-0000-4000-8000-000000000002', 'repair_report', 'repair_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000002/repair_report.json', 900, NULL, '2026-03-05 11:41:00+00', '2026-03-05 11:41:00+00'),
+('0aa00000-0000-4000-8000-000000000031', '0a10b000-0000-4000-8000-000000000003', 'repair_report', 'repair_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000003/repair_report.json', 300, NULL, '2026-03-06 09:31:00+00', '2026-03-06 09:31:00+00'),
+('0aa00000-0000-4000-8000-000000000071', '0a10b000-0000-4000-8000-000000000007', 'repair_report', 'repair_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json', 9, NULL, '2026-03-08 12:46:00+00', '2026-03-08 12:46:00+00'),
+('0aa00000-0000-4000-8000-000000000041', '0a10b000-0000-4000-8000-000000000004', 'repair_report', 'repair_report', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000004/repair_report.json', 9, NULL, '2026-03-07 10:30:00+00', '2026-03-07 10:30:00+00');
+COMMIT;

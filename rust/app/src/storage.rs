@@ -231,3 +231,39 @@ pub async fn put_bytes(key: &str, data: Vec<u8>, content_type: &str) -> Result<(
     }
     Ok(())
 }
+
+/// Why a read of a stored object failed, as the Python store names it.
+pub enum ReadError {
+    /// `ObjectNotFound`: the store says there is no such key.
+    NotFound,
+    /// `StorageError`: a refused key, or any other failure.
+    Storage(String),
+}
+
+impl ReadError {
+    /// The Python exception's class name.
+    pub fn class(&self) -> &'static str {
+        match self {
+            Self::NotFound => "ObjectNotFound",
+            Self::Storage(_) => "StorageError",
+        }
+    }
+}
+
+/// `MinioStore.get_bytes`, with the reason a read failed.
+pub async fn read_object(key: &str) -> Result<Vec<u8>, ReadError> {
+    let res = internal("GET", key, None)
+        .await
+        .map_err(ReadError::Storage)?;
+    match res.status().as_u16() {
+        200..=299 => res
+            .bytes()
+            .await
+            .map(|b| b.to_vec())
+            .map_err(|e| ReadError::Storage(e.to_string())),
+        404 => Err(ReadError::NotFound),
+        other => Err(ReadError::Storage(format!(
+            "minio download failed for {key}: {other}"
+        ))),
+    }
+}
