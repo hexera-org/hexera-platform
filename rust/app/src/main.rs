@@ -3,6 +3,11 @@ mod auth;
 mod db;
 mod original;
 mod python_api;
+#[expect(
+    dead_code,
+    reason = "the job-starting routes that call it are being ported next"
+)]
+mod queue;
 mod rate_limit;
 mod units;
 

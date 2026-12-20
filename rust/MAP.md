@@ -38,7 +38,9 @@ skill (`whole-app.md`).
 Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
 and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
 answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`, the three API-key routes, the organisation view and repair settings. `audit.rs` writes
-`application/audit.py`'s stdout line. Also `db.rs` (Postgres pool from the
+`application/audit.py`'s stdout line. `queue.rs` enqueues for the Python workers in Celery protocol 2 on the same
+Redis queues (envelope captured from a real `apply_async`; round trip proven by `rust/tools/check_celery_message.py`,
+which decodes a Rust-written message with Celery's own consumer). Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
 decided before counting so nothing is counted twice). Replay: `rust/capped.sh rust-anything app replay .`
 (local stack: `rust/tools/db_reset.sh`, `rust/tools/run_api.sh`).

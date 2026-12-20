@@ -1,0 +1,699 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/version_service.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "version-service-rs",
+  "exports": [
+    {
+      "name": "count_words",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 351,
+      "params": [
+        {
+          "name": "n",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "value_words",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 361,
+      "params": [
+        {
+          "name": "key",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parse_number",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 379,
+      "params": [
+        {
+          "name": "number",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "next_minor",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 395,
+      "params": [
+        {
+          "name": "rows",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "name",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shape",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 420,
+      "params": [
+        {
+          "name": "row",
+          "ts_type": "dict",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "latest",
+          "ts_type": "boolean",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "version_card",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 657,
+      "params": [
+        {
+          "name": "pid",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "payload",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "prev",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "bundle_prefix",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 730,
+      "params": [
+        {
+          "name": "version_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "family_targets",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 929,
+      "params": [
+        {
+          "name": "cells",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ratio",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "base_as",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"medium\"",
+          "keyword_only": true
+        },
+        {
+          "name": "dims",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "3",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "probed_plan",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 982,
+      "params": [
+        {
+          "name": "session_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "commands",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ratio",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cells",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "base_as",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "count_test",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1006,
+      "params": [
+        {
+          "name": "session_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "commands",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "ratio",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "cells",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "base_as",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"medium\"",
+          "keyword_only": true
+        },
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "at",
+          "ts_type": "tuple | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "tuple",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "level_band",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1046,
+      "params": [
+        {
+          "name": "ratio",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "family_budget_words",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1212,
+      "params": [
+        {
+          "name": "pay",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "level_scaled",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1259,
+      "params": [
+        {
+          "name": "commands",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scale",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "how",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dims",
+          "ts_type": "int",
+          "optional": true,
+          "rest": false,
+          "default": "3",
+          "keyword_only": true
+        },
+        {
+          "name": "engine",
+          "ts_type": "string | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "with_fix",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1339,
+      "params": [
+        {
+          "name": "commands",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "fix",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "level_fix",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1346,
+      "params": [
+        {
+          "name": "brief_commands",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "delivered",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "scale",
+          "ts_type": "number",
+          "optional": true,
+          "rest": false,
+          "default": "1.0"
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "shared_fix",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1370,
+      "params": [
+        {
+          "name": "levels",
+          "ts_type": "dict[][]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "before",
+          "ts_type": "unknown[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        },
+        {
+          "name": "dropped",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()"
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fix_words",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1406,
+      "params": [
+        {
+          "name": "fix",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "fix_card_words",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1436,
+      "params": [
+        {
+          "name": "fix",
+          "ts_type": "unknown[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "family_table",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1980,
+      "params": [
+        {
+          "name": "members",
+          "ts_type": "dict[]",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "dims",
+          "ts_type": "int",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "VersionError",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 86,
+      "reason": "class: inherits from Exception"
+    },
+    {
+      "name": "NotFound",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 90,
+      "reason": "class: inherits from VersionError"
+    },
+    {
+      "name": "SqlStore",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 118,
+      "reason": "class: async or generator method `build_artifacts`, async or generator method `creator_name`, async or generator method `find_proposals`, async or generator method `get_proposal`, async or generator method `get_version`, async or generator method `insert_proposal`, async or generator method `insert_version`, async or generator method `list_versions`, async or generator method `soft_delete`, async or generator method `update_proposal`"
+    },
+    {
+      "name": "MemoryStore",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 203,
+      "reason": "class: async or generator method `build_artifacts`, async or generator method `creator_name`, async or generator method `find_proposals`, async or generator method `get_proposal`, async or generator method `get_version`, async or generator method `insert_proposal`, async or generator method `insert_version`, async or generator method `list_versions`, async or generator method `soft_delete`, async or generator method `update_proposal`, constructor takes a keyword-only parameter, public attribute `artifacts` set by `__init__`, public attribute `creator` set by `__init__`, public attribute `proposals` set by `__init__`, public attribute `versions` set by `__init__`"
+    },
+    {
+      "name": "Item",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 441,
+      "reason": "class: decorated with `@dataclass`, public class attribute `bytes`, public class attribute `key`, public class attribute `kind`, public class attribute `label`, public class attribute `name`, public class attribute `ref`"
+    },
+    {
+      "name": "store",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 256,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "available_items",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 517,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "propose",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 615,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "make",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 676,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "list_versions",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 833,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "get_record",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 845,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "get_version",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 853,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "diff",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 876,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "bundle_link",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 900,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "delete",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 912,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "use_count_probe",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 974,
+      "reason": "uses state outside its arguments (`global`): a port would own a second copy"
+    },
+    {
+      "name": "propose_family",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1102,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "start_family",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1471,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "family_members",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1505,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "family_facts",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1518,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "family_fix_briefs",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1654,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "family_fix_started",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1796,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "finish_family",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 1940,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "study_ended",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 2031,
+      "reason": "async: calling it returns a coroutine, not its result"
+    },
+    {
+      "name": "flush_offers",
+      "file": "src/meshpipeline/application/version_service.py",
+      "line": 2095,
+      "reason": "async: calling it returns a coroutine, not its result"
+    }
+  ],
+  "end_state": "scaffold"
+}
