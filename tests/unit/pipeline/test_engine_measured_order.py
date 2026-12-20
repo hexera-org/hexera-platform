@@ -3,9 +3,10 @@
 # measured, in the same rules' order over the whole flow - never a fixed list.
 # Boundaries: pipeline/engine_fallback.py and pipeline/engine_select.py over a real STEP solid built here and a
 # synthetic fitness table; no mesher runs.
-# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
-# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
-# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
+# KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7 and 9): the ladder's measured order is seeded only on a
+# kept route's run - here a REAL kept 2D internal flow (the 'empty' front/back patch a 2D intake declares, the owner the
+# run's start records, never a forged one). On Opus's run (every 3D flow) no order is measured and no ladder is logged
+# (pipeline/engine_select._measured_ladder, _ladder_facts: pipeline R2), pinned below at the run's start.
 from __future__ import annotations
 
 import asyncio
@@ -26,10 +27,11 @@ from meshpipeline.cad.shape_traits import TRAITS_VERSION
 from meshpipeline.contracts.geometry_source import MaterializedGeometry
 from meshpipeline.engines import fitness as F
 from meshpipeline.pipeline import engine_fallback as lad
+from meshpipeline.pipeline import opus_run
 
 INTERNAL = [{"name": "inlet", "type": "inlet", "diameter_mm": 20.0},
             {"name": "outlet", "type": "outlet", "diameter_mm": 20.0},
-            {"name": "wall", "type": "wall"}]
+            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}]
 TUBE = {"flow": "internal", "form": "cad", "input_kind": "fluid-domain", "n_triangles": 100,
         "closed": True, "genus": 0, "ports": 2, "gap_vs_port": 1.0, "slenderness": 9.0}
 
@@ -43,13 +45,14 @@ def _tube_state(tmp_path, **kw) -> dict:
     ref = source_ref(local_file=path, filename="tube.step")
     mg = MaterializedGeometry(ref=ref, interpretation=interpretation_ref(geometry_source_id=ref.source_id),
                               local_path=path)
-    s = {"job_id": "j", "run_owner": "kept", "engine": "", "engine_source": lad.SOURCE_SYSTEM, "purpose": "internal_cfd",
-         "input_kind": "fluid-domain", "dimensionality": "3D", "geometry": mg.to_state(),
+    s = {"job_id": "j", "engine": "", "engine_source": lad.SOURCE_SYSTEM, "purpose": "internal_cfd",
+         "input_kind": "fluid-domain", "dimensionality": "2D", "geometry": mg.to_state(),
          "intake_patches": [dict(p) for p in INTERNAL], "engine_params": {},
-         "request_txt": "Internal flow of water through a pipe.", "review_brief_txt": "",
+         "request_txt": "Internal flow of water through a pipe section.", "review_brief_txt": "",
          "retry_count": 0, "engine_ladder": {}}
     s.update(kw)
-    return s
+    # the owner the run's start records for this state (opus_run.owner_of), read - never set by hand
+    return {**s, opus_run.RUN_OWNER: opus_run.owner_of(s)}
 
 
 @pytest.fixture
@@ -96,10 +99,16 @@ def test_a_run_with_no_geometry_or_no_flow_gets_no_order(tmp_path, gmsh_best):
     assert lad.measure_order({**_tube_state(tmp_path), "purpose": ""}) == {}
 
 
-def test_a_run_nobody_chose_an_engine_for_starts_on_the_default_and_keeps_the_measured_order(tmp_path, gmsh_best,
-                                                                                          monkeypatch):
-    # the measured recommendation no longer picks the engine (the engineer's hex core is the catalog default, and
-    # the engineer chooses from there); the measured order is still recorded for the ladder
+def test_the_tube_is_a_kept_run_in_2d_and_opus_s_in_3d(tmp_path):
+    assert _tube_state(tmp_path)[opus_run.RUN_OWNER] == opus_run.OWNER_KEPT
+    assert _tube_state(tmp_path, dimensionality="3D")[opus_run.RUN_OWNER] == opus_run.OWNER_OPUS
+
+
+def test_opus_s_run_starts_on_the_default_with_no_measured_order_and_no_ladder_logged(tmp_path, gmsh_best,
+                                                                                    monkeypatch):
+    # THE STAGE BEFORE THE PLAN STEP'S RUN: a 3D tube nobody pinned an engine for is Opus's. It starts on the catalog
+    # default, said; no ladder walks there, so its geometry is not measured for one (R5 / cfd R11) and the corpus is
+    # not told it had rungs (pipeline R2: the ladder's layer reading is a regex over the request's words)
     events = []
 
     async def _pub(job_id, text, op_id):
@@ -107,42 +116,44 @@ def test_a_run_nobody_chose_an_engine_for_starts_on_the_default_and_keeps_the_me
 
     monkeypatch.setattr(select_mod, "_publish", _pub)
     monkeypatch.setattr(select_mod, "_log_selection", lambda j, p, op_id="engine-select": events.append(p))
-    out = asyncio.run(select_mod.node_engine_select(_tube_state(tmp_path)))
-    assert out["engine"] == "bodyfit"
-    assert "gmsh" in out["engine_ladder"]["order"]
+
+    read: list[str] = []
+
+    def _no_ladder(*a, **k):                                 # (the selection swallows a raise: record the call)
+        read.append("ladder")
+        return []
+
+    monkeypatch.setattr(lad, "ladder", _no_ladder)
+    monkeypatch.setattr(lad, "layer_request", _no_ladder)
+    st = _tube_state(tmp_path, dimensionality="3D")
+    out = asyncio.run(select_mod.node_engine_select(st))
+    assert out["engine"] == "bodyfit" and "engine_ladder" not in out
     assert events[0]["source"] == "default" and events[0]["chosen"] == "bodyfit"
+    assert "ladder" not in events[0] and events[0]["engine_source"] == lad.SOURCE_SYSTEM
+    assert select_mod._ladder_facts(st, "gmsh") == {"engine_source": lad.SOURCE_SYSTEM}
+    assert read == [], "the ladder was computed on Opus's run"
+
+
+def test_a_kept_run_logs_its_ladder_at_the_start(tmp_path, gmsh_best, monkeypatch):
+    # the kept 2D run's start still tells the corpus who chose the engine and the rungs it could fall back to
+    events = []
+    monkeypatch.setattr(select_mod, "_log_selection", lambda j, p, op_id="engine-select": events.append(p))
+    st = _tube_state(tmp_path, engine="gmsh", engine_source=lad.SOURCE_USER)
+    asyncio.run(select_mod.node_engine_select(st))
+    assert events[0]["engine_source"] == lad.SOURCE_USER
+    assert [r["engine"] for r in events[0]["ladder"]] == ["gmsh"]
 
 
 def test_the_users_engine_stays_first_and_the_measured_order_follows_it(tmp_path, gmsh_best, monkeypatch):
     monkeypatch.setattr(select_mod, "_log_selection", lambda *a, **k: None)
-    st = _tube_state(tmp_path, engine="snappy", engine_source=lad.SOURCE_USER)
+    st = _tube_state(tmp_path, engine="gmsh", engine_source=lad.SOURCE_USER)
     out = asyncio.run(select_mod.node_engine_select(st))
     assert "engine" not in out                                   # the pin is never changed
+    assert out["engine_ladder"]["order"][0] == "gmsh"           # the order measured for the kept run
     st = {**st, **out}
     rungs = [r.engine for r in lad.ladder(st)]
-    assert rungs[0] == "snappy"
-    assert rungs[1:] == [e for e in out["engine_ladder"]["order"] if e != "snappy"]
-    assert rungs[1] == "gmsh"
-
-
-def test_the_closing_offer_names_the_best_measured_engine_not_the_first_declared(tmp_path, gmsh_best):
-    # cfMesh and then snappyHexMesh failed. With no engine left that builds the same mesh (both
-    # hex engines tried; cfMesh delivers what snappy does), the declared order would offer VMTK
-    # next; the measured order for this tube - and, before it is measured, the same rules over all
-    # internal flow - offers the engine with the best record.
-    st = _tube_state(tmp_path, engine="snappy", engine_source=lad.SOURCE_USER, retry_count=2,
-                     executor_success=False, executor_failed_gate="finalize",
-                     executor_failure_cause="engine_crashed",
-                     engine_ladder={"attempts": [{"attempt": 1, "engine": "cfmesh",
-                                                  "kind": lad.ENGINE, "cause": "finalize"}],
-                                    "switches": [{"attempt": 2, "from": "cfmesh",
-                                                  "to": "snappy"}]})
-    plain = lad.final_record(st, succeeded=False, system_failure=False)["offer"]
-    st["engine_ladder"] = {**st["engine_ladder"], **lad.measure_order(st)}
-    measured = lad.final_record(st, succeeded=False, system_failure=False)["offer"]
-    assert plain["engine"] == "gmsh", plain
-    assert measured["engine"] == "gmsh", measured
-    assert 'Reply "use tetrahedral or shell mesh"' in measured["text"]
+    assert rungs[0] == "gmsh"
+    assert rungs[1:] == [e for e in out["engine_ladder"]["order"] if e != "gmsh" and e in rungs]
 
 
 def test_an_order_already_on_the_record_is_not_measured_again(tmp_path, gmsh_best):

@@ -1,11 +1,10 @@
 # Responsibility: Verify ENG-12: the CAD-fitted mesher is the system's first pick for a clean, closed external CAD
 # solid (grounded too), never for a file that is not one closed solid, a surface mesh or an unmeasured file; ENG-16:
 # hex core is the first pick for flow through a CAD part with its openings confirmed, never for a fluid-domain upload;
-# the record carries the rule; a user's own engine still wins; and a failed first pick falls back on the CAD.
-# Boundaries: engines/fitness.recommend, engines/home_turf, contracts/decision_record and the fallback ladder; no mesher.
-# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
-# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
-# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
+# the record carries the rule; and a user's own engine still wins.
+# Boundaries: engines/fitness.recommend, engines/home_turf and contracts/decision_record; no mesher.
+# (The failed first pick's fallback on the CAD - a 3D external hex-core run moved by the ladder - went with clean-out
+# decision 9, 20 Dec: every 3D flow run is Opus's, and no ladder walks there.)
 from __future__ import annotations
 
 import pytest
@@ -15,7 +14,6 @@ from meshpipeline.contracts import decision_record as dr
 from meshpipeline.engines import fitness as F
 from meshpipeline.engines.home_turf import first_pick_group, row_problems
 from meshpipeline.engines.registry import get_spec
-from meshpipeline.pipeline import engine_fallback as lad
 
 #: a clean external CAD solid: one closed skin, measured
 CLEAN = {"flow": "external", "form": "cad", "input_kind": "body-surface", "n_triangles": 40_000,
@@ -161,23 +159,3 @@ def test_the_wrap_pick_is_recorded_as_its_own_rule():
     from meshpipeline.application.why_record import _PICK_WORDS
     assert {"ENG-12", "ENG-13", "ENG-16"} <= set(_PICK_WORDS)
 
-
-def test_a_failed_first_pick_moves_to_the_hex_dominant_meshers_on_the_cad_as_drawn():
-    # the system's own pick made no mesh: SW-16 moves the run to the next ranked engine, another kind of cells only
-    st = {"job_id": "j", "run_owner": "kept", "engine": "bodyfit", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "external_cfd",
-          "input_kind": "body-surface", "dimensionality": "3D",
-          "intake_patches": [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}],
-          "engine_params": {}, "request_txt": "External flow around a body at 40 m/s.", "review_brief_txt": "",
-          "retry_count": 1, "executor_success": False, "executor_failed_gate": "finalize",
-          "executor_failure_cause": "not_built", "builder_deadline_epoch": 0.0, "pipeline_deadline_epoch": 0.0,
-          "engine_ladder": {"approved": "bodyfit", "source": lad.SOURCE_SUGGESTED,
-                            "order": ["bodyfit", "snappy", "cfmesh", "gmsh"],
-                            "attempts": [{"attempt": 1, "engine": "bodyfit", "kind": "engine"}]}}
-    rungs = {r.engine: r for r in lad.ladder(st)}
-    assert rungs["snappy"].kind_only and rungs["cfmesh"].kind_only
-    d = lad.decide(st, record=st["engine_ladder"])
-    assert d.switch_to == "snappy", d.why
-    # a user who named the CAD-fitted mesher keeps it: never switched on its own
-    named = {**st, "engine_source": lad.SOURCE_USER,
-             "engine_ladder": {**st["engine_ladder"], "source": lad.SOURCE_USER}}
-    assert not lad.decide(named, record=named["engine_ladder"]).switch_to

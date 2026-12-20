@@ -146,9 +146,13 @@ async def test_the_executor_never_judges_an_internal_flows_extent(monkeypatch, t
 
 
 async def test_the_executor_still_judges_an_external_flows_extent(monkeypatch, tmp_path):
-    # the request's words are read for the box only on a kept route's run (the 2D flow route, lead decision 2)
+    # the request's words are read for the box only on a kept route's run: a 2D external flow, read as kept by the
+    # real gate (opus_run.owns), never a forged owner
+    from meshpipeline.pipeline import opus_run
     _arm(monkeypatch, tmp_path, "external")
-    out = await ex.node_executor(_state(tmp_path, "external", run_owner="kept"))
+    kept = _state(tmp_path, "external", purpose="external_cfd", dimensionality="2D")
+    assert not opus_run.owns(kept)
+    out = await ex.node_executor(kept)
     assert out["executor_success"] is False
     assert out["executor_failed_gate"] == "domain_extent"
 

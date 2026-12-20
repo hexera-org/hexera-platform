@@ -539,8 +539,12 @@ def test_a_refused_by_design_run_says_why_builds_nothing_and_gives_the_way_on(
     if (engine, flow, form) == _OLD_REFUSAL:
         _cad_only_fea(monkeypatch)
     # the refusal machinery serves a kept route's run; on Opus's run an admission refusal goes to Opus before it builds
-    # (tests/unit/pipeline/test_older_routes_pipeline_runtime.py)
-    st, text, rec = _refused_run(ga, ex, tmp_path, engine, flow, form, run_owner="kept")
+    # (tests/unit/pipeline/test_older_routes_pipeline_runtime.py). A REAL kept run, read by the real gate: the shell the
+    # geometry stage settled for a structural part, a 2D flow otherwise - never a forged owner
+    kept = {"fea_mesh_as": "shell"} if flow == "structural" else {"dimensionality": "2D"}
+    from meshpipeline.pipeline import opus_run
+    assert opus_run.owner_of(_state(engine, flow, form, **kept)) == opus_run.OWNER_KEPT
+    st, text, rec = _refused_run(ga, ex, tmp_path, engine, flow, form, **kept)
     label = engine_label(engine, start=True)
     assert st["executor_failed_gate"] == "geometry"
     assert st["executor_failure_cause"] == "geometry_rejected"

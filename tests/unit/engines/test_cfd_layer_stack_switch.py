@@ -79,9 +79,10 @@ def test_cfmesh_judges_the_same_gate_in_the_same_place(tmp_path):
 
 
 def test_no_lever_on_either_engine_the_mesh_stays_deliverable_and_the_nearer_wall_wins():
-    assert not EF.lever_bears("layer_stack", "snappy") and not EF.lever_bears("layer_stack", "cfmesh")
+    # cfMesh on the kept 2D flow route has no lever for it (snappyHexMesh's runs are Opus's: no rule table speaks there)
+    assert not EF.lever_bears("layer_stack", "cfmesh")
     assert EF.refusal_without_lever({"executor_success": False, "executor_failed_gate": "layer_stack",
-                                     "engine": "snappy"})
+                                     "engine": "cfmesh"})
     c = EF.deliverable_refusal("layer_stack", {}, {"coverage_pct": 61.8, "layers": 10})
     assert c is not None and c["gate"] == "layer_stack" and "62% of the wall" in c["words"] and "10-layer" in c["words"]
     assert EF.deliverable_refusal("layer_stack", {}, {})["rule"] == EF.RULE_VALID_IS_DELIVERED     # NODE-1
@@ -89,16 +90,6 @@ def test_no_lever_on_either_engine_the_mesh_stays_deliverable_and_the_nearer_wal
     far = EF.gate_distance("layer_stack", {}, {"coverage_pct": 41.0})
     assert near == 3.0 and far == 39.0
     assert EF.gate_distance("layer_stack", {}, {}) is None
-
-
-def test_cfmesh_is_the_same_mesh_as_an_external_snappy_plan_now_that_it_refines_the_wake():
-    from meshpipeline.engines.registry import get_spec
-    snappy, cfmesh = get_spec("snappy"), get_spec("cfmesh")
-    assert cfmesh.delivered_mesh.wake_refinement
-    reqs = EF.plan_requirements({"purpose": "external_cfd", "engine": "snappy", "run_owner": "kept"}, snappy)
-    assert EF.REQ_WAKE in reqs
-    assert EF.uncovered(cfmesh, reqs) == ()
-    assert EF._plan_changes(cfmesh, EF.layer_request("", ""), reqs) == []
 
 
 def test_cfmesh_external_case_writes_the_shared_wake_boxes(tmp_path):

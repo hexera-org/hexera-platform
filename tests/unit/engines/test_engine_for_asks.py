@@ -1,8 +1,10 @@
 """ENG-10: what the user typed steers the engine, by what each engine declares it can set - among the valid engines
 only, never one the user named, and nothing typed changes nothing."""
-# KEPT-ROUTE STATES (clean-out wave 2, 20 Dec): the ladder, its offers and the word readers below run only on a
-# kept route's run ("run_owner": "kept" - the 2D flow route of lead decision 2); on Opus's run none of them runs
-# (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
+# KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7 and 10): engine_for_asks runs only on a kept route's
+# run - here a REAL kept 2D internal flow on gmsh (the 'empty' front/back patch a 2D intake declares, the owner the
+# run's start records). On Opus's run it never runs (Opus reads the words itself). No second engine takes a kept 2D
+# request as declared, so the run's candidates (engine_fallback.able_engines) are handed in below - the rule's own
+# choice among them, never a 3D VMTK run forged as a 2D kept one (VMTK and snappyHexMesh mesh no 2D).
 from __future__ import annotations
 
 import asyncio
@@ -84,10 +86,26 @@ def test_the_record_replays_and_a_named_engine_stays():
 
 
 def _state(source: str) -> dict:
-    # (a kept route's run: the 2D flow route, lead decision 2 - a 3D VMTK run through a part is Opus's passage route)
-    return {"job_id": "j-eng10", "run_owner": "kept", "dimensionality": "2D", "purpose": "internal_cfd", "engine": "vmtk", "engine_source": source,
-            "user_notes": [{"text": "y+ of 1 on the walls please", "source": "console"}],
-            "engine_ladder": {"order": ["vmtk", "cfmesh", "snappy"], "order_turf": {"netgen": "weak"}}}
+    from meshpipeline.pipeline import opus_run
+    s = {"job_id": "j-eng10", "dimensionality": "2D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
+         "intake_patches": [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
+                            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}],
+         "engine": "gmsh", "engine_source": source,
+         "user_notes": [{"text": "y+ of 1 on the walls please", "source": "console"}],
+         "engine_ladder": {"order": ["gmsh", "cfmesh"], "order_turf": {"netgen": "weak"}}}
+    owner = opus_run.owner_of(s)
+    assert owner == opus_run.OWNER_KEPT
+    return {**s, opus_run.RUN_OWNER: owner}
+
+
+def test_opus_s_run_is_never_moved_for_the_words():
+    # the same request in 3D is Opus's run: Opus reads the words itself, so no rule moves its engine for them
+    from meshpipeline.pipeline import engine_select as ES
+    from meshpipeline.pipeline import opus_run
+    st = {**_state("suggested_confirmed"), "dimensionality": "3D", opus_run.RUN_OWNER: ""}
+    st = {**st, opus_run.RUN_OWNER: opus_run.owner_of(st)}
+    assert st[opus_run.RUN_OWNER] == opus_run.OWNER_OPUS
+    assert asyncio.run(ES.engine_for_asks(st, "gmsh")) == {}
 
 
 def _patch(monkeypatch, sec, able):
@@ -108,22 +126,22 @@ def _patch(monkeypatch, sec, able):
 
 def test_the_run_moves_a_system_pick_cites_it_and_keeps_the_line_for_the_result(monkeypatch, tmp_path):
     sec = MR.section("used", requirements=_read("y+ of 1 on the walls please", layers=[YP1])[0])
-    ES = _patch(monkeypatch, sec, ["vmtk", "netgen", "cfmesh", "snappy"])
-    up = asyncio.run(ES.engine_for_asks(_state("suggested_confirmed"), "vmtk"))
-    assert up["engine"] == "snappy" and up["engine_ladder"]["asks"]["from"] == "vmtk"
-    assert up["engine_ladder"]["order"] == ["vmtk", "cfmesh", "snappy"]           # the record it had is kept
+    ES = _patch(monkeypatch, sec, ["gmsh", "netgen", "cfmesh"])
+    up = asyncio.run(ES.engine_for_asks(_state("suggested_confirmed"), "gmsh"))
+    assert up["engine"] == "cfmesh" and up["engine_ladder"]["asks"]["from"] == "gmsh"
+    assert up["engine_ladder"]["order"] == ["gmsh", "cfmesh"]                      # the record it had is kept
     entry = [e for e in dr.cited_for("j-eng10") if e["stage"] == dr.STAGE_ENGINE_FOR_ASKS][-1]
-    assert entry["rule"] == "ENG-10" and entry["value"] == "snappy" and dr.replay([entry]) == []
+    assert entry["rule"] == "ENG-10" and entry["value"] == "cfmesh" and dr.replay([entry]) == []
     assert "netgen" in entry["inputs"]["held_back"]                                # its turf marks the case weak
     # the attempt on that engine keeps the line with its result
-    CR._say_engine_for_asks(tmp_path, {**_state("suggested_confirmed"), **up}, "snappy")
+    CR._say_engine_for_asks(tmp_path, {**_state("suggested_confirmed"), **up}, "cfmesh")
     from meshpipeline.contracts.user_notes import REMARKS_FILE, read_remarks
     rows = json.loads((tmp_path / REMARKS_FILE).read_text())
     assert rows[-1]["by"] == "engine_for_asks" and read_remarks(tmp_path)[-1].startswith("Meshed with ")
     # on another engine (the ladder moved on) nothing is kept for it
     other = tmp_path / "other"
     other.mkdir()
-    CR._say_engine_for_asks(other, {**_state("suggested_confirmed"), **up}, "cfmesh")
+    CR._say_engine_for_asks(other, {**_state("suggested_confirmed"), **up}, "gmsh")
     assert read_remarks(other) == []
 
 
@@ -140,18 +158,19 @@ def test_the_why_record_names_the_engine_as_picked_before_the_asks_moved_it():
 
 def test_a_named_engine_a_dispute_and_no_notes_are_never_moved(monkeypatch):
     sec = MR.section("used", requirements=_read("y+ of 1 on the walls please", layers=[YP1])[0])
-    ES = _patch(monkeypatch, sec, ["vmtk", "cfmesh", "snappy"])
-    assert asyncio.run(ES.engine_for_asks(_state("user_direct"), "vmtk")) == {}
-    assert asyncio.run(ES.engine_for_asks({**_state("suggested_confirmed"), "user_dispute": {"x": 1}}, "vmtk")) == {}
-    assert asyncio.run(ES.engine_for_asks({**_state("system"), "user_notes": []}, "vmtk")) == {}
+    ES = _patch(monkeypatch, sec, ["gmsh", "cfmesh"])
+    assert asyncio.run(ES.engine_for_asks(_state("user_direct"), "gmsh")) == {}
+    assert asyncio.run(ES.engine_for_asks({**_state("suggested_confirmed"), "user_dispute": {"x": 1}}, "gmsh")) == {}
+    assert asyncio.run(ES.engine_for_asks({**_state("system"), "user_notes": []}, "gmsh")) == {}
     # FEA is not a flow run
-    assert asyncio.run(ES.engine_for_asks({**_state("system"), "purpose": "structural_fea"}, "vmtk")) == {}
+    assert asyncio.run(ES.engine_for_asks({**_state("system"), "purpose": "structural_fea"}, "gmsh")) == {}
 
 
 def test_an_engine_whose_turf_marks_the_case_weak_or_outside_is_never_moved_to(monkeypatch):
     sec = MR.section("used", requirements=_read("y+ of 1 on the walls please", layers=[YP1])[0])
-    ES = _patch(monkeypatch, sec, ["vmtk", "snappy", "cfmesh"])
-    st = {**_state("system"), "engine_ladder": {"order_turf": {"snappy": "outside", "cfmesh": "weak"}}}
-    assert asyncio.run(ES.engine_for_asks(st, "vmtk")) == {}
-    st = {**_state("system"), "engine_ladder": {"order_turf": {"snappy": "outside"}}}
-    assert asyncio.run(ES.engine_for_asks(st, "vmtk"))["engine"] == "cfmesh"
+    ES = _patch(monkeypatch, sec, ["gmsh", "cfmesh"])
+    for verdict in ("outside", "weak"):
+        st = {**_state("system"), "engine_ladder": {"order_turf": {"cfmesh": verdict}}}
+        assert asyncio.run(ES.engine_for_asks(st, "gmsh")) == {}
+    st = {**_state("system"), "engine_ladder": {"order_turf": {"cfmesh": "home"}}}
+    assert asyncio.run(ES.engine_for_asks(st, "gmsh"))["engine"] == "cfmesh"

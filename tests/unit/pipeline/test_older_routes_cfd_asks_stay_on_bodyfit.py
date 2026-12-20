@@ -90,7 +90,11 @@ def test_only_a_kept_route_s_flow_run_still_moves_for_the_asks(ES, monkeypatch):
     ES.current["sec"] = _section(ask)
     # on Opus's run - whichever engine it is on - no rule moves it for the words (clean-out wave 2, R/D3)
     assert asyncio.run(ES.engine_for_asks(_opus_run(ask, engine="vmtk", purpose="internal_cfd"), "vmtk")) == {}
-    # a kept route's run (the 2D flow route, lead decision 2) keeps ENG-10
-    st = _opus_run(ask, engine="vmtk", purpose="internal_cfd", run_owner="kept", dimensionality="2D")
-    up = asyncio.run(ES.engine_for_asks(st, "vmtk"))
-    assert up["engine"] in ("snappy", "cfmesh") and up["engine_ladder"]["asks"]["from"] == "vmtk"
+    # a kept route's run (a 2D flow on gmsh, read as kept by the real gate - never a forged owner) keeps ENG-10
+    from meshpipeline.pipeline import opus_run
+    monkeypatch.setattr(lad, "able_engines", lambda *_a, **_k: ["gmsh", "cfmesh"])
+    st = _opus_run(ask, engine="gmsh", purpose="internal_cfd", dimensionality="2D")
+    st = {**st, opus_run.RUN_OWNER: opus_run.owner_of({k: v for k, v in st.items() if k != opus_run.RUN_OWNER})}
+    assert st[opus_run.RUN_OWNER] == opus_run.OWNER_KEPT
+    up = asyncio.run(ES.engine_for_asks(st, "gmsh"))
+    assert up["engine"] == "cfmesh" and up["engine_ladder"]["asks"]["from"] == "gmsh"

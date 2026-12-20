@@ -193,12 +193,12 @@ def test_a_step_aside_is_said_in_plain_words():
     assert said == "the wall crosses itself"
 
 
-def test_the_hex_core_is_never_called_tetrahedral_in_a_switch_note():
+def test_a_switch_note_says_the_cell_kinds_of_the_kept_route():
+    # the 2D flow route's ladder (gmsh <-> cfMesh); the hex core's "wall layers with cubes" wording went with its rung
+    # (clean-out decision 9: every 3D flow run is Opus's, no ladder walks there)
     from meshpipeline.engines.registry import get_spec
     from meshpipeline.pipeline.engine_fallback import _cells_change
-    said = _cells_change(get_spec("snappy"), get_spec("bodyfit"))
-    assert "tetrahedral" not in said and "wall layers with cubes where they fit" in said
-    assert _cells_change(get_spec("gmsh"), get_spec("snappy")) == "tetrahedral cells instead of hex-dominant ones"
+    assert _cells_change(get_spec("gmsh"), get_spec("cfmesh")) == "tetrahedral cells instead of hex-dominant ones"
 
 
 def test_no_mesh_no_check_lines():

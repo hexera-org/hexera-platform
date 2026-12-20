@@ -36,10 +36,14 @@ def _log_selection(job_id: str, payload: dict, *, op_id: str = "engine-select") 
 def _ladder_facts(state, chosen: str) -> dict:
     # What the corpus learns from: who chose the engine, and the rungs this request could fall
     # back to (each marked same-contract or not). Evidence, never load-bearing: a failure to
-    # compute it records nothing rather than failing the selection.
+    # compute it records nothing rather than failing the selection. No ladder on Opus's run (pipeline R2): none walks
+    # there, so none is computed (its layer reading is a regex over the request's words) or logged as if one did.
     try:
         from meshpipeline.pipeline import engine_fallback as lad
+        from meshpipeline.pipeline import opus_run
         st = {**state, "engine": chosen}
+        if opus_run.owns(state):
+            return {"engine_source": lad.engine_source(st)}
         return {"engine_source": lad.engine_source(st),
                 "ladder": [r.as_dict() for r in lad.ladder(st)]}
     except Exception as exc:  # noqa: BLE001
@@ -154,9 +158,6 @@ async def engine_for_asks(state, engine: str) -> dict:
         from meshpipeline.pipeline import engine_fallback as lad
         from meshpipeline.pipeline import opus_run
         if not engine or not lad.may_switch_on_its_own(state) or opus_run.owns(state):
-            return {}
-        from meshpipeline.engines import cfd_engineer as CE
-        if CE.engineer_reads_words(engine, state):
             return {}
         if flow_topology(state.get("purpose", "") or "") not in ("internal", "external"):
             return {}

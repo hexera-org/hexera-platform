@@ -73,15 +73,13 @@ def test_internal_purpose_force_emits_event(capture_authority, monkeypatch, tmp_
     from meshpipeline.pipeline.engine_select import node_engine_select
     asyncio.run(node_engine_select({"job_id": "j4", "purpose": "internal_cfd"}))
     pl = _events(capture_authority, "j4")[0]["payload"]
-    ladder = pl.pop("ladder")
     pl.pop("planner_required")
-    # a run nobody chose an engine for starts on the catalog default for its purpose (the engineer's hex core)
+    assert "ladder" not in pl
+    # a run nobody chose an engine for starts on the catalog default for its purpose. A 3D flow run is Opus's,
+    # so no fallback ladder is computed or logged for it (pipeline R2)
     assert pl == {"chosen": default_engine("internal_cfd"), "source": "default",
                   "model": None, "usage": None, "engine_source": ""}
     assert pl["chosen"] in engines_producing_topology("internal")
-    # the ladder starts at the chosen engine; every rung can build an internal flow
-    assert ladder[0]["engine"] == default_engine("internal_cfd")
-    assert {r["engine"] for r in ladder} <= set(engines_producing_topology("internal"))
 
 
 # planner_run events  #
