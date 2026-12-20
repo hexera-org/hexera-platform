@@ -44,12 +44,16 @@ How to read the table:
 
 ## CFD (hex core default, gmsh only, others)
 
+**20 Dec clean-out:** the gmsh-only CFD route (`engineer/routes/gmsh_cfd`'s build) had no caller and was deleted, with
+the recorded tests that built on it (`test_seven_layers_on_the_whole_wing_wall...`, `test_finer_cells_in_the_wake...`,
+`test_drop_the_extra_layers`). Every "gmsh only" below describes that route as it was; the proofs on hex core stand.
+
 | # | Request | Today | After | Proof |
 |---|---|---|---|---|
 | 24 | "7 layers on the wall of this wing" | Works on hex core. | `set_layers all` with the count quoted. First layer and growth come from a written-out derivation. | Recorded test `test_seven_layers_on_the_whole_wing_wall...` (gmsh only: 7 layers, 100% of the wall). Hex core run for the engineer in WSL: 7 layers, 97.7% coverage, checkMesh "Mesh OK". |
-| 25 | "tets and prisms only, it goes into a tet solver" (no engine name) | The engine is not switched (no name typed). | `set_engine gmsh_cfd` by meaning. Plan line "Engine: gmsh only, as you asked". | Recorded test (row 24). |
+| 25 | "tets and prisms only, it goes into a tet solver" (no engine name) | The engine is not switched (no name typed). | No gmsh-only CFD route (deleted 20 Dec, clean-out): the engineer uses the closest connected engine and says so. | Catalog test `check_choice`. |
 | 26 | "I want mostly hexahedra in the air" (no engine name) | Stays on the default. | Hex core by meaning (it is also the default). | Catalog test. Not a session test. |
-| 27 | "switch to gmsh only" | Works only with the literal name. | `set_engine gmsh_cfd, as_asked`. | Catalog test for the plan line. |
+| 27 | "switch to gmsh only" | Works only with the literal name. | No gmsh-only CFD route (deleted 20 Dec): refused in the chat as not a CFD mesher, said; typed at intake it is gmsh's own plan, said as not Opus's (`cfd_engineer.GMSH_TYPED_LINE`). | `test_older_routes_cfd_typed_engine.py`. |
 | 28 | "use snappy" | Works (literal name). | The engineer reads it. snappy is **not connected to the engineer yet**, so it says so and uses the closest connected engine. | Catalog test `check_choice`: "not connected". |
 | 29 | "yes" after "I'd use gmsh only here. OK?" | Works. | A plain yes binds to the engine that was proposed. Another engine is refused. | Recorded test `test_a_plain_yes_binds...` (runs where the platform's yes reader is installed). |
 | 30 | "refine the wake behind the wing, 8 mm cells" | Hex core wake size works when worded with "wake". | A size on a box behind the body. gmsh only: a Box field in the air. Hex core: its own wake box. | Recorded test `test_finer_cells_in_the_wake...`: 10.8 mm in the wake vs 22 mm beside it. Hex core mapping tested in `test_the_hex_core_takes...`. |

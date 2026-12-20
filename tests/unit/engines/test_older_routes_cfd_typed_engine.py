@@ -1,7 +1,7 @@
 # Responsibility: Verify A TYPED ENGINE GOES THROUGH OPUS (clean-out, 20 Dec): a CFD run starts on the hex core unless the
 #   user named another engine; a typed snappyHexMesh or cfMesh round a body or through a part is built by Opus in the engineer's run (its
-#   own route, engineer/routes/foam_cfd), settled at intake or with Opus in the chat; an engine Opus has no route for
-#   here keeps its own driver; a run nobody chose an engine for starts on the catalog default, said with why.
+#   own route, engineer/routes/foam_cfd), settled at intake or with Opus in the chat; an engine that cannot mesh this
+#   flow starts on the hex core, said with why; a run nobody chose an engine for starts on the catalog default.
 # Boundaries: engines/cfd_engineer, engineer/catalog.connected, engineer/routes/foam_cfd strategies (no mesher run),
 #   engines/{snappy,cfmesh}/spec run drivers, pipeline/engine_select's unpinned line; fakes only.
 from __future__ import annotations
@@ -47,13 +47,24 @@ def test_a_typed_gmsh_cfd_run_is_said_as_gmsh_s_own_build_never_opus_s():
     assert CE.driver_for(st) is None and not CE.engineer_reads_words("gmsh", st)
 
 
-@pytest.mark.parametrize("engine,state", [("vmtk", EXT), ("netgen", EXT),
-                                          ("snappy", {**EXT, "dimensionality": "2D"})])
-def test_a_typed_engine_opus_has_no_route_for_keeps_its_own_driver(engine, state):
-    assert CE.start_engine(state["purpose"], None, engine, "user_direct",
-                           dimensionality=state.get("dimensionality", "")) is None
-    st = {**state, "engine": engine}
-    assert CE.driver_for(st) is None and not CE.engineer_reads_words(engine, st)
+@pytest.mark.parametrize("engine", ["vmtk", "netgen", "snapgrid", "snappy_multiregion"])
+def test_a_typed_engine_that_cannot_mesh_this_flow_starts_on_the_hex_core_said_plainly(engine):
+    # reviewer_render R2 / application R10: never a run of Opus's that builds nothing - the hex core builds, and the
+    # run box says which mesher was asked for and why it does not build here
+    from meshpipeline.contracts.display_names import MESH_ENGINES
+    got = CE.start_engine("external_cfd", None, engine, "user_direct")
+    assert got is not None and got[0] == CE.ROUTE_ENGINE
+    assert f"you asked for the {MESH_ENGINES[engine]}" in got[1] and "the hex core builds this mesh instead" in got[1]
+    if engine in CE.ONLY_THROUGH_A_PART:
+        assert "flow through a part only" in got[1]
+    st = {**EXT, "engine": got[0]}
+    assert CE.driver_for(st) is CE.drive and CE.engineer_reads_words(got[0], st)
+
+
+def test_a_typed_engine_on_a_2d_case_keeps_its_own_route():
+    st = {**EXT, "dimensionality": "2D", "engine": "snappy"}
+    assert CE.start_engine("external_cfd", None, "snappy", "user_direct", dimensionality="2D") is None
+    assert CE.driver_for(st) is None and not CE.engineer_reads_words("snappy", st)
 
 
 def test_the_typed_engines_spec_drives_through_opus_round_a_body_and_through_a_part():

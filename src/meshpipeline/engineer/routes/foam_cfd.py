@@ -193,9 +193,7 @@ class FoamCfd(GmshCfd):
                 _rows(applied, c, False, f"{self.makes.split(':')[0]} remeshes the whole case: a rework of one "
                                          "area inside a kept mesh is the hex core's")
         from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
-        unused_rows(controls, applied)
-        for r in applied:
-            r["note"] = str(r.get("note") or "").replace("the gmsh flow route", self.makes.split(":")[0])
+        unused_rows(controls, applied, self.makes.split(":")[0])
 
     def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
               stall_s: float = STALL_S) -> BuildResult:

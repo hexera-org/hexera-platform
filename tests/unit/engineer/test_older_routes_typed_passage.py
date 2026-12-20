@@ -17,6 +17,7 @@ import pytest
 
 from meshpipeline.engineer.routes import PASSAGE_ROUTES, passage_job
 from meshpipeline.engineer.routes import passage_cfd as PC
+from meshpipeline.engineer.routes.hexcore_internal import HexCoreInternal
 from meshpipeline.engineer.routes.netgen_cfd import NetgenCfd
 from meshpipeline.engineer.routes.vmtk_cfd import VmtkCfd
 from meshpipeline.engines import cfd_engineer as CE
@@ -319,19 +320,74 @@ def test_an_opus_run_on_a_typed_engine_with_no_opus_route_is_built_by_its_rules_
 
 
 # ---------------------------------------------------------------- the catalog, before the plan step (the chat)
+class _InsideChat:
+    """The chat's route through a part (application/engineer_part._route_for: HexCoreInternal), as the catalog reads
+    it - its real also_builds, no part read."""
+    also_builds = HexCoreInternal.also_builds
+
+
 def test_before_the_plan_step_opus_is_offered_vmtk_and_netgen_and_never_a_row_it_cannot_build(tmp_path):
     from meshpipeline.engineer import catalog as CAT
     from meshpipeline.engineer.session import EngineerSession
-
-    class _Inside:
-        also_builds = ()
-
-    s = EngineerSession(tmp_path / "chat", purpose="cfd", routes={"bodyfit": _Inside()}, engineer=None,
+    s = EngineerSession(tmp_path / "chat", purpose="cfd", routes={"bodyfit": _InsideChat()}, engineer=None,
                         checker=None)
     rows = {r["engine"]: r for r in s._t_look_engines({}, {})["engines"]}
     assert {"vmtk", "netgen"} <= set(rows) and "gmsh_cfd" not in rows and "snapgrid" not in rows
-    assert "through a part only" in rows["vmtk"]["cells"] and rows["vmtk"]["connected"] is False
+    assert "through a part only" in rows["vmtk"]["cells"]
+    # wave 3 decision 5 (cfd R1): every engine with a route through a part is connected in the chat, as a typed
+    # start builds it
+    for engine in ("snappy", "cfmesh", "vmtk", "netgen"):
+        assert rows[engine]["connected"] is True, engine
     assert CAT.ENGINES["snapgrid"]["purposes"] == ["thermal"]
+
+
+@pytest.mark.parametrize("engine", ["vmtk", "netgen", "snappy", "cfmesh"])
+def test_before_the_plan_step_opus_settles_a_mesher_through_a_part_and_the_run_reads_it(engine, tmp_path):
+    from meshpipeline.engineer.session import EngineerSession
+    s = EngineerSession(tmp_path / "chat", purpose="cfd", routes={"bodyfit": _InsideChat()}, engineer=None,
+                        checker=None)
+    got = s._t_set_engine({"engine": engine, "as_asked": True}, {})
+    assert "refused" not in got and s.s["engine"] == engine and s.s["engine_as_asked"] is True
+    s.save()
+    # the run reads the chat's record (cfd_engineer.asked_in_record) and takes that mesher's job through a part
+    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
+    ws = tmp_path / "ws"
+    (ws / ENGINEER_DIR).mkdir(parents=True)
+    (ws / ENGINEER_DIR / "session.json").write_text((tmp_path / "chat" / "session.json").read_text())
+    assert CE.asked_in_record(ws, INT) == engine
+    job = CE.job_for({**INT, "engine": engine})
+    assert job.route_name == engine and (isinstance(job, PC.PassageCfdJob) == (engine in PASSAGE_ROUTES))
+
+
+@pytest.mark.parametrize("engine", ["vmtk", "netgen"])
+def test_the_run_builds_a_passage_mesher_settled_in_the_chat_on_its_own_job_staged_for_it(engine, tmp_path,
+                                                                                         monkeypatch):
+    import meshpipeline.agents.builder.attempt as AT
+    import meshpipeline.engines.cfd_engineer as mod
+    import meshpipeline.pipeline.engine_select as ES
+    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
+    (tmp_path / ENGINEER_DIR).mkdir()
+    (tmp_path / ENGINEER_DIR / "session.json").write_text(json.dumps({"engine": engine, "engine_as_asked": True}))
+    seen: dict = {}
+
+    async def _drive_with(ws, state, *, kind, **_k):
+        seen["kind"] = kind
+        return "done"
+
+    async def _say(job_id, name, why, *, op_id):
+        seen["said"] = why
+
+    monkeypatch.setattr(mod, "drive_with", _drive_with)
+    monkeypatch.setattr(ES, "say_chosen", _say)
+    monkeypatch.setattr(AT, "_stage_declared", lambda ws, geometry, state, e: seen.setdefault("staged", e))
+    got = asyncio.run(CE.drive(tmp_path, {**INT, "engine": "bodyfit"}, job_id="j", publish=object(), run=None))
+    assert got == "done" and isinstance(seen["kind"], PC.PassageCfdJob) and seen["kind"].route_name == engine
+    assert seen["staged"] == engine and "you asked for this mesher" in seen["said"]
+
+
+def test_the_run_s_own_inside_route_builds_only_itself(tmp_path):
+    route = CE.InternalCfdJob().route(tmp_path / "p.step", 1.0, ws=tmp_path, state=INT, job_id="j")
+    assert route.also_builds == ()
 
 
 def test_a_typed_vmtk_before_the_plan_step_leaves_the_part_opus_s():

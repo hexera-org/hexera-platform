@@ -752,7 +752,11 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
             brief = {**brief, "base_id": base[1]}
         as_worker_record(here, brief, purpose, base)
         shutil.rmtree(here / "_base", ignore_errors=True)
-        part = talk_part(here, sid, source, purpose, lambda w: doing(w, step=1, of=STEPS), flow=flow)
+        # A CFD WORKER BUILDS ON ITS RECORD'S ENGINE, on the route a single run builds it on (wave 3 decision 5,
+        # end_to_end R13): a typed snappyHexMesh, cfMesh, VMTK or Netgen is never pushed back onto the hex core
+        engine = (str(json.loads((here / "session.json").read_text(encoding="utf-8")).get("engine") or "")
+                  if purpose == "cfd" else None)
+        part = talk_part(here, sid, source, purpose, lambda w: doing(w, step=1, of=STEPS), flow=flow, engine=engine)
         caps = Caps(rebuilds=0) if brief.get("mode") == "as_set" else Caps()
         # (the seam's handler fields: a worker's tools and hooks know it is a worker of this study, on this part)
         session = EngineerSession(here, purpose=purpose, routes={part.name: part.route},
@@ -772,6 +776,11 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
             doing(w.rstrip("….") or "Working", step=seen["step"], of=STEPS)
         session.on_tool = on_tool
         words = brief_words(study, brief, build, round_n)
+        if engine is not None and str(session.s.get("engine") or "") != part.name:
+            # the record's engine cannot mesh this flow: the worker builds on the route it has, and says so
+            words += (f"\n[This worker builds on {part.name}: the engine its record named ({engine or 'none'}) cannot "
+                      "mesh this flow. Say so in report_to_lead.]")
+            session.s["engine"] = part.name
         if named:
             words += FE.named_said(named)
             session.s["named_told"] = named

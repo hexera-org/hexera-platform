@@ -123,9 +123,7 @@ class PassageCfd(FoamCfd):
             if why:
                 return failed(why)
             from meshpipeline.engineer.routes.gmsh_cfd import unused_rows
-            unused_rows(controls, applied)
-            for r in applied:
-                r["note"] = str(r.get("note") or "").replace("the gmsh flow route", said)
+            unused_rows(controls, applied, said)
         except Exception as exc:  # noqa: BLE001 - one bad build is reported, never fatal to the run
             return failed(f"the {said} plan could not be written: {type(exc).__name__}: {exc}")
         write_json(out / "plan.json", {"engine": self.name, "domain_min": [], "domain_max": []})

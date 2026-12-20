@@ -33,10 +33,13 @@ def test_a_typed_engine_through_a_part_is_opus_s_on_its_own_route(engine, monkey
 
 def test_the_hex_core_stays_the_inside_job_nobody_typed(monkeypatch, tmp_path):
     from meshpipeline.engineer.routes import hexcore_internal as HI
-    monkeypatch.setattr(HI, "HexCoreInternal", lambda *a, **k: "the hex core")
+    monkeypatch.setattr(HI, "HexCoreInternal", lambda *a, **k: SimpleNamespace(is_="the hex core",
+                                                                             also_builds=("snappy",)))
     job = CE.job_for({**INT, "engine": "bodyfit"})
     assert isinstance(job, CE.InternalCfdJob)
-    assert job.route(tmp_path / "p.step", 1.0, ws=tmp_path, state=INT, job_id="j") == "the hex core"
+    route = job.route(tmp_path / "p.step", 1.0, ws=tmp_path, state=INT, job_id="j")
+    # the run's own route builds only itself; the chat's route settles the others (decision 5)
+    assert route.is_ == "the hex core" and route.also_builds == ()
 
 
 @pytest.mark.parametrize("purpose", ["internal_cfd", "external_cfd"])

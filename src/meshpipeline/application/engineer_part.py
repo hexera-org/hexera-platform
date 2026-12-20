@@ -18,6 +18,7 @@ import time
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -55,16 +56,27 @@ def _facts_now(session_id: str) -> tuple[dict | None, dict[str, Any]]:
 
 
 def _route_for(here: Path, session_id: str, owner_id: str, source: dict | None, purpose: str,
-               flow: dict | None = None) -> tuple[Any, str, Any]:
+               flow: dict | None = None, engine: str | None = None) -> tuple[Any, str, Any]:
     """(the maker of the purpose's route from a PartInput, the route's name, its final check). `flow`: a CFD session's
-    flow through a part (engineer_chat.flow_of) - the hex core inside a part, with the openings the user approved."""
+    flow through a part (engineer_chat.flow_of) - the hex core inside a part, with the openings the user approved.
+    `engine`: a CFD study worker's engine (its record's) - the route a single run builds that engine on
+    (engines/cfd_engineer.job_for, wave 3 decision 5), the hex core when that engine cannot mesh this flow."""
     kw: dict[str, Any] = {}
-    if purpose == "cfd":
+    cls: Any
+    if purpose == "cfd" and engine is not None:
+        from meshpipeline.engines import cfd_engineer as CE
+        inside = CE.internal_flow(flow)
+        job = CE.job_for({"purpose": "internal_cfd" if inside else "external_cfd", **dict(flow or {}),
+                          "engine": str(engine or CE.ROUTE_ENGINE)})
+        # (no staged run here: an inside route finds the fluid itself under the worker's folder)
+        cls = partial(job.route, ws="", state=dict(flow or {}) if inside else None, job_id="")
+        name, check = job.route_name, CE.final_check
+    elif purpose == "cfd":
         # (the talk builds nothing: the run plans each hex core case from the run's staged body and state)
         from meshpipeline.engines import cfd_engineer as CE
         if CE.internal_flow(flow):
             from meshpipeline.engineer.routes.hexcore_internal import HexCoreInternal
-            cls: Any = HexCoreInternal
+            cls = HexCoreInternal
             kw = {"state": dict(flow or {})}
         else:
             from meshpipeline.engineer.routes.hexcore import HexCore
@@ -86,11 +98,12 @@ def _route_for(here: Path, session_id: str, owner_id: str, source: dict | None, 
 
 def talk_part(here: Path, session_id: str, source: dict | None, purpose: str = "fea",
               doing: Callable[[str], None] | None = None, *, fresh: bool = False, owner_id: str = "",
-              flow: dict | None = None) -> TalkPart:
+              flow: dict | None = None, engine: str | None = None) -> TalkPart:
     """THE PART READ HERE AND NOW (the reading at upload, a study worker's build - never a chat turn, which uses
     chat_part): its scene read into `here` the best way that works (part_input.ensure_scene: the check's canonical
     file, else the next best reading, at last the check's facts alone), or taken from the finished reading of the
-    upload unless `fresh`. `doing` gets the status line while the part is read. Never raises."""
+    upload unless `fresh`. `doing` gets the status line while the part is read. `engine`: a CFD study worker's
+    engine, built on the route a single run builds it on (_route_for). Never raises."""
     from meshpipeline.engineer import part_input as PI
 
     scene = Path(here) / "scene" / "scene.json"
@@ -103,7 +116,7 @@ def talk_part(here: Path, session_id: str, source: dict | None, purpose: str = "
             PI.with_check(scene, facts)
         elif doing is not None:
             doing(LOOKING)
-    make_route, name, check = _route_for(here, session_id, owner_id, source, purpose, flow)
+    make_route, name, check = _route_for(here, session_id, owner_id, source, purpose, flow, engine)
     route, _part = PI.ensure_scene(here, upload, facts, make_route,
                                    check_skin=lambda folder: _check_skin(stored, folder),
                                    understanding=_understanding(session_id))

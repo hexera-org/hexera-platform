@@ -213,8 +213,16 @@ def test_a_cfd_session_takes_the_same_safety_path(tmp_path):
     from tests.unit.engineer.recorded import checker_passes, decide, derived
 
     from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
+    from meshpipeline.engineer.routes.gmsh_fea import GmshFea
+
+    class _CfdOnGmsh(GmshCfd):
+        """A CFD route (its purpose and floor) whose builds are real gmsh meshes of the part: the gmsh-only CFD
+        build is gone (20 Dec), and the safety path is the session's, whatever mesher builds."""
+        build = GmshFea.build
+        defaults = GmshFea.defaults
+
     cad = SP.wing(tmp_path, chord=100, span=200)
-    route = _NothingPlannedBuilds(GmshCfd(cad))
+    route = _NothingPlannedBuilds(_CfdOnGmsh(cad))
     eng = Recorded([
         reply(("set_flow", {"direction": "+x", "sources": {"direction": derived("along the chord")}}),
               ("set_size", {"where": ["all"], "size_mm": 8.0, "sources": {"size_mm": derived("the chord over 12")}}),

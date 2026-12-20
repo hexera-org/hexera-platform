@@ -8,7 +8,7 @@
 # Boundaries: the job's row, the session and Opus's queue are stand-ins; the object store is the suite's in-memory one;
 #   no gmsh, no model.
 # Collaborates with: application/engineer_followup, application/engineer_chat, api/v1/chat, engineer/gmsh_sizes,
-#   engineer/routes/gmsh_fea, engineer/routes/gmsh_cfd, engineer/count_estimate.
+#   engineer/routes/gmsh_fea, engineer/count_estimate.
 from __future__ import annotations
 
 import asyncio
@@ -224,19 +224,14 @@ def test_the_fea_route_says_the_volume_mesher_the_build_uses():
 
 def test_every_number_the_sizer_chooses_is_told_sized_on_this_part():
     from meshpipeline.engineer import gmsh_sizes as GS
-    from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
-    for d in (GmshFea.defaults(None, SimpleNamespace(diag=200.0)), GmshCfd.defaults(None, SimpleNamespace(diag=200.0))):
+    for d in (GmshFea.defaults(None, SimpleNamespace(diag=200.0)),):
         auto = d["automatic_refinement"]
         assert auto["finest_share_of_part_size"] == GS.AUTO_FLOOR_SHARE
         assert auto["skips_face_at_share_of_size_around"] == GS.AUTO_SKIP_SHARE
         assert auto["points_per_circle"] == GS.POINTS_PER_CIRCLE
         assert d["growth"]["rate"] == GS.DEFAULT_GROWTH and "set_growth" in d["growth"]["words"]
         assert d["base_size"]["value_mm"] == 200.0 / GS.BASE_DIVISIONS and "20 mm here" in d["base_size"]["words"]
-    # the CFD route is not told the FEA route's element order, and is told its own far field and layers
-    cfd = GmshCfd.defaults(None, SimpleNamespace(diag=200.0))
-    assert "element_order" not in cfd and cfd["far_field"]["upstream_body_lengths"] == 3.0
-    assert cfd["layers"]["growth"] == 1.2 and cfd["layers"]["count"] == 0
 
 
 def test_the_sizer_and_the_count_estimate_use_the_numbers_told():

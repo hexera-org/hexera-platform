@@ -21,6 +21,7 @@ from meshpipeline.engineer.routes.hexcore import (
     _wall_place,
     commands_only,
 )
+from meshpipeline.engines import cfd_engineer as CE
 
 MODULE = "meshpipeline.engineer.routes.hexcore_internal"
 #: where a route with no staged run (a study worker's, a lab's) finds the fluid itself, under its run folder
@@ -44,8 +45,10 @@ class HexCoreInternal(HexCore):
     itself once, under its run folder, from its CAD and the openings in its state."""
 
     module = MODULE
-    #: flow through a part is the hex core's alone (engines/cfd_engineer.THROUGH_A_PART)
-    also_builds: tuple[str, ...] = ()
+    #: the engines a chat on this route may settle for the run to build (engineer/catalog.connected): every one with a
+    #: route through a part (engines/cfd_engineer.THROUGH_A_PART), as a typed start builds them (wave 3 decision 5).
+    #: The run's own route builds only itself (cfd_engineer.InternalCfdJob.route clears it)
+    also_builds: tuple[str, ...] = tuple(e for e in CE.THROUGH_A_PART if e != CE.ROUTE_ENGINE)
 
     def job_words(self) -> str:
         """The header's line for this job: what kind of CFD it is (engineer/session's header)."""

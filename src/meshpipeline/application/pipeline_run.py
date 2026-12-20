@@ -931,8 +931,9 @@ async def _run_async(req: JobRequest) -> dict:
         _asked_engine = str(req.mesh_engine or "")
         _engine_src0 = engine_provenance(req.intake_events, _asked_engine, dispute=bool(req.user_dispute))
         # CFD ON THE AI MESH ENGINEER (engines/cfd_engineer): the run starts on the hex core unless the user named
-        # another engine themself - then Opus builds with theirs where it has a route for it (said as their choice),
-        # else that engine's own driver meshes it, as before
+        # another engine themself - then Opus builds with theirs where it has a route for it (said as their choice);
+        # one that cannot mesh this flow starts on the hex core, said with why (cfd_engineer.not_routed_line); a typed
+        # gmsh is gmsh's own plan, said as not Opus's (GMSH_TYPED_LINE); a 2D case keeps its own route (None)
         from meshpipeline.engines import cfd_engineer as _CE
         _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
                                   dimensionality=str(getattr(req, "dimensionality", "") or ""))
