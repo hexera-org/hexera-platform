@@ -170,18 +170,6 @@ def test_a_spec_face_whose_signature_does_not_match_the_part_as_meshed_is_never_
     assert r["outcome"] == PK.MET and "Spec_Face_1" in mended
 
 
-def test_a_rules_zone_brought_finer_by_the_size_asked_holds_it_only_a_few_elements_deep(tmp_path):
-    from meshpipeline.engines import fea_plan as P
-    wall = {"id": "Z1", "kind": "wall", "faces": ["Face_31"], "size_m": 0.0005, "reach_m": 0.018,
-            "user": "Pick_1", "rule_size_m": 0.004}
-    own = {"id": "Z2", "kind": "wall", "faces": ["Face_7"], "size_m": 0.0005, "reach_m": 0.004,
-           "user": "Part_1", "rule_size_m": 0.0005}
-    plan = PK.held_reach(tmp_path, {"zones": [wall, own]})
-    assert plan["zones"][0]["reach_m"] == P.AREA_REACH * 0.0005           # the pick's size, a few elements deep
-    assert plan["zones"][1]["reach_m"] == 0.004                         # its own rule set its size: its reach kept
-    assert PK.read(tmp_path)["reach_capped"][0]["zone"] == "Z1"
-
-
 def test_the_whole_mesh_size_is_judged_away_from_the_users_own_finer_places(monkeypatch):
     import numpy as np
     sizes = np.array([0.0005] * 6 + [0.004] * 4)
@@ -208,24 +196,6 @@ def test_an_opened_parts_faces_are_named_for_the_cad_faces_they_came_from(tmp_pa
     got = MM.by_origin(rows, MM.skin_origin(tmp_path))
     assert sorted(got) == ["Face_5", "Face_9"] and len(got["Face_5"]) == 2
     assert MM.by_origin(rows, MM.skin_origin(tmp_path / "none")) is rows
-
-
-def test_the_solid_drives_guard_mends_tonights_sizes_and_keeps_the_check_for_the_report(tmp_path, monkeypatch):
-    import asyncio
-
-    from meshpipeline.engines import fea_plan as P
-    monkeypatch.setattr(P, "zones", lambda record, **k: [])
-    monkeypatch.setattr(FR, "part_ids", lambda zones: ["Part_1"])
-    state = {"user_notes": NOTES, "part_matches": CHECKLIST, "model_spec": SPEC}
-    raw = {"Part_1": {"min_m": 0.0005, "max_m": 0.0005, "quote": SAID}}
-    got = asyncio.run(PK.keep_solid(tmp_path, state, {"status": "used", "requirements": READ}, {"dropped": []},
-                                    raw, {}, None, 0.05))
-    assert next(v for v in got.values() if v.get("faces"))["faces"] == FACE_IDS
-    assert got["Part_1"] == FR.whole_sizes({}, READ, ["Part_1"], base_m=P.base_size(0.05))["Part_1"]
-    kept = PK.read(tmp_path)
-    assert kept["route"] == "solid" and len(kept["results"]) == 2 and kept["disagreements"]
-    # nothing promised: the sizes as given, untouched
-    assert asyncio.run(PK.keep_solid(tmp_path / "x", {}, None, None, raw, {}, None, 0.05)) is raw
 
 
 def test_the_report_settles_a_promise_the_check_found_not_met():

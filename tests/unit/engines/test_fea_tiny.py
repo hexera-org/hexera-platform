@@ -228,7 +228,7 @@ def test_a_curved_strip_is_merged_and_the_quadratic_mesh_still_lies_on_the_cylin
     from meshpipeline.engines import fea_mmg
     # MESH-9's own effect, both arms without the MMG post-pass (MESH-mmg-1): where mmg3d is installed (the mesh
     # image, a lab VM) it reshapes the unmerged arm's slivers too, and the two arms no longer compare MESH-9
-    monkeypatch.setattr(fea_mmg, "ENABLED", False)
+    monkeypatch.setattr(fea_mmg, "improve", lambda gmsh, vols, **_k: {"rule": fea_mmg.RULE, "ran": False, "why": "off"})
     ws = _stage(fx.split_cylinder(), tmp_path / "cyl")
     off = _copy(ws, tmp_path / "off")
     assert A.mesh(ws) == 0

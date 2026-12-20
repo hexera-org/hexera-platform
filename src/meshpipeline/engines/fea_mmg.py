@@ -53,13 +53,10 @@ from typing import Any
 import numpy as np
 
 from meshpipeline.contracts.quality_limits import FEA_SCALED_JACOBIAN_LIMIT
-from meshpipeline.settings.env import optional_env
 
 RULE = "MESH-mmg-1"
 BIN_NAME = "mmg3d_O3"
 BIN_PATH = "/opt/mmg/bin/mmg3d_O3"
-#: FEA_MMG=off: no post-pass (the gmsh mesh as it is filled and optimised)
-ENABLED: bool = (optional_env("FEA_MMG", "on") or "on").strip().lower() not in ("off", "false", "0", "no")
 #: the limits a delivered mesh is noted on (engines/fea_quality.limits_for), read on the straight element: what
 #: MMG can still change before the elements are curved. The scaled Jacobian is the one FEA shape limit (#1130)
 TRIGGER_SJ = FEA_SCALED_JACOBIAN_LIMIT
@@ -504,7 +501,7 @@ def budget_for(run_elapsed_s: float | None) -> float | None:
     return max(ROUND_FLOOR_S, TIME_SHARE * float(run_elapsed_s))
 
 
-def improve(gmsh, vols, *, enabled: bool | None = None, exe: str | None = None, targets=None,
+def improve(gmsh, vols, *, enabled: bool = True, exe: str | None = None, targets=None,
             budget_s: float | None = None) -> dict:
     """MESH-mmg-1 on every listed volume of the current gmsh model (straight tetrahedra, before
     setOrder). `targets`: the user's own quality limits (targets_of; None or [] = none, and the pass is
@@ -513,8 +510,8 @@ def improve(gmsh, vols, *, enabled: bool | None = None, exe: str | None = None, 
     them within `budget_s` (budget_for). Returns the record quality.json carries: {rule, ran, volumes: [...],
     kept, seconds} (and `targets` when there are some) or {rule, ran: False, why}."""
     targets = list(targets or []) or None
-    if not (ENABLED if enabled is None else enabled):
-        return {"rule": RULE, "ran": False, "why": "off (FEA_MMG=off)", **({"targets": targets} if targets else {})}
+    if not enabled:
+        return {"rule": RULE, "ran": False, "why": "off", **({"targets": targets} if targets else {})}
     exe = exe or binary()
     if not exe:
         return {"rule": RULE, "ran": False, "why": "mmg3d is not installed in this image",
@@ -706,5 +703,5 @@ def words(record: dict) -> str:
             f"(worst scaled Jacobian {b:.3g} -> {a:.3g}; {RULE})")
 
 
-__all__ = ["BIN_PATH", "ENABLED", "OPTIONS", "RULE", "TARGET_FIGURES", "better", "binary", "improve", "read_medit",
+__all__ = ["BIN_PATH", "OPTIONS", "RULE", "TARGET_FIGURES", "better", "binary", "improve", "read_medit",
            "remesh", "targets_of", "tell", "user_counts", "words", "worst", "write_medit"]

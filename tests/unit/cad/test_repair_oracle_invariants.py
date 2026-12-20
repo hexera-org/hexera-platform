@@ -195,7 +195,8 @@ def test_tolerant_probe_never_calls_the_machine_chooser(monkeypatch):
 
     monkeypatch.setattr(mesh_machine, "choose", nailed("mesh_machine.choose"))
     for name in ("rung_machine", "run_parts", "mesh_into"):
-        monkeypatch.setattr(fea_tetwild, name, nailed(f"fea_tetwild.{name}"))
+        # (raising=False: the production rung left fea_tetwild on 20 Dec - a name that is gone cannot be called either)
+        monkeypatch.setattr(fea_tetwild, name, nailed(f"fea_tetwild.{name}"), raising=False)
 
     # A 10 mm box's worth of surface, standing in for the tessellation, and a run that answers.
     monkeypatch.setattr(tp, "_read_faces", lambda path: ("SHAPE", "FMAP", 6))

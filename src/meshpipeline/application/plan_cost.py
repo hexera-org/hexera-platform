@@ -326,7 +326,6 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
     refine, so the count is said as "at least"), "seconds"}. `before`: before_of's answer. Raises what the planner
     raises."""
     from meshpipeline.engines import mesh_requirements as MR
-    from meshpipeline.engines.fea_ai import FEA_AI
 
     t0 = time.time()
     common: dict[str, Any] = {"ai_state": ai_state, "state": state, "kept": kept, "key": key, "job_id": job_id}
@@ -354,7 +353,7 @@ def costed(record: dict, surface, diag_m: float, *, before: tuple[str, Any], sec
                           or (bool((b or {}).get("standard")) and not a.get("standard")))
     return {"rule": RULE, "before": b, "after": a, "factor": round(factor, 2) if factor else None,
             "bigger_machine": bool(bigger), "ai_args": after["ai_args"],
-            "floor": bool(FEA_AI) and not after["ai_used"], "seconds": round(time.time() - t0, 2),
+            "floor": not after["ai_used"], "seconds": round(time.time() - t0, 2),
             **({"base": base} if base is not None else {}),
             **({"_notes_plan": after["zones"]} if after.get("zones") else {})}
 
@@ -882,7 +881,6 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
         from meshpipeline.application.geometry_check import read_check
         from meshpipeline.engines import fea_driver as FD
         from meshpipeline.engines import meshing_standard as MS
-        from meshpipeline.engines.fea_ai import FEA_AI
 
         stored = read_check(session_id) or {}
         if not stage_sized(session_id) or stand_for(session_id, stored.get("facts"), standard) is not None:
@@ -890,8 +888,7 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
         import asyncio
         state = {"user_notes": [], "user_id": owner_id, "request_txt": request_txt,
                  **({MS.STATE_KEY: dict(standard)} if isinstance(standard, Mapping) else {})}
-        _read, base_read = asyncio.run(MS.decide_and_base(state, route="fea", job_id=f"stand-{session_id}",
-                                                          enabled=FEA_AI))
+        _read, base_read = asyncio.run(MS.decide_and_base(state, route="fea", job_id=f"stand-{session_id}"))
         base_asked = FD.requirements_section(base_read, state)
         ai_state = {k: v for k, v in state.items() if k != "user_notes"}
         with tempfile.TemporaryDirectory(prefix="plan_stand_") as tmp:

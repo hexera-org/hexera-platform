@@ -337,7 +337,7 @@ def opus_reads(state: Mapping | None, *, engine: str = "") -> bool:
 
 
 def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = "", route: str = "",
-                 use_model: bool | None = None, ask_fn=None, mark_route: str = "", engine: str = "",
+                 ask_fn=None, mark_route: str = "", engine: str = "",
                  mark_ask_fn=None) -> dict:
     """VER-any2, AT A CHANGE RUN'S START: this change's words read into the session's spec (once per job: a retry
     takes the reading kept) and the edits kept on the record; returns the reading for the run's state ({} for a run
@@ -355,14 +355,10 @@ def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = ""
         if isinstance(kept, Mapping):
             return dict(kept)
         facts = SPEC._facts(session_id)
-        if use_model is None:
-            from meshpipeline.engines.fea_ai import FEA_AI
-            use_model = bool(FEA_AI)
-        reading = read_sync(notes, facts, session_id=session_id, owner_id=owner_id, use_model=use_model,
-                            ask_fn=ask_fn) if items else {}
+        # (the model reads the change's words: no rules reading is switched in by a flag - FEA_AI went on 20 Dec)
+        reading = read_sync(notes, facts, session_id=session_id, owner_id=owner_id, ask_fn=ask_fn) if items else {}
         marks = MI.read_sync(notes, route=mark_route or ("flow" if route == SPEC.ROUTE_FLOW else "solid"),
-                             engine=engine, session_id=session_id, owner_id=owner_id, use_model=use_model,
-                             ask_fn=mark_ask_fn) if MI.items_of(notes) else {}
+                             engine=engine, session_id=session_id, owner_id=owner_id, ask_fn=mark_ask_fn) if MI.items_of(notes) else {}
         if marks:
             reading = {**(reading or {"of_job": job, "words": [w["text"] for w in items], "rows": [], "edits": [],
                                       "failed": ""}), "marks": marks}

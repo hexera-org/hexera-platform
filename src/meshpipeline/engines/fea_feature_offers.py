@@ -60,9 +60,6 @@ _OWN_KINDS = {HOLE: ("hole", "wall_spot", "round"), FILLET: ("fillet", "wall_spo
               ROUND: ("round",), RELIEF: ("relief",)}
 #: the words the stage, the chat and the note say for what the ask does - never "removed"
 AROUND_WORDS = "meshed at the size around them"
-#: WHAT THE USER GIVES UP, said with every offer (the stage's line, the chat's facts): coarser elements at a hole or
-#: fillet read its stress less exactly - often the very place an FEA user reads
-TRADE_OFF = "Stress at them will read less exact."
 TRADE_OFF_CHAT = ("Coarser elements at these features make the stress read there less exact (often the peak an "
                   "engineer reads), and the elements' worst shape can get a little worse; the rest of the part is "
                   "unchanged.")
@@ -314,8 +311,7 @@ def offers(record: dict, surface, diag_m: float, full_plan: Mapping, *, unit_mm:
                 sizes = sizes_for(ask, g["faces"], size, surface)
                 if not sizes:
                     continue
-                got = plan(record, surface, diag_m, levers=list((full_plan or {}).get("levers") or []), ai=ai,
-                           sizes=sizes)
+                got = plan(record, surface, diag_m, ai=ai, sizes=sizes)
             took = clock() - t0
             if not got:
                 continue

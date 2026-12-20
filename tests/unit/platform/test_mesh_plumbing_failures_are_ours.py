@@ -89,8 +89,6 @@ def exchange(monkeypatch, tmp_path):
 def _ours(out: dict) -> str:
     assert out["rc"] == RC_INFRASTRUCTURE and not out.get("timed_out")
     assert str(out["log_tail"]).startswith(RUN_NOT_STARTED_TAG)
-    from meshpipeline.engines.fea_driver import not_run
-    assert not_run(out)
     return not_run_kind(out["log_tail"])
 
 

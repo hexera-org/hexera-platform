@@ -149,8 +149,8 @@ def test_read_once_per_job_a_retry_takes_the_reading_kept(monkeypatch):
     ask = _model([_row("make this part a shell", [{"path": "bodies.Part_3.treatment", "value": "shell"}],
                        kind="part", ids=["Part_3"])])
     notes = _notes("make this part a shell", faces=[{"id": "Part_3_Face_1", "label": "Face 1"}])
-    first = CS.at_run_start("s1", notes, job_id="run-2", use_model=True, ask_fn=ask)
-    again = CS.at_run_start("s1", notes, job_id="run-2", use_model=True, ask_fn=ask)
+    first = CS.at_run_start("s1", notes, job_id="run-2", ask_fn=ask)
+    again = CS.at_run_start("s1", notes, job_id="run-2", ask_fn=ask)
     assert len(ask.calls) == 1 and first["edits"] == again["edits"]
     edits = {e["path"]: e["value"] for e in store["s1"]["edits"]}
     # the body asked is a shell; every other body stays what it was made as (a solid)
@@ -168,7 +168,7 @@ def test_at_run_start_never_raises(monkeypatch):
     def boom(sid):
         raise OSError("disk")
     monkeypatch.setattr(SPEC, "load", boom)
-    got = CS.at_run_start("s1", _notes("make it hex"), job_id="run-2", use_model=False)
+    got = CS.at_run_start("s1", _notes("make it hex"), job_id="run-2")
     assert got["failed"] == "OSError" and got["edits"] == []
 
 

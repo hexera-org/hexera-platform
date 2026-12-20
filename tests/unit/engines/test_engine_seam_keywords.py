@@ -24,9 +24,3 @@ def test_every_engines_tessellation_takes_every_keyword_the_seam_passes(engine):
     except TypeError as exc:
         raise AssertionError(f"{engine}.tessellate_to_stl{sig} does not take the seam's keywords: {exc}") from None
 
-
-def test_the_fea_payload_carries_the_notes_requirements_the_adapter_reads():
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import mesh_requirements as MR
-
-    assert MR.FILE in FD.PAYLOAD

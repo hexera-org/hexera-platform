@@ -22,9 +22,11 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.engines.fea_driver import CAD_DEFECT_GATE, QUALITY_GATE
 from meshpipeline.pipeline import graph as G
 from meshpipeline.pipeline import repair_handback as HB
+
+# the two MESH-2 gates (the FEA rules ladder that wrote them is gone, R1 20 Dec)
+CAD_DEFECT_GATE, QUALITY_GATE = HB.MESH2_GATES
 
 # A REAL MESH-2 record, shaped as engines/fea_driver.defect_at_failure returns it and
 # pipeline/executor.py puts it on state.

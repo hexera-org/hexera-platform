@@ -397,6 +397,17 @@ def _as_before(_ws):
     raise _AsBefore
 
 
+async def _opus_as_before(*_a, **_k):
+    """A solid's next step past the surface runs is Opus (R1, 20 Dec: engines/fea_engineer.drive)."""
+    raise _AsBefore
+
+
+def _solid_as_before(monkeypatch):
+    from meshpipeline.engines import fea_engineer as FE
+    monkeypatch.setattr(FD, "open_single_skins", _as_before)
+    monkeypatch.setattr(FE, "drive", _opus_as_before)
+
+
 def _drive(ws: Path, monkeypatch, state: dict):
     from meshpipeline.engines import runtime
 
@@ -474,7 +485,7 @@ def test_a_solid_and_faces_that_close_never_reach_the_surface_run(tmp_path, monk
         raise AssertionError("the surface run was started for a solid")
 
     monkeypatch.setattr(surface_run, "surface_pass", never)
-    monkeypatch.setattr(FD, "open_single_skins", _as_before)
+    _solid_as_before(monkeypatch)
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
     with pytest.raises(_AsBefore):                        # the solid path's next step, reached as before
         asyncio.run(FD.drive(tmp_path / "0", {"purpose": "structural"}, job_id="t", publish=None, run=_Run()))
@@ -483,7 +494,7 @@ def test_a_solid_and_faces_that_close_never_reach_the_surface_run(tmp_path, monk
 def test_a_closed_skin_with_a_gap_goes_on_as_before(tmp_path, monkeypatch):
     ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    monkeypatch.setattr(FD, "open_single_skins", _as_before)
+    _solid_as_before(monkeypatch)
     with pytest.raises(_AsBefore):
         asyncio.run(FD.drive(ws, {"purpose": "structural"}, job_id="t", publish=None, run=_Run()))
     assert surface_run.read(ws)["surface"]["kind"] == "gap" and shell_run.read(ws) == {}

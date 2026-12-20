@@ -13,7 +13,6 @@ from meshpipeline.contracts import model_inference as llm
 from meshpipeline.contracts.model_capacity import CapacityError
 from meshpipeline.contracts.model_inference import ModelRoundResult, ToolCallRequest
 from meshpipeline.engines import fea_ai as A
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines import fea_plan as P
 
 Q = math.pi / 2.0
@@ -310,47 +309,6 @@ def test_no_time_to_spare_still_uses_the_saved_decision(router):
     first = _decide()
     late = _decide(wait_s=5)
     assert inner.calls == 1 and late["status"] == "used" and late["decision"] == first["decision"]
-
-
-def test_a_busy_lever_pick_reuses_the_saved_pick(router):
-    from meshpipeline.contracts.decision_cache import CachingModelRouter, MemoryDecisions
-
-    opts = [{"lever": "a", "words": "first"}, {"lever": "b", "words": "second"}]
-    pick = ModelRoundResult(tool_calls=(ToolCallRequest(id="call_abcdef123", name=A.TOOL_LEVER,
-                                                        arguments=json.dumps({"lever": "b", "reason": "r"})),))
-    inner = _Busy(pick, CapacityError("busy"))
-    router(CachingModelRouter(inner, model_of=lambda _s: "gpt-test", store=MemoryDecisions(), mode="record"))
-    used = {"status": "used", "decision": {"analysis": "static"}}
-    state = {"user_id": "u1"}
-    a, _ = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state=state, job_id="j"))
-    b, rec = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state=state, job_id="j"))
-    assert a["lever"] == b["lever"] == "b" and rec["status"] == "used"
-
-
-# ------------------------------------------------------------------ AI-fea-8: levers ---------------------
-FAILED_FILL = {"pass": 1, "rc": 3, "built": False, "valid": False, "min_sicn": None, "cells": 0, "limit": 100,
-               "over": False, "short": [], "bad_surfaces": [4, 9], "out_of_memory": False}
-
-
-def test_the_ladders_own_lever_leads_the_options():
-    opts = L.lever_options(FAILED_FILL, [], {})
-    assert [o["lever"] for o in opts] == ["LAD-fea-2", "LAD-fea-1", "LAD-fea-6"]
-    assert L.next_lever(FAILED_FILL, [], {}) == opts[0]
-    pulled = [opts[0]]
-    assert [o["lever"] for o in L.lever_options(FAILED_FILL, pulled, {})] == []     # its surfaces were re-meshed already: the ladder stops
-
-
-def test_a_lever_is_only_ever_one_of_the_options(router):
-    opts = L.lever_options(FAILED_FILL, [], {})
-    used = {"status": "used", "decision": {"analysis": "static"}}
-    router(_Router(_answer({"lever": "LAD-fea-1", "reason": "gentler"}, A.TOOL_LEVER)))
-    lever, picked = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state={}))
-    assert lever["lever"] == "LAD-fea-1" and picked["status"] == "used"
-    router(_Router(_answer({"lever": "LAD-fea-4", "reason": "x"}, A.TOOL_LEVER)))
-    lever, picked = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai=used, state={}))
-    assert lever["lever"] == "LAD-fea-2" and picked["status"] == "invalid"
-    lever, picked = asyncio.run(A.choose_lever(opts, FAILED_FILL, ai={"status": "off"}, state={}))
-    assert lever["lever"] == "LAD-fea-2" and picked == {}
 
 
 # ------------------------------------------------------------------ the plan, on a real part --------------

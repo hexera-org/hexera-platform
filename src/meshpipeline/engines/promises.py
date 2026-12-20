@@ -25,7 +25,6 @@ from meshpipeline.engines import mesh_requirements as MR
 
 logger = logging.getLogger(__name__)
 
-RULE_LIST = "NOTE-35"            # one promise list from everything the user was told was set
 RULE_CHECK = "NOTE-36"           # each promise checked against the planner's inputs before meshing; mended or told
 FILE = "promises.json"
 #: a size held to within this share of the value promised
@@ -452,38 +451,10 @@ def _lost_faces(fm, faces: Iterable[str], sigs: Mapping) -> list[str]:
     return out
 
 
-def held_reach(ws: Path | str, plan: dict) -> dict:
-    """NOTE-36 on the plan, before meshing: a promise "S on these faces, G elsewhere" is held in VOLUME by each zone's
-    size and reach, not by its size alone. A rules' zone brought finer by the user's size keeps that size only
-    AREA_REACH sizes deep (as the user's own area does, engines/fea_plan.user_sized) - its own reach, meant for its own
-    size, held the pick's 0.5 mm through a 17 mm wall (dev, 11 Dec, PLAN-fea-44). A zone whose rule set its size keeps
-    its reach. Mends the plan in place and records each zone mended; never raises."""
-    try:
-        from meshpipeline.engines import fea_plan as P
-        reach_x = float(getattr(P, "AREA_REACH", 3.0))
-        mended = []
-        for z in plan.get("zones") or []:
-            size, rule = float(z.get("size_m") or 0.0), float(z.get("rule_size_m") or 0.0)
-            if z.get("kind") == "part" or not z.get("user") or not 0.0 < size < rule * (1.0 - 1e-6):
-                continue
-            cap = reach_x * size
-            if float(z.get("reach_m") or 0.0) > cap * (1.0 + 1e-6):
-                mended.append({"zone": z.get("id"), "reach_m": z["reach_m"], "now_m": cap})
-                z["reach_m"] = cap
-        if mended:
-            logger.info("promises: %d zone(s) brought finer by a size you asked held it too deep - capped", len(mended))
-            got = read(ws)
-            write(ws, {**got, "reach_capped": mended})
-        return plan
-    except Exception as exc:  # noqa: BLE001 - the plan as made
-        logger.warning("promises: reach not checked (%s)", type(exc).__name__)
-        return plan
-
-
 def mend_solid(state: Mapping | None, asked: Mapping | None, part_sizes: Mapping | None, sizes: dict | None,
                record: Mapping, surface, diag_m: float) -> tuple[dict | None, dict | None]:
     """NOTE-36's check on the solid route, with no workspace: (the sizes to plan with, {promises, disagreements,
-    results} or None when nothing was promised). THE ONE COPY the run (keep_solid) and the plan step's cost
+    results} or None when nothing was promised). THE ONE COPY the plan step's cost
     (engines/fea_plan_options.requirements_plan) both use, so the count on the plan card is the run's own. Raises
     only what its callers guard."""
     from meshpipeline.engines import fea_plan as P
@@ -506,31 +477,6 @@ def mend_solid(state: Mapping | None, asked: Mapping | None, part_sizes: Mapping
         # the whole mesh's own size back on every part a pick's words were taken off (PLAN-fea-33)
         mended = FR.whole_sizes(mended, req, parts, base_m=P.base_size(diag_m))
     return mended, {**built, "results": results}
-
-
-async def keep_solid(ws: Path | str, state: Mapping | None, asked: Mapping | None, part_sizes: Mapping | None,
-                     sizes: dict, record: Mapping, surface, diag_m: float, *, publish=None) -> dict:
-    """NOTE-35/36 ON THE SOLID ROUTE, before the first planning: the promise list built from the run's state and its
-    reading, checked against the sizes the planner is about to be handed, mended where exact (the whole mesh's own
-    size given back to a part a pick's words were taken off), kept in the workspace for the report (settle), and each
-    promise not held as asked said on the progress line BEFORE the mesh starts. Returns the sizes to plan with; the
-    sizes as given when nothing was promised or the guard itself fails (logged, never fatal)."""
-    try:
-        mended, kept = mend_solid(state, asked, part_sizes, sizes, record, surface, diag_m)
-        if kept is None:
-            return sizes
-        built, results = kept, kept["results"]
-        write(ws, {**built, "route": "solid", "results": results})
-        for d in built["disagreements"]:
-            logger.info("promises: the readers disagreed on %r - kept %s", d["quote"][:80], d["kept"])
-        if publish is not None:
-            from meshpipeline.contracts import narration as _N
-            for i, line in enumerate(lines(results)):
-                await _N.asay(publish, line, op_id=f"fea:promise:{i}")
-        return mended
-    except Exception as exc:  # noqa: BLE001 - the run as before, said in the log
-        logger.warning("promises: not checked before meshing (%s)", type(exc).__name__, exc_info=True)
-        return sizes
 
 
 #: what became of one ask of a chat turn (turn_outcome)
@@ -1096,5 +1042,4 @@ def settle(rows: list[dict], kept: Mapping | None) -> list[dict]:
     return out
 
 
-__all__ = ["AFTER", "DIFFERENTLY", "FILE", "MET", "NOT_CHECKED", "NOT_MET", "RULE_CHECK", "RULE_LIST",
-           "RULE_MODEL_SIZE", "RULE_TREATMENT", "build", "model_limit_rows", "model_size_rows", "with_typed_size", "check_shell", "check_solid", "delivered_bodies", "settle_shell", "treatment_rows", "from_pick", "held_reach", "keep_solid", "lines", "mend_solid", "turn_outcome", "not_checked", "read", "settle", "where_words", "write"]
+__all__ = ["AFTER", "DIFFERENTLY", "FILE", "MET", "NOT_CHECKED", "NOT_MET", "RULE_CHECK",            "RULE_MODEL_SIZE", "RULE_TREATMENT", "build", "model_limit_rows", "model_size_rows", "with_typed_size", "check_shell", "check_solid", "delivered_bodies", "settle_shell", "treatment_rows", "from_pick", "lines", "mend_solid", "turn_outcome", "not_checked", "read", "settle", "where_words", "write"]

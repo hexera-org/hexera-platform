@@ -400,19 +400,6 @@ def test_a_run_its_machine_cannot_hold_is_stopped_as_out_of_memory(monkeypatch, 
     assert out["out_of_memory"] and not out["timed_out"] and "out of memory" in out["log_tail"]
 
 
-def test_the_fea_watch_stops_for_memory_as_the_kill_run_3_answers(monkeypatch, tmp_path):
-    from meshpipeline.engines.gmsh import gmsh_runner as G
-    from meshpipeline.sandbox import safe_exec
-    monkeypatch.setattr(safe_exec, "_over_memory", lambda: (30.1, 32.0))
-    w = safe_exec.run_watched(_py("import time\nprint('x', flush=True)\ntime.sleep(30)"),
-                              log_path=tmp_path / "l.log", hard_timeout=30, stall_s=5.0, poll_s=0.1)
-    assert w.stopped == "memory"
-    monkeypatch.setattr(safe_exec, "run_watched", lambda *a, **k: w)
-    out = G._run_fea_watched(tmp_path, timeout=100)
-    from meshpipeline.engines.fea_driver import _out_of_memory
-    assert out["out_of_memory"] and _out_of_memory(out)
-
-
 def test_a_run_out_of_memory_runs_again_one_machine_up(tmp_path):
     from meshpipeline.contracts import mesh_machine as MM
     oom = {"rc": -1, "timed_out": False, "out_of_memory": True, "used_gib": 29.5}

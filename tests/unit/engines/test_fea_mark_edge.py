@@ -16,8 +16,9 @@ def _mark(words: str, **ask) -> dict:
 
 def test_the_marks_spot_says_when_the_ask_runs_along_the_edge():
     assert MR._spot_of(_mark("finer here")) == {"spot_m": [0.05, 0.0, 0.01, 0.004]}
-    assert MR._spot_of(_mark("finer along this edge"))["spot_along"] is True
-    # the model's reading stands when it read the mark
+    # no word rule reads the mark's words (20 Dec): unread, "along this edge" is made at the spot
+    assert "spot_along" not in MR._spot_of(_mark("finer along this edge"))
+    # the model's reading decides
     assert MR._spot_of(_mark("make this lip crisp", along="edge", understood="finer along the lip"))["spot_along"]
     assert "spot_along" not in MR._spot_of(_mark("finer along this edge", understood="finer at the spot only"))
     assert "spot_along" not in MR._spot_of({**_mark("coarser along this edge"),

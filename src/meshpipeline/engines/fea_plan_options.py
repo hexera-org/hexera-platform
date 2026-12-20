@@ -289,7 +289,7 @@ def requirements_plan(record: dict, surface, diag_m: float, *, asked: dict | Non
     except Exception:  # noqa: BLE001 - costed as before
         import logging
         logging.getLogger(__name__).warning("plan options: promises not checked for the cost", exc_info=True)
-    plan, _said = FD.size_choice(state or {}, given["record"], surface, diag_m, levers=[],
+    plan, _said = FD.size_choice(state or {}, given["record"], surface, diag_m,
                                  ceiling_s=FD.ceiling_for(None), ai=ai, kept=kept, key=key, target=target,
                                  sizes=sizes or None)
     return given["record"], plan, given["finer"]
@@ -352,7 +352,7 @@ def over_ask_words(elements: int) -> str:
 # #
 
 _PLANNING_SOURCES = ("engines/fea_driver.py", "engines/fea_plan.py", "engines/fea_size_field.py",
-                     "engines/fea_ai.py", "engines/fea_ladder.py", "engines/fea_plan_options.py",
+                     "engines/fea_ai.py", "engines/fea_plan_options.py",
                      "cad/fea_measure.py", "cad/fea_assembly.py", "cad/fea_features.py", "cad/fea_joins.py")
 
 

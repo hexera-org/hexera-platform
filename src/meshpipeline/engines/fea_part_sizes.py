@@ -1,6 +1,6 @@
 # Responsibility: The FEA route's use of the user's words tied to parts (cad/part_words, NOTE-4): the element sizes they asked for, part by part ("3-4 mm for the frame rail, 1.5-2 mm for the bolts"), handed to the plan as checked sizes (PLAN-fea-29), with the mapping and the pictures kept in the plan for the console.
-# Boundaries: asks once per run through cad/part_words and applies nothing itself; engines/fea_plan.user_sized holds the sizes. With FEA_AI off, no words, or no answer: nothing applied, said (AI-fea-6's pattern) - never a failed run.
-# Collaborates with: engines/fea_driver.py (calls decide, passes per_part to every plan), cad/part_words.py (the shared reading), engines/fea_ai.py (FEA_AI).
+# Boundaries: asks once per run through cad/part_words and applies nothing itself; engines/fea_plan.user_sized holds the sizes. With no words or no answer: nothing applied, said (AI-fea-6's pattern) - never a failed run.
+# Collaborates with: engines/fea_driver.py (calls decide, passes per_part to every plan), cad/part_words.py (the shared reading).
 """SIZES PER PART FROM THE USER'S NOTES, ON THE FEA ROUTE (AI-fea-9): cad/part_words reads which parts each phrase
 means and the user's own numbers; the entries that ask for a size become {part id: {"min_m", "max_m"}} for the plan."""
 from __future__ import annotations
@@ -12,8 +12,6 @@ from pathlib import Path
 from meshpipeline.cad import part_words as PW
 
 RULE = "AI-fea-9"
-#: VER-19: "the size the last mesh had there" is the size the last plan really held there
-RULE_LAST_SIZE = "VER-19"
 CONSUMER = "fea_part_sizes"
 PURPOSE = "FEA: quadratic tetrahedra of a solid (structural)"
 
@@ -25,12 +23,11 @@ with_picks = PW.with_picks
 
 
 async def decide(ws: Path, record: Mapping, surface, state: Mapping, *, job_id: str = "", run=None,
-                 enabled: bool | None = None, wait_s: float = PW.TIMEOUT_S) -> dict:
-    """The parts' sizes the notes ask for, read once (cad/part_words.decide on this route): never raises."""
-    from meshpipeline.engines.fea_ai import FEA_AI
-
+                 wait_s: float = PW.TIMEOUT_S) -> dict:
+    """The parts' sizes the notes ask for, read once by the model (cad/part_words.decide on this route): never
+    raises."""
     return await PW.decide(ws, record, surface, state, consumer="fea_part_sizes", purpose=PURPOSE, job_id=job_id, run=run,
-                           enabled=FEA_AI if enabled is None else enabled, wait_s=wait_s)
+                           wait_s=wait_s)
 
 
 def without_unsized_marks(ps: Mapping | None, notes) -> Mapping | None:
@@ -48,8 +45,6 @@ def without_unsized_marks(ps: Mapping | None, notes) -> Mapping | None:
     return {**ps, "entries": entries}
 
 
-#: NOTE-31: words sent with faces picked never size a whole part
-RULE_PICK_NOT_PART = "NOTE-31"
 NOT_ON_PICK_WORDS = "could not be placed on the faces you picked, so no size was changed for it"
 
 
@@ -392,10 +387,6 @@ def _changed_area(v: Mapping, faces: set[str], zones: list, whole: Mapping[str, 
             "name": v.get("name") or "", **{k: v[k] for k in _MARKED if k in v},
             **({"last_measured": True} if measured > 0 else {}),
             **_chosen(v), **_spot(v)}
-
-
-#: VER-mark23
-RULE_MEASURED_LAST = "VER-mark23"
 
 
 def with_measured(scaled: Mapping[str, Mapping], measure) -> dict:

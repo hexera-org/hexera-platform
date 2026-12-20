@@ -435,7 +435,7 @@ def proceeded(session: Any, record: Mapping | None = None) -> bool:
         return False
 
 
-def read_now(session: Any, *, owner_id: str = "", use_model: bool | None = None) -> dict:
+def read_now(session: Any, *, owner_id: str = "") -> dict:
     """Read the user's words as they stand into the spec (the model once per change of the words or the facts), drop
     the edits the newer words overtook (NOTE-spec3), keep it, and answer the panel - with `ask`: the one question, the
     first time it comes up. Blocking (call it off the event loop). Never raises."""
@@ -456,7 +456,7 @@ def read_now(session: Any, *, owner_id: str = "", use_model: bool | None = None)
             return _view(record, facts, status="ready")
         went = proceeded(session, record)
         record, ask = _read_into(sid, record, words, facts, key, route=route,
-                                 owner_id=owner_id or str(getattr(session, "owner_id", "")), use_model=use_model)
+                                 owner_id=owner_id or str(getattr(session, "owner_id", "")))
         out = _view(record, facts, status="ready")
         if ask and went:
             # NOTE-spec16: nothing asks a question once Proceed was pressed - the run goes on what it has
@@ -470,14 +470,12 @@ def read_now(session: Any, *, owner_id: str = "", use_model: bool | None = None)
 
 
 def _read_into(sid: str, record: Mapping, words: list[dict], facts: Mapping, key: str, *, route: str,
-               owner_id: str, use_model: bool | None) -> tuple[dict, str]:
+               owner_id: str) -> tuple[dict, str]:
     """Read `words` into the spec and keep it (the edits the newer words overtook dropped, NOTE-spec3): (the record
     kept, the one question when it is new). Blocking; raises what the store raises."""
     from meshpipeline.agents.intake import model_spec_reader as R
-    if use_model is None:
-        from meshpipeline.engines.fea_ai import FEA_AI
-        use_model = bool(FEA_AI)
-    got = R.read_sync(words, facts, session_id=sid, owner_id=owner_id, use_model=use_model)
+    # (the model reads the words: no rules reading is switched in by a flag - FEA_AI went on 20 Dec)
+    got = R.read_sync(words, facts, session_id=sid, owner_id=owner_id)
     edits = MS.edits_overtaken(record.get("edits") or [], record.get("read"), got)
     asked = list(record.get("asked") or [])
     question = str(got.get("question") or "")
@@ -525,7 +523,7 @@ def mark_for_run(session: Any, *, owner_id: str = "") -> str:
         return ""
 
 
-def read_for_run(session_id: str, *, use_model: bool | None = None) -> str:
+def read_for_run(session_id: str) -> str:
     """NOTE-spec10, AT THE RUN'S START: read the words kept at "go" when no reading of them landed since - waited for
     with no clock (a big part's brief takes minutes). "" when there was nothing to read, "read" when read now, "failed"
     when the reading could not be made (the run goes with the reading before, and says so). Blocking. Never raises."""
@@ -544,7 +542,7 @@ def read_for_run(session_id: str, *, use_model: bool | None = None) -> str:
             save(session_id, record)
             return ""
         _read_into(session_id, record, words, facts, key_of(words, facts), route=str(pend.get("route") or ROUTE_FEA),
-                   owner_id=str(pend.get("owner_id") or ""), use_model=use_model)
+                   owner_id=str(pend.get("owner_id") or ""))
         return "read"
     except Exception as exc:  # noqa: BLE001 - said on the run by the caller
         logger.warning("model spec: the words kept for the run were not read (%s: %s) - session=%s",

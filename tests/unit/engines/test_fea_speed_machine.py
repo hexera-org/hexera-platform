@@ -22,7 +22,6 @@ from meshpipeline.contracts.mesh_execution import SubmissionIndeterminate
 from meshpipeline.engines import determinism as D
 from meshpipeline.engines import fea_driver as FD
 from meshpipeline.engines import fea_plan_options as PO
-from meshpipeline.engines import fea_tetwild as TW
 from meshpipeline.engines.gmsh import fea_adapter as FA
 
 WALL = FD.ceiling_for(None)
@@ -173,17 +172,6 @@ def test_an_indeterminate_vm_request_is_never_fallen_back_from(tmp_path, remote,
     assert not remote["job"]
 
 
-def test_the_driver_takes_the_machine_the_pass_really_ran_on(tmp_path):
-    vm = _run_machine(857_000)
-    second = MM.fallback(vm)
-    got = FD._fell_back(tmp_path, "", 1, vm, {"rc": 0, "ran_on": second})
-    assert got["machine"] == "n2-highmem-16" and MM.read(tmp_path)["why"] == "speed_fallback"
-    third = MM.fallback(second)
-    got = FD._fell_back(tmp_path, "", 1, second, {"rc": 0, "ran_on": third})
-    assert got["where"] == "cloud_run" and MM.read(tmp_path)["why"] == "vm_unavailable"
-    assert FD._fell_back(tmp_path, "", 1, vm, {"rc": 0, "ran_on": vm}) is vm
-
-
 def test_the_fill_and_surface_workers_never_run_more_than_32_threads(monkeypatch):
     # MESH-25 / MESH-23: a memory-picked 64-vCPU machine still uses 32 (64 measured slower than 32)
     assert D.MAX_GMSH_THREADS == 32
@@ -216,10 +204,3 @@ def test_the_estimate_row_names_the_machine_the_run_uses_and_its_time_on_those_c
     assert r["fits_standard"] is True and r["standard"] is False
     assert PO._machine_words(r) == "on a faster machine (16 cores)"
 
-
-def test_the_last_rung_runs_on_the_speed_machine_too():
-    process, files = FD.memory_need(857_000.0)
-    got = TW.rung_machine(857_000.0, process, files, margin=FD.MEMORY_MARGIN)
-    assert got["machine"] == MM.SPEED_MACHINE_NAME and got["ftetwild"]["workers"] == 32
-    small = TW.rung_machine(50_000.0, *FD.memory_need(50_000.0), margin=FD.MEMORY_MARGIN)
-    assert small["where"] == "cloud_run"

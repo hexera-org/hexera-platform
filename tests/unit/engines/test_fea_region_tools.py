@@ -73,12 +73,6 @@ def test_better_shapes_at_the_worst_cluster(loaded):
         assert res.mesh is mesh and res.note
 
 
-def test_wall_thickness_is_measured_through_the_solid(loaded):
-    mesh, _cad = loaded
-    reg = RT.region_from_ball(mesh, np.array([0.006, 0.006, 0.006]), 0.004)
-    assert RT.wall_thickness(mesh, reg) == pytest.approx(0.006, rel=0.05)
-
-
 def test_never_raises_and_says_why(loaded):
     mesh, cad = loaded
     assert not RT.apply_tool(mesh, cad, "no_such_tool", {}).ok

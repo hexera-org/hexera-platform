@@ -42,16 +42,6 @@ def test_a_fold_is_a_warning_on_the_stage_and_names_its_faces():
     assert not any("paper-thin fold" in w for w in warnings(_facts(fx.wedge(20.0))))
 
 
-def test_no_mesh_built_is_said_as_that_never_as_bad_elements():
-    from meshpipeline.contracts.failure_cause import _fea_quality
-    from meshpipeline.engines.fea_driver import ladder_words
-
-    passes = [{"pass": 1, "built": False, "bad_surfaces": [34, 35]}, {"pass": 2, "built": False, "bad_surfaces": []}]
-    assert "built a mesh - the fill could not start" in ladder_words(passes, [{"lever": "LAD-fea-2"}])
-    what, nxt = _fea_quality({"fea": True, "built_none": True, "passes": 2})
-    assert "could not fill this part" in what and "degenerate" not in what and "sliver or fold" in nxt
-
-
 # ------------------------------------------- on top of each other, measured (24 Oct, real assemblies) ----
 _FIX = __import__("pathlib").Path(__file__).resolve().parents[2] / "fixtures" / "geometry" / "fea_fold"
 

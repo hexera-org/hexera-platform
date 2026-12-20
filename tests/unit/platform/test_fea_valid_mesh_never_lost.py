@@ -275,36 +275,6 @@ def test_the_user_reads_how_much_disk_it_needed():
     assert "kept" in what and "run it again" in nxt.lower()
 
 
-def test_the_fea_driver_ends_the_attempt_on_a_result_too_big_for_the_worker(tmp_path, monkeypatch):
-    import asyncio
-    import json as _json
-    from types import SimpleNamespace
-
-    pytest.importorskip("gmsh")
-    from tests import fea_fixtures as fx
-    from tests.unit.engines import test_fea_driver as TD
-
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import runtime
-
-    ws = TD._stage(fx.plate_with_hole(), tmp_path / "big") if hasattr(TD, "_stage") else None
-    if ws is None:
-        pytest.skip("no staging helper")
-    calls = []
-
-    def mesher(w, timeout):
-        calls.append(1)
-        return {"rc": crc.RC_INFRASTRUCTURE, "timed_out": False,
-                "too_big_for_worker": {"need_bytes": 50e9, "free_bytes": 20e9}, "log_tail": crc.TOO_BIG_MARKER}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda _n: SimpleNamespace(run_cartesian_mesh=mesher))
-    ok, marker, _o = asyncio.run(FD.drive(ws, {"purpose": "structural"}, job_id="t-big", publish=None,
-                                          run=TD._Run(), source_path=str(ws / "upload.step")))
-    assert not ok and marker == FD.TOO_BIG and calls == [1]
-    ref = _json.loads((ws / "preflight_refusal.json").read_text())
-    assert ref["cause"] == "run_infrastructure" and ref["facts"]["too_big_for_worker"]["need_bytes"] == 50e9
-
-
 def test_only_a_real_fea_manifest_makes_the_view_optional(tmp_path):
     import json as _json
 

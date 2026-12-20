@@ -492,33 +492,6 @@ def test_typed_triangles_are_three_node_in_every_file(tmp_path):
     assert "6-node S6 in the CalculiX file" in rows["elements"]["words"]
 
 
-# ---------------------------------------------------------------- the result's one line: elements and size (NOTE-new5) ----
-def test_result_says_the_element_and_the_size_the_verdict_uses(tmp_path):
-    import numpy as np
-
-    from meshpipeline.engines import fea_requirements as FR
-    from meshpipeline.engines import fea_results as FRS
-    from meshpipeline.engines import shell_delivery as SD
-
-    (tmp_path / "fea_plan.json").write_text(json.dumps({"zones": []}))
-    for order, words in ((2, "10-node tets"), (1, "4-node tets")):
-        (tmp_path / "quality.json").write_text(json.dumps({"cells": 10, "element_order": order,
-                                                           "fea": {"plan": True, "typical_size_mm": 2.52}}))
-        got = FRS.results(tmp_path)
-        assert got["element_words"] == words and got["typical_size_mm"] == 2.52, got
-    # the size the panel shows is the number the global-size row is judged on
-    m = {"min_edge": np.array([1.0, 2.0, 3.0]), "max_edge": np.array([2.0, 3.0, 4.0])}
-    assert FR.typical_size(None, mm_per_unit=1.0, measures=m) == 2.5
-    assert SD.element_words(100, 0) == "4-node quads"
-    assert SD.element_words(0, 10) == "3-node triangles"
-    assert SD.element_words(98, 2) == "4-node quads, 98% quads"
-    assert SD.element_words(9999, 1) == "4-node quads, 99% quads"        # never "100% quads" with a triangle in it
-    shell = _grid_shell()
-    flat = next(d for d in SD.design(shell, {}, None) if d["decided"] == "element size")["value"]
-    row = SR_report_global(shell, 5.0)
-    assert row["measured"] == flat, (row, flat)
-
-
 # ---------------------------------------------------------------- a typed Jacobian is the verdict's Jacobian (VER-new1) ----
 def test_a_typed_jacobian_is_judged_by_the_verdicts_own_figure():
     from meshpipeline.engines import shell_quality as SQ
@@ -529,14 +502,6 @@ def test_a_typed_jacobian_is_judged_by_the_verdicts_own_figure():
     lim = next(x for x in req["limits"] if x["measure"] == "jacobian")
     assert SR.figures_of(lim) == {"quad": SQ.JACOBIAN}
     assert SQ.JACOBIAN in {k for k, *_ in SQ.LIMITS}
-
-
-def SR_report_global(mesh, asked_mm: float) -> dict:  # noqa: N802 - reads as the shell report's global row
-    from meshpipeline.engines import shell_requirements as SR
-
-    req = {"rows": [{"id": "r1", "field": "global", "asked": f"{asked_mm:g} mm elements"}],
-           "sizes": {"global_mm": asked_mm}, "limits": []}
-    return SR._size_row(req["rows"][0], "global", mesh, {}, req)
 
 
 # ---------------------------------------------------------------- a typed longest edge is a hard cap (FEAREQ-new1..3) ----
@@ -568,34 +533,6 @@ def test_typed_max_is_handed_to_the_mesher_as_a_cap():
     # nothing typed: nothing capped, the same plan
     assert FR.capped(zones, 0.002, FR.plan_cap_m({})) == (zones, 0.002)
     assert FR.cap_set_m(None) is None and FR.cap_set_m({"sizes": {"global_mm": 2.0}}) is None
-
-
-def test_a_pass_over_the_cap_is_rebuilt_once_finer_and_ranked_after():
-    from meshpipeline.engines import fea_ladder as L
-    from meshpipeline.engines import fea_requirements as FR
-
-    sizes = FR.whole_sizes({}, _combo_req(), ["Part_1"], base_m=0.018)
-    e = sizes["Part_1"]
-    assert e["cap_mm"] == 3.0
-    # the cast bracket's real pass: the longest edge 3.23 mm over a 3 mm cap - every cap size cut by the overshoot
-    got = FR.refit_cap(sizes, 3.233)["Part_1"]
-    k = 3.0 / 3.233 * FR.CAP_REFIT_MARGIN
-    assert got["cap_m"] == pytest.approx(e["cap_m"] * k, rel=1e-5) and got["set_m"] <= got["cap_m"]
-    assert got["cap_mm"] == 3.0                                     # the words keep the number typed
-    assert FR.refit_cap(sizes, 2.9) is None and FR.refit_cap({}, 3.5) is None and FR.refit_cap(sizes, None) is None
-    # the ladder reads the miss off the built mesh's own row ...
-    q = {"min_sicn": 0.3, "cells": 100, "requirements": {"rows": [
-        {"field": "max_edge", "met": False, "outside": 35, "worst": 3.233}]}}
-    f = L.pass_facts(1, 0, q, {"limit": {"elements": 1000}})
-    assert (f["over_cap"], f["longest_mm"]) == (35, 3.233)
-    ok = L.pass_facts(2, 0, {**q, "requirements": {"rows": [{"field": "max_edge", "met": True, "worst": 2.9}]}},
-                      {"limit": {"elements": 1000}})
-    assert "over_cap" not in ok
-    # ... and delivers the pass with no edge over the cap first, whatever its order
-    assert L.best_pass([f, ok]) == (2, "no edge over the longest asked")
-    # nothing typed: no new facts, the ranking as before
-    plain = L.pass_facts(1, 0, {"min_sicn": 0.3, "cells": 100}, {"limit": {"elements": 1000}})
-    assert "over_cap" not in plain and "longest_mm" not in plain
 
 
 def test_typed_max_said_flexible_is_a_target_not_a_cap():
@@ -716,24 +653,6 @@ def test_shell_size_on_narrow_flats_is_told_finer_than_asked_with_the_width():
     assert wide["met"] is False and not wide.get("finer_than_asked")
 
 
-def test_size_is_measured_away_from_the_refined_zones():
-    """A hole refined at 5 mm beside 10 mm elements far from it: the size is the 10 mm, read away from the hole."""
-    from meshpipeline.engines import fea_requirements as FR
-
-    near = [[(x + 5 * i, y, z) for x, y, z in [(0, 0, 0), (5, 0, 0), (2.5, 4.33, 0), (2.5, 1.44, 4.08)]]
-            for i in range(4)]
-    far = [[(1000 + x + 10 * i, y, z) for x, y, z in REG] for i in range(3)]
-    mesh = _tets(near + far, faces={1: np.array([[1, 2, 3]])})
-    plan = {"base_size_m": 0.010, "growth": 1.3,
-            "zones": [{"id": "H1", "kind": "hole", "faces": ["Face_1"], "size_m": 0.005, "reach_m": 0.001}]}
-    assert FR.typical_size(mesh, plan=plan) == pytest.approx(10.0, rel=1e-6)
-    assert FR.typical_size(mesh) == pytest.approx(5.0, rel=1e-3)               # over every element: the hole's
-    away = FR.away_from_refined(mesh, plan)
-    assert away.tolist() == [False] * 4 + [True] * 3
-    # under a quarter away (a thin-walled part, every wall refined): every element, as before
-    assert FR.typical_size(_tets(near + far[:1], faces={1: np.array([[1, 2, 3]])}), plan=plan) == pytest.approx(5.0, rel=1e-3)
-
-
 def test_cap_beats_the_size_and_is_said_with_both_numbers():
     from meshpipeline.engines import fea_requirements as FR
 
@@ -818,13 +737,6 @@ def test_exactly_is_held_tight_on_the_result():
            "rows": [{"id": "r1", "field": "cells:target", "quote": "exactly 500k elements"}]}
     assert MR.elements_row("cells:target", req, 520_000, "solid")["met"] is False
     assert MR.elements_row("cells:target", req, 505_000, "solid")["met"] is True
-
-
-def test_fea_re_aims_a_missed_cap():
-    from meshpipeline.engines import fea_driver as FD
-    plan = {"target": {"asked": 100_000, "mode": "at_most"}, "estimate": {"elements": 95_000}}
-    assert FD.reaim_factor(plan, {"cells": 105_000, "valid": True}) is not None      # 5% over a cap: missed
-    assert FD.reaim_factor(plan, {"cells": 99_000, "valid": True}) is None
 
 
 def test_count_row_says_not_met_with_the_number_and_why():

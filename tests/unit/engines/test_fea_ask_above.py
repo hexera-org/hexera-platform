@@ -2,9 +2,7 @@
 # Boundaries: a small part built in the test (tests/fea_fixtures.py), the size built without asking set small by monkeypatch so the suite stays quick; the drive test never starts a mesher.
 from __future__ import annotations
 
-import asyncio
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -13,7 +11,6 @@ gmsh = pytest.importorskip("gmsh")
 
 from tests import fea_fixtures as fx  # noqa: E402
 
-from meshpipeline.contracts import failure_cause as FC  # noqa: E402
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
 from meshpipeline.engines import fea_plan_options as PO  # noqa: E402
 
@@ -106,11 +103,11 @@ def test_size_choice_holds_an_unpicked_plan_and_not_a_picked_full_one(plate, mon
 
     monkeypatch.setattr(FD, "choose_plan", spy)
     monkeypatch.setattr(FD, "ask_above", lambda: 10**12)
-    FD.size_choice({"fea_plan_choice": "full"}, record, surface, diag, levers=[], ceiling_s=None, ai=None, kept=None,
+    FD.size_choice({"fea_plan_choice": "full"}, record, surface, diag, ceiling_s=None, ai=None, kept=None,
                    key="")
     assert seen == [False]
     seen.clear()
-    FD.size_choice({}, record, surface, diag, levers=[], ceiling_s=None, ai=None, kept=None, key="")
+    FD.size_choice({}, record, surface, diag, ceiling_s=None, ai=None, kept=None, key="")
     assert seen and seen[0] is True
 
 
@@ -120,42 +117,8 @@ def test_a_kept_stage_plan_past_it_is_planned_again_under_it(plate, monkeypatch)
     n = int(full["estimate"]["elements"])
     monkeypatch.setattr(FD, "ask_above", lambda: n // 3)
     monkeypatch.setattr(PO, "kept_plan", lambda kept, key, which: full if which == PO.FULL else None)
-    plan, _said = FD.size_choice({}, record, surface, diag, levers=[], ceiling_s=None, ai=None, kept={"x": 1}, key="k")
+    plan, _said = FD.size_choice({}, record, surface, diag, ceiling_s=None, ai=None, kept={"x": 1}, key="k")
     assert plan["estimate"]["elements"] <= n // 3 and plan.get("held")
-
-
-class _Run:
-    async def fence(self, _why):
-        return None
-
-    def note_authoring(self):
-        pass
-
-    def note_native_run(self, produced_usable_mesh):
-        pass
-
-    def outcome(self, produced_deliverable, failure_marker="", exhausted=False):
-        return SimpleNamespace(produced_deliverable=produced_deliverable, terminal_value=failure_marker)
-
-
-def test_the_run_asks_before_meshing_and_never_starts_the_mesher(tmp_path, monkeypatch):
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.preflight import read_refusal
-
-    ws = _stage(fx.plate_with_hole(), tmp_path / "asked")
-    monkeypatch.setattr(FD, "ask_above", lambda: 20)
-
-    def no_mesher(_n):
-        raise AssertionError("the mesher was started")
-
-    monkeypatch.setattr(runtime, "get_engine", no_mesher)
-    ok, marker, _o = asyncio.run(FD.drive(ws, {}, job_id="t-ask", publish=None, run=_Run()))
-    assert not ok and marker == FD.BUILD_FAILED
-    ref = read_refusal(ws)
-    assert ref is not None and ref.cause == FC.FailureCause.NOT_BUILT.value
-    what, nxt = FC.describe(ref.cause, ref.facts)
-    assert "nothing was meshed" in what and "type an element count" in what
-    assert "stop the same way" in nxt
 
 
 def test_typed_sizes_past_it_are_said_before_the_run():

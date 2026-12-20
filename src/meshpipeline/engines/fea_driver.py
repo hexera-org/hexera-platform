@@ -1,21 +1,15 @@
-# Responsibility: Build an FEA mesh for one builder attempt: measure the staged solid, ask the AI once for its judgement calls (engines/fea_ai: checked, made exact by the rules), compute the plan, check its element count before meshing, run the engine adapter, and pull the lever ladder when a measured check fails.
-# Boundaries: repeatable. It authors nothing a model could get wrong - the model only picks from declared choices, through the AI decision cache, and no answer means the rules' own plan - and it publishes nothing itself (what the user reads comes through finalize and the manifest).
-# Collaborates with: agents/builder/invoke.py (calls drive through EngineSpec.build_driver_for), engines/fea_plan.py, engines/fea_size_field.py, engines/fea_ladder.py, engines/gmsh/fea_adapter.py (run in the mesh runner), contracts/decision_record.py (every decision cited), engines/preflight.py (the stop before meshing).
-"""THE FEA DRIVER (FEA build step 4).
+# Responsibility: The FEA shell and shell + solid routes' run driver (the kept routes with no Opus path yet), and the rules FEA plan the stage's sizing, the shell + solid run's solid region and CAD repair's product_fea check still read (choose_plan, size_choice, make_plan, write_plan); every solid mesh is handed to the AI mesh engineer (engines/fea_engineer).
+# Boundaries: no solid is planned, laddered or delivered here: a solid run is Opus's (driver_for), and a hex model that could not be built, a shell or shell + solid mesh that was not made, and the solid beside a mixed mesh are handed to Opus with why, said (solid_instead, R1 20 Dec). It publishes nothing itself beyond those lines (what the user reads comes through finalize and the manifest).
+# Collaborates with: agents/builder/invoke.py (calls drive through EngineSpec.build_driver_for), engines/fea_engineer.py (every solid), engines/shell_run.py and engines/mixed_run.py (the shell and mixed meshes, in processes of their own), engines/fea_plan.py, engines/fea_size_field.py, engines/fea_plan_options.py (the stage's sizing), engines/product_mesh_check.py (CRS), contracts/decision_record.py (every decision cited).
+"""THE FEA DRIVER: the shell and shell + solid routes.
 
 One attempt:
 
-1. measure the staged solid (cad/fea_measure on geometry.step, the metre B-rep every gmsh run
-   meshes), so Face_k in the plan is Face_k in the mesh and in the deck;
-2. PLAN-fea-17: an assembly (several bodies) is staged as its parts, fused where they are bonded or
-   side by side where they only touch, every face named Part_k_Face_j;
-3. compute the plan (engines/fea_plan.py) and its element estimate;
-4. PLAN-fea-8: over the detail level, stop BEFORE meshing, with the options (a pre-flight
-   refusal: no mesher is started, no time is spent);
-5. mesh it (the engine adapter, in the mesh runner), then read the measured checks;
-6. a check failed: the next lever of the fixed ladder (engines/fea_ladder.py), at most
-   MAX_PASSES passes in the one attempt;
-7. LAD-fea-5: the best pass is delivered.
+1. a surface file is meshed as the surface it is (SURF-3, SURF-14);
+2. the staged solid is measured, an assembly staged as its parts (PLAN-fea-17);
+3. the notes' requirements read once (NOTE-7..9), the user's count read (PLAN-fea-27);
+4. the shell or shell + solid mesh is made in its own process and delivered (SHSTAGE-6/7, MIXED-5);
+5. the solid mesh - a hex model not built, a shell not made, the solid beside a mixed mesh - is Opus's (R1).
 """
 from __future__ import annotations
 
@@ -31,10 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from meshpipeline.cad import surface_model as _surface_model
-from meshpipeline.engines import bucket_files as BF
 from meshpipeline.engines import fea_ai as FA
-from meshpipeline.engines import fea_ladder as L
-from meshpipeline.engines import fea_local_rework as FLR
 from meshpipeline.engines import fea_part_sizes as PS
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import fea_times as TIMES
@@ -47,52 +38,12 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-ENGINE = "gmsh"
 #: Failure markers this driver ends an attempt with.
 NO_SOURCE = "fea_source_missing"
 BUILD_FAILED = "fea_build_failed"
-#: The mesher ran past its guard clock: our infrastructure, not the part (no lever is pulled).
-GUARD_TRIP = "fea_guard_trip"
-#: The marker of a mesh built but too big for the worker to collect (kept in the exchange).
-TOO_BIG = "fea_too_big_for_worker"
-#: RUN-4: the marker, and the gate, of a pass OUR side never ran (its machine could not be started,
-#: its result never came back): ours, never the part's - no lever is pulled.
-NOT_RUN = "fea_not_run"
-NOT_RUN_GATE = "fea_dispatch"
-#: The gate a guard trip is reported under (ours, never the part's).
-GUARD_GATE = "fea_guard"
-#: MESH-2: the gate a mesh that failed AT a flagged CAD spot is reported under.
-CAD_DEFECT_GATE = "fea_cad_defect"
 #: The plan measures every wall of a part up to this many surface triangles (the geometry check
 #: stops at cad/fea_measure.MAX_RAY_TRIANGLES for speed; the plan cannot hold an unmeasured wall).
 MAX_RAY_TRIANGLES = 5_000_000
-#: What the remote mesher receives besides the plan: the solid and the facts the deck reads.
-PAYLOAD = (*P.STAGED_SOLIDS, "cad_face_names.json", P.PLAN_FILE, "gmsh_spec.json", "assembly.brep", "assembly.json",
-           # LAD-fea-11: the parts an earlier pass meshed, kept for this one
-           "fea_kept_parts.msh", "fea_kept_parts.json",
-           # VER-mark18: the marks of the notes (engines/mark_rework.FILE), for a mark asking better quality
-           "mark_asks.json",
-           # PLAN-fea-34 / MESH-mmg-1: the user's requirements read from the notes (engines/mesh_requirements.FILE).
-           # The mesh job's adapter reads them to measure each asked-for limit and to aim the MMG pass; without
-           # this file in the payload neither happened on the cloud mesher (dev-areen 11 Nov, job a8cc1718:
-           # no limit rows, MMG with no targets), though both did in a run on one machine
-           "mesh_requirements.json",
-           # NOTE-36 / NOTE-spec25: the promises checked before meshing (engines/promises.FILE). The mesh job's
-           # adapter settles each one's outcome on the report's rows (fea_adapter._promises_kept); without this file
-           # in the payload a promise met differently or not met before meshing had NO row on the cloud mesher
-           # (dev-areen 11 Dec, job f7e474b9: "hex mesh" handed to tetrahedra ended "Of the 1 thing you asked for:
-           # 1 met"), though it did in a run on one machine. Absent on a run that promised nothing
-           "promises.json",
-           # a returned STEP's mesh-size hints, staged for these exact bytes (engines/gmsh/staged_hints.HINTS_FILE);
-           # absent on every run without them, so the payload is what it was
-           "mesh_hints.json")
-#: LAD-fea-11's files (engines/gmsh/fea_adapter.KEEP_MSH / KEEP_JSON)
-KEPT_FILES = ("fea_kept_parts.msh", "fea_kept_parts.json")
-#: Where each pass's deliverables are kept until the best one is chosen.
-PASS_FOLDER = "_fea_pass_{n}"  # noqa: S105 - a folder name, not a secret
-#: every file a pass writes that the delivery reads: the solver files ride with their mesh, so the
-#: pass restored is restored whole (a later, worse pass never leaves its .bdf / .cdb behind)
-DELIVERABLES = ("mesh.inp", "mesh.bdf", "mesh.cdb", "mesh.msh", "quality.json", P.PLAN_FILE, "gmsh_spec.json")
 #: The zones alone past this many elements are past the limit: the histogram stops counting.
 STOP_ELEMENTS = 1.5 * P.ELEMENT_LIMIT
 
@@ -178,7 +129,6 @@ def open_single_skins(ws: Path) -> dict | None:
     each face of the opened solid, "faces": the CAD's face count, "skins": [{"part", "faces", "on", "pairs"}]}.
     None when there is nothing to open (no skin, several bodies, a file not read); {"note"} when the opened copy was
     not sound - the part is then meshed as drawn, said. Never raises."""
-    import shutil
 
     from OCP.BRepTools import BRepTools
 
@@ -300,23 +250,6 @@ def _plain_solids(shape, tol: float, diag: float) -> tuple[Any, int, int]:
             b.Add(comp, mk.Solid())
             made += 1
     return comp, made, _faces_in(comp) if made else 0
-
-
-#: MESH-1d: ONE READING OF "THE FACES CLOSE" for both routes. A face no shell holds whose every edge is its own seam or
-#: a pole (a whole sphere, a torus, a closed B-spline body written as one face) closes on itself: MESH-1 reads it as the
-#: closed shell of one face it is, as SURF-1's measure (no free edge) already did. Before, the sewing handed such faces
-#: back loose, MESH-1 found no shell and called the file open, and the surface run then refused it as closed - the part
-#: fell between the two routes (30 balls in one IGES: no mesh)
-LONE_CLOSED_FACE_RULE = "MESH-1d"
-
-
-#: MESH-1e: WHETHER THE FACES CLOSE IS READ IN MILLIMETRES TOO. The stage writes the file in metres; the surface route
-#: reads it in millimetres (SURF-15). OpenCASCADE's sewing keeps fixed absolute precisions, so the same faces can sew
-#: open in metres and closed in millimetres: a 79 mm circuit board with its parts (1,567 faces) left 8 free edges in
-#: metres - MESH-1 called it open - and none in millimetres - the surface run refused it as closed. When the metre
-#: reading makes no solid that holds the file, the faces are sewn again in millimetres, as the surface route sews them;
-#: the solids that reading makes (scaled back to metres) are the staged solid when they hold more faces.
-MM_READING_RULE = "MESH-1e"
 
 
 def _scaled(shape, factor: float):
@@ -905,11 +838,17 @@ def spec_faces_once(part_sizes: dict | None) -> dict | None:
 
 def mesh_as_of(state) -> str:
     """SHSTAGE-5: "shell" when the user's words asked for a shell (settled at Proceed), "mixed" from a confirmation
-    stored before shell + solid left the stage (MIXED-4), else "solid" (state fea_mesh_as)."""
+    stored before shell + solid left the stage (MIXED-4), else "solid" (state fea_mesh_as).
+
+    R2 (clean-out, 20 Dec): a model with bolts, supports, loads or joints (NOTE-spec4) goes to the shell run's process
+    (engines/shell_run hands it to engines/model_route, the plate / bolt deck path) only when one of its bodies IS a
+    shell. An all-solid part with named supports, loads, joints or a hex body is Opus's like every solid
+    (engines/fea_engineer: it keeps each named place as a group, named_said, and builds hexahedra where asked) - the
+    same answer before the plan step as at the run."""
+    from meshpipeline.contracts import model_spec as MS
     from meshpipeline.engines import model_route as MR
-    if MR.wanted((state or {}).get("model_spec")) and not (state or {}).get(MR.TO_SOLID_KEY):
-        # NOTE-spec4: a model with bolts, supports, loads or a hex body is built in the shell run's process
-        # (engines/shell_run.run hands it to engines/model_route), whatever its bodies' treatments
+    spec = (state or {}).get("model_spec")
+    if MR.wanted(spec) and MS.mesh_as(spec) == "shell" and not (state or {}).get(MR.TO_SOLID_KEY):
         return "shell"
     got = str((state or {}).get("fea_mesh_as") or "").strip().lower()
     return got if got in ("shell", "mixed") else "solid"
@@ -929,7 +868,7 @@ async def read_requirements(ws: Path, state, *, job_id: str, run=None, publish=N
 
     # STD-1..3: the notes merged with the team's meshing standard (settings < notes, field by field); with no
     # standard this is the notes' own reading, exactly as before
-    read = await MS.decide(state or {}, route="fea", job_id=job_id, run=run, enabled=FA.FEA_AI, wait_s=ai_wait_s(run))
+    read = await MS.decide(state or {}, route="fea", job_id=job_id, run=run, wait_s=ai_wait_s(run))
     sec = requirements_section(read, state)
     MR.write(ws, sec)
     # VER-mark18: the marks of this run's notes kept for the mesher (a mark asking better quality is worked there)
@@ -1023,18 +962,6 @@ async def say_requirements(sec: dict, publish, *, told: tuple[str, ...] = ()) ->
         return
     for i, line in enumerate(MR.live_words(sec, told_elsewhere=told)):
         await _N.asay(publish, line, op_id=f"fea:notes:{i}", quoted=MR.live_quotes(line))
-
-
-def tell_count(ws: Path, line: str) -> None:
-    """PLAN-fea-27's count line kept for the result ("From your notes: you asked for about 800k elements; planned
-    ..."): THE line on the user's count. The AI's own remark on the notes goes with it - it said the same count in its
-    words (a real run, 16 Nov) - as the shell's asked-against-delivered line replaces it (SHMESH-26). No line: nothing
-    changes."""
-    from meshpipeline.contracts.user_notes import drop_remark, record_remark
-    if not line:
-        return
-    drop_remark(ws, by="fea_ai")
-    record_remark(ws, line, by="fea_target")
 
 
 def staged_words(name: str | None, *, healed: bool) -> str:
@@ -1136,58 +1063,6 @@ def _surface_again(shape, mm_per_unit: float, *, healed: bool):
     except Exception as exc:  # noqa: BLE001 - measured as before
         logger.info("fea driver: the kept measurement's surface could not be made again (%s)", type(exc).__name__)
         return None
-
-
-def _suspect_faces(record: dict) -> set[str]:
-    return {str(f) for s in record.get("suspects") or [] for f in s.get("faces") or []}
-
-
-def defect_at_failure(record: dict, passes: list[dict]) -> dict | None:
-    """MESH-2: the failure is the CAD's when the faces the mesher failed on are the faces a check
-    flagged (gmsh's own error names them, or the invalid elements lie on them); None otherwise."""
-    flagged = _suspect_faces(record)
-    if not flagged:
-        return None
-    import re
-
-    hit = sorted({str(f) for p in passes for f in p.get("bad_faces") or []} & flagged,
-                 key=lambda n: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", n)])
-    if not hit:
-        return None
-    sus = [s for s in record.get("suspects") or [] if set(s.get("faces") or []) & set(hit)]
-    if record.get("assembly_plan"):
-        # AN ASSEMBLY: parts passing into each other are what the tie is for (PLAN-fea-17), never a CAD
-        # repair. Only ONE PART that is itself broken - two measures agree, on that one solid - is the
-        # CAD's (fc_glass_frames, 25 Oct: one pair of frame members passing into each other ended as a
-        # stop after 4 fused passes and 170 min)
-        sus = [s for s in sus if s.get("confirmed") and int(s.get("body") or 0) > 0]
-        if not sus:
-            return None
-        hit = [f for f in hit if any(f in (s.get("faces") or []) for s in sus)]
-    return {"faces": hit, "suspects": sus, "confirmed": any(s.get("confirmed") for s in sus)}
-
-
-def crossing_located(record: dict, state: dict | None) -> dict | None:
-    """LAD-fea-16: faces of the CAD already located as crossing each other, before meshing - the geometry
-    check's self-overlap confirmed by its two independent measures (cad/suspect_defects), or the repair
-    inspection's self-intersection (pipeline/repair_inspect, cad/repair). None when neither found one."""
-    faces = sorted({str(f) for s in record.get("suspects") or []
-                    if s.get("kind") == "self_overlap" and s.get("confirmed") for f in s.get("faces") or []})
-    report = (((state or {}).get("repair_report") or {}).get("report") or {})
-    crossing = sum(int(d.get("count") or 1) for d in report.get("defects") or []
-                   if str(d.get("code")) == "self_intersection")
-    if not faces and not crossing:
-        return None
-    return {"faces": faces, "repair_self_intersections": crossing,
-            "by": " and ".join(w for w, on in (("the geometry check", bool(faces)),
-                                              ("the repair inspection", bool(crossing))) if on)}
-
-
-def crossing_words(found: dict, n: int) -> str:
-    where = f" ({', '.join(found['faces'][:6])}{', ...' if len(found['faces']) > 6 else ''})" if found["faces"] else ""
-    return (f"Pass {n}'s fill failed, and {found['by']} had already found faces of the CAD crossing each other{where}. "
-            "Another gmsh algorithm cannot mend a crossing in the CAD, so the part goes straight to fTetWild, which "
-            "meshes through it (LAD-fea-16, LAD-fea-9).")
 
 
 def suspect_note(record: dict) -> str:
@@ -1297,36 +1172,6 @@ def kept_plans(state) -> dict | None:
     return got if isinstance(got, dict) else None
 
 
-async def _deliver_local(ws: Path, record: dict, done: Mapping, *, job_id: str, run, state=None):
-    """VER-mark24: the run's mesh is the delivered one changed at the marks (engines/fea_local_rework wrote its files):
-    said, the marks' rows and the change lines measured on those files (VER-mark21), delivered."""
-    kept = bool(done.get("kept"))
-    _cite(job_id, [{"stage": "fea_local", "decided": "kept as delivered" if kept else "changed at the marks",
-                    "value": done.get("elements"), "rule": FLR.RULE_QUALITY if kept else FLR.RULE,
-                    "inputs": {"marks": done.get("rows")},
-                    "words": ("Nothing better could be made at the marks, so the delivered mesh was kept as it was."
-                              if kept else
-                              "The change was made at the marks only; every other element is the delivered mesh's.")}])
-    (ws / "fea_passes.json").write_text(json.dumps({"passes": [], "delivered": "local", "local": done.get("rows")},
-                                                   indent=1, default=float))
-    built_remark(ws, record)
-    # VER-any4: a change's words that could not be read into the model are said (none set anything here: VER-any3)
-    from meshpipeline.application import change_spec as _CS
-    _CS.tell(ws, state)
-    # each changed mark's row from the tool's measurement on the files written, over the plan's row said before
-    FLR.replace_rows(ws, done)
-    # the rest is the delivered mesh, element for element: said so, with the count replaced, once
-    try:
-        plan = json.loads((ws / P.PLAN_FILE).read_text())
-    except (OSError, ValueError):
-        plan = {}
-    FLR.say_local(ws, done, plan if isinstance(plan, dict) else {})
-    TIMES.write(ws)
-    await run.fence("deliver builder outcome")
-    outcome = run.outcome(produced_deliverable=True, exhausted=False, failure_marker="")
-    return outcome.produced_deliverable, (outcome.terminal_value or BUILD_FAILED), outcome
-
-
 def carried_choices(ws: Path, state: Mapping | None, ai: dict, record: Mapping) -> dict:
     """AI-fea-10: on a change run (notes with `change_of`), the previous job's AI zone and feature choices kept over this
     run's answer (fea_ai.carried), read from its delivered plan (mark_measure.previous_plan); `ai` as it was on any
@@ -1348,11 +1193,6 @@ def carried_choices(ws: Path, state: Mapping | None, ai: dict, record: Mapping) 
     except Exception:  # noqa: BLE001 - nothing carried: this run's own choices
         logger.info("fea ai: the previous choices of %s were not carried", job, exc_info=True)
         return ai
-
-
-def marked_notes(state: Mapping | None) -> bool:
-    """Whether the run's notes carry a mark (a spot or a face marked on a delivered mesh, application/change_request)."""
-    return any(isinstance(n, Mapping) and n.get("mark") for n in (state or {}).get("user_notes") or [])
 
 
 def requirement_sizes(record: dict, asked: dict | None, part_sizes: dict | None,
@@ -1457,7 +1297,7 @@ def edges_asked(part_sizes: Mapping | None, surface) -> dict | None:
     return {"pairs": pairs, "scale": float(a["scale"]), "quote": a["quote"], "edges": len(pairs)}
 
 
-def size_choice(state, record: dict, surface, diag_m: float, *, levers, ceiling_s, ai, kept: dict | None,
+def size_choice(state, record: dict, surface, diag_m: float, *, ceiling_s, ai, kept: dict | None,
                 key: str, target: dict | None = None, sizes: dict | None = None,
                 correction: float | None = None) -> tuple[dict, dict]:
     """PLAN-fea-22, SETTLED BEFORE THE RUN - IT NEVER WAITS (Areen, 28 Oct): the plan of the mesh the user picked on
@@ -1471,7 +1311,7 @@ def size_choice(state, record: dict, surface, diag_m: float, *, levers, ceiling_
     if (target and not target.get("unread")) or sizes:
         # PLAN-fea-27/29: THE USER'S OWN COUNT OR SIZES SET THE MESH - the stage's two sizes were made without them,
         # so neither is offered or reused; a pick made on the stage is set aside, and said
-        plan = choose_plan(record, surface, diag_m, levers=levers, ceiling_s=ceiling_s, ai=ai, target=target,
+        plan = choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, target=target,
                            sizes=sizes, correction=correction)
         if pick not in (PO.FULL, PO.QUICKER):
             return plan, {}
@@ -1484,7 +1324,7 @@ def size_choice(state, record: dict, surface, diag_m: float, *, levers, ceiling_
     # the walls, a growth rate) is in neither - they are planned again here, where make_plan applies it (job
     # 5656805e reused the stage's plan and meshed 2 through the walls for "5 elements through the thickness")
     from meshpipeline.engines import control_appliers as CA
-    reuse = kept if (unchanged and not levers and not CA.asked(record.get(CA.RECORD_KEY))) else None
+    reuse = kept if (unchanged and not CA.asked(record.get(CA.RECORD_KEY))) else None
 
     def plan_of(which: str, guard: bool = True) -> dict:
         got = PO.kept_plan(reuse, key, which)
@@ -1495,7 +1335,7 @@ def size_choice(state, record: dict, surface, diag_m: float, *, levers, ceiling_
                 got = {**got, "ai": {**(ai or {}), "applied": applied}}      # said, though it changed no size
             return _restate(record, got)
         cap = PO.standard_elements() if which == PO.QUICKER else None
-        return choose_plan(record, surface, diag_m, levers=levers, ceiling_s=ceiling_s, ai=ai, cap=cap, guard=guard)
+        return choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, cap=cap, guard=guard)
 
     reused = bool(PO.kept_plan(reuse, key, PO.FULL) or PO.kept_plan(reuse, key, PO.QUICKER))
     if pick in (PO.FULL, PO.QUICKER):
@@ -1535,14 +1375,6 @@ def _ai_changes_nothing(record: dict, ai: dict | None, diag_m: float) -> tuple[b
             and [(z.get("id"), z.get("size_m"), z.get("reach_m")) for z in zl]
             == [(z.get("id"), z.get("size_m"), z.get("reach_m")) for z in plain])
     return same, applied
-
-
-def plan_cap_of(state) -> int | None:
-    """PLAN-fea-22: the element cap the user's size choice puts on the plan (state fea_plan_choice): the standard
-    mesh job's when they picked the quicker mesh, else None - the full-rules mesh, on the machine it needs."""
-    from meshpipeline.engines import fea_plan_options as PO
-    said = str((state or {}).get("fea_plan_choice") or "").strip().lower()
-    return PO.standard_elements() if said == PO.QUICKER else None
 
 
 def prepare_assembly(ws: Path, record: dict, surface, *, connection: str, source_path: str = "",
@@ -1649,53 +1481,6 @@ def skin_words(skins: list[dict]) -> list[str]:
     return skin_notes(skins)
 
 
-def open_pairs_decision(ws: Path) -> list[dict]:
-    """PLAN-fea-21's why-record entry for the delivered mesh: how many bonded pairs meshed apart were
-    checked and which are OPEN (no mesh node within the reach on a face) - [] for a single part or a
-    mesh with no tied pair."""
-    from meshpipeline.cad import fea_pairs as FP
-
-    try:
-        q = json.loads((ws / "quality.json").read_text())
-    except (OSError, ValueError):
-        return []
-    asm = ((q.get("fea") or {}).get("assembly") or {}) if isinstance(q, dict) else {}
-    checked = asm.get("bonded_check") or {}
-    if not checked.get("checked") and not asm.get("open_bonded"):
-        return []
-    opened = [o for o in asm.get("open_bonded") or [] if isinstance(o, dict)]
-    return [{"stage": "fea_check", "decided": "open bonded pairs", "value": len(opened), "rule": FP.OPEN_RULE,
-             "inputs": {"checked": checked.get("checked"), "closed": checked.get("closed"),
-                        "open": [o.get("pair") or o.get("name") for o in opened]},
-             "words": ("; ".join(FP.open_words(o) for o in opened[:6]) if opened
-                       else f"Every one of the {checked.get('checked')} tied bonded pair(s) has mesh nodes within its "
-                            "reach on every face.")}]
-
-
-def restage_tied(ws: Path, record: dict) -> dict:
-    """PLAN-fea-17's way on for a bonded assembly no pass could mesh as one: the same parts staged
-    apart and tied where they touch (cad/fea_assembly.stage, tie); the record's assembly says so."""
-    from meshpipeline.cad import fea_assembly as A
-    from meshpipeline.cad.scout import read_cad
-
-    shape = read_cad(staged_solid(ws) or ws / "geometry.step")
-    try:
-        names = [str(p.get("name") or "") for p in json.loads((ws / A.SIDECAR).read_text()).get("parts") or []]
-    except (OSError, ValueError):
-        names = []
-    try:
-        before = json.loads((ws / A.SIDECAR).read_text())
-    except (OSError, ValueError):
-        before = {}
-    sidecar = A.stage(shape, A.BONDED, ws, names=names, tie=True, gap_joins=before.get("gap_joins", True) is not False,
-                      pairs=before.get("pair_choices") or None)
-    plan = dict(record.get("assembly_plan") or {})
-    plan.update(mode=sidecar["mode"], pairs=len(sidecar["pairs"]), notes=list(sidecar["notes"]),
-                joints=list(sidecar.get("joints") or []), joint_counts=dict(sidecar.get("joint_counts") or {}))
-    record["assembly_plan"] = plan
-    return record
-
-
 #: PLAN-fea-8: A COUNT THAT RAN OUT OF CUBES while still under the limit is counted again with four times the
 #: cubes, up to this many; still short there, its floor under the limit is taken as fitting (engines/fea_plan.
 #: finish: a plan short of its machine steps up when it runs, RUN-3). A plan that fits is never coarsened for a
@@ -1721,45 +1506,7 @@ def walls_of(record: dict) -> dict[str, float]:
     return out
 
 
-def shell_fallback_floor(ws: Path, record: dict) -> float | None:
-    """fea_plan SHELL_FALLBACK_KEY: the shell route's floor (engines/shell_plan FLOOR_WALLS of the plates' wall), in
-    metres, for the solid made when an asked-for shell was not: the thinnest shell wall the extraction read, else the
-    thinnest wall a real share of the part's area has (FALLBACK_WALL_SHARE: slivers, tiny faces and small rounds are
-    next to no area; a thin pocket floor is much of it - the median FACE's wall read 6.8 mm on milled 6 mm plates
-    with 2 mm pocket floors, and set those floors aside); None when neither is known."""
-    from meshpipeline.cad import midsurface as ms
-    from meshpipeline.engines import shell_run
-    from meshpipeline.engines.shell_plan import FLOOR_WALLS
-
-    walls: list[float] = []
-    try:
-        shell = json.loads((ws / shell_run.FOLDER / ms.RECORD_FILE).read_text())
-        walls = [float(p["thickness_mm"]) * 1e-3 for p in shell.get("pairs") or []
-                 if p.get("shell") and float(p.get("thickness_mm") or 0.0) > 0]
-    except (OSError, ValueError, TypeError, KeyError):
-        walls = []
-    if walls:
-        return FLOOR_WALLS * min(walls)
-    walls_m = walls_of(record)
-    rows = record.get("faces") or {}
-    weighted = sorted((t, float((rows.get(n) or {}).get("area_mm2") or 0.0)) for n, t in walls_m.items())
-    total = sum(a for _t, a in weighted)
-    if total <= 0:
-        measured = sorted(walls_m.values())
-        return FLOOR_WALLS * measured[len(measured) // 2] if measured else None
-    seen = 0.0
-    for t, a in weighted:
-        seen += a
-        if seen >= FALLBACK_WALL_SHARE * total:
-            return FLOOR_WALLS * t
-    return FLOOR_WALLS * weighted[-1][0]
-
-
-#: the share of the measured area under the wall the solid fallback's floor is read from (shell_fallback_floor)
-FALLBACK_WALL_SHARE = 0.1
-
-
-def _histogram(surface, zone_list: list[dict], levers: list[dict], diag_m: float, *, limit: float | None = None,
+def _histogram(surface, zone_list: list[dict], diag_m: float, *, limit: float | None = None,
                recount: bool = True, scale: float = 1.0, walls: dict[str, float] | None = None,
                base_m: float | None = None, fits_only: bool = False):
     """The zones' volume histogram (engines/fea_size_field). With `limit`, it is counted to 1.5 times it
@@ -1770,7 +1517,7 @@ def _histogram(surface, zone_list: list[dict], levers: list[dict], diag_m: float
     that fits never reaches that stop, so its histogram is the same to the bit."""
     from meshpipeline.engines import fea_size_field as SF
 
-    field = SF.SizeField(surface, zone_list, growth=L.growth(levers), scale_to_m=1e-3, walls=walls)
+    field = SF.SizeField(surface, zone_list, growth=P.GROWTH, scale_to_m=1e-3, walls=walls)
     coarsest = float(base_m) if base_m else P.base_size(diag_m, scale)
     stop = STOP_ELEMENTS if limit is None else max(STOP_ELEMENTS, 1.5 * float(limit))
     if fits_only and limit is not None:
@@ -1785,13 +1532,12 @@ def _histogram(surface, zone_list: list[dict], levers: list[dict], diag_m: float
         cubes = min(MAX_CUBES_CEILING, 4 * cubes)
 
 
-def make_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | None = None,
-              limit: int = P.ELEMENT_LIMIT, zone_floor_m: float | None = None, hist=None,
+def make_plan(record: dict, surface, diag_m: float, *, limit: int = P.ELEMENT_LIMIT, zone_floor_m: float | None = None, hist=None,
               through: float | None = None, ai: dict | None = None,
               zone_floors: dict[str, float] | None = None, recount: bool = True,
               scale: float | None = None, beyond: float | None = None, sizes: dict | None = None,
               fits_only: bool = False, eased: float | None = None) -> dict:
-    """The plan for this part, with the ladder's levers applied: the zones the rules ask for, the
+    """The plan for this part: the zones the rules ask for, the
     coarsest base the part allows, the estimate against `limit`. `zone_floor_m`: PLAN-fea-8's
     coarsening (the finest zones floored, never past their validity minimums); `hist`: the zones'
     histogram when the caller already has it; `ai`: the AI's checked decision (engines/fea_ai), made
@@ -1802,19 +1548,13 @@ def make_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | None
     user asked for, part by part (engines/fea_part_sizes.per_part), held before any count moves the rest.
     fits_only: the caller reads only whether it fits (TIME-12, _histogram): a plan that does not fit may stop
     counting early, and its estimate is then a floor."""
-    levers = list(levers or [])
-    zone_list, applied = FA.apply_zones(P.zones(record, tighten=L.tightened(levers)), _used(ai), record,
+    zone_list, applied = FA.apply_zones(P.zones(record), _used(ai), record,
                                         diag_m=diag_m)
-    fallback = record.get(P.SHELL_FALLBACK_KEY) or {}
-    aside: list[dict] = []
-    if fallback.get("floor_m"):
-        # a shell asked for and not made: the solid is sized with the shell's own floor (SHELL_FALLBACK_KEY)
-        zone_list, aside = P.fallback_floor(zone_list, float(fallback["floor_m"]))
     s, u = float(scale or 1.0), float(beyond or 1.0)
     # NOTE-13: THE CONTROLS the user's words set (contracts/mesh_controls), applied at this one seam by the
     # registry's appliers (the measurement record carries the set into every plan of the run)
     from meshpipeline.engines import control_appliers as CA
-    growth = L.growth(levers)
+    growth = P.GROWTH
     if sizes:
         zone_list = P.user_sized(zone_list, sizes)
     # AFTER the sizes: a count the notes ask (elements through the walls) is the more exact ask, and it wins over a
@@ -1849,18 +1589,12 @@ def make_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | None
         from meshpipeline.engines import fea_requirements as FR
         zone_list, base_m = FR.capped(zone_list, base_m, FR.plan_cap_m(sizes))
     if hist is None:
-        hist = _histogram(surface, zone_list, levers, diag_m, limit=limit, recount=recount, scale=s,
+        hist = _histogram(surface, zone_list, diag_m, limit=limit, recount=recount, scale=s,
                           walls=walls_of(record), base_m=base_m, fits_only=fits_only)
-    plan = P.finish(record, zone_list, hist, diag_m=diag_m, limit=limit, levers=levers, growth=growth,
+    plan = P.finish(record, zone_list, hist, diag_m=diag_m, limit=limit, growth=growth,
                     scale=s, beyond=u, base_m=base_m)
     if controls:
         plan["controls"] = controls
-    if fallback.get("floor_m"):
-        said = P.fallback_words(aside, float(fallback["floor_m"]))
-        plan[P.SHELL_FALLBACK_KEY] = {"floor_m": float(fallback["floor_m"]), "set_aside": len(aside),
-                                      "why": str(fallback.get("why") or ""), "words": said}
-        if said:
-            plan["words"] = [said, *(plan.get("words") or [])]
     if eased and eased != 1.0:
         plan["eased"] = round(float(eased), 4)           # NOTE-xx: the user's no-number places, eased for the count
     if sizes:
@@ -1871,7 +1605,7 @@ def make_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | None
         plan["zone_floor_m"] = float(zone_floor_m)
     if zone_floor_m or zone_floors:
         plan["resolution_short"] = P.shortfalls(zone_list)
-    plan["mesh"] = L.mesh_settings(levers)
+    plan["mesh"] = {"algorithm3d": "hxt", "optimise_passes": 1}  # MESH-25: HXT first, Delaunay refills
     if record.get("skins"):
         plan["skins"] = list(record["skins"])           # MESH-8, a single part's (an assembly's ride in plan["assembly"])
     if ai:
@@ -1921,17 +1655,15 @@ def _group_floors(zone_list: list[dict], floors_done: dict[str, float], group) -
     return floors
 
 
-def could_fit(record: dict, surface, diag_m: float, *, cap: int, levers: list[dict] | None = None,
-              ai: dict | None = None, sizes: dict | None = None) -> bool:
+def could_fit(record: dict, surface, diag_m: float, *, cap: int, ai: dict | None = None, sizes: dict | None = None) -> bool:
     """PLAN-fea-22 / TIME-12: whether a plan under `cap` can fit at all - every kind coarsened to its validity
     minimums, the plan PLAN-fea-8's coarsening ends on when no kind fits (choose_plan), counted only as far as it
     takes to tell (fits_only). False: choose_plan under `cap` would end at the minimums, still over - the quicker
     mesh would not be offered, so it need not be planned. (Exact as far as a coarser floor never counts more
     elements than a finer one: the coarsening's own search reads the counts so too.)"""
-    levers = list(levers or [])
     if FA.refines(_used(ai)):
         ai = FA.without_refines(ai or {})       # AI-fea-5, as choose_plan coarsens
-    zone_list, _ = FA.apply_zones(P.zones(record, tighten=L.tightened(levers)), _used(ai), record, diag_m=diag_m)
+    zone_list, _ = FA.apply_zones(P.zones(record), _used(ai), record, diag_m=diag_m)
     if sizes:
         zone_list = P.user_sized(zone_list, sizes)
     floors_done: dict[str, float] = {}
@@ -1941,12 +1673,12 @@ def could_fit(record: dict, surface, diag_m: float, *, cap: int, levers: list[di
         floors = _group_floors(zone_list, floors_done, group)
         if floors:
             floors_done = {**floors_done, **dict.fromkeys(group, floors[-1])}
-    plan = make_plan(record, surface, diag_m, levers=levers, limit=int(cap), ai=ai, sizes=sizes, recount=False,
+    plan = make_plan(record, surface, diag_m, limit=int(cap), ai=ai, sizes=sizes, recount=False,
                      zone_floors=floors_done or None, fits_only=True)
     return bool(plan["fits"])
 
 
-def _coarsen_group(record: dict, surface, diag_m: float, *, levers: list[dict], limit: int, ai, group,
+def _coarsen_group(record: dict, surface, diag_m: float, *, limit: int, ai, group,
                    zone_list: list[dict], floors_done: dict[str, float], sizes: dict | None = None):
     """One step of PLAN-fea-8's coarsening: the first floor for `group`'s zones (the others as `floors_done`
     already floors them) under which the plan fits, found by halving the list of floors - each twice the
@@ -1963,7 +1695,7 @@ def _coarsen_group(record: dict, surface, diag_m: float, *, levers: list[dict], 
 
     def at(k: int) -> dict:
         if k not in tried:
-            tried[k] = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes, recount=False,
+            tried[k] = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes, recount=False,
                                  zone_floors=floors_with(floors[k]), fits_only=True)
         return tried[k]
 
@@ -1978,7 +1710,7 @@ def _coarsen_group(record: dict, surface, diag_m: float, *, levers: list[dict], 
         else:
             lo = mid + 1
     best, f = at(hi), floors[hi]
-    finer = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes, zone_floors=floors_with(0.75 * f),
+    finer = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes, zone_floors=floors_with(0.75 * f),
                       recount=False, fits_only=True)
     if finer["fits"]:
         best, f = finer, 0.75 * f
@@ -2132,10 +1864,6 @@ def element_target(state: dict | None, ai: dict | None, asked: dict | None = Non
     return out
 
 
-#: PLAN-fea-27: a count that falls slower than s^-FLAT_SLOPE as the factor grows is held by the minimums
-FLAT_SLOPE = 0.3
-
-
 def _gap(n: float, t: float) -> float:
     """How far an estimate is from the count, as a log ratio (0 = on it)."""
     return abs(math.log(max(float(n), 1.0) / max(float(t), 1.0)))
@@ -2206,7 +1934,7 @@ TARGET_FULL = P.MIN_DIVISIONS / P.TARGET_MIN_DIVISIONS
 EASE_MAX = 1.9
 
 
-def target_plan(record: dict, surface, diag_m: float, *, levers: list[dict], ai: dict | None, target: dict,
+def target_plan(record: dict, surface, diag_m: float, *, ai: dict | None, target: dict,
                 limit: int, rules: dict, sizes: dict | None = None, correction: float | None = None) -> dict:
     """PLAN-fea-27/30: the plan sized to the user's element count. `rules` is the rules' own plan (its estimate
     N0). Over the count, in this order, each solved on the REAL estimate (the size field's histogram):
@@ -2259,7 +1987,7 @@ def target_plan(record: dict, surface, diag_m: float, *, levers: list[dict], ai:
         return rules
 
     def at(s: float, u: float = 1.0) -> dict:
-        return make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, scale=s, beyond=u, sizes=sizes)
+        return make_plan(record, surface, diag_m, limit=limit, ai=ai, scale=s, beyond=u, sizes=sizes)
 
     tried: list[tuple[float, float, float, dict]] = [(1.0, 1.0, n0, rules)]       # (s, u, count, plan)
     lowest = False
@@ -2272,7 +2000,7 @@ def target_plan(record: dict, surface, diag_m: float, *, levers: list[dict], ai:
         # (3 Dec: "fine around the edges, about 500k" on a part whose plan with nothing typed was about 213k took
         # every hot spot 17% coarser to pay for the edges)
         def at_eased(f: float) -> dict:
-            return make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes, eased=f)
+            return make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes, eased=f)
 
         p_e = at_eased(EASE_MAX)
         n_e = float(p_e["estimate"]["elements"])
@@ -2293,7 +2021,7 @@ def target_plan(record: dict, surface, diag_m: float, *, levers: list[dict], ai:
             tried += [(x, 1.0, n, p) for x, n, p in _solve(at, P.SCALE_MIN, 1.0, n_min, n0, aim, hit, P.TARGET_STEPS)]
     elif not hit(n0):
         # 1. COARSER INSIDE THE ACCURACY MINIMUMS
-        zs = FA.apply_zones(P.zones(record, tighten=L.tightened(levers)), _used(ai), record, diag_m=diag_m)[0]
+        zs = FA.apply_zones(P.zones(record), _used(ai), record, diag_m=diag_m)[0]
         if sizes:
             zs = P.user_sized(zs, sizes)
         s_full = _full_scale(zs)
@@ -2334,21 +2062,15 @@ def target_plan(record: dict, surface, diag_m: float, *, levers: list[dict], ai:
     return best
 
 
-def choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | None = None,
-                ceiling_s: float | None = None, ai: dict | None = None, target: dict | None = None,
+def choose_plan(record: dict, surface, diag_m: float, *, ceiling_s: float | None = None, ai: dict | None = None, target: dict | None = None,
                 sizes: dict | None = None, correction: float | None = None, cap: int | None = None,
                 guard: bool = True) -> dict:
     """_choose_plan, its passes sharing the counting processes and the surface distances (TIME-12)."""
     from meshpipeline.engines import fea_size_field as SF
 
     with SF.sizing():
-        return _choose_plan(record, surface, diag_m, levers=levers, ceiling_s=ceiling_s, ai=ai, target=target,
+        return _choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, target=target,
                             sizes=sizes, correction=correction, cap=cap, guard=guard)
-
-
-#: RUN-18 FOR FEA (Areen, 30 Nov: "the part decides, build up to 20 M without asking, ask first above"): the gate a
-#: plan's pre-flight stop is said under when even the coarsest valid plan needs more than that
-ASK_GATE = "fea_plan"
 
 
 def ask_above() -> int:
@@ -2378,8 +2100,7 @@ def ask_words(needed: int, limit: int) -> str:
             "ahead, type an element count, or a coarser element size for the whole part.")
 
 
-def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | None = None,
-                 ceiling_s: float | None = None, ai: dict | None = None, target: dict | None = None,
+def _choose_plan(record: dict, surface, diag_m: float, *, ceiling_s: float | None = None, ai: dict | None = None, target: dict | None = None,
                  sizes: dict | None = None, correction: float | None = None, cap: int | None = None,
                  guard: bool = True) -> dict:
     """PLAN-fea-8, NEVER A STOP BEFORE MESHING (Areen, 21 Oct): the rules' own plan when it fits under
@@ -2393,7 +2114,6 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
     under it by the same coarsening, said (`held`); when even every zone at its validity minimum is past it, the plan
     carries `ask` and the run asks instead of meshing. Off only for the full-accuracy mesh the user picked (and the
     stage's own full row, which shows that mesh's size so it can be picked)."""
-    levers = list(levers or [])
     limit, why = element_limit(record, ceiling_s)
     if cap is not None and int(cap) < limit:
         # PLAN-fea-22: THE QUICKER MESH THE USER PICKED - sized to the standard mesh job, the low-stress zones
@@ -2414,14 +2134,14 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
         # could move none of them (3 Dec: 500k asked, about 30k planned)
         kept_sizes, set_aside = P.relative_whole(sizes)
         sizes = kept_sizes or None
-    plan = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes)
+    plan = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes)
     missed: dict | None = None
     # AI-fea-4: the AI gave no answer and the user left notes - a count in them is not applied, and said
     unread = bool(target and target.get("unread"))
     if unread:
         target = None
     if target:
-        scaled_plan = target_plan(record, surface, diag_m, levers=levers, ai=ai, target=target, limit=limit,
+        scaled_plan = target_plan(record, surface, diag_m, ai=ai, target=target, limit=limit,
                                   rules=plan, sizes=sizes, correction=correction)
         if set_aside:
             scaled_plan["target"]["count_sets_how_fine"] = set_aside
@@ -2429,15 +2149,15 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
             scaled_plan["limit"].update(why=why, memory=limit_facts())
             return _restate(record, scaled_plan)
         missed = {k: v for k, v in scaled_plan["target"].items() if k != "tried"}
-        plan = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes)
+        plan = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes)
     if not plan["fits"] and FA.refines(_used(ai)):
         # AI-fea-5: THE AI'S REFINEMENTS NEVER COST THE RULES' OWN ZONES. Over the limit, they are
         # left out first (its other choices stand) - the limit's coarsening is only ever for what
         # the rules themselves need (lab, 24 Oct: three parts the rules meshed whole came back with
         # walls short of 2 elements because a refinement had pushed the plan over the limit)
         ai = FA.without_refines(ai or {})
-        plan = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes)
-    zone_list, _ = FA.apply_zones(P.zones(record, tighten=L.tightened(levers)), _used(ai), record, diag_m=diag_m)
+        plan = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes)
+    zone_list, _ = FA.apply_zones(P.zones(record), _used(ai), record, diag_m=diag_m)
     if sizes:
         zone_list = P.user_sized(zone_list, sizes)
     plan["limit"].update(why=why, memory=limit_facts())
@@ -2461,7 +2181,7 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
         sel = [z for z in zone_list if z["kind"] in group]
         if not sel:
             continue
-        found = _coarsen_group(record, surface, diag_m, levers=levers, limit=limit, ai=ai, group=group,
+        found = _coarsen_group(record, surface, diag_m, limit=limit, ai=ai, group=group,
                                zone_list=zone_list, floors_done=floors_done, sizes=sizes)
         if found is None:
             continue
@@ -2475,12 +2195,12 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
                 if not any(k in floors_done for k in back):
                     continue
                 others = {k: v for k, v in floors_done.items() if k not in back}
-                whole = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes, zone_floors=others,
+                whole = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes, zone_floors=others,
                                   recount=False, fits_only=True)
                 if whole["fits"]:
                     best, floors_done = whole, others          # this kind needs no coarsening at all
                     continue
-                again = _coarsen_group(record, surface, diag_m, levers=levers, limit=limit, ai=ai, group=back,
+                again = _coarsen_group(record, surface, diag_m, limit=limit, ai=ai, group=back,
                                        zone_list=zone_list, floors_done=others, sizes=sizes)
                 if again is not None and again[2]:
                     best, floors_done = again[0], again[1]
@@ -2494,7 +2214,7 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
     if floors_done and not best.get("histogram_complete", True):
         # THE CHOSEN PLAN, COUNTED IN FULL ONCE (the search compared the candidates on the plain count)
         fits = best["fits"]
-        best = make_plan(record, surface, diag_m, levers=levers, limit=limit, ai=ai, sizes=sizes, zone_floors=floors_done)
+        best = make_plan(record, surface, diag_m, limit=limit, ai=ai, sizes=sizes, zone_floors=floors_done)
         best["fits"] = best["fits"] or fits or at_minimums
     best["limit"].update(why=why, memory=limit_facts())
     best["coarsened"] = {"needed": needed, "needed_words": said, "zone_floor_m": floor, "at_minimums": at_minimums,
@@ -2518,63 +2238,6 @@ def _choose_plan(record: dict, surface, diag_m: float, *, levers: list[dict] | N
     return _restate(record, best)
 
 
-#: PLAN-fea-31: a built count further than this share from the "about" count asked is re-aimed once - inside the
-#: band it is judged by (mesh_requirements.COUNT_BAND, NOTE-new6), so a pass near the band's edge gets a second go;
-#: "at most" / "at least" are re-aimed whenever they are missed at all
-REAIM_SHARE = 0.10
-#: PLAN-fea-31: the share of the measured built-over-planned (in log) the rebuild corrects by
-REAIM_DAMP = 0.6
-
-
-def closer_of_reaimed(passes: list[dict], asked) -> None:
-    """PLAN-fea-31: after a re-aim, of the valid passes the one whose built count is closer to what was asked is
-    delivered (the other is marked `off_count`, which LAD-fea-5 ranks after) - a re-aim never delivers a worse miss."""
-    if not asked or not any(f.get("off_count") for f in passes):
-        return
-    valid = [f for f in passes if f.get("valid") and f.get("cells")]
-    if len(valid) < 2:
-        return
-    best = min(valid, key=lambda f: _gap(float(f["cells"]), float(asked)))
-    for f in valid:
-        f["off_count"] = f is not best
-
-
-def reaim_factor(plan: dict, facts: dict) -> float | None:
-    """PLAN-fea-31: built over planned when a VALID pass of a plan sized to the user's count built a count off what
-    they asked by more than REAIM_SHARE and another plan can move it (not the lowest valid plan, not the most the
-    machine holds, not the rules' own plan kept); else None."""
-    t = plan.get("target") or {}
-    cells, est = int(facts.get("cells") or 0), int((plan.get("estimate") or {}).get("elements") or 0)
-    if not t or not facts.get("valid") or not cells or not est or t.get("kept_rules") or t.get("lowest"):
-        return None
-    asked = float(t["asked"])
-    mode = t.get("mode")
-    if mode == "range":
-        off = not (float(t["low"]) <= cells <= float(t["high"]))
-    elif mode == "at_most":
-        off = cells > asked          # NOTE-new6: a cap is met only at or under it
-    elif mode == "at_least":
-        off = cells < asked
-    else:
-        off = abs(cells / asked - 1.0) > REAIM_SHARE
-    if not off or (t.get("machine") and cells < asked):
-        return None
-    # 0.6 OF THE MEASURED RATIO (in log): built over planned moves with the plan itself (a coarser plan reads a little
-    # differently), and the full ratio overshot as often as it landed (corpus sweep, 6 Nov: -16% then +17%)
-    return (cells / est) ** REAIM_DAMP
-
-
-def _places(state, plan: Mapping) -> list[dict]:
-    """NOTE-30: the places the notes ask finer by their shape, against this plan's zones ([] with none)."""
-    from meshpipeline.engines import fea_place_words as FW
-    from meshpipeline.engines import mesh_requirements as MR
-    try:
-        return FW.placed(MR.notes_text(state or {}), plan.get("zones"))
-    except Exception:  # noqa: BLE001 - a line of words never stops a run
-        logger.debug("fea driver: places in the notes not read", exc_info=True)
-        return []
-
-
 def _requirements_of(plan: dict) -> dict | None:
     """The notes' requirement set the plan carries (NOTE-7), or None."""
     from meshpipeline.engines import mesh_requirements as MR
@@ -2594,9 +2257,6 @@ def _restate(record: dict, plan: dict) -> dict:
         plan["words"] = [*plan["words"], note]
     plan["decisions"] = P.decisions(record, plan)
     plan = _with_ai(plan)
-    # NOTE-30: the places the notes asked finer by their shape - found (and the size held there) or said not found
-    from meshpipeline.engines import fea_place_words as FW
-    plan["words"] = [*plan["words"], *FW.words(plan.get("places"))]
     # AI-fea-9: how the sizes in the notes were tied to the parts, and what was not applied
     plan["words"] = [*plan["words"], *PS.told(plan.get("part_sizes"), _requirements_of(plan))]
     if plan.get("requirements"):
@@ -2620,174 +2280,6 @@ BY_CHOICE_WORDS = {
 }
 
 
-def built_remark(ws: Path, record: dict | None = None) -> None:
-    """PLAN-fea-27: the result's "From your notes" line says what was asked, planned AND built (the delivered
-    pass's count), and whether the count was reached; the sizes per part too (PLAN-fea-29). The delivered plan's
-    words say the built count as well (a plan at the lowest valid sizes that built under the count is not said to
-    have missed it)."""
-    from meshpipeline.contracts.user_notes import record_remark
-    _quality_mark_rows(ws)
-    try:
-        plan = json.loads((ws / P.PLAN_FILE).read_text())
-        cells = int(json.loads((ws / "quality.json").read_text()).get("cells") or 0)
-    except (OSError, ValueError, TypeError):
-        return
-    if plan.get("target") and cells and record is not None:
-        plan["target"]["built"] = cells
-        try:
-            write_plan(ws, _restate(record, plan))
-        except Exception:  # noqa: BLE001 - the words are a courtesy; the delivered mesh stands
-            logger.warning("fea driver: the plan's words were not restated with the built count", exc_info=True)
-    line = P.target_remark(plan, built=cells or None)
-    if plan.get("by_choice_failed") == "count":
-        line = BY_CHOICE_WORDS["count"]
-    tell_count(ws, line)
-    if plan.get("user_sizes") or (plan.get("part_sizes") or {}).get("status") not in (None, "none"):
-        # a place asked finer (PLAN-fea-36) has its own line already (fea_finer:<id>, said before meshing)
-        own = {str(r.get("words")) for r in plan.get("finer") or []}
-        # VER-mark21: a step of the whole mesh (VER-mark16) is said once, as measured (_measured_changes) - never as the
-        # plan's band ("meshed at 13.8 mm, nothing finer than 1.4 mm - finer than you asked only where ...")
-        stepped = ("You asked for finer overall", "You asked for coarser overall")
-        said = ([w for w in P.user_words(plan, measured_asks(ws)) if w not in own and not str(w).startswith(stepped)][:1]
-                or PS.told(plan.get("part_sizes"), _requirements_of(plan))[:1])
-        if plan.get("by_choice_failed") == "sizes":
-            said = [BY_CHOICE_WORDS["sizes"]]
-        elif any(isinstance(v, dict) and v.get("rule") == "VER-mark16" for v in (plan.get("user_sizes") or {}).values()):
-            # VER-mark24: "finer overall" on a delivered mesh is said once, measured (_measured_changes) - the reading's
-            # own line with its planned size ("Built: about 1.31 mm") beside it gave one change two sizes (c1, 10 Dec)
-            from meshpipeline.contracts.user_notes import drop_remark
-            drop_remark(ws, by="fea_part_sizes")
-            said = []
-        elif said and any(v.get("whole") and v.get("set_m") for v in (plan.get("user_sizes") or {}).values()):
-            # FEAREQ-new3: after meshing, the size typed for the whole mesh is said with the size measured - the
-            # number its row is judged on (fea_requirements.typical_size)
-            try:
-                fea_q = json.loads((ws / "quality.json").read_text()).get("fea") or {}
-                got = float(fea_q.get("typical_size_mm") or 0.0)
-            except (OSError, ValueError, TypeError, AttributeError):
-                fea_q, got = {}, 0.0
-            if got > 0:
-                from meshpipeline.engines.fea_requirements import REFINED_WORDS
-                where = f" away from {REFINED_WORDS}" if fea_q.get("typical_size_away") else ""
-                said = [f"{said[0]} Built: about {got:.3g} mm{where}."]
-        if said:
-            # STD-2: a size for the whole mesh the team's standard set is said as the standard's
-            from meshpipeline.engines.meshing_standard import size_remark
-            record_remark(ws, size_remark(plan.get("requirements"), said[0]), by="fea_part_sizes")
-    try:
-        delivered = json.loads((ws / "quality.json").read_text()).get("requirements")
-    except (OSError, ValueError):
-        delivered = None
-    if delivered or (plan.get("requirements") or {}).get("status") == "used":
-        # PLAN-fea-34 / NOTE-8: asked against delivered, and what was not applied, in the result's "From your
-        # notes" line
-        from meshpipeline.engines import mesh_requirements as MR
-        from meshpipeline.engines.fea_requirements import summary as asked_summary
-        from meshpipeline.engines.meshing_standard import remark as led
-        record_remark(ws, MR.closing(led(plan.get("requirements"),
-                                         asked_summary(delivered, list(MR.not_applied_words(plan.get("requirements"))))),
-                                     delivered),
-                      by="mesh_requirements", whole=True)
-        # VER-mark12 / VER-mark13: each mark's ask once, in the mark's own row of the result (a spot asked finer or a
-        # size is held inside the spot on a solid; coarser is made on the whole face, and said)
-        from meshpipeline.engines.mark_rework import add_results
-        add_results(ws, _measured_marks(ws, plan, MR.mark_rows(delivered, spot_kinds=("size",))))
-    _measured_changes(ws, plan)
-
-
-def measured_asks(ws: Path) -> dict[str, tuple[float, bool | None]]:
-    """NOTE-55: each size asked on an area (picked faces, a feature) as the built mesh's check measured it - area id ->
-    (mm on its faces, met) - so the "From your notes" line says the same number as the ask's row. {} before a check."""
-    try:
-        rows = (json.loads((ws / "quality.json").read_text()).get("requirements") or {}).get("rows") or []
-    except (OSError, ValueError, AttributeError):
-        return {}
-    got = {str(r["area"]): (float(r["measured"]), r.get("met")) for r in rows
-           if isinstance(r, dict) and r.get("area") and isinstance(r.get("measured"), (int, float))
-           and not r.get("at_spot")}
-    # NOTE-55: the size asked for the whole mesh, as its own row measured it ("meshed at 5 mm, and nothing in them
-    # finer than 1.83 mm" beside the row's "about 2.93 mm, finer than the 5 mm asked": dev, 11 Dec, job 19ec1c38)
-    whole = next((r for r in rows if isinstance(r, dict) and r.get("field") == "global"
-                  and isinstance(r.get("measured"), (int, float))), None)
-    if whole is not None:
-        got[P.MEASURED_WHOLE] = (float(whole["measured"]), whole.get("met"))
-    return got
-
-
-def _measured_marks(ws: Path, plan: dict, rows: list[dict]) -> list[dict]:
-    """VER-mark21: a change's mark rows judged on the two meshes (engines/mark_measure). Never raises."""
-    try:
-        from meshpipeline.engines import mark_measure as MM
-        job = MM.change_job(plan, ws)
-        return MM.mark_rows(ws, rows, plan, MM.previous_mesh(ws, job)) if job and rows else rows
-    except Exception:  # noqa: BLE001 - the rows as they were; nothing is claimed beyond them
-        logger.warning("the marks' rows were not measured against the last mesh", exc_info=True)
-        return rows
-
-
-def _measured_changes(ws: Path, plan: dict) -> None:
-    """VER-mark21: every line that says what a change on a delivered mesh did, said as measured - before on the job it
-    was asked on, after on this mesh - replacing the plan's own numbers (said before meshing). Never raises."""
-    try:
-        from meshpipeline.contracts.user_notes import drop_remark, record_remark
-        from meshpipeline.engines import mark_measure as MM
-        job = MM.change_job(plan, ws)
-        if not job:
-            return
-        prev = MM.previous_mesh(ws, job)
-        # the marks' rows were measured just before (built_remark): a line falls back on their numbers, so the closing
-        # message never says "not measured" of a face its row measured
-        for key, words in MM.finer_lines(ws, plan, prev, MM.known_pairs(ws, plan)):
-            drop_remark(ws, by=key)
-            record_remark(ws, words, by=key)
-        whole = MM.whole_line(ws, plan, prev)
-        if whole:
-            record_remark(ws, whole, by="whole_change")
-        else:
-            # VER-mark23: what moved AWAY from the marks, measured - never "nothing changed elsewhere" unmeasured
-            ew = MM.elsewhere(ws, plan, prev, _marked_faces(ws, plan))
-            MM.write_elsewhere(ws, ew)
-            record_remark(ws, ew["said"], by="elsewhere")
-        # VER-mark24: a change's result says each thing once, as measured: the AI steps' own readings (said before
-        # meshing, in their words - "Face_2 ... no feature ID can be assigned", "the static stress raisers", a third
-        # size for the same change) step aside for the measured lines
-        for by in AI_REMARKS:
-            drop_remark(ws, by=by)
-    except Exception:  # noqa: BLE001 - the delivered mesh stands; the plan's numbers are never said unmeasured
-        logger.warning("the change was not measured against the last mesh", exc_info=True)
-        from meshpipeline.contracts.user_notes import drop_remark
-        for r in plan.get("finer") or []:
-            if isinstance(r, dict) and r.get("change"):
-                drop_remark(ws, by=f"fea_finer:{r['id']}")
-
-
-#: VER-mark24: the remarks the AI steps keep (record_remark's `by`), set aside on a change run once it is measured
-AI_REMARKS = ("fea_ai", "builder")
-
-
-def _marked_faces(ws: Path, plan: dict) -> set[str]:
-    """The faces this change's marks are on (the plan's changed places, its marked rows, the marks kept in the
-    workspace): the rest of the part is "elsewhere"."""
-    from meshpipeline.engines import mark_measure as MM
-    from meshpipeline.engines.mark_rework import read_asks
-    out = {str(f) for r in plan.get("finer") or [] if isinstance(r, dict) and r.get("change") for f in r.get("faces") or []}
-    out |= {str(f) for e in MM._local(plan) if e.get("mark") for f in e.get("faces") or []}
-    out |= {str(f) for a in read_asks(ws) for f in a.get("faces") or []}
-    return out
-
-
-def _quality_mark_rows(ws: Path) -> None:
-    """VER-mark18: each mark asking better quality, its row from the mesher's record (quality.json). Never raises."""
-    try:
-        q = json.loads((ws / "quality.json").read_text())
-        if q.get("fea_mark_quality"):
-            from meshpipeline.engines.gmsh import fea_mark_quality as FMQ
-            from meshpipeline.engines.mark_rework import add_results
-            add_results(ws, FMQ.rows(q["fea_mark_quality"]))
-    except (OSError, ValueError, TypeError):
-        pass
-
-
 #: PLAN-fea-13: THE FILL RATE BY COMPLEXITY - elements per second of one native gmsh pass, at the
 #: slow end of each class, measured on the FEA lab VMs (8 vCPU, the mesh job's 16 GiB, gmsh on one
 #: thread). MEASURED 22 Oct on 12 lab parts of 68k-1.3M elements, after the deck writers matched
@@ -2798,17 +2290,8 @@ FILL_RATES: dict[str, float] = {"simple": 1500.0, "moderate": 1100.0, "complex":
 #: PLAN-fea-22: WHAT A RUN USUALLY TAKES - elements per second of the WHOLE run (check, plan, mesher, decks), the
 #: median of the single-pass runs of each class on the lab (28 Oct, 21 runs of 2-16M elements at the size of the
 #: machine their plan names: simple 1,650, moderate 2,490, complex 1,929), said beside the slow rate's upper end. A
-#: pass the ladder repeats takes longer; the stage says so.
+#: pass made again takes longer; the stage says so.
 FEA_USUAL_FILL_RATES: dict[str, float] = {"simple": 1650.0, "moderate": 2400.0, "complex": 1900.0}
-#: RUN-10: THE RATES ABOVE ARE AN 8-THREAD MACHINE'S (the lab VMs, the Cloud Run job). The time the plan step shows for
-#: a machine with more threads is shorter by WHAT WAS MEASURED (26 Nov, the owner's part, ~775,000 second-order
-#: tetrahedra, real n2-highmem / c2d VMs; feabench_lab/BENCH.md): only the HXT fill's share scales (180 s at 8 threads,
-#: 106 at 16 = 1.7x, 83 at 32 = 2.2x); measure+plan, surfaces, improving, curving and check+write do not. The estimate
-#: is one rate for the whole run (no per-stage split), so the WHOLE-RUN ratios are used: 1.2x at 16 threads, 1.3x at 32
-#: (426 -> 354 -> 331 s; with typed sizes 491 -> 434 -> 415 s), between them on a log scale, and never past 32 threads
-#: (MESH-25's cap, engines/determinism.MAX_GMSH_THREADS: 64 measured slower). Only the SHOWN time: a pass's own budget
-#: (LAD-fea-15) stays at the 8-thread rate, so no pass is ever cut sooner on an estimated speed-up.
-FILL_RATE_CPUS = 8
 #: threads -> the whole run's speed against FILL_RATE_CPUS threads (measured)
 WHOLE_RUN_SPEEDUP: tuple[tuple[int, float], ...] = ((8, 1.0), (16, 1.2), (32, 1.3))
 
@@ -2921,7 +2404,7 @@ def planned_work(plan: dict, *, rate: float | None = None, cls: str = "", ceilin
 #: slow fill rate (PLAN-fea-13), never under BUDGET_FLOOR_S, never over the machine's wall. Calibrated on the
 #: corpus (docs/RULES.md LAD-fea-15): on this code, the slowest pass that built a mesh took under 3 times its
 #: planned time at the fastest rate (1,500 a second), so no such pass is cut by it. A pass past it is the part's
-#: slowness, not ours: the ladder goes on (a 20-hour wall let one surface grind for hours, 1 Nov).
+#: slowness, not ours (a 20-hour wall let one surface grind for hours, 1 Nov).
 BUDGET_FACTOR = 5.0
 BUDGET_FLOOR_S = 3600.0
 
@@ -2936,39 +2419,6 @@ def pass_work(plan: dict, *, rate: float, cls: str, machine: dict | None) -> dic
     work["budget"] = bool(budget < wall)
     work["wall_s"] = int(wall)
     return work
-
-
-def note_budget(ws: Path, work: dict) -> None:
-    """LAD-fea-15's budget into the workspace, for the mesher's machine (gmsh_runner.FillBudget): it
-    stops a pass still filling past its budget, never one already filled. The mesher's own clock is the
-    machine's wall (work['wall_s']). The payload is noted again so the file travels with the pass."""
-    from meshpipeline.contracts.mesh_execution import note_native_payload
-    from meshpipeline.engines.gmsh.gmsh_runner import BUDGET_FILE
-    f = ws / BUDGET_FILE
-    if work.get("budget"):
-        f.write_text(json.dumps({"budget_s": int(work["ceiling_s"]), "rule": "LAD-fea-15"}))
-    else:
-        f.unlink(missing_ok=True)
-    note_native_payload(ws, [p for p in (*PAYLOAD, BUDGET_FILE) if (ws / p).exists()])
-
-
-def budget_words(work: dict, n: int, surface: int | None) -> str:
-    where = f", meshing surface {surface}" if surface is not None else ""
-    return (f"Pass {n} was still working{where} when the {int(work['ceiling_s']) // 60} minutes its size allows ran "
-            "out, so it was stopped and the next way to mesh it is tried (LAD-fea-15).")
-
-
-def watchdog_words(trip: dict) -> str:
-    """What the watchdog saw, in plain words, for the why record and the refusal."""
-    seen = trip.get("watchdog") or {}
-    ran = int(round(float(seen.get("seconds") or 0) / 60.0))
-    if trip.get("stalled"):
-        quiet = int(round(float(seen.get("silence_at_stop_s") or trip.get("stall_window_s") or 0) / 60.0))
-        return (f"the mesher made no progress for {quiet} minutes (no new output, no new step, no CPU "
-                f"in use) after "
-                f"{ran} minutes of work on pass {trip.get('pass')}, so it was stopped as stuck")
-    return (f"the mesher was still working when it reached the hard limit of "
-            f"{int(round(float(trip.get('ceiling_s') or 0) / 60.0))} minutes on pass {trip.get('pass')}")
 
 
 def write_plan(ws: Path, plan: dict) -> None:
@@ -2993,52 +2443,6 @@ def _cite(job_id: str, entries: list[dict]) -> None:
                 source=str(e.get("source") or dr.SOURCE_RULE), words=str(e.get("words") or ""))
 
 
-async def _narrate_pass(publish, *, n: int, first: bool, plan: dict, levers: list[dict], machine: dict,
-                        budget_s: int, job_id: str = "", ws: Path | None = None, reason: str = "",
-                        of: int | None = None) -> None:
-    """Say a pass out loud before it meshes: on the first pass the plan's own decisions (their
-    words, through the leak guard), on a later one why it runs again (the lever's words); the whole
-    design as one receipt (contracts/mesh_design); then the machine it runs on, and the mesh start
-    the run line counts from."""
-    from meshpipeline.contracts import mesh_design
-    from meshpipeline.contracts import narration as N
-
-    if first:
-        for i, line in enumerate(N.plan_lines(plan.get("decisions"))):
-            await N.asay(publish, line, op_id=f"fea:plan:{n}:{i}")
-    else:
-        # a new attempt in the run box ("Attempt 2"), with why and what this pass does differently
-        # ...the reason the pass record gives (fea_ladder.retry_reason), and the most passes this build may make
-        await N.atry(publish, N.retry_line(n, levers[-1] if levers else None, reason), n=n, of=of,
-                     op_id=f"fea:retry:{n}")
-    await mesh_design.apublish(publish, job_id=job_id, workspace=ws, attempt=n,
-                               planned=(int((plan.get("estimate") or {}).get("elements") or 0), "elements"))
-    await N.astep(publish, "machine", N.machine_words(machine), op_id=f"fea:machine:{n}")
-    meshing = getattr(publish, "ameshing", None)
-    if meshing is not None:
-        await meshing(ENGINE, budget_s, None, op_id=f"meshing:fea:{n}")
-
-
-async def _relayed_mesh(publish, ws: Path, *, seq: int, timeout, of: int | None = None):
-    """One run of the mesher, with its stage reports (the remote beacon, read by the mesh client)
-    relayed to the run's live line while it runs - in the words contracts/narration gives them."""
-    from meshpipeline.contracts import mesh_progress
-    from meshpipeline.engines.live_estimate import planned_live_count
-    from meshpipeline.engines.runtime import get_engine
-
-    # THE NOUN IS THE ENGINE'S OWN (EngineSpec.counted_as): this path delivers an FEA deck, whose
-    # count is in ELEMENTS - said whether or not the plan has an estimate to count them against.
-    _unit = planned_live_count(ENGINE, ws)[1]
-    # RUN-11: a mesher run begins (its own steps follow in the run's step log)
-    TIMES.log(ws, "pass", "a mesher run")
-    sink = None if publish is None or getattr(publish, "amesh_stage", None) is None else \
-        mesh_progress.publishing_sink(publish, asyncio.get_running_loop(),
-                                      op_prefix=mesh_progress.stage_op_prefix(ws, seq),
-                                      of=of, unit=_unit)
-    with mesh_progress.relaying(sink):
-        return await asyncio.to_thread(get_engine(ENGINE).run_cartesian_mesh, ws, timeout=timeout)
-
-
 def _refuse(ws: Path, *, cause: str, text: str, gate: str = "fea_plan", **facts) -> None:
     from meshpipeline.engines.preflight import PreflightRefusal
 
@@ -3047,633 +2451,6 @@ def _refuse(ws: Path, *, cause: str, text: str, gate: str = "fea_plan", **facts)
         base["before_meshing"] = True
     PreflightRefusal(gate=gate, cause=cause, builder_text=f"[{gate.upper()}] {text}",
                      facts={**base, **facts}).write(ws)
-
-
-#: The gate an exhausted ladder is reported under (the FEA quality floor it could not meet).
-QUALITY_GATE = "fea_quality"
-
-
-def ladder_facts(ws: Path, passes: list[dict], levers: list[dict]) -> dict:
-    """What the user's sentence and the retry policy read when the ladder ran out: that it is
-    deterministic and exhausted, how many passes and which levers, and where the worst elements
-    are (millimetres) with how many sit under the floor."""
-    q = _read_quality(ws)
-    fq = (q.get("fea") or {}).get("quality") or {}
-    where = (fq.get("worst_at_m") or {}).get("scaled_jacobian")
-    facts: dict = {"fea": True, "ladder_exhausted": True, "passes": len(passes),
-                   "out_of_memory": bool(passes and passes[-1].get("out_of_memory")),
-                   "estimate": int((passes[-1].get("estimate") or 0) if passes else 0),
-                   "levers": [lv["lever"] for lv in levers],
-                   "under_floor": int(q.get("elements_under_floor") or 0),
-                   "elements": int(q.get("cells") or 0),
-                   # NO PASS BUILT A MESH (the fill refused the surface meshes): said as that, with the
-                   # surfaces it named - never as badly shaped elements (car_vs_pole, 24 Oct)
-                   "built_none": bool(passes) and not any(p.get("built") for p in passes)}
-    named = sorted({int(t) for p in passes for t in p.get("bad_surfaces") or []})
-    if named:
-        facts["bad_surfaces"] = named
-    if isinstance(where, list) and len(where) == 3:
-        facts["worst_at_mm"] = [round(float(v) * 1000.0, 1) for v in where]
-    if (q.get("bad_spread_mm")) is not None:
-        facts["spread_mm"] = q["bad_spread_mm"]
-    return facts
-
-
-def _killed(result: dict) -> bool:
-    """The mesher was killed by the kernel (SIGKILL: its machine's memory limit) - said as the signal, or
-    as exit 137 / -9 when the container reports it so."""
-    return (str(result.get("signal") or "") == "SIGKILL" or "killed by SIGKILL" in str(result.get("log_tail") or "")
-            or result.get("rc") in (137, -9))
-
-
-def _out_of_memory(result: dict) -> bool:
-    """Killed for memory, with nothing built."""
-    return bool(_killed(result) and result.get("rc") not in (0, 4))
-
-
-def memory_measured(result: dict, plan: dict) -> dict | None:
-    """PLAN-fea-16: the pass's measured mesher peak against the model ({peak_gib, elements, bytes_per_element,
-    model_bytes_per_element, margin, predicted_gib}); None when the pass measured none."""
-    peak = _peak_gib(result)
-    q = result.get("remote_quality") or result.get("quality") or {}
-    try:
-        cells = int((q or {}).get("cells") or 0)
-    except (TypeError, ValueError):
-        cells = 0
-    if not peak or cells <= 0:
-        return None
-    per = max(0.0, (peak * 1024.0 - MEMORY_BASE_MB) * 1024.0 * 1024.0 / cells)
-    return {"peak_gib": round(peak, 2), "elements": cells, "bytes_per_element": round(per),
-            "model_bytes_per_element": BYTES_PER_ELEMENT, "margin": MEMORY_MARGIN,
-            "planned_elements": int((plan.get("estimate") or {}).get("elements") or 0),
-            "predicted_gib": round(memory_need(float(cells))[0], 2)}
-
-
-def _peak_gib(result: dict) -> float | None:
-    """The mesher's peak memory when the run measured one (quality.json's peak_rss_mb), in GiB."""
-    q = result.get("remote_quality") or result.get("quality") or {}
-    try:
-        mb = float((q or {}).get("peak_rss_mb") or 0.0)
-    except (TypeError, ValueError):
-        return None
-    return mb / 1024.0 if mb > 0 else None
-
-
-#: What a failed fill of FUSED parts says (gmsh's own words): the fused boundary is not one clean solid.
-FUSED_FILL_ERRORS = ("PLC Error", "intersect", "overlapping facets", "BRep contains more volumes",
-                     "Invalid boundary mesh",
-                     # the fused faces' own edges do not close (kart_chassis, 25 Oct: two passes of 450 s
-                     # each, "The 1D mesh seems not to be forming a closed loop", before the tie passed)
-                     "not to be forming a closed loop")
-
-
-def _fused_fill_failed(result: dict, facts: dict) -> bool:
-    """The fill failed on the fused parts' own boundary (nothing built): a volume left empty, or a
-    boundary that crosses itself - not a matter of sizes or algorithm."""
-    log = str(result.get("log_tail") or "")
-    if facts.get("built"):
-        return False
-    if _one_part_faces(facts.get("bad_faces") or []):
-        # THE FILL NAMED FACES OF ONE PART ONLY (libredrive_pulley_housing, 25 Oct: two tangent faces of the
-        # housing, "overlapping facets", no joint near): the part's own surface mesh, which the tie would
-        # mesh the same way - the ladder's levers (MeshAdapt there, LAD-fea-6) come first
-        return False
-    return _empty_volumes_named(log) or any(w in log for w in FUSED_FILL_ERRORS)
-
-
-def _one_part_faces(names: list) -> bool:
-    """Every face named is one part's own (Part_k_Face_j, the same k)."""
-    from meshpipeline.cad.fea_assembly import part_of_face
-
-    parts = {part_of_face(str(n)) for n in names}
-    return len(parts) == 1 and None not in parts
-
-
-#: The share of an invalid fused pass's bad surfaces that must be fused interfaces for the tie to come
-#: at once: the bad elements are where the parts were joined, not in the parts.
-FUSED_BAD_SHARE = 0.5
-
-
-def _fused_joints_invalid(q: dict) -> bool:
-    """A FUSED BONDED PASS THAT CAME BACK INVALID AT THE JOINTS (kart_roll_cage, 24 Oct: welded tubes
-    overlapping at every joint - 1,495 s and then an AI-lever retry of 3,700 s, both with inverted
-    elements on the fused interfaces, before the tie passed in 2.4 min): most of its bad surfaces are
-    fused interfaces, so no other setting of the same fused mesh will do, and the tie comes now."""
-    bad = list(q.get("fea_bad_surfaces") or [])
-    on = list(q.get("fea_bad_interface") or [])
-    return bool(bad and on and len(on) >= FUSED_BAD_SHARE * len(bad))
-
-
-def _keep_pass_log(ws: Path, n: int) -> None:
-    """Every pass keeps its own gmsh log, its quality record and its failure note in its pass folder - not
-    only the last (where a pass went wrong is read afterwards, pass by pass)."""
-    d = ws / PASS_FOLDER.format(n=n)
-    d.mkdir(exist_ok=True)
-    for name in ("gmshfea.log", "quality.json", "fea_failure.json"):
-        if (ws / name).exists():
-            shutil.copy2(ws / name, d / name)
-
-
-def _empty_volumes_named(log: str) -> bool:
-    from meshpipeline.engines.gmsh.fea_adapter import EMPTY_VOLUMES
-    return EMPTY_VOLUMES in log
-
-
-def ladder_words(passes: list[dict], levers: list[dict]) -> str:
-    """The builder-facing line for an exhausted ladder (the user's sentence is failure_cause's)."""
-    tried = ", ".join(lv["lever"] for lv in levers) or "no lever"
-    if passes and passes[-1].get("out_of_memory"):
-        # LAD-fea-7
-        return (f"the mesher ran out of memory building about {int(passes[-1].get('estimate') or 0):,} elements "
-                f"({len(passes)} pass(es); levers {tried}) - this plan needs more memory than the mesh job has; "
-                "another attempt on the same machine runs out the same way.")
-    if passes and not any(p.get("built") for p in passes):
-        named = sorted({int(t) for p in passes for t in p.get("bad_surfaces") or []})
-        return (f"no pass of the FEA plan built a mesh - the fill could not start ({len(passes)} pass(es); levers "
-                f"{tried}; surfaces it named {named or 'none'}). The plan is deterministic: another attempt "
-                "fails the same way." + _rung_said(passes))
-    readings = [float(p["min_sicn"]) for p in passes if p.get("min_sicn") is not None]
-    worst = min(readings) if readings else None
-    return (f"no pass of the FEA plan built a valid mesh - a degenerate or inverted element ({len(passes)} "
-            f"pass(es); levers {tried}; best worst element {worst}). The plan is deterministic: another attempt "
-            "builds the same mesh." + _rung_said(passes))
-
-
-def _rung_said(passes: list[dict]) -> str:
-    """LAD-fea-9 in the exhausted ladder's line: what the last rung (fTetWild) said when it failed too."""
-    rung = [p for p in passes if p.get("engine") == "ftetwild"]
-    if not rung:
-        return ""
-    return f" fTetWild (the last rung) built no valid mesh either: {rung[-1].get('rung_error') or 'no mesh'}."
-
-
-def _read_quality(ws: Path) -> dict:
-    try:
-        return json.loads((ws / "quality.json").read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-#: The pass files linked rather than copied: the mesh and its solver files, which no step writes into
-#: once made - a later pass clears them (unlinks) before it meshes, and its result lands by replacing
-#: names (sandbox/safe_extract moves over). The records beside them (the plan, the quality) are
-#: rewritten in place by the next pass, so those are always copied.
-LINKED = ("mesh.inp", "mesh.bdf", "mesh.cdb", "mesh.msh")
-
-
-def _same_file(src: Path, dest: Path) -> None:
-    """`dest` becomes `src`'s content: a hard link for the mesh files (no bytes copied - a 34 M-element
-    pass is about 37 GB of them, and the worker's disk then holds a pass and its copy once), else a
-    copy."""
-    dest.unlink(missing_ok=True)
-    if src.name in LINKED:
-        try:
-            os.link(src, dest)
-            return
-        except OSError:
-            pass
-    shutil.copy2(src, dest)
-
-
-def _keep_pass(ws: Path, n: int) -> None:
-    d = ws / PASS_FOLDER.format(n=n)
-    d.mkdir(exist_ok=True)
-    # with the record of what this pass kept in the bucket and its stand-ins (RUN-7): a pass
-    # restored later delivers its own kept files, never the last pass's
-    for name in DELIVERABLES + BF.STAND_INS:
-        if (ws / name).exists():
-            _same_file(ws / name, d / name)
-
-
-def _restore_pass(ws: Path, n: int) -> None:
-    d = ws / PASS_FOLDER.format(n=n)
-    for name in DELIVERABLES + BF.STAND_INS:
-        if (d / name).exists():
-            _same_file(d / name, ws / name)
-        else:
-            (ws / name).unlink(missing_ok=True)      # the delivered pass did not write it
-
-
-def _pass_kept(ws: Path, n: int) -> bool:
-    """Whether pass `n`'s mesh is in its pass folder: its deck there, or named in the folder's own record of the
-    files that stay in the bucket (RUN-7). A folder with only the pass's log and quality (_keep_pass_log) is not."""
-    return BF.present(ws / PASS_FOLDER.format(n=n), "mesh.inp")
-
-
-def _deliver_pass(ws: Path, best: int, passes: list[dict], job_id: str) -> int:
-    """The workspace becomes the chosen pass's; returns the pass it then holds. A PASS WHOSE MESH WAS NEVER KEPT
-    IS NEVER RESTORED FROM ITS FOLDER - that folder holds its log at most, and restoring from it deletes every
-    deliverable in hand (job d03f1bf6, 10 Nov: a refinement pass whose decks stayed in the bucket was read as
-    having made no mesh, so it was not kept; chosen as the better pass, its restore removed the record of the
-    kept decks and the run ended "the mesher stopped before it finished writing the mesh"). Such a pass is
-    delivered from the workspace while that is still its own (no pass ran after it); else the best valid pass
-    that WAS kept is delivered instead; the decision record says which. Only when no valid pass's mesh is held
-    anywhere is the workspace cleared as before, so no other pass's mesh goes out under this pass's name."""
-    if _pass_kept(ws, best):
-        _restore_pass(ws, best)
-        return best
-    held = [{**p, "deliverable": True} for p in passes if p["valid"] and _pass_kept(ws, int(p["pass"]))]
-    in_hand = int(passes[-1]["pass"]) == best and BF.present(ws, "mesh.inp")
-    other = None if in_hand else L.best_pass(held)[0]
-    delivered = best
-    if in_hand:
-        how = "the workspace still holds it (no pass ran after it), so it is delivered from there"
-    elif other is not None:
-        delivered = other
-        how = f"pass {delivered}, the best pass that was kept, is delivered instead"
-        for p in passes:
-            if int(p["pass"]) == best:
-                p.update(deliverable=False, not_kept=True)
-            elif int(p["pass"]) == delivered:
-                p.pop("deliverable", None)
-        _restore_pass(ws, delivered)
-    else:
-        how = "no other valid pass was kept either, so there is no mesh to deliver"
-        _restore_pass(ws, best)
-    logger.warning("fea driver: pass %s was chosen but its mesh was not kept in its pass folder: %s - job_id=%s",
-                   best, how, job_id)
-    _cite(job_id, [{"stage": "fea_ladder", "decided": "delivered pass not kept", "value": delivered,
-                    "rule": "LAD-fea-5",
-                    "inputs": {"pass": best, "delivered": delivered, "kept": sorted(int(p["pass"]) for p in held)},
-                    "words": f"Pass {best} was chosen, but its mesh was not kept in its pass folder: {how}."}])
-    return delivered
-
-
-def _read_failure(ws: Path) -> dict:
-    try:
-        return json.loads((ws / "fea_failure.json").read_text())
-    except (OSError, ValueError):
-        return {}
-
-
-def _drop_kept(ws: Path) -> None:
-    """LAD-fea-11: no pass reads parts kept under another staging or plan series."""
-    for name in KEPT_FILES:
-        (ws / name).unlink(missing_ok=True)
-
-
-def _kept_after(ws: Path, n: int, job_id: str) -> dict | None:
-    """LAD-fea-11: what the pass just run kept - the parts it filled while others failed - for the passes after
-    it (they mesh only the parts that failed, and keep the rest as they are); None when it kept nothing."""
-    from meshpipeline.engines.gmsh.fea_adapter import KEEP_JSON, KEEP_RULE
-
-    try:
-        meta = json.loads((ws / KEEP_JSON).read_text())
-    except (OSError, ValueError):
-        return None
-    if not meta.get("kept_volumes"):
-        return None
-    failed = list(meta.get("failed_parts") or [])
-    _cite(job_id, [{"stage": "fea_ladder", "decided": "keep the parts that meshed", "value": len(meta["kept_volumes"]),
-                    "rule": KEEP_RULE, "inputs": {"pass": n, "failed_parts": failed[:20],
-                                                  "kept_parts": len(meta.get("kept_parts") or [])},
-                    "words": (f"Pass {n} meshed {len(meta['kept_volumes'])} part volume(s) and could not fill "
-                              f"{', '.join(failed[:6]) or 'some'}; the next passes mesh only "
-                              f"{'that part' if len(failed) == 1 else 'those parts'} and keep the rest as they are.")}])
-    return {"rule": KEEP_RULE, "from_pass": int(n)}
-
-
-def _not_kept(ws: Path, bodies: int) -> list[int] | None:
-    """LAD-fea-11: the parts (k of Part_k, 1..bodies) the latest kept file does not keep - those that still
-    failed and those the last gmsh pass's fill never reached (it stops at its first failure); None when there
-    is no kept file."""
-    from meshpipeline.engines.gmsh.fea_adapter import KEEP_JSON
-
-    try:
-        meta = json.loads((ws / KEEP_JSON).read_text())
-    except (OSError, ValueError):
-        return None
-    kept: set[int] = set()
-    for p in meta.get("kept_parts") or []:
-        try:
-            kept.add(int(str(p).rsplit("_", 1)[-1]))
-        except ValueError:
-            continue
-    return [k for k in range(1, int(bodies) + 1) if k not in kept]
-
-
-def _clear_outputs(ws: Path) -> None:
-    for name in ("mesh.inp", "mesh.bdf", "mesh.cdb", "mesh.msh", "quality.json", "fea_failure.json"):
-        (ws / name).unlink(missing_ok=True)
-    BF.clear(ws)            # the last pass's record of kept files and its stand-ins (RUN-7)
-
-
-def _fell_back(ws: Path, job_id: str, n: int, machine: dict, result) -> dict:
-    """RUN-10: the machine a pass REALLY ran on. A VM that could not be started for a plan that fits the Cloud Run
-    mesh job ran there instead (adapters/mesh_execution, mesh_machine.fallback): its decision becomes the pass's, in
-    the workspace and the why record, so what follows (RUN-5's move off the job's wall, the record) reads where it
-    ran. So too the speed machine's own rung (the next fast VM). Any other result leaves the machine as it was."""
-    from meshpipeline.contracts import mesh_machine as MM
-    ran = (result or {}).get("ran_on") if isinstance(result, dict) else None
-    if (not isinstance(ran, dict) or ran.get("why") not in ("vm_unavailable", "speed_fallback")
-            or machine.get("where") != "gce" or ran.get("machine") == machine.get("machine")):
-        return machine
-    MM.write(ws, ran)
-    _cite(job_id, [{"stage": "fea_machine", "decided": "fell back", "value": ran.get("machine") or "cloud_run",
-                    "rule": "RUN-10",
-                    "inputs": {"pass": n, "from": machine.get("machine")}, "words": str(ran.get("words") or "")}])
-    return dict(ran)
-
-
-async def _native(ws: Path, machine: dict, work: dict, job_id: str, n: int, run,
-                  publish=None, of: int | None = None, *, escalate: bool = True) -> tuple[dict, dict, dict]:
-    """One native pass on `machine`: RUN-3 (out of memory: one machine up) and RUN-5 (still working at
-    the Cloud Run wall: a VM) as every pass - but a pass that need not escalate (`escalate` False: LAD-fea-13's
-    refinement, a mesh already in hand) ends where it stops. Returns (the result, the machine it ran on, its work).
-    `of`: the elements THIS pass's plan estimates, for the live line's "N of about M" - the plan's
-    own number or nothing."""
-    from meshpipeline.contracts import mesh_machine as MM
-
-    while True:
-        result = await _relayed_mesh(publish, ws, seq=900 + n, timeout=work["ceiling_s"], of=of)
-        machine = _fell_back(ws, job_id, n, machine, result)
-        if not escalate:
-            return result, machine, work
-        if _out_of_memory(result):
-            moved, rule, decided = MM.step_up(machine, measured_gib=_peak_gib(result)), "RUN-3", "step up"
-        elif result.get("timed_out") and not result.get("stalled") and not work.get("budget"):
-            # (a pass its own budget stopped - LAD-fea-18's rung - is not moved: it would only grind on elsewhere)
-            moved, rule, decided = MM.off_the_wall(machine), "RUN-5", "off the wall"
-        else:
-            return result, machine, work
-        if moved is None:
-            return result, machine, work
-        machine = moved
-        MM.write(ws, machine)
-        work = {**work, "ceiling_s": int(min(ceiling_for(run, machine), work.get("budget_ceiling_s") or math.inf))}
-        _cite(job_id, [{"stage": "fea_machine", "decided": decided, "value": machine["machine"], "rule": rule,
-                        "inputs": {"pass": n, "from": machine.get("stepped_from"), "need_gib": machine["need_gib"]},
-                        "words": machine["words"]}])
-        _clear_outputs(ws)
-
-
-def not_run(result: dict) -> bool:
-    """RUN-4: the pass never ran on OUR side - the mesh job or its VM could not be started (a refused
-    permission, a quota), the run was given up, or its result never came back. The FEA mesher has no
-    exit code of its own for this (contracts/mesh_execution.RC_INFRASTRUCTURE), so it is never read as
-    the part's verdict: no lever is pulled, and the attempt ends as ours (job bf863215, 26 Oct: five
-    passes and the last rung each refused 'HTTP 403' by the VM route, then told as the CAD's fault)."""
-    from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE
-    # a mesh BUILT but too big for this worker to collect is its own outcome (TOO_BIG: the result is kept)
-    return (isinstance(result, dict) and result.get("rc") == RC_INFRASTRUCTURE and not result.get("timed_out")
-            and not result.get("too_big_for_worker"))
-
-
-def not_run_words(unrun: dict) -> str:
-    """What a pass our side never ran says, for the why record and the refusal."""
-    where = unrun.get("machine") or "the mesh job"
-    return (f"pass {unrun.get('pass')} could not be run on {where} on our side "
-            f"({unrun.get('error') or 'no reason given'})")
-
-
-def _rung_error(result: dict) -> str:
-    """What the rung's pass said when it failed: the adapter's own fTetWild line, else the log's last line."""
-    tail = [ln.strip() for ln in str(result.get("log_tail") or "").splitlines() if ln.strip()]
-    said = [ln for ln in tail if "fTetWild could not" in ln or "fTetWild is not installed" in ln] or tail
-    return (said[-1] if said else f"exit {result.get('rc')}")[:400]
-
-
-async def _last_rung(ws: Path, record: dict, diag_m: float, first_plan: dict, passes: list[dict], *,
-                     job_id: str, run, publish=None, crossing: dict | None = None,
-                     kept: dict | None = None) -> tuple[dict, list[dict]]:
-    """LAD-fea-9: at most fea_tetwild.MAX_RUNG_PASSES passes - an assembly's parts the failed passes
-    named first, then every part - each on the plan the last round of gmsh passes started from (the other
-    parts meshed as that pass meshed them), plus fTetWild's settings (engines/fea_tetwild.params).
-    Returns (the record, the rung's passes)."""
-    import copy
-
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.contracts.mesh_execution import note_native_pass
-    from meshpipeline.engines import fea_tetwild as TW
-
-    if (record.get("assembly_plan") or {}).get("mode") == "bonded":
-        # the rung meshes a part on its own: a fused assembly is staged apart and tied first (PLAN-fea-17)
-        record = await asyncio.to_thread(restage_tied, ws, record)
-        kept = None
-    if kept is None:
-        _drop_kept(ws)
-    gm = [p for p in passes if p.get("engine") != TW.ENGINE]
-    ran: list[dict] = []
-    for rung in range(1, TW.MAX_RUNG_PASSES + 1):
-        parts = TW.rung_parts(record, gm, rung)
-        if rung == 1 and kept is not None and int(record.get("bodies") or 1) > 1:
-            # LAD-fea-11: every part not kept goes to fTetWild, each with its own settings - the parts that STILL
-            # failed, and the parts the last gmsh pass never reached (gmsh has had its passes: tried again here, one
-            # that fails would send every part to fTetWild on the whole assembly's settings, the kept ones too). A
-            # part a later gmsh pass did fill is kept as gmsh filled it
-            rest = _not_kept(ws, int(record.get("bodies") or 1))
-            parts = rest if rest else parts
-        n = len(passes) + len(ran) + 1
-        plan = copy.deepcopy(first_plan)
-        if record.get("assembly_plan"):
-            plan["assembly"] = dict(record["assembly_plan"])          # as staged now (PLAN-fea-17)
-        # LAD-fea-17: the rung's own sizes (the envelope from the real walls - never a crossing face's reading)
-        settings = TW.params(plan, record, diag_m, parts, crossing=crossing)
-        # RUN-6: gmsh's model for the parts gmsh holds, fTetWild's own measured model for the parts it builds
-        elements = float((plan.get("estimate") or {}).get("elements") or 0)
-        process_gib, files_gib = memory_need(elements)
-        machine = TW.rung_machine(elements, process_gib, files_gib, margin=MEMORY_MARGIN)
-        # LAD-fea-18: THE RUNG'S TIME, sized from the part (its estimate at fTetWild's measured rate on the
-        # machine's cores), within the machine's wall; the pass's own backstop a margin past it
-        timed = TW.rung_budget(elements, cpus=int(machine.get("cpus") or TW.CLOUD_RUN_CPUS),
-                               wall_s=ceiling_for(run, machine))
-        settings["budget_s"] = timed["budget_s"]
-        plan["mesh"] = {**(plan.get("mesh") or {}), "engine": TW.ENGINE, "ftetwild": settings,
-                        # LAD-fea-11: the other parts as an earlier pass meshed them (its first rung pass)
-                        **({"keep": kept} if kept is not None and rung == 1 else {})}
-        said = L.rung_words(parts, rung, crossing=crossing)
-        plan["words"] = [*(plan.get("words") or []), said]
-        _cite(job_id, [{"stage": "fea_ladder", "decided": "last rung", "value": TW.ENGINE, "rule": "LAD-fea-9",
-                        "inputs": {"pass": n, "rung": rung, "parts": parts, "per_part": settings["per_part"],
-                                   "version": settings["version"], "threads": settings["threads"]},
-                        "words": said}])
-        _cite(job_id, [{"stage": "fea_ladder", "decided": "rung sizes", "value": TW.SIZE_RULE, "rule": TW.SIZE_RULE,
-                        "inputs": {"pass": n, "per_part": settings["per_part"], "basis": settings["basis"]},
-                        "words": TW.size_words(settings)}])
-        _cite(job_id, [{"stage": "fea_time", "decided": "rung budget", "value": timed["budget_s"],
-                        "rule": TW.TIME_RULE, "inputs": {"pass": n, **timed}, "words": TW.budget_words(timed)}])
-        write_plan(ws, plan)
-        run.note_authoring()
-        _clear_outputs(ws)
-        note_native_pass(ws, n)
-        # LAD-fea-18 times the rung (fTetWild's own budget, the pass's ceiling): no gmsh pass's LAD-fea-15 fill
-        # budget is left in the workspace to stop it
-        note_budget(ws, {})
-        _cite(job_id, [{"stage": "fea_machine", "decided": machine["where"], "value": machine["machine"],
-                        "rule": TW.MEMORY_RULE, "inputs": {"pass": n, **machine["ftetwild"]},
-                        "words": machine["words"]}])
-        MM.write(ws, machine)
-        work = planned_work(plan, ceiling_s=min(ceiling_for(run, machine), timed["ceiling_s"]))
-        work.update(budget=timed["ceiling_s"] < ceiling_for(run, machine), budget_ceiling_s=timed["ceiling_s"])
-        await run.fence("start native mesh")
-        t0 = time.monotonic()
-        from meshpipeline.contracts import narration as _N
-        # the reason the last pass was thrown away (fea_ladder.retry_reason), else the plain fact
-        _why = _N.reason_words(str(((ran or passes or [{}])[-1]).get("retry_reason") or ""))
-        await _N.atry(publish, f"{_why or 'The first way could not meet every check'} · trying again a different way",
-                      n=n, of=len(passes) + TW.MAX_RUNG_PASSES, op_id=f"fea:rung:{n}")
-        await _N.astep(publish, "machine", _N.machine_words(machine), op_id=f"fea:rung:machine:{n}")
-        result, machine, work = await _native(ws, machine, work, job_id, n, run, publish=publish,
-                                              of=int(elements) or None)
-        await run.fence("accept native mesh output")
-        q = _read_quality(ws) if result.get("rc") in (0, 4) else {}
-        made = bool(q) and BF.present(ws, "mesh.inp")
-        run.note_native_run(produced_usable_mesh=made and result.get("rc") == 0)
-        facts = {**L.pass_facts(n, result.get("rc"), q, plan, log=str(result.get("log_tail") or ""),
-                                killed=_killed(result)),
-                 "native_s": round(time.monotonic() - t0, 1), "engine": TW.ENGINE, "rung": rung, "parts": parts,
-                 "ran_on": {k: machine.get(k) for k in ("where", "machine", "memory_gib", "why")}}
-        if result.get("timed_out"):
-            facts["timed_out"] = True
-        if not facts["valid"]:
-            facts["rung_error"] = _rung_error(result)
-        if not_run(result):
-            # RUN-4: our side never ran it - no further rung pass would run either
-            facts["not_run"] = True
-            ran.append(facts)
-            break
-        ran.append(facts)
-        if facts.get("valid") and facts.get("mended"):
-            # LAD-fea-19: mended in place, not thrown away - one line under the attempt's steps
-            await _N.amended(publish, facts["mended"], op_id=f"fea:mended:{n}")
-        _keep_pass_log(ws, n)
-        _cite(job_id, [{"stage": "fea_ladder", "decided": "last rung pass", "value": bool(facts["valid"]),
-                        "rule": "LAD-fea-9", "inputs": {"pass": n, "rung": rung, "cells": facts["cells"],
-                                                        "min_sicn": facts["min_sicn"],
-                                                        "error": facts.get("rung_error")},
-                        "words": (f"fTetWild built a valid mesh on pass {n}." if facts["valid"] else
-                                  f"fTetWild's pass {n} built no valid mesh ({facts.get('rung_error')}).")}])
-        if made:
-            _keep_pass(ws, n)
-        # LAD-fea-18: a rung pass out of its time is not followed by another (it would only spend more)
-        if (facts["valid"] or parts is None or result.get("timed_out")
-                or TW.OUT_OF_TIME in str(facts.get("rung_error") or "")):
-            break
-    last = ran[-1] if ran else None
-    if last is not None and last["valid"] and last["short"] and not first_plan.get("coarsened"):
-        # LAD-fea-13: THE RUNG'S MESH IS SHORT OF A RULE (a wall under 2 elements, a hot spot under its count) and no
-        # pass is left for LAD-fea-3: one pass more, on the parts whose zones fell short only, those zones 20%
-        # finer and held through fTetWild's sizing grid; every other part's run is the one before. The better of
-        # the two is delivered, the rung's own when the refinement is no better (or runs out of memory or time)
-        refined = await _rung_refine(ws, record, diag_m, first_plan, passes, ran, last, job_id=job_id, run=run,
-                                     kept=kept if last.get("rung") == 1 else None, publish=publish,
-                                     crossing=crossing)
-        if refined is not None:
-            ran.append(refined)
-    if not any(f["valid"] for f in ran) and gm and (ws / PASS_FOLDER.format(n=gm[-1]["pass"])).exists():
-        # the rung built nothing valid either: the workspace is the last gmsh pass's again, as it was
-        # before the rung, so the exhausted ladder is told from that pass's measures
-        _restore_pass(ws, int(gm[-1]["pass"]))
-    return record, ran
-
-
-#: LAD-fea-13: the refinement after the rung takes at most this many times the rung's own pass, never less than
-#: the floor - a mesh is already in hand (g_c0109: a 20-minute part ran past 2 hours refined, 10-micron walls)
-REFINE_TIME_SHARE = 2.0
-REFINE_TIME_FLOOR_S = 600.0
-
-
-async def _rung_refine(ws: Path, record: dict, diag_m: float, first_plan: dict, passes: list[dict],
-                       ran: list[dict], last: dict, *, job_id: str, run, kept: dict | None = None,
-                       publish=None, crossing: dict | None = None) -> dict | None:
-    """LAD-fea-13: one refinement pass after the rung's valid but short pass `last`. None when no short zone is on
-    a part fTetWild meshed (a gmsh part's zone is not this pass's to change)."""
-    import copy
-
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.contracts.mesh_execution import note_native_pass
-    from meshpipeline.engines import fea_tetwild as TW
-
-    parts = last.get("parts")
-    q_last = _read_quality(ws)
-    walls = (((q_last.get("fea") or {}).get("rules") or {}).get("through_wall") or {}).get("short") or []
-    targets = TW.refine_targets(first_plan, list(last["short"]), list(walls), parts)
-    if not targets["ftetwild"] and not targets["gmsh"]:
-        return None
-    n = len(passes) + len(ran) + 1
-    plan = copy.deepcopy(first_plan)
-    if record.get("assembly_plan"):
-        plan["assembly"] = dict(record["assembly_plan"])
-    # gmsh's parts made finer the LAD-fea-3 way: their own short zone entries in the plan
-    plan["zones"] = TW.tighten_zones(list(plan.get("zones") or []), targets["gmsh"], L.TIGHTEN)
-    # LAD-fea-17: the rung's own sizes, as the rung pass had them (never a crossing face's reading)
-    settings = TW.params(plan, record, diag_m, parts, crossing=crossing)
-    settings["refine"] = {"rule": TW.REFINE_RULE, "factor": L.TIGHTEN, "parts": targets["ftetwild"],
-                          "gmsh_parts": targets["gmsh"], "after_pass": last["pass"]}
-    again = sorted(int(k.split("_")[1]) for k in targets["gmsh"])
-    plan["mesh"] = {**(plan.get("mesh") or {}), "engine": TW.ENGINE, "ftetwild": settings,
-                    # LAD-fea-11: the gmsh parts as the rung's first pass had them - but the ones made finer here
-                    **({"keep": {**kept, "remesh_parts": again}} if kept is not None else {})}
-    every = {**targets["ftetwild"], **targets["gmsh"]}
-    zones = sorted({z for zs in every.values() for z in zs})
-    said = (f"The last rung's mesh (pass {last['pass']}) fell short of {len(set(last['short']))} zone rule(s) and no "
-            f"pass was left to make them finer, so one more pass re-meshes {', '.join(sorted(every))} only, with "
-            f"{', '.join(zones[:8])}{', ...' if len(zones) > 8 else ''} {int(round((1 - L.TIGHTEN) * 100))}% finer (on "
-            "fTetWild's parts, held through its sizing grid); the better of the two is delivered (LAD-fea-13).")
-    plan["words"] = [*(plan.get("words") or []), said]
-    _cite(job_id, [{"stage": "fea_ladder", "decided": "rung refinement", "value": TW.ENGINE, "rule": TW.REFINE_RULE,
-                    "inputs": {"pass": n, "after_pass": last["pass"], "short": sorted(set(last["short"])),
-                               "through_wall_min": last.get("through_wall_min"), "parts": targets},
-                    "words": said}])
-    write_plan(ws, plan)
-    run.note_authoring()
-    _clear_outputs(ws)
-    note_native_pass(ws, n)
-    # LAD-fea-13 times the refinement (below): no gmsh pass's LAD-fea-15 fill budget is left in the workspace
-    note_budget(ws, {})
-    # RUN-6: the refined parts hold more elements than before - the rung's measured mesh, doubled, at the least
-    elements = max(float((plan.get("estimate") or {}).get("elements") or 0), 2.0 * float(last.get("cells") or 0))
-    process_gib, files_gib = memory_need(elements)
-    machine = TW.rung_machine(elements, process_gib, files_gib, margin=MEMORY_MARGIN)
-    MM.write(ws, machine)
-    # a mesh is in hand: the refinement may take at most REFINE_TIME_SHARE times the rung's own pass (never less
-    # than REFINE_TIME_FLOOR_S), on its machine, and ends there - never a bigger machine, never longer
-    budget = max(REFINE_TIME_FLOOR_S, REFINE_TIME_SHARE * float(last.get("native_s") or 0.0))
-    budget = min(ceiling_for(run, machine), budget)
-    # LAD-fea-18 inside it: fTetWild is asked to finish the mesh it has before the refinement's time is spent
-    settings["budget_s"] = TW.rung_budget(elements, cpus=int(machine.get("cpus") or TW.CLOUD_RUN_CPUS),
-                                          wall_s=budget)["budget_s"]
-    write_plan(ws, plan)
-    work = planned_work(plan, ceiling_s=budget)
-    await run.fence("start native mesh")
-    t0 = time.monotonic()
-    result, machine, work = await _native(ws, machine, work, job_id, n, run, publish=publish, escalate=False)
-    await run.fence("accept native mesh output")
-    q = _read_quality(ws) if result.get("rc") in (0, 4) else {}
-    # as every pass: a big deck that stayed in the bucket is this pass's deck all the same (RUN-7)
-    made = bool(q) and BF.present(ws, "mesh.inp")
-    run.note_native_run(produced_usable_mesh=made and result.get("rc") == 0)
-    facts = {**L.pass_facts(n, result.get("rc"), q, plan, log=str(result.get("log_tail") or ""), killed=_killed(result)),
-             "budget_s": round(budget, 1),
-             "native_s": round(time.monotonic() - t0, 1), "engine": TW.ENGINE, "rung": last.get("rung"),
-             "parts": parts, "refine": {"after_pass": last["pass"], "parts": targets},
-             "ran_on": {k: machine.get(k) for k in ("where", "machine", "memory_gib", "why")}}
-    if result.get("timed_out"):
-        facts["timed_out"] = True
-    if not facts["valid"]:
-        facts["rung_error"] = ("the refinement ran past its time budget" if result.get("timed_out")
-                               else _rung_error(result))
-    better = L.refined_better(facts, last)
-    # the better of the two is the one delivered (LAD-fea-5 alone would weigh the worst element first)
-    if better:
-        last["deliverable"] = False
-    else:
-        facts["deliverable"] = False
-    if made:
-        _keep_pass(ws, n)
-    _keep_pass_log(ws, n)
-    _cite(job_id, [{"stage": "fea_ladder", "decided": "rung refinement kept", "value": better,
-                    "rule": TW.REFINE_RULE,
-                    "inputs": {"pass": n, "valid": facts["valid"], "short": sorted(set(facts["short"])),
-                               "through_wall_min": facts.get("through_wall_min"),
-                               "before": {"pass": last["pass"], "short": sorted(set(last["short"])),
-                                          "through_wall_min": last.get("through_wall_min")},
-                               "error": facts.get("rung_error")},
-                    "words": (f"The refinement pass {n} is better than pass {last['pass']} and is delivered." if better
-                              else f"The refinement pass {n} is no better than pass {last['pass']}"
-                              + (f" ({facts.get('rung_error')})" if not facts["valid"] else "")
-                              + f", so pass {last['pass']} is delivered, its short walls named.")}])
-    return facts
 
 
 class _NoCount(Exception):
@@ -3776,16 +2553,18 @@ def solid_instead_words(why: str) -> str:
             "says how it went. To try the shell again, tell me what to change first.")
 
 
-async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run, source_path: str = ""):
+async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run, source_path: str = "",
+                        words: str | None = None):
     """NODE-2 (no dead end): the shell or shell + solid route stopped before meshing (the part or its walls could not
     be measured, the assembly could not be staged) - the AI mesh engineer meshes the staged part as a solid instead,
-    said. None when it cannot (already handed once, or no staged solid): the caller's stop stands."""
+    said. None when it cannot (already handed once, or no staged solid): the caller's stop stands. `words`: the line
+    said in place of solid_instead_words (R1: a hex model not built, the solid beside a mixed mesh)."""
     if (state or {}).get(SOLID_INSTEAD) or staged_solid(ws) is None:
         return None
     from meshpipeline.contracts import narration as _N
     from meshpipeline.contracts.user_notes import record_remark
     from meshpipeline.engines import fea_engineer as FE
-    words = solid_instead_words(why)
+    words = words or solid_instead_words(why)
     _cite(job_id, [{"stage": "fea_plan", "decided": "meshed as a solid instead", "rule": "NODE-2", "value": "solid",
                     "inputs": {"why": why, "asked": mesh_as_of(state)}, "words": words}])
     try:
@@ -3800,7 +2579,6 @@ async def solid_instead(ws: Path, state, *, why: str, job_id: str, publish, run,
 async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublisher,
                 run: BuilderDriverRun, source_path: str = ""):
     from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.contracts.mesh_execution import note_native_pass, note_native_payload
 
     ws = Path(workspace)
     # RUN-11: where the run's time goes, step by step (engines/fea_times)
@@ -3821,14 +2599,6 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
         await run.fence("deliver builder outcome")
         outcome = run.outcome(produced_deliverable=False, failure_marker=NO_SOURCE)
         return False, NO_SOURCE, outcome
-
-    # PLAN-fea-22: what the stage's kept plans must have been made for (read before anything restages the solid)
-    from meshpipeline.engines import fea_plan_options as PO
-    try:
-        plans_key = PO.plans_key(ws, connection=connection_of(state), gap_joins=gap_joins_of(state))
-    except Exception:  # noqa: BLE001 - no key is planning it here
-        plans_key = ""
-    stage_plans = await asyncio.to_thread(kept_plans, state) if plans_key else None
 
     staging_note = _staging_note(ws)
     if staging_note:
@@ -3895,6 +2665,11 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
                                 "value": (surfaced.get("surface") or {}).get("thickness_mm"),
                                 "inputs": {"solids": seen.get("closed")}, "words": SR.closed_skin_words(surfaced)}])
                 return await _deliver_surface(ws, surfaced, job_id=job_id, run=run, target=target, asked=asked)
+    if mesh_as_of(state) == "solid":
+        # R1 (20 Dec): past the surface runs above, a solid is Opus's (as driver_for routes it); the rules solid
+        # path is gone - this driver keeps the surface, shell and shell + solid routes
+        from meshpipeline.engines import fea_engineer as FE
+        return await FE.drive(ws, state, job_id=job_id, publish=publish, run=run, source_path=source_path)
     # MESH-8 FOR A SINGLE PART: its skins left out, its faces still named for the CAD faces they came from
     skins = await asyncio.to_thread(open_single_skins, ws)
     from meshpipeline.contracts import narration as _N
@@ -4016,46 +2791,27 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
         outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
         return False, BUILD_FAILED, outcome
 
-    # AI GOVERNS, RULES GUARANTEE (engines/fea_ai): the judgement calls for this part and the user's
-    # words, asked once and checked; the rules make them exact. No answer: the rules' own plan. (The
-    # limit it is shown is the fixed one, never the clock's, so the same part asks the same question
-    # and the decision cache answers it the same way.)
     # NOTE-7..9: the mesh requirements the notes ask for (a global size, edge lengths, quality limits, the element
     # kind, the controls), read once BEFORE the AI step, so the AI is told which asks the rules apply and report
-    # themselves (fea_ai.rules_asks) - it called "5 elements through the thickness" guidance the rules then met (job
-    # fea0162, round 3); the shell and mixed runs read them from the workspace, the solid plan takes the sizes below
+    # themselves (fea_ai.rules_asks); the shell and mixed runs read them from the workspace
     say_later = asked is None
     if asked is None:
         asked = await read_requirements(ws, state, job_id=job_id, run=run, publish=publish, say=False)
-    from meshpipeline.engines import mesh_requirements as _MR
-    # NOTE-26: the decision the AI made when the plan step costed these same words rides with the reading the user
-    # saw (application/part_matches.for_run); checked on this part, it is this run's - so the count told then is
-    # the count planned now
+    # R3 (clean-out, 20 Dec): THE AI'S ONE DECISION IS KEPT FOR THE SHELL ROUTE'S COUNT ONLY. It reads the element
+    # count the notes ask (AI-fea-4: a range, words the code does not read) and the stage card costed the same words
+    # with it (NOTE-26: part_matches.for_run, plan_step_ai), so the count told then is the shell's count now. Its notes
+    # remark is never recorded: the shell's own asked-against-delivered line speaks for the notes, and a part handed
+    # to Opus is Opus's to describe. Goes when the shell route moves onto Opus.
     ai = await FA.decide(record, FA.with_rules_asks(state or {}, asked), P.zones(record),
                          diag_m=diag_m, limit=element_limit(record)[0], job_id=job_id, run=run,
                          wait_s=ai_wait_s(run), kept=plan_step_ai(state))
-    # AI-fea-10: a change on a delivered mesh keeps the AI's choices that mesh was built with (the holes it refined
-    # stay refined); what the person asked is applied by the rules on top
+    # AI-fea-10: a change on a delivered mesh keeps the AI's choices that mesh was built with
     ai = carried_choices(ws, state, ai, record)
-    # what the AI did with the user's notes, kept for the result's "From your notes" line
-    # - only when the rules decided none of the notes' asks (NOTE-13; a strictness is theirs too, NOTE-14): beside the
-    # rules' own lines a model's sentence could only say them again, or wrongly (A6, round 12)
-    # VER-mark21: nor when the notes carry marks - each mark's row says what was done there, measured; the model's
-    # sentence is never checked ("Applied the request for better quality on the selected faces" beside a quality row
-    # that was not done, c4 replayed on the real plan decision, 10 Dec)
-    if ((ai.get("decision") or {}).get("notes_remark") and _MR.ai_remark_kept_for(asked, skip=_MR.COUNT_FIELDS)
-            and not marked_notes(state)):
-        from meshpipeline.contracts.user_notes import record_remark, says_internal_ids
-        # VER-mark24: a reading that names the CAD's ids is not shown ("Face_2 ... no feature ID can be assigned")
-        if not says_internal_ids(ai["decision"]["notes_remark"]):
-            record_remark(ws, ai["decision"]["notes_remark"], by="fea_ai")
     # PLAN-fea-27: an element count the user named, as the AI read it from their notes (AI-fea-4); else the team's
     # saved count (STD-1)
     target = element_target(state, ai, asked)
     if say_later:
-        # the solid plan says the user's count itself, with what was planned (PLAN-fea-27): not said twice
-        await say_requirements(asked, publish,
-                               told=_MR.COUNT_FIELDS if target and mesh_as_of(state) == "solid" else ())
+        await say_requirements(asked, publish)
     # SHSTAGE-6: MESH AS: SHELL - the shell mesh and its solver files first, from the staged solid as read (the
     # assembly staging above never rewrites it). SHMESH-23: once the user's element count is read, so the shell's
     # sizes follow it as the solid's do.
@@ -4157,596 +2913,61 @@ async def drive(workspace, state, *, job_id: str, publish: ExecutionEventPublish
             await run.fence("deliver builder outcome")
             outcome = run.outcome(produced_deliverable=True, exhausted=False, failure_marker="")
             return outcome.produced_deliverable, (outcome.terminal_value or BUILD_FAILED), outcome
+    # R1 (clean-out, 20 Dec): EVERY SOLID MESH OF THIS ROUTE IS OPUS'S. A hex model no brick could be made of
+    # (NOTE-spec21), a shell or a shell + solid mesh that was not made, and the solid mesh delivered beside a mixed one
+    # are all built by the AI mesh engineer (engines/fea_engineer) with the user's whole plan, its review and its local
+    # fixes - never by a rules plan nobody reviews (NODE-2's hand-over, said)
+    return await _solid_by_opus(ws, state, shelled, asked, job_id=job_id, publish=publish, run=run,
+                                source_path=source_path)
+
+
+#: R1: what Opus is told, and the user reads, when the mixed mesh was made and the whole part's solid mesh beside it is
+#: Opus's to build
+SOLID_BESIDE_WORDS = ("The shell-and-solid mesh was made. The whole part's solid mesh delivered beside it is built by "
+                      "Opus, and the result says how it went.")
+
+
+async def _solid_by_opus(ws: Path, state, shelled: dict | None, asked: dict | None, *, job_id: str, publish, run,
+                         source_path: str = ""):
+    """R1: the solid mesh this route would have planned itself, handed to Opus (solid_instead) with why,
+    said. A hex model no brick could be made of keeps its NOTE-spec21 decision; a shell or mixed mesh that was not made
+    is said once (the hand-over's words, the shell's own line taken back). When Opus cannot take it (handed once
+    already, no staged solid) the run stops with the reason, as every NODE-2 stop does."""
+    from meshpipeline.contracts.failure_cause import FailureCause
+    from meshpipeline.contracts.user_notes import drop_remark
+    from meshpipeline.engines import mesh_requirements as _MR
     from meshpipeline.engines import model_route as _MRT
+    kind = mesh_as_of(state)
+    why = str((shelled or {}).get("why") or "").strip().rstrip(".")
+    words = None
     if shelled is not None and not shelled.get("made") and shelled.get(_MRT.TO_SOLID_KEY):
-        # NOTE-spec21: a hex model no brick could be made of is meshed by THIS route with the user's whole plan (the
-        # whole size, the sizes on picked faces, the count, the wall and curve rules, every promise judged on the
-        # delivered mesh) - from here the run is a solid run, never "a shell asked and not made"
+        # NOTE-spec21: a hex model no brick could be made of - from here the run is a solid run, never "a shell asked
+        # and not made"
         state = {**(state or {}), _MRT.TO_SOLID_KEY: True}
         if isinstance(asked, dict) and asked.get(_MR.HERE_KEY):
-            asked = {**asked, _MR.HERE_KEY: "solid"}
-            _MR.write(ws, asked)
+            _MR.write(ws, {**asked, _MR.HERE_KEY: "solid"})
         _cite(job_id, [{"stage": SHELL_GATE, "decided": "meshed as a solid", "value": None,
                         "rule": _MRT.RULE_TO_SOLID, "inputs": {"asked": "hex", "detail": _MRT.raw_detail(ws).get("bodies")},
-                        "words": str(shelled.get("why") or "")}])
-    elif mesh_as_of(state) == "shell" and shelled is not None and not shelled.get("made"):
-        # a shell asked for and not made: the solid delivered instead is sized with the shell's own floor, so its
-        # slivers, tiny edges and small rounds set no size (fea_plan SHELL_FALLBACK_KEY), said in the plan's words
-        floor_m = shell_fallback_floor(ws, record)
-        if floor_m:
-            record[P.SHELL_FALLBACK_KEY] = {"floor_m": float(floor_m), "why": str(shelled.get("why") or "")}
-    # AI-fea-9 / PLAN-fea-29: the element sizes the user asked for, part by part, tied to the parts by the vision
-    # model from the parts' facts and pictures, checked by the rules; nothing applied when it cannot be read
-    part_sizes = (read_early if read_early is not None else
-                  await PS.decide(ws, record, surface, state or {}, job_id=job_id, run=run, wait_s=ai_wait_s(run)))
-    # NOTE-spec1: the sizes the model spec gives a body or a picked face hold there, as a sized part or area does
-    from meshpipeline.engines.fea_requirements import part_ids as _part_ids
-    part_sizes = spec_sizes(part_sizes, state, one_part=len(_part_ids(P.zones(record))) <= 1)
-    # THE PLANNER'S INPUTS FROM THE REQUIREMENTS, as the plan step's cost takes them (requirement_inputs, NOTE-26).
-    # NOTE-17: a size typed with faces picked on the model sizes those faces (re-checked on this surface) - here
-    # unless the shell's early reading applied them. VER-18: a spot marked for a second look is made finer there,
-    # as a picked area (engines/marked_spots), by the same call
-    given = requirement_inputs(record, asked, part_sizes, surface, diag_m, picks=read_early is None, state=state,
-                               ws=ws)
-    part_sizes = given["part_sizes"]
-    if read_early is None and part_sizes.get("status") != "none":
-        _cite(job_id, PS.decisions(part_sizes))
-    sizes, scaled, controls = given["sizes"], given["scaled"], given["controls"]
-    # NOTE-35/36: what the user was told was set, checked against what the planner is handed - mended or said
-    from meshpipeline.engines import promises as PK
-    sizes = await PK.keep_solid(ws, state, asked, part_sizes, sizes, record, surface, diag_m, publish=publish)
-    if controls is not None:
-        # NOTE-13: the controls the notes set ride with the record into every plan of the run (make_plan's one seam)
-        from meshpipeline.engines import control_appliers as CA
-        record[CA.RECORD_KEY] = given["record"][CA.RECORD_KEY]
-    if given.get("edges"):
-        # NOTE-xx: the sharp edges asked finer ride with the record into every plan of the run (make_plan)
-        record[P.EDGES_KEY] = given["edges"]
-        _cite(job_id, [{"stage": "fea_plan", "decided": "edges asked finer", "value": given["edges"]["edges"],
-                        "rule": "NOTE-xx", "inputs": {"scale": given["edges"]["scale"],
-                                                      "quote": given["edges"]["quote"]},
-                        "words": "The edges the notes ask finer: a size along every sharp edge, half the part's own "
-                                 "size; under an element count it moves with the count."}])
-    finer = given["finer"]
-    if scaled:
-        _cite(job_id, [{"stage": "fea_plan", "decided": "parts asked finer or coarser", "value": len(scaled),
-                        "rule": "PLAN-fea-36", "inputs": {k: {key: v[key] for key in ("scale", "min_m", "max_m",
-                                                                                        "target_m", "there_m", "kept")
-                                                              if key in v} for k, v in scaled.items()},
-                        "words": "Each part asked finer or coarser with no number: its own size halved or doubled; a "
-                                 "place asked finer: half the size of the mesh round it, and what the rules already "
-                                 "make that fine keeps its size."}])
-    if finer:
-        # PLAN-fea-36 / AI-fea-1: the places asked finer are this rule's to size - the AI's refinements there are not
-        # applied (every plan of the run reads this from the record, fea_ai.apply_zones), and each is told at
-        # "Designing the mesh" and in the result's "From your notes" line
-        record[FA.SETTLED_KEY] = PS.settled(scaled)
-        from meshpipeline.contracts.user_notes import drop_remark, record_remark
-        if any(r.get("settled_by") for r in FA.apply_zones(P.zones(record), _used(ai), record, diag_m=diag_m)[1]):
-            drop_remark(ws, by="fea_ai")            # its remark spoke of refinements that are not made
-        for r in finer:
-            record_remark(ws, r["words"], by=f"fea_finer:{r['id']}")
-    # A COUNT OR SIZES THE USER ASKED FOR NEVER FAIL THE RUN: when no pass builds a valid mesh of the plan their
-    # choices made, the rules' own plan is meshed instead, and said (PLAN-fea-29)
-    by_choice_failed = ""
-    # PLAN-fea-31: the count the user asked for is checked on the BUILT mesh; off by more than REAIM_SHARE, the plan
-    # is solved again once with the measured built-over-planned and built again
-    correction: float | None = None
-    reaim = False
-    cap_refit = False            # FEAREQ-new1: a pass over the longest edge typed is rebuilt once
-    levers: list[dict] = []
-    passes: list[dict] = []
-    crossing_found: dict | None = None
-    tripped: dict | None = None
-    too_big: dict | None = None
-    unrun: dict | None = None
-    rate, cls = fill_rate(record)
-    chosen: dict = {}
-    first_plan: dict = {}
-    n0 = 0
-    kept: dict | None = None
-    while True:
-        for n in range(n0 + 1, n0 + L.MAX_PASSES + 1):
-            if n == n0 + 1:
-                # a later pass is a new attempt, said with its reason as it starts (_narrate_pass)
-                await _N.astep(publish, "plan", "Planning the mesh", op_id=f"fea:planning:{n}")
-            if n == n0 + 1:
-                # PLAN-fea-8: the rules' own plan, coarsened to fit under the limit when it must - never a
-                # stop before meshing
-                # PLAN-fea-22: the size the user picked on the stage, else the recommended one - never a wait. A
-                # count or sizes the user named win over it (PLAN-fea-27/29); the stage's plans are reused only on
-                # the first planning (a restart re-plans: a tied restage, a re-aim, the rules' own plan)
-                plan, said = await asyncio.to_thread(size_choice, state, record, surface, diag_m, levers=levers,
-                                                     ceiling_s=ceiling_for(run), ai=ai,
-                                                     kept=stage_plans if n0 == 0 else None, key=plans_key,
-                                                     target=target, sizes=sizes or None, correction=correction)
-                if said:
-                    _cite(job_id, [said])
-                    # said in the plan's own words too: the result screen and the report show them
-                    plan["words"] = [*(plan.get("words") or []), said["words"]]
-                    plan["size_choice"] = said["inputs"] | {"value": said["value"]}
-                plan["part_sizes"] = part_sizes
-                plan["places"] = _places(state, plan)
-                if finer:
-                    plan["finer"] = finer            # PLAN-fea-36: what came of each place asked finer
-                if asked.get("status") != "none":
-                    plan["requirements"] = asked
-                if by_choice_failed:
-                    plan["by_choice_failed"] = by_choice_failed
-                plan = _restate(record, plan)
-                plan = PK.held_reach(ws, plan)            # NOTE-36: a fine zone holds the size asked only so deep
-                if plan.get("ask"):
-                    # RUN-18: EVEN THE COARSEST VALID PLAN IS PAST THE SIZE BUILT WITHOUT ASKING - never a silent huge
-                    # run: stopped before meshing, with the question (a count or sizes typed answer it)
-                    write_plan(ws, plan)
-                    _cite(job_id, [{"stage": "fea_plan", "decided": "ask first", "value": plan["ask"]["elements"],
-                                    "rule": "RUN-18", "inputs": {"limit": plan["ask"]["limit"]},
-                                    "words": plan["ask"]["words"]}])
-                    _refuse(ws, cause=FailureCause.NOT_BUILT.value, text=plan["ask"]["words"],
-                            ask=plan["ask"]["words"], elements=plan["ask"]["elements"], limit=plan["ask"]["limit"])
-                    await run.fence("deliver builder outcome")
-                    outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
-                    return False, BUILD_FAILED, outcome
-                chosen = {"limit": plan["limit"], "zone_floor_m": plan.get("zone_floor_m"),
-                          "zone_floors": plan.get("zone_floors_m"), "coarsened": plan.get("coarsened"),
-                          # PLAN-fea-27: every later pass keeps the factor the user's count gave
-                          "scale": plan.get("scale"), "beyond": plan.get("beyond"), "target": plan.get("target"),
-                          "sizes": sizes or None, "by_choice_failed": by_choice_failed,
-                          "target_missed": plan.get("target_missed"), "target_unread": plan.get("target_unread"),
-                          "held": plan.get("held")}
-                first_plan = plan
-                # PLAN-fea-27: what was done with the count the notes named, for the result's line (and the design's)
-                tell_count(ws, P.target_remark(plan))
-                # every later pass plans with the decision the first one kept (refinements left out
-                # when they would not fit stay out)
-                if plan.get("ai"):
-                    ai = {k: v for k, v in plan["ai"].items() if k != "applied"}
-            else:
-                floor_m = chosen["zone_floor_m"]
-                if L.coarse_factor(levers) < 1.0:
-                    # LAD-fea-4: the built mesh was over the limit - the finest zones coarser, from the
-                    # floor already in force (or the finest zone), never past their validity minimums
-                    sized = first_plan.get("zones") if chosen.get("scale") else P.zones(record)
-                    start = floor_m or min([float(z["size_m"]) for z in sized or []] or [diag_m / P.MIN_DIVISIONS])
-                    floor_m = start / L.coarse_factor(levers)
-                plan = await asyncio.to_thread(make_plan, record, surface, diag_m, levers=levers,
-                                               limit=int(chosen["limit"]["elements"]), zone_floor_m=floor_m, ai=ai,
-                                               zone_floors=chosen.get("zone_floors"), scale=chosen.get("scale"),
-                                               beyond=chosen.get("beyond"), sizes=chosen.get("sizes"))
-                plan["limit"] = chosen["limit"]
-                plan["part_sizes"] = part_sizes
-                plan["places"] = _places(state, plan)
-                if finer:
-                    plan["finer"] = finer
-                if asked.get("status") != "none":
-                    plan["requirements"] = asked
-                if chosen.get("by_choice_failed"):
-                    plan["by_choice_failed"] = chosen["by_choice_failed"]
-                for key in ("target", "target_missed", "target_unread", "held"):
-                    if chosen.get(key):
-                        plan[key] = chosen[key]
-                if chosen.get("coarsened"):
-                    plan["coarsened"] = chosen["coarsened"]
-                    plan["fits"] = True
-                plan = _restate(record, plan)
-                plan = PK.held_reach(ws, plan)            # NOTE-36: a fine zone holds the size asked only so deep
-            if n == n0 + 1:
-                _cite(job_id, plan["decisions"])
-            if kept is not None:
-                # LAD-fea-11: only the parts that failed are meshed; the rest as the pass before kept them
-                plan["mesh"] = {**(plan.get("mesh") or {}), "keep": kept}
-            else:
-                _drop_kept(ws)
-            write_plan(ws, plan)
-            run.note_authoring()
-            if n == 1 and FLR.local_asks(state):
-                # VER-mark24: a change asked at marks is made THERE on the delivered mesh, every
-                # other element as it was; nothing made locally re-meshes the part as before
-                _clear_outputs(ws)
-                done = await asyncio.to_thread(FLR.rework, ws, state, plan)
-                if done:
-                    return await _deliver_local(ws, record, done, job_id=job_id, run=run, state=state)
-                whole = FLR.whole_said(ws)
-                if whole:
-                    # VER-mark27: the area asked is most of the part - the whole part is re-meshed, said so
-                    _cite(job_id, [{"stage": "fea_local", "decided": "whole part re-meshed", "value": None,
-                                    "rule": FLR.RULE_WHOLE, "words": whole}])
-            _clear_outputs(ws)
-            note_native_pass(ws, n)
-            note_native_payload(ws, [p for p in PAYLOAD if (ws / p).exists()])
-            # WHERE IT RUNS (RUN-1..3): the Cloud Run mesh job when the plan fits it, else a VM sized to
-            # fit - decided now, from the memory model, so a big plan never wastes a first run
-            from meshpipeline.contracts import mesh_machine as MM
-            process_gib, files_gib = memory_need(float((plan.get("estimate") or {}).get("elements") or 0))
-            machine = MM.choose(process_gib=process_gib, workspace_gib=files_gib, why="memory model")
-            _cite(job_id, [{"stage": "fea_machine", "decided": machine["where"], "value": machine["machine"],
-                            "rule": "RUN-2" if machine.get("over_ceiling") else "RUN-1", "inputs": {k: machine[k] for k in ("need_gib", "process_gib",
-                                                                                 "workspace_gib", "memory_gib")}
-                            | {"pass": n}, "words": machine["words"]}])
-            # RUN-5: AND BY TIME - a plan planned to pass the Cloud Run job's wall runs on a VM from the
-            # start, so it is never stopped by a limit it would only meet because of where it ran; RUN-10: AND FOR
-            # SPEED - a big plan runs on more cores (mesh_machine.SPEED_ELEMENTS / SPEED_MACHINE_NAME)
-            planned_n = float((plan.get("estimate") or {}).get("elements") or 0)
-            timed = MM.for_time(machine, planned_s=planned_seconds(plan, rate), wall_s=ceiling_for(run),
-                                elements=planned_n)
-            if timed is not machine:
-                machine = timed
-                _cite(job_id, [{"stage": "fea_machine", "decided": "gce", "value": machine["machine"],
-                                "rule": "RUN-10" if machine.get("why") == "speed" else "RUN-5",
-                                "inputs": {"pass": n, "planned_s": planned_seconds(plan, rate),
-                                           "wall_s": ceiling_for(run), "elements": int(planned_n),
-                                           "cpus": MM.cpus_of(machine)},
-                                "words": machine["words"]}])
-            MM.write(ws, machine)
-            # PLAN-fea-13 / LAD-fea-15: watched for progress, and given the time its estimate allows (BUDGET_FACTOR
-            # times its planned time, at least BUDGET_FLOOR_S, at most the machine's wall)
-            work = pass_work(plan, rate=rate, cls=cls, machine=machine)
-            _cite(job_id, [{"stage": "fea_time", "decided": "watchdog", "value": work["stall_window_s"],
-                            "rule": "PLAN-fea-13",
-                            "inputs": {k: work[k] for k in ("amount", "rate", "class", "planned_s", "ceiling_s",
-                                                             "stall_window_s")} | {"pass": n},
-                            "words": (f"Pass {n}: about {int(work['amount'] or 0):,} elements. It is stopped if it makes "
-                                      f"no progress for {work['stall_window_s'] // 60} minutes, or after "
-                                      f"{work['ceiling_s'] // 60} minutes"
-                                      + (" - the time its size allows; past that the next way to mesh it is tried."
-                                         if work.get("budget") else ", the hard limit of the machine."))}])
-            await run.fence("start native mesh")
-            # THE LIVE LINE (contracts/narration): what was decided and why, where it runs, and the
-            # mesher's own stages as it reports them. This path used to say nothing here, so a run
-            # meshing for an hour on a VM still read "Planning the mesh..." on the page.
-            await _narrate_pass(publish, n=n, first=n == n0 + 1, plan=plan, levers=levers,
-                                machine=machine, budget_s=int(work["ceiling_s"]), job_id=job_id, ws=ws,
-                                reason=str((passes[-1] if passes else {}).get("retry_reason") or ""),
-                                of=n0 + L.MAX_PASSES)
-            native_t0 = time.monotonic()
-            runs_here = 0
-            while True:
-                runs_here += 1
-                note_budget(ws, work)
-                result = await _relayed_mesh(publish, ws, seq=n * 10 + runs_here,
-                                             timeout=work.get("wall_s") or work["ceiling_s"],
-                                             of=int((plan.get("estimate") or {}).get("elements") or 0) or None)
-                machine = _fell_back(ws, job_id, n, machine, result)
-                if _out_of_memory(result):
-                    # RUN-3: OUT OF MEMORY -> THE SAME PLAN ONE MACHINE UP (no lever, no coarsening, no
-                    # re-plan), sized from the peak seen when there is one, up to the largest machine
-                    moved, rule, decided = MM.step_up(machine, measured_gib=_peak_gib(result)), "RUN-3", "step up"
-                elif result.get("timed_out") and not result.get("stalled") and not result.get("budget_spent"):
-                    # RUN-5: STILL WORKING AT THE CLOUD RUN WALL -> THE SAME PLAN ON A VM, which has no
-                    # wall (nothing coarsened, no lever); on a VM already there is nowhere to move. A pass
-                    # stopped by its own budget (LAD-fea-15) is not moved: it would only grind on elsewhere
-                    moved, rule, decided = MM.off_the_wall(machine), "RUN-5", "off the wall"
-                else:
-                    break
-                if moved is None:
-                    break
-                machine = moved
-                MM.write(ws, machine)
-                work = pass_work(plan, rate=rate, cls=cls, machine=machine)
-                _cite(job_id, [{"stage": "fea_machine", "decided": decided, "value": machine["machine"],
-                                "rule": rule, "inputs": {"pass": n, "from": machine.get("stepped_from"),
-                                                         "need_gib": machine["need_gib"]},
-                                "words": machine["words"]}])
-                _clear_outputs(ws)
-            native_s = round(time.monotonic() - native_t0, 1)
-            measured = memory_measured(result, plan)
-            if measured:
-                # PLAN-fea-16: THE MARGIN IS LEARNED FROM MEASURED PEAKS - every pass records its mesher's peak per
-                # element against the model's, the evidence the cautious margin is revisited on (Areen, 28 Oct)
-                _cite(job_id, [{"stage": "fea_machine", "decided": "memory measured", "value": measured["peak_gib"],
-                                "rule": "PLAN-fea-16", "inputs": {"pass": n, **measured},
-                                "words": (f"The mesher's peak was {measured['peak_gib']:.1f} GiB, "
-                                          f"{measured['bytes_per_element']:,.0f} bytes an element "
-                                          f"(the model plans {BYTES_PER_ELEMENT:,.0f}, with {MEMORY_MARGIN:g} times "
-                                          "to spare).")}])
-            await run.fence("accept native mesh output")
-            if not_run(result):
-                # RUN-4: OUR SIDE NEVER RAN THIS PASS (its machine could not be started, its result never
-                # came back): not the part's verdict - no lever, no smaller plan; the attempt ends as ours
-                run.note_native_run(produced_usable_mesh=False)
-                unrun = {"pass": n, "error": _rung_error(result), "machine": machine.get("machine"),
-                         "where": machine.get("where")}
-                passes.append({**L.pass_facts(n, result.get("rc"), {}, plan), "native_s": native_s, "not_run": True,
-                               "ran_on": {k: machine.get(k) for k in ("where", "machine", "memory_gib", "why")}})
-                _cite(job_id, [{"stage": "fea_machine", "decided": "not run", "value": machine.get("where"),
-                                "rule": "RUN-4", "inputs": unrun, "words": not_run_words(unrun).capitalize() + "."}])
-                break
-            # LAD-fea-15: THE PASS'S OWN BUDGET RAN OUT (the time its estimate allows, not the machine's wall):
-            # the part's slowness, not ours - the pass is a fill that failed, and the ladder goes on (a surface
-            # stage that ran over: LAD-fea-8 first; then the other 3D algorithm; at the end the last rung)
-            spent = bool(result.get("budget_spent"))
-            stuck_on = (L.stalled_surface(str(result.get("log_tail") or ""))
-                        if result.get("stalled") or spent else None)
-            stall_lever = L.surface_stall_lever(stuck_on, levers, n=n) if stuck_on is not None else None
-            if spent:
-                _cite(job_id, [{"stage": "fea_time", "decided": "budget spent", "value": work["ceiling_s"],
-                                "rule": "LAD-fea-15", "inputs": {"pass": n, "planned_s": work.get("planned_s"),
-                                                                 "budget_s": work["ceiling_s"], "surface": stuck_on},
-                                "words": budget_words(work, n, stuck_on)}])
-            if result.get("timed_out") and stall_lever is not None:
-                # LAD-fea-8: A SURFACE STAGE THAT STALLED is the part's, not ours - gmsh's own switch to
-                # MeshAdapt on one face ran past the watchdog - so the next pass meshes the surfaces without it
-                run.note_native_run(produced_usable_mesh=False)
-                passes.append({**L.pass_facts(n, result.get("rc"), {}, plan, log=str(result.get("log_tail") or "")),
-                               "native_s": native_s, "stalled_surface": stuck_on,
-                               "ran_on": {k: machine.get(k) for k in ("where", "machine", "memory_gib", "why")}})
-                _cite(job_id, [{"stage": "fea_ladder", "decided": "lever", "value": stall_lever["lever"],
-                                "rule": stall_lever["lever"], "inputs": stall_lever["inputs"],
-                                "words": stall_lever["words"]}])
-                levers.append(stall_lever)
-                continue
-            if result.get("spinning"):
-                # LAD-fea-14: A 3D REFINEMENT THAT SPINS is the part's, not ours - gmsh kept inserting
-                # points and rejecting nearly all of them - so the pass is a fill that failed: no mesh
-                # came back, and the ladder goes on as after any failed fill (LAD-fea-2: Delaunay first next)
-                from meshpipeline.engines.gmsh.gmsh_runner import spin_words
-                refine = (result.get("watchdog") or {}).get("refine") or {}
-                _cite(job_id, [{"stage": "fea_ladder", "decided": "spinning", "value": refine.get("iterations"),
-                                "rule": "LAD-fea-14", "inputs": {"pass": n, **refine},
-                                "words": (spin_words((refine.get("iterations"), refine.get("kept"),
-                                                      refine.get("rejected"))).capitalize()
-                                          + f", so pass {n} was stopped as a fill that failed.")}])
-            elif spent:
-                # LAD-fea-15: read on as a fill that failed (no mesh came back): the ladder's levers, then the rung
-                pass
-            elif result.get("timed_out"):
-                # A GUARD TRIP is our infrastructure, never the part's: it pulls no lever and changes no
-                # plan. The attempt ends here; the run's own retry takes it again (D3: replayed once)
-                run.note_native_run(produced_usable_mesh=False)
-                tripped = {**work, "pass": n, "stalled": bool(result.get("stalled")),
-                           "watchdog": result.get("watchdog") or {}}
-                _cite(job_id, [{"stage": "fea_time", "decided": "stalled" if tripped["stalled"] else "ceiling",
-                                "value": (tripped["watchdog"] or {}).get("seconds"), "rule": "PLAN-fea-13",
-                                "inputs": {"pass": n, **(tripped["watchdog"] or {})},
-                                "words": watchdog_words(tripped).capitalize() + "."}])
-                break
-            if result.get("too_big_for_worker"):
-                # BUILT, BUT TOO BIG FOR THIS WORKER'S DISK (adapters/mesh_execution/cloud_run_client.
-                # worker_room): ours, never the part's - no lever, no smaller plan; the result is kept
-                run.note_native_run(produced_usable_mesh=False)
-                too_big = {**result["too_big_for_worker"], "pass": n}
-                break
-            q = _read_quality(ws) if result.get("rc") in (0, 4) else {}
-            made = bool(q) and BF.present(ws, "mesh.inp")
-            run.note_native_run(produced_usable_mesh=made and result.get("rc") == 0)
-            # LAD-fea-7: killed by the job's memory limit (the kernel's SIGKILL on the mesher)
-            killed = _killed(result)
-            passes.append({**L.pass_facts(n, result.get("rc"), q, plan, log=str(result.get("log_tail") or ""),
-                                          killed=killed), "native_s": native_s,
-                           # RUN-4: where it ran, and why
-                           "ran_on": {k: machine.get(k) for k in ("where", "machine", "memory_gib", "why")}})
-            if not passes[-1].get("valid"):
-                # LAD-fea-8 riding along: the faces gmsh switched to MeshAdapt by itself in this failed pass
-                try:
-                    switched = L.switched_surfaces((ws / "gmshfea.log").read_text(errors="replace"))
-                except OSError:
-                    switched = []
-                if switched:
-                    passes[-1]["switched"] = switched
-            elif passes[-1].get("mended"):
-                # LAD-fea-19: mended in place, not thrown away - one line under the attempt's steps
-                await _N.amended(publish, passes[-1]["mended"], op_id=f"fea:mended:{n}")
-            _keep_pass_log(ws, n)
-            if made:
-                _keep_pass(ws, n)
-            else:
-                # WHERE IT FAILED, as the adapter wrote it beside the mesh (never lost under a traceback)
-                said = _read_failure(ws)
-                if said:
-                    passes[-1]["bad_faces"] = passes[-1].get("bad_faces") or said.get("bad_faces") or []
-                    passes[-1]["bad_surfaces"] = passes[-1].get("bad_surfaces") or said.get("bad_surfaces") or []
-                # LAD-fea-11: the parts this pass did fill are kept for the passes after it
-                kept = _kept_after(ws, n, job_id) or kept
-            if ((record.get("assembly_plan") or {}).get("mode") == "bonded" and not passes[-1].get("valid")
-                    and (_fused_fill_failed(result, passes[-1]) if not made else _fused_joints_invalid(q))):
-                # PLAN-fea-17 AT ONCE: the fill could not build the FUSED bonded parts (a volume left
-                # empty, or the fused boundary crossing itself where parts pass into each other) - no
-                # other 3D algorithm fixes the geometry, so the parts go straight to being meshed apart
-                # and tied (fc_computer_desk: "BRep contains more volumes than there really are";
-                # fc_folding_chair, 24 Oct: "PLC Error: A segment and a facet intersect", then 67 min
-                # of passes that could only fail the same way)
-                _cite(job_id, [{"stage": "fea_ladder", "decided": "tie now", "value": "fused fill failed",
-                                "rule": "PLAN-fea-17", "inputs": {"pass": n},
-                                "words": "The fused parts could not be filled as one, so the parts are tied now."}])
-                break
-            k_built = reaim_factor(plan, passes[-1]) if correction is None else None
-            if k_built is not None:
-                # PLAN-fea-31: the mesh is valid but its count is off what the user asked by more than REAIM_SHARE -
-                # the plan is solved again with the measured built-over-planned, and built again (once)
-                passes[-1]["off_count"] = True
-                correction, reaim = k_built, True
-                _cite(job_id, [{"stage": "fea_plan", "decided": "re-aimed on the built count", "value": round(k_built, 4),
-                                "rule": "PLAN-fea-31",
-                                "inputs": {"asked": (plan.get("target") or {}).get("asked"), "pass": n,
-                                           "planned": plan["estimate"]["elements"], "built": passes[-1]["cells"]},
-                                "words": (f"Pass {n} built {passes[-1]['cells']:,} elements where about "
-                                          f"{plan['estimate']['elements']:,} were planned, off the count you asked for; "
-                                          "the plan is solved again with that measured and built again.")}])
-                break
-            from meshpipeline.engines.fea_requirements import refit_cap
-            refit = (refit_cap(chosen.get("sizes"), passes[-1].get("longest_mm"))
-                     if passes[-1].get("valid") and passes[-1].get("over_cap") and not cap_refit else None)
-            if refit is not None:
-                # FEAREQ-new1: THE LONGEST EDGE TYPED IS A HARD CAP, checked on the BUILT mesh - a valid pass with an
-                # edge over it is built once more with its sizes cut by the measured overshoot
-                cap_refit, sizes, reaim = True, refit, True
-                _cite(job_id, [{"stage": "fea_plan", "decided": "rebuilt under the longest edge asked",
-                                "value": max(float(v.get("refit") or 0.0) for v in refit.values()), "rule": "FEAREQ-new1",
-                                "inputs": {"pass": n, "over": passes[-1]["over_cap"],
-                                           "longest_mm": passes[-1]["longest_mm"]},
-                                "words": (f"Pass {n} built {passes[-1]['over_cap']:,} elements with an edge over the "
-                                          f"longest you asked for (the longest {float(passes[-1]['longest_mm']):.3g} mm), "
-                                          "so it is built again with smaller elements.")}])
-                break
-            found = crossing_located(record, state) if not passes[-1].get("built") else None
-            if found and not passes[-1].get("out_of_memory") and L.lever_options(passes[-1], levers, plan):
-                # LAD-fea-16: A FILL THAT FAILED ON A PART WHOSE CAD FACES CROSS - located before meshing - is not
-                # sent round gmsh's algorithm swaps (job bc3d4271, 1 Nov: 29 minutes, then every face on MeshAdapt);
-                # the ladder ends here and the last rung meshes it (LAD-fea-9; a bonded assembly is tied first)
-                crossing_found = found
-                _cite(job_id, [{"stage": "fea_ladder", "decided": "crossing faces", "value": "last rung",
-                                "rule": "LAD-fea-16", "inputs": {"pass": n, **found},
-                                "words": crossing_words(found, n)}])
-                break
-            # AI-fea-8: the AI may pick among the levers this failure allows; the ladder's own first else
-            lever, picked = await FA.choose_lever(L.lever_options(passes[-1], levers, plan), passes[-1], ai=ai,
-                                                  state=state or {}, job_id=job_id, run=run,
-                                                  wait_s=ai_wait_s(run))
-            if picked:
-                from meshpipeline.contracts.decision_record import SOURCE_AI_LEVER
-
-                _cite(job_id, [{"stage": "fea_ai", "decided": "lever choice", "value": picked.get("picked"),
-                                "rule": "AI-fea-8", "inputs": picked,
-                                "source": SOURCE_AI_LEVER if picked.get("status") == "used" else "rule",
-                                "words": (f"The AI picked {picked.get('picked')}: {picked.get('reason')}"
-                                          if picked.get("status") == "used" else
-                                          f"The AI's lever was not used ({picked.get('note')}); the ladder's own.")}])
-            if lever is None:
-                if passes[-1].get("out_of_memory"):
-                    _cite(job_id, [{"stage": "fea_ladder", "decided": "no lever", "value": "out of memory",
-                                    "rule": "LAD-fea-7", "inputs": {"pass": n, "estimate": passes[-1].get("estimate"),
-                                                                    "machine": machine.get("machine")},
-                                    "words": ("The mesher ran out of memory on the largest machine allowed; no lever "
-                                              "builds this plan in less, so no retry.")}])
-                break
-            _cite(job_id, [{"stage": "fea_ladder", "decided": "lever", "value": lever["lever"], "rule": lever["lever"],
-                            "inputs": lever.get("inputs") or {}, "words": lever["words"]}])
-            levers.append(lever)
-
-        if (tripped is None and too_big is None and unrun is None and passes and not any(f["valid"] for f in passes)
-                and not passes[-1].get("out_of_memory")
-                and (record.get("assembly_plan") or {}).get("mode") == "bonded"):
-            # PLAN-fea-17: A BONDED ASSEMBLY THE MESHER COULD NOT BUILD AS ONE (the fused parts left
-            # slivers it cannot fill): the parts are meshed apart and tied where they meet - still
-            # bonded, never a stop. Not after a memory kill: that ends the attempt (LAD-fea-7)
-            record = await asyncio.to_thread(restage_tied, ws, record)
-            kept = None
-            _drop_kept(ws)
-            _cite(job_id, [{"stage": "fea_ladder", "decided": "tied", "value": "tie", "rule": "PLAN-fea-17",
-                            "inputs": {"passes": len(passes)},
-                            "words": ("No pass built the bonded parts as one mesh, so each part is meshed on its "
-                                      "own and tied where they meet.")}])
-            n0, levers = len(passes), []
-            continue
-        if reaim:
-            reaim = False
-            n0, levers = len(passes), []
-            continue
-        oom_bigger = bool(passes and passes[-1].get("out_of_memory")
-                          and (sizes or int((first_plan.get("target") or {}).get("rules_elements") or 0)
-                               >= int((first_plan.get("estimate") or {}).get("elements") or 0)))
-        if (tripped is None and too_big is None and unrun is None and passes and first_plan
-                and not any(f["valid"] for f in passes) and not by_choice_failed and not oom_bigger
-                and crossing_found is None and (sizes or L.by_choice(first_plan))):
-            # PLAN-fea-29/30: THE USER'S CHOICES NEVER FAIL THE RUN. No pass built a valid mesh of the plan their
-            # count or sizes made: the rules' own plan is meshed instead, and said. Not when the fill failed on CAD faces
-            # found crossing (LAD-fea-16): that is the part's geometry, not the user's choice, and goes to the last rung
-            by_choice_failed = ("sizes" if sizes else "count")
-            _cite(job_id, [{"stage": "fea_ladder", "decided": "the rules' own plan", "value": by_choice_failed,
-                            "rule": "PLAN-fea-30", "inputs": {"passes": len(passes)},
-                            "words": ("No pass built a valid mesh of the plan your " + ("sizes" if sizes else "element count")
-                                      + " made, so the rules' own plan is meshed instead.")}])
-            target, sizes = None, {}
-            if finer:
-                # PLAN-fea-36: a place asked finer is no longer sized as told - its line goes with the plan
-                from meshpipeline.contracts.user_notes import drop_remark as _drop_finer
-                for r in finer:
-                    _drop_finer(ws, by=f"fea_finer:{r['id']}")
-                finer = []
-            n0, levers = len(passes), []
-            continue
-        break
-
-    if (tripped is None and too_big is None and unrun is None and passes and first_plan
-            and not any(f["valid"] for f in passes) and not passes[-1].get("out_of_memory")):
-        # LAD-fea-9, THE LAST RUNG: every gmsh option is spent (Delaunay, HXT, MeshAdapt on the surfaces
-        # that failed, and for an assembly the tie) and no pass is valid - fTetWild meshes the part(s)
-        # still without one, the other parts as the tie meshed them. Never for our infrastructure (a
-        # guard trip, a worker too small) or a plan out of memory on the largest machine (LAD-fea-7)
-        record, ran = await _last_rung(ws, record, diag_m, first_plan, passes, job_id=job_id, run=run,
-                                       publish=publish, crossing=crossing_found, kept=kept)
-        passes.extend(ran)
-        if ran and ran[-1].get("not_run") and not any(f["valid"] for f in ran):
-            last = ran[-1]
-            unrun = {"pass": last["pass"], "error": last.get("rung_error"),
-                     "machine": (last.get("ran_on") or {}).get("machine"), "where": (last.get("ran_on") or {}).get("where")}
-            _cite(job_id, [{"stage": "fea_machine", "decided": "not run", "value": unrun["where"], "rule": "RUN-4",
-                            "inputs": unrun, "words": not_run_words(unrun).capitalize() + "."}])
-    if unrun is not None and not any(f["valid"] for f in passes):
-        (ws / "fea_passes.json").write_text(json.dumps({"passes": passes, "delivered": None, "levers": levers,
-                                                        "not_run": unrun}, indent=1))
-        logger.error("fea driver: %s - job_id=%s", not_run_words(unrun), job_id)
-        # told as OURS (run_infrastructure: the run may be taken again), never as the part's geometry
-        _refuse(ws, cause=FailureCause.RUN_INFRASTRUCTURE.value, gate=NOT_RUN_GATE, text=not_run_words(unrun),
-                deterministic=False, ours=True, not_run=unrun)
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, exhausted=False, failure_marker=NOT_RUN)
-        return False, NOT_RUN, outcome
-    if too_big is not None and not any(f["valid"] for f in passes):
-        (ws / "fea_passes.json").write_text(json.dumps({"passes": passes, "delivered": None, "levers": levers,
-                                                        "too_big_for_worker": too_big}, indent=1))
-        _refuse(ws, cause=FailureCause.RUN_INFRASTRUCTURE.value, gate=GUARD_GATE,
-                text=(f"the mesh was built, but collecting it needs about {too_big['need_bytes'] / 1e9:.1f} GB "
-                      f"and this worker has {too_big['free_bytes'] / 1e9:.1f} GB free"),
-                deterministic=False, ours=True, result_uncollected=True, too_big_for_worker=too_big)
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, exhausted=False, failure_marker=TOO_BIG)
-        return False, TOO_BIG, outcome
-    if tripped is not None and not any(f["valid"] for f in passes):
-        (ws / "fea_passes.json").write_text(json.dumps({"passes": passes, "delivered": None, "levers": levers,
-                                                        "guard_trip": tripped}, indent=1))
-        logger.warning("fea driver: %s - job_id=%s", watchdog_words(tripped), job_id)
-        # told as OURS (run_infrastructure: the run may be taken again), never as the part's detail
-        # level. REBASE NOTE (#259): becomes determinism.note_guard_trip, which the graph replays once
-        _refuse(ws, cause=FailureCause.RUN_INFRASTRUCTURE.value, gate=GUARD_GATE, text=watchdog_words(tripped),
-                deterministic=False, ours=True, guard_trip=tripped)
-        await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, exhausted=False, failure_marker=GUARD_TRIP)
-        return False, GUARD_TRIP, outcome
-    TIMES.log(ws, "delivering", "checking and delivering the mesh")
-    closer_of_reaimed(passes, (first_plan.get("target") or {}).get("asked"))
-    best, rule = L.best_pass(passes)
-    _cite(job_id, [{"stage": "fea_ladder", "decided": "delivered pass", "value": best, "rule": "LAD-fea-5",
-                    "inputs": {"passes": passes, "deciding": rule},
-                    "words": (f"Pass {best} of {len(passes)} delivered." if best else "No pass built a valid mesh.")}])
-    ok = best is not None
-    if best is not None:
-        best = _deliver_pass(ws, best, passes, job_id)
-        _cite(job_id, open_pairs_decision(ws))
-        built_remark(ws, record)
-        # VER-any4: each thing the change's words set in the model, said with what was built
-        from meshpipeline.application import change_spec as _CS
-        _CS.tell(ws, state)
-    (ws / "fea_passes.json").write_text(json.dumps({"passes": passes, "delivered": best, "levers": levers}, indent=1))
-    if not ok and passes:
-        # THE LADDER RAN OUT on a mesh it built: every pass this plan allows was tried, so the same
-        # part at the same level builds the same mesh again. Said as the FEA's own outcome; the
-        # executor still judges the mesh on disk, and this record tells the retry policy (and the
-        # user's sentence) that another attempt on this engine cannot change it (job ab20566f
-        # spent a second identical 14-minute attempt)
-        defect = defect_at_failure(record, passes)
-        if defect is not None:
-            # MESH-2: THE MESH FAILED WHERE A CHECK FLAGGED THE CAD - the one case the user is told the
-            # part needs CAD repair, with the faces named (detect only: nothing was healed)
-            _cite(job_id, [{"stage": "fea_ladder", "decided": "cad defect", "value": defect["faces"],
-                            "rule": "MESH-2", "inputs": defect,
-                            "words": "The mesh failed at the faces a check had flagged: the CAD needs repair there."}])
-            _refuse(ws, cause=FailureCause.MESH_QUALITY.value, gate=CAD_DEFECT_GATE,
-                    text=f"the mesh failed at {', '.join(defect['faces'][:6])}, where the geometry check flagged a "
-                         "possible CAD defect", cad_defect=defect, **ladder_facts(ws, passes, levers))
-        else:
-            _refuse(ws, cause=FailureCause.MESH_QUALITY.value, gate=QUALITY_GATE,
-                    text=ladder_words(passes, levers), **ladder_facts(ws, passes, levers))
-    # RUN-11: the run's times into its record (fea_times.json, read into the result and the report), and one line in
-    # the closing message when one step took most of the run
-    run_times = TIMES.write(ws)
-    if ok and TIMES.most_words(run_times):
-        from meshpipeline.contracts.user_notes import record_remark
-        record_remark(ws, TIMES.most_words(run_times), by="fea_times")
+                        "words": why}])
+        why = why or "the hex model could not be built"
+        words = (f"The hex model could not be built: {why}. So Opus meshes the part as a solid instead, and the result "
+                 "says how it went.")
+    elif kind == "mixed" and shelled is not None and shelled.get("made"):
+        why, words = "the shell-and-solid mesh was made; its solid mesh beside it is built here", SOLID_BESIDE_WORDS
+    else:
+        what = "shell-and-solid" if kind == "mixed" else "shell"
+        why = why or f"the {what} mesh was not made"
+        if shelled is not None and not shelled.get("made"):
+            # (shell_pass said why in the result's words; the hand-over's line says it with what happens next)
+            drop_remark(ws, by=SHELL_GATE)
+    got = await solid_instead(ws, state, why=why, job_id=job_id, publish=publish, run=run, source_path=source_path,
+                              words=words)
+    if got is not None:
+        return got
+    _refuse(ws, cause=FailureCause.NOT_BUILT.value, gate=SHELL_GATE, text=why, reason=why)
     await run.fence("deliver builder outcome")
-    outcome = run.outcome(produced_deliverable=ok, exhausted=not ok, failure_marker="" if ok else BUILD_FAILED)
-    return outcome.produced_deliverable, (outcome.terminal_value or BUILD_FAILED), outcome
-
+    outcome = run.outcome(produced_deliverable=False, failure_marker=BUILD_FAILED)
+    return False, BUILD_FAILED, outcome
 
 def applies(state) -> bool:
     """Whether this run is the FEA driver's: a structural purpose on a 3D part. A face the user named with a role (a
@@ -4769,7 +2990,7 @@ def driver_for(state):
     return FE.drive if mesh_as_of(state) == "solid" else drive
 
 
-__all__ = ["SOLID_INSTEAD", "solid_instead", "solid_instead_words", "rate_on", "FILL_RATE_CPUS", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_run_limits", "shell_env", "FEA_USUAL_FILL_RATES", "kept_plans", "memory_measured", "size_choice", "MIXED_GATE", "SHELL_RUN_LIMIT_S", "mesh_as_of", "tell_mesh_as", "shell_pass", "connection_of", "element_target", "target_plan", "prepare_assembly", "restage_tied", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "attempt_left_s", "ceiling_for", "planned_seconds", "choose_plan",
-           "complexity", "element_limit", "fill_rate", "watchdog_words", "BUILD_FAILED", "GUARD_TRIP", "NO_SOURCE", "QUALITY_GATE", "applies", "drive",
+__all__ = ["SOLID_INSTEAD", "solid_instead", "solid_instead_words", "rate_on", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_run_limits", "shell_env", "FEA_USUAL_FILL_RATES", "kept_plans", "size_choice", "MIXED_GATE", "SHELL_RUN_LIMIT_S", "mesh_as_of", "tell_mesh_as", "shell_pass", "connection_of", "element_target", "target_plan", "prepare_assembly", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "attempt_left_s", "ceiling_for", "planned_seconds", "choose_plan",
+           "complexity", "element_limit", "fill_rate", "BUILD_FAILED", "NO_SOURCE", "applies", "drive",
            "driver_for", "SOLIDIFY_LIMIT_S", "SOLIDIFY_RULE", "solidify_unfinished_words",
-           "NOT_RUN", "NOT_RUN_GATE", "not_run", "not_run_words", "ladder_facts", "ladder_words", "make_plan", "measure_staged", "planned_work", "write_plan"]
+           "make_plan", "measure_staged", "planned_work", "write_plan"]

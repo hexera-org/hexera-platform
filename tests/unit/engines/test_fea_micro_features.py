@@ -7,8 +7,6 @@ import hashlib
 import numpy as np
 import pytest
 
-from meshpipeline.engines import fea_driver as FD
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines.fea_size_field import Histogram
 
@@ -118,34 +116,6 @@ def test_a_part_with_nothing_cosmetic_plans_as_before():
 PLAN = {"limit": {"elements": 8_000_000}, "estimate": {"elements": 100_000}, "measure": {"faces": 40}}
 
 
-def test_a_failure_naming_most_surfaces_switches_none_to_meshadapt():
-    from meshpipeline.engines.gmsh.fea_adapter import BAD_SURFACES
-
-    every = ",".join(str(s) for s in range(1, 41))
-    facts = L.pass_facts(1, 1, {}, PLAN, log=f"{BAD_SURFACES} {every}")
-    lever = L.next_lever(facts, [], PLAN)
-    assert lever["lever"] == "LAD-fea-2" and lever["surfaces"] == []
-    assert "remesh_surfaces" not in L.mesh_settings([lever])
-    few = L.next_lever(L.pass_facts(1, 1, {}, PLAN, log=f"{BAD_SURFACES} 3,7"), [], PLAN)
-    assert few["surfaces"] == [3, 7]
-
-
-def test_a_surface_the_stage_stalled_on_is_never_put_on_meshadapt_again():
-    two = {"lever": "LAD-fea-2", "surfaces": [2, 3], "inputs": {}}
-    stall = L.surface_stall_lever(2, [two], n=2)
-    assert L.mesh_settings([two, stall])["remesh_surfaces"] == [3]
-
-
-def test_the_pass_budget_is_sized_from_the_estimate():
-    small = FD.pass_work({"estimate": {"elements": 10_000}}, rate=1000.0, cls="simple", machine={"where": "gce"})
-    assert small["ceiling_s"] == int(FD.BUDGET_FLOOR_S) and small["budget"]
-    mid = FD.pass_work({"estimate": {"elements": 1_000_000}}, rate=1000.0, cls="simple", machine={"where": "gce"})
-    assert mid["ceiling_s"] == int(FD.BUDGET_FACTOR * 1000) and mid["budget"]
-    huge = FD.pass_work({"estimate": {"elements": 50_000_000}}, rate=1000.0, cls="simple", machine={"where": "gce"})
-    assert huge["ceiling_s"] == int(FD.VM_CEILING_S) and not huge["budget"]
-    assert "minutes its size allows" in FD.budget_words(mid, 1, 2)
-
-
 # MESH-23: the surface stage on worker processes
 
 def _plate_model(gmsh):
@@ -215,22 +185,6 @@ def test_the_groups_are_decided_by_the_curve_mesh_alone():
         gmsh.finalize()
 
 
-def test_a_face_gmsh_switched_to_meshadapt_by_itself_keeps_its_first_mesh_next_pass():
-    log = ("Info    : [ 20%] Meshing surface 77 (BSpline surface, Frontal-Delaunay)\n"
-           "Info    : [ 20%] Meshing surface 78 (BSpline surface, Frontal-Delaunay)\n"
-           "Info    : [ 30%] Meshing surface 91 (Plane, Frontal-Delaunay)\n"        # another worker, interleaved
-           "Info    : [ 20%] Meshing surface 78 (BSpline surface, MeshAdapt)\n"
-           "Info    : [ 40%] Meshing surface 120 (Plane, MeshAdapt)\n")             # a LAD-fea-6 surface: MeshAdapt from the start
-    assert L.switched_surfaces(log) == [78]
-    facts = {**L.pass_facts(1, 1, {}, PLAN), "switched": [78]}
-    lever = L.next_lever(facts, [], PLAN)
-    assert lever["lever"] == "LAD-fea-2" and lever["no_switch"] == [78] and "LAD-fea-8" in lever["words"]
-    assert L.mesh_settings([lever])["surface_switch"] is False
-    # once is enough: the next failure names no new switched face
-    again = L.next_lever({**L.pass_facts(2, 1, {}, PLAN), "switched": [78]}, [lever], PLAN)
-    assert again is None or "no_switch" not in again
-
-
 _AFTER_OPENMP = """
 import gmsh
 from meshpipeline.engines.gmsh import fea_parallel2d as P2D
@@ -265,14 +219,3 @@ def test_the_surface_workers_never_hang_after_gmsh_used_its_threads():
     assert done.returncode == 0, done.stderr[-2000:]
     assert "DONE" in done.stdout
 
-
-def test_crossing_faces_are_read_from_the_geometry_check_or_the_repair_inspection():
-    assert FD.crossing_located({"suspects": [{"kind": "self_overlap", "confirmed": False, "faces": ["Face_1"]}]}, {}) is None
-    got = FD.crossing_located({"suspects": [{"kind": "self_overlap", "confirmed": True, "faces": ["Face_71", "Face_74"]},
-                                            {"kind": "fold", "confirmed": True, "faces": ["Face_9"]}]}, {})
-    assert got["faces"] == ["Face_71", "Face_74"] and got["by"] == "the geometry check"
-    state = {"repair_report": {"report": {"defects": [{"code": "self_intersection", "count": 3},
-                                                      {"code": "small_edge", "count": 9}]}}}
-    got = FD.crossing_located({}, state)
-    assert got["repair_self_intersections"] == 3 and got["by"] == "the repair inspection"
-    assert "LAD-fea-16" in FD.crossing_words(got, 1)

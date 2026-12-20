@@ -432,7 +432,7 @@ def test_a_surface_file_with_no_notes_asks_no_model_and_writes_nothing_new(tmp_p
 
 def test_a_file_that_is_not_a_surface_carries_the_same_reading_on(tmp_path, monkeypatch):
     """A closed skin with a gap is not a surface part: the driver goes on as before, and the notes it read for the
-    surface run are the ones the rest of the run uses - the model is not asked twice."""
+    surface run are the ones kept for the rest of the run (Opus, past the surface runs) - the model is not asked twice."""
     ws = _stage(sx.skin_with_pinhole(), tmp_path / "ws")
     asked_model: list = []
     sec = MR.section("used", requirements=asked(), source="model")
@@ -449,7 +449,8 @@ def test_a_file_that_is_not_a_surface_carries_the_same_reading_on(tmp_path, monk
 
     monkeypatch.setattr(MR, "decide", decide)
     monkeypatch.setattr(FD, "_cite", lambda job_id, entries: None)
-    monkeypatch.setattr(FD, "shell_pass", stop)                         # the step right after the solid path's read
+    from meshpipeline.engines import fea_engineer as FE
+    monkeypatch.setattr(FE, "drive", stop)                    # past the surface runs, a solid is Opus's (R1, 20 Dec)
     monkeypatch.setattr(FD, "open_single_skins", lambda _ws: None)
     record = {"faces": {"Face_1": {"thickness_min_mm": 1.0}}, "bodies": 1, "notes": []}
     monkeypatch.setattr(FD, "measure_staged", lambda _ws, **_k: (record, None, 0.1))

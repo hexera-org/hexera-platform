@@ -131,7 +131,7 @@ def test_the_stages_plans_are_not_reused_when_the_notes_set_a_control(monkeypatc
     monkeypatch.setattr(FD, "_restate", lambda record, plan: plan)
     monkeypatch.setattr(FD, "choose_plan", lambda *a, **k: {"from": "run"})
     state = {"fea_plan_choice": PO.FULL}
-    kw = {"levers": [], "ceiling_s": None, "ai": None, "kept": {"key": "k"}, "key": "k"}
+    kw = {"ceiling_s": None, "ai": None, "kept": {"key": "k"}, "key": "k"}
     assert FD.size_choice(state, {}, None, 0.02, **kw)[0] == {"from": "stage"}       # nothing asked: reused
     req, _d, _na = _read("5 elements through the thickness",
                          controls=[_ctl("wall_elements", "5 elements through the thickness", 5)])

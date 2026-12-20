@@ -15,7 +15,6 @@ from meshpipeline.agents.intake import plan_talk as PT
 from meshpipeline.application import part_matches as PM
 from meshpipeline.application import plan_cost as PC
 from meshpipeline.contracts import user_notes as UN
-from meshpipeline.engines import fea_ai
 from meshpipeline.engines import mesh_requirements as MR
 
 
@@ -137,7 +136,6 @@ def test_the_count_line_follows_the_reply_once_and_only_for_the_notes_as_they_st
 
 
 def test_the_count_row_shows_the_new_estimate(monkeypatch):
-    monkeypatch.setattr(fea_ai, "FEA_AI", True)
     notes = _notes("keep it under 1.5 million elements")
     got = PM.with_counts({"status": "done", "rows": [], "unsure": []}, notes, flow=False)
     got = PM.with_cost(got, _cost(700_000, 1_400_000))

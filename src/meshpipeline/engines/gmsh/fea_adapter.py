@@ -1,5 +1,5 @@
-# Responsibility: gmsh as an FEA engine adapter: mesh the staged CAD solid exactly as the FEA plan (fea_plan.json) says - its base size, its zones as gmsh size fields, its lever settings - and write the deck, the quality record and the plan's rules as measured on the mesh.
-# Boundaries: plan in, mesh out. It decides no size and pulls no lever (engines/fea_plan.py and engines/fea_ladder.py do); it runs inside the mesh runner, called by engines/gmsh/driver.main when the workspace holds a plan.
+# Responsibility: gmsh as an FEA engine adapter: mesh the staged CAD solid exactly as the FEA plan (fea_plan.json) says - its base size, its zones as gmsh size fields, its mesh settings - and write the deck, the quality record and the plan's rules as measured on the mesh.
+# Boundaries: plan in, mesh out. It decides no size (engines/fea_plan.py does); it runs inside the mesh runner, called by engines/gmsh/driver.main when the workspace holds a plan (the shell + solid run's solid region, CRS's product_fea check, a send-back's local rework).
 # Collaborates with: engines/fea_size_field.group_zones (the same zone groups the estimate read), engines/fea_checks.py (the rules measured), engines/gmsh/driver.py (deck writer, quality helpers), engines/gmsh/abaqus_deck.py.
 """THE PLAN, MESHED BY GMSH.
 
@@ -37,7 +37,7 @@ STAGE_FILE = "fea_stage.json"
 def note_stage(ws: Path, key: str, label: str, *, n: int | None = None, of: int | None = None,
                unit: str = "") -> None:
     """The mesher's step for the live line (engines/mesher_stage); `n` of `of` `unit` a count that moves
-    within the step (LAD-fea-18: fTetWild's improvement rounds)."""
+    within the step."""
     import time
     step: dict = {"key": key, "label": label, "at": round(time.time(), 1)}
     if n is not None:
@@ -1069,16 +1069,14 @@ def big_smooth_faces(gmsh, surfaces) -> list[int]:
             and area.get(s, 0.0) > BIG_FACE_SHARE * total]
 
 
-def surface_workers(gmsh, run: dict, *, tiny: bool = False, rung: bool = False) -> int:
+def surface_workers(gmsh, run: dict, *, tiny: bool = False) -> int:
     """MESH-23: how many processes mesh the surfaces, each surface on its own (the same mesh on any number):
     the job's cores (the plan's `surface_workers`, else mesh_threads); 0 where the surfaces cannot be meshed
-    one by one - MESH-9's compounds (a compound meshes several CAD faces as one), the last rung's part-only
-    pass, a periodic face - and gmsh's own one-call surface stage meshes them, as before. So too a pass that
-    meshes only the visible parts (LAD-fea-11: the parts kept from an earlier pass are hidden and held, their
-    meshes read back): the blocks are meshed by visibility of their own, and would mesh the kept parts' faces."""
+    one by one - MESH-9's compounds (a compound meshes several CAD faces as one), a periodic face, a pass that
+    meshes only the visible parts - and gmsh's own one-call surface stage meshes them, as before."""
     from meshpipeline.engines.gmsh import fea_parallel2d as P2D
 
-    if tiny or rung or gmsh.option.getNumber("Mesh.MeshOnlyVisible") or not P2D.can_split(gmsh):
+    if tiny or gmsh.option.getNumber("Mesh.MeshOnlyVisible") or not P2D.can_split(gmsh):
         return 0
     raw = (run or {}).get("surface_workers")
     n = mesh_threads(run) if raw is None else int(raw)
@@ -1173,12 +1171,11 @@ def fill_each_volume(gmsh, vols) -> None:
             except Exception as exc:
                 # THE PART THAT FAILED, and where: its own surfaces whose meshes cross each other. The fill stops
                 # here - after an error gmsh refuses every further mesh call in this process ("I'm busy! Ask me
-                # that later", lab 27 Oct) - and the parts filled so far are kept (LAD-fea-11): the next pass meshes
-                # this one and the ones not reached, this one last
+                # that later", lab 27 Oct)
                 where = crossing_surfaces(gmsh, set(own)) or own[:12]
                 failed.append((int(v), f"{exc} (volume {int(v)}; on surface {', surface '.join(str(t) for t in where)})"))
-                print(f"[GMSH-FEA] volume {int(v)} could not be filled - the {len(attempted) - 1} filled before it "
-                      f"are kept ({KEEP_RULE})", file=sys.stderr)
+                print(f"[GMSH-FEA] volume {int(v)} could not be filled ({len(attempted) - 1} filled before it)",
+                      file=sys.stderr)
             for s_ in own:
                 # as the fill left them (a fill turns its boundary triangles to face out of the volume)
                 types, tags, nodes = gmsh.model.mesh.getElements(2, int(s_))
@@ -1204,119 +1201,13 @@ def fill_each_volume(gmsh, vols) -> None:
 
 
 class PartsFailed(RuntimeError):
-    """Some volumes of parts meshed apart could not be filled; every other one was (LAD-fea-11)."""
+    """Some volumes of parts meshed apart could not be filled (the fill stops at the first)."""
 
     def __init__(self, failed: list[tuple[int, str]], attempted: list[int] | None = None):
         super().__init__("; ".join(msg for _v, msg in failed))
         self.volumes = [int(v) for v, _m in failed]
         #: the volumes the fill reached (it stops at the first that fails); the others were never tried
         self.attempted = [int(v) for v in (attempted or self.volumes)]
-
-
-#: LAD-fea-11: THE PARTS A FAILED PASS DID MESH ARE KEPT - their mesh (gmsh's own file, at the scale it was
-#: built at) and what the next pass needs to read it back (the scale, the sidecar's ties, which volumes)
-KEEP_MSH = "fea_kept_parts.msh"
-KEEP_JSON = "fea_kept_parts.json"
-KEEP_RULE = "LAD-fea-11"
-
-
-def save_kept(gmsh, ws: Path, *, scale: float, tied: dict, kept: list[int], failed: list[int],
-              part_volumes: dict[str, list[int]] | None, tiny: dict | None = None) -> None:
-    """LAD-fea-11: the parts this pass filled, kept for the next pass: the whole model's mesh as gmsh writes it
-    (with each node's place on its curve or face), no physical group in it, and which volumes it keeps."""
-    groups = [(d, t, list(gmsh.model.getEntitiesForPhysicalGroup(d, t)), gmsh.model.getPhysicalName(d, t))
-              for d, t in gmsh.model.getPhysicalGroups()]
-    keys = ("Mesh.SaveParametric", "Mesh.SaveAll", "Mesh.Binary", "Mesh.MshFileVersion")
-    before = {k: gmsh.option.getNumber(k) for k in keys}
-    gmsh.model.removePhysicalGroups()
-    try:
-        for k, v in zip(keys, (1, 1, 1, 4.1), strict=True):
-            gmsh.option.setNumber(k, v)
-        gmsh.write(str(Path(ws) / KEEP_MSH))
-    finally:
-        for k, v in before.items():
-            gmsh.option.setNumber(k, v)
-        for d, t, ents, name in groups:
-            gmsh.model.addPhysicalGroup(d, ents, tag=t, name=name)
-    part_of = {int(v): p for p, vs in (part_volumes or {}).items() for v in vs}
-    # MESH-9: the kept parts' own tiny-face merges, for the pass that reads them back (curving, fold-in, record)
-    own = {abs(int(t)) for v in kept for _d, t in gmsh.model.getBoundary([(3, int(v))], oriented=False)}
-    kept_tiny = TINY.restricted(gmsh, tiny, own)
-    (Path(ws) / KEEP_JSON).write_text(json.dumps({
-        **({"tiny": kept_tiny} if kept_tiny else {}),
-        "rule": KEEP_RULE, "scale": float(scale), "kept_volumes": sorted(int(v) for v in kept),
-        "failed_volumes": sorted(int(v) for v in failed),
-        "kept_parts": sorted({part_of[v] for v in kept if v in part_of}),
-        "failed_parts": sorted({part_of[v] for v in failed if v in part_of}),
-        "tags": {"surface_tag": {str(k): int(v) for k, v in (tied.get("surface_tag") or {}).items()},
-                 "volume_tag": {str(k): int(v) for k, v in (tied.get("volume_tag") or {}).items()}}}))
-    print(f"[GMSH-FEA] kept the mesh of {len(kept)} part volume(s) for the next pass; {len(failed)} to mesh again "
-          f"({KEEP_RULE})", file=sys.stderr)
-
-
-def keep_filled(gmsh, ws: Path, vols, failed, rung_vols, *, scale: float, tied: dict,
-                part_volumes: dict[str, list[int]] | None, untried=(), tiny: dict | None = None) -> list[int]:
-    """LAD-fea-11: the volumes of `vols` that hold elements - not failed, not fTetWild's - kept for the next
-    pass. A volume gmsh left empty without raising (it only warns "No elements in volume") is a failed part, never
-    a kept one: kept, it would reach the solver files with no elements. Returns the kept volumes."""
-    skip = {int(v) for v in untried}
-    candidates = sorted({int(v) for v in vols} - {int(v) for v in failed} - {int(v) for v in rung_vols} - skip)
-    hollow = set(empty_volumes(gmsh, candidates))
-    # a volume filled with a flat or inverted element (SICN under DEGENERATE_SICN) is not a mesh to keep: it is
-    # meshed again, as it would be without LAD-fea-11 (kept, Netgen's optimiser crashed on such a sliver - the
-    # folding chair's Part_1, lab 28 Oct)
-    flat = set(flat_volumes(gmsh, [v for v in candidates if v not in hollow]))
-    if flat:
-        print(f"[GMSH-FEA] volume(s) {sorted(flat)} filled with a flat or inverted element - meshed again, never kept "
-              f"({KEEP_RULE})", file=sys.stderr)
-    hollow |= flat
-    good = [v for v in candidates if v not in hollow]
-    if good:
-        save_kept(gmsh, ws, scale=scale, tied=tied, kept=good, failed=sorted({int(v) for v in failed} | hollow),
-                  part_volumes=part_volumes, tiny=tiny)
-    return good
-
-
-def flat_volumes(gmsh, vols) -> list[int]:
-    """LAD-fea-11: the volumes of `vols` with an element under DEGENERATE_SICN (flat or inverted, straight sides)."""
-    out = []
-    for v in vols:
-        _types, etags, _nodes = gmsh.model.mesh.getElements(3, int(v))
-        tags = [int(x) for arr in etags for x in arr]
-        if tags and min(gmsh.model.mesh.getElementQualities(tags, "minSICN")) < DEGENERATE_SICN:
-            out.append(int(v))
-    return out
-
-
-def kept_for(ws: Path, run: dict) -> dict | None:
-    """LAD-fea-11: what an earlier pass kept, when this pass's plan says to use it and the files are here."""
-    keep = (run or {}).get("keep")
-    if not keep:
-        return None
-    try:
-        meta = json.loads((Path(ws) / KEEP_JSON).read_text())
-    except (OSError, ValueError):
-        return None
-    if not (Path(ws) / KEEP_MSH).exists() or not meta.get("kept_volumes"):
-        return None
-    meta["tags"] = {k: {int(a): int(b) for a, b in (meta.get("tags") or {}).get(k, {}).items()}
-                    for k in ("surface_tag", "volume_tag")}
-    return meta
-
-
-def hold_volumes(gmsh, volumes: list[int]) -> list[tuple[int, int, object, object, object, list]]:
-    """LAD-fea-11: the volumes' meshes and their faces', taken out of the model (gmsh's surface stage discards
-    every volume's mesh, and the mesh of faces it read from a file); give_back_volumes puts them back, the same
-    nodes (with their places on their faces), elements and tags."""
-    held = []
-    for v in volumes:
-        faces = sorted({abs(int(t)) for _d, t in gmsh.model.getBoundary([(3, int(v))], oriented=False)})
-        for dim, tag in [(3, int(v))] + [(2, f) for f in faces]:
-            tags, xyz, par = gmsh.model.mesh.getNodes(dim, tag, includeBoundary=False, returnParametricCoord=True)
-            types, etags, enodes = gmsh.model.mesh.getElements(dim, tag)
-            held.append((dim, tag, tags, xyz, par, list(zip(types, etags, enodes, strict=True))))
-        gmsh.model.mesh.clear([(3, int(v))] + [(2, f) for f in faces])
-    return held
 
 
 def give_back_volumes(gmsh, held) -> None:
@@ -1343,36 +1234,6 @@ def give_back_volumes(gmsh, held) -> None:
             moved[inside & is_held[np.minimum(nodes, top)]] += node_shift
             gmsh.model.mesh.addElementsByType(tag, int(et), (np.asarray(etags, dtype=np.int64) + elem_shift).tolist(),
                                               moved.tolist())
-
-
-def load_kept(gmsh, ws: Path, kept: list[int]) -> list[int]:
-    """LAD-fea-11: the kept parts' mesh read back onto the same entities; every other volume, with the faces,
-    curves and corners bounding it, left with no mesh, to be meshed in this pass. A volume the file holds no
-    element of is not kept, whatever the record says. Returns the volumes kept."""
-    gmsh.merge(str(Path(ws) / KEEP_MSH))
-    keep = {int(v) for v in kept} - set(empty_volumes(gmsh, sorted(int(v) for v in kept)))
-    clear: set[tuple[int, int]] = set()
-    for _d, v in gmsh.model.getEntities(3):
-        if int(v) in keep:
-            continue
-        clear.add((3, int(v)))
-        faces = [(2, abs(int(t))) for _d2, t in gmsh.model.getBoundary([(3, int(v))], oriented=False)]
-        curves = ([(1, abs(int(t))) for _d2, t in gmsh.model.getBoundary(faces, combined=False, oriented=False)]
-                  if faces else [])
-        points = ([(0, abs(int(t))) for _d2, t in gmsh.model.getBoundary(curves, combined=False, oriented=False)]
-                  if curves else [])
-        clear.update(faces + curves + points)
-    if clear:
-        # volumes first, then faces, curves, corners: gmsh leaves a face's mesh in place while elements of a
-        # volume not yet cleared still use its nodes. A part the file holds filled but not kept (a flat fill,
-        # never kept) kept its faces' old triangles under the new mesh, and the solver files stopped on them
-        # (o_fc_folding_chair, lab 28 Oct: 194 triangles on Part_1_Face_1 the face of no element)
-        gmsh.model.mesh.clear(sorted(clear, key=lambda dt: (-dt[0], dt[1])))
-    return sorted(keep)
-
-
-#: MESH-7: the rule that fills each volume of parts meshed apart with only its own surface mesh in the model
-FILL_ALONE_RULE = "MESH-7"
 
 
 def set_aside_surfaces(gmsh) -> dict[int, list[tuple[int, object, object]]]:
@@ -1459,7 +1320,7 @@ def surfaces_named(text: str) -> list[int]:
 
 
 #: The worst element the quality record (four decimals) still reads as above 0: an element under it reads
-#: SICN 0.0, and the ladder calls the pass invalid (engines/fea_ladder.pass_facts) - so it is traced as
+#: SICN 0.0, and the pass reads as invalid - so it is traced as
 #: invalid too (fc_glass_frames' pane: flat tets of SICN 1.5e-5, no inverted one, and no surface named
 #: for LAD-fea-6 in any of four passes).
 DEGENERATE_SICN = 5e-5
@@ -1813,84 +1674,23 @@ def micro_curves_one_segment(gmsh, skip: set[int] | None = None) -> list[int]:
     return short
 
 
-def _source(ftw: dict) -> str:
-    """The engine line the solver files carry."""
-    if not ftw:
-        return "Hexera gmsh engine"
-    return f"Hexera gmsh engine + {ftw.get('version') or 'fTetWild'} (LAD-fea-9: {', '.join(ftw.get('parts') or [])})"
+#: the engine line the solver files carry
+SOURCE = "Hexera gmsh engine"
 
 
-def _start_exports(ws: Path, solid, deck: dict, ftw: dict):
+def _start_exports(ws: Path, solid, deck: dict):
     """A single part's Nastran and Ansys files, started beside the deck (fea_writers.start_all: written in their own
     processes while the mesh is measured); never raises - what cannot start is written at result(), as before."""
     from meshpipeline.contracts.mesh_units import COMPLETED_MESH_UNIT
     from meshpipeline.engines import fea_writers
     names: dict[str, str] = deck.get("cad_face_names") or {}
-    units, source = str(COMPLETED_MESH_UNIT.value), _source(ftw)
+    units, source = str(COMPLETED_MESH_UNIT.value), SOURCE
     kw = {"cad_names": names, "units": units, "source": source}
     try:
         return fea_writers.start_all(ws, solid, cad_names=names, units=units, source=source)
     except Exception as exc:  # noqa: BLE001 - written one after the other instead
         print(f"[GMSH-FEA] solver files written in this process ({type(exc).__name__})", file=sys.stderr)
         return fea_writers.Started(Path(ws), [], kw, solid)
-
-
-def rung_volumes(run: dict, vols: list[int], part_volumes: dict[str, list[int]] | None) -> list[int]:
-    """LAD-fea-9: the volumes fTetWild meshes - the parts the plan names (plan["mesh"]["ftetwild"]
-    ["parts"]), every volume when it names none (a single part, or every part of an assembly)."""
-    parts = ((run or {}).get("ftetwild") or {}).get("parts")
-    if not parts or not part_volumes:
-        return sorted(vols)
-    picked = {int(v) for p in parts for v in part_volumes.get(f"Part_{int(p)}") or []}
-    return sorted(v for v in vols if v in picked) or sorted(vols)
-
-
-def last_rung(gmsh, ws: Path, plan: dict, geom: Path, built: dict, asm, sidecar: dict, *, order: int,
-              tick: Ticker, fell_back: str = "", scale: float = 1.0) -> dict:
-    """LAD-fea-9: fTetWild's mesh of the rung's volumes, written into the model gmsh meshed the other parts
-    in (engines/fea_tetwild.mesh_into). Returns the rung's record for quality.json."""
-    from meshpipeline.engines import fea_tetwild as TW
-    from meshpipeline.engines.determinism import job_cpus
-
-    vols, surfaces = built["vols"], built["surfaces"]
-    # each gmsh volume tag -> its solid (MapShapes order), each face index -> its gmsh surface and name
-    if asm:
-        volume_index = {int(t): int(k) for k, t in built["volume_tag"].items()}
-        surface_tag_of = {int(k): int(t) for k, t in built["surface_tag"].items()}
-        names = [str((row.get("names") or [f"Face_{k + 1}"])[0]) for k, row in enumerate(sidecar.get("surfaces") or [])]
-    else:
-        volume_index = {int(v): k for k, v in enumerate(sorted(vols))}
-        surface_tag_of = {k: k + 1 for k in range(len(surfaces))}
-        names = [f"Face_{k + 1}" for k in range(len(surfaces))]
-    # fTetWild's own output is the sign of progress while it runs (the ticker would hide a stuck one)
-    tick.stop()
-    # the model was built `scale` times its metres and its mesh is back in metres now (MESH-4's to_m): fTetWild's
-    # parts go in in metres too
-    info = TW.mesh_into(gmsh, ws, plan, geom, built["rung_volumes"], volume_index=volume_index,
-                        surface_tag_of=surface_tag_of, names=names, order=order, workers=job_cpus(),
-                        model_scale=float(scale))
-    info["tied"] = bool(built.get("gmsh_volumes"))
-    info["gmsh_parts"] = len(built.get("gmsh_volumes") or [])
-    if fell_back:
-        info["gmsh_failed_again"] = fell_back
-    info["words"] = TW.words(info)
-    return info
-
-
-def rung_build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: dict, *,
-               scale: float = 1.0, tags: dict | None = None) -> dict:
-    """LAD-fea-9's build: gmsh meshes the parts fTetWild does not take (or keeps them from an earlier pass,
-    LAD-fea-11); should it fail on them in this pass too, every part goes to fTetWild (said as "fell_back").
-    Raises NoSolid only."""
-    try:
-        return build_volume(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=tags, rung="named")
-    except FillFailed as first:
-        said = f"{type(first.exc).__name__}: {str(first.exc)[:300]}"
-        print(f"[FTETWILD] gmsh failed on the other parts too ({said}) - every part goes to fTetWild",
-              file=sys.stderr)
-        gmsh.clear()
-        gmsh.option.setNumber("Mesh.MeshOnlyVisible", 0)
-        return {**build_volume(gmsh, ws, plan, geom, asm, sidecar, rung="all"), "fell_back": said}
 
 
 def joint_surfaces(gmsh, sidecar: dict, surface_tag: dict[int, int], volume_tag: dict[int, int],
@@ -1908,12 +1708,11 @@ def joint_surfaces(gmsh, sidecar: dict, surface_tag: dict[int, int], volume_tag:
 
 
 def build_volume(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: dict, *,
-                 scale: float = 1.0, tags: dict | None = None, rung: str | None = None) -> dict:
+                 scale: float = 1.0, tags: dict | None = None) -> dict:
     """_build, with MESH-9's tiny-face merges; should a build with merges fail on a surface a merge
     meshes, the same build again without them (a merge never costs a part the mesh it had)."""
     try:
-        return _build(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=tags, rung=rung,
-                      tiny=rung is None and not _AS_DRAWN[0])
+        return _build(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=tags, tiny=not _AS_DRAWN[0])
     except FillFailed as exc:
         merged = {t for d, t in getattr(exc, "tiny_members", []) if d == 2}
         if not merged or not (set(exc.named) & merged or not exc.named):
@@ -1921,19 +1720,16 @@ def build_volume(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidec
         print(f"[GMSH-FEA] the build with tiny faces merged failed on them ({str(exc.exc)[:200]}) - built again "
               f"with every face as drawn ({TINY.RULE})", file=sys.stderr)
         gmsh.clear()
-        return _build(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=exc.tags if asm else tags, rung=rung,
-                      tiny=False)
+        return _build(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=exc.tags if asm else tags, tiny=False)
 
 
 def _build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: dict, *,
-           scale: float = 1.0, tags: dict | None = None, rung: str | None = None, tiny: bool = False) -> dict:
+           scale: float = 1.0, tags: dict | None = None, tiny: bool = False) -> dict:
     """Read the staged solid (`scale` times its metres: OpenCASCADE's own similarity as it reads), size it
     by the plan at that scale, and mesh its surfaces and its volume. Returns what the rest of the mesh
     run reads; raises NoSolid, or FillFailed with the surfaces it went wrong on. `tags`: an assembly's
     sidecar ties from an earlier read (the same file read at another scale has the same entities). Read
-    at any scale but metres (MESH-4, after a failure) its micro curves are one segment each. `rung`
-    (LAD-fea-9): "named" leaves the parts the plan gives fTetWild unmeshed and meshes the others, alone,
-    as every pass meshes them; "all" meshes none - fTetWild takes every part (`rung_volumes`)."""
+    at any scale but metres (MESH-4, after a failure) its micro curves are one segment each."""
     run = plan.get("mesh") or {}
     gmsh.model.add("fea")
     gmsh.option.setNumber("Geometry.OCCScaling", float(scale))
@@ -1979,18 +1775,11 @@ def _build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: di
     tied = {"surface_tag": surface_tag, "volume_tag": volume_tag}
     # MESH-9: A FACE OR EDGE FAR BELOW THE ELEMENT SIZE THERE is meshed as part of its smooth neighbour
     # (gmsh compounds on the model; the CAD file is never changed). Nothing tiny: nothing set, the same mesh
-    # LAD-fea-11: what an earlier pass kept (read back below); its parts' faces are this pass's to keep, never
-    # to merge (MESH-9 `frozen`): a kept mesh is the mesh pass 1 made, face for face
-    meta = (kept_for(ws, run) if asm and rung != "all" and str((sidecar or {}).get("mode") or "") in ("tie", "contact")
-            else None)
-    same_scale = meta is not None and float(meta.get("scale") or 1.0) == float(scale)
-    frozen = ({abs(int(t)) for v in meta["kept_volumes"] if v in set(vols)
-               for _d, t in gmsh.model.getBoundary([(3, int(v))], oriented=False)} if meta and same_scale else set())
     merges: dict = {}
     if tiny:
         merges = TINY.plan_merges(gmsh, sized, face_tags=face_tags,
                                   protected=joint_surfaces(gmsh, sidecar, surface_tag, volume_tag, face_tags)
-                                  if asm else set(), frozen=frozen)
+                                  if asm else set())
         TINY.apply(gmsh, merges)
     whole = set(TINY.members(merges)) if TINY.active(merges) else None
     micro: list[int] = []
@@ -1998,10 +1787,10 @@ def _build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: di
         micro = micro_curves_one_segment(gmsh, skip={t for d, t in whole or () if d == 1})
         if micro:
             print(f"[GMSH-FEA] micro curve(s) {micro[:20]} meshed as one segment each (MESH-4)", file=sys.stderr)
-    # MESH-24: A CAD EDGE FAR SHORTER THAN THE ELEMENTS BESIDE IT gets elements of its own length there (not on
-    # the fTetWild rung's build, which sizes from the plan alone); nothing short: no field, the same mesh
+    # MESH-24: A CAD EDGE FAR SHORTER THAN THE ELEMENTS BESIDE IT gets elements of its own length there; nothing
+    # short: no field, the same mesh
     short: dict = {}
-    if rung is None and not _NO_SHORT[0]:
+    if not _NO_SHORT[0]:
         from meshpipeline.engines.gmsh import fea_short as SHORT
 
         short = SHORT.plan_short(gmsh, sized, face_tags=face_tags,
@@ -2036,76 +1825,20 @@ def _build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: di
         print("[GMSH-FEA] a part's own base size is held through its volume, which HXT does not read - filled "
               f"with Delaunay ({HXT_RULE})", file=sys.stderr)
     remesh = {int(s) for s in run.get("remesh_surfaces") or []}
-    # LAD-fea-9, THE LAST RUNG: fTetWild's parts are left unmeshed; gmsh meshes only the others (their own
-    # surfaces, each volume alone), exactly as a pass meshes them. Without a rung nothing here changes
-    rung_vols: list[int] = []
-    # LAD-fea-11: THE PARTS AN EARLIER PASS FILLED ARE KEPT (parts meshed apart): read back, and only the others
-    # meshed in this pass. Without a kept file nothing here changes
-    kept: list[int] = []
-    kept_tiny: dict = {}
-    if meta is not None and same_scale:
-        # LAD-fea-13: a kept part the refinement after the rung makes finer is meshed again in this pass
-        again = {int(v) for q in ((run.get("keep") or {}).get("remesh_parts") or [])
-                 for v in (part_volumes or {}).get(f"Part_{int(q)}") or []}
-        kept = [v for v in meta["kept_volumes"] if v in set(vols) and v not in again]
-        if kept:
-            kept = load_kept(gmsh, ws, kept)
-            mine = {abs(int(t)) for v in kept for _d, t in gmsh.model.getBoundary([(3, int(v))], oriented=False)}
-            kept_tiny = TINY.restricted(gmsh, meta.get("tiny"), mine)
-            print(f"[GMSH-FEA] {len(kept)} part volume(s) kept from the pass before; meshing the other "
-                  f"{len(vols) - len(kept)} ({KEEP_RULE})", file=sys.stderr)
-    # MESH-9 on the finished mesh (curving, fold-in, the record): this pass's merges and the kept parts'
-    after = TINY.united(merges, kept_tiny)
-    if rung is not None or kept:
-        rung_vols = [] if rung is None else (sorted(vols) if rung == "all" else rung_volumes(run, vols, part_volumes))
-        # a part gmsh filled in a later pass is kept as gmsh filled it: fTetWild never meshes it a second time
-        rung_vols = [v for v in rung_vols if v not in set(kept)]
-        rest = [v for v in vols if v not in rung_vols and v not in set(kept)]
-        # the parts that failed before are filled last: a fill that fails stops the pass's fills
-        before = {int(v) for v in ((meta or {}).get("failed_volumes") or [])}
-        rest = [v for v in rest if int(v) not in before] + [v for v in rest if int(v) in before]
-        all_vols, all_surfaces = vols, surfaces
-        if not rest:
-            if rung is None:
-                return {"vols": vols, "surfaces": surfaces, "face_tags": face_tags, "surface_tag": surface_tag,
-                        "volume_tag": volume_tag, "part_volumes": part_volumes, "micro_curves": micro,
-                        "repeated_triangles": {}, "kept_volumes": kept,
-                        **({"tiny": after} if TINY.active(after) else {})}
-            return {"vols": vols, "surfaces": surfaces, "face_tags": face_tags, "surface_tag": surface_tag,
-                    "volume_tag": volume_tag, "part_volumes": part_volumes, "micro_curves": micro,
-                    "repeated_triangles": {}, "rung_volumes": rung_vols,
-                    "gmsh_volumes": sorted(v for v in vols if v not in rung_vols), "kept_volumes": kept}
-        everything = gmsh.model.getEntities()
-        gmsh.model.setVisibility(everything, 0)
-        gmsh.model.setVisibility([(3, int(v)) for v in rest], 1, recursive=True)
-        gmsh.option.setNumber("Mesh.MeshOnlyVisible", 1)
-        vols = rest
-        surfaces = {abs(int(t)) for v in rest for _d, t in gmsh.model.getBoundary([(3, v)], oriented=False)} & surfaces
     # LAD-fea-8: after a surface stage that stalled, gmsh's first mesh of every face is kept (its repeats
     # dropped below, MESH-5) rather than thrown away for a MeshAdapt run that never ends
     apply_surface_switch(gmsh, run)
     note_stage(ws, "surface", "meshing the surfaces")
-    # gmsh's surface stage throws away every volume's mesh: the kept parts' are held aside through it, and no
-    # node is numbered afresh meanwhile (the held elements name their curves' nodes by tag; the fill numbers all)
-    renumber = gmsh.option.getNumber("Mesh.Renumber")
-    if kept:
-        gmsh.option.setNumber("Mesh.Renumber", 0)
-    held = hold_volumes(gmsh, kept) if kept else []
     # MESH-9: a tiny face merged into its neighbour may rightly hold no triangle of its own
     drawn = surfaces - {int(s) for s in (merges.get("faces") or {})}
     try:
-        empty = surface_mesh(gmsh, drawn, remesh,
-                             workers=surface_workers(gmsh, run, tiny=TINY.active(merges), rung=rung is not None))
+        empty = surface_mesh(gmsh, drawn, remesh, workers=surface_workers(gmsh, run, tiny=TINY.active(merges)))
     except Exception as exc:
         # A SURFACE NO 2D ALGORITHM COULD MESH ("Impossible to mesh periodic surface 26"): gmsh stops
         # there - the surface it names and every one it left empty are where it went wrong
         named = sorted({s for s in surfaces_named(str(exc)) if s in surfaces}
                        | set(_empty_surfaces(gmsh, drawn) if not surfaces_named(str(exc)) else []))
         raise _tiny_failed(FillFailed(exc, named, face_tags, tied), whole) from exc
-    finally:
-        if held:
-            give_back_volumes(gmsh, held)
-        gmsh.option.setNumber("Mesh.Renumber", renumber)
     # MESH-9: a compound's nodes back exactly on their CAD face or curve, with their parameters there
     TINY.settle_nodes(gmsh, merges)
     repeated = drop_repeated_triangles(gmsh, surfaces)
@@ -2116,12 +1849,7 @@ def _build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: di
         else:
             gmsh.model.mesh.generate(3)
     except Exception as exc:
-        if isinstance(exc, PartsFailed):
-            # LAD-fea-11: every other part was filled - kept, with the parts kept before, for the next pass
-            keep_filled(gmsh, ws, (all_vols if (rung is not None or kept) else vols), exc.volumes, rung_vols,
-                        scale=scale, tied=tied, part_volumes=part_volumes,
-                        untried=[v for v in vols if int(v) not in set(exc.attempted)], tiny=after)
-        # the surfaces the fill failed on, for the next pass (LAD-fea-6)
+        # the surfaces the fill failed on (LAD-fea-6)
         named = sorted(set(empty) | {s for s in surfaces_named(str(exc)) if s in surfaces})
         if not named:
             # the error names a point, not a surface: the surfaces there - else the surfaces whose
@@ -2133,27 +1861,11 @@ def _build(gmsh, ws: Path, plan: dict, geom: Path, asm: dict | None, sidecar: di
     # its surfaces, as a fill failure is, and never delivered
     hollow = empty_volumes(gmsh, vols)
     if hollow:
-        if asm and str((sidecar or {}).get("mode") or "") in ("tie", "contact"):
-            # LAD-fea-11: the parts filled, kept; the ones left empty are the ones to mesh again
-            keep_filled(gmsh, ws, (all_vols if (rung is not None or kept) else vols), hollow, rung_vols,
-                        scale=scale, tied=tied, part_volumes=part_volumes, tiny=after)
-        # (a volume's whole boundary: the ladder reads a failure that names most of a part as not on those
-        # surfaces, LAD-fea-6)
+        # (a volume's whole boundary, LAD-fea-6)
         named = sorted({abs(int(t)) for v in hollow for _d, t in gmsh.model.getBoundary([(3, v)], oriented=False)
                         if int(t) in surfaces} | set(empty))
         raise _tiny_failed(FillFailed(RuntimeError(f"{EMPTY_VOLUMES} the 3D fill left volume(s) {hollow} with no "
                                                    "elements"), named, face_tags, tied, hollow=hollow), whole)
-    if rung is not None or kept:
-        gmsh.model.setVisibility(gmsh.model.getEntities(), 1)
-        gmsh.option.setNumber("Mesh.MeshOnlyVisible", 0)
-        out = {"vols": all_vols, "surfaces": all_surfaces, "face_tags": face_tags, "surface_tag": surface_tag,
-               "volume_tag": volume_tag, "part_volumes": part_volumes, "micro_curves": micro,
-               "repeated_triangles": repeated, "kept_volumes": kept,
-               **({"tiny": after} if TINY.active(after) else {}),
-               **({"short": short} if short.get("edges") else {})}
-        if rung is not None:
-            out.update(rung_volumes=rung_vols, gmsh_volumes=sorted(v for v in all_vols if v not in rung_vols))
-        return out
     return {"vols": vols, "surfaces": surfaces, "face_tags": face_tags, "surface_tag": surface_tag,
             "volume_tag": volume_tag, "part_volumes": part_volumes, "micro_curves": micro,
             "repeated_triangles": repeated, **({"tiny": merges} if TINY.active(merges) else {}),
@@ -2225,7 +1937,6 @@ def mesh(workspace) -> int:
     left empty, an invalid mesh), the same pass is filled again with the other algorithm (Delaunay, as every pass
     was filled before) and that outcome stands, whatever it is - so no pass fails that Delaunay would mesh.
     quality.json says which algorithm made the mesh and why (`fea_algorithm3d`)."""
-    import shutil
     import time
 
     ws = Path(workspace)
@@ -2238,13 +1949,6 @@ def mesh(workspace) -> int:
     _HINTED[0] = None
     threads = mesh_threads(run)
     before = {f.name: f.stat().st_mtime_ns for f in ws.iterdir() if f.is_file()}
-    # what an earlier pass kept (LAD-fea-11) is this pass's input: the second attempt reads it as the first did
-    inputs = ws / "_mesh25_inputs"
-    shutil.rmtree(inputs, ignore_errors=True)
-    for name in (KEEP_MSH, KEEP_JSON):
-        if (ws / name).exists():
-            inputs.mkdir(exist_ok=True)
-            shutil.copy2(ws / name, inputs / name)
     t0 = time.monotonic()
     err: BaseException | None = None
     try:
@@ -2261,22 +1965,19 @@ def mesh(workspace) -> int:
     if rc in (2, 3) or (rc == 0 and q1) or asked != first or not SECOND_ATTEMPT:
         # no geometry or no solid is never the algorithm's; a mesh that came back is the pass's, once
         _note_algorithm(ws, {**record, "used": first}, f"{first_s} s")
-        shutil.rmtree(inputs, ignore_errors=True)
         if err is not None:
             raise err
         return rc
     why = (f"{type(err).__name__}: {str(err)[:200]}" if err is not None else
            f"exit {rc}" if rc != 0 else "no quality record")
     # the failed attempt's files go - never the mesher's own log, which the runner is still writing and the
-    # watchdog reads (gmsh_runner.FEA_LOG); what the pass read comes back for the second attempt
+    # watchdog reads (gmsh_runner.FEA_LOG)
     from meshpipeline.engines import fea_times as TIMES
     for f in ws.iterdir():
         # (nor the run's step log, RUN-11: the failed fill's time is the run's too)
         if (f.is_file() and f.name not in (_MESHER_LOG, TIMES.LOG_FILE)
                 and before.get(f.name) != f.stat().st_mtime_ns):
             f.unlink()
-    for f in (inputs.iterdir() if inputs.is_dir() else []):
-        shutil.copy2(f, ws / f.name)
     print(f"[GMSH-FEA] the {first} fill failed ({why}) - the pass filled again with {other} ({HXT_RULE})",
           file=sys.stderr)
     TIMES.log(ws, "refill", "filling again another way")
@@ -2286,7 +1987,6 @@ def mesh(workspace) -> int:
         rc2 = _mesh_short(ws)
     finally:
         _ALGO_3D[0] = None
-        shutil.rmtree(inputs, ignore_errors=True)
         record.update(second=other, why=why)
         _note_algorithm(ws, {**record, "used": other},
                         f"{first} {first_s} s, then {other} {round(time.monotonic() - t1, 1)} s")
@@ -2437,27 +2137,15 @@ def _mesh(workspace) -> int:
         apply_global_options(gmsh, run)
         base = float(plan["base_size_m"])
         tick = Ticker(ws)
-        # LAD-fea-9: the last rung's pass (plan["mesh"]["engine"] == "ftetwild", engines/fea_tetwild.py)
-        rung = str(run.get("engine") or "") == "ftetwild"
-        ftw: dict = {}
         tags: dict | None = None
         scale = 1.0
-        # LAD-fea-11: parts an earlier pass kept are read back at the scale they were built at
-        kept_meta = kept_for(ws, run) if asm else None
-        if kept_meta is not None:
-            scale, tags = float(kept_meta.get("scale") or 1.0), kept_meta["tags"]
         try:
-            built = (build_volume(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=tags) if not rung
-                     else rung_build(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=tags))
+            built = build_volume(gmsh, ws, plan, geom, asm, sidecar, scale=scale, tags=tags)
         except NoSolid:
             print("[GMSH-FEA] no solid volume in geometry.step - an FEA mesh needs a closed solid",
                   file=sys.stderr)
             return 3
         except FillFailed as first:
-            if scale != 1.0:
-                # built at the CAD's own scale already (the kept parts' scale): nothing more to try in this pass
-                first.report(ws)
-                raise first.exc from None
             # MESH-4: THE CAD'S OWN SCALE. The staged solid is in metres; OpenCASCADE's fixed
             # tolerances (1e-7 of a model unit) are then a tenth of a micron, and a CAD edge of a few
             # nanometres where a feature grazes another (libredrive_pulley_housing: a 1.8 mm half-hole
@@ -2478,16 +2166,13 @@ def _mesh(workspace) -> int:
                 raise again.exc from None
         vols, face_tags = built["vols"], built["face_tags"]
         surface_tag, volume_tag = built["surface_tag"], built["volume_tag"]
-        # gmsh's own steps on what gmsh meshed (every volume, or the rung's other parts; none when
-        # fTetWild takes every part)
-        meshed = not rung or bool(built.get("gmsh_volumes"))
         # RUN-11: how the solid was filled (the record's; the step's time is the step log's)
         from meshpipeline.engines import fea_times as TIMES
         TIMES.log(ws, "detail", fill={"algorithm": _FILLED[0], "threads": mesh_threads(run)})
         note_stage(ws, "optimising", "improving the elements")
         # MESH-10: no volume comes out of the optimiser with invalid elements it went in without
         from meshpipeline.engines.gmsh import optimise_guard
-        optimised = optimise_guard.optimise(gmsh, "Netgen", int(run.get("optimise_passes") or 1) if meshed else 0,
+        optimised = optimise_guard.optimise(gmsh, "Netgen", int(run.get("optimise_passes") or 1),
                                             log_prefix="[GMSH-FEA]")
         improving: list[dict] = [{"stage": "optimising", "name": "smoothing and swapping",
                                   "changed": ("a volume it made worse was put back as filled" if optimised else
@@ -2495,95 +2180,89 @@ def _mesh(workspace) -> int:
         # LAD-fea-19: MEND, NEVER REDO - a flat or inside-out element gmsh left (a thin pane's flat tets) is mended
         # where it is, before the elements are curved: never a whole new pass for a few elements
         mended_gmsh: list[dict] = []
-        if meshed:
-            from meshpipeline.engines import fea_mend as MEND
-
-            try:
-                mended_gmsh = MEND.mend_model(gmsh, built.get("gmsh_volumes") or vols, scale=scale,
-                                              names_of=lambda pts: _faces_near(gmsh, pts, face_tags))
-            except Exception as exc:  # noqa: BLE001 - a mend that cannot run leaves the mesh as the pass made it
-                print(f"[GMSH-FEA] the flat elements were not mended ({MEND.RULE}): {exc}", file=sys.stderr)
-            for rec in mended_gmsh:
-                print(f"[GMSH-FEA] volume {rec['volume']}: {rec['elements']} flat or inside-out element(s) - "
-                      + (f"{rec['mended']} mended in place, {rec['left']} left ({MEND.RULE})"
-                         if not rec.get("widespread") else f"not mended: {rec['why']} ({MEND.RULE})"), file=sys.stderr)
+        from meshpipeline.engines import fea_mend as MEND
+        try:
+            mended_gmsh = MEND.mend_model(gmsh, vols, scale=scale,
+                                          names_of=lambda pts: _faces_near(gmsh, pts, face_tags))
+        except Exception as exc:  # noqa: BLE001 - a mend that cannot run leaves the mesh as the pass made it
+            print(f"[GMSH-FEA] the flat elements were not mended ({MEND.RULE}): {exc}", file=sys.stderr)
+        for rec in mended_gmsh:
+            print(f"[GMSH-FEA] volume {rec['volume']}: {rec['elements']} flat or inside-out element(s) - "
+                  + (f"{rec['mended']} mended in place, {rec['left']} left ({MEND.RULE})"
+                     if not rec.get("widespread") else f"not mended: {rec['why']} ({MEND.RULE})"), file=sys.stderr)
         # MESH-mmg-1: MMG improves the inside of a volume that still holds an element the limits would
         # note, its surface frozen - kept only when better, before the elements are curved
         mmg: dict = {}
-        if meshed and not rung:
-            from meshpipeline.engines import fea_mmg
+        from meshpipeline.engines import fea_mmg
 
-            # PLAN-fea-34 x MESH-mmg-1: the user's own quality limits (their notes) the pass can aim at;
-            # none (no notes, or no such limit): the pass exactly as it is without them
-            mmg_targets: list = []
-            try:
-                from meshpipeline.engines import shell_run as _notes_reader
-                mmg_targets = fea_mmg.targets_of(_notes_reader.requirements_in(ws))
-            except Exception as exc:  # noqa: BLE001 - the notes never fail a mesh
-                print(f"[GMSH-FEA] the notes' quality limits were not read for the quality pass: {exc}",
-                      file=sys.stderr)
-            # RUN-11: the quality pass is a step of its own in the run's step log (the live line stays "improving")
-            TIMES.log(ws, "quality_pass", "improving the elements")
-            # MESH-mmg-2: the user's limits are chased within a share of the time the run has taken so far (the step
-            # log's first line is the run's start); without limits nothing reads it
-            steps = TIMES.read(ws) if mmg_targets else []
-            import time as _time
-            budget = fea_mmg.budget_for(_time.time() - float(steps[0]["at"]) if steps else None)
-            try:
-                mmg = fea_mmg.improve(gmsh, vols, targets=mmg_targets or None, budget_s=budget)
-            except Exception as exc:  # noqa: BLE001 - a post-pass that cannot run leaves the gmsh mesh
-                mmg = {"rule": fea_mmg.RULE, "ran": False, "why": f"{type(exc).__name__}: {exc}"[:300]}
-            if fea_mmg.words(mmg):
-                print(f"[GMSH-FEA] {fea_mmg.words(mmg)}", file=sys.stderr)
-            improving.append({"stage": "quality_pass", "name": "the quality pass", "changed": fea_mmg.changed(mmg)})
+        # PLAN-fea-34 x MESH-mmg-1: the user's own quality limits (their notes) the pass can aim at;
+        # none (no notes, or no such limit): the pass exactly as it is without them
+        mmg_targets: list = []
+        try:
+            from meshpipeline.engines import shell_run as _notes_reader
+            mmg_targets = fea_mmg.targets_of(_notes_reader.requirements_in(ws))
+        except Exception as exc:  # noqa: BLE001 - the notes never fail a mesh
+            print(f"[GMSH-FEA] the notes' quality limits were not read for the quality pass: {exc}",
+                  file=sys.stderr)
+        # RUN-11: the quality pass is a step of its own in the run's step log (the live line stays "improving")
+        TIMES.log(ws, "quality_pass", "improving the elements")
+        # MESH-mmg-2: the user's limits are chased within a share of the time the run has taken so far (the step
+        # log's first line is the run's start); without limits nothing reads it
+        steps = TIMES.read(ws) if mmg_targets else []
+        import time as _time
+        budget = fea_mmg.budget_for(_time.time() - float(steps[0]["at"]) if steps else None)
+        try:
+            mmg = fea_mmg.improve(gmsh, vols, targets=mmg_targets or None, budget_s=budget)
+        except Exception as exc:  # noqa: BLE001 - a post-pass that cannot run leaves the gmsh mesh
+            mmg = {"rule": fea_mmg.RULE, "ran": False, "why": f"{type(exc).__name__}: {exc}"[:300]}
+        if fea_mmg.words(mmg):
+            print(f"[GMSH-FEA] {fea_mmg.words(mmg)}", file=sys.stderr)
+        improving.append({"stage": "quality_pass", "name": "the quality pass", "changed": fea_mmg.changed(mmg)})
         # LAD-fea-20: a STRETCHED element still left (valid, but past the aspect or dihedral limits) that is not at a
         # needle point or micro detail of the CAD is reshaped where it is - the nodes round it moved (on the surface
         # only along the CAD face), or the few elements round it made again - never delivered past the limits when
         # a local mend can do better
         shaped: list[dict] = []
-        from meshpipeline.settings.env import optional_env
-        if meshed and (optional_env("FEA_SHAPE_MEND", "on") or "on").strip().lower() not in ("off", "0", "false", "no"):
-            try:
-                shaped = MEND.mend_shapes_model(
-                    gmsh, built.get("gmsh_volumes") or vols, cusps_m=[c["at_m"] for c in plan.get("cusps") or []],
-                    micro=plan.get("micro") or [], targets=(mmg_targets or None) if not rung else None, scale=scale,
-                    names_of=lambda pts: _faces_near(gmsh, pts, face_tags),
-                    face_name=lambda t: ", ".join(face_names_of([t], face_tags)) or f"Face_{t}")
-            except Exception as exc:  # noqa: BLE001 - a mend that cannot run leaves the mesh as it was
-                print(f"[GMSH-FEA] the stretched elements were not reshaped ({MEND.SHAPE_RULE}): {exc}", file=sys.stderr)
-            # what the CAD forces (elements on a CAD face far narrower than the elements there) is a micro detail the
-            # plan's own filter let through: set aside and named by PLAN-fea-12 below, like the plan's own
-            for rec in shaped:
-                for p in rec.get("forced") or []:
-                    plan.setdefault("micro", []).append({"kind": "face", "size_mm": p["width_mm"], "faces": [p["face"]],
-                                                         "points_m": p.pop("points_m")})
-            for rec in shaped:
-                said = MEND.shape_words(rec) or rec.get("why") or ""
-                print(f"[GMSH-FEA] volume {rec['volume']}: {rec['elements']} stretched element(s) - {said} "
-                      f"({MEND.SHAPE_RULE})", file=sys.stderr)
-            if any(r.get("mended") for r in shaped):
-                improving.append({"stage": "quality_pass", "name": "reshaping stretched elements",
-                                  "changed": f"{sum(int(r.get('mended') or 0) for r in shaped)} reshaped in place"})
+        try:
+            shaped = MEND.mend_shapes_model(
+                gmsh, vols, cusps_m=[c["at_m"] for c in plan.get("cusps") or []],
+                micro=plan.get("micro") or [], targets=mmg_targets or None, scale=scale,
+                names_of=lambda pts: _faces_near(gmsh, pts, face_tags),
+                face_name=lambda t: ", ".join(face_names_of([t], face_tags)) or f"Face_{t}")
+        except Exception as exc:  # noqa: BLE001 - a mend that cannot run leaves the mesh as it was
+            print(f"[GMSH-FEA] the stretched elements were not reshaped ({MEND.SHAPE_RULE}): {exc}", file=sys.stderr)
+        # what the CAD forces (elements on a CAD face far narrower than the elements there) is a micro detail the
+        # plan's own filter let through: set aside and named by PLAN-fea-12 below, like the plan's own
+        for rec in shaped:
+            for p in rec.get("forced") or []:
+                plan.setdefault("micro", []).append({"kind": "face", "size_mm": p["width_mm"], "faces": [p["face"]],
+                                                     "points_m": p.pop("points_m")})
+        for rec in shaped:
+            said = MEND.shape_words(rec) or rec.get("why") or ""
+            print(f"[GMSH-FEA] volume {rec['volume']}: {rec['elements']} stretched element(s) - {said} "
+                  f"({MEND.SHAPE_RULE})", file=sys.stderr)
+        if any(r.get("mended") for r in shaped):
+            improving.append({"stage": "quality_pass", "name": "reshaping stretched elements",
+                              "changed": f"{sum(int(r.get('mended') or 0) for r in shaped)} reshaped in place"})
         TIMES.log(ws, "detail", improving=improving)
         # VER-mark18: "better quality here" - the straight elements inside each such mark reshaped in place
         mark_q: list = []
-        if meshed:
-            try:
-                from meshpipeline.engines import mark_rework as MRW
-                from meshpipeline.engines.gmsh import fea_mark_quality as FMQ
-                q_marks = FMQ.quality_marks(MRW.read_asks(ws))
-                if q_marks:
-                    mark_q = FMQ.improve(gmsh, q_marks, scale)
-                    for r in mark_q:
-                        print(f"[GMSH-FEA] mark {r.get('ordinal')}: worst element {r.get('worst_before')} -> "
-                              f"{r.get('worst_after')}, {r.get('moved', 0)} point moves ({FMQ.RULE})", file=sys.stderr)
-            except Exception as exc:  # noqa: BLE001 - the mesh stays as it was, said
-                print(f"[GMSH-FEA] the marked elements were not reshaped: {exc}", file=sys.stderr)
+        try:
+            from meshpipeline.engines import mark_rework as MRW
+            from meshpipeline.engines.gmsh import fea_mark_quality as FMQ
+            q_marks = FMQ.quality_marks(MRW.read_asks(ws))
+            if q_marks:
+                mark_q = FMQ.improve(gmsh, q_marks, scale)
+                for r in mark_q:
+                    print(f"[GMSH-FEA] mark {r.get('ordinal')}: worst element {r.get('worst_before')} -> "
+                          f"{r.get('worst_after')}, {r.get('moved', 0)} point moves ({FMQ.RULE})", file=sys.stderr)
+        except Exception as exc:  # noqa: BLE001 - the mesh stays as it was, said
+            print(f"[GMSH-FEA] the marked elements were not reshaped: {exc}", file=sys.stderr)
         order = int((plan.get("element") or {}).get("order") or 2)
         settled: dict = {"straightened": 0, "set_aside": [], "cusp_places_m": [], "cusp_elements": 0,
                          "micro_used": [], "micro_elements": 0}
         straight: dict = {}
-        if order > 1 and meshed:
+        if order > 1:
             from meshpipeline.engines.gmsh import fea_settle
 
             # each element's straight shape, before curving: what PLAN-fea-11 compares against
@@ -2599,15 +2278,11 @@ def _mesh(workspace) -> int:
             # MESH-4: the mesh back to metres, the unit every file and figure below is in (a similarity:
             # every element keeps its shape and quality)
             to_m(gmsh, scale)
-        if order > 1 and meshed:
+        if order > 1:
             tick.start("settling", "checking the curved elements")
             # PLAN-fea-11 (never worse than straight) and PLAN-fea-10 (the cusps set aside)
             settled = fea_settle.settle(gmsh, straight, [c["at_m"] for c in plan.get("cusps") or []],
                                         D.SICN_FLOOR, micro=plan.get("micro") or [])
-        if rung:
-            # LAD-fea-9: fTetWild's parts into the same model, after gmsh's own (straight 10-node tets)
-            ftw = last_rung(gmsh, ws, plan, geom, built, asm, sidecar, order=order, tick=tick, scale=scale,
-                            fell_back=str(built.get("fell_back") or ""))
         # MESH-9: every merged tiny face's elements into its neighbour's named face, and the record
         tiny_out: dict = {}
         if built.get("tiny"):
@@ -2622,10 +2297,6 @@ def _mesh(workspace) -> int:
         n_elem = len(all_tags)
         n_nodes = len(gmsh.model.mesh.getNodes()[0])
         aside = set(settled["set_aside"])
-        # LAD-fea-12: the last rung's slivers on the surface, set aside the same way (their tags stay out of the record)
-        ftw_aside = ftw.pop("set_aside", None) if ftw else None
-        if ftw_aside:
-            aside |= {int(t) for t in ftw_aside.pop("tags")}
         held = [q for t, q in zip(all_tags, qualities, strict=True) if int(t) not in aside]
         # THE FLOOR holds every element but the ones set aside at a cusp (PLAN-fea-10); validity
         # (no degenerate element) holds every element without exception
@@ -2664,7 +2335,7 @@ def _mesh(workspace) -> int:
 
             prep = AD.prepare(from_gmsh(gmsh, sorted(vols)), sidecar, surface_tag=surface_tag,
                               volume_tag=volume_tag)
-            written = AD.write_all(ws, prep, units=COMPLETED_MESH_UNIT.value, source=_source(ftw),
+            written = AD.write_all(ws, prep, units=COMPLETED_MESH_UNIT.value, source=SOURCE,
                                    connection=str(asm.get("connection") or "bonded"))
             deck = written["deck"]
             exports = {"nastran": written["nastran"], "ansys": written["ansys"]}
@@ -2686,7 +2357,7 @@ def _mesh(workspace) -> int:
             assembly_out["face_tags"] = {k: sorted(set(v)) for k, v in (face_tags or {}).items()}
         else:
             retag, skin_note, skin_rows = single_skin_notes(ws)
-            deck = D._write_deck(gmsh, ws, discrete=False, source=_source(ftw), by_tag=True, retag=retag or None,
+            deck = D._write_deck(gmsh, ws, discrete=False, source=SOURCE, by_tag=True, retag=retag or None,
                                  notes=skin_note or None)
             if skin_rows:
                 deck["skins_left_out"] = skin_rows          # MESH-8: each face left out, the face it lies on
@@ -2706,7 +2377,7 @@ def _mesh(workspace) -> int:
                 solid = retagged(solid, single_skin_notes(ws)[0] or None)
                 # MESH ONCE, EXPORT MANY: the Nastran and Ansys files start now, each in its own process, while the
                 # mesh is measured below (fea_writers.start_all: the same bytes; collected after the measures)
-                writing = _start_exports(ws, solid, deck, ftw)
+                writing = _start_exports(ws, solid, deck)
             rules = checks.measure(solid, plan, tags_by_name=face_tags if asm else None)
             # THE ELEMENTS AS THE SOLVERS JUDGE THEM (engines/fea_quality.py): the gate refuses an
             # inverted element (VER-1); the verdict holds the rest to the production limits (VER-2),
@@ -2738,7 +2409,7 @@ def _mesh(workspace) -> int:
         asked_report = None
 
         def _promises_kept(w):
-            # NOTE-36: the promises checked before meshing (engines/promises.keep_solid), settled on the report's rows
+            # NOTE-36: the promises checked before meshing (engines/promises), settled on the report's rows
             from meshpipeline.engines.promises import read as _read_promises
             got = _read_promises(w)
             return got if got.get("route") == "solid" else None
@@ -2770,7 +2441,7 @@ def _mesh(workspace) -> int:
             try:
                 if solid is None:
                     raise ValueError("no internal mesh was read")
-                exports = (writing or _start_exports(ws, solid, deck, ftw)).result()
+                exports = (writing or _start_exports(ws, solid, deck)).result()
             except Exception as exc:  # noqa: BLE001 - the deck stands; a missing file is offered as missing
                 print(f"[GMSH-FEA] Nastran / Ansys files not written: {exc}", file=sys.stderr)
         if shape.get("fea_inverted"):
@@ -2802,11 +2473,9 @@ def _mesh(workspace) -> int:
                               "micro_elements": int(settled["micro_elements"]),
                               "min_sicn": round(float(min(aside_q)), 4) if aside_q else None,
                               "places_mm": [[round(v * 1000.0, 2) for v in p] for p in settled["cusp_places_m"]],
-                              "micro": [_micro_place(plan["micro"][i]) for i in settled["micro_used"]],
-                              **({"ftetwild_slivers": ftw_aside} if ftw_aside else {})},
-            # LAD-fea-19: the flat or inside-out elements mended in place (gmsh's volumes, fTetWild's parts), and where
-            **({"fea_mended": [*mended_gmsh, *((ftw or {}).get("mended") or [])]}
-               if mended_gmsh or (ftw or {}).get("mended") else {}),
+                              "micro": [_micro_place(plan["micro"][i]) for i in settled["micro_used"]]},
+            # LAD-fea-19: the flat or inside-out elements mended in place (gmsh's volumes), and where
+            **({"fea_mended": mended_gmsh} if mended_gmsh else {}),
             # LAD-fea-20: the stretched elements reshaped in place, and where any could not be
             **({"fea_shape_mended": shaped} if shaped else {}),
             **({"fea_size_jump": size_jump} if size_jump else {}),
@@ -2864,10 +2533,7 @@ def _mesh(workspace) -> int:
                     **({"through_wall_asked": asked_through} if asked_through is not None else {}),
                     **({"through_wall_held": held_through} if held_through else {}),
                     # PLAN-fea-17: the parts, how they are joined, and every joint as written
-                    **({"assembly": assembly_out} if asm else {}),
-                    # LAD-fea-9: the parts fTetWild meshed, how close to the CAD, the faces it affected
-                    **({"ftetwild": ftw} if ftw else {})},
-            **({"engine_rung": "ftetwild"} if ftw else {}),
+                    **({"assembly": assembly_out} if asm else {})},
         }, indent=1))
         print(f"[GMSH-FEA] elements={n_elem} (planned ~{(plan.get('estimate') or {}).get('elements')}) "
               f"nodes={n_nodes} order={order} min_sicn={min_sicn:.3f} through_wall_min={tw} "

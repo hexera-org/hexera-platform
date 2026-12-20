@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from collections import Counter
 
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines import fea_plan as P
 
 ASSEMBLY = {
@@ -46,14 +45,6 @@ def test_no_two_zones_of_an_assembly_share_an_id():
 
 def test_a_single_part_keeps_its_ids():
     assert {z["id"] for z in P.zones(SINGLE) if z["kind"] == "wall"} == {"W1", "W3"}
-
-
-def test_a_lever_naming_a_zone_tightens_that_part_only():
-    lever = {"lever": "LAD-fea-3", "zones": ["W2.9"]}
-    plain = {z["id"]: z["size_m"] for z in P.zones(ASSEMBLY)}
-    tight = {z["id"]: z["size_m"] for z in P.zones(ASSEMBLY, tighten=L.tightened([lever]))}
-    assert tight["W2.9"] < plain["W2.9"]
-    assert tight["W1.9"] == plain["W1.9"]
 
 
 def test_zones_come_part_by_part():

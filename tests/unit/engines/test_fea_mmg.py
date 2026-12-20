@@ -77,7 +77,7 @@ def test_off_or_missing_binary_leaves_the_mesh_alone():
     gmsh = pytest.importorskip("gmsh")
     _box_model(gmsh)
     try:
-        assert M.improve(gmsh, [1], enabled=False) == {"rule": M.RULE, "ran": False, "why": "off (FEA_MMG=off)"}
+        assert M.improve(gmsh, [1], enabled=False) == {"rule": M.RULE, "ran": False, "why": "off"}
     finally:
         gmsh.finalize()
 
@@ -297,7 +297,7 @@ def test_with_no_targets_the_pass_records_exactly_what_it_did_before(tmp_path):
                 row.pop("seconds", None)
         assert a == b == c and "targets" not in a
         assert M.improve(gmsh, [1], enabled=False, targets=None) == {"rule": M.RULE, "ran": False,
-                                                                     "why": "off (FEA_MMG=off)"}
+                                                                     "why": "off"}
     finally:
         gmsh.finalize()
 

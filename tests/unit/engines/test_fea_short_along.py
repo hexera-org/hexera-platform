@@ -51,42 +51,36 @@ def _sized(plan: dict) -> set[int]:
     return {int(r["tag"]) for r in SHORT.plan_short(gmsh, plan)["edges"] if int(r["dim"]) == 2}
 
 
-def test_a_strip_far_from_the_fine_zone_is_sized_at_its_own_width(model, monkeypatch):
+def test_a_strip_far_from_the_fine_zone_is_sized_at_its_own_width(model):
     strip, hole = _block((18.0, 18.0))
     plan = _plan(hole)
-    monkeypatch.setenv("FEA_SHORT_ALONG", "off")
-    assert strip not in _sized(plan)            # the box floor: the hole's size on the whole top face
-    monkeypatch.setenv("FEA_SHORT_ALONG", "on")
     rows = [r for r in SHORT.plan_short(gmsh, plan)["edges"] if int(r["dim"]) == 2]
     assert [int(r["tag"]) for r in rows] == [strip]           # (with its end edges: one unit)
     assert rows[0]["local_m"] > 10 * rows[0]["feature_m"]
     assert rows[0]["size_m"] == pytest.approx(SHORT.SIZE_PER_LENGTH * rows[0]["feature_m"])
 
 
-def test_a_strip_that_runs_to_a_cusp_is_left_to_the_cusp_set_aside(model, monkeypatch):
+def test_a_strip_that_runs_to_a_cusp_is_left_to_the_cusp_set_aside(model):
     strip, hole = _block((18.0, 18.0))
     plan = {**_plan(hole), "cusps": [{"at_m": [20 * MM, 0.007 * MM, 10 * MM]}]}
-    monkeypatch.setenv("FEA_SHORT_ALONG", "on")
     assert strip not in _sized(plan)
     assert strip in _sized({**plan, "cusps": [{"at_m": [10 * MM, 10 * MM, 0.0]}]})     # a cusp elsewhere
 
 
-def test_a_strip_under_a_fine_zone_along_it_is_left_as_drawn(model, monkeypatch):
+def test_a_strip_under_a_fine_zone_along_it_is_left_as_drawn(model):
     strip, _hole = _block((18.0, 18.0))
     top = [s for _d, s in gmsh.model.getEntities(2)
            if gmsh.model.getType(2, s) == "Plane" and all(abs(v - 10 * MM) < 1e-6
                                                             for v in gmsh.model.getBoundingBox(2, s)[2::3])]
     assert len(top) == 1
     plan = _plan(top[0])                        # the strip's own neighbour finely sized all along it
-    monkeypatch.setenv("FEA_SHORT_ALONG", "on")
     assert SHORT.planned_along(gmsh, plan, strip, lambda n: [int(str(n).rsplit("_", 1)[-1])]) \
         == pytest.approx(0.05 * MM, rel=0.05)
     assert strip not in _sized(plan)
 
 
-def test_the_same_plan_gives_the_same_choice(model, monkeypatch):
+def test_the_same_plan_gives_the_same_choice(model):
     strip, hole = _block((18.0, 18.0))
-    monkeypatch.setenv("FEA_SHORT_ALONG", "on")
     assert SHORT.plan_short(gmsh, _plan(hole)) == SHORT.plan_short(gmsh, _plan(hole))
 
 

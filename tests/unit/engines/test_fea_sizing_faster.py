@@ -92,8 +92,8 @@ def test_a_fits_only_count_gives_the_same_answer(limit):
     surf, zones = _field()
     diag = float(np.linalg.norm([0.1, 0.1, 0.1]))
     kw = {"limit": limit, "recount": False, "base_m": 20e-3}
-    full = FD._histogram(surf, zones, [], diag, **kw)
-    quick = FD._histogram(surf, zones, [], diag, fits_only=True, **kw)
+    full = FD._histogram(surf, zones, diag, **kw)
+    quick = FD._histogram(surf, zones, diag, fits_only=True, **kw)
 
     def fits(h):
         # engines/fea_plan.finish's own test

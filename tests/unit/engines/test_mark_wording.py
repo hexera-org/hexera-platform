@@ -2,14 +2,11 @@
 # Boundaries: pure - the two meshes are stood in for (mark_measure.surface / size_at); no gmsh, no mesher, no model.
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from meshpipeline.application import change_request as CR
 from meshpipeline.application import mark_results as MRS
 from meshpipeline.contracts import user_notes as UN
-from meshpipeline.engines import fea_driver as FD
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import mark_measure as MM
 from meshpipeline.engines import mark_rework as MRW
@@ -100,25 +97,6 @@ def test_a_model_sentence_naming_the_cads_ids_is_not_shown():
                                 "can be assigned reliably.")
     assert UN.says_internal_ids("Confirmed: ID_1")
     assert not UN.says_internal_ids("Finer at the round hole, about 2 mm.")
-
-
-def test_a_change_run_drops_the_ai_readings_and_says_elsewhere_measured(tmp_path, monkeypatch):
-    """c1/c3, 10 Dec: three sizes for one change, "static stress raisers", "Face_2 ... no feature ID"."""
-    UN.record_remark(tmp_path, "Applied the request by prioritising the static stress raisers.", by="fea_ai")
-    UN.record_remark(tmp_path, "I read here as Face_2.", by="builder")
-    monkeypatch.setattr(MM, "change_job", lambda plan, ws=None: "job-1")
-    monkeypatch.setattr(MM, "previous_mesh", lambda ws, job: "prev")
-    # 4f4750e1c: finer_lines also takes the pairs the marks measured
-    monkeypatch.setattr(MM, "finer_lines", lambda ws, plan, prev, pairs=None: [("fea_finer:r1", "You asked for finer elements at "
-                                                                     "the spot: 7.9 mm before; 2.1 mm now.")])
-    monkeypatch.setattr(MM, "whole_line", lambda ws, plan, prev: "")
-    monkeypatch.setattr(MM, "elsewhere", lambda ws, plan, prev, faces: {
-        "said": "Elsewhere: the mesh got coarser, 117,669 -> 45,787 elements.", "moved": True, "measured": True})
-    FD._measured_changes(tmp_path, {})
-    rows = {r["by"]: r["text"] for r in UN.read_remarks(tmp_path, raw=True)}
-    assert "fea_ai" not in rows and "builder" not in rows
-    assert rows["elsewhere"] == "Elsewhere: the mesh got coarser, 117,669 -> 45,787 elements."
-    assert json.loads((tmp_path / MM.ELSEWHERE_FILE).read_text())["moved"] is True
 
 
 def test_finer_overall_is_never_said_as_a_size_asked_for():

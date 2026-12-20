@@ -867,13 +867,13 @@ def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner
 # #
 
 def _route_ask(route: str) -> tuple[str, str, bool]:
-    """(the user-notes consumer, the mesh's purpose, whether the AI step is on) for the route."""
+    """(the user-notes consumer, the mesh's purpose, whether the AI step is on: always, FEA_AI went on 20 Dec) for the
+    route."""
     if route == ROUTE_CFD:
         from meshpipeline.engines.snappy import part_levels as PL
         return PL.CONSUMER, PL.PURPOSE, True
     from meshpipeline.engines import fea_part_sizes as PS
-    from meshpipeline.engines.fea_ai import FEA_AI
-    return PS.CONSUMER, PS.PURPOSE, bool(FEA_AI)
+    return PS.CONSUMER, PS.PURPOSE, True
 
 
 def read_fea_notes(state: Mapping, session_id: str) -> tuple[dict, dict] | None:
@@ -883,10 +883,8 @@ def read_fea_notes(state: Mapping, session_id: str) -> tuple[dict, dict] | None:
     None when they could not be read (the cost is then not said). Never raises."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import meshing_standard as MS
-    from meshpipeline.engines.fea_ai import FEA_AI
     try:
-        read, base = asyncio.run(MS.decide_and_base(state, route="fea", job_id=f"notes-{session_id}",
-                                                    enabled=FEA_AI))
+        read, base = asyncio.run(MS.decide_and_base(state, route="fea", job_id=f"notes-{session_id}"))
         return FD.requirements_section(read, state), FD.requirements_section(base, state)
     except Exception as exc:  # noqa: BLE001 - no cost said; the run reads the notes itself
         logger.warning("part matches: the notes were not read for the cost (%s) - session=%s", type(exc).__name__,

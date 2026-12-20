@@ -143,7 +143,7 @@ def test_the_marks_reading_is_kept_with_the_change_and_read_once(monkeypatch):
     monkeypatch.setattr(SPEC, "_facts", lambda sid: {"bodies": [], "neighbours": []})
     spec_ask = _model({"rows": [], "question": ""})
     mark_ask = _model(ANSWER)
-    kw = {"job_id": "run-2", "use_model": True, "ask_fn": spec_ask, "mark_route": "solid", "mark_ask_fn": mark_ask}
+    kw = {"job_id": "run-2", "ask_fn": spec_ask, "mark_route": "solid", "mark_ask_fn": mark_ask}
     first = CS.at_run_start("s1", _notes(), **kw)
     again = CS.at_run_start("s1", _notes(), **kw)
     assert len(mark_ask.calls) == 1 and first["marks"] == again["marks"] and first["marks"]["by"] == "model"

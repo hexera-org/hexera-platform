@@ -12,7 +12,7 @@
      "histogram": [[size_m, volume_m3], ...],
      "estimate": {"elements": ..}, "limit": {"elements": .., "why": ".."},
      "fits": true, "coarsened": {...} | absent, "resolution_short": [...],
-     "levers": [], "cusps": [...], "micro": [...], "words": ["..."], "decisions": [...]}
+     "cusps": [...], "micro": [...], "words": ["..."], "decisions": [...]}
 
 Lengths are metres (the unit gmsh and the deck work in); the measurement record is millimetres.
 
@@ -151,10 +151,8 @@ def _r(v: float) -> float:
     return float(f"{float(v):.6g}")
 
 
-def zones(record: Mapping, *, tighten: Mapping[str, float] | None = None) -> list[dict]:
-    """Every zone the rules ask for, from the measurement record (millimetres in, metres out).
-    `tighten`: zone id -> factor, the ladder's LAD-fea-3 (a zone that fell short, made finer)."""
-    tighten = dict(tighten or {})
+def zones(record: Mapping) -> list[dict]:
+    """Every zone the rules ask for, from the measurement record (millimetres in, metres out)."""
     out: list[dict] = []
     spot_faces: set[str] = set()
     thinnest = _f((record.get("thickness") or {}).get("min_mm"))
@@ -335,10 +333,6 @@ def zones(record: Mapping, *, tighten: Mapping[str, float] | None = None) -> lis
                     "diag_m": d * _MM,
                     "why": f"{part.get('id')}{named} is {_mm(d)} across: its base size is a tenth of it"})
     for z in out:
-        k = tighten.get(z["id"])
-        if k:
-            z["size_m"] = z["size_m"] * float(k)
-            z["tightened"] = float(k)
         z["size_m"] = _r(z["size_m"])
         z["reach_m"] = _r(z["reach_m"])
     return out
@@ -576,40 +570,6 @@ def floored(zone_list: list[dict], floor_m: float, through: float = KEEP_THROUGH
                 continue
         out.append(dict(z))
     return out
-
-
-#: A SHELL THAT FELL BACK TO SOLID IS SIZED LIKE THE SHELL: when the user asked for a shell and none could be made
-#: (its mid-surface ran out of time, or could not be made), the solid mesh delivered instead is planned with the shell
-#: route's own floor (engines/shell_plan SHMESH-2: nothing finer than half the plates' wall - its slivers merged,
-#: SHMESH-12): a detail finer than that (a sliver face, a tiny edge, a sub-millimetre round) sets no element size. A
-#: 10-plate milled assembly, 1,546 mm across, fell back and was sized down to 0.098 mm by its 1,946 sliver faces and
-#: rounds: 10.3 M elements and over an hour of volume fill. The record carries the floor under this key.
-SHELL_FALLBACK_KEY = "shell_fallback"
-#: the zone kinds such a floor sets aside (the parts' own base, an area the user picked and the edges they asked finer
-#: are never set aside: what the user asked wins)
-FALLBACK_DETAIL_KINDS = ("wall", "wall_spot", "taper", "hole", "fillet", "notch", "corner", "round", "relief")
-
-
-def fallback_floor(zone_list: list[dict], floor_m: float) -> tuple[list[dict], list[dict]]:
-    """The shell's floor on a solid fallback (SHELL_FALLBACK_KEY): (the zones kept, the detail zones finer than
-    `floor_m` set aside - they size nothing)."""
-    kept, aside = [], []
-    for z in zone_list:
-        if z.get("kind") in FALLBACK_DETAIL_KINDS and float(z.get("size_m") or 0.0) < float(floor_m):
-            aside.append(z)
-        else:
-            kept.append(z)
-    return kept, aside
-
-
-def fallback_words(aside: list[dict], floor_m: float) -> str:
-    """The plain sentence for what the shell's floor set aside on a solid fallback ("" for nothing)."""
-    if not aside:
-        return ""
-    kinds = sorted({KIND_WORDS.get(str(z.get("kind")), str(z.get("kind"))) for z in aside})
-    return (f"The shell could not be made, so the part is meshed solid at the shell's own sizes: {len(aside):,} "
-            f"detail{'s' if len(aside) != 1 else ''} finer than {_mm(floor_m / _MM)} ({', '.join(kinds)}; slivers, "
-            "tiny edges and small rounds) set no element size.")
 
 
 def base_size(diag_m: float, scale: float = 1.0, beyond: float = 1.0) -> float:
@@ -933,12 +893,6 @@ RULE_TYPED_COARSER = "NOTE-55"
 MEASURED_WHOLE = "(whole mesh)"
 
 
-#: VER-mark30: the rule that grades a place asked finer on a delivered mesh back to the size it had there
-RULE_GRADED_BACK = "VER-mark30"
-#: VER-mark32: the rules' zones on a place asked finer on a delivered mesh keep their sizes (the place's own zone sizes it)
-RULE_ZONES_KEPT = "VER-mark32"
-
-
 def _graded_to(v: Mapping, mid: float) -> dict:
     """VER-mark30: A PLACE ASKED FINER ON A DELIVERED MESH GRADES BACK TO THE SIZE IT HAD THERE, not to the base. Its
     size grew off it at the plan's rate all the way to the part's base, so it ran finer than every size round it out
@@ -1074,7 +1028,7 @@ def shortfalls(zone_list: list[dict], n: int = 12) -> list[str]:
 
 
 def finish(record: Mapping, zone_list: list[dict], hist: Histogram, *, diag_m: float, limit: int,
-           levers: list[dict] | None = None, growth: float = GROWTH, scale: float = 1.0, beyond: float = 1.0,
+           growth: float = GROWTH, scale: float = 1.0, beyond: float = 1.0,
            base_m: float | None = None) -> dict:
     """The whole plan, from the zones and their histogram (see the module text): the base size is
     the coarsest the part allows (PLAN-fea-14; times PLAN-fea-27's `scale` under the user's element
@@ -1095,7 +1049,7 @@ def finish(record: Mapping, zone_list: list[dict], hist: Histogram, *, diag_m: f
         "zones": zone_list, "histogram": hist.as_list(), "histogram_complete": hist.complete,
         "estimate": {"elements": int(round(est)), **({} if hist.complete else {"at_least": True})},
         "limit": {"elements": int(limit)},
-        "fits": bool(fits), "levers": list(levers or []),
+        "fits": bool(fits),
         **({"scale": float(scale)} if scale != 1.0 else {}),
         **({"beyond": float(beyond)} if beyond != 1.0 else {}),
         # PLAN-fea-31: the thin walls' surface rows the estimate reads at coarse sizes
@@ -1341,8 +1295,6 @@ def words(record: Mapping, plan: Mapping) -> list[str]:
         out.append(f"Slow to mesh: element sizes here run from {slow['base_mm']:.3g} mm down to {slow['finest_mm']:.3g} mm "
                    f"({slow['zone']}, {slow['ratio']:,.0f} to 1). Sizes that far apart make the surface stage slow on "
                    "every face the small zones touch, so this run may take a long time.")
-    for lever in plan.get("levers") or []:
-        out.append(str(lever.get("words") or ""))
     return [w for w in out if w]
 
 
@@ -1397,8 +1349,6 @@ def binding(zone_list: list[dict], base_m: float = math.inf) -> dict | None:
 #: AI-fea-4: the AI step that reads the notes gave no answer (and no saved one): a count in them is not applied
 UNREAD_WORDS = ("If your notes asked for an element count, it was not applied this run: Opus, which reads your "
                 "notes, did not answer, so the mesh is the rules' own plan.")
-UNREAD_REMARK = ("any element count you asked for was not applied this run: Opus, which reads your notes, did "
-                 "not answer, so the mesh is the rules' own plan.")
 
 
 def asked_words(t: Mapping) -> str:
@@ -1820,25 +1770,6 @@ def count_line(t: Mapping, planned: int, built: int | None = None) -> str:
     return line + f" - not reached: {'more' if got > float(t['asked']) else 'fewer'} than asked."
 
 
-def target_remark(plan: Mapping, built: int | None = None) -> str:
-    """PLAN-fea-27's one line for the result ("From your notes: ..."), '' without a count."""
-    t = plan.get("target") or {}
-    m = plan.get("target_missed") or {}
-    if plan.get("target_unread") and not t:
-        return UNREAD_REMARK
-    if m and not t:
-        return (f"you asked for about {_n(m['asked'])} elements; even at every minimum the plan was over the largest "
-                "machine, so it was made coarser as any plan over its limit is"
-                + (f"; built {built:,}." if built is not None else "."))
-    if not t:
-        return ""
-    est = int((plan.get("estimate") or {}).get("elements") or 0)
-    out = count_line(t, est, built)
-    if t.get("sizes_first"):
-        out += " Your sizes per part came first; the count moved only the parts you did not size."
-    return out
-
-
 def assembly_words(asm: Mapping) -> list[str]:
     """PLAN-fea-17 in plain words: the parts, how they are joined, and the notes (an empty list for
     a single part)."""
@@ -2084,8 +2015,8 @@ def decisions(record: Mapping, plan: Mapping) -> list[dict]:
 __all__ = ["CORNER_DIVISIONS", "assembly_words", "ELEMENT_LIMIT", "GROWTH", "HOT_SPOT_PER_QUARTER", "HOT_SPOT_REACH", "KEEP_PER_QUARTER",
            "KEEP_THROUGH", "LIMIT_AIM", "MICRO_KEEP", "MIN_DIVISIONS", "PER_H3", "PLAN_FILE", "ROUND_PER_QUARTER",
            "SCALE_MIN", "VALID_DIVISIONS", "VALID_PER_QUARTER", "STRESS_WALL_ELEMENTS", "TARGET_MIN_DIVISIONS", "TARGET_STEPS",
-           "TARGET_TOLERANCE", "UNREAD_REMARK", "UNREAD_WORDS", "VERSION", "WALL_ELEMENTS", "asked_words", "base_size", "binding", "count_line", "count_reached", "count_why", "crossed_words", "decisions", "finish", "floored",
+           "TARGET_TOLERANCE", "UNREAD_WORDS", "VERSION", "WALL_ELEMENTS", "asked_words", "base_size", "binding", "count_line", "count_reached", "count_why", "crossed_words", "decisions", "finish", "floored",
            "HELD_WALLS_WAY_BACK", "RULE_HELD_WALLS", "held_walls", "held_walls_built_words", "held_walls_card",
            "held_walls_words",
-           "held_words", "held_zones", "keep_size", "scale_cap", "scaled", "shortfalls", "target_remark", "target_words", "user_base", "user_sized", "user_words", "valid_cap", "words",
+           "held_words", "held_zones", "keep_size", "scale_cap", "scaled", "shortfalls", "target_words", "user_base", "user_sized", "user_words", "valid_cap", "words",
            "zones"]

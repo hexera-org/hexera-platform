@@ -23,45 +23,10 @@ RULE = "PLAN-hex6"
 #: quarter of an element (was 0.4) - one layer a quarter of an element thin under a hole is a cell four times as
 #: long as thin, inside the limit of five; thinner than a fifth cannot be inside it at that size.
 RING_MIN = 0.25
-#: PLAN-hex27: THE STRIP BETWEEN A HOLE AND AN EDGE, A QUARTER TO 0.4 OF AN ELEMENT THIN, IS PART OF THE HOLE'S RING.
-#: Under 0.4 of an element there was no row-and-ring layout at all: the section fell to the next way of meshing it,
-#: which left wedges and cells past a limit in and beside the strip (a hole 5 elements in radius, 0.375 of an
-#: element from an edge: 18 wedges, 21 elements past a limit, corner 37 degrees, longest edge over shortest 8.2).
-#: Now the ring runs out to that edge like any other ring near an edge, with three things for a strip thinner than
-#: STRIP_THIN elements:
-#: - the block's sides beside the strip stand near enough for the spoke from each of the block's corners on the edge
-#:   to rise STRIP_SPOKE degrees from the edge (the two cells there opened at 40 - 44 degrees: the ring is thin
-#:   where the corner's spoke leaves the edge, so a flat spoke is a sharp cell);
-#: - a ring whose layers would be thinner than LAYER_THIN elements in the strip gets no more layers than leave its
-#:   cells least long, in the strip and at its corners;
-#: - the ring may be as thin as its strip (every other ring keeps RING_PINCH elements at least).
-#: A ring with no strip under STRIP_THIN elements is laid out exactly as before.
-RULE_STRIP = "PLAN-hex27"
 LAYER_THIN = 0.2
 STRIP_THIN = 0.4
 STRIP_SPOKE = 50.0
 RING_PINCH = 0.4
-#: PLAN-hex29: A HOLE NEAR A CORNER OF THE SECTION HAS A RING, RUN OUT TO BOTH EDGES. It was refused ("a hole stands
-#: in a corner of the section"): a plate with a hole 4 mm from two edges that meet was built with wedges and 6 to 26
-#: elements past a limit at 4 to 8 mm, and with countersinks there as tetrahedra at 5 to 8 mm (230 to 287 past) and
-#: at half the size asked at 3 and 4 mm. Now (CORNER_HOLES):
-#: - its block is the free ring's with two of its sides on the two edges, its two free sides standing by
-#:   PLAN-hex27's spoke rule; the spoke from the section's corner halves that corner (45 degrees each side, the
-#:   least a square corner shared by two cells allows) - the hole's own nodes turn for it (`_spokes`);
-#: and for EVERY ring run out to an edge that has long cells - a cell over EVEN_FROM times as long as its shortest
-#: edge, the tallest layer the section is swept in counting as an edge (`high`), a countersink's cells counted where
-#: its cone takes them (CONE_IN, CONE_HIGH) - whichever of these leaves the fewest (as many: the longest least
-#: long by LESS_LONG; a ring with no long cell is laid out exactly as before):
-#: - the rim's nodes on the edge slid along it towards equal angles from the hole (RIM_SLIDE: half-way, all the way);
-#: - round a plain hole, the hole's own nodes spaced more evenly round it (HOLE_EVEN) - not on a round face (a
-#:   counterbore's floor, a countersink): a cone's cells on slanted spokes warp (measured: 15 degrees);
-#: - one layer more or fewer in the ring (RING_RELAYER);
-#: - the nodes on a round face's own hole spaced evenly round it when the cells there would be long (BORE_EVEN).
-#: - never a corner sharper or wider than the ring's own, once past 45 / 135 degrees.
-#: Measured, a hole 1 to 8 elements in radius, 0.3 to 1.6 elements from two edges that meet (the same room from both
-#: and not, 32 layouts): a layout every time, no corner under 45 or over 134 degrees, the longest cell 4.8 to 1
-#: except a 1-element hole 0.3 and 1 elements from the two edges (1 cell, 5.0). (All off: as before.)
-RULE_CORNER = "PLAN-hex29"
 CORNER_HOLES = True
 HOLE_EVEN = 1.0
 RIM_SLIDE = 1.0
@@ -94,12 +59,6 @@ RELAX_SWEEPS = 400
 MIN_CORNER = 0.25
 #: grid lines nearer than this (elements) are one line
 SNAP = 0.5
-#: PLAN-hex13 (Areen, 12 Dec, "yes, start" on real-style parts): A ROUND FACE WITH A HOLE IN ITS MIDDLE IS RINGS. A
-#: counterbore's floor, or a drilled round boss, is two circles on one centre. The layout refused it ("one round
-#: face of the section lies in another") and the section fell to free quads: wavy rows over the whole plate. Now
-#: the face between the two circles is rings of quads on the spokes of the ring outside it, each no longer across
-#: than BORE_LONG times its side on the hole.
-RULE_BORE = "PLAN-hex13"
 BORE_LONG = 2.5
 
 
@@ -114,7 +73,6 @@ class Circle:
     r: float
     disc: bool = False          # a round inner face (meshed inside) - not a hole
     bore: float = 0.0           # PLAN-hex13: the radius of a round hole in the middle of that face (0: none)
-
 
 
 #: PLAN-hex21: THE SAME PART GIVES THE SAME COUNT ON EVERY PATH. A length's element count is the length over the
@@ -216,19 +174,6 @@ STEP_LONG = 4.0
 HELD_LONG = 4.0
 
 
-#: PLAN-hex25: THE RING ROUND A BIG HOLE IS PART-WAY SQUARE ON ITS OUTER SIDE. The ring's outer nodes are the rim
-#: of a square block of cells, put on a circle: at each of the block's four corners the circle runs at 45 degrees to
-#: both rows, so the two cells beside the corner open at 45 degrees until the rows bend - and between a circle of
-#: radius R and its square there is more room to bend through the bigger R is in elements. Measured 12 Dec, the least
-#: corner in plan with no other feature near: 65 degrees at R = 2 elements, 57 at 4, 46.4 at 8, 38.9 at 12, 33.6 at
-#: 16, 28 at 21 - past the 45 degree limit from about 9 elements (and a countersink four elements wide tipped the 46
-#: over: 176 elements past on a plate at 1 mm). Now a free ring's outer side lies SQUARE of the way from its circle
-#: to the square round it - SQUARE_PER per element of the ring's radius over SQUARE_FROM, SQUARE_MOST at most - the
-#: ring wider at the four corners (an O-grid's rim), and in as many layers as its width there asks for. The hole's
-#: own circle is untouched. A countersunk plate at 1 mm: 176 elements past a limit -> 0. Least corner now 54 - 62
-#: degrees from 8 to 21 elements; a ring whose outer radius is SQUARE_FROM elements or fewer (a hole of about 3) is
-#: laid out exactly as before. A ring run out to an edge or a step line is not squared (PLAN-hex9 shapes that one).
-RULE_SQUARE = "PLAN-hex25"
 SQUARE_FROM = 4.0
 SQUARE_PER = 0.05
 SQUARE_MOST = 0.6
@@ -460,16 +405,6 @@ def _counts(c: Circle, clamp, w: float, size: float, rect):
     return ku, max(2, whole(ku * a / max(1.0 - a, 1e-9)))
 
 
-#: PLAN-hex26: A BLOCK'S FREE SIDE STANDS NO MORE THAN BLOCK_CROWD ELEMENTS INSIDE ITS RING'S OUTERMOST NODE THERE.
-#: The block's side was put at the middle of where that side's rim nodes end up. Round a free ring a side is a
-#: quarter of the rim and its middle is a tenth of the radius inside its outermost node; but the free side of a ring
-#: run out to an edge is nearly half the rim, and its middle is a third of the radius inside - inside the hole
-#: itself on a big one. Every grid column between the block's side and the ring was then squeezed into the room
-#: beside the ring: a hole 20 elements in radius, 1.6 elements from both edges of a strip, had 7 columns in 1.4
-#: elements (254 cells past a limit, longest edge over shortest 11), and one edge away the rows folded (no layout).
-#: Measured after, radius 16 to 28 elements, 0.8 to 1.6 elements from one edge or two: a layout every time, nothing
-#: past a limit except 2 to 8 cells at 38 degrees on the 28-element hole by one edge. (0: the middle, as before.)
-RULE_CROWD = "PLAN-hex26"
 BLOCK_CROWD = 3.0
 #: ... and a ring run out to an edge that would be in this many layers or more gets no more layers than leave its
 #: cells least long (as PLAN-hex25 counts them): three layers in a ligament half an element wide were slivers

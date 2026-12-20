@@ -57,11 +57,11 @@ Example
 from __future__ import annotations
 
 import math
-from contextvars import ContextVar
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -84,10 +84,6 @@ SPLIT_AT, COLLAPSE_AT = 4.0 / 3.0, 4.0 / 5.0
 SURFACE_FINER, MILD_FINER = 0.85, 1.6
 #: rounds of split / collapse / flip / smooth on the surface patch
 SURFACE_ROUNDS = 10
-#: VER-mark34: a triangle whose three edges are all over SEED_AT times the size wanted there is cut into four like it
-#: before the passes (halved, its edges stay at or over COLLAPSE_AT times the size: never collapsed back), up to
-#: SEED_LEVELS times
-RULE_SEED = "VER-mark34"
 SEED_AT = 1.6
 SEED_LEVELS = 3
 #: a size is reached when the measure there is within this share of the size asked
@@ -1102,42 +1098,6 @@ def _patch_size(P, T, core_pts: np.ndarray, reach: float) -> float | None:
 def _jumps(X: np.ndarray, C: np.ndarray) -> dict:
     from meshpipeline.engines.fea_grading import size_jumps
     return size_jumps(X, C) if len(C) else {}
-
-
-def wall_thickness(mesh, region) -> float | None:
-    """The wall's thickness at the region (m): from each node of the part's surface in the region, along the surface's
-    inward normal there, to the next boundary triangle of the whole mesh - the median."""
-    ix = _Ix(mesh)
-    rows = _rows(region)
-    on = np.zeros(len(ix.X), bool)
-    on[ix.C[rows].ravel()] = True
-    tsel = on[ix.T].all(axis=1)
-    if not tsel.any():
-        return None
-    # each surface triangle's normal pointed into the solid (towards the middle of the element standing on it)
-    fk = _key3(ix.C[:, TET_FACES].reshape(-1, 3), len(ix.X))
-    o = np.argsort(fk)
-    tk = _key3(ix.T, len(ix.X))
-    at = o[np.clip(np.searchsorted(fk[o], tk), 0, len(fk) - 1)]
-    found = fk[at] == tk
-    tet = at // 4
-    A, B, Cc = ix.X[ix.T[:, 0]], ix.X[ix.T[:, 1]], ix.X[ix.T[:, 2]]
-    n = np.cross(B - A, Cc - A)
-    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
-    inside = ix.X[ix.C[tet]].mean(axis=1) - (A + B + Cc) / 3.0
-    n *= np.where(np.einsum("ij,ij->i", n, inside) < 0, -1.0, 1.0)[:, None]
-    pick = np.flatnonzero(tsel & found)
-    if len(pick) > WALL_RAYS:
-        pick = pick[np.linspace(0, len(pick) - 1, WALL_RAYS).astype(int)]
-    # each ray walked through the solid's own tets, face to face, until it leaves the part (exact, a few layers each)
-    nb = _neighbours(ix.C, len(ix.X))
-    th = []
-    for i in pick.tolist():
-        s = (A[i] + B[i] + Cc[i]) / 3.0
-        t = _walk(ix.X, ix.C, nb, int(tet[i]), s, n[i])
-        if t is not None:
-            th.append(t)
-    return float(np.median(th)) if th else None
 
 
 #: the most rays wall_thickness walks
@@ -2816,13 +2776,6 @@ def _wall_after(mesh0, core_rows: np.ndarray, res: ToolResult) -> dict | None:
 
 
 # ------------------------------------------------------------------------------------------------ bands along an edge
-#: VER-mark31, A CHANGE ALONG AN EDGE IS BANDS PARALLEL TO THAT EDGE, NEVER A ROW OF BALLS (10 Dec). An area that runs
-#: along an edge of the part - at least EDGE_LONG times farther along it than it reaches in from it (the reach: where
-#: EDGE_REACH_PCT of its elements lie) - is re-meshed by the distance from that edge: finest at the edge, each band
-#: farther in at its own size, growing at GROWTH past the last. An area along under EDGE_WHOLE_SHARE of the edge is
-#: held to its own stretch of it. The AI loop's thin-wall fix was the flagged elements grown two layers: lumpy blobs
-#: along a blade's trailing edge, 2.78 through where 3 were asked, the worst line 1.9.
-RULE_EDGE = "VER-mark31"
 EDGE_LONG = 3.0
 EDGE_REACH_PCT = 95.0
 EDGE_WHOLE_SHARE = 0.5
@@ -3303,7 +3256,7 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
 
 __all__ = ["region_asks", "region_cap", "region_fits", "WALL_PCT", "Cad", "REGION_TOOLS", "RULE", "Region", "ToolResult", "apply_tool", "grow", "load_run", "n_through_size",
            "edge_of", "plan_edge_band", "region_from_ball", "region_from_box", "region_from_faces", "through_layers", "wall_layers",
-           "wall_thickness", "with_room", "worst_cluster", "write_msh"]
+           "with_room", "worst_cluster", "write_msh"]
 
 
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "fill":

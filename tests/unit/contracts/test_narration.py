@@ -227,23 +227,6 @@ def test_a_beat_before_any_stage_says_nothing():
     assert rec.said == []
 
 
-def test_an_fea_pass_says_its_plan_its_machine_and_starts_the_mesh():
-    from meshpipeline.engines import fea_driver as FD
-    rec = _Rec()
-    plan = {"decisions": [{"words": "Base size 12.8 mm: a tenth of the part, the rules refine below it.",
-                           "rule": "PLAN-fea-3"}]}
-    machine = {"where": "gce", "machine": "n2-highmem-32", "memory_gib": 256}
-    asyncio.run(FD._narrate_pass(rec, n=1, first=True, plan=plan, levers=[], machine=machine, budget_s=7200))
-    assert [s["kind"] for s in rec.said] == ["say", "machine"]
-    assert rec.said[1]["text"] == "Meshing on a 16-core machine"
-    assert rec.meshing == [(FD.ENGINE, 7200, "meshing:fea:1")]
-    rec2 = _Rec()
-    asyncio.run(FD._narrate_pass(rec2, n=2, first=False, plan=plan, levers=[{"words": "the sizes grow more gently."}],
-                                 machine={"where": "cloud_run", "memory_gib": 32}, budget_s=3600))
-    assert rec2.said[0]["kind"] == "plan" and rec2.said[0]["text"].startswith("The last try missed a quality check")
-    assert not any(N.leaks(s["text"]) for s in rec.said + rec2.said)
-
-
 def test_a_retry_says_the_pass_records_own_reason_in_plain_words():
     from meshpipeline.contracts import narration as N
     line = N.retry_line(2, {"words": "Smaller elements where 40 elements in the ribs fell short."},

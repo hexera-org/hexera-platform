@@ -81,8 +81,6 @@ def world(monkeypatch):
     monkeypatch.setattr(GC, "_part_words_enqueuer", lambda **kw: queued.append(kw))
     router = _Router(PHRASES)
     monkeypatch.setattr(model_inference, "_router", router)
-    import meshpipeline.engines.fea_ai as FA
-    monkeypatch.setattr(FA, "FEA_AI", True)
     session = SimpleNamespace(id=SID, user_notes=[{"id": "n1", "text": NOTE, "source": "console"}],
                               request_txt="a bracket assembly for stress", owner_id="o1")
     return SimpleNamespace(store=store, queued=queued, router=router, session=session)
