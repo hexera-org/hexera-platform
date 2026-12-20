@@ -1,0 +1,44 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/agents/intake/garbled.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "garbled-rs",
+  "exports": [
+    {
+      "name": "flaw_parts",
+      "file": "src/meshpipeline/agents/intake/garbled.py",
+      "line": 77,
+      "params": [
+        {
+          "name": "text",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "tuple | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Flaw",
+      "file": "src/meshpipeline/agents/intake/garbled.py",
+      "line": 32,
+      "reason": "class: decorated with `@dataclass`, public class attribute `fragment`, public class attribute `kind`, public class attribute `rule`"
+    },
+    {
+      "name": "flaw",
+      "file": "src/meshpipeline/agents/intake/garbled.py",
+      "line": 70,
+      "reason": "returns an instance of `Flaw`, which would cross as plain data, not as the class"
+    }
+  ],
+  "end_state": "scaffold"
+}

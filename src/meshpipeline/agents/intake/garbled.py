@@ -25,7 +25,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-__all__ = ["Flaw", "flaw"]
+__all__ = ["Flaw", "flaw", "flaw_parts"]
 
 
 @dataclass(frozen=True)
@@ -70,16 +70,22 @@ def _around(line: str, start: int, end: int) -> str:
 def flaw(text: str) -> Flaw | None:
     """The first thing that makes `text` unfit to send as it stands, or None when it reads as a
     finished reply to the user."""
+    found = flaw_parts(text)
+    return Flaw(*found) if found is not None else None
+
+
+def flaw_parts(text: str) -> tuple[str, str, str] | None:
+    """`flaw` as plain data: (kind, rule, fragment), or None (the part rust/garbled-rs ports)."""
     for line in _readable(text):
         for rule, pattern in (("need", _NEED), ("wait", _WAIT)):
             m = pattern.search(line)
             if m:
-                return Flaw("note", rule, _around(line, m.start(1), m.end(1)))
+                return "note", rule, _around(line, m.start(1), m.end(1))
         for m in _SAY.finditer(line):
             if m.group(1).lower().rstrip(".") not in _ABBREVIATIONS:
-                return Flaw("note", "say", _around(line, m.start(2), m.end(2)))
+                return "note", "say", _around(line, m.start(2), m.end(2))
         for rule, pattern in (("gap", _GAP), ("hedge_it", _HEDGE_IT)):
             m = pattern.search(line)
             if m:
-                return Flaw("hole", rule, _around(line, m.start(), m.end()))
+                return "hole", rule, _around(line, m.start(), m.end())
     return None

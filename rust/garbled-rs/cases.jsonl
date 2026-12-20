@@ -1,0 +1,595 @@
+{"fn": "flaw_parts", "args": ["a.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bom"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [""], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["HELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello World"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΊΣΥΦΟΣHello World"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["éa.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΊΣΥΦΟΣemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tsİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語のテキストns:key.path"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["trailing."], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["straße"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":src/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["😀"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["HELLOΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worlda.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["emoji 👍🏽 mixns:key.path"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["./x/**/*.json"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["./x/**/*.json./x/**/*.json"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["{name} has {count} items"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語のテキスト"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ab"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello  padded  "], "ok": {"$tuple": ["hole", "gap", "hello  padded"]}, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abcİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbul😀"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["emoji 👍🏽 mix😀"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bomns:key.path"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1é"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [".leading"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a😀b😀cabc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["tab\tseparated"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2{name} has {count} items"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["  padded  "], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2straße"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ns:key.pathemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["{name} has {count} items  padded  "], "ok": {"$tuple": ["hole", "gap", "{name} has {count} items  padded"]}, "post": true}
+{"fn": "flaw_parts", "args": ["ns:key.path"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a..b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a.b.ctab\tseparated"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["é"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["HELLOa"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["😀a😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tshello"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worldİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [".leadinga😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tsa:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1src/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語のテキストabc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["./x/**/*.jsonΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a..bsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bom﻿bom"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéline1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [".leadingsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ns:key.pathhello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["  padded  a"], "ok": {"$tuple": ["hole", "gap", "padded  a"]}, "post": true}
+{"fn": "flaw_parts", "args": ["a..bline1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a..ba"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbulHello World"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語のテキストΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ahello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1straße"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a..bhello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéa..b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["😀./x/**/*.json"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":key_name-1"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worldhello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödésrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello World{name} has {count} items"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abcünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello worldİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.ts﻿bom"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["{name} has {count} itemsΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["aé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abtab\tseparated"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a  padded  "], "ok": {"$tuple": ["hole", "gap", "a  padded"]}, "post": true}
+{"fn": "flaw_parts", "args": ["a:b:chello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["straßea..b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["./x/**/*.jsonünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1.leading"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello WorldHELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello WorldΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abc{name} has {count} items"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bom.leading"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["éHello World"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [".leadingstraße"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["./x/**/*.jsontrailing."], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["éhello"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["😀trailing."], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello worlda:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["emoji 👍🏽 mix.leading"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello World.leading"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2﻿bom"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":é"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["asrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["emoji 👍🏽 mixİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello worldns:key.path"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tsa😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":a😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["😀src/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a.b.cline1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2src/a/b.ts"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbultab\tseparated"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tsé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbulünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["::"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2key_name-1"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["aa.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bomstraße"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1a😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbul./x/**/*.json"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbul  padded  "], "ok": {"$tuple": ["hole", "gap", "İstanbul  padded"]}, "post": true}
+{"fn": "flaw_parts", "args": ["ns:key.pathab"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbula.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a😀b😀ctrailing."], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語のテキストa:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":abc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["  padded  HELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worlda😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ns:key.path{name} has {count} items"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["HELLOİstanbul"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello worlda"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a..bstraße"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΊΣΥΦΟΣa.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["éa"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["helloHELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bomünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abctab\tseparated"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [":ns:key.path"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["tab\tseparated:"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1﻿bom"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["aa..b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a.b.chello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["line1\nline2a😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abcabc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["tab\tseparated  padded  "], "ok": {"$tuple": ["hole", "gap", "tab\tseparated  padded"]}, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello world😀"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["src/a/b.tstrailing."], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéa"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["straßehello"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a.b.cabc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbulabc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worldkey_name-1"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello worldemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["trailing.abc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["straßeabc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["helloΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbul日本語のテキスト"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbulline1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["trailing.ab"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a😀b😀ctab\tseparated"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["trailing.hello world"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worlda..b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abca:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a..bHELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bomHELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["İstanbula:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["hello{name} has {count} items"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["emoji 👍🏽 mixHello World"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello Worldline1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["{name} has {count} items日本語のテキスト"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語のテキスト./x/**/*.json"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [".leadinga.b.c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a.b.chello"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abcHello World"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΊΣΥΦΟΣa😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": [".leadinghello"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["key_name-1abc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abcé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["abca😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ünïcödéa😀b😀c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Hello World:"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["HELLOünïcödé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["tab\tseparatedé"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ns:key.patha"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["﻿bom:"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["😀a:b:c"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["./x/**/*.jsonHELLO"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["éΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["trailing.line1\nline2"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["héllo wörld"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["👍🏽 thumbs"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["日本語"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ılık ırmak"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["👨‍👩‍👧 family"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a😀b"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a²b x½ y①"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["aⅠb Ⅻ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a𐐀b 𝐀bc"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["कि ٣٤"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["Iı İi"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["K K k"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ſ s S"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["x‍y 👨‍👩‍👧"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["a b c　d"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["١٢٣ ٤٥"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["𝟘𝟙 ²³"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["snake_case foo-bar o'neil"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ǅungla Ǆ"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["one\r\ntwo threefour"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["café café"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["ΣΑΣ σας ς"], "ok": null, "post": true}
+{"fn": "flaw_parts", "args": ["about Layer? Need avoid unclear. say 8 prism layers"], "ok": {"$tuple": ["note", "need", "about Layer? Need avoid unclear. say 8 prism layers"]}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_layers unspecified?** Wait. Need sensible specific layer count. Say 10 prism layers"], "ok": {"$tuple": ["note", "need", "_layers unspecified?** Wait. Need sensible specific layer count. Say 10 prism layers"]}, "post": true,"from":{"source":"inputs","line":2,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["about  layer inflation"], "ok": {"$tuple": ["hole", "gap", "about  layer inflation"]}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["and approximately  prism layers"], "ok": {"$tuple": ["hole", "gap", "and approximately  prism layers"]}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately it 5 prism layers"], "ok": {"$tuple": ["hole", "hedge_it", "approximately it 5 prism layers"]}, "post": true,"from":{"source":"inputs","line":5,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["30–300,  nSurfaceLayers"], "ok": {"$tuple": ["hole", "gap", "30–300,  nSurfaceLayers"]}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need a finer mesh near the wall?"], "ok": null, "post": true,"from":{"source":"inputs","line":7,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need to refine here."], "ok": null, "post": true,"from":{"source":"inputs","line":8,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need  to refine."], "ok": {"$tuple": ["hole", "gap", "Need  to refine."]}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need refine"], "ok": null, "post": true,"from":{"source":"inputs","line":10,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need refine. Then"], "ok": {"$tuple": ["note", "need", "Need refine. Then"]}, "post": true,"from":{"source":"inputs","line":11,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["x.Need refine."], "ok": null, "post": true,"from":{"source":"inputs","line":12,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Done!  Need more cells."], "ok": {"$tuple": ["note", "need", "Done!  Need more cells."]}, "post": true,"from":{"source":"inputs","line":13,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**Need more cells.**"], "ok": null, "post": true,"from":{"source":"inputs","line":14,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["** Need more cells."], "ok": {"$tuple": ["note", "need", "** Need more cells."]}, "post": true,"from":{"source":"inputs","line":15,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Use e.g. say 5 layers."], "ok": null, "post": true,"from":{"source":"inputs","line":16,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Use e.g. say 5 e.g. say 6"], "ok": {"$tuple": ["note", "say", "Use e.g. say 5 e.g. say 6"]}, "post": true,"from":{"source":"inputs","line":17,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["It is unclear. say 8 prism layers"], "ok": {"$tuple": ["note", "say", "It is unclear. say 8 prism layers"]}, "post": true,"from":{"source":"inputs","line":18,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Fine.  say 8"], "ok": {"$tuple": ["note", "say", "Fine.  say 8"]}, "post": true,"from":{"source":"inputs","line":19,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Fine.\tsay 8"], "ok": null, "post": true,"from":{"source":"inputs","line":20,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Fine. say  8"], "ok": {"$tuple": ["note", "say", "Fine. say  8"]}, "post": true,"from":{"source":"inputs","line":21,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Fine. say eight"], "ok": null, "post": true,"from":{"source":"inputs","line":22,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["i.e. say 4 then"], "ok": null, "post": true,"from":{"source":"inputs","line":23,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["No. say 3"], "ok": null, "post": true,"from":{"source":"inputs","line":24,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Fig. say 3"], "ok": null, "post": true,"from":{"source":"inputs","line":25,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["E.G. say 3"], "ok": null, "post": true,"from":{"source":"inputs","line":26,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approx. say 3"], "ok": null, "post": true,"from":{"source":"inputs","line":27,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["x? say 1"], "ok": {"$tuple": ["note", "say", "x? say 1"]}, "post": true,"from":{"source":"inputs","line":28,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["x! say 1.5 mm. say 2"], "ok": {"$tuple": ["note", "say", "x! say 1.5 mm. say 2"]}, "post": true,"from":{"source":"inputs","line":29,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait. Let me think."], "ok": {"$tuple": ["note", "wait", "Wait. Let me think."]}, "post": true,"from":{"source":"inputs","line":30,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Done. Wait."], "ok": {"$tuple": ["note", "wait", "Done. Wait."]}, "post": true,"from":{"source":"inputs","line":31,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Done.* Wait."], "ok": {"$tuple": ["note", "wait", "Done.* Wait."]}, "post": true,"from":{"source":"inputs","line":32,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.Next"], "ok": null, "post": true,"from":{"source":"inputs","line":33,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Waiting. Wait. x"], "ok": {"$tuple": ["note", "wait", "Waiting. Wait. x"]}, "post": true,"from":{"source":"inputs","line":34,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["ok Wait."], "ok": null, "post": true,"from":{"source":"inputs","line":35,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["ok. Wait."], "ok": {"$tuple": ["note", "wait", "ok. Wait."]}, "post": true,"from":{"source":"inputs","line":36,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["refine around it 5 mm beyond the edge"], "ok": null, "post": true,"from":{"source":"inputs","line":37,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["xapproximately it 5"], "ok": null, "post": true,"from":{"source":"inputs","line":38,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_roughly it 5"], "ok": null, "post": true,"from":{"source":"inputs","line":39,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é roughly it 5"], "ok": {"$tuple": ["hole", "hedge_it", "é roughly it 5"]}, "post": true,"from":{"source":"inputs","line":40,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["² roughly it 5"], "ok": {"$tuple": ["hole", "hedge_it", "² roughly it 5"]}, "post": true,"from":{"source":"inputs","line":41,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly  it  5"], "ok": {"$tuple": ["hole", "gap", "roughly  it  5"]}, "post": true,"from":{"source":"inputs","line":42,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Roughly it 5"], "ok": null, "post": true,"from":{"source":"inputs","line":43,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately it five"], "ok": null, "post": true,"from":{"source":"inputs","line":44,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["a,  b"], "ok": {"$tuple": ["hole", "gap", "a,  b"]}, "post": true,"from":{"source":"inputs","line":45,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["A  B"], "ok": null, "post": true,"from":{"source":"inputs","line":46,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["a  b"], "ok": null, "post": true,"from":{"source":"inputs","line":47,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["a  1"], "ok": null, "post": true,"from":{"source":"inputs","line":48,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["```\nabout  layer\n```"], "ok": null, "post": true,"from":{"source":"inputs","line":49,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["``` about  x"], "ok": {"$tuple": ["hole", "gap", "`code`` about  x"]}, "post": true,"from":{"source":"inputs","line":50,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`a  b` text"], "ok": null, "post": true,"from":{"source":"inputs","line":51,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["x `a  b"], "ok": {"$tuple": ["hole", "gap", "x `a  b"]}, "post": true,"from":{"source":"inputs","line":52,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["| a  b |"], "ok": null, "post": true,"from":{"source":"inputs","line":53,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["row | about  x"], "ok": null, "post": true,"from":{"source":"inputs","line":54,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  about  x  "], "ok": {"$tuple": ["hole", "gap", "about  x"]}, "post": true,"from":{"source":"inputs","line":55,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["line one\nNeed avoid unclear.\nmore"], "ok": {"$tuple": ["note", "need", "Need avoid unclear."]}, "post": true,"from":{"source":"inputs","line":56,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" Need avoid unclear."], "ok": {"$tuple": ["note", "need", "Need avoid unclear."]}, "post": true,"from":{"source":"inputs","line":57,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."], "ok": {"$tuple": ["note", "need", "Need aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."]}, "post": true,"from":{"source":"inputs","line":58,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."], "ok": {"$tuple": ["note", "need", "Need aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa."]}, "post": true,"from":{"source":"inputs","line":59,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb."], "ok": {"$tuple": ["note", "need", "Need abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb."]}, "post": true,"from":{"source":"inputs","line":60,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need аvoid unclear."], "ok": null, "post": true,"from":{"source":"inputs","line":61,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need é."], "ok": null, "post": true,"from":{"source":"inputs","line":62,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need avoid unclear. next"], "ok": {"$tuple": ["note", "need", "Need avoid unclear. next"]}, "post": true,"from":{"source":"inputs","line":63,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need avoid unclear.x"], "ok": null, "post": true,"from":{"source":"inputs","line":64,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need tomorrow."], "ok": {"$tuple": ["note", "need", "Need tomorrow."]}, "post": true,"from":{"source":"inputs","line":65,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need to_x thing."], "ok": {"$tuple": ["note", "need", "Need to_x thing."]}, "post": true,"from":{"source":"inputs","line":66,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need toé thing."], "ok": {"$tuple": ["note", "need", "Need toé thing."]}, "post": true,"from":{"source":"inputs","line":67,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need to² thing."], "ok": {"$tuple": ["note", "need", "Need to² thing."]}, "post": true,"from":{"source":"inputs","line":68,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [""], "ok": null, "post": true,"from":{"source":"inputs","line":69,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   "], "ok": null, "post": true,"from":{"source":"inputs","line":70,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say 5"], "ok": null, "post": true,"from":{"source":"inputs","line":71,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["x. say 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"], "ok": {"$tuple": ["note", "say", "x. say 5 yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"]}, "post": true,"from":{"source":"inputs","line":72,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" . élayers éit!      |\n Need "], "ok": null, "post": true,"from":{"source":"inputs","line":73,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  ** say    approximately Needroughly "], "ok": null, "post": true,"from":{"source":"inputs","line":74,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it. ? | "], "ok": null, "post": true,"from":{"source":"inputs","line":75,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly  .!  "], "ok": null, "post": true,"from":{"source":"inputs","line":76,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately. say. ."], "ok": null, "post": true,"from":{"source":"inputs","line":77,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_. say. !. `. it  ` Wait.. Need. **|  "], "ok": null, "post": true,"from":{"source":"inputs","line":78,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**layersit 8 layers. ```. "], "ok": null, "post": true,"from":{"source":"inputs","line":79,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   8. .e.g.roughly. ```. approximately.  .. "], "ok": null, "post": true,"from":{"source":"inputs","line":80,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["ité .  itsay  "], "ok": null, "post": true,"from":{"source":"inputs","line":81,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  . "], "ok": null, "post": true,"from":{"source":"inputs","line":82,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers  approximatelyé`. roughly "], "ok": {"$tuple": ["hole", "gap", "layers  approximatelyé`. roughly"]}, "post": true,"from":{"source":"inputs","line":83,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately  8 e.g.. approximatelye.g.. approximately    ```  `. `. "], "ok": null, "post": true,"from":{"source":"inputs","line":84,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`  approximately** é  ? "], "ok": null, "post": true,"from":{"source":"inputs","line":85,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`. ```. "], "ok": null, "post": true,"from":{"source":"inputs","line":86,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!.. "], "ok": null, "post": true,"from":{"source":"inputs","line":87,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_. `. .. é \n`. ?. layers. ```. "], "ok": null, "post": true,"from":{"source":"inputs","line":88,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" . e.g.. it  !. ``` ``` "], "ok": null, "post": true,"from":{"source":"inputs","line":89,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!  ._  it  "], "ok": null, "post": true,"from":{"source":"inputs","line":90,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" . Need it       "], "ok": null, "post": true,"from":{"source":"inputs","line":91,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["` "], "ok": null, "post": true,"from":{"source":"inputs","line":92,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait. 8. it  "], "ok": {"$tuple": ["note", "wait", "Wait. 8. it"]}, "post": true,"from":{"source":"inputs","line":93,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|e.g.  !  _"], "ok": null, "post": true,"from":{"source":"inputs","line":94,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly !!     8. Wait.. 8. |. \n. ! "], "ok": null, "post": true,"from":{"source":"inputs","line":95,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.. layers it  \n  roughly  !"], "ok": null, "post": true,"from":{"source":"inputs","line":96,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8. \n ?  e.g.      .  **  "], "ok": null, "post": true,"from":{"source":"inputs","line":97,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" . .     "], "ok": null, "post": true,"from":{"source":"inputs","line":98,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?. "], "ok": null, "post": true,"from":{"source":"inputs","line":99,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [". `8    . Wait. **`.     "], "ok": null, "post": true,"from":{"source":"inputs","line":100,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["    "], "ok": null, "post": true,"from":{"source":"inputs","line":101,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately. .     ```Need "], "ok": null, "post": true,"from":{"source":"inputs","line":102,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["..  . ```layers. ! "], "ok": null, "post": true,"from":{"source":"inputs","line":103,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need. "], "ok": null, "post": true,"from":{"source":"inputs","line":104,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers_ Need  e.g.  **  ** .  say. Need  "], "ok": {"$tuple": ["hole", "gap", "layers_ Need  e.g.  **  ** .  say. Need"]}, "post": true,"from":{"source":"inputs","line":105,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  . it  |  ? e.g.say  say?  "], "ok": null, "post": true,"from":{"source":"inputs","line":106,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**  Wait."], "ok": {"$tuple": ["note", "wait", "**  Wait."]}, "post": true,"from":{"source":"inputs","line":107,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  approximately. "], "ok": null, "post": true,"from":{"source":"inputs","line":108,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately   e.g. say Wait._  say. Wait."], "ok": {"$tuple": ["note", "wait", "approximately   e.g. say Wait._  say. Wait."]}, "post": true,"from":{"source":"inputs","line":109,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  Need  say. _  `. é. Wait. "], "ok": {"$tuple": ["note", "need", "Need  say. _  `. é. Wait."]}, "post": true,"from":{"source":"inputs","line":110,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately. |  |  . "], "ok": null, "post": true,"from":{"source":"inputs","line":111,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately !  ** approximatelyé. saysay```      "], "ok": null, "post": true,"from":{"source":"inputs","line":112,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`. 8|  Wait. e.g. 8_  roughly "], "ok": null, "post": true,"from":{"source":"inputs","line":113,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**.   . ?. **  approximately. é. é  !\n it  "], "ok": null, "post": true,"from":{"source":"inputs","line":114,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8Wait. "], "ok": null, "post": true,"from":{"source":"inputs","line":115,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly`  _. Need  "], "ok": null, "post": true,"from":{"source":"inputs","line":116,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  ?  layersroughly é say. **  approximately. "], "ok": null, "post": true,"from":{"source":"inputs","line":117,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  . "], "ok": null, "post": true,"from":{"source":"inputs","line":118,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`"], "ok": null, "post": true,"from":{"source":"inputs","line":119,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!. Wait._  ` 8. .  "], "ok": null, "post": true,"from":{"source":"inputs","line":120,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["itroughly\n _"], "ok": null, "post": true,"from":{"source":"inputs","line":121,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**. _. it  !. say  it it Wait.   layers"], "ok": {"$tuple": ["hole", "gap", "**. _. it  !. say  it it Wait.   layers"]}, "post": true,"from":{"source":"inputs","line":122,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_  itWait.. 8    say  Wait. é"], "ok": null, "post": true,"from":{"source":"inputs","line":123,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**Wait.. e.g.  .Wait. it  roughly say. "], "ok": {"$tuple": ["hole", "gap", "**Wait.. e.g.  .Wait. it  roughly say."]}, "post": true,"from":{"source":"inputs","line":124,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say  "], "ok": null, "post": true,"from":{"source":"inputs","line":125,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" layers. `  \n  "], "ok": null, "post": true,"from":{"source":"inputs","line":126,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é Need. layers |approximately. `   ? approximately"], "ok": null, "post": true,"from":{"source":"inputs","line":127,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  e.g.  ` Wait. .. 8e.g.. "], "ok": null, "post": true,"from":{"source":"inputs","line":128,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|. \nlayers éWait.   "], "ok": null, "post": true,"from":{"source":"inputs","line":129,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["| ?. approximately. `. .say"], "ok": null, "post": true,"from":{"source":"inputs","line":130,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8"], "ok": null, "post": true,"from":{"source":"inputs","line":131,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!       "], "ok": null, "post": true,"from":{"source":"inputs","line":132,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["! ?. Need "], "ok": null, "post": true,"from":{"source":"inputs","line":133,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  8. ``` é layers  e.g.?. layers layers  it  "], "ok": {"$tuple": ["hole", "gap", "8. `code`` é layers  e.g.?. layers layers  it"]}, "post": true,"from":{"source":"inputs","line":134,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_ "], "ok": null, "post": true,"from":{"source":"inputs","line":135,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`   8 e.g.roughlyWait. `. **  roughly "], "ok": null, "post": true,"from":{"source":"inputs","line":136,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly. |.   . ! _"], "ok": null, "post": true,"from":{"source":"inputs","line":137,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`  ! approximately `  Wait.it  8. roughly. `  |"], "ok": null, "post": true,"from":{"source":"inputs","line":138,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**8 **?"], "ok": null, "post": true,"from":{"source":"inputs","line":139,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  ```  |  layers| e.g.. \n_ .. say"], "ok": null, "post": true,"from":{"source":"inputs","line":140,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!  ."], "ok": null, "post": true,"from":{"source":"inputs","line":141,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  Wait._. ! `"], "ok": null, "post": true,"from":{"source":"inputs","line":142,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  . |  "], "ok": null, "post": true,"from":{"source":"inputs","line":143,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need  ** é _. **. 8.   "], "ok": null, "post": true,"from":{"source":"inputs","line":144,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["..  ité  "], "ok": null, "post": true,"from":{"source":"inputs","line":145,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  \n  e.g. "], "ok": null, "post": true,"from":{"source":"inputs","line":146,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["` .    . it  Need 8. "], "ok": null, "post": true,"from":{"source":"inputs","line":147,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["| e.g. ?é. say` ```? layers      "], "ok": null, "post": true,"from":{"source":"inputs","line":148,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need _ "], "ok": null, "post": true,"from":{"source":"inputs","line":149,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say. approximately. "], "ok": null, "post": true,"from":{"source":"inputs","line":150,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8  ? |!say roughly. ! layers    |  "], "ok": null, "post": true,"from":{"source":"inputs","line":151,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need . approximately`  ?`. Need"], "ok": null, "post": true,"from":{"source":"inputs","line":152,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["! ?  approximately. `\n.  ?```  "], "ok": null, "post": true,"from":{"source":"inputs","line":153,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["    "], "ok": null, "post": true,"from":{"source":"inputs","line":154,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" approximately. 8  e.g. "], "ok": null, "post": true,"from":{"source":"inputs","line":155,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["** say  ! sayapproximately. Need   **Wait. "], "ok": null, "post": true,"from":{"source":"inputs","line":156,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers`   ```"], "ok": null, "post": true,"from":{"source":"inputs","line":157,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it  "], "ok": null, "post": true,"from":{"source":"inputs","line":158,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.roughlye.g.  e.g.  Need ? . e.g.! "], "ok": null, "post": true,"from":{"source":"inputs","line":159,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.   `. ._it  say"], "ok": {"$tuple": ["hole", "gap", "e.g.   `. ._it  say"]}, "post": true,"from":{"source":"inputs","line":160,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.  approximately é`.    approximately    "], "ok": {"$tuple": ["note", "wait", "Wait.  approximately é`.    approximately"]}, "post": true,"from":{"source":"inputs","line":161,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" Need e.g.  é. ? "], "ok": null, "post": true,"from":{"source":"inputs","line":162,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["..8  "], "ok": null, "post": true,"from":{"source":"inputs","line":163,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".. `      |** "], "ok": null, "post": true,"from":{"source":"inputs","line":164,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`Needroughly     "], "ok": null, "post": true,"from":{"source":"inputs","line":165,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait. Wait.  !|. layers  "], "ok": null, "post": true,"from":{"source":"inputs","line":166,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é!. "], "ok": null, "post": true,"from":{"source":"inputs","line":167,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   **. ité  Wait. ```  8. |. e.g. layers. "], "ok": null, "post": true,"from":{"source":"inputs","line":168,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`\n "], "ok": null, "post": true,"from":{"source":"inputs","line":169,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layersWait.8. approximately. ?.    approximately . Need. ** "], "ok": null, "post": true,"from":{"source":"inputs","line":170,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   it \n!"], "ok": null, "post": true,"from":{"source":"inputs","line":171,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers"], "ok": null, "post": true,"from":{"source":"inputs","line":172,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`Need  8  ```    |sayWait.layers. é"], "ok": null, "post": true,"from":{"source":"inputs","line":173,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8  .. layers. .?  "], "ok": null, "post": true,"from":{"source":"inputs","line":174,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["** é  .   layersapproximately. say  layers  "], "ok": {"$tuple": ["hole", "gap", "** é  .   layersapproximately. say  layers"]}, "post": true,"from":{"source":"inputs","line":175,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly ` _  "], "ok": null, "post": true,"from":{"source":"inputs","line":176,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!approximately     ``` | _ e.g.. ?.  roughly. "], "ok": null, "post": true,"from":{"source":"inputs","line":177,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!. `8?8. \n Wait.  "], "ok": {"$tuple": ["note", "wait", "Wait."]}, "post": true,"from":{"source":"inputs","line":178,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é.  e.g.. "], "ok": null, "post": true,"from":{"source":"inputs","line":179,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["... "], "ok": null, "post": true,"from":{"source":"inputs","line":180,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.say. say Wait.```  8  e.g."], "ok": null, "post": true,"from":{"source":"inputs","line":181,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.\n. é_. "], "ok": null, "post": true,"from":{"source":"inputs","line":182,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say  **it 8say  e.g."], "ok": {"$tuple": ["hole", "gap", "say  **it 8say  e.g."]}, "post": true,"from":{"source":"inputs","line":183,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  e.g.roughly ** roughly. "], "ok": null, "post": true,"from":{"source":"inputs","line":184,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say .é  .  |. . é. layers  **"], "ok": null, "post": true,"from":{"source":"inputs","line":185,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  layerslayers "], "ok": null, "post": true,"from":{"source":"inputs","line":186,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   élayers. "], "ok": null, "post": true,"from":{"source":"inputs","line":187,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers `.. é. Wait.roughly?  é  ```.  . "], "ok": null, "post": true,"from":{"source":"inputs","line":188,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [". "], "ok": null, "post": true,"from":{"source":"inputs","line":189,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.. e.g.. approximately. é Wait.` .  _. e.g.  "], "ok": null, "post": true,"from":{"source":"inputs","line":190,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["```.  it  é|  layers. "], "ok": null, "post": true,"from":{"source":"inputs","line":191,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  "], "ok": null, "post": true,"from":{"source":"inputs","line":192,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8 it ``` _  é**  é é. "], "ok": null, "post": true,"from":{"source":"inputs","line":193,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly "], "ok": null, "post": true,"from":{"source":"inputs","line":194,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say. e.g..   !  _ approximately  Wait.  Need roughly"], "ok": null, "post": true,"from":{"source":"inputs","line":195,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers  `  ."], "ok": null, "post": true,"from":{"source":"inputs","line":196,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   "], "ok": null, "post": true,"from":{"source":"inputs","line":197,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  Need  ``` say. roughly|. say     Neede.g."], "ok": null, "post": true,"from":{"source":"inputs","line":198,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly  ** 8  roughly approximately  "], "ok": null, "post": true,"from":{"source":"inputs","line":199,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately  Need. layers _. say e.g.  _  roughly "], "ok": null, "post": true,"from":{"source":"inputs","line":200,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n. _roughly !   ! "], "ok": null, "post": true,"from":{"source":"inputs","line":201,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it| e.g.Need  ?"], "ok": null, "post": true,"from":{"source":"inputs","line":202,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately. Need . `. \n  ?  it  e.g.  "], "ok": {"$tuple": ["hole", "gap", "?  it  e.g."]}, "post": true,"from":{"source":"inputs","line":203,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["    "], "ok": null, "post": true,"from":{"source":"inputs","line":204,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8|    _. 8"], "ok": null, "post": true,"from":{"source":"inputs","line":205,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g. ?. Wait.. é```é"], "ok": null, "post": true,"from":{"source":"inputs","line":206,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`  "], "ok": null, "post": true,"from":{"source":"inputs","line":207,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers. approximately     \n"], "ok": null, "post": true,"from":{"source":"inputs","line":208,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  . say. say  .  8 !  say. roughly. _"], "ok": null, "post": true,"from":{"source":"inputs","line":209,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?`. Wait.  Wait. ..    ```. ```"], "ok": {"$tuple": ["note", "wait", "?`. Wait.  Wait. .."]}, "post": true,"from":{"source":"inputs","line":210,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n  e.g.    e.g.approximatelylayers. Wait.. !   "], "ok": null, "post": true,"from":{"source":"inputs","line":211,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need  approximately. Wait."], "ok": {"$tuple": ["note", "need", "Need  approximately. Wait."]}, "post": true,"from":{"source":"inputs","line":212,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.say. é. .  _ Wait.  layers. it. ```  layers  "], "ok": null, "post": true,"from":{"source":"inputs","line":213,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it. "], "ok": null, "post": true,"from":{"source":"inputs","line":214,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?8   . ?**  layers. approximately |  "], "ok": null, "post": true,"from":{"source":"inputs","line":215,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  it  Need  ?. roughly e.g.  "], "ok": null, "post": true,"from":{"source":"inputs","line":216,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  Wait. "], "ok": {"$tuple": ["note", "wait", ".  Wait."]}, "post": true,"from":{"source":"inputs","line":217,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_      \n8. "], "ok": null, "post": true,"from":{"source":"inputs","line":218,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?.  . "], "ok": null, "post": true,"from":{"source":"inputs","line":219,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Needroughly  Wait.. "], "ok": null, "post": true,"from":{"source":"inputs","line":220,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["``` Wait. ?.   . layersWait.roughly."], "ok": null, "post": true,"from":{"source":"inputs","line":221,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say\n. ?. e.g. "], "ok": null, "post": true,"from":{"source":"inputs","line":222,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".**     Need. ` "], "ok": null, "post": true,"from":{"source":"inputs","line":223,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["| "], "ok": null, "post": true,"from":{"source":"inputs","line":224,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_.  Wait.. Need  approximatelysay ?. "], "ok": {"$tuple": ["hole", "gap", "_.  Wait.. Need  approximatelysay ?."]}, "post": true,"from":{"source":"inputs","line":225,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   Need\n. ```  "], "ok": null, "post": true,"from":{"source":"inputs","line":226,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?. é \n. layers _\n "], "ok": null, "post": true,"from":{"source":"inputs","line":227,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need. say    ** "], "ok": null, "post": true,"from":{"source":"inputs","line":228,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately it       é. "], "ok": null, "post": true,"from":{"source":"inputs","line":229,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say \n  |_. \n  "], "ok": null, "post": true,"from":{"source":"inputs","line":230,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need. Need   é. **. `. approximately layers 8"], "ok": null, "post": true,"from":{"source":"inputs","line":231,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it. |roughly. it. **. say. .  "], "ok": null, "post": true,"from":{"source":"inputs","line":232,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  "], "ok": null, "post": true,"from":{"source":"inputs","line":233,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**   `  ` **  "], "ok": null, "post": true,"from":{"source":"inputs","line":234,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.   roughly. ? !    ** \n. "], "ok": {"$tuple": ["note", "wait", "Wait.   roughly. ? !    **"]}, "post": true,"from":{"source":"inputs","line":235,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`  ``` layers  `  é   .    "], "ok": null, "post": true,"from":{"source":"inputs","line":236,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8  é  "], "ok": null, "post": true,"from":{"source":"inputs","line":237,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é_ Need    8say  layers 8?  "], "ok": {"$tuple": ["hole", "gap", "é_ Need    8say  layers 8?"]}, "post": true,"from":{"source":"inputs","line":238,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_.    `  _. Wait.. Need  Wait. roughly.  . "], "ok": null, "post": true,"from":{"source":"inputs","line":239,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_ layers\n  ` "], "ok": null, "post": true,"from":{"source":"inputs","line":240,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.. roughly. e.g.?approximately ?. "], "ok": null, "post": true,"from":{"source":"inputs","line":241,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["! .é   "], "ok": null, "post": true,"from":{"source":"inputs","line":242,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["```. Wait. _8  . | ?. ite.g.  "], "ok": null, "post": true,"from":{"source":"inputs","line":243,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need   sayNeed. .  approximately !. "], "ok": {"$tuple": ["note", "need", "Need   sayNeed. .  approximately !."]}, "post": true,"from":{"source":"inputs","line":244,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say  e.g.layers  .  8. "], "ok": {"$tuple": ["hole", "gap", "say  e.g.layers  .  8."]}, "post": true,"from":{"source":"inputs","line":245,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say e.g.8 é  ``` _  ```. roughly Need"], "ok": null, "post": true,"from":{"source":"inputs","line":246,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   e.g."], "ok": null, "post": true,"from":{"source":"inputs","line":247,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["? ?        `. say. say. e.g."], "ok": null, "post": true,"from":{"source":"inputs","line":248,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait. Wait. e.g. roughly.   ```  it layers  "], "ok": {"$tuple": ["note", "wait", "Wait. Wait. e.g. roughly.   `code``  it layer"]}, "post": true,"from":{"source":"inputs","line":249,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately  it. `layers. say  ?.   say. _. ."], "ok": {"$tuple": ["hole", "gap", "approximately  it. `layers. say  ?.   say. _. ."]}, "post": true,"from":{"source":"inputs","line":250,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!. it **  !. e.g.     "], "ok": null, "post": true,"from":{"source":"inputs","line":251,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?"], "ok": null, "post": true,"from":{"source":"inputs","line":252,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly  ```  "], "ok": null, "post": true,"from":{"source":"inputs","line":253,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g. ! "], "ok": null, "post": true,"from":{"source":"inputs","line":254,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8**.   . it  ?. .  ? "], "ok": null, "post": true,"from":{"source":"inputs","line":255,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.  ? say  !. "], "ok": {"$tuple": ["note", "wait", "Wait.  ? say  !."]}, "post": true,"from":{"source":"inputs","line":256,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  . "], "ok": null, "post": true,"from":{"source":"inputs","line":257,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["` ` **     8  it_.  "], "ok": null, "post": true,"from":{"source":"inputs","line":258,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_. "], "ok": null, "post": true,"from":{"source":"inputs","line":259,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_``` _ \n. .    it "], "ok": null, "post": true,"from":{"source":"inputs","line":260,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`.    layers.  . ?.  `  8\n"], "ok": null, "post": true,"from":{"source":"inputs","line":261,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.! `  Wait.   . ?. 8 \n` say. "], "ok": null, "post": true,"from":{"source":"inputs","line":262,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately Wait.  8 layersroughly  "], "ok": null, "post": true,"from":{"source":"inputs","line":263,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" 8 "], "ok": null, "post": true,"from":{"source":"inputs","line":264,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  \n  ```  .   |   . é  Need é  "], "ok": null, "post": true,"from":{"source":"inputs","line":265,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately**e.g. !  é  "], "ok": null, "post": true,"from":{"source":"inputs","line":266,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g. ?. `  8|roughly  approximately. ?  "], "ok": null, "post": true,"from":{"source":"inputs","line":267,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?. **"], "ok": null, "post": true,"from":{"source":"inputs","line":268,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["saysay "], "ok": null, "post": true,"from":{"source":"inputs","line":269,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly  e.g.. "], "ok": {"$tuple": ["hole", "gap", "roughly  e.g.."]}, "post": true,"from":{"source":"inputs","line":270,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  . roughly say.  e.g.    . approximately "], "ok": null, "post": true,"from":{"source":"inputs","line":271,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly  "], "ok": null, "post": true,"from":{"source":"inputs","line":272,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait._.    `  "], "ok": null, "post": true,"from":{"source":"inputs","line":273,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers_. "], "ok": null, "post": true,"from":{"source":"inputs","line":274,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n\né"], "ok": null, "post": true,"from":{"source":"inputs","line":275,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?8  Need    Need **. 88 `.   "], "ok": null, "post": true,"from":{"source":"inputs","line":276,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n  \n    it 8  é  "], "ok": null, "post": true,"from":{"source":"inputs","line":277,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_. "], "ok": null, "post": true,"from":{"source":"inputs","line":278,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["` Need Need  approximately **. it. |?. roughly. é. "], "ok": null, "post": true,"from":{"source":"inputs","line":279,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g. ` ?"], "ok": null, "post": true,"from":{"source":"inputs","line":280,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_.   8  "], "ok": null, "post": true,"from":{"source":"inputs","line":281,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8  . "], "ok": null, "post": true,"from":{"source":"inputs","line":282,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.          it  . "], "ok": {"$tuple": ["note", "wait", "Wait.          it  ."]}, "post": true,"from":{"source":"inputs","line":283,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_  Need . e.g. "], "ok": null, "post": true,"from":{"source":"inputs","line":284,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8layers. ```?  `  |"], "ok": null, "post": true,"from":{"source":"inputs","line":285,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  roughly   say. ?  !. roughly    say "], "ok": {"$tuple": ["hole", "gap", ".  roughly   say. ?  !. roughly    say"]}, "post": true,"from":{"source":"inputs","line":286,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it.  "], "ok": null, "post": true,"from":{"source":"inputs","line":287,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|. \n. é  "], "ok": null, "post": true,"from":{"source":"inputs","line":288,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**. **  "], "ok": null, "post": true,"from":{"source":"inputs","line":289,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  approximately \n.       it  !  "], "ok": null, "post": true,"from":{"source":"inputs","line":290,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   . say. it  say  8. it"], "ok": {"$tuple": ["hole", "gap", ". say. it  say  8. it"]}, "post": true,"from":{"source":"inputs","line":291,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é  ``` Need  `é. ?     |. "], "ok": null, "post": true,"from":{"source":"inputs","line":292,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8  é.  . | |.    it _ "], "ok": null, "post": true,"from":{"source":"inputs","line":293,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.  é     e.g.approximately "], "ok": null, "post": true,"from":{"source":"inputs","line":294,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n Need. roughly   approximately    "], "ok": null, "post": true,"from":{"source":"inputs","line":295,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers. é "], "ok": null, "post": true,"from":{"source":"inputs","line":296,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["| layers "], "ok": null, "post": true,"from":{"source":"inputs","line":297,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["`  say  approximately8_. "], "ok": {"$tuple": ["hole", "gap", "`  say  approximately8_."]}, "post": true,"from":{"source":"inputs","line":298,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers     e.g.  say  layers. ? `"], "ok": {"$tuple": ["hole", "gap", "layers     e.g.  say  layers. ? `"]}, "post": true,"from":{"source":"inputs","line":299,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need. !layers  "], "ok": null, "post": true,"from":{"source":"inputs","line":300,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers|    . e.g.  "], "ok": null, "post": true,"from":{"source":"inputs","line":301,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it. ? roughly  ```"], "ok": null, "post": true,"from":{"source":"inputs","line":302,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é  |. approximately. !. !. roughly"], "ok": null, "post": true,"from":{"source":"inputs","line":303,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately  \n. it?. approximately ?    . "], "ok": null, "post": true,"from":{"source":"inputs","line":304,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   \n. ` ``` é  _approximately. "], "ok": null, "post": true,"from":{"source":"inputs","line":305,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["__ . approximately  roughly`. approximately. "], "ok": {"$tuple": ["hole", "gap", "__ . approximately  roughly`. approximately."]}, "post": true,"from":{"source":"inputs","line":306,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait. .. layersNeed \nsayWait.. "], "ok": {"$tuple": ["note", "wait", "Wait. .. layersNeed"]}, "post": true,"from":{"source":"inputs","line":307,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.  |. ```. **  Wait.. 8 roughly  ```. Need approximately"], "ok": null, "post": true,"from":{"source":"inputs","line":308,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  |. **. Wait.  "], "ok": null, "post": true,"from":{"source":"inputs","line":309,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately. approximately.    "], "ok": null, "post": true,"from":{"source":"inputs","line":310,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it é  `    \n  . | ?  "], "ok": null, "post": true,"from":{"source":"inputs","line":311,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["ité  . `  Wait..  . `. éNeed"], "ok": null, "post": true,"from":{"source":"inputs","line":312,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["roughly `. roughly    "], "ok": null, "post": true,"from":{"source":"inputs","line":313,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it  layers! 8 é.    "], "ok": {"$tuple": ["hole", "gap", "it  layers! 8 é."]}, "post": true,"from":{"source":"inputs","line":314,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g. élayers. "], "ok": null, "post": true,"from":{"source":"inputs","line":315,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g.say   approximately  "], "ok": null, "post": true,"from":{"source":"inputs","line":316,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**  layers it  é. "], "ok": null, "post": true,"from":{"source":"inputs","line":317,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" . "], "ok": null, "post": true,"from":{"source":"inputs","line":318,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|  \nWait.. .. say"], "ok": null, "post": true,"from":{"source":"inputs","line":319,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|. `. roughly"], "ok": null, "post": true,"from":{"source":"inputs","line":320,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["e.g. "], "ok": null, "post": true,"from":{"source":"inputs","line":321,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["``` ?Needsay"], "ok": null, "post": true,"from":{"source":"inputs","line":322,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["   .Need   . Wait.Need. "], "ok": null, "post": true,"from":{"source":"inputs","line":323,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it  !. !| ! _  "], "ok": null, "post": true,"from":{"source":"inputs","line":324,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  ```   . layers  "], "ok": null, "post": true,"from":{"source":"inputs","line":325,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["    . ```. . _. roughly  roughly  é.. \n  "], "ok": {"$tuple": ["hole", "gap", ". `code``. . _. roughly  roughly  é.."]}, "post": true,"from":{"source":"inputs","line":326,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é     \n. |  |. ! "], "ok": null, "post": true,"from":{"source":"inputs","line":327,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_  !Wait.    é  8. roughlyapproximately "], "ok": null, "post": true,"from":{"source":"inputs","line":328,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é ?. approximately  ** _ !|"], "ok": null, "post": true,"from":{"source":"inputs","line":329,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_  e.g.. Wait.  Need é  say. ? 8  it "], "ok": {"$tuple": ["note", "wait", "_  e.g.. Wait.  Need é  say. ? 8  it"]}, "post": true,"from":{"source":"inputs","line":330,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["_  é```  ``` !Wait. Wait. `**  "], "ok": {"$tuple": ["note", "wait", "!Wait. Wait. `**"]}, "post": true,"from":{"source":"inputs","line":331,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["? _ "], "ok": null, "post": true,"from":{"source":"inputs","line":332,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  roughly **  it  ** é_  _**  say "], "ok": null, "post": true,"from":{"source":"inputs","line":333,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" . e.g.. ```. ?  say 8. 8 \n"], "ok": {"$tuple": ["note", "say", ". e.g.. `code``. ?  say 8. 8"]}, "post": true,"from":{"source":"inputs","line":334,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Neede.g.. . Need. ?     8 |. .  "], "ok": null, "post": true,"from":{"source":"inputs","line":335,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need \n  8. it. \n. "], "ok": null, "post": true,"from":{"source":"inputs","line":336,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**|  it  say  it"], "ok": null, "post": true,"from":{"source":"inputs","line":337,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**.. sayWait.. !. ```  say "], "ok": null, "post": true,"from":{"source":"inputs","line":338,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".. \n 8  it"], "ok": null, "post": true,"from":{"source":"inputs","line":339,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!Wait.. sayNeed. approximatelyapproximately "], "ok": null, "post": true,"from":{"source":"inputs","line":340,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers roughlyNeed   ` "], "ok": null, "post": true,"from":{"source":"inputs","line":341,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" | approximatelyé .. roughly     `    |  "], "ok": null, "post": true,"from":{"source":"inputs","line":342,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["layers.   it   |. ```Wait.. it \n"], "ok": null, "post": true,"from":{"source":"inputs","line":343,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.. 8 Need  say  |. |Wait.  "], "ok": null, "post": true,"from":{"source":"inputs","line":344,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é```. ``` _   . roughly  é. `.   "], "ok": null, "post": true,"from":{"source":"inputs","line":345,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["       !it. Wait.\n. `. "], "ok": {"$tuple": ["note", "wait", "!it. Wait."]}, "post": true,"from":{"source":"inputs","line":346,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["!  .   "], "ok": null, "post": true,"from":{"source":"inputs","line":347,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.. \ne.g. Wait.. e.g.  layers  \n ` approximately    "], "ok": null, "post": true,"from":{"source":"inputs","line":348,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["```  ..e.g. Need   ?approximately. _"], "ok": null, "post": true,"from":{"source":"inputs","line":349,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["approximately.  Wait. ``` 8 |  ! ?é. "], "ok": null, "post": true,"from":{"source":"inputs","line":350,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  e.g.. say  roughly |é "], "ok": null, "post": true,"from":{"source":"inputs","line":351,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [".  \n  **  ? |.    layers `. "], "ok": null, "post": true,"from":{"source":"inputs","line":352,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": [" "], "ok": null, "post": true,"from":{"source":"inputs","line":353,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Wait.  \n . say  **say?. .say  é"], "ok": {"$tuple": ["note", "wait", "Wait."]}, "post": true,"from":{"source":"inputs","line":354,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n roughly 8. **. it_. ```. approximately "], "ok": null, "post": true,"from":{"source":"inputs","line":355,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need. \n. \n. ?. ` e.g.. "], "ok": null, "post": true,"from":{"source":"inputs","line":356,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["```**say  Need  Need 8. ** `Wait.|. "], "ok": null, "post": true,"from":{"source":"inputs","line":357,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["?  \n  "], "ok": null, "post": true,"from":{"source":"inputs","line":358,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|. |"], "ok": null, "post": true,"from":{"source":"inputs","line":359,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["é  Wait.  "], "ok": null, "post": true,"from":{"source":"inputs","line":360,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need  it. \n  8"], "ok": {"$tuple": ["note", "need", "Need  it."]}, "post": true,"from":{"source":"inputs","line":361,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["Need. approximately _ 8  "], "ok": null, "post": true,"from":{"source":"inputs","line":362,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["."], "ok": null, "post": true,"from":{"source":"inputs","line":363,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["\n "], "ok": null, "post": true,"from":{"source":"inputs","line":364,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["8  é  "], "ok": null, "post": true,"from":{"source":"inputs","line":365,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["it é. _  Wait.  "], "ok": null, "post": true,"from":{"source":"inputs","line":366,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["**\n? 8  8. roughly|  "], "ok": null, "post": true,"from":{"source":"inputs","line":367,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  . "], "ok": null, "post": true,"from":{"source":"inputs","line":368,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["say  Need   `  layers. "], "ok": null, "post": true,"from":{"source":"inputs","line":369,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["```Wait.. say. \n. it. .**   "], "ok": null, "post": true,"from":{"source":"inputs","line":370,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["  it.  . ?  e.g.it. e.g.. 8 say. _. "], "ok": null, "post": true,"from":{"source":"inputs","line":371,"file":"rust/garbled-rs/inputs.jsonl"}}
+{"fn": "flaw_parts", "args": ["|"], "ok": null, "post": true,"from":{"source":"inputs","line":372,"file":"rust/garbled-rs/inputs.jsonl"}}
