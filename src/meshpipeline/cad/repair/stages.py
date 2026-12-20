@@ -65,6 +65,8 @@ from meshpipeline.cad.repair.verdict.assemble import (
     Declared,
     InconclusiveVerdict,
     cheap_verdict,
+    clean_of,
+    default_members,
     full_panel_threads,
     score,
     with_brep_orientation,
@@ -98,12 +100,14 @@ class Scored(tuple):  # noqa: SLOT001 - a Score that also remembers the cheap pa
     #: later state with the same gate reuses `valid` instead of re-running layer 1 (`_judge`). None: not reusable.
     valid: Any
     gate: str | None
+    #: the cheap Verdict this score came from, so `confirm_staged` and `engine` can reuse it when cheap == full
+    verdict: Any
 
     def __new__(cls, score: Score, members: dict[str, dict] | None = None, valid: Any = None,
-                gate: str | None = None) -> Scored:
+                gate: str | None = None, verdict: Any = None) -> Scored:
         self = super().__new__(cls, score)
         self.members = dict(members or {})
-        self.valid, self.gate = valid, gate
+        self.valid, self.gate, self.verdict = valid, gate, verdict
         return self
 
 
@@ -410,6 +414,8 @@ class StagedResult:
     standing: list[tuple[str, Workspace]] = field(default_factory=list)
     #: what the FULL panel said about the result (`confirm_staged`); None until it is asked
     confirmation: Confirmation | None = None
+    #: the cheap Verdict of the standing state (`result.ws`), when available
+    standing_verdict: Any = None
     #: C18 P1: stages whose result was JUDGED (after a change), and among them those whose layer-1 report was reused
     #: from the standing state because no solid, face count or free shell changed (`layer1_gate`)
     judged: list[str] = field(default_factory=list)
@@ -594,7 +600,7 @@ def _judge(pool: WorkerPool, ws: Workspace, cheap_members: Any = None, reuse: An
     result = score(v)
     # the score the transaction compares, carrying the cheap panel it came from so a rollback can say which
     # member got worse (`rollback_detail`). It IS the score tuple: nothing else changes.
-    scored = Scored(result, _members_of(v), valid=v.valid, gate=gate)
+    scored = Scored(result, _members_of(v), valid=v.valid, gate=gate, verdict=v)
     scored.reused_layer1 = reused is not None  # type: ignore[attr-defined]
     return scored
 
@@ -667,7 +673,7 @@ TIME_SHARE = "time_share"
 
 def run_staged(pool: WorkerPool, ws: Workspace, *, params: dict[str, dict] | None = None,
                cheap_members: Any = None, budget_s: float | None = None,
-               clock: Callable[[], float] | None = None) -> StagedResult:
+               clock: Callable[[], float] | None = None, baseline_verdict: Any = None) -> StagedResult:
     """Every stage in `STAGES` order, each a transaction; `ws` itself is never modified. `cheap_members`: the
     transactions' cheap tier (`assemble.adaptive_cheap_members(<the input's full verdict>)`); None = static.
 
@@ -683,7 +689,14 @@ def run_staged(pool: WorkerPool, ws: Workspace, *, params: dict[str, dict] | Non
     if unknown:
         raise ValueError(f"unknown stage(s) {unknown}; known: {[s.name for s in STAGES]}")
     result = StagedResult(ws=ws)
-    current, standing = ws, None
+    current: Workspace = ws
+    standing: Score | None = None
+    if (baseline_verdict is not None and not getattr(baseline_verdict, "inconclusive", False)
+            and getattr(baseline_verdict, "panel", None)):
+        standing = Scored(score(baseline_verdict), _members_of(baseline_verdict),
+                          valid=getattr(baseline_verdict, "valid", None),
+                          gate=layer1_gate(pool, ws.brep_path) if pool is not None else None,
+                          verdict=baseline_verdict)
     clock = clock or time.monotonic
     until = None if budget_s is None else clock() + budget_s
     op_pool: Any = pool
@@ -699,6 +712,7 @@ def run_staged(pool: WorkerPool, ws: Workspace, *, params: dict[str, dict] | Non
         current, standing = _transact(pool, current, stage, params.get(stage.name, {}), standing, result,
                                       cheap_members, op_pool=op_pool)
         result.ws = current
+        result.standing_verdict = getattr(standing, "verdict", None)
         if stage.name == "baseline" and "baseline" in result.inconclusive:
             # A dead checker must not look like a healer that found nothing to do.
             raise CheckerUnavailable("the baseline state could not be judged; no stage can be "
@@ -756,6 +770,29 @@ def confirm_staged(pool: WorkerPool, input_ws: Workspace, result: StagedResult, 
     result.confirmation = conf
     if result.ws.brep_path == input_ws.brep_path:
         return conf                      # the healer changed nothing: nothing to confirm, nothing meshed
+    # When the staged healer's cheap tier already meshed every member of the full search panel (e.g. `product` mode,
+    # where cheap == full == [gmsh_prod]), reuse the standing verdict instead of re-running layer 1 + gmsh_prod.
+    sv = getattr(result, "standing_verdict", None)
+    if sv is not None and not getattr(sv, "inconclusive", False):
+        needed = {getattr(m, "name", None) for m in default_members("full")}
+        have = {getattr(m, "name", None) for m in getattr(sv, "panel", ()) or ()}
+        if needed and needed.issubset(have):
+            promoted = replace(
+                sv,
+                tier="full",
+                target=None,
+                diagnostics=[],
+                clean=clean_of(
+                    tier="full",
+                    inconclusive=False,
+                    valid=sv.valid,
+                    panel=sv.panel,
+                    faithful=sv.faithful,
+                ),
+            )
+            if not regressed(promoted, input_verdict):
+                conf.verdict = promoted
+                return conf
     states = list(getattr(result, "standing", ()) or ()) or [("staged", result.ws)]
     if states[-1][1].brep_path != result.ws.brep_path:
         states.append(("staged", result.ws))

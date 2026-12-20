@@ -298,7 +298,19 @@ def _assemble(
     runner = run_panel or _panel_module().run_panel
     # the TARGET is never doomed-capped: once any other member failed, the cap would cut the one answer that decides
     # (`clean_of`) to 60 s. A panel without the target (every search verdict, `portable` mode) is capped as before.
+    # When layer 1 already failed (`not valid.ok`), `clean_of` is guaranteed False and `product_fea` opens no sites or
+    # defects, so skip the expensive product pass and record a synthetic `fail` target result (preserving the final
+    # verdict's `target` contract without spending up to 600s * scale meshing an invalid B-rep).
     has_target = any(getattr(m, "name", None) == TARGET_MEMBER for m in chosen)
+    skipped_target: Any = None
+    if has_target and not valid.ok:
+        chosen = [m for m in chosen if getattr(m, "name", None) != TARGET_MEMBER]
+        has_target = False
+        skipped_target = _panel_module().MemberResult(
+            TARGET_MEMBER, "fail", "brep_invalid", "skipped product_fea: layer 1 B-rep validity failed",
+            [], None, 0, 0.0, "layer1_invalid",
+        )
+        _phase("target_skipped_invalid")
     results, clipped, rerun = _mesh_members(pool, step, chosen, tier, cache, runner, panel_threads,
                                             allow_cap=not has_target, rerun_clipped=not has_target)
     diag = _mesh_diagnostics(pool, step, diagnostics or (), tier, cache, runner, panel_threads)
@@ -325,7 +337,9 @@ def _assemble(
             logger.info("layer 3 not measured for %s (reported as unmeasured, it gates nothing): %s", step, why)
         _phase("faithful", time.monotonic() - t)
 
-    target = next((r for r in results if getattr(r, "name", None) == TARGET_MEMBER), None)
+    target = skipped_target if skipped_target is not None else next(
+        (r for r in results if getattr(r, "name", None) == TARGET_MEMBER), None
+    )
     panel = [r for r in results if getattr(r, "name", None) != TARGET_MEMBER]
     # what DECIDES is what can make the verdict inconclusive: the target when there is one, else the panel. A proxy
     # or diagnostic that the pool lost says nothing about a file the target measured.
