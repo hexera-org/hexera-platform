@@ -516,6 +516,8 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # On Opus's part the size is judged without the user's words (no table of named things read from them):
             # Opus reads them, and raises a doubtful unit in its own words (its set_unit settles it)
             from meshpipeline.application.geometry_check import unit_suggestion
+            # (on Opus's part no regex reads the user's words for a unit: Opus's set_unit settles it - the part's own
+            # measure and name may still suggest the other reading)
             suggestion = None if fixing is not None else unit_suggestion(
                 payload["proposal"], interpretation,
                 "" if _owned else purpose_from(getattr(session, "messages", None)))

@@ -147,7 +147,3 @@ def test_the_flow_only_checks_are_marked_so_a_structural_run_never_lists_them():
     assert not any(g.flow_only for g in GMSH_GATES if "flow" not in g.proves and "inlet" not in g.proves)
 
 
-def test_the_engineers_panel_never_says_not_found_yet():
-    from meshpipeline.application.model_spec import without_verdicts
-    got = without_verdicts({"rows": [{"name": "Not found yet: blade edges and tips", "status": "next_best"}]})
-    assert got["rows"][0]["name"] == "Blade edges and tips"

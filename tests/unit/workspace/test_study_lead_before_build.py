@@ -319,10 +319,16 @@ MISSILE = [1200.0, 150.0, 150.0]
 
 
 class _Settled:
-    """The message authority over a part check that is ready, on a file that states no unit (ext_missile.brep)."""
+    """The message authority over a part check that is ready, on a file that states no unit. By default on a kept route
+    the intake still asks the unit on - an FEA shell (panel.brep, the stage settled shell) - so the unit question runs
+    as it does in the product (reaudit R4: this row used to be an external-flow missile with no upload, a state the
+    product never reaches - with its upload the missile is Opus's, see the Opus twin below). opus_part=True is that
+    missile with its upload."""
 
-    def __init__(self, monkeypatch, gate=None, ready=True, size=None):
+    def __init__(self, monkeypatch, gate=None, ready=True, size=None, opus_part=False):
         self.gate, self.said, self.recorded = dict(gate or {}), [], []
+        from meshpipeline.application import shell_check
+        monkeypatch.setattr(shell_check, "confirmed_choice", lambda *a, **k: ("solid" if opus_part else "shell", ""))
         monkeypatch.setattr(gh, "measured_size_mm", lambda sid: MISSILE if size is None else size)
         monkeypatch.setattr(gh, "measured_unit_inference", lambda sid, words="": None)
         monkeypatch.setattr(gh, "check_ready", lambda sid: ready, raising=False)
@@ -342,8 +348,15 @@ class _Settled:
 
         async def append(db, sid, role, content, extra=None):
             self.said.append((role, content))
-        self.messages = [{"role": "user", "content": "CFD, air at 200 m/s around this missile"}]
-        self.locked = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=uuid.uuid4(),
+        name, said, purpose = (("ext_missile.brep", "CFD, air at 200 m/s around this missile", "external_cfd")
+                               if opus_part else ("panel.brep", "FEA of this sheet panel, mesh it as a shell",
+                                                  "structural"))
+        self.messages = [{"role": "user", "content": said}]
+        source_id = uuid.uuid4()
+        self.locked = SimpleNamespace(id=SID, owner_id="alice", job_id=None, geometry_source_id=source_id,
+                                      geometry_source=SimpleNamespace(id=source_id, owner_id="alice",
+                                                                      original_filename=name, suffix_hint=""),
+                                      purpose=purpose, dimensionality="3D", intake_patches=[], user_notes=[],
                                       geometry_interpretation_id=None, intake_gate=self.gate, messages=self.messages)
         self.repo = MagicMock(append_message=AsyncMock(side_effect=append), set_intake_gate=AsyncMock(side_effect=set_gate),
                               bind_geometry_interpretation=AsyncMock(), get_for_update=AsyncMock(return_value=self.locked))
@@ -352,8 +365,10 @@ class _Settled:
         self.locked.intake_gate = self.gate
         messages = [*self.messages, {"role": "user", "content": words}]
         inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=words, organization_id="org-1")
+        # (who reads the message, as msg.accept asks it before _settle)
+        opus = await msg.opus_reads(inbound, self.locked, gate=dict(self.gate), messages=messages)
         return await msg._settle(inbound, AsyncMock(), gate=dict(self.gate), locked=self.locked, messages=messages,
-                                 revision="r1", session_repo=self.repo, logger=MagicMock())
+                                 revision="r1", session_repo=self.repo, logger=MagicMock(), opus=opus)
 
     async def refused(self):
         from contextlib import asynccontextmanager
@@ -415,3 +430,17 @@ async def test_no_size_is_the_plain_question(monkeypatch):
     part = _Settled(monkeypatch, size=[])
     got = await part.say("Proceed")
     assert got.reply.endswith("millimetres, centimetres, metres, or inches?") and "ok" not in got.reply.split()
+
+
+@pytest.mark.parametrize("words", ["Proceed", "it's in metres", "ok", "why does that matter?"])
+async def test_on_opus_flow_part_no_unit_question_is_asked_and_no_unit_is_read_from_words(monkeypatch, words):
+    """The missile with its upload is Opus's (engineer_chat.early_route EARLY_CFD): Opus asks the unit and records it
+    with its set_unit; the intake asks no fixed question, reads no unit from the words and refuses no confirm in chat."""
+    part = _Settled(monkeypatch, opus_part=True)
+    assert EC.owns(part.locked) and EC.early_route(part.locked) == EC.EARLY_CFD
+    monkeypatch.setattr(uc, "classify", lambda *a, **k: (_ for _ in ()).throw(AssertionError("unit read from words")),
+                        raising=False)
+    got = await part.say(words)
+    assert got.status is msg.MessageStatus.opus_reads and got.reply == ""
+    assert part.recorded == [] and part.said == [] and not uc.already_asked(part.gate)
+    assert await part.refused() == ""

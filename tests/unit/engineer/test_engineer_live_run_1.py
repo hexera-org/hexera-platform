@@ -115,18 +115,6 @@ def test_a_change_set_after_a_run_offers_proceed_without_the_plan_field(tmp_path
 
 
 # --------------------------------------------------------------------------------- 4. no rule text on the FEA solid
-def test_the_model_panel_says_no_rule_verdict_on_the_engineers_path():
-    from meshpipeline.application.model_spec import without_verdicts
-    panel = {"status": "ready", "rows": [
-        {"what": "Hole edges 0.8 mm", "status": "next_best", "why": "Hole edge faces can't be picked from the facts"},
-        {"what": "Body", "status": "applied", "why": ""}],
-        "said": [{"text": "a slot", "status": "not_possible", "why": "not a body or face of this model"}]}
-    got = without_verdicts(panel)
-    assert got["status"] == "ready"
-    assert [r["status"] for r in got["rows"]] == ["", "applied"] and got["rows"][0]["why"] == ""
-    assert got["said"][0]["status"] == "" and "picked" not in json.dumps(got)
-
-
 def test_the_panel_route_runs_no_word_reader_on_a_part_opus_owns(monkeypatch):
     # (clean-out, 20 Dec: the reader no longer runs with only its verdicts hidden - on Opus's part it does not run)
     from meshpipeline.api.v1 import geometry

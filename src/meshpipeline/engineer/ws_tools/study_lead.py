@@ -208,7 +208,8 @@ _NO_CHECK = ("the part check of this file can't be shown again here (it is off, 
     "it', 'I marked the wrong face as the inlet'). You decide from the user's words that they want it changed; a "
     "question that only mentions the other analysis is answered, never this. The old plan and any waiting card are "
     "withdrawn, the part check opens on the new analysis beside the chat once your reply is out, and the plan for it "
-    "comes after. Reply in one short line that it opens again and what for.",
+    "comes after. Also the way to run a part check that did not finish again, when the user wants it checked again "
+    "(leave analysis out). Reply in one short line that it opens again and what for.",
     {"said": {"type": "string", "description": "the user's own words from this message that ask for the change"},
      "why": {"type": "string", "description": "what changes, in a few plain words"},
      "analysis": {"type": "string", "enum": ["fea", "external_cfd", "internal_cfd", "cfd"],
@@ -236,7 +237,7 @@ def reopen_part_check(session, args: dict[str, Any]) -> dict[str, Any]:
     if going:
         return {"refused": f"the study '{going}' is still building on the part as it is. Tell the user: stop it or let "
                            "it end, then say it again"}
-    if not GH.stage_can_reopen(sid):
+    if not GH.stage_can_reopen(sid) and GH.retry_step_now(sid) is None:
         return {"refused": _NO_CHECK.format(what="say what the mesh is for" if analysis else "mark its openings")}
     turn = CX.current(sid)
     if turn is None or not CR.ask_part_again(sid, turn.key, said=said, why=why, analysis=analysis):

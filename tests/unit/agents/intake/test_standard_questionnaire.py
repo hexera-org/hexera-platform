@@ -822,7 +822,8 @@ async def test_a_change_of_analysis_after_the_stage_opens_the_stage_again(monkey
     assert sent.reply_later and world.restaged == 0 and opus.said["opens"] is True
     out = await opus.poll()
     assert out["restage"] is True and world.restaged == 1 and world.model.calls == 0
-    assert "then" not in out                       # no canned stage line beside Opus's own (HOLD_REPLY), nothing asked
+    # (R6/R19: no line of ours is put beside Opus's own reply - Opus says it opens again; nothing asked in chat)
+    assert "then" not in out and not any(m.get("content") == gh.HOLD_REPLY for m in world.session.messages)
     assert not flow.latest_declaration(world.session.messages)     # the old confirmation is withdrawn
     assert pm.reading_for(world.session.messages).route == pm.ROUTE_FLOW
 

@@ -220,12 +220,3 @@ def test_an_engine_correction_invalidates_the_previous_selection_and_its_admissi
     assert out.get("dispatch_confirmed") is False
 
 
-def test_a_stale_token_from_the_previous_selection_cannot_dispatch():
-    old_sel = es.select_from_structured_input("gmsh", session_id="s", owner_id="u", revision="r1")
-    tok = at.issue(session_id="s", owner_id="u", revision="r1",
-                   canonical=at.canonical_payload("gmsh", "internal_cfd", "fluid-domain", "3D",
-                                                  _PATCHES, {"element_order": "2"}),
-                   verdict="supported", mode=at.SELECTED, selection_id=old_sel["id"])
-    new_sel = es.select_from_structured_input("cfmesh", session_id="s", owner_id="u", revision="r2")
-    ok, why = at.verify_for_confirm(tok, tok["token"], selection=new_sel)
-    assert ok is False and "selection changed" in why

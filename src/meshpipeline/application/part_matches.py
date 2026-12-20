@@ -1207,26 +1207,26 @@ def pick(session: Any, phrase: int, parts: list[str]) -> dict | None:
                       getattr(session, "user_notes", None))
 
 
-def notes_for_run(session_id: str, user_notes, request_txt) -> dict | None:
-    """NOTES-CFD-1: the CFD reader's reading of the notes made before approval (run_reading's "notes"), when it is
-    of the notes as they stand; None otherwise. No model call - what the card already read. Never raises."""
+def opus_run(state: Mapping | None) -> bool:
+    """A RUN OPUS OWNS (pipeline/opus_run.owns, the run's one check): read on the run's state as the stage settled it -
+    without a model spec, whose own record may predate Opus owning the part. False for no state. Never raises."""
+    if not isinstance(state, Mapping):
+        return False
     try:
-        from meshpipeline.application.geometry_check import read_check
-        stored = _read(session_id, MATCHES)
-        if stored is None or stored.get("status") != "done" or not isinstance(stored.get("notes"), Mapping):
-            return None
-        seen = parts_seen(read_check(session_id)) or NOTES_ONLY
-        if stored.get("key") != key_of(notes_of(user_notes, request_txt), seen["table"]):
-            return None
-        return dict(stored["notes"])
-    except Exception as exc:  # noqa: BLE001 - the run reads the notes itself
-        logger.warning("part matches: the notes reading was not handed to the run (%s)", type(exc).__name__)
-        return None
+        from meshpipeline.pipeline import opus_run as OR
+        return bool(OR.owns({k: v for k, v in state.items() if k != "model_spec"}))
+    except Exception:  # noqa: BLE001 - unknown: the older route's record, as before
+        return False
 
 
-def for_run(session_id: str, user_notes, request_txt) -> dict | None:
+def for_run(session_id: str, user_notes, request_txt, *, state: Mapping | None = None) -> dict | None:
     """The reading the user saw before approving, with their picks, for the run's state (cad/part_words.from_stored
-    takes it); None when there is none for the notes as they stand. Never raises."""
+    takes it); None when there is none for the notes as they stand, and on a run Opus owns (`state`, opus_run): a
+    reading kept while the part was on an older route (a shell later settled as a solid) never steers Opus's run -
+    Opus read every word itself (application R17). Never raises."""
+    if opus_run(state):
+        logger.info("part matches: Opus's run - no reading of the notes handed to it - session=%s", session_id)
+        return None
     try:
         from meshpipeline.application.geometry_check import read_check
         seen = parts_seen(read_check(session_id))

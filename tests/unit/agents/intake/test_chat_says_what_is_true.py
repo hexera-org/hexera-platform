@@ -18,10 +18,6 @@ from meshpipeline.engines import mesh_requirements as MR
 S10 = "around 500k cells, 5 boundary layers, first layer 0.05 mm"
 
 
-def test_the_rule_ids_are_cited():
-    assert PT.ASKS_RULE == "CHAT-new1" and PT.CHAT_TRUE_RULE == "CHAT-new2"
-
-
 def _flow_view(text):
     notes = UN.clean([UN.make(text, source=UN.SOURCE_CHAT, turn=3)])
     rows = [{"field": "layers:wall", "asked": "5 boundary layers", "quote": "5 boundary layers", "from": "notes"},

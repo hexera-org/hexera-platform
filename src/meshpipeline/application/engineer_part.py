@@ -241,6 +241,11 @@ async def _change_unit(session_id: str, unit: Any) -> dict[str, Any]:
         out["longest_now_mm"] = round(change.longest_new_m * 1000.0, 4)
     if change.approval_withdrawn:
         out["proposed_run_withdrawn"] = True
+    if change.file_unit_overridden:
+        # (application R12: the file's own unit was replaced on Opus's reading of the user's words - Opus says so)
+        out["file_stated"] = change.file_unit_overridden
+        out["says"] += (f" The file itself states {change.file_unit_overridden}; it is now read in {change.new_unit} "
+                        "as the user said.")
     return out
 
 

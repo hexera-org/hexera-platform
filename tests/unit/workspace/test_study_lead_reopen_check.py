@@ -114,7 +114,7 @@ async def test_fea_to_cfd_lands_on_cfd_whatever_the_words(monkeypatch, named, wo
     await world.say(words)
     got = await opus.poll()
     assert got["restage"] is True and world.restaged == 1
-    # (no canned stage line beside Opus's own: HOLD_REPLY is never added on Opus's reopen_part_check)
+    # (R6: Opus says it in its own reply; no fixed hold line of ours follows it into Opus's conversation)
     assert got["reply"] == "Opening the part check again." and "then" not in got
     msgs = world.session.messages
     assert not flow.latest_declaration(msgs) and world.session.intake_patches == []
@@ -123,8 +123,8 @@ async def test_fea_to_cfd_lands_on_cfd_whatever_the_words(monkeypatch, named, wo
     assert flow.route_of(msgs) == flow.ROUTE_CFD and fea_check.stage_route({}, msgs) == fea_check.STAGE_FLOW
     # the naming reads the route from the words it is queued with, its last line first
     assert len(queued) == 1 and not is_fea_purpose(queued[0])
-    # the chat keeps Opus's line, and no canned stage line after it
-    assert msgs[-1]["content"] == got["reply"] and gh.HOLD_REPLY not in [m["content"] for m in msgs]
+    # the chat keeps Opus's line, and nothing of ours after it
+    assert msgs[-1]["content"] == got["reply"] and gh.HOLD_REPLY not in [m.get("content") for m in msgs]
 
 
 async def test_cfd_to_fea_lands_on_fea_whatever_the_words(monkeypatch, named):
@@ -136,7 +136,7 @@ async def test_cfd_to_fea_lands_on_fea_whatever_the_words(monkeypatch, named):
     msgs = world.session.messages
     assert pm.reading_for(msgs).route == pm.ROUTE_FEA and flow.route_of(msgs) == flow.ROUTE_FEA
     assert fea_check.stage_route({}, msgs) == fea_check.STAGE_FEA
-    assert is_fea_purpose(queued[0]) and "then" not in got
+    assert is_fea_purpose(queued[0]) and "then" not in got           # (R6: no stage line of ours)
 
 
 async def test_the_new_analysis_reaches_the_naming_after_a_long_chat(monkeypatch, named):
@@ -271,7 +271,7 @@ async def test_a_reload_opens_the_part_check_again_whoever_collected_the_reply(m
     assert h["restage"] is True and h["engineer_reply"] is None and world.restaged == 1
     assert _no_plan(h["brief"]) and h["awaiting_confirmation"] is False
     # (the history the page reads carries no app mark: contracts/user_notes.for_browser)
-    assert h["messages"][-1]["content"] == "Opening the part check again."
+    assert h["messages"][-1]["content"] == "Opening the part check again."     # (R6: no hold line of ours after it)
     # read again, and a late poll of the same reply: the stage is open, nothing is done twice
     assert (await _history())["restage"] is True
     assert (await opus.poll())["restage"] is True

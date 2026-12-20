@@ -59,8 +59,6 @@ RULE = "NOTE-26"
 #: the change is said when the element count moves by more than this share of the plan before (or the plan needs a
 #: bigger machine): a quarter - smaller moves are inside what the estimate itself can be off by
 WORTH_SAYING = 0.25
-#: the count's bound as the run's target takes it (engines/fea_driver.element_target's modes)
-_MODES = {"ceiling": "at_most", "floor": "at_least", "target": "about"}
 #: a reading with nothing to cost keeps this, so the reading after it knows the plan before it was the standard's alone
 NOTHING = "nothing"
 
@@ -86,16 +84,6 @@ def _side(r: Mapping) -> dict:
     out["elements"] = int(r.get("elements") or 0)
     out["standard"] = bool(r.get("standard"))
     return out
-
-
-def target_of(count_rows) -> dict | None:
-    """The element count the checklist's count row states (NOTE-24), as a target, or None."""
-    for r in count_rows or ():
-        c = (r or {}).get("count") or {}
-        n = int(c.get("value") or 0)
-        if n:
-            return {"elements": n, "mode": _MODES.get(str(c.get("what")), "about"), "quote": "", "source": "notes"}
-    return None
 
 
 def inputs(section: Mapping | None, asked: Mapping | None, user_notes) -> dict:
@@ -910,4 +898,4 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
 
 __all__ = ["NOTHING", "RULE", "STAND_FILE", "WORTH_SAYING", "before_of", "costed", "for_reading",
            "inputs", "keep_stand", "nothing_typed", "planned", "sizing_key", "sizing_under_way", "stage_sized", "stand", "stand_for",
-           "stand_offers", "stand_plan", "stand_wanted", "standard_key", "target_of", "wanted", "worth_saying"]
+           "stand_offers", "stand_plan", "stand_wanted", "standard_key", "wanted", "worth_saying"]

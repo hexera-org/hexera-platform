@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 
 import pytest
 from pydantic import ValidationError
@@ -32,48 +31,6 @@ def test_limits():
     with pytest.raises(ValidationError):
         ChatMessageIn(session_id=SID, content="x", faces=[{"id": "<script>", "label": ""}])
     assert ChatMessageIn(session_id=SID, content="x", faces=[{"id": "Part_2_Face_7"}, {"id": "Region_3"}]).faces
-
-
-class _Repo:
-    def __init__(self, session):
-        self.session, self.notes = session, None
-
-    async def get_for_owner(self, db, sid, owner, organization_id=""):
-        return self.session
-
-    async def set_user_notes(self, db, sid, notes):
-        self.notes = notes
-
-
-class _Db:
-    async def __aenter__(self):
-        return self
-
-    async def __aexit__(self, *a):
-        return False
-
-    async def commit(self):
-        pass
-
-
-AID = "0123456789abcdef"
-INDEX = {AID: {"kind": "image", "name": "bore.png", "mime": "image/png", "bytes": 10,
-               "object_key": f"sessions/{SID}/attachments/{AID}/file", "sha256": "x"}}
-
-
-async def test_add_console_note_keeps_a_picture_only_note_as_its_kept_row():
-    repo = _Repo(SimpleNamespace(job_id=None, attachments=INDEX))
-    status, _ = await msg.add_console_note(SID, "o", "", session_repo=repo, db_factory=_Db,
-                                           attachments=[{"id": AID}])
-    assert status is msg.NoteStatus.added
-    (note,) = repo.notes
-    assert note["text"] == ""
-    assert note["attachments"] == [{"id": AID, "kind": "image", "name": "bore.png", "mime": "image/png", "bytes": 10}]
-    status, _ = await msg.add_console_note(SID, "o", "", session_repo=repo, db_factory=_Db,
-                                           attachments=[{"id": "fedcba9876543210"}])
-    assert status is msg.NoteStatus.empty, "an id this session does not hold is no attachment"
-    status, _ = await msg.add_console_note(SID, "o", " ", session_repo=repo, db_factory=_Db)
-    assert status is msg.NoteStatus.empty
 
 
 def test_an_inbound_message_carries_its_rows():

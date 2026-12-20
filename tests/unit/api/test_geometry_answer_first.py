@@ -17,25 +17,25 @@ from meshpipeline.application.geometry_hold import (
     CONTINUE_TEXT,
     DRAWING_MARK,
     HOLD_REPLY,
+    hold_decision,
     purpose_from,
-    should_hold,
 )
 from meshpipeline.contracts import geometry_fields as gf
 
 
 # ---------------------------------------------------------------------------- the hold ----
 def test_the_first_answer_holds_while_the_check_is_pending_or_scouted():
-    assert should_hold({"status": "pending"}, None, None) is True
-    assert should_hold({"status": "scouted"}, None, None) is True
+    assert hold_decision({"status": "pending"}, None, None) == "queue"
+    assert hold_decision({"status": "scouted"}, None, None) == "queue"
 
 
 def test_nothing_holds_once_the_naming_was_asked_or_the_check_is_done():
-    assert should_hold({"status": "scouted"}, {"requested_at": 1}, None) is False
-    assert should_hold({"status": "scouted"}, None, {"confirmed_at": 1}) is False
-    assert should_hold({"status": "ready", "named": True}, None, None) is False
-    assert should_hold({"status": "failed"}, None, None) is False
-    assert should_hold({"status": "unsupported"}, None, None) is False
-    assert should_hold(None, None, None) is False
+    assert hold_decision({"status": "scouted"}, {"requested_at": 1}, None) != "queue"
+    assert hold_decision({"status": "scouted"}, None, {"confirmed_at": 1}) != "queue"
+    assert hold_decision({"status": "ready", "named": True}, None, None) != "queue"
+    assert hold_decision({"status": "failed"}, None, None) != "queue"
+    assert hold_decision({"status": "unsupported"}, None, None) != "queue"
+    assert hold_decision(None, None, None) != "queue"
 
 
 def test_the_users_words_are_every_user_message_so_far():

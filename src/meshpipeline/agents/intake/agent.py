@@ -1847,15 +1847,16 @@ async def node_intake(state: PipelineState) -> dict:
             assistant_text = _back if _said_nothing else flow.closed_with(assistant_text, _back)
     # OPUS'S PART (engineer_chat.owns): none of the older lines below is written for it
     _opus = bool(_exec_state.submit_args) and await asyncio.to_thread(_opus_part, state, _exec_state.source_ref)
-    if _exec_state.submit_args and fea_path(_exec_state):
+    if _exec_state.submit_args and fea_path(_exec_state) and not _opus:
         # A "COMING SOON" ANALYSIS is said with the plan it is meshed by (as for static stress): the
-        # plan's line is the application's, and a note the model wrote beside it would be lost
+        # plan's line is the application's, and a note the model wrote beside it would be lost. Never on Opus's part:
+        # the analysis there is Opus's reading of the words, not purpose_map.analysis_of's regex (wave-2 15)
         from meshpipeline.application import purpose_map as _pm
         _note = _pm.coming_soon_note(flow.analysis_said(_said))
         if _note and _note not in assistant_text and not any(
                 _note in str(m.get("content") or "") for m in _said if isinstance(m, dict)):
             assistant_text = f"{_note}\n\n{assistant_text}"
-        if _mode != flow.MODE_FREE and assistant_text.rstrip().endswith(ap.PROCEED_ASK) and not _opus:
+        if _mode != flow.MODE_FREE and assistant_text.rstrip().endswith(ap.PROCEED_ASK):
             # CFDREQ-37: A TYPED ANALYSIS IS SAID BACK ("a modal one please" to "What will you analyze?", or "make
             # it buckling" at the plan) - the analysis the plan carries, before the plan's lines, in one short
             # sentence the model writes under a guard; a click on an analysis button adds nothing
@@ -1890,7 +1891,7 @@ async def node_intake(state: PipelineState) -> dict:
         assistant_text = await conditions_reply.said_back(
             _said, _exec_state.submit_args, assistant_text, first_plan=not state.get("request_txt"),
             session_id=_ctx.session_id, user_id=_ctx.owner_id)
-    if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE
+    if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE and not _opus
             and state.get("previous_run") and assistant_text.lstrip().startswith("Changed from the last run")):
         # CHAT-llm12: A CHANGE ASKED AFTER DELIVERY IS ANSWERED BY THE MODEL - what will change and where, from the
         # delivered mesh's numbers and the card's rows for this message - before the plan line (the app's "Changed

@@ -22,18 +22,10 @@ flow and the file's kind alone, and the model is told the geometry was not measu
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import Iterable, Mapping, Sequence
 
 logger = logging.getLogger(__name__)
-
-#: The GUARD on a turn's wait for the geometry to be measured (docs/RULES.md TIME-4). The turn
-#: waits for the measurement - a fixed amount of work, cached once made - so the engine it
-#: recommends never depends on how busy the worker was. This only stops a hung measurement; a trip
-#: is that measurement failing (recorded as a guard trip), never "no recommendation this turn".
-MEASURE_WAIT_S = 300.0
-
 
 #: where the worker keeps the shape's traits beside the check (application/geometry_check.check_object_key)
 TRAITS_FILE = "shape_traits.json"
@@ -230,23 +222,6 @@ def rank(*, path: str, purpose: str, input_kind: str, form: str, engines: Sequen
                      source_format=source_format or source_format_of(path))
 
 
-async def rank_in_time(*, timeout_s: float = MEASURE_WAIT_S, **kw):
-    """`rank` off the event loop, waited for until it is done (its guard `timeout_s` only stops a
-    hung measurement, TIME-4); None when it fails or the guard trips."""
-    try:
-        return await asyncio.wait_for(asyncio.to_thread(rank, **kw), timeout=timeout_s)
-    except TimeoutError:
-        logger.warning("Intake: the geometry measurement ran past its %.0f s guard - no engine "
-                       "recommendation", timeout_s)
-        from meshpipeline.contracts.work_limits import TIME_WAIT
-        from meshpipeline.engines.determinism import note_guard_trip
-        note_guard_trip("intake.recommendation", rule=TIME_WAIT, guard_s=float(timeout_s))
-    except Exception as exc:  # noqa: BLE001 - advice never breaks a turn
-        logger.warning("Intake: engine recommendation unavailable (%s: %s)",
-                       type(exc).__name__, str(exc)[:200])
-    return None
-
-
 # #
 # the words
 # #
@@ -254,38 +229,6 @@ async def rank_in_time(*, timeout_s: float = MEASURE_WAIT_S, **kw):
 def _display(engine: str) -> str:
     from meshpipeline.agents.intake import vocabulary as _vocab
     return _vocab.to_display(_vocab.ENGINE, engine)
-
-
-def _with_a(engine: str) -> str:
-    """The engine inside a sentence: "a snapped cube mesh"; hex core takes no article."""
-    from meshpipeline.contracts.display_names import MESH_ENGINES
-    from meshpipeline.engines.registry import engine_label
-    return engine_label(engine, article="a") if engine in MESH_ENGINES else _display(engine)
-
-
-def statement(rec, engine: str) -> str:
-    """The ONE engine question, with the evidence: the engine proposed and why, then the other
-    engines that can take the file with their fit, then the plain way to answer."""
-    fit = rec.fit_of(engine) if rec is not None else None
-    if fit is None:
-        from meshpipeline.agents.intake.engine_selection import render_selection_statement
-        return render_selection_statement(engine)
-    head = f"This looks like {rec.shape}. " if rec.shape else ""
-    lab = (f"in our lab it {fit.reason}" if fit.reason.startswith("passed")
-           else f"in our lab there is {fit.reason}" if fit.reason.startswith("little")
-           else f"in our lab: {fit.reason}")
-    # the home engine for this kind of shape says so first (fitness ENG-2)
-    home = ", the engine made for this kind of shape," if getattr(fit, "home", False) else ""
-    lines = [f"{head}I'd mesh it with {_with_a(engine)}{home} - {lab}."]
-    if fit.heads_up:
-        lines.append(f"Heads-up: {fit.heads_up.rstrip('.')}.")
-    others = [f for f in rec.fits if f.engine != engine]
-    if others:
-        listed = "; ".join(f"{_display(f.engine)} ({_fit(f)})" for f in others)
-        lines.append(f"Also able to mesh it: {listed}.")
-    # (no cell-count choice here: the count is the user's to state, never ours to ask - Areen, 14 Nov)
-    lines.append("OK, or pick another engine?")
-    return " ".join(lines)
 
 
 def gap_estimate(rec):
@@ -373,35 +316,6 @@ def measured(rec) -> bool:
     return bool(traits) and NOT_MEASURED not in notes and "no file to measure" not in notes
 
 
-def choice_payload(gate) -> dict | None:
-    """WHAT THE CONSOLE DRAWS under the open engine question: the engine proposed, and every
-    engine that can take the file with its fit, its reason and the reply that picks it. None
-    unless the question is open and was asked with a measured recommendation."""
-    from meshpipeline.agents.intake.engine_selection import PROPOSED, state_of
-    sel = gate.get("selection") if isinstance(gate, Mapping) else None
-    if state_of(sel) != PROPOSED or not isinstance(sel, Mapping):
-        return None
-    rec = sel.get("recommendation")
-    if not isinstance(rec, Mapping) or not rec.get("fits"):
-        return None
-    engines = []
-    for f in rec.get("fits") or ():
-        if not isinstance(f, Mapping) or not f.get("engine"):
-            continue
-        label = str(f.get("label") or _display(str(f["engine"])))
-        engines.append({
-            "engine": f["engine"], "label": label, "fit": f.get("fit") or "",
-            "reason": f.get("reason") or "", "heads_up": f.get("heads_up") or "",
-            "recommended": bool(f.get("recommended")),
-            "outside": bool(f.get("outside")), "layers": bool(f.get("layers", True)),
-            "evidence": dict(f.get("evidence") or {}),
-            "proposed": f["engine"] == sel.get("engine"),
-            "reply": f"Use {label}"})
-    return {"proposed": sel.get("engine"), "recommended": rec.get("engine") or "",
-            "shape": rec.get("shape") or "", "engines": engines,
-            "table_version": rec.get("table_version") or ""}
-
-
 def compact(rec) -> dict | None:
     """What the session keeps of a recommendation (the console draws the engine choice from it)."""
     if rec is None:
@@ -413,9 +327,8 @@ def compact(rec) -> dict | None:
     return d
 
 
-__all__ = ["MEASURE_WAIT_S", "able_engines", "choice_payload", "compact", "own_format_engines",
+__all__ = ["able_engines", "compact", "own_format_engines",
            "FROM_THE_CHECK", "NOT_MEASURED", "TRAITS_FILE", "check_form", "facts_from_check", "keep_traits", "kept_traits",
            "measured", "with_check_facts",
-           "prompt_block", "rank", "rank_in_time", "source_format_of",
-           "ranking_rows", "staged_upload", "upload_form",
-           "statement"]
+           "prompt_block", "rank", "source_format_of",
+           "ranking_rows", "staged_upload", "upload_form"]

@@ -47,6 +47,9 @@ class UnitChange:
     sizes_dropped: bool = False
     #: a run proposed under the old unit was withdrawn
     approval_withdrawn: bool = False
+    #: WHERE_OPUS: the unit the file itself stated (basis file_declared) that this change replaced - Opus read the
+    #: user's words as saying the file is wrong, and says so; None when the file stated none, or the same one
+    file_unit_overridden: str | None = None
     #: the intake gate as it must now be written - the proposal withdrawn, an open unit question
     #: answered - or None when it stands as it was. Written by the intake authority, which alone
     #: writes the gate.
@@ -114,6 +117,10 @@ class UnitFixed(RuntimeError):
 
 #: docs/RULES.md id: a unit typed in the chat never re-reads a file that states its own unit
 TYPED_UNIT_RULE = "UNIT-6"
+#: `where` of a unit Opus recorded (its set_unit, agents/intake/message.engineer_unit_change): Opus read the user's
+#: words itself, so UNIT-6's word rule (says_file_unit_wrong) never runs on them - a unit the file states is replaced
+#: when Opus judges the user said the file is wrong, and the change says which unit it replaced (application R12)
+WHERE_OPUS = "chat, as Opus read it"
 
 
 class FileUnitKept(RuntimeError):
@@ -150,7 +157,8 @@ def typed_unit_kept(current: dict | None, unit: LengthUnit, message: str, where:
     """UNIT-6: the file's own unit, when a unit typed in the chat must not re-read it - the session holds the unit
     the file states (basis file_declared), the typed one differs, and the message does not plainly say the file's
     unit is wrong. None when the typed unit may be taken: a file with no trustworthy unit (an STL, a unit-less
-    STEP, a unit the scout guessed or the user set before), the stage's own unit box, or a plain correction."""
+    STEP, a unit the scout guessed or the user set before), the stage's own unit box, a unit Opus recorded
+    (WHERE_OPUS: never "chat"), or a plain correction."""
     from meshpipeline.agents.intake.unit_clarification import says_file_unit_wrong
     from meshpipeline.contracts.geometry_units import ResolutionBasis
 
@@ -284,6 +292,8 @@ async def change_unit(db, session, *, owner_id: str, organization_id: str, unit:
         if again.get("reference_length_mm"):
             reference_m = float(again["reference_length_mm"]) / 1000.0
 
+    overridden = (old_unit if where == WHERE_OPUS and old_unit and old_unit != unit.value and current
+                  and str(current.get("basis")) == ResolutionBasis.file_declared.value else None)
     gate, withdrawn = withdraw_live_approval(getattr(session, "intake_gate", None))
     rewrite = withdrawn or bool(gate.get("unit_question"))
     gate.pop("unit_question", None)                 # an open unit question is answered by this
@@ -293,12 +303,12 @@ async def change_unit(db, session, *, owner_id: str, organization_id: str, unit:
         longest_old_m=longest_file * old_scale if longest_file and old_scale else None,
         longest_new_m=longest_file * new_scale if longest_file else None,
         reference_length_m=reference_m, reread=reread, sizes_dropped=sizes_dropped,
-        approval_withdrawn=withdrawn, gate=gate if rewrite else None)
+        approval_withdrawn=withdrawn, file_unit_overridden=overridden, gate=gate if rewrite else None)
     logger.info("unit change: %s -> %s in the %s - session=%s reread=%s sizes_dropped=%s withdrawn=%s",
                 old_unit, unit.value, where, sid, reread, sizes_dropped, withdrawn)
     return change
 
 
-__all__ = ["TYPED_UNIT_RULE", "WITHDRAWN_REASON", "FileUnitKept", "UnitChange", "UnitChangeError", "UnitFixed",
+__all__ = ["TYPED_UNIT_RULE", "WHERE_OPUS", "WITHDRAWN_REASON", "FileUnitKept", "UnitChange", "UnitChangeError", "UnitFixed",
            "change_unit", "typed_unit_kept",
            "withdraw_live_approval"]

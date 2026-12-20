@@ -144,10 +144,8 @@ def test_the_count_row_shows_the_new_estimate(monkeypatch):
     assert PM.with_cost(got, None) is got
 
 
-def test_a_count_becomes_the_runs_target():
+def test_a_count_is_costed():
     rows = PT.count_rows({"text": "keep it under 1.5 million elements"}, flow=False)
-    assert PC.target_of(rows) == {"elements": 1_500_000, "mode": "at_most", "quote": "", "source": "notes"}
-    assert PC.target_of([]) is None
     assert PC.wanted(None, rows) and not PC.wanted({"status": "none"}, [])
     # a requirement only the notes' own reading holds (a size on a picked face) is costed too; the standard's alone is not
     req = {**MR.empty(), "rows": [{"id": "r1", "field": "local", "from": "notes"}],

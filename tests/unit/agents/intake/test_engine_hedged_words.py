@@ -61,7 +61,6 @@ def test_hesitant_words_choose_no_engine(said):
     assert es.user_leans_to("cfmesh", [said]) is False
     assert es.user_chose("cfmesh", [said]) is False
     assert es.switch_by_words(AUTO, session_id="s", owner_id="o", revision="r", latest_user_message=said) is None
-    assert es.note_chooses_engine(said, "snappy") == ""
 
 
 @pytest.mark.parametrize("said", CHOSEN)

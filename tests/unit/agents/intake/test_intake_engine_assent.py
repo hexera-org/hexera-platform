@@ -329,7 +329,7 @@ def _run(state, responses):
 
 def _state(msg, gate):
     return {"job_id": "j", "session_id": "s", "user_id": "u",
-            "messages": [{"role": "assistant", "content": es.render_selection_statement("gmsh")},
+            "messages": [{"role": "assistant", "content": "I'd mesh this with a tetrahedral or shell mesh. OK, or do you use a different mesher?"},
                          {"role": "user", "content": msg}],
             "intake_gate": gate}
 

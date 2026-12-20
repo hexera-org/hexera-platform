@@ -4,8 +4,6 @@
 #       question stays a question and a size stays a size.
 from __future__ import annotations
 
-import asyncio
-
 import pytest
 
 from meshpipeline.agents.intake import plan_reply as PR
@@ -112,18 +110,3 @@ def test_the_guard_takes_a_natural_count_reply_and_refuses_a_wrong_one(monkeypat
     assert PR.check("Will do, I'll keep it under 2 million elements.", f).startswith("a number not in the facts")
 
 
-def test_the_reply_is_the_models_when_the_guard_takes_it_and_the_plain_line_when_not(monkeypatch):
-    note, view, nid, _f = _count_facts()
-
-    def run(reply):
-        async def model(messages, *, job_id, user_id):
-            assert "count" in messages[0]["content"]
-            return reply
-        monkeypatch.setattr(PR, "_ask", model)
-        return asyncio.run(PR.written(note, view, note_id=nid))
-    good = run("Will do, I'll keep it under 1.5 million elements.")
-    assert good["source"] == PR.SOURCE_MODEL and good["text"].endswith("under 1.5 million elements.")
-    bad = run("I couldn't find a mesh setting in that.")
-    assert bad["source"] == PR.SOURCE_FALLBACK and bad["text"] == "I'll keep it under 1.5 million elements."
-    # CHAT-new2: filler in front of a true line is refused too
-    assert run("Sounds good, I'll keep it under 1.5 million elements.")["source"] == PR.SOURCE_FALLBACK

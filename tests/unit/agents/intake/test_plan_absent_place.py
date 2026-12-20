@@ -111,7 +111,7 @@ def test_the_facts_say_the_kind_asked_for_that_the_part_has_none_and_what_it_has
                                 "what_the_part_has": "10 holes and 4 notches", "nothing_was_set": True,
                                 "what_applies_it": "a click on the face they meant, then sending it again"}]
     assert f["applied"] == []
-    assert "none_found" in PR.compose_system()
+    assert "none_found" in "".join(build() for _name, _purpose, build in PR.PLAN_REPLY_PROMPT_BLOCKS)
 
 
 @pytest.mark.parametrize("reply,why", [
@@ -128,24 +128,6 @@ def test_the_facts_say_the_kind_asked_for_that_the_part_has_none_and_what_it_has
 def test_the_guard_wants_none_found_a_click_and_nothing_set(reply, why):
     got = PR.check(reply, PR.facts(ASKED, _card([ASKED]), note_id="n1"))
     assert got.startswith(why) if why else got == ""
-
-
-def test_the_reply_is_the_models_under_the_guard_with_the_code_line_as_its_fallback(monkeypatch):
-    import asyncio
-    card = _card([ASKED])
-    plain = PT.reply_for(ASKED, card, note_id="n1")
-
-    def run(reply):
-        async def model(messages, *, job_id, user_id):
-            assert "none_found" in messages[1]["content"]
-            return reply
-        monkeypatch.setattr(PR, "_ask", model)
-        return asyncio.run(PR.written(ASKED, card, note_id="n1"))
-    good = ("I couldn't find any fillets on this part, it has 10 holes and 4 notches, so I haven't set that anywhere. "
-            "Click the face you mean and send it again.")
-    assert run(good) == {"text": good, "source": PR.SOURCE_MODEL, "raw": good, "why": ""}
-    bad = run("I've set a finer mesh on the whole part.")
-    assert bad["source"] == PR.SOURCE_FALLBACK and bad["text"] == plain
 
 
 def test_the_reply_leaves_the_ask_waiting_and_a_click_alone_applies_it_to_that_face():

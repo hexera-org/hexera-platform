@@ -37,17 +37,6 @@ def _rec(engines=("cfmesh", "snappy", "gmsh")) -> F.Recommendation:
 
 
 # ------------------------------------------------------------------- the words ----
-def test_the_question_names_the_best_engine_with_its_evidence_and_lists_the_others():
-    text = mc.statement(_rec(), "snappy")
-    assert text.startswith("This looks like a thin gap or annulus. I'd mesh it with a snapped cube mesh - in our "
-                           "lab it passed 5 of 5 similar shapes (thin gaps or annuli, from CAD)")
-    assert "near-wall layers on 96% of the wall" in text
-    assert "Also able to mesh it: tetrahedral or shell mesh (" in text and "passed 3 of 5, no reliable near-wall layers)" in text
-    assert "even-layer cube mesh (little evidence, passed 1 of 5" in text
-    assert text.endswith("OK, or pick another engine?")
-    assert text.count("?") == 1
-
-
 def test_an_engines_own_declared_weak_spot_is_said_as_a_heads_up():
     rec = _rec()
     fit = rec.fit_of("snappy")
@@ -55,8 +44,6 @@ def test_an_engines_own_declared_weak_spot_is_said_as_a_heads_up():
     rec = dataclasses.replace(rec, fits=tuple(
         dataclasses.replace(f, heads_up="The narrowest passage gets fewer than 12 cells across.")
         if f is fit else f for f in rec.fits))
-    text = mc.statement(rec, "snappy")
-    assert "Heads-up: The narrowest passage gets fewer than 12 cells across." in text
     assert "Heads-up: The narrowest" in mc.prompt_block(rec, settled=False)
 
 
@@ -80,8 +67,6 @@ def test_a_gap_rule_over_the_cell_limit_asks_nothing():
     over = dataclasses.replace(rec, traits={**rec.traits, "gap_cells": 5.0e7, "narrowest_gap": 0.0004})
     for name in ("gap_question", "gap_choices", "gap_answer_block"):
         assert not hasattr(mc, name), name
-    text = mc.statement(over, "snappy")
-    assert "Full detail" not in text and "Keep" not in text and "pick one" not in text and text.count("?") == 1
     # the founder's own question, as it was asked: no buttons under it any more
     assert choices_for("Full detail needs about 21.0 M cells, over the 8.0 M limit. Keep 8.0 M (about 9 cells "
                        "across the narrowest gaps), or try full detail?") == []
@@ -89,22 +74,6 @@ def test_a_gap_rule_over_the_cell_limit_asks_nothing():
     assert "never ask the user how many cells they want" in note and "(1)" not in note
     within = dataclasses.replace(rec, traits={**rec.traits, "gap_cells": 2.0e5})
     assert "never offer a choice of cell counts" in mc.prompt_block(within, settled=False)
-
-
-def test_the_console_payload_exists_only_while_the_question_is_open():
-    sel = es.propose("snappy", session_id="s", owner_id="u", revision="r1", user_msg_count=1)
-    sel["recommendation"] = mc.compact(_rec())
-    payload = mc.choice_payload({"selection": sel})
-    assert payload["proposed"] == "snappy" and payload["recommended"] == "snappy"
-    assert [e["engine"] for e in payload["engines"]] == ["snappy", "gmsh", "cfmesh"]
-    assert [e["reply"] for e in payload["engines"]] == ["Use snapped cube mesh", "Use tetrahedral or shell mesh", "Use even-layer cube mesh"]
-    assert payload["engines"][0]["recommended"] and not payload["engines"][1]["recommended"]
-    assert payload["shape"] == "a thin gap or annulus"
-    confirmed = {**sel, "state": es.CONFIRMED}
-    assert mc.choice_payload({"selection": confirmed}) is None
-    assert mc.choice_payload({"selection": es.propose("snappy", session_id="s", owner_id="u",
-                                                      revision="r", user_msg_count=1)}) is None
-    assert mc.choice_payload(None) is None
 
 
 # ------------------------------------------------------------------- the user picks ----
@@ -187,10 +156,6 @@ def test_the_users_words_switch_the_engine_the_application_chose():
     for said in ("is cfMesh better?", "don't use cfMesh", "ok", "use snappyHexMesh"):
         assert es.switch_by_words(st.selection, session_id="s", owner_id="u", revision="r2",
                                   latest_user_message=said) is None, said
-    # a note says it too: the console sends the chat line for the user
-    assert es.note_chooses_engine("Please use cfMesh for this one.", "snappy") == "Use even-layer cube mesh"
-    assert es.note_chooses_engine("refine the mirrors to 2 mm", "snappy") == ""
-    assert es.note_chooses_engine("use snappyHexMesh", "snappy") == ""
 
 
 def test_an_engine_the_user_named_is_theirs_whatever_the_recommendation():

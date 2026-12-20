@@ -1,7 +1,7 @@
 # Responsibility: Decide, for one chat turn, whether the geometry check is waiting on this answer -
 # and if so hand the user's words to the naming step and say what the conversation shows while
 # the part is drawn.
-# Boundaries: the rule (`should_hold`) is pure; the rest reads the check's stored markers and the
+# Boundaries: the rule (`hold_decision`) is pure; the rest reads the check's stored markers and the
 # session's confirmed unit and queues the naming through the contract seam. It takes no lock and
 # writes no message: the intake message authority does both, under the session's row lock, so a
 # message and a confirmation never interleave.
@@ -95,7 +95,9 @@ def _fold(text: str) -> str:
 
 
 def asks_check_again(text: str) -> bool:
-    """The user's words ask to run the part check again ("Check again", "try the check again", "retry")."""
+    """The user's words ask to run the part check again ("Check again", "try the check again", "retry"). Only on the
+    routes with no Opus path (agents/intake/message._settle_geometry_hold): on Opus's part Opus reads the words and runs
+    the check again with its reopen_part_check (message.reopen_part_check)."""
     said = _fold(text)
     return said in ("check again", "retry", "try again", "rerun", "re run", "run it again", "check it again") or (
         "again" in said.split() and any(w in said.split() for w in ("check", "checking", "retry", "run", "try")))
@@ -111,11 +113,6 @@ def carried_on(messages: list[dict] | None) -> bool:
         return False
     return any(m.get("role") == "user" and str(m.get("content") or "").strip()
                and not asks_check_again(str(m.get("content"))) for m in said[last + 1:])
-
-
-def should_hold(stored: dict | None, requested: dict | None, confirmed: dict | None) -> bool:
-    """Whether this chat turn is the one that hands the user's words to the naming."""
-    return hold_decision(stored, requested, confirmed) == "queue"
 
 
 #: What a message sent while an FEA part is still being checked is answered with: the stage step's line.
@@ -553,5 +550,5 @@ def withdraw_naming(session_id: str) -> None:
 __all__ = ["CONTINUE_TEXT", "DRAWING_MARK", "HOLD_REPLY", "reopen_stage", "stage_can_reopen", "THERMAL_HOLD_REPLY", "THERMAL_OPENING_REPLY",
            "THERMAL_WAIT_REPLY", "WAIT_GRACE_S", "WAIT_REPLY", "ensure_fixed_unit", "hold_applies",
            "hold_decision", "hold_reply", "interpretation_payload", "measured_size_mm", "purpose_from",
-           "queue_naming", "record_unit", "should_hold", "stored_thermal", "unit_fixing_format",
+           "queue_naming", "record_unit", "stored_thermal", "unit_fixing_format",
            "upload_check_mode", "wait_reply", "withdraw_naming"]

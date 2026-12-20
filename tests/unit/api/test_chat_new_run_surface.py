@@ -149,7 +149,8 @@ def test_a_verdict_that_needs_a_change_says_where_to_make_it():
 def test_a_launch_failure_says_how_to_go_again():
     approval = (SRC / "agents" / "intake" / "approval.py").read_text()
     assert "please try again." not in approval, "the launch failure still names nothing"
-    assert 'say \\"run it again\\" in this chat' in approval
+    # (R9: never "say run it again" - a typed go starts nothing; the card's Proceed is the way to go again)
+    assert "run it again" not in approval and "press Proceed on the card to try again." in approval
 
 
 def test_no_surface_still_says_a_finished_session_is_already_running():

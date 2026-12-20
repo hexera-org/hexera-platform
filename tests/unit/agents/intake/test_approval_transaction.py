@@ -290,10 +290,10 @@ async def test_a_quota_refusal_creates_no_job(wired, monkeypatch):
     assert written["status"] == ap.AWAITING and written["deferred_count"] == 1
 
 
-async def test_after_a_quota_refusal_the_users_next_yes_lands_on_the_summary(wired):
-    """The real verify, no patching: the first yes is the 6th user message and the quota gate
-    refuses it; the gate written back must expect the 7th, so a second yes - after credits are
-    added - is accepted, and the same 6th message alone is not."""
+async def test_after_a_quota_refusal_the_plan_still_stands_for_the_next_press(wired):
+    """The real verify, no patching: the quota gate refuses the press; the plan written back still verifies, whatever
+    was typed since - the card's Proceed is the only consent, and it re-arms the plan for itself
+    (message.arm_for_press), so no typed-yes message count binds it (wave-2 known 2)."""
     import meshpipeline.agents.intake.engine_selection as es
 
     selection = {"id": "sel", "state": es.CONFIRMED, "expires_at": time.time() + 600}
@@ -310,9 +310,9 @@ async def test_after_a_quota_refusal_the_users_next_yes_lands_on_the_summary(wir
     ok, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
                         selection=selection, user_msg_count=7)
     assert ok, why
-    again, _ = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
-                         selection=selection, user_msg_count=6)
-    assert not again, "the refused yes itself must not count twice"
+    again, why = ap.verify(deferred, owner_id=OWNER, session_id=str(SESSION_ID),
+                           selection=selection, user_msg_count=6)
+    assert again, why
 
 
 async def test_an_exhausted_balance_is_refused_in_the_conversation_and_creates_no_job(

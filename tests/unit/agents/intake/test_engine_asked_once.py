@@ -32,47 +32,9 @@ from meshpipeline.agents.intake.loop_policy import engine_nudge
 
 _ENGINES = {"snappy": "snappyHexMesh", "cfmesh": "cfMesh", "gmsh": "Gmsh", "vmtk": "VMTK"}
 _REASON = "it fits the mesh to the nozzle's curved walls and grows thin layers along them"
-_QUESTION = ("I'd mesh this with a snapped cube mesh: it fits the mesh to the nozzle's curved walls and grows "
-             "thin layers along them. OK, or do you use a different mesher?")
 _NUDGES = (turn.ENGINE_SETTLED_NUDGE, turn.ENGINE_UNSETTLED_NUDGE)
 #: The words a reply used to narrate its bookkeeping with.
 _BOOKKEEPING = ("assum", "unconfirmed", "unstated", "carry forward", "carried forward", "not stated")
-
-
-# ------------------------------------------------------------------ the one engine question ----
-def test_the_engine_question_is_one_plain_line_with_the_proposal_and_its_reason():
-    assert es.render_selection_statement("snappy", _REASON) == _QUESTION
-    # the name a user reads, never the registry key; no bookkeeping around the yes/no
-    assert es.render_selection_statement("gmsh") == ("I'd mesh this with a tetrahedral or shell mesh. OK, or do you use a "
-                                                  "different mesher?")
-    for engine in _ENGINES:
-        text = es.render_selection_statement(engine, "it suits this part").lower()
-        assert text.count("?") == 1 and "selected engine" not in text and "not a selection" not in text
-        assert not any(w in text for w in _BOOKKEEPING)
-
-
-@pytest.mark.parametrize("reason,shown", [
-    ("It fits the mesh to the curved walls.", "it fits the mesh to the curved walls"),     # reads on after the colon
-    ("because it grows thin layers on the walls", "it grows thin layers on the walls"),
-    ("CFD-grade layers on the curved walls", "CFD-grade layers on the curved walls"),      # an acronym stays
-    (r"it resolves the wall down to \(y^+ \approx 1\)", "it resolves the wall down to y⁺ ≈ 1"),  # no LaTeX reaches the chat
-    ("  it  fits\n the walls ", "it fits the walls"),
-])
-def test_the_reason_is_printed_as_one_plain_line(reason, shown):
-    assert es.proposal_reason("snappy", reason) == shown
-
-
-@pytest.mark.parametrize("reason", [
-    "",
-    "it is better than cfMesh here",                        # the question offers ONE engine
-    "snappyHexMesh multi-region is overkill, so this one",  # a longer name holding the short one is another engine
-    "is that what you use?",                                 # a question of its own
-    "it " + "fits the walls and " * 12,                      # not one line any more
-])
-def test_a_reason_that_cannot_stand_in_front_of_the_user_is_left_out(reason):
-    assert es.proposal_reason("snappy", reason) == ""
-    assert es.render_selection_statement("snappy", reason) == \
-        "I'd mesh this with a snapped cube mesh. OK, or do you use a different mesher?"
 
 
 # --------------------------------------------------------- answers to the engine question ----

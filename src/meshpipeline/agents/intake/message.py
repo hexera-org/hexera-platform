@@ -78,8 +78,8 @@ class MessageStatus(str, enum.Enum):
     #: a question about the mesh at the plan step (NOTE-20): nothing kept; the route answers it from the plan's numbers
     plan_question = "plan_question"
     #: OPUS'S PART BEFORE THE PLAN STEP (engineer_chat.owns, clean-out 19 Dec): only the bookkeeping ran (the part
-    #: check's naming queued - `queued_naming` -, a flow the user stated put on the stage's form - `stage_flow`); no
-    #: word rule acted and nothing is said here (`reply` is ""). Opus answers the message (api/v1/chat)
+    #: check's naming queued - `queued_naming`); no word rule acted, nothing went on the stage's form (Opus's
+    #: set_stage_flow does that) and nothing is said here (`reply` is ""). Opus answers the message (api/v1/chat)
     opus_reads = "opus_reads"
     #: the session does not exist for this owner
     not_found = "not_found"
@@ -424,17 +424,17 @@ async def opus_reads(inbound: InboundMessage, locked, *, gate: dict, messages: l
     """RULE 3 OF THE CLEAN-OUT (19 Dec: Opus governs every step): NO WORD RULE OVERRIDES OPUS. On a part Opus owns
     (engineer_chat.owns: from the upload on) every message is Opus's to read - a unit, the other analysis, through or
     around, "ok" to the conditions, a "yes" after a delivered run, "go ahead" to the plan (it answers that Proceed on
-    the card starts it). At the plan step and after it a click on a choice we offered (_ours) is still read here.
-    Nothing falls back to the word rules when Opus does not answer: the chat asks Opus again and says plainly when it
-    cannot (engineer_chat.NO_ANSWER). The word rules stay for the routes with no Opus path. The reason in a few words
-    for the log (OPUS_EARLY before the plan step); "" when the word rules read the message."""
+    the card starts it). A turn the application wrote in the user's name (the stage's "I confirmed the geometry check.
+    Go on.") or a click is Opus's too: no plan-step word rule (approval.classify, the conditions, the unit) runs on
+    Opus's plan (clean-out R7, 20 Dec). Nothing falls back to the word rules when Opus does not answer: the chat asks
+    Opus again and says plainly when it cannot (engineer_chat.NO_ANSWER). The word rules stay for the routes with no
+    Opus path. The reason in a few words for the log (OPUS_EARLY before the plan step); "" when the word rules read the
+    message."""
     from meshpipeline.application import engineer_chat as EC
     if not await asyncio.to_thread(EC.owns, locked):
         return ""
     if not await asyncio.to_thread(_engineer_session, locked):
         return OPUS_EARLY
-    if _ours(inbound.content, messages):
-        return ""
     return "Opus's part at the plan step: Opus reads every typed message"
 
 
@@ -907,8 +907,8 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
     taken off the session, the plan withdrawn (`why`; its request text too, so no reload draws its card), and the stage
     line stored as the reply. `analysis` (purpose_map.SET_ANALYSES): the analysis Opus read in the user's words, kept
     on their message, so the route is that one whatever the words. Returns that reply; None when the naming could not
-    be queued (nothing else changed). `say` False (Opus's own reopen_part_check): no stage line is stored or
-    returned ("" instead) - Opus says what happens in its own words, never a canned line beside them."""
+    be queued (nothing else changed). `say` False (Opus's own reopen_part_check, clean-out R6/R19): no line of ours
+    goes into Opus's conversation - Opus says it opens again in its own reply - and "" is returned."""
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import _is_declaration
@@ -942,6 +942,9 @@ PART_REOPENED, PART_OPEN, PART_NOT_REOPENED = "reopened", "open", "failed"
 #: said when Opus read another analysis in the user's words and the part check could not be opened again for it
 REOPEN_FAILED = ("I couldn't open the part check again here, so what the mesh is for can't be changed in this chat. "
                  "Upload the part again and say what it is for - the upload box is below the chat.")
+#: said when Opus asked to run a part check that did not finish again and its step could not be queued
+CHECK_NOT_RERUN = ("I couldn't run the part check again here just now. Upload the part again - the upload box is below "
+                   "the chat.")
 
 
 def _declared_analysis(messages: list) -> str:
@@ -959,9 +962,11 @@ async def reopen_part_check(session_id, owner_id: str, *, said: str, analysis: s
                             organization_id: str = "", session_repo, db_factory) -> tuple[str, str]:
     """OPUS OPENED THE PART CHECK AGAIN (its reopen_part_check: code found `said` in the user's message): on another
     analysis (`analysis`, FEA to CFD or back) or on the same one to mark the openings again ("" - the confirmed
-    analysis stands). The same restage as the word rules' (_restage), under the session's lock. (PART_REOPENED, "": no
-    canned stage line - Opus says it in its own words); (PART_OPEN, "") when the check is open already; (PART_NOT_REOPENED, our line
-    with the way on), with nothing changed, when no check can show the part again."""
+    analysis stands), or - a part check that did not finish - its step run again (Opus read that the user wants it
+    checked again: no word list decides that on Opus's part, clean-out R5/R10). The same restage as the word rules'
+    (_restage), under the session's lock, with no line of ours kept in Opus's conversation (R6/R19: Opus says it in
+    its reply). (PART_REOPENED, ""); (PART_OPEN, "") when the check is open already; (PART_NOT_REOPENED, our line with
+    the way on), with nothing changed, when no check can show the part again."""
     from meshpipeline.agents.intake import flow
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application.geometry_confirmation import thermal_declared
@@ -974,6 +979,17 @@ async def reopen_part_check(session_id, owner_id: str, *, said: str, analysis: s
             return PART_NOT_REOPENED, ("A run of this part is going, so the part check can't open again now. Stop the "
                                        "run or wait for it to end, then tell me again.")
         messages = list(getattr(locked, "messages", None) or [])
+        if await asyncio.to_thread(gh.hold_applies, str(session_id)) == "failed":
+            step = await asyncio.to_thread(gh.retry_step_now, str(session_id))
+            org = organization_id or str(getattr(locked, "organization_id", "") or "")
+            if step is None or not await gh.run_check_again(db, locked, str(session_id), str(owner_id), org, step,
+                                                            auto=False):
+                return PART_NOT_REOPENED, CHECK_NOT_RERUN
+            await db.commit()
+            import logging
+            logging.getLogger(__name__).info("intake message: Opus ran the part check again (%s) on the user's words "
+                                             "%r - session=%s", step, str(said or "")[:120], session_id)
+            return PART_REOPENED, ""
         if not flow.latest_declaration(messages):
             return PART_OPEN, ""
         was = _declared_analysis(messages)
@@ -1113,29 +1129,37 @@ async def _opus_early(inbound: InboundMessage, db, *, locked, messages: list, re
                       logger) -> MessageOutcome:
     """OPUS'S PART BEFORE THE PLAN STEP (clean-out, 19 Dec: Opus governs every step). No word rule acts and nothing is
     said here: the unit is Opus's set_unit, the other analysis or the openings again its reopen_part_check, the flow
-    conditions its look_y_plus / set_layers / set_flow, and what the mesh is for its early turn asks
-    (engineer_chat.UNSAID_LINE). Only the bookkeeping no Opus tool does runs, silently: the part check's naming
-    queued once the route and the unit allow it, a part check that did not finish run again, and a flow the user
-    stated put on the stage's form (`stage_flow`). The chat then hands Opus the message (status opus_reads)."""
+    conditions its look_y_plus / set_layers / set_flow, the flow through or around its set_stage_flow
+    (engineer/ws_tools/stage_flow), a part check that did not finish run again its reopen_part_check, and what the mesh
+    is for its early turn asks (engineer_chat.UNSAID_LINE). Only the bookkeeping no Opus tool does runs, silently: the
+    part check's naming queued once the route and the unit allow it, and a check whose worker went away run again by
+    itself, once. No word of the message is read here (clean-out D1/R5, 20 Dec). The chat then hands Opus the message
+    (status opus_reads)."""
     sid = str(inbound.session_id)
-    record = await asyncio.to_thread(_stated_flow, sid, inbound.content, messages)
     queued = await _part_check_bookkeeping(db, locked, owner_id=inbound.owner_id,
-                                           organization_id=inbound.organization_id, messages=messages,
-                                           words=inbound.content)
-    from meshpipeline.agents.intake import flow
-    logger.info("intake message: Opus's part before the plan step - bookkeeping only (naming %s%s) - session=%s",
-                "queued" if queued else "not queued", ", the stated flow on the stage" if record else "", sid)
+                                           organization_id=inbound.organization_id, messages=messages)
+    logger.info("intake message: Opus's part before the plan step - bookkeeping only (naming %s) - session=%s",
+                "queued" if queued else "not queued", sid)
     return MessageOutcome(status=MessageStatus.opus_reads, queued_naming=queued,
-                          stage_flow=flow.stage_flow(record) if record else None,
                           transition=GateTransition(revision=revision))
 
 
+def _route_said(messages: list) -> str:
+    """The route Opus's part is on before the plan step, as engineer_chat.early_route reads it (purpose_map.opus_route:
+    what Opus set with set_route / reopen_part_check wins): pm.ROUTE_FEA, pm.ROUTE_FLOW, or "" while nothing says."""
+    from meshpipeline.application import purpose_map as pm
+
+    route = pm.opus_route(messages)[1].route
+    return route if route in (pm.ROUTE_FEA, pm.ROUTE_FLOW) else ""
+
+
 async def _part_check_bookkeeping(db, locked, *, owner_id: str, organization_id: str, messages: list,
-                                  words: str = "", unit_known: bool = False) -> bool:
-    """THE PART CHECK'S BOOKKEEPING ON OPUS'S PART, under the session's lock, with no line said: a check that did not
-    finish runs again (by itself once, or on words asking for it: "check again"); otherwise the naming is queued once
-    the route is said (pm.question_for: Opus asks what the mesh is for meanwhile) and the file's unit is known or the
-    stage will settle it (`unit_known`: Opus's set_unit has just recorded it). True when the naming was queued."""
+                                  unit_known: bool = False) -> bool:
+    """THE PART CHECK'S BOOKKEEPING ON OPUS'S PART, under the session's lock, with no line said and no word of the
+    user's read: a check whose worker went away runs again by itself, once (a check that did not finish otherwise runs
+    again only on Opus's reopen_part_check); otherwise the naming is queued once the route is set (_route_said: Opus
+    asks what the mesh is for meanwhile) and the file's unit is known or the stage will settle it (`unit_known`: Opus's
+    set_unit has just recorded it). True when the naming was queued."""
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application import purpose_map as pm
 
@@ -1145,15 +1169,13 @@ async def _part_check_bookkeeping(db, locked, *, owner_id: str, organization_id:
         return False
     if decision == "failed":
         step = gh.rerun_due_now(sid)
-        auto = step is not None
-        if step is None and words and gh.asks_check_again(words):
-            step = gh.retry_step_now(sid)
         if step is not None:
-            await gh.run_check_again(db, locked, sid, owner_id, organization_id, step, auto=auto)
+            await gh.run_check_again(db, locked, sid, owner_id, organization_id, step, auto=True)
         return False
-    if pm.question_for(pm.reading_for(messages), messages):
+    route = _route_said(messages)
+    if not route:
         return False
-    if not unit_known and uc.needs_confirmation(locked) and not (fea_words(messages) or _stage_settles_unit(sid)):
+    if not unit_known and uc.needs_confirmation(locked) and not (route == pm.ROUTE_FEA or _stage_settles_unit(sid)):
         return False
     interpretation = await gh.interpretation_payload(db, locked, owner_id, organization_id)
     return bool(gh.queue_naming(sid, owner_id, gh.purpose_from(messages), interpretation))
@@ -1167,7 +1189,7 @@ async def ask_flow_kind(session_id: uuid.UUID, owner_id: str, *, facts: dict, se
     it, the application's one fixed question, with its two buttons, joins the conversation once, under the
     session's row lock. Returns the question when this call asked it, else "". The answer is read by
     `_settle_stated_flow`. Never on Opus's part (engineer_chat.owns): Opus asks it in its own words, once
-    (engineer_chat.UNSAID_LINE), and a flow the user then states goes on the stage's form (_opus_early)."""
+    (engineer_chat.UNSAID_LINE), and a flow the user then states goes on the stage's form by its set_stage_flow."""
     from meshpipeline.agents.intake import flow
     from meshpipeline.application import engineer_chat as EC
 
@@ -1714,8 +1736,13 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         messages = list(getattr(locked, "messages", None) or [])
         await session_repo.append_message(db, session_id, "user", inbound.content)
         messages.append({"role": "user", "content": inbound.content})
-        # NOTE-53: words asked after the last run reach this one
-        await keep_asks_since_run(inbound, db, locked=locked, messages=messages, session_repo=session_repo, logger=log)
+        # NOTE-53: words asked after the last run reach this one - on the routes our word rules read. On Opus's part
+        # (engineer_chat.owns) no regex or side model sorts its words into run notes: Opus read every one of them in the
+        # conversation, and its run builds from its own record of it (clean-out R3, 20 Dec)
+        from meshpipeline.application import engineer_chat as EC
+        if not await asyncio.to_thread(EC.owns, locked):
+            await keep_asks_since_run(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
+                                      logger=log)
         users = sum(1 for m in messages if isinstance(m, dict) and m.get("role") == "user")
         gate["approval"] = ap.rearm(approval, user_msg_count=users - 1)
         # THE PRESS IS THE USER'S CONFIRMATION (18 Dec, Areen on dev): the engine confirmed for this plan stays confirmed
@@ -1772,11 +1799,19 @@ async def engineer_unit_change(session_id, unit, *, session_repo, db_factory) ->
     """THE UNIT THE USER GAVE THE AI MESH ENGINEER (its set_unit, application/engineer_part): recorded through
     application/unit_change.change_unit under the session's lock, as a typed "it's in inches" is here
     (_settle_unit_change) - the confirmed sizes re-read, a run proposed in the old unit withdrawn by this authority.
-    {"change": UnitChange or None} when recorded; {"refused": words} when nothing changed (the file states its own
-    unit, the converter fixed it, or the confirmed sizes could not be re-read). Before anything was confirmed on the
+    {"change": UnitChange or None} when recorded; {"refused": words} when nothing changed (the converter fixed the
+    unit, or the confirmed sizes could not be re-read). Opus read the user's words, so its unit stands over a unit the
+    file states too (unit_change.WHERE_OPUS: no UNIT-6 word rule on its part, application R12 / intake R4); the change
+    says the file's own unit it replaced (UnitChange.file_unit_overridden). Before anything was confirmed on the
     picture the part check's naming may have waited for this very unit: it is queued with it (_part_check_bookkeeping),
     as the older route queued it on the turn that named the unit."""
-    from meshpipeline.application.unit_change import FileUnitKept, UnitChangeError, UnitFixed, change_unit
+    from meshpipeline.application.unit_change import (
+        WHERE_OPUS,
+        FileUnitKept,
+        UnitChangeError,
+        UnitFixed,
+        change_unit,
+    )
 
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
@@ -1786,8 +1821,8 @@ async def engineer_unit_change(session_id, unit, *, session_repo, db_factory) ->
         try:
             change = await change_unit(db, locked, owner_id=str(locked.owner_id),
                                        organization_id=str(org) if org else "", unit=unit,
-                                       session_repo=session_repo, where="chat")
-        except FileUnitKept as kept:
+                                       session_repo=session_repo, where=WHERE_OPUS)
+        except FileUnitKept as kept:          # (never raised for WHERE_OPUS: kept for a caller that passes another)
             await db.rollback()
             return {"refused": "the file states its own unit, so its sizes stay: " + kept.reply()}
         except UnitFixed as fixed:
@@ -1973,61 +2008,6 @@ async def keep_change_request(session_id: uuid.UUID, owner_id: str, *, said: str
     return True
 
 
-class NoteStatus(str, enum.Enum):
-
-    added = "added"
-    not_found = "not_found"
-    empty = "empty"
-    running = "running"          # the run has started: a note can no longer reach it
-    removed = "removed"          # PLAN-fea-46: the note was taken back
-    gone = "gone"                # no such note (taken back already, or another one now)
-
-
-async def remove_console_note(session_id: uuid.UUID, owner_id: str, note_id: str, *, session_repo, db_factory,
-                              organization_id: str = "", text: str = "") -> tuple[NoteStatus, Any]:
-    """PLAN-fea-46: THE USER TAKES A NOTE BACK before the run (the stage's Undo of an offer they pressed): that note
-    goes, every other stays word for word, and the notes are read again as for any change of them (the card's
-    reading is keyed by the notes). Not while a run is linked - it already has them."""
-    async with db_factory() as db:
-        session = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-        if session is None:
-            return NoteStatus.not_found, None
-        if getattr(session, "job_id", None):
-            return NoteStatus.running, session
-        if not await session_repo.remove_user_note(db, session_id, str(note_id), text):
-            return NoteStatus.gone, session
-        await db.commit()
-        fresh = await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
-    return NoteStatus.removed, fresh
-
-
-async def add_console_note(session_id: uuid.UUID, owner_id: str, text: str, *, session_repo,
-                           db_factory, organization_id: str = "", attachments: Sequence[dict] = (),
-                           faces: Sequence[dict] = ()) -> tuple[NoteStatus, Any]:
-    """THE CONSOLE'S NOTES BOX (contracts/user_notes, NOTE-1): the user's text kept exactly as
-    typed beside the session's other notes, with the files they attached and the faces they picked (a note of a
-    picture alone has no words). Returns (status, the session as it now stands). Not
-    while a run is linked - the note could no longer reach it."""
-    from meshpipeline.contracts.user_notes import SOURCE_CONSOLE, make
-    if not str(text or "").strip() and not attachments and not faces:
-        return NoteStatus.empty, None
-    async with db_factory() as db:
-        session = await session_repo.get_for_owner(db, session_id, owner_id,
-                                                   organization_id=organization_id)
-        if session is None:
-            return NoteStatus.not_found, None
-        if getattr(session, "job_id", None):
-            return NoteStatus.running, session
-        extra = await _with_text(session, _carried_here(session, attachments, faces))
-        if not str(text or "").strip() and not extra:
-            return NoteStatus.empty, None
-        await session_repo.set_user_notes(db, session_id, [make(text, source=SOURCE_CONSOLE, **extra)])
-        await db.commit()
-        fresh = await session_repo.get_for_owner(db, session_id, owner_id,
-                                                 organization_id=organization_id)
-    return NoteStatus.added, fresh
-
-
 def _ours(content: str, messages: list) -> bool:
     """A turn the application wrote in the user's name (the stage's Proceed), or a click on a button we offered under
     our last message: never a requirement of the user's (contracts/user_notes.capture leaves both out too)."""
@@ -2184,7 +2164,7 @@ async def keep_route_set(session_id, row: dict, *, session_repo, db_factory) -> 
     return messages, kept
 
 
-__all__ = ["STILL_RUNNING_REPLY", "GateChange", "GateTransition", "InboundMessage", "NoteStatus",
-           "add_console_note", "ask_flow_kind", "keep_one_place_ask",
+__all__ = ["STILL_RUNNING_REPLY", "GateChange", "GateTransition", "InboundMessage",
+           "ask_flow_kind", "keep_one_place_ask",
            "MessageOutcome", "MessageStatus", "PreviousRun", "accept", "keep_reply_once", "keep_route_set", "arm_for_press",
            "persist_turn", "take_back_turn_reply"]
