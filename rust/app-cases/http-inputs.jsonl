@@ -318,6 +318,10 @@
 {"name": "post-admin-plan-unknown", "method": "POST", "path": "/api/v1/admin/ops/organizations/0b000000-0000-4000-8000-000000000001/manual-plan", "headers": {"X-Admin-Key": "recording-admin-key-example", "Content-Type": "application/json"}, "body": "{\"plan\": \"gold\"}"}
 {"name": "post-admin-plan-live-subscription", "method": "POST", "path": "/api/v1/admin/ops/organizations/0a000000-0000-4000-8000-000000000001/manual-plan", "headers": {"X-Admin-Key": "recording-admin-key-example", "Content-Type": "application/json"}, "body": "{\"plan\": \"enterprise\"}"}
 {"name": "post-admin-plan-bad-org-id", "method": "POST", "path": "/api/v1/admin/ops/organizations/not-an-org/manual-plan", "headers": {"X-Admin-Key": "recording-admin-key-example", "Content-Type": "application/json"}, "body": "{\"plan\": \"team\"}"}
+{"name": "get-runs-limit-3", "method": "GET", "path": "/api/v1/simulation?limit=3", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-runs-page-2", "method": "GET", "path": "/api/v1/simulation?limit=3&cursor=MjAyNi0wMy0wOFQxMjowMDowMCswMDowMHwwYTEwYjAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDc=", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-runs-other-org", "method": "GET", "path": "/api/v1/simulation", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-runs-no-org", "method": "GET", "path": "/api/v1/simulation", "headers": {"X-User-Id": "nobody@example.com"}}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

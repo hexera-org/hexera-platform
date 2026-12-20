@@ -59,6 +59,7 @@ fn limit_param(query: Option<&str>) -> Result<Option<i64>, ()> {
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     match route {
         "GET /api/v1/projects" => list(req).await,
+        "GET /api/v1/simulation" => list_runs(req).await,
         _ => one(route, params, req).await,
     }
 }
@@ -369,7 +370,7 @@ fn asks_missed(fr: &Map<String, Value>) -> Result<Option<i64>, String> {
 }
 
 /// `final_result.review_outcome_of`.
-fn review_outcome_of(fr: &Map<String, Value>) -> Result<Option<&'static str>, String> {
+pub(crate) fn review_outcome_of(fr: &Map<String, Value>) -> Result<Option<&'static str>, String> {
     let caveats: Vec<&Map<String, Value>> = match get(fr, "requirement_caveats") {
         v if !truthy(v) => Vec::new(),
         Value::Array(a) => a.iter().filter_map(Value::as_object).collect(),
@@ -411,7 +412,7 @@ fn review_outcome_of(fr: &Map<String, Value>) -> Result<Option<&'static str>, St
 }
 
 /// `api/v1/simulation.py` `mesh_kind_of` for a lean run row.
-fn mesh_kind(purpose: Option<&str>, fr: &Map<String, Value>) -> Option<&'static str> {
+pub(crate) fn mesh_kind(purpose: Option<&str>, fr: &Map<String, Value>) -> Option<&'static str> {
     let from_final = get(fr, "purpose");
     let purpose = match purpose.filter(|p| !p.is_empty()) {
         Some(p) => p.to_owned(),
@@ -659,4 +660,138 @@ fn group(
             .cmp(&(a.0.unwrap_or(DateTime::<Utc>::MIN_UTC), &a.1))
     });
     Ok(out.into_iter().map(|(_, _, v)| v).collect())
+}
+
+/// `GET /api/v1/simulation` (`api/v1/simulation.py` `list_jobs`): the caller's runs, one page.
+async fn list_runs(req: Request) -> Response {
+    let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
+        return to_python(req).await;
+    };
+    let (Ok(limit), Ok(cursor)) = (
+        super::pagination::single(&pairs, "limit"),
+        super::pagination::single(&pairs, "cursor"),
+    ) else {
+        return to_python(req).await;
+    };
+    let limit = match limit {
+        None => 25,
+        Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => match v.parse::<i64>()
+        {
+            Ok(n) => n,
+            Err(_) => return to_python(req).await,
+        },
+        Some(_) => return to_python(req).await,
+    };
+    let before = match cursor.filter(|c| !c.is_empty()) {
+        None => None,
+        Some(c) => match super::pagination::canonical_cursor(c) {
+            Some(b) => Some(b),
+            None => return to_python(req).await,
+        },
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    match runs_page(&principal, limit, before).await {
+        Ok(body) => respond(StatusCode::OK, &body),
+        Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
+    }
+}
+
+/// `svc.list_runs` with `listing.page`, each row as `list_jobs` renders it.
+async fn runs_page(
+    p: &auth::Principal,
+    limit: i64,
+    before: Option<(DateTime<Utc>, uuid::Uuid)>,
+) -> Result<Value, String> {
+    let bounded = pagination_rs::port::clamp_limit(limit)?;
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("simulation_jobs", p);
+    let base = format!(
+        "SELECT simulation_jobs.id::text AS id, simulation_jobs.status::text AS status, simulation_jobs.created_at, simulation_jobs.ended_at, \
+         simulation_jobs.current_attempt, simulation_jobs.failed_reason::text AS failed_reason, \
+         simulation_jobs.dispute_operation_key IS NOT NULL AS is_rerun, simulation_jobs.dispatch_payload, simulation_jobs.final_result, \
+         coalesce(chat_sessions.domain, nullif(jsonb_extract_path_text(simulation_jobs.dispatch_payload, 'domain'), '')) AS task_label, \
+         geometry_sources.original_filename \
+         FROM simulation_jobs LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id \
+         LEFT OUTER JOIN geometry_sources ON geometry_sources.id = simulation_jobs.geometry_source_id WHERE {where_}"
+    );
+    let order = " ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC";
+    let rows = match before {
+        None => sqlx::query(&format!("{base}{order} LIMIT $2")).bind(arg).bind(bounded + 1).fetch_all(pool).await,
+        Some((t, id)) => {
+            sqlx::query(&format!("{base} AND (simulation_jobs.created_at, simulation_jobs.id) < ($2, $3::uuid){order} LIMIT $4"))
+                .bind(arg)
+                .bind(t)
+                .bind(id)
+                .bind(bounded + 1)
+                .fetch_all(pool)
+                .await
+        }
+    }
+    .map_err(|e| e.to_string())?;
+    let has_more = i64::try_from(rows.len()).unwrap_or(i64::MAX) > bounded;
+    let window = &rows[..rows
+        .len()
+        .min(usize::try_from(bounded).unwrap_or(usize::MAX))];
+    let col = |e: sqlx::Error| e.to_string();
+    let empty = Map::new();
+    let mut items = Vec::with_capacity(window.len());
+    for r in window {
+        let payload: Option<Value> = r.try_get("dispatch_payload").map_err(col)?;
+        let final_result: Option<Value> = r.try_get("final_result").map_err(col)?;
+        let fr = final_result
+            .as_ref()
+            .and_then(Value::as_object)
+            .unwrap_or(&empty);
+        // mesh_kind_of reads the payload's purpose (str(x or "")), then the record's
+        let purpose = payload
+            .as_ref()
+            .and_then(Value::as_object)
+            .and_then(|m| m.get("purpose"))
+            .filter(|v| truthy(v))
+            .map(to_str);
+        // `_review_outcome` never breaks a read: an error reads as None
+        let outcome = final_result
+            .as_ref()
+            .and_then(Value::as_object)
+            .map(|m| review_outcome_of(m).ok().flatten())
+            .unwrap_or(None);
+        let filename: Option<String> = r.try_get("original_filename").map_err(col)?;
+        items.push(json!({
+            "id": r.try_get::<String, _>("id").map_err(col)?,
+            "status": r.try_get::<Option<String>, _>("status").map_err(col)?,
+            "task_label": r.try_get::<Option<String>, _>("task_label").map_err(col)?,
+            "is_rerun": r.try_get::<Option<bool>, _>("is_rerun").map_err(col)?.unwrap_or(false),
+            "created_at": iso(r.try_get("created_at").map_err(col)?),
+            "ended_at": iso(r.try_get("ended_at").map_err(col)?),
+            "attempts": r.try_get::<Option<i32>, _>("current_attempt").map_err(col)?,
+            "failed_reason": r.try_get::<Option<String>, _>("failed_reason").map_err(col)?,
+            "review_outcome": outcome,
+            "geometry_filename": filename.filter(|f| !f.is_empty()),
+            "mesh_kind": mesh_kind(purpose.as_deref(), fr),
+        }));
+    }
+    let next_cursor = match window.last() {
+        Some(last) if has_more => {
+            let t: DateTime<Utc> = last.try_get("created_at").map_err(col)?;
+            let id: uuid::Uuid =
+                uuid::Uuid::parse_str(&last.try_get::<String, _>("id").map_err(col)?)
+                    .map_err(|e| e.to_string())?;
+            Value::String(super::pagination::cursor_for(t, id)?)
+        }
+        _ => Value::Null,
+    };
+    Ok(json!({ "items": items, "next_cursor": next_cursor }))
 }

@@ -108,6 +108,8 @@ enum P {
     Tuple(Vec<P>),
     Set(Vec<P>),
     Dict(Vec<(P, P)>),
+    /// An instance (a pydantic model, a namespace): its class name and attributes.
+    Obj(String, Vec<(P, P)>),
     Other(Value),
 }
 
@@ -136,11 +138,19 @@ fn from_value(v: Value) -> P {
 }
 
 fn from_object(mut m: Map<String, Value>) -> P {
-    if m.len() == 2 && (m.contains_key("$object") || m.contains_key("$repr")) {
+    if m.len() == 2 && m.contains_key("$object") && m.contains_key("attrs") {
+        let name = m["$object"].as_str().unwrap_or("object").to_string();
+        return match from_value(m.remove("attrs").unwrap_or(Value::Null)) {
+            P::Dict(attrs) => P::Obj(name, attrs),
+            _ => P::Other(Value::Object(m)),
+        };
+    }
+    if m.len() == 2 && m.contains_key("$repr") && m.contains_key("text") {
         return P::Other(Value::Object(m));
     }
+    // pyconv sends a dict as a marker only when it is shaped like one: other `$` keys are data.
     let only = (m.len() == 1).then(|| m.keys().next().cloned()).flatten();
-    let Some(key) = only.filter(|k| k.starts_with('$')) else {
+    let Some(key) = only.filter(|k| MARKERS.contains(&k.as_str())) else {
         return P::Dict(
             m.into_iter()
                 .map(|(k, x)| (P::Str(k), from_value(x)))
@@ -235,6 +245,7 @@ fn to_value(p: &P) -> Value {
         P::Dict(d) => {
             json!({"$dict": d.iter().map(|(k, x)| json!([to_value(k), to_value(x)])).collect::<Vec<_>>()})
         }
+        P::Obj(name, attrs) => json!({"$object": name, "attrs": to_value(&P::Dict(attrs.clone()))}),
         P::Other(v) => v.clone(),
     }
 }
@@ -250,8 +261,9 @@ fn marker(v: &Value) -> Option<&str> {
 }
 
 /// `type(v).__name__`.
-fn type_name(v: &P) -> &'static str {
+fn type_name(v: &P) -> String {
     match v {
+        P::Obj(name, _) => return name.clone(),
         P::Nil => "NoneType",
         P::Bool(_) => "bool",
         P::Int(_) => "int",
@@ -268,6 +280,27 @@ fn type_name(v: &P) -> &'static str {
             Some("$int") => "int",
             _ => "object",
         },
+        P::Obj(..) => "object",
+    }
+    .into()
+}
+
+/// The bytes of a `bytes` value.
+fn bytes_of(v: &P) -> Option<Vec<u8>> {
+    match v {
+        P::Other(o) => match o.get("$bytes") {
+            Some(Value::Array(b)) => Some(b.iter().filter_map(|x| u8::try_from(x.as_u64()?).ok()).collect()),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// `_g(obj, key)`: a mapping's item or an object's attribute, `None` when it has neither.
+fn attr<'a>(v: &'a P, key: &str) -> &'a P {
+    match v {
+        P::Dict(d) | P::Obj(_, d) => dget(d, key).unwrap_or(&NIL),
+        _ => &NIL,
     }
 }
 
@@ -281,6 +314,7 @@ fn truthy(v: &P) -> bool {
         P::Str(t) => !t.is_empty(),
         P::List(a) | P::Tuple(a) | P::Set(a) => !a.is_empty(),
         P::Dict(d) => !d.is_empty(),
+        P::Obj(..) => true,
         P::Other(o) => !matches!(o.get("$bytes"), Some(Value::Array(b)) if b.is_empty()),
     }
 }
@@ -348,6 +382,11 @@ fn iterate(v: &P) -> Result<Vec<P>, String> {
         P::List(a) | P::Tuple(a) | P::Set(a) => Ok(a.clone()),
         P::Dict(d) => Ok(d.iter().map(|(k, _)| k.clone()).collect()),
         P::Str(t) => Ok(t.chars().map(|c| P::Str(c.to_string())).collect()),
+        _ if bytes_of(v).is_some() => Ok(bytes_of(v)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|b| P::Int(b.into()))
+            .collect()),
         _ => Err(format!(
             "TypeError: '{}' object is not iterable",
             type_name(v)
