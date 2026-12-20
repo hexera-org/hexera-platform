@@ -66,9 +66,8 @@ The API process itself reads CAD with OCP for some calls today. These need the o
 Python geometry workers through (an open design item in HANDOFF.md).
 
 - `POST /api/v1/upload/direct/{upload_id}/finalize`, `POST /api/v1/upload/step-file`.
-- `POST /api/v1/simulation/{job_id}/faces/at` (face pick on a finished run; `face_among` for mid-surfaces). The stage's
-  `POST /api/v1/geometry/{session_id}/check/faces/at` is in Rust through the geometry service (ADR-012) when
-  `GEOMETRY_SERVICE_URL` is set, Python's otherwise.
+- (both face picks, the stage's `.../check/faces/at` and a finished run's `/simulation/{job_id}/faces/at`, are in Rust
+  through the geometry service (ADR-012) when `GEOMETRY_SERVICE_URL` is set, Python's otherwise)
 - `POST /api/v1/geometry/{session_id}/check/model`, `.../check/model/read`, `.../check/parts`,
   `.../check/parts/finalize`, `.../check/retry`, `.../check/confirm` (writes that enqueue worker steps).
 

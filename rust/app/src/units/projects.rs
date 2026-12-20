@@ -18,6 +18,8 @@ use crate::auth::{self, Credential};
 mod cancel_read;
 #[path = "engine_tables.rs"]
 mod engine_tables;
+#[path = "finished_face.rs"]
+mod finished_face;
 #[path = "geometry_files.rs"]
 mod geometry_files;
 #[path = "job_status.rs"]
@@ -97,6 +99,16 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
+    if route == "POST /api/v1/simulation/{job_id}/faces/at" {
+        // ADR-012: the face computed by the geometry service when one is deployed; Python's otherwise
+        if auth::needs_python(req.headers()) || !crate::geometry::configured() {
+            return to_python(req).await;
+        }
+        let Some(job_id) = canonical_param(&params, "job_id") else {
+            return to_python(req).await;
+        };
+        return finished_face::handle(job_id, req).await;
+    }
     if route == "POST /api/v1/geometry/{session_id}/check/faces/at" {
         // ADR-012: computed by the geometry service when one is deployed; Python's otherwise
         if auth::needs_python(req.headers()) || !crate::geometry::configured() {

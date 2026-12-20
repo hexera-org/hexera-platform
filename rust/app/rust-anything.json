@@ -48,7 +48,8 @@
         "GET /api/v1/geometry/{session_id}/check/thickness",
         "GET /api/v1/geometry/{session_id}/check/shell-surface",
         "POST /api/v1/geometry/{session_id}/check/retry",
-        "POST /api/v1/geometry/{session_id}/check/faces/at"
+        "POST /api/v1/geometry/{session_id}/check/faces/at",
+        "POST /api/v1/simulation/{job_id}/faces/at"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },

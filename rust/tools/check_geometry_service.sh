@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at and
-# GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) asked of
+# POST /api/v1/simulation/{job}/faces/at (a finished run's face pick), GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) asked of
 # the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
@@ -75,9 +75,19 @@ CASES = [(S5, {"point_m": [0.005, 0.005, 0.0]}), (S5, {"point_m": [0.005, 0.005,
          (S5, {"point_m": [0.005, 0.005]}), (S5, {"point_m": ["0.005", 0.005, 0]})]
 CASES += [(S5, None), (S6, None), (S1, None), (SB, None), ("%7B" + S5 + "%7D", None)]  # the Thickness view
 CASES += [(sid, "sizes") for sid in (S5, S6, S1, SB, "0a5e0000-0000-4000-8000-000000000003")]  # the Sizes view
-LEFT = 2  # the two bodies pydantic judges
+J5, J6, JB = "0a10b000-0000-4000-8000-000000000005", "0a10b000-0000-4000-8000-000000000006", "0b10b000-0000-4000-8000-000000000001"
+RUN = [(J5, {"point_m": [0.005, 0.005, 0.0]}), (J5, {"point_m": [0.005, 0.005, 0.0], "patch": "Mid_1"}),
+       (J5, {"point_m": [5, 5, 5]}), (J5, {}), (J5, {"point_m": [1, 2]}), (J5, {"point_m": [True, 0.005, 0]}),
+       (J5, {"point_m": [0.005, 0.005, 0], "normal": [0, 0, None]}), (J6, {"point_m": [0, 0, 0]}),
+       (JB, {"point_m": [0, 0, 0]}), (J5, {"point_m": ["1", 0, 0]}), (J5, [1, 2, 3])]
+CASES += [("run:" + j, b) for j, b in RUN]
+LEFT = 4  # the two bodies pydantic judges, and the two the finished-run pick leaves to Python (a string, a list)
 def ask(port, sid, body):
-    if body is None or body == "sizes":
+    if sid.startswith("run:"):
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{sid[4:]}/faces/at",
+                                     data=json.dumps(body).encode(),
+                                     headers={"X-User-Id": "recorder-user", "Content-Type": "application/json"})
+    elif body is None or body == "sizes":
         view = "thickness" if body is None else "plan-sizes"
         req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/{view}",
                                      headers={"X-User-Id": "recorder-user"})

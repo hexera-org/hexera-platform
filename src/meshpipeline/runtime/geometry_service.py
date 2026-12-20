@@ -51,9 +51,58 @@ async def _plan_sizes(args: dict):
     return await plan_sizes.next_payload(sid, session)
 
 
+#: job -> its mid-faces, read once per delivered run, as api/v1/simulation.py keeps them (the viewer payload is large)
+_MIDS_SEEN: dict = {}
+
+
+async def _mid_faces(job_id: str) -> dict:
+    """`api/v1/simulation._mid_faces`: a delivered shell's mid-faces as its place index holds them, or {}."""
+    from meshpipeline.application import mesh_lookup, run_context
+    if job_id in _MIDS_SEEN:
+        return _MIDS_SEEN[job_id]
+    try:
+        _job, viewer = await run_context._read(job_id)
+    except Exception:  # noqa: BLE001 - no index: the click is resolved as any other
+        return {}
+    index = mesh_lookup.index_of(viewer) or {}
+    mids = index.get("mid_faces")
+    got = dict(mids) if isinstance(mids, dict) else {}
+    if len(_MIDS_SEEN) >= 64:
+        _MIDS_SEEN.pop(next(iter(_MIDS_SEEN)))
+    _MIDS_SEEN[job_id] = got
+    return got
+
+
+async def _finished_face(args: dict):
+    """`api/v1/simulation.finished_face_at` after the backend has checked the run is the caller's and found its part's
+    session: a click on a drawn mid-surface is that mid-face (face_among), else the face under it (face_at); the
+    plain words beside the chip's label. None when the part kept no face map."""
+    import re
+
+    from meshpipeline.application import face_pick
+    from meshpipeline.cad.face_map import plain_label
+    sid, job_id, point, normal = str(args["session_id"]), str(args["job_id"]), args["point_m"], args.get("normal")
+    got = None
+    patch = str(args.get("patch") or "")
+    if re.compile(r"^Mid_\d+$").match(patch):
+        mids = await _mid_faces(job_id)
+        if (mids.get(patch) or {}).get("faces"):
+            got = await asyncio.to_thread(face_pick.face_among, sid, point, mids[patch]["faces"])
+            if got is not None and got.get("id"):
+                got = {**got, "patch": patch}
+    if got is None or not got.get("id"):
+        got = await asyncio.to_thread(face_pick.face_at, sid, point, normal)
+    if got is None:
+        return None
+    if got.get("label"):
+        got = {**got, "plain": plain_label(str(got["label"]))}
+    return got
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
-FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes}
+FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
+             "finished_face": _finished_face}
 
 
 def _token() -> str:
