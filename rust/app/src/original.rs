@@ -257,6 +257,9 @@ async fn journal_http(
 
 /// Sends the request to the original and passes its answer through. Each call is one fallback.
 pub async fn proxy(State(original): State<Original>, req: Request) -> Response {
+    if is_websocket(&req) {
+        return websocket(&original, req).await;
+    }
     let (parts, body) = req.into_parts();
     let target = parts
         .uri
@@ -266,15 +269,21 @@ pub async fn proxy(State(original): State<Original>, req: Request) -> Response {
     if let Some(mut file) = log() {
         let _ = writeln!(file, "{} {target}", parts.method);
     }
-    let Ok(body) = axum::body::to_bytes(body, 64 * 1024 * 1024).await else {
-        return (
-            StatusCode::PAYLOAD_TOO_LARGE,
-            "front door: request body too large or unreadable",
-        )
-            .into_response();
+    // The body streams through to the original (uploads up to the API's own 500 MB limit); it is
+    // only collected when the fallback journal has to note it.
+    let (body, sent) = if journal::enabled() {
+        let Ok(bytes) = axum::body::to_bytes(body, 64 * 1024 * 1024).await else {
+            return (
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "front door: request body too large or unreadable",
+            )
+                .into_response();
+        };
+        (reqwest::Body::from(bytes.clone()), Some(bytes))
+    } else {
+        (reqwest::Body::wrap_stream(body.into_data_stream()), None)
     };
     let method = parts.method.to_string();
-    let sent = journal::enabled().then(|| body.clone());
     let mut request = original
         .client
         .request(parts.method, format!("{}{target}", original.base))
@@ -562,4 +571,113 @@ pub async fn shutdown_signal() {
     {
         let _ = tokio::signal::ctrl_c().await;
     }
+}
+
+/// Whether the request asks to become a WebSocket.
+fn is_websocket(req: &Request) -> bool {
+    req.headers()
+        .get(header::UPGRADE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.eq_ignore_ascii_case("websocket"))
+}
+
+/// A WebSocket request for the original: its handshake is replayed to the original over a fresh
+/// connection; when the original switches protocols the two connections are spliced byte for byte,
+/// otherwise its refusal is answered as it is.
+async fn websocket(original: &Original, mut req: Request) -> Response {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let addr = original.base.trim_start_matches("http://").to_owned();
+    let Ok(mut upstream) = tokio::net::TcpStream::connect(&addr).await else {
+        return (
+            StatusCode::BAD_GATEWAY,
+            "front door: the original did not answer",
+        )
+            .into_response();
+    };
+    let target = req
+        .uri()
+        .path_and_query()
+        .map_or("/", |p| p.as_str())
+        .to_owned();
+    let mut head = format!("{} {target} HTTP/1.1\r\nHost: {addr}\r\n", req.method()).into_bytes();
+    for (name, value) in req.headers() {
+        if name != header::HOST {
+            head.extend_from_slice(name.as_str().as_bytes());
+            head.extend_from_slice(b": ");
+            head.extend_from_slice(value.as_bytes());
+            head.extend_from_slice(b"\r\n");
+        }
+    }
+    head.extend_from_slice(b"\r\n");
+    if upstream.write_all(&head).await.is_err() {
+        return (
+            StatusCode::BAD_GATEWAY,
+            "front door: the original did not answer",
+        )
+            .into_response();
+    }
+    // the original's answer head, up to the blank line
+    let mut buf = Vec::new();
+    let end = loop {
+        let mut chunk = [0u8; 4096];
+        match upstream.read(&mut chunk).await {
+            Ok(0) | Err(_) => {
+                return (
+                    StatusCode::BAD_GATEWAY,
+                    "front door: the original closed the handshake",
+                )
+                    .into_response();
+            }
+            Ok(n) => buf.extend_from_slice(&chunk[..n]),
+        }
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+        if buf.len() > 64 * 1024 {
+            return (
+                StatusCode::BAD_GATEWAY,
+                "front door: handshake answer too large",
+            )
+                .into_response();
+        }
+    };
+    let text = String::from_utf8_lossy(&buf[..end]).into_owned();
+    let mut lines = text.split("\r\n");
+    let status = lines
+        .next()
+        .and_then(|l| l.split(' ').nth(1))
+        .and_then(|c| c.parse::<u16>().ok())
+        .and_then(|c| StatusCode::from_u16(c).ok())
+        .unwrap_or(StatusCode::BAD_GATEWAY);
+    let mut response = Response::builder().status(status);
+    for line in lines.filter(|l| !l.is_empty()) {
+        if let Some((name, value)) = line.split_once(':') {
+            response = response.header(name.trim(), value.trim());
+        }
+    }
+    let rest = buf[end..].to_vec();
+    if status != StatusCode::SWITCHING_PROTOCOLS {
+        // a refusal: its body is what followed the head (the original closes after it)
+        let mut body = rest;
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            upstream.read_to_end(&mut body),
+        )
+        .await;
+        return response
+            .body(Body::from(body))
+            .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response());
+    }
+    let on_upgrade = hyper::upgrade::on(&mut req);
+    tokio::spawn(async move {
+        if let Ok(client) = on_upgrade.await {
+            let mut client = hyper_util::rt::TokioIo::new(client);
+            if client.write_all(&rest).await.is_ok() {
+                let _ = tokio::io::copy_bidirectional(&mut client, &mut upstream).await;
+            }
+        }
+    });
+    response
+        .body(Body::empty())
+        .unwrap_or_else(|_| StatusCode::BAD_GATEWAY.into_response())
 }

@@ -661,11 +661,13 @@ fn bundle_prefix_py(
 }
 
 fn family_targets_inner(
-    cells: f64,
-    ratio: f64,
+    cells: Bound<'_, PyAny>,
+    ratio: Bound<'_, PyAny>,
     base_as: String,
     dims: i64,
 ) -> Result<Vec<serde_json::Value>, String> {
+    let cells: serde_json::Value = crate::pyconv::FromPy::from_py(&cells)?;
+    let ratio: serde_json::Value = crate::pyconv::FromPy::from_py(&ratio)?;
     let out = port::family_targets(cells, ratio, base_as, dims)?;
     Ok(out)
 }
@@ -675,8 +677,8 @@ fn family_targets_inner(
 #[pyo3(name = "family_targets", signature = (cells, ratio, *, base_as=String::from("medium"), dims=3))]
 fn family_targets_py(
     py: Python<'_>,
-    cells: f64,
-    ratio: f64,
+    cells: Bound<'_, PyAny>,
+    ratio: Bound<'_, PyAny>,
     #[pyo3(from_py_with = crate::py_str::one_base_as)] base_as: String,
     dims: i64,
 ) -> PyResult<Py<PyAny>> {

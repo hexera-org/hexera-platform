@@ -11,8 +11,8 @@ path = "src/main.rs"
 
 [dependencies]
 axum = "0.8"
-reqwest = { version = "0.12.4", default-features = false }
-tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time"] }
+reqwest = { version = "0.12.4", default-features = false, features = ["stream"] }
+tokio = { version = "1", features = ["macros", "net", "rt-multi-thread", "signal", "time", "io-util"] }
 intake-formats-rs = { path = "../intake-formats-rs", default-features = false }
 serde_json = { version = "1.0.140", features = ["preserve_order", "float_roundtrip"] }
 redis = { version = "0.32", features = ["tokio-comp", "aio"] }
@@ -28,5 +28,7 @@ api-key-rs = { path = "../api-key-rs", default-features = false }
 getrandom = "0.3"
 tenant-scope-rs = { path = "../tenant-scope-rs", default-features = false }
 upload-rs = { path = "../upload-rs", default-features = false }
+hyper = { version = "1", features = ["http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
 
 [workspace]
