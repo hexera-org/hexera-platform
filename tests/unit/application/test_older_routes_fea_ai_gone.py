@@ -62,8 +62,8 @@ def test_the_card_s_notes_reading_asks_the_model(monkeypatch, route):
     assert model_on is True
 
 
-def test_the_fea_ai_step_runs_unless_a_caller_turns_it_off():
-    """engines/fea_ai.decide has no switch of its own left: only an explicit enabled=False (none in the product)
-    skips it."""
+def test_the_fea_ai_step_has_no_switch_left():
+    """engines/fea_ai.decide has no switch of its own left, not even an enabled= argument (wave 2 I: none in the
+    product ever passed one)."""
     from meshpipeline.engines import fea_ai as FA
-    assert inspect.signature(FA.decide).parameters["enabled"].default is True
+    assert "enabled" not in inspect.signature(FA.decide).parameters
