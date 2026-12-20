@@ -123,6 +123,10 @@ pub fn router() -> Router<Original> {
         )
         .route(
             "/api/v1/upload/direct",
+            post(route_13).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/ws/ticket",
             post(route_12).fallback(original::proxy),
         )
         .fallback(original::proxy)
@@ -238,6 +242,13 @@ async fn route_11(State(original): State<Original>, req: Request) -> Response {
 }
 
 async fn route_12(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TENANT_SCOPE") {
+        return original::proxy(State(original), req).await;
+    }
+    tenant_scope::handle("POST /api/v1/ws/ticket", HashMap::new(), req).await
+}
+
+async fn route_13(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("UPLOAD") {
         return original::proxy(State(original), req).await;
     }

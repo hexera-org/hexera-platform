@@ -588,7 +588,7 @@ fn parse_number_py(py: Python<'_>, number: Bound<'_, PyAny>) -> PyResult<Py<PyAn
 }
 
 fn next_minor_inner(rows: Bound<'_, PyAny>, name: String) -> Result<String, String> {
-    let rows: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&rows)?;
+    let rows: serde_json::Value = crate::pyconv::FromPy::from_py(&rows)?;
     let out = port::next_minor(rows, name)?;
     Ok(out)
 }
@@ -695,7 +695,7 @@ fn probed_plan_inner(
     base_as: String,
     engine: Option<String>,
 ) -> Result<serde_json::Value, String> {
-    let commands: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&commands)?;
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
     let out = port::probed_plan(session_id, commands, ratio, cells, base_as, engine)?;
     Ok(out)
 }
@@ -726,7 +726,7 @@ fn count_test_inner(
     engine: Option<String>,
     at: Option<Bound<'_, PyAny>>,
 ) -> Result<serde_json::Value, String> {
-    let commands: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&commands)?;
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
     let at: Option<serde_json::Value> = match &at {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
@@ -784,8 +784,8 @@ fn level_scaled_inner(
     how: String,
     dims: i64,
     engine: Option<String>,
-) -> Result<Vec<serde_json::Value>, String> {
-    let commands: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&commands)?;
+) -> Result<serde_json::Value, String> {
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
     let out = port::level_scaled(commands, scale, how, dims, engine)?;
     Ok(out)
 }
@@ -810,8 +810,8 @@ fn with_fix_inner(
     commands: Bound<'_, PyAny>,
     fix: Bound<'_, PyAny>,
 ) -> Result<Vec<serde_json::Value>, String> {
-    let commands: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&commands)?;
-    let fix: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&fix)?;
+    let commands: serde_json::Value = crate::pyconv::FromPy::from_py(&commands)?;
+    let fix: serde_json::Value = crate::pyconv::FromPy::from_py(&fix)?;
     let out = port::with_fix(commands, fix)?;
     Ok(out)
 }
@@ -834,8 +834,8 @@ fn level_fix_inner(
     delivered: Bound<'_, PyAny>,
     scale: f64,
 ) -> Result<serde_json::Value, String> {
-    let brief_commands: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&brief_commands)?;
-    let delivered: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&delivered)?;
+    let brief_commands: serde_json::Value = crate::pyconv::FromPy::from_py(&brief_commands)?;
+    let delivered: serde_json::Value = crate::pyconv::FromPy::from_py(&delivered)?;
     let out = port::level_fix(brief_commands, delivered, scale)?;
     Ok(out)
 }
@@ -859,16 +859,14 @@ fn shared_fix_inner(
     before: Option<Bound<'_, PyAny>>,
     dropped: Option<Bound<'_, PyAny>>,
 ) -> Result<Vec<serde_json::Value>, String> {
-    let levels: Vec<Vec<serde_json::Value>> = crate::pyconv::FromPy::from_py(&levels)?;
-    let before: Option<Vec<serde_json::Value>> = match &before {
+    let levels: serde_json::Value = crate::pyconv::FromPy::from_py(&levels)?;
+    let before: Option<serde_json::Value> = match &before {
         None => None,
         Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
-    let dropped: Option<Vec<String>> = match &dropped {
+    let dropped: Option<serde_json::Value> = match &dropped {
         None => None,
-        Some(v) => Some(
-            crate::pyconv::FromPy::from_py(v).map_err(|e| crate::pyconv::argument("dropped", e))?,
-        ),
+        Some(v) => Some(crate::pyconv::FromPy::from_py(v)?),
     };
     let out = port::shared_fix(levels, before, dropped)?;
     Ok(out)
@@ -889,7 +887,7 @@ fn shared_fix_py(
 }
 
 fn fix_words_inner(fix: Bound<'_, PyAny>) -> Result<String, String> {
-    let fix: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&fix)?;
+    let fix: serde_json::Value = crate::pyconv::FromPy::from_py(&fix)?;
     let out = port::fix_words(fix)?;
     Ok(out)
 }
@@ -902,7 +900,7 @@ fn fix_words_py(fix: Bound<'_, PyAny>) -> PyResult<String> {
 }
 
 fn fix_card_words_inner(fix: Bound<'_, PyAny>) -> Result<String, String> {
-    let fix: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&fix)?;
+    let fix: serde_json::Value = crate::pyconv::FromPy::from_py(&fix)?;
     let out = port::fix_card_words(fix)?;
     Ok(out)
 }
@@ -915,7 +913,7 @@ fn fix_card_words_py(fix: Bound<'_, PyAny>) -> PyResult<String> {
 }
 
 fn family_table_inner(members: Bound<'_, PyAny>, dims: i64) -> Result<serde_json::Value, String> {
-    let members: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&members)?;
+    let members: serde_json::Value = crate::pyconv::FromPy::from_py(&members)?;
     let out = port::family_table(members, dims)?;
     Ok(out)
 }

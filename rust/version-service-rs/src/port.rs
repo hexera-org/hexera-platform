@@ -362,6 +362,16 @@ fn hashable(v: &P) -> Result<(), String> {
     }
 }
 
+/// `text or "none"`.
+fn or_none(text: String) -> String {
+    if text.is_empty() { "none".into() } else { text }
+}
+
+/// `v or []`, iterated.
+fn items_or_none(v: Value) -> Result<Vec<P>, String> {
+    iterate(&or(&from_value(v), P::List(Vec::new())))
+}
+
 /// `dict(v)`.
 fn dict_of(v: &P) -> Result<Vec<(P, P)>, String> {
     if let P::Dict(d) = v {
@@ -1177,10 +1187,10 @@ fn number_words(major: &P, minor: &P) -> String {
 }
 
 /// Port of `next_minor` (`src/meshpipeline/application/version_service.py:395`).
-pub fn next_minor(rows: Vec<Value>, name: String) -> Result<String, String> {
+pub fn next_minor(rows: Value, name: String) -> Result<String, String> {
     let key = casefold(strip(&name));
     let mut live = Vec::new();
-    for r in rows.into_iter().map(from_value) {
+    for r in iterate(&from_value(rows))? {
         if matches!(get(&r, "deleted_at")?, P::Nil)
             && casefold(strip(&to_str(item(&r, "name")?))) == key
         {
@@ -1338,7 +1348,7 @@ pub fn family_targets(
 /// the port has none: the plan is the ratio-only one, said by no words.
 pub fn probed_plan(
     session_id: String,
-    commands: Vec<Value>,
+    commands: Value,
     ratio: f64,
     cells: f64,
     base_as: String,
@@ -1352,7 +1362,7 @@ pub fn probed_plan(
 /// count probe (see [`probed_plan`]) there is no fit, and the reason says so.
 pub fn count_test(
     session_id: String,
-    commands: Vec<Value>,
+    commands: Value,
     ratio: f64,
     cells: f64,
     base_as: String,
@@ -1410,25 +1420,30 @@ pub fn family_budget_words(pay: Value) -> Result<String, String> {
 
 /// Port of `level_scaled` (`src/meshpipeline/application/version_service.py:1259`).
 pub fn level_scaled(
-    commands: Vec<Value>,
+    commands: Value,
     scale: f64,
     how: String,
     dims: i64,
     engine: Option<String>,
-) -> Result<Vec<Value>, String> {
+) -> Result<Value, String> {
     let engine = engine.filter(|e| !e.is_empty());
     if (scale - 1.0).abs() <= 1e-9 || dims != 3 || engine.as_deref().unwrap_or("gmsh") != "gmsh" {
         return Ok(commands);
     }
-    for c in &commands {
-        if truthy(get(&from_value(c.clone()), "level_scale")?) {
+    let items = iterate(&from_value(commands.clone()))?;
+    for c in &items {
+        if truthy(get(c, "level_scale")?) {
             return Ok(commands);
         }
     }
     let head = json!({"op": "auto_refinement", "on": true, "where": ["all"],
         "level_scale": float_value(round6(scale)),
         "sources": {"level_scale": {"from": "derived", "how": how}}});
-    Ok(std::iter::once(head).chain(commands).collect())
+    Ok(Value::Array(
+        std::iter::once(head)
+            .chain(items.iter().map(to_value))
+            .collect(),
+    ))
 }
 
 // ------------------------------------------------------------- the same fix on every level
@@ -1502,16 +1517,15 @@ fn sorted_by_key(items: Vec<P>) -> Result<Vec<Value>, String> {
 }
 
 /// Port of `with_fix` (`src/meshpipeline/application/version_service.py:1339`).
-pub fn with_fix(commands: Vec<Value>, fix: Vec<Value>) -> Result<Vec<Value>, String> {
-    let fix: Vec<P> = fix
+pub fn with_fix(commands: Value, fix: Value) -> Result<Vec<Value>, String> {
+    let fix: Vec<P> = items_or_none(fix)?
         .into_iter()
-        .map(from_value)
         .filter(is_command)
         .map(|c| what(&c))
         .collect();
     let keys = fix.iter().map(key_of).collect::<Result<Vec<_>, _>>()?;
     let mut out = Vec::new();
-    for c in commands.into_iter().map(from_value) {
+    for c in items_or_none(commands)? {
         if matches!(c, P::Dict(_)) && !keys.contains(&key_of(&c)?) {
             out.push(to_value(&c));
         }
@@ -1543,15 +1557,10 @@ fn scaled(c: &P, scale: f64) -> Result<P, String> {
 }
 
 /// Port of `level_fix` (`src/meshpipeline/application/version_service.py:1346`).
-pub fn level_fix(
-    brief_commands: Vec<Value>,
-    delivered: Vec<Value>,
-    scale: f64,
-) -> Result<Value, String> {
+pub fn level_fix(brief_commands: Value, delivered: Value, scale: f64) -> Result<Value, String> {
     let mut given: Vec<(String, String)> = Vec::new();
-    for c in brief_commands
+    for c in items_or_none(brief_commands)?
         .into_iter()
-        .map(from_value)
         .filter(is_command)
     {
         let (k, r) = (key_of(&c)?, rounded(&c)?);
@@ -1561,7 +1570,7 @@ pub fn level_fix(
         }
     }
     let mut last: Vec<(String, P)> = Vec::new();
-    for c in delivered.into_iter().map(from_value).filter(is_command) {
+    for c in items_or_none(delivered)?.into_iter().filter(is_command) {
         let (k, w) = (key_of(&c)?, what(&c));
         match last.iter_mut().find(|l| l.0 == k) {
             Some(l) => l.1 = w,
@@ -1600,49 +1609,51 @@ pub fn level_fix(
 ///
 /// `dropped` defaults to `()` in the source.
 pub fn shared_fix(
-    levels: Vec<Vec<Value>>,
-    before: Option<Vec<Value>>,
-    dropped: Option<Vec<String>>,
+    levels: Value,
+    before: Option<Value>,
+    dropped: Option<Value>,
 ) -> Result<Vec<Value>, String> {
-    let gone = dropped.unwrap_or_default();
+    let gone = items_or_none(dropped.unwrap_or(Value::Null))?;
+    gone.iter().try_for_each(hashable)?;
+    let gone_has = |k: &str| gone.iter().any(|g| matches!(g, P::Str(t) if t == k));
     let mut out: Vec<(String, P)> = Vec::new();
-    let mut put =
-        |out: &mut Vec<(String, P)>, k: String, c: P| match out.iter_mut().find(|o| o.0 == k) {
-            Some(o) => o.1 = c,
-            None => out.push((k, c)),
-        };
-    for c in before
-        .unwrap_or_default()
+    let put = |out: &mut Vec<(String, P)>, k: String, c: P| match out.iter_mut().find(|o| o.0 == k)
+    {
+        Some(o) => o.1 = c,
+        None => out.push((k, c)),
+    };
+    for c in items_or_none(before.unwrap_or(Value::Null))?
         .into_iter()
-        .map(from_value)
         .filter(is_command)
     {
         let k = key_of(&c)?;
-        if !gone.contains(&k) {
+        if !gone_has(&k) {
             put(&mut out, k, what(&c));
         }
     }
-    for c in levels.into_iter().flatten().map(from_value) {
-        let k = key_of(&c)?;
-        if gone.contains(&k) {
-            continue;
-        }
-        let op = to_str(get(&c, "op")?);
-        if let Some((_, had)) = out
-            .iter()
-            .find(|o| o.0 == k)
-            .filter(|_| !size_keys(&op).is_empty())
-        {
-            let mut keep = true;
-            for f in size_keys(&op) {
-                let (a, b) = (num(get(had, f)?)?, num(get(&c, f)?)?);
-                keep &= matches!((a, b), (Some(a), Some(b)) if a <= b);
-            }
-            if keep {
+    for fix in iterate(&from_value(levels))? {
+        for c in iterate(&fix)? {
+            let k = key_of(&c)?;
+            if gone_has(&k) {
                 continue;
             }
+            let op = to_str(get(&c, "op")?);
+            if let Some((_, had)) = out
+                .iter()
+                .find(|o| o.0 == k)
+                .filter(|_| !size_keys(&op).is_empty())
+            {
+                let mut keep = true;
+                for f in size_keys(&op) {
+                    let (a, b) = (num(get(had, f)?)?, num(get(&c, f)?)?);
+                    keep &= matches!((a, b), (Some(a), Some(b)) if a <= b);
+                }
+                if keep {
+                    continue;
+                }
+            }
+            put(&mut out, k, c);
         }
-        put(&mut out, k, c);
     }
     sorted_by_key(out.into_iter().map(|(_, c)| c).collect())
 }
@@ -1678,9 +1689,9 @@ fn place_words(w: &P) -> Result<String, String> {
 }
 
 /// Port of `fix_words` (`src/meshpipeline/application/version_service.py:1406`).
-pub fn fix_words(fix: Vec<Value>) -> Result<String, String> {
+pub fn fix_words(fix: Value) -> Result<String, String> {
     let mut out = Vec::new();
-    for c in fix.into_iter().map(from_value) {
+    for c in items_or_none(fix)? {
         let mut c = dict_of(&c)?;
         let op = to_str(&or(&dpop(&mut c, "op").unwrap_or(s("")), s("")));
         let w = dpop(&mut c, "where").unwrap_or(P::Nil);
@@ -1732,11 +1743,7 @@ pub fn fix_words(fix: Vec<Value>) -> Result<String, String> {
                 .join(" "),
         );
     }
-    Ok(if out.is_empty() {
-        "none".into()
-    } else {
-        out.join(" · ")
-    })
+    Ok(or_none(out.join(" · ")))
 }
 
 /// `sorted({...})` of floats: one of each value, smallest first.
@@ -1752,9 +1759,9 @@ fn sorted_set(values: Vec<f64>) -> Vec<f64> {
 }
 
 /// Port of `fix_card_words` (`src/meshpipeline/application/version_service.py:1436`).
-pub fn fix_card_words(fix: Vec<Value>) -> Result<String, String> {
+pub fn fix_card_words(fix: Value) -> Result<String, String> {
     let mut groups: Vec<(String, Vec<Vec<(P, P)>>)> = Vec::new();
-    for c in fix.into_iter().map(from_value).filter(is_command) {
+    for c in items_or_none(fix)?.into_iter().filter(is_command) {
         let P::Dict(d) = c else { continue };
         let op = to_str(dget(&d, "op").unwrap_or(&NIL));
         match groups.iter_mut().find(|g| g.0 == op) {
@@ -1812,11 +1819,7 @@ pub fn fix_card_words(fix: Vec<Value>) -> Result<String, String> {
         }
         out.push(line);
     }
-    Ok(if out.is_empty() {
-        "none".into()
-    } else {
-        out.join(" · ")
-    })
+    Ok(or_none(out.join(" · ")))
 }
 
 /// `_facts_of(build)`: the facts that are not `None`, by `str` key.
@@ -1853,11 +1856,11 @@ fn cell_h(facts: &P, dims: i64) -> Result<Option<f64>, String> {
 }
 
 /// Port of `family_table` (`src/meshpipeline/application/version_service.py:1980`).
-pub fn family_table(members: Vec<Value>, dims: i64) -> Result<Value, String> {
+pub fn family_table(members: Value, dims: i64) -> Result<Value, String> {
     let opt = |x: Option<f64>| x.map_or(P::Nil, P::Float);
     let mut rows = Vec::new();
     let mut cells_of = Vec::new();
-    for m in members.into_iter().map(from_value) {
+    for m in iterate(&from_value(members))? {
         let build = get(&m, "build_obj")?.clone();
         let facts = if matches!(build, P::Nil) {
             P::Dict(Vec::new())

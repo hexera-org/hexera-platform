@@ -49,6 +49,9 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
+    if route == "POST /api/v1/ws/ticket" {
+        return ws_ticket(req).await;
+    }
     let (allowed, req) = if route.starts_with("PUT") {
         let (parts, body) = req.into_parts();
         let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
@@ -235,4 +238,149 @@ async fn save_repair(p: &Principal, allowed: bool) -> Result<(StatusCode, Value)
         StatusCode::OK,
         json!({ "auto_accept_repairs": allowed, "can_change": current["can_change"] }),
     ))
+}
+
+/// `_UUID_RE` (version-4 UUID, any letter case) without the trailing newline Python's `$` also lets
+/// through: such an id is Python's to answer.
+fn v4_uuid(s: &str) -> bool {
+    let b = s.as_bytes();
+    let hex = |i: usize| b[i].is_ascii_hexdigit();
+    b.len() == 36
+        && [8, 13, 18, 23].iter().all(|&i| b[i] == b'-')
+        && (0..36).filter(|i| ![8, 13, 18, 23].contains(i)).all(hex)
+        && b[14] == b'4'
+        && matches!(b[19].to_ascii_lowercase(), b'8' | b'9' | b'a' | b'b')
+}
+
+/// `POST /api/v1/ws/ticket` (`api/v1/ws.py` `issue_ws_ticket`): a one-use, 30-second ticket for one
+/// job's live stream, stored as `adapters/ws_ticket/redis.py` stores it.
+async fn ws_ticket(req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+        return respond(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            &json!({ "detail": "body too large" }),
+        );
+    };
+    let json_body = parts
+        .headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    let job_id = json_body
+        .then(|| serde_json::from_slice::<Value>(&bytes).ok())
+        .flatten()
+        .and_then(|v| v.get("job_id").and_then(Value::as_str).map(str::to_owned))
+        .filter(|j| !j.ends_with('\n'));
+    let Some(job_id) = job_id else {
+        return to_python(Request::from_parts(parts, Body::from(bytes))).await;
+    };
+    let req = Request::from_parts(parts, Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return respond(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &json!({ "detail": "unexpected credential" }),
+            );
+        }
+    };
+    if !v4_uuid(&job_id) {
+        return respond(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            &json!({ "detail": "Invalid job_id format" }),
+        );
+    }
+    let Some(pool) = crate::db::pool() else {
+        return respond(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &json!({ "detail": "database settings unreadable" }),
+        );
+    };
+    let (where_, arg) = match uuid::Uuid::parse_str(&p.organization_id) {
+        Ok(org) => (
+            "simulation_jobs.organization_id = $1::uuid",
+            org.to_string(),
+        ),
+        Err(_) => ("simulation_jobs.owner_id = $1", p.owner_id.clone()),
+    };
+    let found: Result<Option<(uuid::Uuid,)>, _> =
+        sqlx::query_as(&format!("SELECT simulation_jobs.id FROM simulation_jobs WHERE simulation_jobs.id = $2::uuid AND {where_}"))
+            .bind(arg)
+            .bind(job_id.to_lowercase())
+            .fetch_optional(pool)
+            .await;
+    match found {
+        Ok(Some(_)) => {}
+        Ok(None) => {
+            return respond(
+                StatusCode::NOT_FOUND,
+                &json!({ "detail": "Job not found or access denied" }),
+            );
+        }
+        Err(e) => {
+            return respond(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &json!({ "detail": e.to_string() }),
+            );
+        }
+    }
+    match issue_ticket(&p.owner_id, &job_id).await {
+        Ok(ticket) => respond(
+            StatusCode::OK,
+            &json!({ "ticket": ticket, "expires_in_seconds": 30 }),
+        ),
+        Err(_) => respond(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &json!({ "detail": "Live updates are temporarily unavailable - please retry shortly." }),
+        ),
+    }
+}
+
+/// `RedisWsTicketStore.issue`: `secrets.token_urlsafe(32)` under `<prefix>wsticket:<ticket>`, value
+/// `owner\0job`, expiring after 30 seconds.
+async fn issue_ticket(owner_id: &str, job_id: &str) -> Result<String, String> {
+    let mut raw = [0u8; 32];
+    getrandom::fill(&mut raw).map_err(|e| e.to_string())?;
+    const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut ticket = String::new();
+    for chunk in raw.chunks(3) {
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |n, (i, &b)| n | u32::from(b) << (16 - 8 * i));
+        for i in 0..=chunk.len() {
+            ticket.push(char::from(A[(n >> (18 - 6 * i) & 63) as usize]));
+        }
+    }
+    let prefix = crate::python_api::optional_env("REDIS_KEY_PREFIX", "");
+    let client = redis::Client::open(crate::python_api::optional_env(
+        "REDIS_URL",
+        "redis://localhost:6379/0",
+    ))
+    .map_err(|e| e.to_string())?;
+    let mut conn = client
+        .get_multiplexed_async_connection()
+        .await
+        .map_err(|e| e.to_string())?;
+    let _: () = redis::cmd("SET")
+        .arg(format!("{prefix}wsticket:{ticket}"))
+        .arg(format!("{owner_id}\0{job_id}"))
+        .arg("EX")
+        .arg(30)
+        .query_async(&mut conn)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(ticket)
 }

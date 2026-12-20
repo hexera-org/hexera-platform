@@ -56,7 +56,8 @@
       "routes": [
         "GET /api/v1/organization",
         "GET /api/v1/organization/repair-settings",
-        "PUT /api/v1/organization/repair-settings"
+        "PUT /api/v1/organization/repair-settings",
+        "POST /api/v1/ws/ticket"
       ],
       "switch": "RUST_ANYTHING_UNIT_TENANT_SCOPE"
     },

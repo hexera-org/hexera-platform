@@ -177,3 +177,181 @@
 {"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": 455166, "worst_shape": 0.21, "under_floor": 0, "mesh_volume_mm3": 125000.0}}}, {"role": "medium", "build": 4, "build_obj": {"status": "notes", "facts": {"cells": 1000000, "worst_shape": 0.18, "volume_mm3": 125000}}}, {"role": "fine", "build": 5, "build_obj": {"status": "failed", "facts": {"cells": 2197000, "worst_shape": null}}}], 2], "kwargs": {}}
 {"fn": "family_table", "args": [[{"role": "coarse", "build": null}, {"role": "medium", "build": 2, "build_obj": {"status": "passed", "facts": {"cells": 0}}}, {"role": "fine", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": 8000, "domain_volume_mm3": 0, "volume_mm3": 64}}}], 3], "kwargs": {}}
 {"fn": "family_table", "args": [[{"role": "fine", "build_obj": {"facts": null}}], 3], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", 1e-300], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", -0.0], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", 12345.678], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", 9.9999e-05], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", 999.95], "kwargs": {}}
+{"fn": "value_words", "args": ["nodes", -2.5], "kwargs": {}}
+{"fn": "value_words", "args": ["cells", 100000.0], "kwargs": {}}
+{"fn": "value_words", "args": ["layer_cover_pct", 100], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", "ẞ"], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", {"$tuple": [1, 2]}], "kwargs": {}}
+{"fn": "value_words", "args": ["growth", {"$tuple": [1]}], "kwargs": {}}
+{"fn": "parse_number", "args": ["v١.٢"], "kwargs": {}}
+{"fn": "parse_number", "args": ["１.２"], "kwargs": {}}
+{"fn": "parse_number", "args": ["𝟏.𝟐"], "kwargs": {}}
+{"fn": "parse_number", "args": ["v1.2\n"], "kwargs": {}}
+{"fn": "parse_number", "args": ["1.2\u001c"], "kwargs": {}}
+{"fn": "parse_number", "args": [" 1.2"], "kwargs": {}}
+{"fn": "parse_number", "args": ["1.2​"], "kwargs": {}}
+{"fn": "parse_number", "args": ["V0.0"], "kwargs": {}}
+{"fn": "parse_number", "args": ["v 12.345"], "kwargs": {}}
+{"fn": "parse_number", "args": ["0001.9999"], "kwargs": {}}
+{"fn": "parse_number", "args": [{"$tuple": ["1"]}], "kwargs": {}}
+{"fn": "parse_number", "args": [["v1.2"]], "kwargs": {}}
+{"fn": "parse_number", "args": [{"v": "1.2"}], "kwargs": {}}
+{"fn": "parse_number", "args": ["it's 1.2"], "kwargs": {}}
+{"fn": "parse_number", "args": [-1.5], "kwargs": {}}
+{"fn": "parse_number", "args": [{"$int": "1000000000000000000000000000000"}], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "STRAẞE", "major": 3, "minor": 1}], "strasse"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "ꭰbc", "major": 3, "minor": 1}], "Ꭰbc"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "ıx", "major": 1, "minor": 1}], "IX"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "ΟΔΟΣ", "major": 1, "minor": 4}], "οδος"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": "2"}, {"name": "a", "major": 2, "minor": 1}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": 2}, {"name": "a", "major": "2", "minor": 1}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": null}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": [1]}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": {"x": 1}}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": true}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1.5, "minor": 2}, {"name": "A", "major": 1.5, "minor": 2.0}, {"name": "A", "major": 1, "minor": 9}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 9223372036854775807, "minor": 9223372036854775807}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": "A", "major": 1, "minor": 2}, {"name": "A", "major": 1}], "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": null, "major": 1, "minor": 2}], "None"], "kwargs": {}}
+{"fn": "next_minor", "args": [[{"name": [1, "a"], "major": 1, "minor": 2}], "[1, 'a']"], "kwargs": {}}
+{"fn": "next_minor", "args": ["ab", "a"], "kwargs": {}}
+{"fn": "next_minor", "args": [{"rows": 1}, "a"], "kwargs": {}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": {"$num": "Infinity"}, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": {"$num": "NaN"}, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 1e+20, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": " -1_000 ", "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": "١٢", "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": "1__0", "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": true, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": [3], "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": "ab", "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": [1], "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": [[1, 2, 3]], "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": [["a", 1], ["a", 2], "xy"], "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": [[[1], 2]], "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": 5, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": [1], "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": {"a": 1, "b": 2}, "bytes": 1.5}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": 7}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": true}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": "Wing", "major": 1.0, "minor": [2], "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"cells": 3400000, "worst_shape": 0.23}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": 1765000000}], "kwargs": {"latest": false}}
+{"fn": "shape", "args": [{"id": "v_abc", "name": {"$tuple": ["a"]}, "major": 1, "minor": 2, "build_number": 7, "follows_id": "v_prev", "note": "first cut", "key_numbers": {"$tuple": 1}, "bundle": {"files": ["mesh.msh", "report.json"], "bytes": 123456}, "family": null, "created_by": "Ada", "created_at": "2026-12-01T10:00:00Z"}], "kwargs": {"latest": false}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": {"ǆx_y": 1, "ŉa": 2, "ᾳb": 3, "ﬁne": 4, "ßa": 5, "aΣ": 6, "_lead_": 7, "ᾲ": 8, "ꭰ": 9, "ა": 10, "": 11, "İx": 12}}, null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": [["cells", 5]]}, null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": "x"}, null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": "ab", "key_numbers": {"cells": 3400000, "worst_shape": 0.23, "base_size_mm": 4, "custom_fact": 12.5}}, null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7.0, "note": "first cut", "labels": ["a - b - c", "  spaced  - x"], "key_numbers": {"cells": 3400000, "worst_shape": 0.23, "base_size_mm": 4, "custom_fact": 12.5}}, null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": 3.5, "major": true, "minor": null, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": {"cells": 3400000, "worst_shape": 0.23, "base_size_mm": 4, "custom_fact": 12.5}}, {"major": [1], "minor": {"a": 1}}], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": {"cells": 3400000, "worst_shape": 0.23, "base_size_mm": 4, "custom_fact": 12.5}}, [1]], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": {"cells": 3400000, "worst_shape": 0.23, "base_size_mm": 4, "custom_fact": 12.5}}, "x"], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", {"name": "Wing", "major": 1, "minor": 2, "build": 7, "note": "first cut", "labels": ["Ansys Fluent mesh (.msh) - needs a licence", "Settings"], "key_numbers": {"cells": 3400000, "worst_shape": 0.23, "base_size_mm": 4, "custom_fact": 12.5}}, {"minor": 1}], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", "x", null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", [1], null], "kwargs": {}}
+{"fn": "version_card", "args": ["vp_1", 5, null], "kwargs": {}}
+{"fn": "family_targets", "args": [42, 2], "kwargs": {}}
+{"fn": "family_targets", "args": [42, 2], "kwargs": {"dims": 7}}
+{"fn": "family_targets", "args": [3, 10], "kwargs": {"base_as": "fine", "dims": 2}}
+{"fn": "family_targets", "args": [7, 3], "kwargs": {"base_as": "coarse"}}
+{"fn": "family_targets", "args": [-5, -2], "kwargs": {}}
+{"fn": "family_targets", "args": [0, 0], "kwargs": {}}
+{"fn": "family_targets", "args": [1, 1], "kwargs": {"dims": 9223372036854775807}}
+{"fn": "family_targets", "args": [5, -1], "kwargs": {"dims": 9223372036854775807}}
+{"fn": "family_targets", "args": [5, 0], "kwargs": {"dims": 4}}
+{"fn": "family_targets", "args": [{"$int": "100000000000000000000"}, 2], "kwargs": {}}
+{"fn": "family_targets", "args": [2, {"$int": "100000000000000000000"}], "kwargs": {}}
+{"fn": "family_targets", "args": [2.5, {"$int": "100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}], "kwargs": {}}
+{"fn": "family_targets", "args": [true, 2], "kwargs": {}}
+{"fn": "family_targets", "args": [1e+300, 2], "kwargs": {"dims": 3}}
+{"fn": "family_targets", "args": [1, 1e-200], "kwargs": {"dims": 2}}
+{"fn": "family_targets", "args": [12345, 1.0], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], 3], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], 2], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], 1], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], -1], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], 0], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], 4], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "coarse", "build": 3, "build_obj": {"status": "passed", "facts": {"cells": -455166, "volume_mm3": 5}}}, {"role": "medium", "build": 4, "build_obj": {"status": "passed", "facts": {"cells": 1000000, "volume_mm3": -5}}}, {"role": "fine", "build": 5, "build_obj": {"status": "passed", "facts": [["cells", 2197000], ["mesh_volume_mm3", 1e-300]]}}], -2], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "a", "build_obj": "x"}, {"role": "b", "build_obj": {"status": "notes", "facts": {"cells": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}}}], 3], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "a", "build_obj": {"facts": "xy"}}], 3], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "a", "build_obj": {"facts": {"$dict": [[1, 2], ["cells", 5], ["volume_mm3", 1e+308]]}}}, {"role": "b", "build_obj": {"facts": {"cells": 1e-300}}}], 3], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "a", "build_obj": {"facts": {"cells": 5e-324, "volume_mm3": 1e+308}}}], -1], "kwargs": {}}
+{"fn": "family_table", "args": [[{"build_obj": null}], 3], "kwargs": {}}
+{"fn": "family_table", "args": ["ab", 3], "kwargs": {}}
+{"fn": "family_table", "args": [[{"role": "a", "build_obj": {"status": ["passed"], "facts": {"cells": 3}}}, {"role": "b", "build_obj": {"facts": {"cells": {"$num": "Infinity"}}}}, {"role": "c", "build_obj": {"facts": {"cells": true, "under_floor": 2, "worst_shape": {"$num": "NaN"}}}}], 3], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "size", "size_mm": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}, "where": ["F1"]}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "size", "where": [{"sphere": [1, 2, 3, "r"]}]}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "size", "where": [{"sphere": [1, null, 3, 4]}]}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "size", "where": [{"sphere": [true, 2.5e-07, [1], 4]}]}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "size", "where": [{"sphere": [1, 2, 3, {"a": 1}]}]}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "size", "where": [{"sphere": "abcd"}, "F1", 3, null]}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": "", "where": null, "faces": ["F3"], "value": {"$num": "NaN"}, "big": {"$num": "Infinity"}, "x_mm": 1e+16, "y_mm": 1.5e-05, "op2": "w"}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": null, "where": [], "faces": "F9", "_mm": 2}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"op": 3, "where": "all"}, {"op": "a_b_c", "where": "None"}, {"op": "x", "where": {"a": 1}}]], "kwargs": {}}
+{"fn": "fix_words", "args": [[[[1, 2], ["op", "size"]]]], "kwargs": {}}
+{"fn": "fix_words", "args": [[[[1, "x"], ["op", "size"]]]], "kwargs": {}}
+{"fn": "fix_words", "args": [["ab", "cd"]], "kwargs": {}}
+{"fn": "fix_words", "args": [[["op"]]], "kwargs": {}}
+{"fn": "fix_words", "args": [[{"$tuple": [["op", "size"], ["size_mm", 2]]}]], "kwargs": {}}
+{"fn": "fix_words", "args": ["x"], "kwargs": {}}
+{"fn": "fix_words", "args": [{"op": "size"}], "kwargs": {}}
+{"fn": "fix_card_words", "args": [[{"op": "growth", "rate": true}, {"op": "growth", "rate": 1.5}, {"op": "growth", "rate": "x"}]], "kwargs": {}}
+{"fn": "fix_card_words", "args": [[{"op": "size", "size_mm": 2, "where": ["all"]}, {"op": "size", "size_mm": 2.0, "where": ["all", "F1"]}, {"op": "size", "size_mm": true, "where": {"$tuple": ["F1"]}}]], "kwargs": {}}
+{"fn": "fix_card_words", "args": [[{"op": "size", "size_mm": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]], "kwargs": {}}
+{"fn": "fix_card_words", "args": [[{"op": "graded_size", "near_mm": 1e-05, "far_mm": 123456, "where": ["E1", "E2"]}, {"op": "mesh_faces_as_one", "faces": []}]], "kwargs": {}}
+{"fn": "fix_card_words", "args": [[{"op": "custom_op", "x_mm": 3}, {"op": "small_features", "below_mm": 0.1}, {"op": "optimise", "rate": 2}]], "kwargs": {}}
+{"fn": "fix_card_words", "args": [[[[1, 2], ["op", "size"]]]], "kwargs": {}}
+{"fn": "fix_card_words", "args": ["ab"], "kwargs": {}}
+{"fn": "fix_card_words", "args": [{"op": "x"}], "kwargs": {}}
+{"fn": "level_fix", "args": [[{"op": "size", "size_mm": 3, "where": ["F1"]}], [{"op": "size", "size_mm": 4, "where": ["F1"]}], 0.0], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "expression_size", "expression": "0.1*x", "where": ["F2"]}], 1.3], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "expression_size", "expression": "", "where": ["F2"]}, {"op": "graded_size", "near_mm": 0, "far_mm": 2.5, "where": ["E1"]}], 1.3], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "size", "size_mm": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}, "where": ["F1"]}], 1.0], "kwargs": {}}
+{"fn": "level_fix", "args": [[{"op": "size", "size_mm": 3.00004, "where": ["F1"], "params": {"b": 1.23456, "a": [1, 2.000001, "x"]}}], [{"op": "size", "size_mm": 3.0, "where": ["F1"], "params": {"a": [1, 2, "x"], "b": 1.235}}], 1.0], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "size", "size_mm": 3.0, "where": ["Fé", "F😀", "F\u0001"], "faces": ["b", "a", "B", "é", 10, 9], "edges": "E1", "parts": {"x": 1}}, {"op": "size", "where": [{"sphere": [0, 1e+16, 1e-05, 2.5]}]}], 2.0], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "size", "size_mm": {"$num": "Infinity"}, "where": ["F1"]}, {"op": "size", "size_mm": 1e+308, "where": ["F2"]}], 1e-10], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "rework"}, {"op": "count_target", "elements": 3}, {"op": ["size"], "size_mm": 2}], {"$num": "NaN"}], "kwargs": {}}
+{"fn": "level_fix", "args": [[], [{"op": "size", "size_mm": 2, "where": ["F1"]}], {"$num": "Infinity"}], "kwargs": {}}
+{"fn": "level_fix", "args": ["ab", {"op": "size"}, 1.0], "kwargs": {}}
+{"fn": "with_fix", "args": ["ab", [{"op": "size", "size_mm": 1}]], "kwargs": {}}
+{"fn": "with_fix", "args": [[{"op": "size", "size_mm": 1, "faces": [3, "a", 2.5, null, true]}], {"op": "x"}], "kwargs": {}}
+{"fn": "with_fix", "args": [[{"op": "size", "size_mm": 1}], [{"op": "size", "id": "x", "$tuple": 1}]], "kwargs": {}}
+{"fn": "with_fix", "args": [[{"op": "size", "size_mm": 1}], [{"op": "growth", "id": "x", "$int": "5"}]], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"op": "size", "size_mm": 0.5, "where": ["F1"]}]], [], "ab"], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"op": "size", "size_mm": 0.5, "where": ["F1"]}]], [], [["x"]]], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"op": "size", "size_mm": 0.5, "where": ["F1"]}], "ab"]], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"op": "size", "size_mm": 0.5, "where": ["F1"]}], 5]], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"op": "size", "size_mm": 0.5, "where": ["F1"]}], [{"op": "size", "size_mm": 0.5, "where": ["F1"]}], [{"op": "size", "size_mm": "x", "where": ["F1"]}]]], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"op": "graded_size", "near_mm": 1, "far_mm": 3}, {"op": "graded_size", "near_mm": 2, "far_mm": 2}, {"op": "graded_size", "near_mm": 1, "far_mm": 3}]]], "kwargs": {}}
+{"fn": "shared_fix", "args": [[[{"size_mm": 1}, {"op": null}]], [{"op": "size", "size_mm": 9}, {"op": "size", "size_mm": 8}]], "kwargs": {}}
+{"fn": "shared_fix", "args": ["ab"], "kwargs": {}}
+{"fn": "level_scaled", "args": ["ab", 1.3, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [{"op": "x"}, 1.3, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [null, 1.0, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [[{"op": "x", "level_scale": [0]}, 5], 1.3, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [[{"op": "x"}], {"$num": "NaN"}, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [[{"op": "x"}], {"$num": "Infinity"}, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [[{"op": "x"}], -1e-09, "how"], "kwargs": {}}
+{"fn": "level_scaled", "args": [[{"op": "x"}], 1.23456749999, "hé"], "kwargs": {"dims": 3, "engine": "gmsh"}}
+{"fn": "family_budget_words", "args": [{"plan": "ab", "fixes": 1}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [{}, {"kept": 0}, {"kept": [1]}], "fixes": {"$int": "1000000000000000000000000000000"}}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [], "fixes": {"$num": "Infinity"}}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [], "fixes": "x"}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [], "fixes": [1]}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [], "fixes": -2, "mode": "as_set"}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [1]}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": {"a": 1}}], "kwargs": {}}
+{"fn": "family_budget_words", "args": [{"plan": [], "fixes": " 7 "}], "kwargs": {}}
+{"fn": "count_words", "args": [100000], "kwargs": {}}
+{"fn": "count_words", "args": [-99999.5], "kwargs": {}}
+{"fn": "count_words", "args": [99999.5], "kwargs": {}}
+{"fn": "count_words", "args": [-100000], "kwargs": {}}
+{"fn": "count_words", "args": [999999.99], "kwargs": {}}
+{"fn": "count_words", "args": [99999999.99], "kwargs": {}}
+{"fn": "count_words", "args": [1000000000000000.0], "kwargs": {}}
+{"fn": "count_words", "args": [-0.5], "kwargs": {}}
+{"fn": "count_words", "args": [5e-324], "kwargs": {}}
