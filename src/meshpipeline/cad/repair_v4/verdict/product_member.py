@@ -32,6 +32,7 @@ from meshpipeline.cad.repair_v4.limits import PRODUCT_MESH_THREADS, PRODUCT_TIME
 from meshpipeline.cad.repair_v4.verdict.panel import (
     INFRASTRUCTURE_KIND,
     TIMEOUT_KIND,
+    Located,
     MemberResult,
     inner_timeout_s,
     signal_verdict,
@@ -90,6 +91,65 @@ def _float(x: Any) -> float | None:
         return None
 
 
+#: max cusp/problem points pulled from quality.json's `fea_set_aside.places_mm` into `Located`
+MAX_LOCATED_POINTS = 12
+
+
+def _extract_failure_details(rec: dict) -> tuple[str, list[Located]]:
+    """Classify a `product_fea` failure and extract 3D failure coordinates (in mm) for CRS site localization.
+
+    Pulls gmsh error text from `quality.fatal`, `stderr_tail`, and `stdout_tail` through `mesh_probe.classify`, and
+    reads `quality.fea_set_aside.places_mm` (already in mm). Falls back to `MESH_FAILED_KIND` when the failure is not
+    a recognised geometric kind."""
+    from meshpipeline.cad.repair.mesh_probe import OTHER, classify
+
+    q = rec.get("quality") or {}
+    fatal = q.get("fatal")
+    if isinstance(fatal, list):
+        fatal_text = "\n".join(str(x) for x in fatal if x)
+    elif fatal:
+        fatal_text = str(fatal)
+    else:
+        fatal_text = ""
+    parts = [p for p in (fatal_text, str(rec.get("stderr_tail") or ""), str(rec.get("stdout_tail") or "")) if p]
+    combined = "\n".join(parts)
+    failure = classify(combined, combined.splitlines()) if combined else None
+
+    if failure is not None and failure.kind != OTHER:
+        kind = failure.kind
+    elif q.get("fea_inverted") or "inverted" in fatal_text.lower():
+        kind = "inverted_elements"
+    else:
+        kind = MESH_FAILED_KIND
+
+    located: list[Located] = []
+    seen: set[tuple[float, float, float]] = set()
+    if failure is not None and failure.point is not None:
+        scale = 1.0 if q.get("fea_mesh_scale") == "mm" else PMC.DEFAULT_TO_METRES
+        pt = (
+            round(float(failure.point[0]) / scale, 4),
+            round(float(failure.point[1]) / scale, 4),
+            round(float(failure.point[2]) / scale, 4),
+        )
+        seen.add(pt)
+        located.append(Located(entity=None, xyz=pt, mesher_tag="product_fea_point"))
+
+    set_aside = q.get("fea_set_aside")
+    if isinstance(set_aside, dict):
+        for raw in (set_aside.get("places_mm") or ()):
+            if len(located) >= MAX_LOCATED_POINTS:
+                break
+            if isinstance(raw, (list, tuple)) and len(raw) == 3:
+                try:
+                    pt = (round(float(raw[0]), 4), round(float(raw[1]), 4), round(float(raw[2]), 4))
+                except (TypeError, ValueError):
+                    continue
+                if pt not in seen:
+                    seen.add(pt)
+                    located.append(Located(entity=None, xyz=pt, mesher_tag="product_fea_cusp"))
+    return kind, located
+
+
 def member_result(name: str, call: CallResult) -> MemberResult:
     """The pool's answer for one product pass as the member's result (see the module docstring for whose fault each
     outcome is). A kernel call that failed for any other reason raises `CheckerUnavailable`, like every member."""
@@ -106,7 +166,7 @@ def member_result(name: str, call: CallResult) -> MemberResult:
     rec = call.value
     status = str(rec.get("status") or "")
     q = rec.get("quality") or {}
-    sicn, elements = _float(q.get("min_sicn")), _int(q.get("elements"))
+    sicn, elements = _float(q.get("min_sicn")), _int(q.get("elements") or q.get("cells"))
     if status == "pass":
         bodies = rec.get("bodies", 1)
         note = (f"{elements} elements, " if elements else "") + (
@@ -122,7 +182,8 @@ def member_result(name: str, call: CallResult) -> MemberResult:
     if status == "plan_failed":
         return MemberResult(name, "fail", PLAN_FAILED_KIND, _message(rec), [], None, 0, call.seconds)
     if status == "fail":
-        return MemberResult(name, "fail", MESH_FAILED_KIND, _message(rec), [], sicn, elements, call.seconds)
+        kind, located = _extract_failure_details(rec)
+        return MemberResult(name, "fail", kind, _message(rec), located, sicn, elements, call.seconds)
     raise CheckerUnavailable(f"{name}: mesh_product_fea returned an unknown status {status!r}")
 
 

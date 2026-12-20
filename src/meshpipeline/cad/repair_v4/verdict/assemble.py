@@ -326,7 +326,13 @@ def _assemble(
     runner = run_panel or _panel_module().run_panel
     # the TARGET is never doomed-capped: once any other member failed, the cap would cut the one answer that decides
     # (`clean_of`) to 60 s. A panel without the target (every search verdict, `portable` mode) is capped as before.
+    # When layer 1 already failed (`not valid.ok`), `clean_of` is guaranteed False and `product_fea` opens no sites or
+    # defects, so skip the expensive product pass and keep only the proxy panel.
     has_target = any(getattr(m, "name", None) == TARGET_MEMBER for m in chosen)
+    if has_target and not valid.ok:
+        chosen = [m for m in chosen if getattr(m, "name", None) != TARGET_MEMBER]
+        has_target = False
+        _phase("target_skipped_invalid")
     results, clipped, rerun = _mesh_members(pool, step, chosen, tier, cache, runner, panel_threads,
                                             allow_cap=not has_target, rerun_clipped=not has_target)
     diag = _mesh_diagnostics(pool, step, diagnostics or (), tier, cache, runner, panel_threads)

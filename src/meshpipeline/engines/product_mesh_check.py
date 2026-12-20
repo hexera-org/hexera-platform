@@ -34,10 +34,11 @@ from pathlib import Path
 from typing import Any
 
 #: bump when the pass or its pass rule changes, so a cached CRS verdict made by an older pass is not reused
-CHECK_VERSION = 1
+CHECK_VERSION = 2
 #: the unit of the STEP files CRS judges (its workspaces and their exports are millimetres), in metres
 DEFAULT_TO_METRES = 1e-3
-QUALITY_KEYS = ("min_sicn", "fatal", "valid", "elements", "fea_algorithm3d", "min_sicn_curved", "notes")
+QUALITY_KEYS = ("min_sicn", "fatal", "valid", "elements", "cells", "fea_algorithm3d", "min_sicn_curved",
+                "fea_set_aside", "fea_inverted", "fea_mesh_scale", "notes")
 
 
 def plan(src: Path, ws: Path, to_metres: float, threads: int | None = None) -> dict:
@@ -112,11 +113,12 @@ def run(src: Path, *, to_metres: float = DEFAULT_TO_METRES, timeout_s: float = 1
         left = timeout_s - (time.monotonic() - t0)
         if left < 1.0:
             return done("timeout", stage="plan")
-        rc, _stdout, stderr, late = _run_child([exe, "-m", "meshpipeline.engines.gmsh.driver", str(ws)], left)
+        rc, stdout, stderr, late = _run_child([exe, "-m", "meshpipeline.engines.gmsh.driver", str(ws)], left)
         if late:
             return done("timeout", stage="mesh")
         out["rc"] = rc
-        out["stderr_tail"] = (stderr or "")[-400:]
+        out["stdout_tail"] = (stdout or "")[-2000:]
+        out["stderr_tail"] = (stderr or "")[-2000:]
         q = ws / "quality.json"
         try:
             quality = json.loads(q.read_text()) if q.is_file() else {}

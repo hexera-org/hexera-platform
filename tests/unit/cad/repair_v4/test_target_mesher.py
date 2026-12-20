@@ -187,6 +187,23 @@ def test_a_proxy_lost_to_the_pool_does_not_hide_the_targets_answer(monkeypatch) 
     assert not v.inconclusive and v.clean
 
 
+def test_final_verdict_skips_product_fea_when_layer1_is_invalid(monkeypatch) -> None:
+    monkeypatch.setattr(assemble, "check_valid", lambda pool, step, *, original_units: _valid(False))
+    monkeypatch.setattr(assemble, "check_faithful_steps", lambda *a, **k: None)
+    ran: list[list[str]] = []
+
+    def run_panel(pool, step, members, *, timeout_s, doomed_cap_s=None, panel_threads=1, order=None, retries=1):
+        ran.append([m.name for m in members])
+        return [_r(m.name, "fail", None, "overlapping_facets") for m in members]
+
+    members = [SimpleNamespace(name="product_fea", config={"profile": "product_fea"}),
+               SimpleNamespace(name="gmsh_prod", config={"profile": "gmsh_prod"})]
+    v = assemble.final_verdict(object(), "x.step", "x.step", members=members, run_panel=run_panel)
+    assert ran == [["gmsh_prod"]]
+    assert v.target is None
+    assert v.clean is False and v.meshes_with_hexera is False and not v.inconclusive
+
+
 # --------------------------------------------------------------------------- the product member's parsing
 
 
@@ -295,3 +312,60 @@ def test_an_input_only_the_target_refuses_is_blind_to_the_search() -> None:
     assert target_blind(v("fail", valid=False)) is False        # layer 1 does
     assert target_blind(v("pass")) is False
     assert target_blind(v(None)) is False                       # portable mode: no target
+
+
+def test_product_member_extracts_error_kind_located_points_and_cells() -> None:
+    # gmsh PLC error in metres -> mm point + classified kind
+    r_plc = PM.member_result("product_fea", _call({
+        "status": "fail", "rc": 1, "quality": {"cells": 500},
+        "stderr_tail": "Error : A segment and a facet intersect at point (0.012, -0.005, 0.003)",
+    }))
+    assert r_plc.error_kind == "edge_through_face"
+    assert r_plc.elements == 500
+    assert len(r_plc.located) == 1 and r_plc.located[0].xyz == (12.0, -5.0, 3.0)
+
+    # fea_set_aside cusp points (already mm) + fea_inverted -> inverted_elements
+    r_inv = PM.member_result("product_fea", _call({
+        "status": "fail", "rc": 0,
+        "quality": {
+            "cells": 1200, "valid": False, "fea_inverted": 3,
+            "fatal": ["3 inverted elements"],
+            "fea_set_aside": {"places_mm": [[1.5, 2.5, 3.5], [4.0, 5.0, 6.0]]},
+        },
+    }))
+    assert r_inv.error_kind == "inverted_elements"
+    assert [loc.xyz for loc in r_inv.located] == [(1.5, 2.5, 3.5), (4.0, 5.0, 6.0)]
+
+
+def test_target_bridgeable_checks_actionable_signals() -> None:
+    from meshpipeline.cad.repair_v4.verdict.panel import Located
+    from meshpipeline.cad.repair_v5.engine import target_bridgeable
+
+    def v(*, status: str = "fail", kind: str | None = PM.MESH_FAILED_KIND, located=(), soft=()):
+        target = MemberResult("product_fea", status, kind, "", list(located), None, 0, 1.0)  # type: ignore[arg-type]
+        return SimpleNamespace(valid=SimpleNamespace(ok=True, hard=[], soft=list(soft), unbounded=False),
+                               panel=[_r("gmsh_prod", "pass")], target=target)
+
+    assert target_bridgeable(v(), solids=1) is False
+    assert target_bridgeable(v(located=[Located(None, (1.0, 2.0, 3.0), "product_fea_point")]), solids=1) is True
+    assert target_bridgeable(v(), solids=2) is True
+    assert target_bridgeable(v(soft=[SimpleNamespace(code="small_edge")]), solids=1) is True
+    assert target_bridgeable(v(status="timeout", kind="timeout"), solids=2) is False
+    assert target_bridgeable(v(kind=PM.PLAN_FAILED_KIND), solids=2) is False
+
+
+def test_defects_of_maps_bridged_product_fea_member_to_gmsh_prod() -> None:
+    from meshpipeline.cad.repair_v4.seq import defects_of
+    from meshpipeline.cad.repair_v4.types import Site
+
+    site = Site(
+        id="S1", kind="intersection", entities=["F1"], xyz=[(12.0, -5.0, 3.0)],
+        meshers_failing=["product_fea"], dist_over_h=None,
+        graph={"mesher_faces": ["F1"],
+               "failures": [{"mesher": "product_fea", "error_kind": "edge_through_face", "message": ""}]},
+        view_png=None,
+    )
+    verdict = SimpleNamespace(valid=_valid(True), panel=[_r("gmsh_prod", "pass")],
+                              target=_r("product_fea", "fail", None, "edge_through_face"))
+    defects = defects_of(verdict, [site])
+    assert len(defects) == 1 and defects[0].member == "gmsh_prod" and defects[0].code == "edge_through_face"

@@ -235,8 +235,11 @@ def defects_of(verdict: Any, sites: Sequence[Site], ws: Any = None) -> list[Defe
             if not code or (code, site.id) in seen:
                 continue
             seen.add((code, site.id))
+            raw_member = str(failure.get("mesher") or "") or None
+            # `product_fea` is never re-run inside local_verify; re-check its bridged defects with the cheap proxy.
+            member = "gmsh_prod" if raw_member == "product_fea" else raw_member
             out.append(Defect(id=site.id, kind=MESHER, code=code, entities=faces or tuple(site.entities),  # type: ignore[arg-type]
-                              member=str(failure.get("mesher") or "") or None, xyz=_points(site), box=_box(site),
+                              member=member, xyz=_points(site), box=_box(site),
                               measurement=_measure(site, faces or tuple(site.entities))))
     return order_defects(out)
 

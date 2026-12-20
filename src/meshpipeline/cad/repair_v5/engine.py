@@ -16,7 +16,7 @@ import shutil
 import tempfile
 import time
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, is_dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -297,18 +297,32 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
     try:
         if v_in.clean:
             return passthrough("the input is already clean: nothing to repair")
-        if target_blind(v_in):
+        blind = target_blind(v_in)
+        if blind and not target_bridgeable(v_in, solids=solids):
             return passthrough("Hexera's mesh pass refuses the input but the cheap checks the repair ranks with pass "
                                "it and layer 1 finds nothing: nothing to aim a repair at")
         file_wall = max(0.0, deadline_s - t0)
+        proxy_in = _proxy_full_verdict(v_in)
+        start_verdict: Any = proxy_in
         if getattr(v_in, "out_of_scope", False):
             start = ws                    # an unbounded input skips the staged healer (repair_v4 lane C9)
         else:
             EV.enter("heal")
-            staged = run_staged(pool, ws, cheap_members=adaptive_cheap_members(v_in), budget_s=HEAL_SHARE * file_wall)
+            staged = run_staged(pool, ws, cheap_members=adaptive_cheap_members(v_in), budget_s=HEAL_SHARE * file_wall,
+                                baseline_verdict=proxy_in)
             EV.enter("heal_confirm")
-            confirm_staged(pool, ws, staged, full=lambda w: judge.full(pool, w, source), input_verdict=v_in)
+            conf = confirm_staged(pool, ws, staged, full=lambda w: judge.full(pool, w, source), input_verdict=v_in)
             start = staged.ws
+            if conf.verdict is not None:
+                start_verdict = conf.verdict
+            elif start.brep_path == ws.brep_path:
+                start_verdict = proxy_in
+            else:
+                start_verdict = None
+        if blind and start_verdict is not None and is_dataclass(start_verdict) and not isinstance(start_verdict, type):
+            # Carry `v_in.target` into the class loop's start verdict with `clean=False` so round 1 runs the conformal
+            # pass and aims at any failure coordinates `product_fea` reported rather than exiting immediately on proxy pass.
+            start_verdict = replace(start_verdict, target=v_in.target, clean=False)
         route = _route()
         # THE FILE'S MODEL BUDGET (owner, 2026-12-02): $2-5 by part complexity, never above the run's cap; the search
         # spends all of it but the verifier's reserve, so the verifier always has room for its one call
@@ -339,9 +353,10 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         wall.set_file_reserve(reserve)   # lane F: a full-limit re-run of a clipped member never takes the delivery's
         outcome = repair_v5(pool, start, source, judge=judge, sites_of=judge.sites, h_mm=h_mm,
                             wall_s=float(rcfg.CRS_V5_SEARCH_WALL_S) * scale,
-                            fallback=fallback if rcfg.CRS_V5_FALLBACK else None, clock=clock, trace=trace,
+                            fallback=fallback if (rcfg.CRS_V5_FALLBACK and not blind) else None,
+                            clock=clock, trace=trace,
                             sources=(*T.DEFAULT_SOURCES, *((agent,) if agent is not None else ())),
-                            ai_describe=describe, reserve_s=reserve)
+                            ai_describe=describe, reserve_s=reserve, start_verdict=start_verdict)
         changed = outcome.best.brep_path != ws.brep_path
         EV.enter("deliver", changed=changed, **EV.NO_DEFECT)
         loss = check_loss(pool, ws.brep_path, outcome.best.brep_path, union=True) if changed else None
@@ -350,6 +365,9 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         # members that finished; the gate ranks it by what it measured (`bound_score`), and the delivery re-judges it
         delivered = S.deliverable(stand_in, v_in, loss=loss, score_fn=bound_score)
         out_v = v_in if delivered is None else S.final_of(judge)(pool, delivered, source)
+        if blind and delivered is not None and not getattr(out_v, "clean", False):
+            # Target-blind safety gate: never deliver an edit unless `product_fea` itself confirms it now meshes.
+            delivered, out_v = None, v_in
         # CRS rule 3: the metric half of "still the same part" on what is delivered (the verifier decides on top of
         # it); the destroyed-part signal is one of its metrics and no longer refuses the delivery
         sp = (same_part(getattr(out_v, "faithful", None), loss, delivered.history,
@@ -411,17 +429,53 @@ def _run(pool: Any, source: str, dest: str, work: str, *, digest: str, deadline_
         wall.set_file_reserve(None)
 
 
+def _proxy_full_verdict(v_in: Any) -> Any:
+    """Turn the input's FINAL verdict (`v_in`) into a proxy-only FULL verdict for `run_staged` and `repair_v5` so the
+    unchanged input is not re-meshed by `gmsh_prod` and layer 1 after `judge.final` already measured it. Returns None
+    when `v_in` has no usable proxy panel or any proxy member failed for infrastructure reasons."""
+    from meshpipeline.cad.repair_v4.verdict.assemble import clean_of, is_infrastructure_failure
+
+    panel = list(getattr(v_in, "panel", None) or ())
+    valid = getattr(v_in, "valid", None)
+    if not panel or valid is None or any(is_infrastructure_failure(r) for r in panel):
+        return None
+    if not is_dataclass(v_in) or isinstance(v_in, type):
+        return None
+    faithful = getattr(v_in, "faithful", None)
+    return replace(
+        v_in,
+        tier="full",
+        inconclusive=False,
+        target=None,
+        diagnostics=[],
+        clean=clean_of(tier="full", inconclusive=False, valid=valid, panel=panel, faithful=faithful),
+    )
+
+
 def target_blind(v_in: Any) -> bool:
     """`product` mode: the input's FINAL verdict says Hexera's mesh pass refuses it (`Verdict.target` did not pass),
-    while layer 1 finds it valid and every member the search ranks with (`Verdict.panel`, the proxy) passes. The search
-    and the class repairs would then have no signal at all: every candidate already "passes", so the first change
-    anything proposed would be called clean and delivered without having been aimed at what the product refuses. Such
-    an input is passed through untouched (its result says it did not mesh with Hexera). Pure."""
+    while layer 1 finds it valid and every member the search ranks with (`Verdict.panel`, the proxy) passes. Pure."""
     target = getattr(v_in, "target", None)
     panel = list(getattr(v_in, "panel", None) or ())
     return (target is not None and str(getattr(target, "status", "")) != "pass"
             and bool(getattr(getattr(v_in, "valid", None), "ok", False))
             and bool(panel) and all(str(getattr(m, "status", "")) == "pass" for m in panel))
+
+
+def target_bridgeable(v_in: Any, *, solids: int = 1) -> bool:
+    """Whether a `target_blind` input still has actionable geometric signal for a targeted bridge attempt (validated by
+    `product_fea` before delivery): located failure points from `product_fea`, a multi-body assembly (where
+    `product_fea` runs bonded assembly prep that `ConformalPass` + `run_staged` can repair), or layer-1 soft findings."""
+    from meshpipeline.cad.repair_v4.verdict.product_member import PLAN_FAILED_KIND
+
+    if not target_blind(v_in):
+        return False
+    target = getattr(v_in, "target", None)
+    if str(getattr(target, "status", "")) != "fail" or getattr(target, "error_kind", None) == PLAN_FAILED_KIND:
+        return False
+    has_located = bool(getattr(target, "located", None))
+    has_soft = bool(getattr(getattr(v_in, "valid", None), "soft", None))
+    return has_located or solids > 1 or has_soft
 
 
 def _change_report(delivered: Any, out_v: Any, sp: Any, judgment: Any) -> dict[str, Any] | None:

@@ -75,6 +75,7 @@ _MESHER_KINDS: dict[str, SiteKind] = {
     "periodic_surface": "periodic",
     # a mesh that exists but is too poor: thin or near-touching geometry is the usual cause (lane C5)
     "low_quality": "proximity",
+    "inverted_elements": "proximity",
     "pole": "pole",
     "timeout": "timeout",
 }
@@ -348,6 +349,11 @@ def find_sites(pool: WorkerPool, ws: Workspace, verdict: Any, *, h_mm: float,
     valid = verdict.valid
     failing = [m for m in panel if getattr(m, "status", "pass") != "pass"]
     hard = [f for f in valid.hard if f.code in _HARD_KINDS]
+    target = getattr(verdict, "target", None)
+    if not failing and not hard and target is not None and getattr(target, "status", "pass") != "pass":
+        # Bridge for target-only failures (`product_fea` refused a file that `gmsh_prod` passed):
+        # surface `target`'s located points / failure kind as sites so the repair loop has something to aim at.
+        failing = [target]
     if not failing and not hard:
         return []
     reverse = _reverse(ws)
