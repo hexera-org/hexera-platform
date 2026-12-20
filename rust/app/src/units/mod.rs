@@ -94,19 +94,19 @@ pub fn router() -> Router<Original> {
     Router::new()
         .route(
             "/api/v1/admin/billing/organizations",
-            get(route_18).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/admin/billing/organizations/{organization_id}/ledger",
-            get(route_21).fallback(original::proxy),
-        )
-        .route(
-            "/api/v1/admin/billing/plans",
             get(route_19).fallback(original::proxy),
         )
         .route(
-            "/api/v1/admin/billing/usage",
+            "/api/v1/admin/billing/organizations/{organization_id}/ledger",
+            get(route_22).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/admin/billing/plans",
             get(route_20).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/admin/billing/usage",
+            get(route_21).fallback(original::proxy),
         )
         .route(
             "/api/v1/admin/ops/activity",
@@ -115,6 +115,10 @@ pub fn router() -> Router<Original> {
         .route(
             "/api/v1/admin/ops/organizations",
             get(route_17).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/admin/ops/organizations/{organization_id}",
+            get(route_18).fallback(original::proxy),
         )
         .route(
             "/api/v1/api-keys",
@@ -318,8 +322,11 @@ async fn route_18(State(original): State<Original>, req: Request) -> Response {
         return original::proxy(State(original), req).await;
     }
     billing_service::handle(
-        "GET /api/v1/admin/billing/organizations",
-        HashMap::new(),
+        "GET /api/v1/admin/ops/organizations/{organization_id}",
+        path_params(
+            "/api/v1/admin/ops/organizations/{organization_id}",
+            req.uri().path(),
+        ),
         req,
     )
     .await
@@ -329,17 +336,29 @@ async fn route_19(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
-    billing_service::handle("GET /api/v1/admin/billing/plans", HashMap::new(), req).await
+    billing_service::handle(
+        "GET /api/v1/admin/billing/organizations",
+        HashMap::new(),
+        req,
+    )
+    .await
 }
 
 async fn route_20(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }
-    billing_service::handle("GET /api/v1/admin/billing/usage", HashMap::new(), req).await
+    billing_service::handle("GET /api/v1/admin/billing/plans", HashMap::new(), req).await
 }
 
 async fn route_21(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("BILLING_SERVICE") {
+        return original::proxy(State(original), req).await;
+    }
+    billing_service::handle("GET /api/v1/admin/billing/usage", HashMap::new(), req).await
+}
+
+async fn route_22(State(original): State<Original>, req: Request) -> Response {
     if sent_to_original("BILLING_SERVICE") {
         return original::proxy(State(original), req).await;
     }

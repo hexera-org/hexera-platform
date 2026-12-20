@@ -28,7 +28,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 617/617; fallback 84.1% |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 617/617; fallback 83.6% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -44,7 +44,8 @@ URLs as minio-py does (SigV4 query, public endpoint). `audit.rs` writes
 Redis queues (envelope captured from a real `apply_async`; round trip proven by `rust/tools/check_celery_message.py`,
 which decodes a Rust-written message with Celery's own consumer). Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
-decided before counting so nothing is counted twice). The proxy streams request and response bodies (90 MB upload checked through it) and splices WebSocket
+decided before counting so nothing is counted twice). Rust answers go through Starlette's GZip rule (>= 8192 bytes: `Vary`, gzip when accepted; checked against Python
+with `Accept-Encoding: gzip`, decoded bodies and headers equal). The proxy streams request and response bodies (90 MB upload checked through it) and splices WebSocket
 upgrades to Python (`rust/tools/check_websocket.py`: same stream and same refusal as Python directly).
 Rate limiting is proven by `rust/tools/check_rate_limit.sh` (same 429 onset as Python alone, mixed Rust and Python
 routes; ADR-011 raises the limits for recordings). Replay: `rust/capped.sh rust-anything app replay .`
@@ -72,7 +73,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `api/v1/upload.py` | `rust/upload-rs` | **done + wired** (`POST /api/v1/upload/direct`: name gate, quotas with the advisory lock, cleanup intent, presigned PUT; proven end to end: Rust begin -> PUT to the Rust-signed URL accepted by MinIO -> Python finalize 200): gate passed (539 recorded, 168 held-out) | `sanitised_upload_name`, `named_as_read`; `checked_upload` kept (geometry content check) |
 | `persistence/repositories/tenant_scope.py` | `rust/tenant-scope-rs` | **done + wired**: gate passed (499 recorded, 157 held-out; Python `uuid.UUID` spellings incl. `+`, `_`, `urn:`, braces); answers `GET /api/v1/organization`, `GET`/`PUT /api/v1/organization/repair-settings`, `POST /api/v1/ws/ticket` (Rust-issued tickets open Python's WebSocket: check_websocket.py SAME) | `scope` kept in Python (a SQLAlchemy clause); glue writes the WHERE in SQL |
 | `adapters/object_storage/goog4.py` | `rust/goog4-rs` | **parked**: 234/234 recorded and 100 held-out match; Rust tests assert the signatures the original computed for real datetimes (GOOG4 and AWS4); gate fails only `size` (174 lines vs 143 for a 31-line function) | `record` passes datetimes to the original as dicts by design, so the signing itself is checked by those Python-computed vectors. Owner decision 2 |
-| `application/billing_service.py` | `rust/billing-service-rs` | **done + wired**: gate passed (`unsubscribed`); answers `GET /api/v1/billing/plans`, `GET /api/v1/billing`, `GET /api/v1/admin/ops/activity`, `GET /api/v1/admin/ops/organizations`, `GET /api/v1/admin/billing/{organizations,plans,usage,organizations/{id}/ledger}` (admin routes have no pure logic to gate and share this unit's domain; its kill switch sends billing and admin back together) | `has_live_subscription` kept (reads an ORM row); checkout/portal call Stripe and stay in Python for now |
+| `application/billing_service.py` | `rust/billing-service-rs` | **done + wired**: gate passed (`unsubscribed`); answers `GET /api/v1/billing/plans`, `GET /api/v1/billing`, `GET /api/v1/admin/ops/activity`, `GET /api/v1/admin/ops/organizations[/{id}]`, `GET /api/v1/admin/billing/{organizations,plans,usage,organizations/{id}/ledger}` (admin routes have no pure logic to gate and share this unit's domain; its kill switch sends billing and admin back together) | `has_live_subscription` kept (reads an ORM row); checkout/portal call Stripe and stay in Python for now |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`: needs py-compat, waits on decision 1), then `redis_keys.py` with `settings`.

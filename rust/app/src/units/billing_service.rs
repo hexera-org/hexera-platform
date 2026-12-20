@@ -227,7 +227,8 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
             int_query(&req, "limit", 50)
         }
         "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
-        "GET /api/v1/admin/billing/plans" => Ok(0),
+        "GET /api/v1/admin/billing/plans"
+        | "GET /api/v1/admin/ops/organizations/{organization_id}" => Ok::<i64, ()>(0),
         _ => return to_python(req).await,
     };
     let counted = crate::rate_limit::plan(&req);
@@ -257,6 +258,9 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         "GET /api/v1/admin/billing/organizations" => billing_organizations(n).await,
         "GET /api/v1/admin/billing/plans" => read_plans(),
         "GET /api/v1/admin/billing/usage" => read_usage(n).await,
+        "GET /api/v1/admin/ops/organizations/{organization_id}" => {
+            ops_organization(_params.get("organization_id").map_or("", String::as_str)).await
+        }
         "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
             read_ledger(_params.get("organization_id").map_or("", String::as_str), n).await
         }
@@ -290,9 +294,24 @@ fn duration_seconds(
 
 /// `job_repo.list_recent_admin` rows rendered by `_run` (no charges: `charged_credits` 0).
 async fn read_activity(limit: i64) -> Result<Value, String> {
+    Ok(json!({ "runs": recent_runs(None, limit, false).await? }))
+}
+
+/// `list_recent_admin` (all runs, or one organisation's) rendered by `_run`, with each run's
+/// charged credits (`ledger_repo.charges_by_job_id`) when `charges` is asked for.
+async fn recent_runs(
+    organization: Option<uuid::Uuid>,
+    limit: i64,
+    charges: bool,
+) -> Result<Vec<Value>, String> {
     let bounded = 1.max(limit.min(250));
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
-    let rows = sqlx::query(
+    let filter = if organization.is_some() {
+        "WHERE simulation_jobs.organization_id = $2::uuid "
+    } else {
+        ""
+    };
+    let rows = sqlx::query(&format!(
         "SELECT simulation_jobs.id, simulation_jobs.owner_id, simulation_jobs.organization_id, simulation_jobs.status::text AS status, \
          simulation_jobs.created_at, simulation_jobs.updated_at, simulation_jobs.started_at, simulation_jobs.ended_at, \
          simulation_jobs.current_attempt, simulation_jobs.failed_reason::text AS failed_reason, simulation_jobs.pipeline_backend, \
@@ -301,10 +320,11 @@ async fn read_activity(limit: i64) -> Result<Value, String> {
          coalesce(chat_sessions.domain, nullif(jsonb_extract_path_text(simulation_jobs.dispatch_payload, 'domain'), '')) AS task_label, \
          organizations.name AS organization_name \
          FROM simulation_jobs LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id \
-         LEFT OUTER JOIN organizations ON organizations.id = simulation_jobs.organization_id \
-         ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $1",
-    )
+         LEFT OUTER JOIN organizations ON organizations.id = simulation_jobs.organization_id {filter}\
+         ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $1"
+    ))
     .bind(bounded)
+    .bind(organization)
     .fetch_all(pool)
     .await
     .map_err(|e| e.to_string())?;
@@ -343,7 +363,30 @@ async fn read_activity(limit: i64) -> Result<Value, String> {
             "updated_at": iso_opt(updated),
         }));
     }
-    Ok(json!({ "runs": runs }))
+    if charges && let Some(org) = organization {
+        // charges_by_job_id: debits whose reason is "mesh job <id>", summed per job
+        let reasons: Vec<String> = runs
+            .iter()
+            .filter_map(|r| r["id"].as_str().map(|id| format!("mesh job {id}")))
+            .collect();
+        let charged: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT credit_ledger.reason, coalesce(sum(-credit_ledger.amount), 0)::bigint FROM credit_ledger \
+             WHERE credit_ledger.organization_id = $1::uuid AND credit_ledger.entry_type = 'debit' \
+             AND credit_ledger.reason = ANY($2) GROUP BY credit_ledger.reason",
+        )
+        .bind(org)
+        .bind(&reasons)
+        .fetch_all(pool)
+        .await
+        .map_err(|e| e.to_string())?;
+        for run in &mut runs {
+            let reason = format!("mesh job {}", run["id"].as_str().unwrap_or(""));
+            if let Some((_, n)) = charged.iter().find(|(r, _)| *r == reason) {
+                run["charged_credits"] = json!(n);
+            }
+        }
+    }
+    Ok(runs)
 }
 
 /// `list_organizations` (`organization_repo.list_with_billing`, `job_repo.stats_by_organization`,
@@ -504,4 +547,94 @@ async fn read_ledger(organization_id: &str, limit: i64) -> Result<Value, String>
         }));
     }
     Ok(json!({ "entries": entries }))
+}
+
+/// `admin_ops.read_organization`: one organisation's whole picture for the operator.
+async fn ops_organization(organization_id: &str) -> Result<Value, String> {
+    let parsed = tenant_scope_rs::port::parsed_organization_id(organization_id.to_owned())?;
+    let Some(org) = parsed.and_then(|v| {
+        v["$uuid"]
+            .as_str()
+            .and_then(|s| uuid::Uuid::parse_str(s).ok())
+    }) else {
+        return Err("__404__organisation not found".into());
+    };
+    let all = list_organizations(0).await?;
+    let Some(organization) = all["organizations"]
+        .as_array()
+        .and_then(|o| o.iter().find(|x| x["id"] == json!(org.to_string())))
+        .cloned()
+    else {
+        return Err("__404__organisation not found".into());
+    };
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let ledger = read_ledger(&org.to_string(), 50).await?;
+    let usage = sqlx::query(
+        "SELECT date_trunc('month', credit_ledger.created_at) AS period, \
+         coalesce(sum(CASE WHEN (credit_ledger.entry_type = 'grant') THEN credit_ledger.amount ELSE 0 END), 0)::bigint AS granted, \
+         coalesce(sum(CASE WHEN (credit_ledger.entry_type = 'debit') THEN -credit_ledger.amount ELSE 0 END), 0)::bigint AS spent, \
+         count(*) AS entries FROM credit_ledger WHERE credit_ledger.organization_id = $1::uuid \
+         GROUP BY date_trunc('month', credit_ledger.created_at) ORDER BY period DESC LIMIT 12",
+    )
+    .bind(org)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut usage_periods = Vec::with_capacity(usage.len());
+    for r in &usage {
+        usage_periods.push(json!({
+            "period": iso_opt(r.try_get("period").map_err(col)?),
+            "granted": r.try_get::<i64, _>("granted").map_err(col)?,
+            "spent": r.try_get::<i64, _>("spent").map_err(col)?,
+            "entries": r.try_get::<i64, _>("entries").map_err(col)?,
+        }));
+    }
+    let member_rows = sqlx::query(
+        "SELECT users.email, users.name, memberships.role::text AS role FROM users JOIN memberships ON memberships.user_id = users.id \
+         WHERE memberships.organization_id = $1::uuid ORDER BY memberships.created_at ASC",
+    )
+    .bind(org)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let mut members = Vec::with_capacity(member_rows.len());
+    for r in &member_rows {
+        let email: String = r.try_get("email").map_err(col)?;
+        let name: Option<String> = r.try_get("name").map_err(col)?;
+        members.push(json!({ "email": email, "name": name.filter(|n| !n.is_empty()).unwrap_or_else(|| email.clone()), "role": r.try_get::<String, _>("role").map_err(col)? }));
+    }
+    let trace_rows = sqlx::query(
+        "SELECT capture_operations.attempt, capture_operations.created_at, capture_operations.execution_generation, capture_operations.job_id, \
+         capture_operations.kind, capture_operations.name, capture_operations.payload, capture_operations.record_type, capture_operations.seq \
+         FROM capture_operations JOIN simulation_jobs ON simulation_jobs.id = capture_operations.job_id \
+         WHERE simulation_jobs.organization_id = $1::uuid ORDER BY capture_operations.seq DESC LIMIT 75",
+    )
+    .bind(org)
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let mut traces = Vec::with_capacity(trace_rows.len());
+    for r in &trace_rows {
+        traces.push(json!({
+            "attempt": r.try_get::<Option<i32>, _>("attempt").map_err(col)?,
+            "created_at": iso_opt(r.try_get("created_at").map_err(col)?),
+            "execution_generation": r.try_get::<Option<i64>, _>("execution_generation").map_err(col)?,
+            "job_id": r.try_get::<uuid::Uuid, _>("job_id").map_err(col)?.to_string(),
+            "kind": r.try_get::<Option<String>, _>("kind").map_err(col)?,
+            "name": r.try_get::<Option<String>, _>("name").map_err(col)?,
+            "payload": r.try_get::<Option<Value>, _>("payload").map_err(col)?,
+            "record_type": r.try_get::<Option<String>, _>("record_type").map_err(col)?,
+            "seq": r.try_get::<i64, _>("seq").map_err(col)?,
+        }));
+    }
+    Ok(json!({
+        "billing_enabled": billing_enabled(),
+        "organization": organization,
+        "ledger": ledger["entries"],
+        "members": members,
+        "recent_runs": recent_runs(Some(org), 25, true).await?,
+        "traces": traces,
+        "usage_periods": usage_periods,
+    }))
 }

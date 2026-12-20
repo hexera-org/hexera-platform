@@ -19,15 +19,77 @@ pub fn with_security_headers(mut res: Response) -> Response {
     res
 }
 
+/// Marks a response the Rust side produced, so the gzip layer treats it as the Python API's
+/// middleware would (proxied answers were already treated by Python's own).
+#[derive(Clone, Copy)]
+pub struct AnsweredHere;
+
 /// A JSON body as FastAPI sends it (`application/json`, compact separators).
 pub fn json(status: StatusCode, body: &serde_json::Value) -> Response {
-    let res = (
+    let mut res = (
         status,
         [(header::CONTENT_TYPE, "application/json")],
         body.to_string(),
     )
         .into_response();
+    res.extensions_mut().insert(AnsweredHere);
     with_security_headers(res)
+}
+
+/// `GZipMiddleware(minimum_size=8192)` (`api/app.py`) for the responses answered here: a body of at
+/// least 8192 bytes gets `Vary: Accept-Encoding`, and is gzipped (level 9) when the request accepts
+/// gzip. Proxied responses pass untouched.
+pub async fn gzip_like_starlette(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let accepts_gzip = req
+        .headers()
+        .get(header::ACCEPT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.contains("gzip"));
+    let res = next.run(req).await;
+    if res.extensions().get::<AnsweredHere>().is_none()
+        || res.headers().contains_key(header::CONTENT_ENCODING)
+    {
+        return res;
+    }
+    let (mut parts, body) = res.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    if bytes.len() < 8192 {
+        return Response::from_parts(parts, axum::body::Body::from(bytes));
+    }
+    let vary = parts
+        .headers
+        .get(header::VARY)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let vary = match vary {
+        Some(v) if !v.is_empty() => format!("{v}, Accept-Encoding"),
+        _ => "Accept-Encoding".to_owned(),
+    };
+    if let Ok(v) = HeaderValue::from_str(&vary) {
+        parts.headers.insert(header::VARY, v);
+    }
+    if !accepts_gzip {
+        return Response::from_parts(parts, axum::body::Body::from(bytes));
+    }
+    use std::io::Write as _;
+    let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::new(9));
+    match encoder.write_all(&bytes).and_then(|()| encoder.finish()) {
+        Ok(z) => {
+            parts
+                .headers
+                .insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+            if let Ok(v) = HeaderValue::from_str(&z.len().to_string()) {
+                parts.headers.insert(header::CONTENT_LENGTH, v);
+            }
+            Response::from_parts(parts, axum::body::Body::from(z))
+        }
+        Err(_) => Response::from_parts(parts, axum::body::Body::from(bytes)),
+    }
 }
 
 /// `optional_env(name, default)`: the variable as set (even empty), else the default.

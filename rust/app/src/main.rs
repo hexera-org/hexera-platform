@@ -25,7 +25,9 @@ async fn main() {
     original::report_fallbacks();
     let original = original::Original::start().await;
     python_api::set_original(original.clone());
-    let app = units::router().with_state(original.clone());
+    let app = units::router()
+        .layer(axum::middleware::from_fn(python_api::gzip_like_starlette))
+        .with_state(original.clone());
     let port = std::env::var("PORT")
         .ok()
         .and_then(|p| p.parse().ok())
