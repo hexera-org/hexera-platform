@@ -15,14 +15,11 @@ use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 
 use super::stripe_gateway::{self, Gateway, IntText, Verified};
-use super::{
-    Admin, admin_check, admin_refused, int_query, limits_for, parse_org, price_for, to_python,
-};
+use super::{Admin, admin_check, admin_refused, limits_for, parse_org, price_for, to_python};
 use crate::auth::{self, Credential};
 use crate::python_api::{self, json as respond, optional_env};
 
 const PLANS: [&str; 3] = ["starter", "team", "enterprise"];
-const BODY_LIMIT: usize = 1024 * 1024;
 /// `stripe_webhook.MAX_WEBHOOK_BODY_BYTES`.
 const MAX_WEBHOOK_BODY_BYTES: usize = 256 * 1024;
 
@@ -51,22 +48,6 @@ fn reply(route: &str, answer: Answer) -> Response {
 
 fn db_error(e: sqlx::Error) -> String {
     e.to_string()
-}
-
-/// A JSON object body as FastAPI reads it for a pydantic model; `None` for anything else.
-fn json_object(headers: &HeaderMap, bytes: &[u8]) -> Option<Map<String, Value>> {
-    let content_type = headers
-        .get("content-type")?
-        .to_str()
-        .ok()?
-        .to_ascii_lowercase();
-    if content_type.split(';').next()?.trim() != "application/json" {
-        return None;
-    }
-    match serde_json::from_slice::<Value>(bytes).ok()? {
-        Value::Object(m) => Some(m),
-        _ => None,
-    }
 }
 
 /// `extra_credit_pack()`: (the price, stripped; credits per pack).
@@ -151,44 +132,23 @@ pub(super) async fn customer_route(route: &str, req: Request) -> Response {
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
-    let (parts, body) = req.into_parts();
-    let ask = if route == "POST /api/v1/billing/portal" {
-        drop(body);
-        Ask::Portal
+    let (ask, req) = if route == "POST /api/v1/billing/portal" {
+        (Ask::Portal, req)
     } else {
-        let Ok(bytes) = axum::body::to_bytes(body, BODY_LIMIT).await else {
-            return respond(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                &json!({ "detail": "body too large" }),
-            );
+        // `CheckoutRequest` / `CreditCheckoutRequest`, judged as FastAPI judges them
+        let (req, v) = match crate::validation::values_for_owner(route, req, &HashMap::new()).await
+        {
+            Ok(checked) => checked,
+            Err(answer) => return answer,
         };
-        let object = json_object(&parts.headers, &bytes);
+        let plan = v.str("plan").unwrap_or_default().to_owned();
         let ask = match route {
-            "POST /api/v1/billing/credits/checkout" => {
-                object.and_then(|m| match m.get("quantity") {
-                    None => Some(Ask::Credits(1)),
-                    Some(Value::Number(n)) => n
-                        .as_i64()
-                        .filter(|q| (1..=100).contains(q))
-                        .map(Ask::Credits),
-                    Some(_) => None,
-                })
-            }
-            _ => object.and_then(|m| match m.get("plan") {
-                Some(Value::String(p)) if route == "POST /api/v1/billing/plan" => {
-                    Some(Ask::Plan(p.clone()))
-                }
-                Some(Value::String(p)) => Some(Ask::Checkout(p.clone())),
-                _ => None,
-            }),
+            "POST /api/v1/billing/credits/checkout" => Ask::Credits(v.int("quantity").unwrap_or(1)),
+            "POST /api/v1/billing/plan" => Ask::Plan(plan),
+            _ => Ask::Checkout(plan),
         };
-        match ask {
-            Some(a) => a,
-            // pydantic's 422 (and the credential's refusal before it) are Python's to give
-            None => return to_python(Request::from_parts(parts, Body::from(bytes))).await,
-        }
+        (ask, req)
     };
-    let req = Request::from_parts(parts, Body::empty());
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);
@@ -479,6 +439,10 @@ fn organization_of(obj: &Map<String, Value>) -> Result<Option<uuid::Uuid>, Stop>
     let raw = py_compat::strip(&raw);
     if raw.is_empty() {
         return Ok(None);
+    }
+    // `uuid.UUID` reads Unicode decimal digits through `int(hex, 16)`; the port reads ASCII only
+    if !raw.is_ascii() {
+        return Err(Stop::Unmodelled);
     }
     Ok(
         tenant_scope_rs::port::parsed_organization_id(raw.to_owned())
@@ -917,37 +881,20 @@ struct InvoiceBody {
     operation_id: Option<uuid::Uuid>,
 }
 
-fn invoice_body(headers: &HeaderMap, bytes: &[u8]) -> Option<InvoiceBody> {
-    let m = json_object(headers, bytes)?;
-    let int = |k: &str| m.get(k).and_then(Value::as_i64);
-    let amount = int("amount").filter(|a| *a > 0)?;
-    let currency = match m.get("currency") {
-        None => "usd".to_owned(),
-        Some(Value::String(c)) if c.chars().count() <= 3 => c.clone(),
-        Some(_) => return None,
-    };
-    let description = match m.get("description") {
-        Some(Value::String(d)) if d.chars().count() <= 256 => d.clone(),
-        _ => return None,
-    };
-    let days_until_due = match m.get("days_until_due") {
-        None => 30,
-        Some(_) => int("days_until_due").filter(|d| (1..=365).contains(d))?,
-    };
-    let operation_id = match m.get("operation_id") {
-        None | Some(Value::Null) => None,
-        Some(v) => Some(super::canonical_uuid(v)?),
-    };
+/// `InvoiceRequest` from the validated values; `None` when the request is Python's to send.
+fn invoice_body(v: &crate::validation::Values) -> Option<InvoiceBody> {
+    let description = v.str("description")?.to_owned();
+    let operation_id = v.uuid("operation_id");
     // the key built from the description goes out as a header; control characters there leave
     // Python's http.client but are no HTTP header value this client can write
     if operation_id.is_none() && stripe_gateway::unsendable_in_header(&description) {
         return None;
     }
     Some(InvoiceBody {
-        amount,
-        currency,
+        amount: v.int("amount")?,
+        currency: v.str("currency")?.to_owned(),
         description,
-        days_until_due,
+        days_until_due: v.int("days_until_due")?,
         operation_id,
     })
 }
@@ -964,37 +911,24 @@ pub(super) async fn admin_route(
     req: Request,
 ) -> Response {
     const ROUTE: &str = "admin_billing";
-    let check = admin_check(req.headers());
-    let (parts, body) = req.into_parts();
-    let probe = Request::from_parts(parts.clone(), Body::empty());
-    let (ask, bytes) = match route {
-        "POST /api/v1/admin/billing/organizations/{organization_id}/invoices" => {
-            let Ok(bytes) = axum::body::to_bytes(body, BODY_LIMIT).await else {
-                return respond(
-                    StatusCode::PAYLOAD_TOO_LARGE,
-                    &json!({ "detail": "body too large" }),
-                );
-            };
-            (
-                invoice_body(&parts.headers, &bytes).map(AdminAsk::Raise),
-                bytes,
-            )
-        }
-        "POST /api/v1/admin/billing/meter/sweep" => (
-            int_query(&probe, "limit", 0).ok().map(AdminAsk::Sweep),
-            Default::default(),
-        ),
-        _ => (
-            int_query(&probe, "limit", 10).ok().map(AdminAsk::Invoices),
-            Default::default(),
-        ),
+    // the query or body judged as FastAPI judges it, after `admin_dep`
+    let (req, v) = match super::admin_values(route, req, &params).await {
+        Ok(checked) => checked,
+        Err(answer) => return answer,
     };
-    // admin_dep runs before the query and body are validated: a refusal wins over a 422
+    let ask = match route {
+        "POST /api/v1/admin/billing/organizations/{organization_id}/invoices" => {
+            invoice_body(&v).map(AdminAsk::Raise)
+        }
+        "POST /api/v1/admin/billing/meter/sweep" => v.int("limit").map(AdminAsk::Sweep),
+        _ => v.int("limit").map(AdminAsk::Invoices),
+    };
+    let check = admin_check(req.headers());
     if check == Admin::Allowed && ask.is_none() {
-        return to_python(Request::from_parts(parts, Body::from(bytes))).await;
+        return to_python(req).await;
     }
-    let counted = crate::rate_limit::plan(&probe);
-    drop(probe);
+    let counted = crate::rate_limit::plan(&req);
+    drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }

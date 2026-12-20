@@ -1,0 +1,1 @@
+{"detail":[{"type":"string_too_long","loc":["body","plan"],"msg":"String should have at most 64 characters","input":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","ctx":{"max_length":64}}]}

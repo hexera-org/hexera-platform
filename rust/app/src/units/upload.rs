@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 
-use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -30,45 +29,16 @@ async fn to_python(req: Request) -> Response {
     }
 }
 
-/// `DirectUploadIn`: a JSON object with `filename` (1 to 1024 characters) and `size_bytes` (an integer,
-/// at least 0). Anything else is Python's to refuse (it answers, 422 included).
-fn begin_body(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<(String, i64)> {
-    let content_type = headers
-        .get("content-type")?
-        .to_str()
-        .ok()?
-        .to_ascii_lowercase();
-    if content_type.split(';').next()?.trim() != "application/json" {
-        return None;
-    }
-    let Value::Object(m) = serde_json::from_slice::<Value>(body).ok()? else {
-        return None;
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    // `DirectUploadIn` (`filename`: 1 to 1024 characters, `size_bytes`: an int of at least 0)
+    let (req, v) = match crate::validation::values_for_owner(route, req, &params).await {
+        Ok(checked) => checked,
+        Err(answer) => return answer,
     };
-    let filename = m.get("filename")?.as_str()?;
-    let raw = m.get("size_bytes")?;
-    if !(raw.is_i64() || raw.is_u64()) {
-        return None; // a float, string or bool: pydantic's lax rules, Python's to read
-    }
-    let size = raw.as_i64().filter(|n| *n >= 0)?;
-    let chars = filename.chars().count();
-    ((1..=1024).contains(&chars)).then(|| (filename.to_owned(), size))
-}
-
-pub async fn handle(_route: &str, _params: HashMap<String, String>, req: Request) -> Response {
-    if auth::needs_python(req.headers()) {
+    let (Some(filename), Some(size)) = (v.str("filename").map(str::to_owned), v.int("size_bytes"))
+    else {
         return to_python(req).await;
-    }
-    let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-        return respond(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            &json!({ "detail": "body too large" }),
-        );
     };
-    let Some((filename, size)) = begin_body(&parts.headers, &bytes) else {
-        return to_python(Request::from_parts(parts, Body::from(bytes))).await;
-    };
-    let req = Request::from_parts(parts, Body::empty());
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);

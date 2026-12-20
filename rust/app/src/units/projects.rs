@@ -46,26 +46,37 @@ const RUNS_SQL: &str = "SELECT simulation_jobs.id::text, simulation_jobs.status:
     LEFT OUTER JOIN chat_sessions ON chat_sessions.job_id = simulation_jobs.id LEFT OUTER JOIN part_builds ON part_builds.job_id = simulation_jobs.id \
     WHERE {scope} ORDER BY simulation_jobs.created_at DESC, simulation_jobs.id DESC LIMIT $2";
 
-/// `limit` as the route reads it: `Ok(None)` when absent, `Err(())` for anything this glue does not
-/// parse exactly like FastAPI (it then hands the request to Python, which answers it, 422 included).
-fn limit_param(query: Option<&str>) -> Result<Option<i64>, ()> {
-    let mut found = None;
-    for pair in query.unwrap_or("").split('&').filter(|p| !p.is_empty()) {
-        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        if key.contains(['%', '+']) {
-            return Err(());
-        }
-        if key == "limit" {
-            if found.is_some() || value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
-                return Err(());
-            }
-            found = Some(value.parse::<i64>().map_err(|_| ())?);
-        }
-    }
-    Ok(found)
-}
-
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    // routes with a query or a body of their own: every parameter judged as FastAPI judges it
+    if matches!(
+        route,
+        "GET /api/v1/projects"
+            | "GET /api/v1/simulation"
+            | "GET /api/v1/chat"
+            | "PATCH /api/v1/projects/{session_id}"
+            | "GET /api/v1/simulation/{job_id}/signoff.html"
+    ) {
+        let (req, v) = match crate::validation::values_for_owner(route, req, &params).await {
+            Ok(checked) => checked,
+            Err(answer) => return answer,
+        };
+        let limit = v.int("limit").unwrap_or_default();
+        let cursor = v.str("cursor").map(str::to_owned);
+        return match (route, v.uuid("session_id"), v.uuid("job_id")) {
+            ("GET /api/v1/projects", _, _) => list(req, limit).await,
+            ("GET /api/v1/simulation", _, _) => list_runs(req, limit, cursor).await,
+            ("GET /api/v1/chat", _, _) => list_chats(req, limit, cursor).await,
+            (_, Some(session_id), _) => {
+                let name = v.str("name").unwrap_or_default().to_owned();
+                one(session_id, Some(name), req).await
+            }
+            (_, _, Some(job)) => {
+                let check = v.str("check").map(str::to_owned);
+                stored_route(route, job, check, req).await
+            }
+            _ => to_python(req).await,
+        };
+    }
     // the `uuid.UUID` path parameters, read as FastAPI reads them before any handler runs
     let ids: &[&str] = match route {
         "GET /api/v1/chat/attachments/{session_id}/{attachment_id}" => &["session_id"],
@@ -81,14 +92,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     };
     let params = match crate::validation::path_uuids(&params, ids) {
         Ok(canonical) => canonical,
-        // a body or a query of the route's own would add its errors to the list: Python answers
-        Err(_)
-            if route.starts_with("PATCH")
-                || route.ends_with("/signoff.html")
-                || auth::needs_python(req.headers()) =>
-        {
-            return to_python(req).await;
-        }
+        Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
     if route.starts_with("GET /api/v1/geometry/{session_id}") {
@@ -110,9 +114,6 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return review_read::handle(job_id, req).await;
     }
     match route {
-        "GET /api/v1/projects" => list(req).await,
-        "GET /api/v1/simulation" => list_runs(req).await,
-        "GET /api/v1/chat" => list_chats(req).await,
         "GET /api/v1/chat/attachments/{session_id}/{attachment_id}" => {
             attachment(params, req).await
         }
@@ -125,9 +126,15 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         | "GET /api/v1/simulation/{job_id}/repair/report.json"
         | "GET /api/v1/simulation/{job_id}/section.bin"
         | "GET /api/v1/simulation/{job_id}/report.html"
-        | "GET /api/v1/simulation/{job_id}/surface.vtk"
-        | "GET /api/v1/simulation/{job_id}/signoff.html" => stored_route(route, params, req).await,
-        _ => one(route, params, req).await,
+        | "GET /api/v1/simulation/{job_id}/surface.vtk" => match canonical_param(&params, "job_id")
+        {
+            Some(job) => stored_route(route, job, None, req).await,
+            None => to_python(req).await,
+        },
+        _ => match canonical_id(&params) {
+            Some(session_id) => one(session_id, None, req).await,
+            None => to_python(req).await,
+        },
     }
 }
 
@@ -139,56 +146,11 @@ fn canonical_id(params: &HashMap<String, String>) -> Option<uuid::Uuid> {
     canonical_param(params, "session_id")
 }
 
-/// `RenameIn` as FastAPI reads a JSON body: `Some(name)` for an object whose `name` is absent
-/// (`""`) or a string; `None` for anything Python would refuse or read differently (it answers).
-fn rename_body(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<String> {
-    let content_type = headers
-        .get("content-type")?
-        .to_str()
-        .ok()?
-        .to_ascii_lowercase();
-    if content_type.split(';').next()?.trim() != "application/json" {
-        return None;
-    }
-    match serde_json::from_slice::<Value>(body).ok()? {
-        Value::Object(m) => match m.get("name") {
-            None => Some(String::new()),
-            Some(Value::String(s)) => Some(s.clone()),
-            Some(_) => None,
-        },
-        _ => None,
-    }
-}
-
-/// `GET` and `PATCH /api/v1/projects/{session_id}`.
-async fn one(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    let Some(session_id) = canonical_id(&params) else {
-        return to_python(req).await;
-    };
+/// `GET` and `PATCH /api/v1/projects/{session_id}` (`rename`: `RenameIn.name`, as validated).
+async fn one(session_id: uuid::Uuid, rename: Option<String>, req: Request) -> Response {
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
-    let (parts, body) = req.into_parts();
-    let bytes = match axum::body::to_bytes(body, 16 * 1024 * 1024).await {
-        Ok(b) => b,
-        Err(_) => {
-            return respond(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                &json!({ "detail": "body too large" }),
-            );
-        }
-    };
-    let rename = if route.starts_with("PATCH") {
-        match rename_body(&parts.headers, &bytes) {
-            Some(name) => Some(name),
-            None => {
-                return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
-            }
-        }
-    } else {
-        None
-    };
-    let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);
@@ -267,11 +229,8 @@ async fn rename_project(
     read_project(p, session_id).await
 }
 
-async fn list(req: Request) -> Response {
+async fn list(req: Request, limit: i64) -> Response {
     // Requests Python answers are counted by Python's limiter: decide before counting here.
-    let Ok(limit) = limit_param(req.uri().query()) else {
-        return to_python(req).await;
-    };
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
@@ -286,7 +245,7 @@ async fn list(req: Request) -> Response {
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
-    match list_projects(&principal, limit.unwrap_or(PROJECTS_MAX)).await {
+    match list_projects(&principal, limit).await {
         Ok(body) => respond(StatusCode::OK, &body),
         Err(e) => python_api::server_error("projects", e),
     }
@@ -727,26 +686,8 @@ fn group(
 }
 
 /// `GET /api/v1/simulation` (`api/v1/simulation.py` `list_jobs`): the caller's runs, one page.
-async fn list_runs(req: Request) -> Response {
-    let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
-        return to_python(req).await;
-    };
-    let (Ok(limit), Ok(cursor)) = (
-        super::pagination::single(&pairs, "limit"),
-        super::pagination::single(&pairs, "cursor"),
-    ) else {
-        return to_python(req).await;
-    };
-    let limit = match limit {
-        None => 25,
-        Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => match v.parse::<i64>()
-        {
-            Ok(n) => n,
-            Err(_) => return to_python(req).await,
-        },
-        Some(_) => return to_python(req).await,
-    };
-    let before = match cursor.filter(|c| !c.is_empty()) {
+async fn list_runs(req: Request, limit: i64, cursor: Option<String>) -> Response {
+    let before = match cursor.as_deref().filter(|c| !c.is_empty()) {
         None => None,
         Some(c) => match super::pagination::canonical_cursor(c) {
             Some(b) => Some(b),
@@ -1049,22 +990,13 @@ async fn job_status_route(params: HashMap<String, String>, req: Request) -> Resp
 }
 
 /// The job's stored-payload reads (`units/job_status.rs`): unannotated routes, `json.dumps` floats.
-async fn stored_route(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    let Some(job) = canonical_param(&params, "job_id") else {
-        return to_python(req).await;
-    };
-    // `check: str` is required: absent or repeated, FastAPI's own answer
-    let check = if route.ends_with("/signoff.html") {
-        let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
-            return to_python(req).await;
-        };
-        match super::pagination::single(&pairs, "check") {
-            Ok(Some(c)) => Some(c.to_owned()),
-            _ => return to_python(req).await,
-        }
-    } else {
-        None
-    };
+/// `check`: `/signoff.html`'s required query parameter, as validated.
+async fn stored_route(
+    route: &str,
+    job: uuid::Uuid,
+    check: Option<String>,
+    req: Request,
+) -> Response {
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
@@ -1153,26 +1085,8 @@ async fn stored_route(route: &str, params: HashMap<String, String>, req: Request
 
 /// `GET /api/v1/chat` (`api/v1/chat.py` `list_sessions`): the caller's conversations, one page,
 /// newest first by creation (`session_repository.list_for_owner`, `listing.page`).
-async fn list_chats(req: Request) -> Response {
-    let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
-        return to_python(req).await;
-    };
-    let (Ok(limit), Ok(cursor)) = (
-        super::pagination::single(&pairs, "limit"),
-        super::pagination::single(&pairs, "cursor"),
-    ) else {
-        return to_python(req).await;
-    };
-    let limit = match limit {
-        None => 25,
-        Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => match v.parse::<i64>()
-        {
-            Ok(n) => n,
-            Err(_) => return to_python(req).await,
-        },
-        Some(_) => return to_python(req).await,
-    };
-    let before = match cursor.filter(|c| !c.is_empty()) {
+async fn list_chats(req: Request, limit: i64, cursor: Option<String>) -> Response {
+    let before = match cursor.as_deref().filter(|c| !c.is_empty()) {
         None => None,
         Some(c) => match super::pagination::canonical_cursor(c) {
             Some(b) => Some(b),

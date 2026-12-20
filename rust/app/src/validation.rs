@@ -2,20 +2,34 @@
 //! parameter gets (`RequestValidationError`, rendered by `request_validation_exception_handler` as
 //! a `JSONResponse`), with pydantic-core's error items word for word. FastAPI resolves an
 //! endpoint's dependencies (the caller's credential) before it validates the endpoint's own
-//! parameters, so a refused credential answers first; the items come in declaration order.
+//! parameters, so a refused credential answers first; the items come in declaration order (path,
+//! query, body). A body that is not JSON (`json_invalid`) is refused before any dependency runs.
+//!
+//! `uuid.UUID` path ids alone: `path_uuids`, `ids_alone`. A route's whole signature (str, bool,
+//! int and uuid fields with their constraints and defaults, query strings, JSON bodies): `spec`,
+//! `check`, `values_for_owner`. What this model does not hold exactly is left to Python, which is
+//! always correct; `rust/tools/check_validation.sh` has FastAPI judge many thousand requests and
+//! requires the same answers here.
 
 use std::collections::HashMap;
 
 use axum::extract::Request;
 use axum::http::StatusCode;
 use axum::response::Response;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
+
+mod py_json;
+use py_json::{Loaded, Py};
 
 /// A `uuid.UUID` path parameter pydantic-core refuses (`Input should be a valid UUID, {error}`).
 fn uuid_parsing(name: &str, input: &str, error: &str) -> Value {
+    uuid_item(json!(["path", name]), json!(input), error)
+}
+
+fn uuid_item(loc: Value, input: Value, error: &str) -> Value {
     json!({
         "type": "uuid_parsing",
-        "loc": ["path", name],
+        "loc": loc,
         "msg": format!("Input should be a valid UUID, {error}"),
         "input": input,
         "ctx": { "error": error },
@@ -198,9 +212,1023 @@ pub fn ids_alone(
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// The route's own parameters and body, as FastAPI 0.141 hands them to pydantic-core 2.33.2 in lax
+// mode (python mode: the body is what `json.loads` made of it). Each refusal is the item pydantic
+// gives, its `input` the value as received; the list holds the path, then the query, then the
+// body fields, in declaration order. `rust/tools/check_validation.sh` has FastAPI judge many
+// thousand requests and requires the same answers here.
+// ---------------------------------------------------------------------------------------------
+
+/// A field's type, with the `Field(...)` constraints the routes use.
+#[derive(Clone, Copy)]
+pub enum Kind {
+    /// `str`; `min_length`/`max_length` count characters (code points).
+    Str {
+        min: usize,
+        max: Option<usize>,
+    },
+    Bool,
+    Int {
+        gt: Option<i64>,
+        ge: Option<i64>,
+        le: Option<i64>,
+    },
+    Uuid,
+}
+
+/// A field's default. `Null` is `X | None = None`: the field also takes an explicit `null`.
+#[derive(Clone, Copy)]
+pub enum Default {
+    Required,
+    Null,
+    Str(&'static str),
+    Bool(bool),
+    Int(i64),
+}
+
+pub struct Field {
+    pub name: &'static str,
+    pub kind: Kind,
+    pub default: Default,
+}
+
+pub enum BodySpec {
+    Absent,
+    /// One `BaseModel` parameter: the body is the model.
+    Model(&'static [Field]),
+    /// `Body(embed=True)` parameters: the body is an object holding them.
+    Embedded(&'static [Field]),
+}
+
+/// What FastAPI validates for one route besides its dependencies. `path` lists a dependency's
+/// path parameters first (`part_session`'s `sid`), as FastAPI reports them first.
+pub struct Spec {
+    pub path: &'static [Field],
+    pub query: &'static [Field],
+    pub body: BodySpec,
+}
+
+/// A validated value as the endpoint receives it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Val {
+    Null,
+    Str(String),
+    Bool(bool),
+    /// The `int`, `None` past `i64` (Python holds it; callers hand such a request to Python),
+    /// and its decimal text.
+    Int(Option<i64>, String),
+    Uuid(uuid::Uuid),
+}
+
+#[derive(Debug, Default)]
+pub struct Values {
+    params: Vec<(&'static str, Val)>,
+    body: Vec<(&'static str, Val)>,
+}
+
+impl Values {
+    fn get(&self, name: &str) -> Option<&Val> {
+        self.params
+            .iter()
+            .chain(&self.body)
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| v)
+    }
+
+    /// A `str` field; `None` for `null`.
+    pub fn str(&self, name: &str) -> Option<&str> {
+        match self.get(name) {
+            Some(Val::Str(s)) => Some(s),
+            _ => None,
+        }
+    }
+
+    pub fn bool(&self, name: &str) -> bool {
+        matches!(self.get(name), Some(Val::Bool(true)))
+    }
+
+    /// An `int` field within `i64`; `None` for a larger one.
+    pub fn int(&self, name: &str) -> Option<i64> {
+        match self.get(name) {
+            Some(Val::Int(n, _)) => *n,
+            _ => None,
+        }
+    }
+
+    /// Every `int` field within `i64` (a larger one is Python's to handle).
+    pub fn ints_fit(&self) -> bool {
+        self.params
+            .iter()
+            .chain(&self.body)
+            .all(|(_, v)| !matches!(v, Val::Int(None, _)))
+    }
+
+    pub fn uuid(&self, name: &str) -> Option<uuid::Uuid> {
+        match self.get(name) {
+            Some(Val::Uuid(u)) => Some(*u),
+            _ => None,
+        }
+    }
+}
+
+/// FastAPI's refusal: its items, and whether it comes before the dependencies (`json_invalid`:
+/// the body is parsed before anything else runs).
+pub struct Refusal {
+    pub items: Vec<Value>,
+    pub early: bool,
+}
+
+pub enum Checked {
+    Valid(Values),
+    Refused(Refusal),
+    /// An input this model does not hold exactly: Python answers the request.
+    Python,
+}
+
+fn item(kind: &str, loc: &Value, msg: &str, input: Value, ctx: Option<Value>) -> Value {
+    let mut m = Map::new();
+    m.insert("type".into(), json!(kind));
+    m.insert("loc".into(), loc.clone());
+    m.insert("msg".into(), json!(msg));
+    m.insert("input".into(), input);
+    if let Some(ctx) = ctx {
+        m.insert("ctx".into(), ctx);
+    }
+    Value::Object(m)
+}
+
+fn missing(loc: &Value, input: Value) -> Value {
+    item("missing", loc, "Field required", input, None)
+}
+
+/// The value as `jsonable_encoder` renders it in an item's `input`; `None` for an `int` past
+/// 64 bits (serde_json does not hold it).
+fn to_json(v: &Py) -> Option<Value> {
+    Some(match v {
+        Py::None => Value::Null,
+        Py::Bool(b) => json!(b),
+        Py::Int(t) => match t.parse::<i64>() {
+            Ok(n) => json!(n),
+            Err(_) => json!(t.parse::<u64>().ok()?),
+        },
+        Py::Float(x) => Value::Number(serde_json::Number::from_f64(*x)?),
+        Py::Str(s) => json!(s),
+        Py::List(items) => Value::Array(items.iter().map(to_json).collect::<Option<_>>()?),
+        Py::Dict(pairs) => {
+            let mut m = Map::new();
+            for (k, v) in pairs {
+                m.insert(k.clone(), to_json(v)?);
+            }
+            Value::Object(m)
+        }
+    })
+}
+
+/// A field's verdict: the value, the refusal item, or `Err(())` when this model cannot render it.
+type Judged = Result<Result<Val, Value>, ()>;
+
+fn refuse(kind: &str, loc: &Value, msg: &str, input: &Py, ctx: Option<Value>) -> Judged {
+    Ok(Err(item(kind, loc, msg, to_json(input).ok_or(())?, ctx)))
+}
+
+/// An accepted `int` (`None` past i64, and its decimal text), or a refusal's type and message.
+type LaxInt = Result<(Option<i64>, String), (&'static str, &'static str)>;
+
+/// `int` in lax python mode; `Err(())` where this model stops. A str is trimmed of Unicode white
+/// space, then must be ASCII digits with single `_` between digits, an optional sign, and
+/// optionally `.` and zeros; a str outside that made of digits, signs, `.` and `_` alone is left
+/// to Python (see below), any other is refused.
+fn lax_int(input: &Py) -> Result<LaxInt, ()> {
+    const PARSING: (&str, &str) = (
+        "int_parsing",
+        "Input should be a valid integer, unable to parse string as an integer",
+    );
+    let from_digits = |negative: bool, digits: &str| {
+        let digits = digits.trim_start_matches('0');
+        let text = match (digits.is_empty(), negative) {
+            (true, _) => "0".to_owned(),
+            (false, true) => format!("-{digits}"),
+            (false, false) => digits.to_owned(),
+        };
+        (text.parse::<i64>().ok(), text)
+    };
+    Ok(match input {
+        Py::Bool(b) => Ok((Some(i64::from(*b)), i64::from(*b).to_string())),
+        Py::Int(t) => Ok((t.parse().ok(), t.clone())),
+        Py::Float(x) => {
+            const LIMIT: f64 = 9_223_372_036_854_775_808.0; // 2^63
+            if !x.is_finite() {
+                return Err(());
+            } else if x.fract() != 0.0 {
+                Err((
+                    "int_from_float",
+                    "Input should be a valid integer, got a number with a fractional part",
+                ))
+            } else if *x >= LIMIT || *x <= -LIMIT {
+                Err((
+                    "int_parsing_size",
+                    "Unable to parse input string as an integer, exceeded maximum size",
+                ))
+            } else {
+                // integral and inside i64: the cast is exact
+                let n = *x as i64;
+                Ok((Some(n), n.to_string()))
+            }
+        }
+        Py::Str(s) => {
+            let t = s.trim();
+            // near Python's 4300-digit limit the size rules are not modelled
+            if t.len() > 4000 {
+                return Err(());
+            }
+            let (negative, rest) = match t.as_bytes().first() {
+                Some(b'-') => (true, &t[1..]),
+                Some(b'+') => (false, &t[1..]),
+                _ => (false, t),
+            };
+            let whole = match rest.split_once('.') {
+                Some((w, zeros)) if !zeros.is_empty() && zeros.bytes().all(|b| b == b'0') => w,
+                Some(_) => return Ok(Err(PARSING)),
+                None => rest,
+            };
+            let b = whole.as_bytes();
+            let grouped = !b.is_empty()
+                && b[0].is_ascii_digit()
+                && b[b.len() - 1].is_ascii_digit()
+                && b.iter().all(|c| c.is_ascii_digit() || *c == b'_')
+                && !whole.contains("__");
+            let plain = |c: char| c.is_ascii_digit() || matches!(c, '+' | '-' | '.' | '_');
+            if grouped {
+                Ok(from_digits(negative, &whole.replace('_', "")))
+            } else if t.is_empty() || !t.chars().all(plain) {
+                Err(PARSING)
+            } else if t.contains('_') || t[1..].contains(['+', '-']) {
+                // pydantic-core strips leading zeros and underscores before a sign of its own
+                // (`"0-5"` is -5, `"0__5"` is 5): not modelled
+                return Err(());
+            } else {
+                Err(PARSING)
+            }
+        }
+        Py::None | Py::List(_) | Py::Dict(_) => {
+            Err(("int_type", "Input should be a valid integer"))
+        }
+    })
+}
+
+/// `n` against a bound: the int is `(Some(i64), _)` or a larger one whose sign decides.
+fn cmp_int(n: &(Option<i64>, String), bound: i64) -> std::cmp::Ordering {
+    match n.0 {
+        Some(v) => v.cmp(&bound),
+        None if n.1.starts_with('-') => std::cmp::Ordering::Less,
+        None => std::cmp::Ordering::Greater,
+    }
+}
+
+fn judge(f: &Field, input: &Py, loc: &Value) -> Judged {
+    if matches!(f.default, Default::Null) && *input == Py::None {
+        return Ok(Ok(Val::Null));
+    }
+    match f.kind {
+        Kind::Str { min, max } => {
+            let Py::Str(s) = input else {
+                return refuse(
+                    "string_type",
+                    loc,
+                    "Input should be a valid string",
+                    input,
+                    None,
+                );
+            };
+            let n = s.chars().count();
+            let plural = |k: usize| if k == 1 { "" } else { "s" };
+            if n < min {
+                return refuse(
+                    "string_too_short",
+                    loc,
+                    &format!("String should have at least {min} character{}", plural(min)),
+                    input,
+                    Some(json!({ "min_length": min })),
+                );
+            }
+            if let Some(max) = max.filter(|&m| n > m) {
+                return refuse(
+                    "string_too_long",
+                    loc,
+                    &format!("String should have at most {max} character{}", plural(max)),
+                    input,
+                    Some(json!({ "max_length": max })),
+                );
+            }
+            Ok(Ok(Val::Str(s.clone())))
+        }
+        Kind::Bool => {
+            const TYPE: (&str, &str) = ("bool_type", "Input should be a valid boolean");
+            const PARSING: (&str, &str) = (
+                "bool_parsing",
+                "Input should be a valid boolean, unable to interpret input",
+            );
+            let got = match input {
+                Py::Bool(b) => Ok(*b),
+                Py::Int(t) => match t.as_str() {
+                    "0" => Ok(false),
+                    "1" => Ok(true),
+                    t if t.parse::<i64>().is_ok() => Err(PARSING),
+                    _ => Err(TYPE),
+                },
+                Py::Float(x) => {
+                    if *x == 0.0 {
+                        Ok(false)
+                    } else if *x == 1.0 {
+                        Ok(true)
+                    } else if x.fract() == 0.0 && x.abs() < 9_223_372_036_854_775_808.0 {
+                        Err(PARSING)
+                    } else {
+                        Err(TYPE)
+                    }
+                }
+                Py::Str(s) => {
+                    let s = s.to_ascii_lowercase();
+                    match s.as_str() {
+                        "0" | "off" | "f" | "false" | "n" | "no" => Ok(false),
+                        "1" | "on" | "t" | "true" | "y" | "yes" => Ok(true),
+                        _ => Err(PARSING),
+                    }
+                }
+                Py::None | Py::List(_) | Py::Dict(_) => Err(TYPE),
+            };
+            match got {
+                Ok(b) => Ok(Ok(Val::Bool(b))),
+                Err((kind, msg)) => refuse(kind, loc, msg, input, None),
+            }
+        }
+        Kind::Int { gt, ge, le } => {
+            let n = match lax_int(input)? {
+                Ok(n) => n,
+                Err((kind, msg)) => return refuse(kind, loc, msg, input, None),
+            };
+            use std::cmp::Ordering::{Greater, Less};
+            if let Some(le) = le.filter(|&b| cmp_int(&n, b) == Greater) {
+                return refuse(
+                    "less_than_equal",
+                    loc,
+                    &format!("Input should be less than or equal to {le}"),
+                    input,
+                    Some(json!({ "le": le })),
+                );
+            }
+            if let Some(ge) = ge.filter(|&b| cmp_int(&n, b) == Less) {
+                return refuse(
+                    "greater_than_equal",
+                    loc,
+                    &format!("Input should be greater than or equal to {ge}"),
+                    input,
+                    Some(json!({ "ge": ge })),
+                );
+            }
+            if let Some(gt) = gt.filter(|&b| cmp_int(&n, b) != Greater) {
+                return refuse(
+                    "greater_than",
+                    loc,
+                    &format!("Input should be greater than {gt}"),
+                    input,
+                    Some(json!({ "gt": gt })),
+                );
+            }
+            Ok(Ok(Val::Int(n.0, n.1)))
+        }
+        Kind::Uuid => match input {
+            Py::Str(s) => match parse_uuid_1_16(s) {
+                Ok(u) => Ok(Ok(Val::Uuid(u))),
+                Err(e) => Ok(Err(uuid_item(loc.clone(), json!(s), &e))),
+            },
+            _ => refuse(
+                "uuid_type",
+                loc,
+                "UUID input should be a string, bytes or UUID object",
+                input,
+                None,
+            ),
+        },
+    }
+}
+
+fn default_of(d: Default) -> Option<Val> {
+    match d {
+        Default::Required => None,
+        Default::Null => Some(Val::Null),
+        Default::Str(s) => Some(Val::Str(s.to_owned())),
+        Default::Bool(b) => Some(Val::Bool(b)),
+        Default::Int(n) => Some(Val::Int(Some(n), n.to_string())),
+    }
+}
+
+/// Starlette's `QueryParams`: `parse_qsl(query.decode("latin-1"), keep_blank_values=True)`, each
+/// name and value `unquote_plus`ed (UTF-8, `errors="replace"`). `None` for raw non-ASCII bytes.
+fn query_params(query: Option<&str>) -> Option<Vec<(String, String)>> {
+    let q = query.unwrap_or("");
+    if !q.is_ascii() {
+        return None;
+    }
+    let unquote_plus = |s: &str| {
+        let b = s.as_bytes();
+        let mut out = Vec::with_capacity(b.len());
+        let mut i = 0;
+        while i < b.len() {
+            let hex = |at: usize| b.get(at).and_then(|c| char::from(*c).to_digit(16));
+            match (b[i], hex(i + 1), hex(i + 2)) {
+                (b'%', Some(h), Some(l)) => {
+                    out.push((h * 16 + l) as u8);
+                    i += 3;
+                }
+                (b'+', _, _) => {
+                    out.push(b' ');
+                    i += 1;
+                }
+                (c, _, _) => {
+                    out.push(c);
+                    i += 1;
+                }
+            }
+        }
+        String::from_utf8_lossy(&out).into_owned()
+    };
+    Some(
+        q.split('&')
+            .filter(|p| !p.is_empty())
+            .map(|p| {
+                let (k, v) = p.split_once('=').unwrap_or((p, ""));
+                (unquote_plus(k), unquote_plus(v))
+            })
+            .collect(),
+    )
+}
+
+/// `email.message.Message.get_content_type()` names JSON (`application/json`, `application/*+json`).
+fn json_content(content_type: &str) -> bool {
+    let ctype = content_type
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim_matches([' ', '\t'])
+        .to_ascii_lowercase();
+    match ctype.split_once('/') {
+        Some((main, sub)) if !sub.contains('/') => {
+            main == "application" && (sub == "json" || sub.ends_with("+json"))
+        }
+        _ => false,
+    }
+}
+
+/// The route's parameters (`params`: the path's, percent-decoded), query string and body judged
+/// as FastAPI judges them.
+pub fn check(
+    spec: &Spec,
+    params: &HashMap<String, String>,
+    query: Option<&str>,
+    content_type: Option<&str>,
+    body: &[u8],
+) -> Checked {
+    match judge_all(spec, params, query, content_type, body) {
+        Ok(checked) => checked,
+        Err(()) => Checked::Python,
+    }
+}
+
+fn judge_all(
+    spec: &Spec,
+    params: &HashMap<String, String>,
+    query: Option<&str>,
+    content_type: Option<&str>,
+    body: &[u8],
+) -> Result<Checked, ()> {
+    // the body is read and parsed before the dependencies run
+    let doc = match spec.body {
+        BodySpec::Absent => None,
+        _ if body.is_empty() => None,
+        _ => match content_type {
+            Some(ct) if json_content(ct) => match py_json::loads(body) {
+                Loaded::Value(Py::None) => None,
+                Loaded::Value(v) => Some(v),
+                Loaded::Invalid { msg, pos } => {
+                    let loc = json!(["body", pos]);
+                    let ctx = json!({ "error": msg });
+                    return Ok(Checked::Refused(Refusal {
+                        items: vec![item(
+                            "json_invalid",
+                            &loc,
+                            "JSON decode error",
+                            json!({}),
+                            Some(ctx),
+                        )],
+                        early: true,
+                    }));
+                }
+                Loaded::Python => return Err(()),
+            },
+            // no content type, or another one: FastAPI hands the raw bytes on
+            _ => return Err(()),
+        },
+    };
+    let mut values = Values::default();
+    let mut items = Vec::new();
+    fn take(
+        (values, items): (&mut Values, &mut Vec<Value>),
+        judged: Judged,
+        name: &'static str,
+        into_body: bool,
+    ) -> Result<(), ()> {
+        match judged? {
+            Ok(v) if into_body => values.body.push((name, v)),
+            Ok(v) => values.params.push((name, v)),
+            Err(i) => items.push(i),
+        }
+        Ok(())
+    }
+    for f in spec.path {
+        let raw = params.get(f.name).ok_or(())?;
+        take(
+            (&mut values, &mut items),
+            judge(f, &Py::Str(raw.clone()), &json!(["path", f.name])),
+            f.name,
+            false,
+        )?;
+    }
+    let pairs = query_params(query).ok_or(())?;
+    for f in spec.query {
+        let loc = json!(["query", f.name]);
+        // `QueryParams.get`: the last value of a repeated name
+        let judged = match pairs.iter().rev().find(|(k, _)| k == f.name) {
+            Some((_, v)) => judge(f, &Py::Str(v.clone()), &loc),
+            None => Ok(default_of(f.default).ok_or_else(|| missing(&loc, Value::Null))),
+        };
+        take((&mut values, &mut items), judged, f.name, false)?;
+    }
+    match (&spec.body, &doc) {
+        (BodySpec::Absent, _) => {}
+        (BodySpec::Model(_), None) => items.push(missing(&json!(["body"]), Value::Null)),
+        (BodySpec::Model(fields), Some(Py::Dict(pairs))) => {
+            for f in *fields {
+                let loc = json!(["body", f.name]);
+                let judged = match pairs.iter().find(|(k, _)| k == f.name) {
+                    Some((_, v)) => judge(f, v, &loc),
+                    None => match default_of(f.default) {
+                        Some(v) => Ok(Ok(v)),
+                        None => Ok(Err(missing(
+                            &loc,
+                            to_json(doc.as_ref().ok_or(())?).ok_or(())?,
+                        ))),
+                    },
+                };
+                take((&mut values, &mut items), judged, f.name, true)?;
+            }
+        }
+        (BodySpec::Model(_), Some(other)) => items.push(item(
+            "model_attributes_type",
+            &json!(["body"]),
+            "Input should be a valid dictionary or object to extract fields from",
+            to_json(other).ok_or(())?,
+            None,
+        )),
+        (BodySpec::Embedded(fields), _) => {
+            for f in *fields {
+                let loc = json!(["body", f.name]);
+                // a value that is not an object has no fields: each is missing; an absent or
+                // null one takes its default
+                let found = match &doc {
+                    None => None,
+                    Some(Py::Dict(pairs)) => pairs
+                        .iter()
+                        .find(|(k, _)| k == f.name)
+                        .map(|(_, v)| v)
+                        .filter(|v| **v != Py::None),
+                    Some(_) => {
+                        items.push(missing(&loc, Value::Null));
+                        continue;
+                    }
+                };
+                let judged = match found {
+                    Some(v) => judge(f, v, &loc),
+                    None => Ok(default_of(f.default).ok_or_else(|| missing(&loc, Value::Null))),
+                };
+                take((&mut values, &mut items), judged, f.name, false)?;
+            }
+        }
+    }
+    Ok(if items.is_empty() {
+        Checked::Valid(values)
+    } else {
+        Checked::Refused(Refusal {
+            items,
+            early: false,
+        })
+    })
+}
+
+/// A path spelled with escapes, on a route with path parameters: Python's server decodes the whole
+/// path before routing (`%2F` is a separator there) and replaces bytes that are not UTF-8, so such
+/// a request is left to it.
+fn escaped_path(spec: &Spec, path: &str) -> bool {
+    !spec.path.is_empty() && path.contains('%')
+}
+
+/// `check` over a request: its body is read (up to 16 MiB; past it the glue's 413) and put back,
+/// so the request can still go to Python.
+pub async fn check_request(
+    req: Request,
+    spec: &Spec,
+    params: &HashMap<String, String>,
+) -> Result<(Request, Checked), Response> {
+    let judge = |parts: &axum::http::request::Parts, bytes: &[u8]| match parts
+        .headers
+        .get("content-type")
+        .map(|v| v.to_str())
+    {
+        _ if escaped_path(spec, parts.uri.path()) => Checked::Python,
+        Some(Err(_)) => Checked::Python,
+        ct => check(
+            spec,
+            params,
+            parts.uri.query(),
+            ct.and_then(Result::ok),
+            bytes,
+        ),
+    };
+    let (parts, body) = req.into_parts();
+    if matches!(spec.body, BodySpec::Absent) {
+        // FastAPI never reads the body here: it goes on untouched
+        let checked = judge(&parts, &[]);
+        return Ok((Request::from_parts(parts, body), checked));
+    }
+    let bytes = axum::body::to_bytes(body, 16 * 1024 * 1024)
+        .await
+        .map_err(|_| {
+            crate::python_api::json(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                &json!({ "detail": "body too large" }),
+            )
+        })?;
+    let checked = judge(&parts, &bytes);
+    let req = Request::from_parts(parts, axum::body::Body::from(bytes));
+    Ok((req, checked))
+}
+
+/// A refusal behind the owner credential: counted, then a `json_invalid` answers at once; any
+/// other waits for the credential, whose own refusal wins.
+pub async fn refused_behind_owner(req: Request, refusal: Refusal) -> Response {
+    if refusal.early {
+        return refused_counted(req, refusal.items).await;
+    }
+    refused_for_owner(req, refusal.items).await
+}
+
+async fn to_python(req: Request) -> Response {
+    match crate::python_api::original() {
+        Some(o) => crate::original::proxy(axum::extract::State(o), req).await,
+        None => crate::python_api::json(
+            StatusCode::SERVICE_UNAVAILABLE,
+            &json!({ "detail": "the original is not running" }),
+        ),
+    }
+}
+
+/// The route's validated values (`spec(route)`), decided before anything is counted, for a route
+/// behind the owner credential; `Err` the answer otherwise: the 422 (counted, after the
+/// credential unless it is `json_invalid`), or Python's for what this model leaves to it, an
+/// `int` past 64 bits, or a credential only Python reads.
+pub async fn values_for_owner(
+    route: &str,
+    req: Request,
+    params: &HashMap<String, String>,
+) -> Result<(Request, Values), Response> {
+    let Some(spec) = spec(route) else {
+        return Err(to_python(req).await);
+    };
+    let (req, checked) = check_request(req, spec, params).await?;
+    if crate::auth::needs_python(req.headers()) {
+        return Err(to_python(req).await);
+    }
+    match checked {
+        Checked::Valid(v) if v.ints_fit() => Ok((req, v)),
+        Checked::Refused(r) => Err(refused_behind_owner(req, r).await),
+        _ => Err(to_python(req).await),
+    }
+}
+
+/// Counted, then the 422 (no dependency comes first: `json_invalid`, or a route without one).
+pub async fn refused_counted(req: Request, items: Vec<Value>) -> Response {
+    let counted = crate::rate_limit::plan(&req);
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    refused(items)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The routes whose own parameters the front door judges: each route's signature and its
+// pydantic model, field for field (`api/v1/*.py`).
+// ---------------------------------------------------------------------------------------------
+
+const fn field(name: &'static str, kind: Kind, default: Default) -> Field {
+    Field {
+        name,
+        kind,
+        default,
+    }
+}
+
+const TEXT: Kind = Kind::Str { min: 0, max: None };
+const fn text(min: usize, max: usize) -> Kind {
+    Kind::Str {
+        min,
+        max: Some(max),
+    }
+}
+const INT: Kind = Kind::Int {
+    gt: None,
+    ge: None,
+    le: None,
+};
+const fn int_query(name: &'static str, default: i64) -> Field {
+    field(name, INT, Default::Int(default))
+}
+const CURSOR: Field = field("cursor", TEXT, Default::Null);
+const NO_PATH: &[Field] = &[];
+const NO_QUERY: &[Field] = &[];
+
+const fn query(query: &'static [Field]) -> Spec {
+    Spec {
+        path: NO_PATH,
+        query,
+        body: BodySpec::Absent,
+    }
+}
+const fn model(path: &'static [Field], fields: &'static [Field]) -> Spec {
+    Spec {
+        path,
+        query: NO_QUERY,
+        body: BodySpec::Model(fields),
+    }
+}
+
+const PAGE: &[Field] = &[int_query("limit", 25), CURSOR];
+const ORGANIZATION_PATH: &[Field] = &[field("organization_id", TEXT, Default::Required)];
+const JOB_PATH: &[Field] = &[field("job_id", TEXT, Default::Required)];
+const PLAN: &[Field] = &[field("plan", TEXT, Default::Required)];
+
+const SPECS: &[(&str, Spec)] = &[
+    ("GET /api/v1/projects", query(&[int_query("limit", 500)])),
+    (
+        "PATCH /api/v1/projects/{session_id}",
+        model(
+            &[field("session_id", Kind::Uuid, Default::Required)],
+            &[field("name", TEXT, Default::Str(""))],
+        ),
+    ),
+    ("GET /api/v1/chat", query(PAGE)),
+    ("GET /api/v1/simulation", query(PAGE)),
+    ("GET /api/v1/credits/history", query(PAGE)),
+    ("GET /api/v1/api-keys", query(PAGE)),
+    (
+        "GET /api/v1/simulation/{job_id}/signoff.html",
+        Spec {
+            path: &[field("job_id", Kind::Uuid, Default::Required)],
+            query: &[field("check", TEXT, Default::Required)],
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "POST /api/v1/api-keys",
+        model(NO_PATH, &[field("name", text(0, 128), Default::Str(""))]),
+    ),
+    (
+        "POST /api/v1/upload/direct",
+        model(
+            NO_PATH,
+            &[
+                field("filename", text(1, 1024), Default::Required),
+                field(
+                    "size_bytes",
+                    Kind::Int {
+                        gt: None,
+                        ge: Some(0),
+                        le: None,
+                    },
+                    Default::Required,
+                ),
+            ],
+        ),
+    ),
+    (
+        "PUT /api/v1/organization/repair-settings",
+        model(
+            NO_PATH,
+            &[field("auto_accept_repairs", Kind::Bool, Default::Required)],
+        ),
+    ),
+    (
+        "POST /api/v1/ws/ticket",
+        model(NO_PATH, &[field("job_id", TEXT, Default::Required)]),
+    ),
+    (
+        "POST /api/v1/ws/chat-ticket",
+        model(NO_PATH, &[field("session_id", TEXT, Default::Required)]),
+    ),
+    (
+        "POST /api/v1/account/erasure",
+        Spec {
+            path: NO_PATH,
+            query: NO_QUERY,
+            body: BodySpec::Embedded(&[field("confirm_email", TEXT, Default::Str(""))]),
+        },
+    ),
+    (
+        "GET /api/v1/parts/{sid}/builds/{n}",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("n", INT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/parts/{sid}/studies/{study_id}/builds/{build}/pictures/{name}",
+        Spec {
+            path: &[
+                field("sid", Kind::Uuid, Default::Required),
+                field("study_id", TEXT, Default::Required),
+                field("build", INT, Default::Required),
+                field("name", TEXT, Default::Required),
+            ],
+            query: NO_QUERY,
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/admin/repair/queue",
+        query(&[
+            field("status", TEXT, Default::Str("")),
+            field("operator", TEXT, Default::Str("")),
+            field("unassigned", Kind::Bool, Default::Bool(false)),
+            int_query("limit", 50),
+            int_query("offset", 0),
+        ]),
+    ),
+    (
+        "POST /api/v1/admin/repair/jobs/{job_id}/assign",
+        model(
+            JOB_PATH,
+            &[
+                field("operator", text(0, 256), Default::Str("")),
+                field("claim", Kind::Bool, Default::Bool(true)),
+                field("holder", text(0, 256), Default::Str("")),
+            ],
+        ),
+    ),
+    (
+        "POST /api/v1/admin/repair/jobs/{job_id}/decide",
+        model(
+            JOB_PATH,
+            &[
+                field("decision", text(1, 32), Default::Required),
+                field("actor", text(1, 256), Default::Required),
+                field("reason", text(0, 2000), Default::Str("")),
+                field("notes", text(0, 4000), Default::Str("")),
+                field("strategy", text(0, 32), Default::Str("")),
+            ],
+        ),
+    ),
+    (
+        "GET /api/v1/admin/ops/activity",
+        query(&[int_query("limit", 50)]),
+    ),
+    (
+        "GET /api/v1/admin/ops/organizations",
+        query(&[int_query("limit", 250)]),
+    ),
+    (
+        "GET /api/v1/admin/ops/jobs/{job_id}/run-log",
+        Spec {
+            path: JOB_PATH,
+            query: &[int_query("after", 0), int_query("limit", 500)],
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "POST /api/v1/admin/ops/organizations/{organization_id}/credit-grants",
+        model(
+            ORGANIZATION_PATH,
+            &[
+                field(
+                    "amount",
+                    Kind::Int {
+                        gt: Some(0),
+                        ge: None,
+                        le: Some(10_000_000),
+                    },
+                    Default::Required,
+                ),
+                field("operation_id", Kind::Uuid, Default::Required),
+                field("reason", text(1, 128), Default::Required),
+            ],
+        ),
+    ),
+    (
+        "POST /api/v1/admin/ops/organizations/{organization_id}/manual-plan",
+        model(
+            ORGANIZATION_PATH,
+            &[field("plan", text(0, 64), Default::Required)],
+        ),
+    ),
+    (
+        "GET /api/v1/admin/billing/organizations",
+        query(&[int_query("limit", 100)]),
+    ),
+    (
+        "GET /api/v1/admin/billing/usage",
+        query(&[int_query("months", 6)]),
+    ),
+    (
+        "GET /api/v1/admin/billing/organizations/{organization_id}/ledger",
+        Spec {
+            path: ORGANIZATION_PATH,
+            query: &[int_query("limit", 50)],
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "GET /api/v1/admin/billing/organizations/{organization_id}/invoices",
+        Spec {
+            path: ORGANIZATION_PATH,
+            query: &[int_query("limit", 10)],
+            body: BodySpec::Absent,
+        },
+    ),
+    (
+        "POST /api/v1/admin/billing/organizations/{organization_id}/invoices",
+        model(
+            ORGANIZATION_PATH,
+            &[
+                field(
+                    "amount",
+                    Kind::Int {
+                        gt: Some(0),
+                        ge: None,
+                        le: None,
+                    },
+                    Default::Required,
+                ),
+                field("currency", text(0, 3), Default::Str("usd")),
+                field("description", text(0, 256), Default::Required),
+                field(
+                    "days_until_due",
+                    Kind::Int {
+                        gt: None,
+                        ge: Some(1),
+                        le: Some(365),
+                    },
+                    Default::Int(30),
+                ),
+                field("operation_id", Kind::Uuid, Default::Null),
+            ],
+        ),
+    ),
+    (
+        "POST /api/v1/admin/billing/meter/sweep",
+        query(&[int_query("limit", 0)]),
+    ),
+    ("POST /api/v1/billing/checkout", model(NO_PATH, PLAN)),
+    (
+        "POST /api/v1/billing/credits/checkout",
+        model(
+            NO_PATH,
+            &[field(
+                "quantity",
+                Kind::Int {
+                    gt: None,
+                    ge: Some(1),
+                    le: Some(100),
+                },
+                Default::Int(1),
+            )],
+        ),
+    ),
+    ("POST /api/v1/billing/plan", model(NO_PATH, PLAN)),
+];
+
+/// The route's spec (`"METHOD /path/{param}"`, as the router names it).
+pub fn spec(route: &str) -> Option<&'static Spec> {
+    SPECS.iter().find(|(r, _)| *r == route).map(|(_, s)| s)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{parse_uuid_1_16, uuid_1_16_error};
+    use super::{BodySpec, Checked, Val, Values, check, parse_uuid_1_16, spec, uuid_1_16_error};
+    use serde_json::{Map, Value, json};
 
     #[test]
     fn refusals_are_worded_as_uuid_1_16_words_them() {
@@ -248,6 +1276,101 @@ mod tests {
             wrong.len(),
             cases.len(),
             &wrong[..wrong.len().min(5)]
+        );
+    }
+
+    fn tag(v: &Val) -> Value {
+        match v {
+            Val::Null => Value::Null,
+            Val::Str(s) => json!({ "str": s }),
+            Val::Bool(b) => json!({ "bool": b }),
+            Val::Int(_, text) => json!({ "int": text }),
+            Val::Uuid(u) => json!({ "uuid": u.hyphenated().to_string() }),
+        }
+    }
+
+    /// The values as rust/tools/check_validation.py tags what the endpoint received.
+    fn tagged(spec: &super::Spec, v: &Values) -> Map<String, Value> {
+        let mut out: Map<String, Value> = v
+            .params
+            .iter()
+            .map(|(n, v)| ((*n).to_owned(), tag(v)))
+            .collect();
+        if matches!(spec.body, BodySpec::Model(_)) {
+            let fields: Map<String, Value> = v
+                .body
+                .iter()
+                .map(|(n, v)| ((*n).to_owned(), tag(v)))
+                .collect();
+            out.insert("body".into(), json!({ "model": fields }));
+        }
+        out
+    }
+
+    /// Run by rust/tools/check_validation.sh: every request FastAPI judged (`VALIDATION_CASES`
+    /// names the file) is refused here with the same 422 body, byte for byte, or accepted with the
+    /// same values; or left to Python, which is always correct and is counted.
+    #[test]
+    #[ignore = "needs the cases rust/tools/check_validation.sh writes"]
+    fn every_fastapi_verdict_is_the_same_here() {
+        let path = std::env::var("VALIDATION_CASES").expect("VALIDATION_CASES");
+        let cases: Vec<Value> =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("cases")).expect("json");
+        let (mut refused, mut accepted, mut left) = (0, 0, 0);
+        let mut wrong = Vec::new();
+        for c in &cases {
+            let route = c["route"].as_str().expect("route");
+            let spec = spec(route).unwrap_or_else(|| panic!("no spec for {route}"));
+            let template = route.split_once(' ').expect("method").1;
+            let raw_path = c["path"].as_str().expect("path");
+            let params = crate::units::path_params(template, raw_path);
+            let got = if super::escaped_path(spec, raw_path) {
+                Checked::Python
+            } else {
+                check(
+                    spec,
+                    &params,
+                    c["query"].as_str(),
+                    c["content_type"].as_str(),
+                    c["body"].as_str().expect("body").as_bytes(),
+                )
+            };
+            let same = match (c["status"].as_u64(), got) {
+                (_, Checked::Python) => {
+                    left += 1;
+                    true
+                }
+                (Some(422), Checked::Refused(r)) => {
+                    refused += 1;
+                    let text = crate::python_api::dumps(&json!({ "detail": r.items }));
+                    let early = r.items.len() == 1 && r.items[0]["type"] == "json_invalid";
+                    text == c["text"].as_str().unwrap_or_default() && early == r.early
+                }
+                (Some(200), Checked::Valid(v)) => {
+                    accepted += 1;
+                    let mine = tagged(spec, &v);
+                    c["values"]
+                        .as_object()
+                        .expect("values")
+                        .iter()
+                        .all(|(k, want)| mine.get(k) == Some(want))
+                }
+                _ => false,
+            };
+            if !same {
+                wrong.push(c.clone());
+            }
+        }
+        println!(
+            "{} cases: {refused} refused and {accepted} accepted as FastAPI does, {left} left to Python",
+            cases.len()
+        );
+        assert!(
+            wrong.is_empty(),
+            "{} of {} differ, e.g. {}",
+            wrong.len(),
+            cases.len(),
+            serde_json::to_string_pretty(&wrong[..wrong.len().min(3)]).unwrap_or_default()
         );
     }
 }

@@ -228,6 +228,25 @@ pub fn from_timestamp(seconds: i128) -> Result<DateTime<Utc>, String> {
 /// the attributes and reads as all defaults.
 fn invoice_of(row: &Value) -> Result<Value, String> {
     let obj = row.as_object();
+    // a converted StripeObject field is always truthy and `str()`s as its JSON; Stripe sends these
+    // fields as scalars, and a field that is not one is refused here (an int field: Python's
+    // TypeError too; a text field: Python would show the object)
+    if let Some(o) = obj
+        && [
+            "id",
+            "number",
+            "status",
+            "amount_due",
+            "amount_paid",
+            "currency",
+            "created",
+            "hosted_invoice_url",
+        ]
+        .iter()
+        .any(|k| o.get(*k).is_some_and(|v| v.is_object() || v.is_array()))
+    {
+        return Err("an invoice field that is not a scalar".to_owned());
+    }
     let get = |k: &str| obj.and_then(|o| o.get(k)).filter(|v| py_compat::truthy(v));
     let text = |k: &str| get(k).map_or(Ok(String::new()), scalar_str);
     let int = |k: &str| get(k).map_or(Ok(0), int_of);
@@ -257,16 +276,17 @@ pub enum Verified {
     Unmodelled,
 }
 
-fn hmac_hex(secret: &str, message: &[u8]) -> String {
-    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(secret.as_bytes()) else {
-        return String::new();
-    };
+/// The hex HMAC-SHA256; `None` when the key cannot start one (fails closed: nothing verifies).
+fn hmac_hex(secret: &str, message: &[u8]) -> Option<String> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).ok()?;
     mac.update(message);
-    mac.finalize()
-        .into_bytes()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
+    Some(
+        mac.finalize()
+            .into_bytes()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect(),
+    )
 }
 
 /// `hmac.compare_digest` on two ASCII strings.
@@ -364,6 +384,9 @@ fn coercion_hazard(v: &Value) -> bool {
         }
     }
     match v {
+        // a one-key `$` object: the py_compat helpers would read it as an encoded Python value
+        // (`$path`, `$int`, ...), where Python sees a plain mapping
+        Value::Object(m) if m.len() == 1 && m.keys().all(|k| k.starts_with('$')) => true,
         Value::Object(m) => m.iter().any(|(k, x)| {
             (DECIMAL_FIELDS.contains(&k.as_str()) && decimal_hazard(x))
                 || (DICT_FIELDS.contains(&k.as_str()) && !x.is_object())
@@ -654,7 +677,17 @@ impl Gateway {
         let rows: Vec<Value> = match page.get("data") {
             None => return Err("AttributeError: data".to_owned()),
             Some(Value::Array(a)) => a.clone(),
-            Some(Value::Object(m)) => m.keys().map(|k| Value::String(k.clone())).collect(),
+            // a `{"object": "list"}` is a ListObject and iterates its own data; any other
+            // StripeObject refuses iteration (SDK 15.6: TypeError)
+            Some(Value::Object(m)) if m.get("object").and_then(Value::as_str) == Some("list") => {
+                match m.get("data") {
+                    Some(Value::Array(a)) => a.clone(),
+                    _ => return Err("TypeError: a list object without a data list".to_owned()),
+                }
+            }
+            Some(Value::Object(_)) => {
+                return Err("TypeError: StripeObject is not iterable".to_owned());
+            }
             Some(Value::String(s)) => s.chars().map(|c| Value::String(c.into())).collect(),
             Some(_) => return Err("TypeError: page.data is not iterable".to_owned()),
         };
@@ -701,7 +734,9 @@ impl Gateway {
         }
         let mut signed = format!("{timestamp}.").into_bytes();
         signed.extend_from_slice(payload);
-        let expected = hmac_hex(&self.webhook_secret, &signed);
+        let Some(expected) = hmac_hex(&self.webhook_secret, &signed) else {
+            return Verified::Refused;
+        };
         if !signatures.iter().any(|s| same(&expected, s)) {
             return Verified::Refused;
         }
@@ -733,6 +768,26 @@ impl Gateway {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_marker_shaped_object_from_stripe_is_left_to_python() {
+        assert!(coercion_hazard(
+            &serde_json::json!({"billing_reason": {"$path": "subscription_cycle"}})
+        ));
+        assert!(coercion_hazard(
+            &serde_json::json!({"metadata": {"plan": {"$int": "team"}}})
+        ));
+        assert!(!coercion_hazard(
+            &serde_json::json!({"metadata": {"plan": "team", "$note": 1}})
+        ));
+    }
+
+    #[test]
+    fn an_invoice_field_that_is_not_a_scalar_is_refused() {
+        assert!(invoice_of(&serde_json::json!({"id": "in_1", "amount_due": {}})).is_err());
+        assert!(invoice_of(&serde_json::json!({"id": "in_1", "amount_due": 5})).is_ok());
+    }
+
     use super::*;
 
     #[test]

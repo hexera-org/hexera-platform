@@ -36,33 +36,6 @@ const OWNER_SCOPED: [(&str, bool); 11] = [
 /// `chat_attachments._ERASED_KEEPS`.
 const ERASED_KEEPS: [&str; 2] = ["object_key", "text_key"];
 
-/// The JSON body `Body(embed=True)` reads: `Some(confirm_email)` for no body, or an object whose
-/// `confirm_email` is absent or a string; `None` for anything pydantic would read otherwise.
-fn confirm_email(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<String> {
-    if body.is_empty() {
-        return Some(String::new());
-    }
-    let json_body = headers
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            v.split(';')
-                .next()
-                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
-        });
-    if !json_body {
-        return None;
-    }
-    match serde_json::from_slice::<Value>(body).ok()? {
-        Value::Object(m) => match m.get("confirm_email") {
-            None => Some(String::new()),
-            Some(Value::String(s)) => Some(s.clone()),
-            Some(_) => None,
-        },
-        _ => None,
-    }
-}
-
 fn refused(status: StatusCode, detail: &str) -> Response {
     python_api::json_dumps(status, &json!({ "detail": detail }))
 }
@@ -77,15 +50,8 @@ fn isoformat(t: DateTime<Utc>) -> String {
     }
 }
 
-pub async fn handle(req: Request) -> Response {
-    let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-        return refused(StatusCode::PAYLOAD_TOO_LARGE, "body too large");
-    };
-    let Some(confirm) = confirm_email(&parts.headers, &bytes) else {
-        return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
-    };
-    let req = Request::from_parts(parts, axum::body::Body::empty());
+/// `confirm`: the `Body(embed=True)` field as validated.
+pub async fn handle(req: Request, confirm: String) -> Response {
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);

@@ -1,0 +1,1 @@
+{"detail":[{"type":"string_type","loc":["body","operator"],"msg":"Input should be a valid string","input":1},{"type":"bool_parsing","loc":["body","claim"],"msg":"Input should be a valid boolean, unable to interpret input","input":"maybe"}]}

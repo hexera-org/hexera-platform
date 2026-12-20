@@ -1,0 +1,1 @@
+{"detail":[{"type":"int_from_float","loc":["body","size_bytes"],"msg":"Input should be a valid integer, got a number with a fractional part","input":1.5}]}

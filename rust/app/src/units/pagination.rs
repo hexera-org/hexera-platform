@@ -84,37 +84,24 @@ pub(crate) fn canonical_cursor(cursor: &str) -> Option<(DateTime<Utc>, uuid::Uui
     (cursor_for(t, id).ok()? == cursor).then_some((t, id))
 }
 
-pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
-    let Some(pairs) = query_pairs(req.uri().query()) else {
-        return to_python(req).await;
-    };
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     // limit (FastAPI int) and cursor (str | None), decided before anything is counted
     let history = route.ends_with("/history");
-    let (limit, before) = if history {
-        let Ok(limit) = single(&pairs, "limit") else {
-            return to_python(req).await;
+    let (limit, before, req) = if history {
+        let (req, v) = match crate::validation::values_for_owner(route, req, &params).await {
+            Ok(checked) => checked,
+            Err(answer) => return answer,
         };
-        let Ok(cursor) = single(&pairs, "cursor") else {
-            return to_python(req).await;
-        };
-        let limit = match limit {
-            None => DEFAULT_LIMIT,
-            Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => match v.parse() {
-                Ok(n) => n,
-                Err(_) => return to_python(req).await,
-            },
-            Some(_) => return to_python(req).await,
-        };
-        let before = match cursor.filter(|c| !c.is_empty()) {
+        let before = match v.str("cursor").filter(|c| !c.is_empty()) {
             None => None,
             Some(c) => match canonical_cursor(c) {
                 Some(b) => Some(b),
                 None => return to_python(req).await,
             },
         };
-        (limit, before)
+        (v.int("limit").unwrap_or(DEFAULT_LIMIT), before, req)
     } else {
-        (DEFAULT_LIMIT, None)
+        (DEFAULT_LIMIT, None, req)
     };
     if auth::needs_python(req.headers()) {
         return to_python(req).await;

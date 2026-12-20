@@ -251,34 +251,60 @@ pub(super) fn admin_refused(check: Admin) -> Option<Response> {
     }
 }
 
-/// One integer query parameter as FastAPI reads it: `Ok(default)` when absent, `Err` (Python
-/// answers) when it is anything but plain digits with an optional minus.
-fn int_query(req: &Request, name: &str, default: i64) -> Result<i64, ()> {
-    let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
-        return Err(());
+/// The route's validated values (`validation::spec(route)`), decided before anything is counted,
+/// for a route behind `admin_dep`; `Err` the answer otherwise: the 422 (counted, after the admin
+/// check unless it is `json_invalid`, which FastAPI raises before any dependency), or Python's.
+pub(super) async fn admin_values(
+    route: &str,
+    req: Request,
+    params: &HashMap<String, String>,
+) -> Result<(Request, crate::validation::Values), Response> {
+    use crate::validation::{self, Checked};
+    let Some(spec) = validation::spec(route) else {
+        return Err(to_python(req).await);
     };
-    match super::pagination::single(&pairs, name)? {
-        None => Ok(default),
-        Some(v) => {
-            let digits = v.strip_prefix('-').unwrap_or(v);
-            if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-                return Err(());
+    let (req, checked) = validation::check_request(req, spec, params).await?;
+    match checked {
+        Checked::Valid(v) if v.ints_fit() => Ok((req, v)),
+        Checked::Refused(r) => {
+            let counted = crate::rate_limit::plan(&req);
+            let check = admin_check(req.headers());
+            drop(req);
+            if let Some(limited) = crate::rate_limit::enforce(counted).await {
+                return Err(limited);
             }
-            v.parse().map_err(|_| ())
+            // `admin_refused` writes the refusal's audit line: only when `admin_dep` ran
+            if !r.early
+                && let Some(refused) = admin_refused(check)
+            {
+                return Err(refused);
+            }
+            Err(validation::refused(r.items))
         }
+        _ => Err(to_python(req).await),
     }
 }
 
 async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
-    let limit = match route {
-        "GET /api/v1/admin/ops/activity" => int_query(&req, "limit", 50),
-        "GET /api/v1/admin/ops/organizations" => int_query(&req, "limit", 250),
-        "GET /api/v1/admin/billing/organizations" => int_query(&req, "limit", 100),
-        "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
-            int_query(&req, "limit", 50)
+    // the routes with an `int` query parameter: judged as FastAPI judges it, after `admin_dep`
+    let (v, req) = match route {
+        "GET /api/v1/admin/ops/activity"
+        | "GET /api/v1/admin/ops/organizations"
+        | "GET /api/v1/admin/billing/organizations"
+        | "GET /api/v1/admin/billing/organizations/{organization_id}/ledger"
+        | "GET /api/v1/admin/billing/usage"
+        | "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
+            match admin_values(route, req, &_params).await {
+                Ok((req, v)) => (v, req),
+                Err(answer) => return answer,
+            }
         }
-        "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
-        // `_parse_job`: uuid.UUID reads other spellings too; Python answers those
+        _ => (crate::validation::Values::default(), req),
+    };
+    let limit = match route {
+        "GET /api/v1/admin/billing/usage" => Ok(v.int("months").unwrap_or_default()),
+        // `_parse_job` (in the handler, after validation): uuid.UUID reads other spellings too;
+        // Python answers those
         "GET /api/v1/admin/ops/jobs/{job_id}/why"
         | "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => {
             if super::projects::canonical_param(&_params, "job_id").is_some() {
@@ -287,26 +313,29 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
                 Err(())
             }
         }
-        // `after` here; `limit` is read below the same way
+        // `after` here; `limit` is read below
         "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
-            match (
-                super::projects::canonical_param(&_params, "job_id"),
-                int_query(&req, "limit", 500),
-            ) {
-                (Some(_), Ok(_)) => int_query(&req, "after", 0),
-                _ => Err(()),
+            match super::projects::canonical_param(&_params, "job_id") {
+                Some(_) => Ok(v.int("after").unwrap_or_default()),
+                None => Err(()),
             }
+        }
+        "GET /api/v1/admin/ops/activity"
+        | "GET /api/v1/admin/ops/organizations"
+        | "GET /api/v1/admin/billing/organizations"
+        | "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
+            Ok(v.int("limit").unwrap_or_default())
         }
         "GET /api/v1/admin/billing/plans"
         | "GET /api/v1/admin/ops/organizations/{organization_id}"
         | "GET /api/v1/admin/billing/organizations/{organization_id}" => Ok::<i64, ()>(0),
         _ => return to_python(req).await,
     };
-    let run_log_limit = int_query(&req, "limit", 500).ok();
+    let run_log_limit = v.int("limit");
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     let limit_known = limit.is_ok();
-    // admin_dep runs before the query is validated: a refusal wins over a bad `limit`
+    // admin_dep runs before the handler reads the job id: its refusal wins
     let check = admin_check(&headers);
     if check == Admin::Allowed && !limit_known {
         return to_python(req).await;
@@ -745,66 +774,21 @@ async fn billing_organization(organization_id: &str) -> Result<Value, String> {
     read_subscription(&org).await
 }
 
-/// A canonical (hyphenated) UUID string; any other spelling is pydantic's to read (Python answers).
-fn canonical_uuid(v: &Value) -> Option<uuid::Uuid> {
-    let s = v.as_str()?;
-    uuid::Uuid::parse_str(s)
-        .ok()
-        .filter(|u| u.hyphenated().to_string() == s.to_lowercase())
-}
-
 /// The admin writes: `POST .../credit-grants` and `POST .../manual-plan` (`api/v1/admin_ops.py`).
 async fn admin_write(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-        return respond(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            &json!({ "detail": "body too large" }),
-        );
+    // `CreditGrantRequest` / `ManualPlanRequest`, judged as FastAPI judges them
+    let (req, v) = match admin_values(route, req, &params).await {
+        Ok(checked) => checked,
+        Err(answer) => return answer,
     };
-    let headers = parts.headers.clone();
-    let json_body = headers
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            v.split(';')
-                .next()
-                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
-        });
-    let body: Option<serde_json::Map<String, Value>> = json_body
-        .then(|| serde_json::from_slice::<Value>(&bytes).ok())
-        .flatten()
-        .and_then(|v| v.as_object().cloned());
-    // The body as pydantic would accept it; anything else is Python's to answer (after admin_dep).
     let grant = route.ends_with("/credit-grants");
-    let valid = body.as_ref().and_then(|b| {
-        if grant {
-            let amount = b
-                .get("amount")
-                .filter(|a| a.is_i64() || a.is_u64())?
-                .as_i64()
-                .filter(|a| (1..=10_000_000).contains(a))?;
-            let op = canonical_uuid(b.get("operation_id")?)?;
-            let reason = b
-                .get("reason")?
-                .as_str()
-                .filter(|r| (1..=128).contains(&r.chars().count()))?;
-            Some((amount, Some(op), reason.to_owned()))
-        } else {
-            let plan = b.get("plan")?.as_str()?; // required: ManualPlanRequest has no default
-            (plan.chars().count() <= 64).then(|| (0, None, plan.to_owned()))
-        }
-    });
-    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let text = v
+        .str(if grant { "reason" } else { "plan" })
+        .unwrap_or_default()
+        .to_owned();
+    let (amount, op) = (v.int("amount").unwrap_or_default(), v.uuid("operation_id"));
     let counted = crate::rate_limit::plan(&req);
-    let check = admin_check(&headers);
-    if check == Admin::Allowed && valid.is_none() {
-        return to_python(Request::from_parts(
-            req.into_parts().0,
-            axum::body::Body::from(bytes),
-        ))
-        .await;
-    }
+    let check = admin_check(req.headers());
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
@@ -812,9 +796,6 @@ async fn admin_write(route: &str, params: HashMap<String, String>, req: Request)
     if let Some(refused) = admin_refused(check) {
         return refused;
     }
-    let Some((amount, op, text)) = valid else {
-        return python_api::server_error("billing_service", "unreachable");
-    };
     let org_param = params.get("organization_id").map_or("", String::as_str);
     let got = if grant {
         grant_credits(org_param, amount, op, &text).await

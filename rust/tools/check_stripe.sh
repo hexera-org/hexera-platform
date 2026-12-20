@@ -221,18 +221,13 @@ bad=0
 for k in answers organizations ledger events stripe; do
   if cmp -s "$OUT/python.$k" "$OUT/rust.$k"; then echo "SAME $k ($(wc -l < "$OUT/rust.$k") lines)"; else echo "DIFF $k"; diff "$OUT/python.$k" "$OUT/rust.$k" | head -20; bad=1; fi
 done
-# what the front door handed to Python: only the inputs it leaves there (pydantic's 422s, an invoice
+# what the front door handed to Python: only the inputs it leaves there (an invoice
 # key with a control character, and the webhook deliveries whose reading it does not model: a header
 # with non-ASCII text, a body serde_json cannot parse (Python's json reads NaN, huge exponents, lone
 # surrogates), an integer past 64 bits, a payload object that is not a mapping); the rest is Rust's
 A=0a000000-0000-4000-8000-000000000001
 sort > "$OUT/expected.fallbacks" <<EOF
-POST /api/v1/billing/checkout
-POST /api/v1/billing/credits/checkout
-GET /api/v1/admin/billing/organizations/$A/invoices?limit=abc
 POST /api/v1/admin/billing/organizations/$A/invoices
-POST /api/v1/admin/billing/organizations/$A/invoices
-POST /api/v1/admin/billing/meter/sweep?limit=x
 POST /api/v1/webhooks/stripe
 POST /api/v1/webhooks/stripe
 POST /api/v1/webhooks/stripe

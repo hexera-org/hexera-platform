@@ -1,0 +1,18 @@
+[request]
+method = "POST"
+path = "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001/invoices"
+body = '{"amount": 0, "currency": "dollars", "description": 5, "days_until_due": 0, "operation_id": "nope"}'
+
+[request.headers]
+Content-Type = "application/json"
+X-Admin-Key = "recording-admin-key-example"
+
+[response]
+status = 422
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

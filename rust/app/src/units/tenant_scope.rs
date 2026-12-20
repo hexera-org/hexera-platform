@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 
-use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -36,54 +35,38 @@ async fn to_python(req: Request) -> Response {
     }
 }
 
-/// `RepairSettingsIn`: a JSON object whose `auto_accept_repairs` is a JSON boolean. Anything else
-/// (missing, `"yes"`, `1`: pydantic's lax forms) goes to Python, which answers it.
-fn repair_body(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<bool> {
-    let content_type = headers
-        .get("content-type")?
-        .to_str()
-        .ok()?
-        .to_ascii_lowercase();
-    if content_type.split(';').next()?.trim() != "application/json" {
-        return None;
-    }
-    match serde_json::from_slice::<Value>(body).ok()? {
-        Value::Object(m) => m.get("auto_accept_repairs")?.as_bool(),
-        _ => None,
-    }
-}
-
-pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
     }
+    // the routes with a body: `RepairSettingsIn`, `_TicketIn`, `_ChatTicketIn`, `confirm_email`
+    let (v, req) = if route.starts_with("PUT") || route.starts_with("POST") {
+        match crate::validation::values_for_owner(route, req, &params).await {
+            Ok((req, v)) => (v, req),
+            Err(answer) => return answer,
+        }
+    } else {
+        (crate::validation::Values::default(), req)
+    };
     if route == "POST /api/v1/account/erasure" {
-        return account_erasure::handle(req).await;
+        let confirm = v.str("confirm_email").unwrap_or_default().to_owned();
+        return account_erasure::handle(req, confirm).await;
     }
-    if route == "POST /api/v1/ws/ticket" {
-        return ws_ticket(req, Ticket::Job).await;
-    }
-    if route == "POST /api/v1/ws/chat-ticket" {
-        return ws_ticket(req, Ticket::Chat).await;
+    if route == "POST /api/v1/ws/ticket" || route == "POST /api/v1/ws/chat-ticket" {
+        let (kind, field) = if route.ends_with("/chat-ticket") {
+            (Ticket::Chat, "session_id")
+        } else {
+            (Ticket::Job, "job_id")
+        };
+        let id = v.str(field).unwrap_or_default().to_owned();
+        return ws_ticket(req, kind, id).await;
     }
     if route == "GET /api/v1/organization/meshing-standard" {
         return meshing_standard(req).await;
     }
-    let (allowed, req) = if route.starts_with("PUT") {
-        let (parts, body) = req.into_parts();
-        let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-            return respond(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                &json!({ "detail": "body too large" }),
-            );
-        };
-        match repair_body(&parts.headers, &bytes) {
-            Some(allowed) => (Some(allowed), Request::from_parts(parts, Body::empty())),
-            None => return to_python(Request::from_parts(parts, Body::from(bytes))).await,
-        }
-    } else {
-        (None, req)
-    };
+    let allowed = route
+        .starts_with("PUT")
+        .then(|| v.bool("auto_accept_repairs"));
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);
@@ -285,7 +268,7 @@ enum Ticket {
 
 /// `POST /api/v1/ws/ticket` and `/ws/chat-ticket` (`api/v1/ws.py`): a one-use, 30-second ticket,
 /// stored as `adapters/ws_ticket/redis.py` stores it.
-async fn ws_ticket(req: Request, kind: Ticket) -> Response {
+async fn ws_ticket(req: Request, kind: Ticket, job_id: String) -> Response {
     let (field, table, missing, unavailable) = match kind {
         Ticket::Job => (
             "job_id",
@@ -300,31 +283,10 @@ async fn ws_ticket(req: Request, kind: Ticket) -> Response {
             "Live updates are temporarily unavailable.",
         ),
     };
-    let (parts, body) = req.into_parts();
-    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-        return respond(
-            StatusCode::PAYLOAD_TOO_LARGE,
-            &json!({ "detail": "body too large" }),
-        );
-    };
-    let json_body = parts
-        .headers
-        .get("content-type")
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| {
-            v.split(';')
-                .next()
-                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
-        });
-    let job_id = json_body
-        .then(|| serde_json::from_slice::<Value>(&bytes).ok())
-        .flatten()
-        .and_then(|v| v.get(field).and_then(Value::as_str).map(str::to_owned))
-        .filter(|j| !j.ends_with('\n'));
-    let Some(job_id) = job_id else {
-        return to_python(Request::from_parts(parts, Body::from(bytes))).await;
-    };
-    let req = Request::from_parts(parts, Body::empty());
+    // a trailing newline passes `v4_uuid`'s pattern in Python (`$`): left to it
+    if job_id.ends_with('\n') {
+        return to_python(req).await;
+    }
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);

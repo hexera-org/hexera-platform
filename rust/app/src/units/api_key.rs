@@ -4,7 +4,6 @@
 
 use std::collections::HashMap;
 
-use axum::body::Body;
 use axum::extract::{Request, State};
 use axum::http::StatusCode;
 use axum::response::Response;
@@ -12,13 +11,12 @@ use chrono::{DateTime, Utc};
 use serde_json::{Value, json};
 use sqlx::Row;
 
-use super::pagination::{canonical_cursor, cursor_for, iso, query_pairs, single};
+use super::pagination::{canonical_cursor, cursor_for, iso};
 use crate::auth::{self, Credential, Principal};
 use crate::original;
 use crate::python_api::{self, json as respond};
 
 const DEFAULT_LIMIT: i64 = 25;
-const NAME_MAX: usize = 128;
 const IDENTIFIER_ALPHABET: &[u8] =
     b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
@@ -46,27 +44,6 @@ enum Ask {
     },
 }
 
-/// `CreateKeyIn` as FastAPI reads it: a JSON object whose `name` is absent or a string of at most
-/// 128 characters; `None` for anything Python would refuse (it answers, 422 included).
-fn create_body(headers: &axum::http::HeaderMap, body: &[u8]) -> Option<String> {
-    let content_type = headers
-        .get("content-type")?
-        .to_str()
-        .ok()?
-        .to_ascii_lowercase();
-    if content_type.split(';').next()?.trim() != "application/json" {
-        return None;
-    }
-    match serde_json::from_slice::<Value>(body).ok()? {
-        Value::Object(m) => match m.get("name") {
-            None => Some(String::new()),
-            Some(Value::String(s)) if s.chars().count() <= NAME_MAX => Some(s.clone()),
-            Some(_) => None,
-        },
-        _ => None,
-    }
-}
-
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
@@ -77,47 +54,24 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Err(None) => return to_python(req).await,
     };
     let (ask, req) = match route {
-        "GET /api/v1/api-keys" => {
-            let Some(pairs) = query_pairs(req.uri().query()) else {
-                return to_python(req).await;
+        "GET /api/v1/api-keys" | "POST /api/v1/api-keys" => {
+            let (req, v) = match crate::validation::values_for_owner(route, req, &params).await {
+                Ok(checked) => checked,
+                Err(answer) => return answer,
             };
-            let (Ok(limit), Ok(cursor)) = (single(&pairs, "limit"), single(&pairs, "cursor"))
-            else {
-                return to_python(req).await;
-            };
-            let limit = match limit {
-                None => DEFAULT_LIMIT,
-                Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => {
-                    match v.parse() {
-                        Ok(n) => n,
-                        Err(_) => return to_python(req).await,
-                    }
-                }
-                Some(_) => return to_python(req).await,
-            };
-            let before = match cursor.filter(|c| !c.is_empty()) {
-                None => None,
-                Some(c) => match canonical_cursor(c) {
-                    Some(b) => Some(b),
-                    None => return to_python(req).await,
-                },
-            };
-            (Ask::List { limit, before }, req)
-        }
-        "POST /api/v1/api-keys" => {
-            let (parts, body) = req.into_parts();
-            let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
-                return respond(
-                    StatusCode::PAYLOAD_TOO_LARGE,
-                    &json!({ "detail": "body too large" }),
-                );
-            };
-            match create_body(&parts.headers, &bytes) {
-                Some(name) => (
-                    Ask::Create { name },
-                    Request::from_parts(parts, Body::empty()),
-                ),
-                None => return to_python(Request::from_parts(parts, Body::from(bytes))).await,
+            if route.starts_with("POST") {
+                let name = v.str("name").unwrap_or_default().to_owned();
+                (Ask::Create { name }, req)
+            } else {
+                let before = match v.str("cursor").filter(|c| !c.is_empty()) {
+                    None => None,
+                    Some(c) => match canonical_cursor(c) {
+                        Some(b) => Some(b),
+                        None => return to_python(req).await,
+                    },
+                };
+                let limit = v.int("limit").unwrap_or(DEFAULT_LIMIT);
+                (Ask::List { limit, before }, req)
             }
         }
         _ => {

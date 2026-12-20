@@ -42,31 +42,24 @@ const STATUS_WORDS: [(&str, &str); 5] = [
 ];
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
-    let params = match crate::validation::ids_alone(&req, &params, &["sid"], &["n", "build"]) {
-        Ok(canonical) => canonical,
-        Err(Some(items)) => return crate::validation::refused_for_owner(req, items).await,
-        Err(None) => return to_python(req).await,
+    // the routes with an `int` path parameter (`n`, `build`) judge it with the part's id
+    let (params, req, number) = if route.ends_with("/{n}") || route.ends_with("/{name}") {
+        match int_path(route, params, req).await {
+            Ok(checked) => checked,
+            Err(answer) => return answer,
+        }
+    } else {
+        match crate::validation::ids_alone(&req, &params, &["sid"], &[]) {
+            Ok(canonical) => (canonical, req, None),
+            Err(Some(items)) => return crate::validation::refused_for_owner(req, items).await,
+            Err(None) => return to_python(req).await,
+        }
     };
     if route.contains("/studies") {
         return studies::handle(route, params, req).await;
     }
     let Some(sid) = canonical_param(&params, "sid") else {
         return to_python(req).await;
-    };
-    // `n: int`: plain digits only; anything else is Python's to read (and refuse)
-    let number = if route.ends_with("/{n}") {
-        match params
-            .get("n")
-            .filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
-        {
-            Some(n) => match n.parse::<i64>() {
-                Ok(n) => Some(n),
-                Err(_) => return to_python(req).await,
-            },
-            None => return to_python(req).await,
-        }
-    } else {
-        None
     };
     if auth::needs_python(req.headers()) {
         return to_python(req).await;
@@ -85,6 +78,66 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     match read(&principal, sid, number).await {
         Ok((status, body)) => respond(status, &body),
         Err(e) => python_api::server_error("build_ledger_record", e),
+    }
+}
+
+/// `GET .../builds/{n}` and the study build picture: `sid` (read by `part_session`) and the `int`
+/// as FastAPI validates them. The part's dependency runs before the endpoint's own parameters, so a
+/// refused `n` alone answers after the credential and the part's lookup (its 404 wins). `Ok` the
+/// params in canonical spelling (`build` too) and `n`.
+async fn int_path(
+    route: &str,
+    mut params: HashMap<String, String>,
+    req: Request,
+) -> Result<(HashMap<String, String>, Request, Option<i64>), Response> {
+    use crate::validation::{self, Checked};
+    let Some(spec) = validation::spec(route) else {
+        return Err(to_python(req).await);
+    };
+    let (req, checked) = validation::check_request(req, spec, &params).await?;
+    if auth::needs_python(req.headers()) {
+        return Err(to_python(req).await);
+    }
+    match checked {
+        Checked::Valid(v) if v.ints_fit() => {
+            let sid = v.uuid("sid").map(|u| u.hyphenated().to_string());
+            params.insert("sid".into(), sid.unwrap_or_default());
+            let number = v.int("n");
+            if let Some(build) = v.int("build") {
+                params.insert("build".into(), build.to_string());
+            }
+            Ok((params, req, number))
+        }
+        Checked::Refused(r)
+            if r.early || r.items.iter().any(|i| i["loc"] == json!(["path", "sid"])) =>
+        {
+            Err(validation::refused_behind_owner(req, r).await)
+        }
+        Checked::Refused(r) => {
+            let Ok(canonical) = validation::path_uuids(&params, &["sid"]) else {
+                return Err(to_python(req).await);
+            };
+            let Some(sid) = canonical_param(&canonical, "sid") else {
+                return Err(to_python(req).await);
+            };
+            let counted = crate::rate_limit::plan(&req);
+            let headers = req.headers().clone();
+            drop(req);
+            if let Some(limited) = crate::rate_limit::enforce(counted).await {
+                return Err(limited);
+            }
+            let principal = match auth::resolve(&headers).await {
+                Credential::Resolved(p) => p,
+                Credential::Refused(res) => return Err(res),
+                Credential::Proxy => unreachable_proxy(),
+            };
+            Err(match studies::owns_part(&principal, sid).await {
+                Ok(true) => validation::refused(r.items),
+                Ok(false) => respond(StatusCode::NOT_FOUND, &json!({ "detail": NO_PART })),
+                Err(e) => python_api::server_error("build_ledger_record", e),
+            })
+        }
+        _ => Err(to_python(req).await),
     }
 }
 

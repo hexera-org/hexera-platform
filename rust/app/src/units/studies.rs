@@ -102,7 +102,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     answered.unwrap_or_else(|e| python_api::server_error("studies", e))
 }
 
-async fn owns_part(p: &auth::Principal, sid: uuid::Uuid) -> Result<bool, String> {
+pub(super) async fn owns_part(p: &auth::Principal, sid: uuid::Uuid) -> Result<bool, String> {
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
     let (where_, arg) = scope("chat_sessions", p);
     Ok(sqlx::query(&format!(

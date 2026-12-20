@@ -1,0 +1,1 @@
+{"detail":[{"type":"less_than_equal","loc":["body","amount"],"msg":"Input should be less than or equal to 10000000","input":10000001,"ctx":{"le":10000000}}]}

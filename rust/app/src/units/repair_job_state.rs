@@ -51,39 +51,6 @@ struct Queue {
     offset: i64,
 }
 
-/// The queue's query as FastAPI reads it; `None` for anything this glue does not read exactly
-/// like it (Python answers, 422 included).
-fn queue_query(req: &Request) -> Option<Queue> {
-    let pairs = super::pagination::query_pairs(req.uri().query())?;
-    let text = |name: &str| -> Option<String> {
-        Some(
-            super::pagination::single(&pairs, name)
-                .ok()?
-                .unwrap_or("")
-                .to_owned(),
-        )
-    };
-    let int = |name: &str, default: i64| -> Option<i64> {
-        match super::pagination::single(&pairs, name).ok()? {
-            None => Some(default),
-            Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => v.parse().ok(),
-            Some(_) => None,
-        }
-    };
-    let unassigned = match super::pagination::single(&pairs, "unassigned").ok()? {
-        None | Some("false" | "0") => false,
-        Some("true" | "1") => true,
-        Some(_) => return None,
-    };
-    Some(Queue {
-        status: text("status")?,
-        operator: text("operator")?,
-        unassigned,
-        limit: int("limit", 50)?,
-        offset: int("offset", 0)?,
-    })
-}
-
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     if route.starts_with("POST ") {
         return write(route, params, req).await;
@@ -97,18 +64,21 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     } else {
         None
     };
-    let queue = if route == "GET /api/v1/admin/repair/queue" {
-        match queue_query(&req) {
-            Some(q) => Some(q),
-            None => {
-                if admin_check(req.headers()) == Admin::Allowed {
-                    return to_python(req).await;
-                }
-                None
-            }
-        }
+    let (queue, req) = if route == "GET /api/v1/admin/repair/queue" {
+        let (req, v) = match super::billing_service::admin_values(route, req, &params).await {
+            Ok(checked) => checked,
+            Err(answer) => return answer,
+        };
+        let q = Queue {
+            status: v.str("status").unwrap_or_default().to_owned(),
+            operator: v.str("operator").unwrap_or_default().to_owned(),
+            unassigned: v.bool("unassigned"),
+            limit: v.int("limit").unwrap_or(50),
+            offset: v.int("offset").unwrap_or_default(),
+        };
+        (Some(q), req)
     } else {
-        None
+        (None, req)
     };
     let counted = crate::rate_limit::plan(&req);
     let check = admin_check(req.headers());
@@ -448,76 +418,74 @@ const NEEDS_REASON: [&str; 4] = ["block", "ask_customer", "escalate", "manual_cl
 /// `RepairProfile` values, sorted as `sorted(allowed)` prints them.
 const PROFILES: [&str; 3] = ["conservative", "manual_review", "mesh_ready"];
 
-/// A request body, read as its pydantic model reads it.
-enum Body {
-    /// `AssignIn`.
-    Assign {
-        operator: String,
-        claim: bool,
-        holder: String,
-    },
-    /// `DecideIn`.
-    Decide {
-        decision: String,
-        actor: String,
-        reason: String,
-        notes: String,
-        strategy: String,
-    },
-    /// `StandaloneIn`, valid: only its refusal is answered here.
-    Standalone,
-}
-
 /// The first `n` characters, as Python's `s[:n]` takes them.
 fn cut(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// The model's fields when every one is a value pydantic takes as it is (a string within its
-/// length, a JSON boolean, a JSON number); `None` for anything else, which Python answers.
-fn read_body(route: &str, b: &Map<String, Value>) -> Option<Body> {
-    let text = |name: &str, min: usize, max: usize, default: Option<&str>| -> Option<String> {
-        match b.get(name) {
-            None => default.map(str::to_owned),
-            Some(Value::String(s)) if (min..=max).contains(&s.chars().count()) => Some(s.clone()),
-            Some(_) => None,
-        }
+/// Whether the body is a `StandaloneIn` whose every field is a value pydantic takes as it is (a
+/// string within its length, a JSON number or null); anything else is Python's to answer.
+fn read_body(b: &Map<String, Value>) -> bool {
+    let text = |name: &str, max: usize| match b.get(name) {
+        None => true,
+        Some(Value::String(s)) => s.chars().count() <= max,
+        Some(_) => false,
     };
-    if route.ends_with("/assign") {
-        let claim = match b.get("claim") {
-            None => true,
-            Some(Value::Bool(v)) => *v,
-            Some(_) => return None,
-        };
-        Some(Body::Assign {
-            operator: text("operator", 0, 256, Some(""))?,
-            claim,
-            holder: text("holder", 0, 256, Some(""))?,
-        })
-    } else if route.ends_with("/decide") {
-        Some(Body::Decide {
-            decision: text("decision", 1, 32, None)?,
-            actor: text("actor", 1, 256, None)?,
-            reason: text("reason", 0, 2000, Some(""))?,
-            notes: text("notes", 0, 4000, Some(""))?,
-            strategy: text("strategy", 0, 32, Some(""))?,
-        })
+    let deviation = matches!(
+        b.get("auto_accept_deviation_mm"),
+        None | Some(Value::Null | Value::Number(_))
+    );
+    text("goal", 32) && text("actor", 256) && deviation
+}
+
+/// `POST .../assign` and `/decide`: the body validated as FastAPI validates it (after the admin
+/// check), then the job id the handler parses (`_parse`: other spellings are Python's).
+async fn validated_write(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let (req, v) = match super::billing_service::admin_values(route, req, &params).await {
+        Ok(checked) => checked,
+        Err(answer) => return answer,
+    };
+    let Some(id) = super::projects::canonical_param(&params, "job_id") else {
+        return to_python(req).await;
+    };
+    let text = |name: &str| v.str(name).unwrap_or_default().to_owned();
+    let counted = crate::rate_limit::plan(&req);
+    let check = admin_check(req.headers());
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    if let Some(refused) = admin_refused(check) {
+        return refused;
+    }
+    let got = if route.ends_with("/assign") {
+        assign(id, &text("operator"), v.bool("claim"), &text("holder")).await
     } else {
-        text("goal", 0, 32, Some("standalone"))?;
-        text("actor", 0, 256, Some(""))?;
-        match b.get("auto_accept_deviation_mm") {
-            None | Some(Value::Null | Value::Number(_)) => Some(Body::Standalone),
-            Some(_) => None,
-        }
+        decide(
+            id,
+            &text("decision"),
+            &text("actor"),
+            &text("reason"),
+            &text("notes"),
+            &text("strategy"),
+        )
+        .await
+    };
+    match got {
+        Ok((status, body)) => respond(status, &body),
+        Err(e) => python_api::server_error("repair_job_state", e),
     }
 }
 
 /// `POST /api/v1/admin/repair/jobs/{job_id}/assign`, `/decide` and `/standalone`.
 async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    if !route.ends_with("/standalone") {
+        return validated_write(route, params, req).await;
+    }
     // `_parse`: uuid.UUID reads other spellings too; Python answers those
-    let Some(id) = super::projects::canonical_param(&params, "job_id") else {
+    if super::projects::canonical_param(&params, "job_id").is_none() {
         return to_python(req).await;
-    };
+    }
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
         return respond(
@@ -546,12 +514,12 @@ async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Re
     let Some(object) = object else {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     };
-    let body = read_body(route, &object);
+    let valid = read_body(&object);
     let check = admin_check(&parts.headers);
     // `CAD_REPAIR_STANDALONE_JOBS` live: the re-dispatch runs in Python
-    let standalone_live = matches!(body, Some(Body::Standalone))
-        && python_api::optional_env("CAD_REPAIR_STANDALONE_JOBS", "off") == "live";
-    if check == Admin::Allowed && (body.is_none() || standalone_live) {
+    let standalone_live =
+        valid && python_api::optional_env("CAD_REPAIR_STANDALONE_JOBS", "off") == "live";
+    if check == Admin::Allowed && (!valid || standalone_live) {
         return to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
     }
     let req = Request::from_parts(parts, axum::body::Body::empty());
@@ -564,29 +532,13 @@ async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Re
     if let Some(refused) = admin_refused(check) {
         return refused;
     }
-    let got = match body {
-        Some(Body::Assign {
-            operator,
-            claim,
-            holder,
-        }) => assign(id, &operator, claim, &holder).await,
-        Some(Body::Decide {
-            decision,
-            actor,
-            reason,
-            notes,
-            strategy,
-        }) => decide(id, &decision, &actor, &reason, &notes, &strategy).await,
-        Some(Body::Standalone) => Ok((
-            StatusCode::CONFLICT,
-            json!({ "detail": "standalone repair jobs are not enabled in this deployment (CAD_REPAIR_STANDALONE_JOBS)" }),
-        )),
-        None => return python_api::server_error("repair_job_state", "unreachable"),
-    };
-    match got {
-        Ok((status, body)) => respond(status, &body),
-        Err(e) => python_api::server_error("repair_job_state", e),
+    if !valid {
+        return python_api::server_error("repair_job_state", "unreachable");
     }
+    respond(
+        StatusCode::CONFLICT,
+        &json!({ "detail": "standalone repair jobs are not enabled in this deployment (CAD_REPAIR_STANDALONE_JOBS)" }),
+    )
 }
 
 fn not_found() -> (StatusCode, Value) {
