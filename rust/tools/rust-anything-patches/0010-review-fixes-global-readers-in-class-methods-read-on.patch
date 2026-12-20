@@ -1,0 +1,161 @@
+From 1b613553e707f3320320167638aaafba2f41c79e Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 01:57:31 -0800
+Subject: [PATCH] review fixes: global readers in class methods, read-only
+ globals, HEAD in lifted routers
+
+---
+ src/front_door_http.rs | 17 ++++++++++
+ src/lang/python.rs     | 74 +++++++++++++++++++++++++++++++++++++-----
+ 2 files changed, 82 insertions(+), 9 deletions(-)
+
+diff --git a/src/front_door_http.rs b/src/front_door_http.rs
+index 380bded..9597142 100644
+--- a/src/front_door_http.rs
++++ b/src/front_door_http.rs
+@@ -744,6 +744,18 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+                 let method = r.method.as_deref().unwrap_or_default().to_ascii_uppercase();
+                 dispatchers += &format!("        {method:?} => route_{i}({state_arg}req).await,\n");
+             }
++            // A lifted app has no original to ask: HEAD is its GET, as axum's `get` served it (the
++            // server drops the body). In front of the original, HEAD goes on to it.
++            if lifted
++                && !routes
++                    .iter()
++                    .any(|(_, r)| r.method.as_deref() == Some("HEAD"))
++                && let Some((i, _)) = routes
++                    .iter()
++                    .find(|(_, r)| r.method.as_deref() == Some("GET"))
++            {
++                dispatchers += &format!("        \"HEAD\" => route_{i}(req).await,\n");
++            }
+             dispatchers += &format!("        _ => {f}({state_arg}req).await,\n    }}\n}}\n");
+             continue;
+         }
+@@ -1041,8 +1053,13 @@ mod tests {
+             code.contains("api::handle(\"GET /div/{a}/{b}\", path_params(\"/div/{a}/{b}\", req.uri().path()), req)"),
+             "{code}"
+         );
++        assert!(!code.contains("\"HEAD\" =>"), "{code}");
+         let lifted = units_rs(&s, true);
+         assert!(!lifted.contains("original"), "{lifted}");
++        assert!(
++            lifted.contains("\"HEAD\" => route_0(req).await,"),
++            "{lifted}"
++        );
+         assert!(lifted.contains("pub fn router() -> Router {"), "{lifted}");
+         let empty = units_rs(&state(&[]), false);
+         assert!(empty.contains("Router::new().fallback(original::proxy)"));
+diff --git a/src/lang/python.rs b/src/lang/python.rs
+index 4b9a7b6..c68dbeb 100644
+--- a/src/lang/python.rs
++++ b/src/lang/python.rs
+@@ -1335,14 +1335,34 @@ fn nonempty_literal(iterable: Node) -> bool {
+ }
+ 
+ /// Module names some function rebinds through a `global` statement (`global _probe; _probe = p`).
++/// A `global` that only reads (`global CONFIG; return CONFIG["rate"]`), or one at module level,
++/// rebinds nothing: only a name the declaring function also binds counts.
+ fn rebound_globals(root: Node, source: &str) -> BTreeSet<String> {
+     let mut names = BTreeSet::new();
+     syntax::walk(root, |node| {
+-        if node.kind() == "global_statement" {
+-            for id in named_children(node) {
+-                if id.kind() == "identifier" {
+-                    names.insert(text(id, source).to_string());
+-                }
++        if node.kind() != "global_statement" {
++            return;
++        }
++        let mut scope = node.parent();
++        while let Some(s) = scope
++            && s.kind() != "function_definition"
++        {
++            scope = s.parent();
++        }
++        let Some(scope) = scope.and_then(|s| s.child_by_field_name("body")) else {
++            return;
++        };
++        for id in named_children(node) {
++            if id.kind() != "identifier" {
++                continue;
++            }
++            let name = text(id, source);
++            let mut binds = false;
++            syntax::walk(scope, |n| {
++                binds = binds || node_binding_position(n, name, source).is_some();
++            });
++            if binds {
++                names.insert(name.to_string());
+             }
+         }
+     });
+@@ -4894,6 +4914,17 @@ fn class(
+                 if let Some(body) = definition.child_by_field_name("body") {
+                     public_attribute_writes(body, source, method_name, &mut blockers);
+                 }
++                // a method that reads a name another function rebinds through `global` (a hook
++                // installed at start-up) reads it whatever its name: the class stays whole
++                let mut root = node;
++                while let Some(up) = root.parent() {
++                    root = up;
++                }
++                if let Some(read) =
++                    rebound_global_read(definition, source, &rebound_globals(root, source))
++                {
++                    blockers.push(format!("method `{method_name}` {read}"));
++                }
+                 if method_name == "__init__" {
+                     let constructor_aliases =
+                         without_type_parameter_aliases(definition, source, &visible_aliases);
+@@ -7020,9 +7051,12 @@ def total(xs: collections.abc.Sequence[int], m: collections.abc.Mapping[str, int
+             def use_probe(p):\n    global _probe\n    _probe = p\n\n\
+             def plan(x: int) -> int:\n    if _probe is None:\n        return x\n    return _probe(x)\n\n\
+             def own(x: int) -> int:\n    _probe = 2\n    return x + _probe\n\n\
+-            def attr(x: int) -> int:\n    return x.real\n\n\
+-            def other(o: int) -> int:\n    return o._probe\n";
+-        let (fns, _) = exports("hook.py", source);
++            def attr(o: int) -> int:\n    return o._probe\n\n\
++            def keyword(x: int) -> int:\n    return int(x, _probe=1)\n\n\
++            def param(_probe: int) -> int:\n    return _probe\n\n\
++            class Planner:\n    def plan(self, x: int) -> int:\n        return x if _probe is None else _probe(x)\n\n\
++            class Plain:\n    def plan(self, x: int) -> int:\n        return x\n";
++        let (fns, classes) = exports("hook.py", source);
+         let blocker = |n: &str| {
+             fns.iter()
+                 .find(|f| f.name == n)
+@@ -7035,7 +7069,29 @@ def total(xs: collections.abc.Sequence[int], m: collections.abc.Mapping[str, int
+         assert!(blocker("use_probe").is_some(), "{fns:?}");
+         assert_eq!(blocker("own"), None, "{fns:?}");
+         assert_eq!(blocker("attr"), None, "{fns:?}");
+-        assert_eq!(blocker("other"), None, "{fns:?}");
++        assert_eq!(blocker("keyword"), None, "{fns:?}");
++        assert_eq!(blocker("param"), None, "{fns:?}");
++        let class = |n: &str| {
++            classes
++                .iter()
++                .find(|c| c.name == n)
++                .and_then(|c| c.blocker.clone())
++        };
++        assert!(
++            class("Planner").is_some_and(|b| b.contains("`_probe`")),
++            "{classes:?}"
++        );
++        assert_eq!(class("Plain"), None, "{classes:?}");
++        // a `global` that only reads rebinds nothing
++        let read_only = "CONFIG = {'rate': 2}\n\
++            def show() -> int:\n    global CONFIG\n    return CONFIG['rate']\n\n\
++            def scale(x: int) -> int:\n    return x * CONFIG['rate']\n";
++        let (fns, _) = exports("config.py", read_only);
++        let scale = fns
++            .iter()
++            .find(|f| f.name == "scale")
++            .and_then(|f| f.blocker.clone());
++        assert_eq!(scale, None, "{fns:?}");
+     }
+ 
+     #[test]
+-- 
+2.53.0
+
