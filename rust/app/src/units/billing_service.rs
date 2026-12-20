@@ -221,6 +221,7 @@ fn int_query(req: &Request, name: &str, default: i64) -> Result<i64, ()> {
 async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
     let limit = match route {
         "GET /api/v1/admin/ops/activity" => int_query(&req, "limit", 50),
+        "GET /api/v1/admin/ops/organizations" => int_query(&req, "limit", 250),
         _ => return to_python(req).await,
     };
     let counted = crate::rate_limit::plan(&req);
@@ -244,7 +245,12 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    match read_activity(limit.unwrap_or(50)).await {
+    let got = if route == "GET /api/v1/admin/ops/organizations" {
+        list_organizations(limit.unwrap_or(250)).await
+    } else {
+        read_activity(limit.unwrap_or(50)).await
+    };
+    match got {
         Ok(body) => respond(StatusCode::OK, &body),
         Err(e) => respond(StatusCode::INTERNAL_SERVER_ERROR, &json!({ "detail": e })),
     }
@@ -323,4 +329,72 @@ async fn read_activity(limit: i64) -> Result<Value, String> {
         }));
     }
     Ok(json!({ "runs": runs }))
+}
+
+/// `list_organizations` (`organization_repo.list_with_billing`, `job_repo.stats_by_organization`,
+/// each organisation rendered by `_organization`).
+async fn list_organizations(limit: i64) -> Result<Value, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let base = "SELECT organizations.id, organizations.name, organizations.slug, organizations.created_at, organizations.stripe_customer_id, \
+        organizations.plan, organizations.subscription_status, organizations.current_period_end, coalesce(anon_1.balance, 0)::bigint AS balance \
+        FROM organizations LEFT OUTER JOIN (SELECT credit_ledger.organization_id AS org, coalesce(sum(credit_ledger.amount), 0) AS balance \
+        FROM credit_ledger GROUP BY credit_ledger.organization_id) AS anon_1 ON anon_1.org = organizations.id ORDER BY organizations.created_at DESC";
+    // bounded = None if limit <= 0 else max(1, min(limit, 500))
+    let rows = if limit <= 0 {
+        sqlx::query(base).fetch_all(pool).await
+    } else {
+        sqlx::query(&format!("{base} LIMIT $1"))
+            .bind(1.max(limit.min(500)))
+            .fetch_all(pool)
+            .await
+    }
+    .map_err(|e| e.to_string())?;
+    let stats_rows = sqlx::query(
+        "SELECT simulation_jobs.organization_id, count(*) AS run_count, \
+         coalesce(sum(CASE WHEN (simulation_jobs.status IN ('pending', 'queued', 'running')) THEN 1 ELSE 0 END), 0)::bigint AS active_runs, \
+         max(simulation_jobs.created_at) AS last_run_at FROM simulation_jobs WHERE simulation_jobs.organization_id IS NOT NULL \
+         GROUP BY simulation_jobs.organization_id",
+    )
+    .fetch_all(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    let col = |e: sqlx::Error| e.to_string();
+    let mut stats: HashMap<uuid::Uuid, (i64, i64, Option<DateTime<Utc>>)> = HashMap::new();
+    for r in &stats_rows {
+        stats.insert(
+            r.try_get("organization_id").map_err(col)?,
+            (
+                r.try_get("run_count").map_err(col)?,
+                r.try_get("active_runs").map_err(col)?,
+                r.try_get("last_run_at").map_err(col)?,
+            ),
+        );
+    }
+    let mut organizations = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let id: uuid::Uuid = r.try_get("id").map_err(col)?;
+        let (run_count, active_runs, last_run_at) = stats.get(&id).cloned().unwrap_or((0, 0, None));
+        let plan: String = r
+            .try_get::<Option<String>, _>("plan")
+            .map_err(col)?
+            .unwrap_or_default();
+        let customer: Option<String> = r.try_get("stripe_customer_id").map_err(col)?;
+        organizations.push(json!({
+            "active_runs": active_runs,
+            "balance": r.try_get::<i64, _>("balance").map_err(col)?,
+            "created_at": iso_opt(r.try_get("created_at").map_err(col)?),
+            "current_period_end": iso_opt(r.try_get("current_period_end").map_err(col)?),
+            "has_billing_account": customer.as_deref().is_some_and(|c| !c.is_empty()),
+            "id": id.to_string(),
+            "included_credits": limits_for(&plan)?[3],
+            "last_run_at": iso_opt(last_run_at),
+            "name": r.try_get::<Option<String>, _>("name").map_err(col)?,
+            "plan": plan,
+            "run_count": run_count,
+            "slug": r.try_get::<Option<String>, _>("slug").map_err(col)?,
+            "status": r.try_get::<Option<String>, _>("subscription_status").map_err(col)?,
+            "stripe_customer_id": customer.unwrap_or_default(),
+        }));
+    }
+    Ok(json!({ "billing_enabled": billing_enabled(), "organizations": organizations }))
 }

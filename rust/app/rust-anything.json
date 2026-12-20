@@ -79,7 +79,8 @@
       "routes": [
         "GET /api/v1/billing",
         "GET /api/v1/billing/plans",
-        "GET /api/v1/admin/ops/activity"
+        "GET /api/v1/admin/ops/activity",
+        "GET /api/v1/admin/ops/organizations"
       ],
       "switch": "RUST_ANYTHING_UNIT_BILLING_SERVICE"
     }
