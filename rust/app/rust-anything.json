@@ -92,7 +92,8 @@
         "GET /api/v1/admin/billing/organizations/{organization_id}",
         "GET /api/v1/admin/billing/plans",
         "GET /api/v1/admin/billing/usage",
-        "GET /api/v1/admin/billing/organizations/{organization_id}/ledger"
+        "GET /api/v1/admin/billing/organizations/{organization_id}/ledger",
+        "GET /api/v1/admin/ops/jobs/{job_id}/run-log"
       ],
       "switch": "RUST_ANYTHING_UNIT_BILLING_SERVICE"
     },

@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/jobs/00000000-0000-4000-8000-000000000001/decide"
-body = '{"decision": "x", "actor": "x"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/ops/organizations/not-an-id/manual-plan"
+body = '{"plan": "sample"}'
 
 [request.headers]
 Content-Type = "application/json"

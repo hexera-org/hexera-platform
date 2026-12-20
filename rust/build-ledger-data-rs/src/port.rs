@@ -206,9 +206,14 @@ fn items(v: Option<&Value>) -> R<Vec<(Value, &Value)>> {
 
 /// `list(v or [])`.
 fn list(v: Option<&Value>) -> R<Vec<Value>> {
-    let Some(v) = v.filter(|v| truthy(v)) else {
-        return Ok(vec![]);
-    };
+    match v.filter(|v| truthy(v)) {
+        None => Ok(vec![]),
+        Some(v) => iter(v),
+    }
+}
+
+/// `list(v)`.
+fn iter(v: &Value) -> R<Vec<Value>> {
     match (marker(v), v) {
         (Some(("$tuple" | "$set" | "$bytes", Value::Array(a))), _) | (None, Value::Array(a)) => {
             Ok(a.clone())
@@ -240,10 +245,13 @@ fn hash(v: &Value) -> R<()> {
     })
 }
 
-/// `a == b` for hashable values.
+/// `a == b` for hashable values where Python compares by identity first (dict and set lookups,
+/// tuple items). Every NaN the recording (and `json.loads`) gives is the one `float('nan')`
+/// object, so a NaN is the same as a NaN there.
 fn py_eq(a: &Value, b: &Value) -> bool {
     if let (Some(x), Some(y)) = (num(a, true), num(b, true)) {
-        return num_cmp(x, y) == Some(Equal);
+        let nan = |n| matches!(n, N::F(f) if f.is_nan());
+        return (nan(x) && nan(y)) || num_cmp(x, y) == Some(Equal);
     }
     match (marker(a), marker(b), a, b) {
         (Some(("$tuple", Value::Array(x))), Some(("$tuple", Value::Array(y))), _, _) => {
@@ -767,9 +775,9 @@ pub fn field_info(key: String) -> Result<Value, String> {
 }
 
 /// Port of `fields_of`.
-pub fn fields_of(builds: Vec<Value>) -> Result<Vec<Value>, String> {
+pub fn fields_of(builds: Value) -> Result<Vec<Value>, String> {
     let mut have: Vec<Value> = vec![];
-    for b in &builds {
+    for b in &iter(&builds)? {
         for (k, v) in items(get(b, "facts")?)? {
             if !v.is_null() && !have.iter().any(|h| py_eq(h, &k)) {
                 have.push(k);
@@ -826,7 +834,7 @@ fn names(checks: &[Value], results: &[&str]) -> R<Vec<Value>> {
 }
 
 /// Port of `series_of`.
-pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
+pub fn series_of(spec: Value, builds: Value) -> Result<Value, String> {
     let sget = |k: &str| get(&spec, k).map(|v| v.cloned().unwrap_or(Value::Null));
     let kind_v = sget("kind")?;
     let kind = if truthy(&kind_v) {
@@ -838,6 +846,7 @@ pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
         .iter()
         .filter_map(|n| num(n, false).filter(|n| !matches!(n, N::F(_))))
         .collect();
+    let builds = iter(&builds)?;
     let mut chosen: Vec<&Value> = vec![];
     for b in &builds {
         if want.is_empty() || {
@@ -880,7 +889,7 @@ pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
         points.push(point);
     }
     let limits = if with_checks {
-        limits(&chosen, &[&x_key, &y_key])?
+        limits(&chosen, &fields_set(&[&x_key, &y_key])?)?
     } else {
         vec![]
     };
@@ -896,12 +905,14 @@ pub fn series_of(spec: Value, builds: Vec<Value>) -> Result<Value, String> {
     Ok(out)
 }
 
-fn limits(builds: &[&Value], keys: &[&Value]) -> R<Vec<Value>> {
-    let mut fields: Vec<&Value> = vec![];
-    for k in keys.iter().filter(|k| truthy(k)) {
-        hash(k)?;
-        fields.push(k);
-    }
+/// `{k for k in keys if k}`.
+fn fields_set<'a>(keys: &[&'a Value]) -> R<Vec<&'a Value>> {
+    let fields: Vec<&Value> = keys.iter().copied().filter(|k| truthy(k)).collect();
+    fields.iter().try_for_each(|k| hash(k))?;
+    Ok(fields)
+}
+
+fn limits(builds: &[&Value], fields: &[&Value]) -> R<Vec<Value>> {
     let mut seen: Vec<[Value; 3]> = vec![];
     let mut out = vec![];
     for b in builds {
@@ -931,15 +942,10 @@ fn limits(builds: &[&Value], keys: &[&Value]) -> R<Vec<Value>> {
 }
 
 /// Port of `limits_of`.
-pub fn limits_of(builds: Vec<Value>, keys: Vec<Option<String>>) -> Result<Vec<Value>, String> {
-    let keys: Vec<Value> = keys
-        .into_iter()
-        .map(|k| k.map_or(Value::Null, Value::String))
-        .collect();
-    limits(
-        &builds.iter().collect::<Vec<_>>(),
-        &keys.iter().collect::<Vec<_>>(),
-    )
+pub fn limits_of(builds: Value, keys: Value) -> Result<Vec<Value>, String> {
+    let keys = iter(&keys)?;
+    let fields = fields_set(&keys.iter().collect::<Vec<_>>())?;
+    limits(&iter(&builds)?.iter().collect::<Vec<_>>(), &fields)
 }
 
 fn spread(builds: &[&Value], x_key: &Value, y_key: &Value) -> R<Vec<Value>> {
@@ -990,13 +996,8 @@ fn spread(builds: &[&Value], x_key: &Value, y_key: &Value) -> R<Vec<Value>> {
 }
 
 /// Port of `spread_of`.
-pub fn spread_of(
-    builds: Vec<Value>,
-    x_key: Option<String>,
-    y_key: Option<String>,
-) -> Result<Vec<Value>, String> {
-    let key = |k: Option<String>| k.map_or(Value::Null, Value::String);
-    spread(&builds.iter().collect::<Vec<_>>(), &key(x_key), &key(y_key))
+pub fn spread_of(builds: Value, x_key: Value, y_key: Value) -> Result<Vec<Value>, String> {
+    spread(&iter(&builds)?.iter().collect::<Vec<_>>(), &x_key, &y_key)
 }
 
 // ----------------------------------------------------------------------------------- histogram

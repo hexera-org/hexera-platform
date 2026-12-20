@@ -34,7 +34,7 @@ const VERSION: &str = "0.1";
 pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
     if route == "GET /health" {
         // `api/app.py` `health`: exempt from the limiter, no credential read
-        return respond(
+        return python_api::json_dumps(
             StatusCode::OK,
             &json!({ "status": "ok", "version": VERSION }),
         );

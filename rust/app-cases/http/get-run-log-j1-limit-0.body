@@ -1,0 +1,1 @@
+{"job_id":"[..]","status":"succeeded","live":false,"records":[{"seq":3,"ts":"[..]","job_id":"[..]","source":"job","event":"started","severity":"INFO","host":"vm-1","pid":7}],"last_seq":3,"more":true,"summary":{"by_source":{"job":1},"errors":0,"files":[]},"error":""}

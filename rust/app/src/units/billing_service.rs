@@ -15,6 +15,9 @@ use crate::auth::{self, Credential};
 use crate::original;
 use crate::python_api::{self, int_env, json as respond, optional_env};
 
+#[path = "admin_run_log.rs"]
+mod admin_run_log;
+
 async fn to_python(req: Request) -> Response {
     match python_api::original() {
         Some(o) => original::proxy(State(o), req).await,
@@ -252,11 +255,22 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
             int_query(&req, "limit", 50)
         }
         "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
+        // `after` here; `limit` is read below the same way
+        "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
+            match (
+                super::projects::canonical_param(&_params, "job_id"),
+                int_query(&req, "limit", 500),
+            ) {
+                (Some(_), Ok(_)) => int_query(&req, "after", 0),
+                _ => Err(()),
+            }
+        }
         "GET /api/v1/admin/billing/plans"
         | "GET /api/v1/admin/ops/organizations/{organization_id}"
         | "GET /api/v1/admin/billing/organizations/{organization_id}" => Ok::<i64, ()>(0),
         _ => return to_python(req).await,
     };
+    let run_log_limit = int_query(&req, "limit", 500).ok();
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     let limit_known = limit.is_ok();
@@ -286,6 +300,17 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         }
         "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
             read_ledger(_params.get("organization_id").map_or("", String::as_str), n).await
+        }
+        "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
+            match (
+                super::projects::canonical_param(&_params, "job_id"),
+                run_log_limit,
+            ) {
+                (Some(job), Some(limit)) => admin_run_log::read(job, n, limit)
+                    .await
+                    .and_then(|b| b.ok_or_else(|| "__404__job not found".to_owned())),
+                _ => Err("a run-log read without its job".to_owned()),
+            }
         }
         _ => read_activity(n).await,
     };

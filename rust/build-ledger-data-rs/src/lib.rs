@@ -470,14 +470,6 @@ mod py_str {
     pub fn one_measure(obj: &Bound<'_, PyAny>) -> PyResult<String> {
         one(obj, "measure")
     }
-
-    pub fn optional_x_key(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
-        optional(obj, "x_key")
-    }
-
-    pub fn optional_y_key(obj: &Bound<'_, PyAny>) -> PyResult<Option<String>> {
-        optional(obj, "y_key")
-    }
 }
 
 fn field_info_inner(key: String) -> Result<serde_json::Value, String> {
@@ -498,7 +490,7 @@ fn field_info_py(
 }
 
 fn fields_of_inner(builds: Bound<'_, PyAny>) -> Result<Vec<serde_json::Value>, String> {
-    let builds: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&builds)?;
+    let builds: serde_json::Value = crate::pyconv::FromPy::from_py(&builds)?;
     let out = port::fields_of(builds)?;
     Ok(out)
 }
@@ -517,7 +509,7 @@ fn series_of_inner(
     builds: Bound<'_, PyAny>,
 ) -> Result<serde_json::Value, String> {
     let spec: serde_json::Value = crate::pyconv::FromPy::from_py(&spec)?;
-    let builds: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&builds)?;
+    let builds: serde_json::Value = crate::pyconv::FromPy::from_py(&builds)?;
     let out = port::series_of(spec, builds)?;
     Ok(out)
 }
@@ -539,9 +531,8 @@ fn limits_of_inner(
     builds: Bound<'_, PyAny>,
     keys: Bound<'_, PyAny>,
 ) -> Result<Vec<serde_json::Value>, String> {
-    let builds: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&builds)?;
-    let keys: Vec<Option<String>> =
-        crate::pyconv::FromPy::from_py(&keys).map_err(|e| crate::pyconv::argument("keys", e))?;
+    let builds: serde_json::Value = crate::pyconv::FromPy::from_py(&builds)?;
+    let keys: serde_json::Value = crate::pyconv::FromPy::from_py(&keys)?;
     let out = port::limits_of(builds, keys)?;
     Ok(out)
 }
@@ -561,10 +552,12 @@ fn limits_of_py(
 
 fn spread_of_inner(
     builds: Bound<'_, PyAny>,
-    x_key: Option<String>,
-    y_key: Option<String>,
+    x_key: Bound<'_, PyAny>,
+    y_key: Bound<'_, PyAny>,
 ) -> Result<Vec<serde_json::Value>, String> {
-    let builds: Vec<serde_json::Value> = crate::pyconv::FromPy::from_py(&builds)?;
+    let builds: serde_json::Value = crate::pyconv::FromPy::from_py(&builds)?;
+    let x_key: serde_json::Value = crate::pyconv::FromPy::from_py(&x_key)?;
+    let y_key: serde_json::Value = crate::pyconv::FromPy::from_py(&y_key)?;
     let out = port::spread_of(builds, x_key, y_key)?;
     Ok(out)
 }
@@ -575,8 +568,8 @@ fn spread_of_inner(
 fn spread_of_py(
     py: Python<'_>,
     builds: Bound<'_, PyAny>,
-    #[pyo3(from_py_with = crate::py_str::optional_x_key)] x_key: Option<String>,
-    #[pyo3(from_py_with = crate::py_str::optional_y_key)] y_key: Option<String>,
+    x_key: Bound<'_, PyAny>,
+    y_key: Bound<'_, PyAny>,
 ) -> PyResult<Py<PyAny>> {
     spread_of_inner(builds, x_key, y_key)
         .map_err(crate::error)

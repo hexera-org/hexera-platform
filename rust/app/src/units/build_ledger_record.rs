@@ -21,7 +21,7 @@ use sqlx::postgres::PgRow;
 use super::projects::{canonical_param, scope, to_python, unreachable_proxy};
 use super::version_service::py_eq;
 use crate::auth::{self, Credential};
-use crate::python_api::{self, json as respond};
+use crate::python_api::{self, json_dumps as respond};
 
 const NO_PART: &str = "This part was not found.";
 /// `_FULL_ONLY`: the fields the list leaves out.

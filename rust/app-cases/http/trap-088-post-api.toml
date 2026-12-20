@@ -1,6 +1,6 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/engineer/not-an-id/stop"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/attachments"
 
 [request.headers]
 X-User-Id = "recorder-user"

@@ -24,15 +24,64 @@ pub fn with_security_headers(mut res: Response) -> Response {
 #[derive(Clone, Copy)]
 pub struct AnsweredHere;
 
+/// How a float is written in a JSON body. FastAPI renders a route that has a return annotation or
+/// a `response_model` with pydantic-core (`1e-5` -> `0.00001`, `1.5e-7`, `1e16`), and every other
+/// body (`JSONResponse`, an unannotated route, an error) with `json.dumps` (`1e-05`, `1.5e-07`,
+/// `1e+16`, as `repr` writes them). serde writes `1e-5`, `1.5e-7`, `1e16`, and `1e15` for 1e15.
+#[derive(Clone, Copy)]
+pub enum Floats {
+    Pydantic,
+    Dumps,
+}
+
+/// pydantic-core's float text: fixed notation when the decimal exponent is in -5..16 (always with
+/// a fraction), else Rust's shortest scientific form (`1.5e-7`, `1e16`).
+pub fn pydantic_float(x: f64) -> String {
+    let sci = format!("{x:e}");
+    let exp: i32 = sci
+        .split_once('e')
+        .and_then(|(_, e)| e.parse().ok())
+        .unwrap_or(0);
+    if x == 0.0 || !(-5..16).contains(&exp) || !x.is_finite() {
+        return if x == 0.0 {
+            py_compat::repr_float(x)
+        } else {
+            sci
+        };
+    }
+    if exp == -5 {
+        let (sign, mant) = sci
+            .strip_prefix('-')
+            .map_or(("", sci.as_str()), |m| ("-", m));
+        let digits: String = mant
+            .split('e')
+            .next()
+            .unwrap_or("")
+            .chars()
+            .filter(char::is_ascii_digit)
+            .collect();
+        return format!("{sign}0.0000{digits}");
+    }
+    py_compat::repr_float(x)
+}
+
 /// `json.dumps(value, ensure_ascii=False, separators=(",", ":"))`, as Starlette's `JSONResponse`
-/// renders a body: serde's text for everything but floats, which Python writes as `repr` does
-/// (`1000000000000000.0`, `1e+16`, `1.5e-07`; serde writes `1e15`, `1e16`, `1.5e-7`).
+/// renders a body: serde's text for everything but floats, which Python writes as `repr` does.
 pub fn dumps(v: &serde_json::Value) -> String {
-    fn write(v: &serde_json::Value, out: &mut String) {
+    render(v, Floats::Dumps)
+}
+
+/// A body as FastAPI renders it with the given float style.
+pub fn render(v: &serde_json::Value, floats: Floats) -> String {
+    fn write(v: &serde_json::Value, out: &mut String, floats: Floats) {
         use serde_json::Value;
         match v {
             Value::Number(n) if n.is_f64() => {
-                out.push_str(&py_compat::repr_float(n.as_f64().unwrap_or(f64::NAN)));
+                let x = n.as_f64().unwrap_or(f64::NAN);
+                out.push_str(&match floats {
+                    Floats::Pydantic => pydantic_float(x),
+                    Floats::Dumps => py_compat::repr_float(x),
+                });
             }
             Value::Array(items) => {
                 out.push('[');
@@ -40,7 +89,7 @@ pub fn dumps(v: &serde_json::Value) -> String {
                     if i > 0 {
                         out.push(',');
                     }
-                    write(item, out);
+                    write(item, out, floats);
                 }
                 out.push(']');
             }
@@ -52,7 +101,7 @@ pub fn dumps(v: &serde_json::Value) -> String {
                     }
                     out.push_str(&Value::String(k.clone()).to_string());
                     out.push(':');
-                    write(item, out);
+                    write(item, out, floats);
                 }
                 out.push('}');
             }
@@ -60,16 +109,27 @@ pub fn dumps(v: &serde_json::Value) -> String {
         }
     }
     let mut out = String::new();
-    write(v, &mut out);
+    write(v, &mut out, floats);
     out
 }
 
-/// A JSON body as FastAPI sends it (`application/json`, compact separators).
+/// A JSON body as FastAPI sends it for an annotated route (`application/json`, compact
+/// separators, pydantic-core's floats): what nearly every route here is.
 pub fn json(status: StatusCode, body: &serde_json::Value) -> Response {
+    json_with(status, body, Floats::Pydantic)
+}
+
+/// A body `JSONResponse` renders: `json.dumps` floats (errors, explicit responses, routes with no
+/// return annotation).
+pub fn json_dumps(status: StatusCode, body: &serde_json::Value) -> Response {
+    json_with(status, body, Floats::Dumps)
+}
+
+fn json_with(status: StatusCode, body: &serde_json::Value, floats: Floats) -> Response {
     let mut res = (
         status,
         [(header::CONTENT_TYPE, "application/json")],
-        dumps(body),
+        render(body, floats),
     )
         .into_response();
     res.extensions_mut().insert(AnsweredHere);
@@ -214,5 +274,32 @@ mod dumps_tests {
             super::dumps(&json!({"n": 7, "s": null, "t": true})),
             r#"{"n":7,"s":null,"t":true}"#
         );
+    }
+}
+
+#[cfg(test)]
+mod pydantic_tests {
+    #[test]
+    fn floats_are_written_as_pydantic_core_writes_them() {
+        for (x, text) in [
+            (1e-5, "0.00001"),
+            (9.99e-6, "9.99e-6"),
+            (1e-6, "1e-6"),
+            (1.2345e-5, "0.000012345"),
+            (1e16, "1e16"),
+            (1e15, "1000000000000000.0"),
+            (0.1, "0.1"),
+            (1.5e-7, "1.5e-7"),
+            (3.0, "3.0"),
+            (-0.0, "-0.0"),
+            (2.5e-5, "0.000025"),
+            (1.234_567_890_123_456_8e17, "1.2345678901234568e17"),
+            (5e-324, "5e-324"),
+            (-2.5e-6, "-2.5e-6"),
+            (9_999_999_999_999_998.0, "9999999999999998.0"),
+            (1e300, "1e300"),
+        ] {
+            assert_eq!(super::pydantic_float(x), text, "{x:e}");
+        }
     }
 }

@@ -291,7 +291,7 @@ pub async fn export(p: &Principal) -> Result<Response, String> {
             "payment_details": "card details are held by Stripe, never by Hexera",
         },
     });
-    let mut res = crate::python_api::json(StatusCode::OK, &body);
+    let mut res = crate::python_api::json_dumps(StatusCode::OK, &body);
     let h = res.headers_mut();
     h.insert(
         header::CONTENT_DISPOSITION,
