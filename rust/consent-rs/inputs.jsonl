@@ -1,0 +1,1056 @@
+{"fn": "reading", "args": ["yes"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes"]}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Yes!"]}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Yes!"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes please"]}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {}}
+{"fn": "is_yes", "args": ["ok"]}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["ok"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {}}
+{"fn": "is_yes", "args": ["OK."]}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["OK."], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {}}
+{"fn": "is_yes", "args": ["okay thanks"]}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["okay thanks"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {}}
+{"fn": "is_yes", "args": ["thanks"]}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["thanks"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": [""], "kwargs": {}}
+{"fn": "is_yes", "args": [""]}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": [""], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {}}
+{"fn": "is_yes", "args": ["   "]}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["   "], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {}}
+{"fn": "is_yes", "args": ["sure thing"]}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["sure thing"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahead"]}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Go ahead? With snappy"]}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Go ahead? With snappy"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {}}
+{"fn": "is_yes", "args": ["looks good?"]}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["looks good?"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes go ahaed"]}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes go ahaed"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yse"]}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yse"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yess"]}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yess"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yesss"]}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yesss"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {}}
+{"fn": "is_yes", "args": ["ys"]}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["ys"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes, but 50 chords"]}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes, but 50 chords"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {}}
+{"fn": "is_yes", "args": ["maybe"]}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["maybe"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {}}
+{"fn": "is_yes", "args": ["i think so"]}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["i think so"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {}}
+{"fn": "is_yes", "args": ["whatever you think"]}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["whatever you think"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {}}
+{"fn": "is_yes", "args": ["your call"]}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["your call"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {}}
+{"fn": "is_yes", "args": ["no"]}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["no"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {}}
+{"fn": "is_yes", "args": ["nope"]}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["nope"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {}}
+{"fn": "is_yes", "args": ["not now"]}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["not now"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {}}
+{"fn": "is_yes", "args": ["hold on"]}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["hold on"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {}}
+{"fn": "is_yes", "args": ["five"]}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["five"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {}}
+{"fn": "is_yes", "args": ["fine"]}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["fine"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Fine by me 👍"]}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Fine by me 👍"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {}}
+{"fn": "is_yes", "args": ["👍"]}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["👍"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {}}
+{"fn": "is_yes", "args": ["👍🏽"]}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["👍🏽"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {}}
+{"fn": "is_yes", "args": ["✔️"]}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["✔️"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {}}
+{"fn": "is_yes", "args": ["✅ go"]}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["✅ go"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {}}
+{"fn": "is_yes", "args": ["🆗"]}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["🆗"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {}}
+{"fn": "is_yes", "args": ["lets go!!"]}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["lets go!!"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {}}
+{"fn": "is_yes", "args": ["LGTM"]}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["LGTM"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {}}
+{"fn": "is_yes", "args": ["sounds good to me"]}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["sounds good to me"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {}}
+{"fn": "is_yes", "args": ["that's correct"]}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["that's correct"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {}}
+{"fn": "is_yes", "args": ["thats correct"]}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["thats correct"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {}}
+{"fn": "is_yes", "args": ["that's fine, proceed"]}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["that's fine, proceed"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Confirmed. Go ahead!"]}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Confirmed. Go ahead!"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go for it mate"]}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go for it mate"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes, go ahead with snappyHexMesh"]}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes, go ahead with snappyHexMesh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahead with cfMesh"]}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with cfMesh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {}}
+{"fn": "is_yes", "args": ["proceed with gmsh please"]}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["proceed with gmsh please"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahead with the snapped cube mesh"]}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with the snapped cube mesh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes use netgen"]}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes use netgen"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahead with it"]}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with it"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {}}
+{"fn": "is_yes", "args": ["run it now"]}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["run it now"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {}}
+{"fn": "is_yes", "args": ["ſure"]}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["ſure"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {}}
+{"fn": "is_yes", "args": ["ﬁne"]}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["ﬁne"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {}}
+{"fn": "is_yes", "args": ["YES PROCEED"]}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["YES PROCEED"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Ｙｅｓ"]}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Ｙｅｓ"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes please"]}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes please"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {}}
+{"fn": "is_yes", "args": ["İ approve"]}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["İ approve"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {}}
+{"fn": "is_yes", "args": ["ıdk"]}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["ıdk"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Kk"]}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Kk"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {}}
+{"fn": "is_yes", "args": ["straße"]}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["straße"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes yes yes"]}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes yes yes"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {}}
+{"fn": "is_yes", "args": ["plesae proceed"]}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["plesae proceed"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {}}
+{"fn": "is_yes", "args": ["thnak yuo"]}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["thnak yuo"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {}}
+{"fn": "is_yes", "args": ["procede"]}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["procede"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahed"]}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahed"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yeah sure why not"]}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yeah sure why not"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {}}
+{"fn": "is_yes", "args": ["of course!"]}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["of course!"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["absolutely, start the mesh"]}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["absolutely, start the mesh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {}}
+{"fn": "is_yes", "args": ["start meshing it"]}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["start meshing it"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {}}
+{"fn": "is_yes", "args": ["mesh it now"]}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["mesh it now"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {}}
+{"fn": "is_yes", "args": ["no problem"]}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["no problem"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {}}
+{"fn": "is_yes", "args": ["hmm"]}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["hmm"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {}}
+{"fn": "is_yes", "args": ["idk"]}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["idk"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahead with snappyhexmesh?"]}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with snappyhexmesh?"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Yes - snappyHexMesh"]}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Yes - snappyHexMesh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["snappyHexMesh"]}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["snappyHexMesh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes snappyHexMeshh"]}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes snappyHexMeshh"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {}}
+{"fn": "is_yes", "args": ["go ahead with snappyHexMesh2"]}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["go ahead with snappyHexMesh2"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes go ahead with SNAPPYHEXMESH"]}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes go ahead with SNAPPYHEXMESH"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {}}
+{"fn": "is_yes", "args": ["1 mm please"]}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["1 mm please"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {}}
+{"fn": "is_yes", "args": ["2"]}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["2"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes 2mm"]}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes 2mm"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Wait"]}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Wait"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {}}
+{"fn": "is_yes", "args": ["stop"]}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["stop"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {}}
+{"fn": "is_yes", "args": ["cancel it"]}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["cancel it"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {}}
+{"fn": "is_yes", "args": ["yes, cancel"]}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["yes, cancel"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {}}
+{"fn": "is_yes", "args": ["the mesh looks good proceed"]}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["the mesh looks good proceed"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {}}
+{"fn": "is_yes", "args": ["Approve this configuration"]}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "the snappyhexmesh", "an snappyhexmesh", "a snappyhexmesh", "snappyhexmesh", "snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["snappyhexmesh"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["the cfmesh", "an cfmesh", "a cfmesh", "the cfmesh", "an cfmesh", "a cfmesh", "the even-layer cube mesh", "an even-layer cube mesh", "a even-layer cube mesh", "the cfMesh", "an cfMesh", "a cfMesh", "the cartesianMesh", "an cartesianMesh", "a cartesianMesh", "the even layer cube mesh", "an even layer cube mesh", "a even layer cube mesh", "cfmesh", "cfmesh", "even-layer cube mesh", "cfMesh", "cartesianMesh", "even layer cube mesh"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["cfmesh"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["the gmsh", "an gmsh", "a gmsh", "the gmsh", "an gmsh", "a gmsh", "the tetrahedral or shell mesh", "an tetrahedral or shell mesh", "a tetrahedral or shell mesh", "the Gmsh", "an Gmsh", "a Gmsh", "gmsh", "gmsh", "tetrahedral or shell mesh", "Gmsh"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["gmsh"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["the netgen", "an netgen", "a netgen", "the netgen", "an netgen", "a netgen", "the tetrahedral mesh with wall layers", "an tetrahedral mesh with wall layers", "a tetrahedral mesh with wall layers", "the Netgen", "an Netgen", "a Netgen", "netgen", "netgen", "tetrahedral mesh with wall layers", "Netgen"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["netgen"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["the snapped_cube", "an snapped_cube", "a snapped_cube", "the snapped_cube", "an snapped_cube", "a snapped_cube", "snapped_cube", "snapped_cube"]}}}
+{"fn": "reading", "args": ["Approve this configuration"], "kwargs": {"named": {"$tuple": ["snapped_cube"]}}}
+{"fn": "one_slip", "args": ["yse", "yes"]}
+{"fn": "one_slip", "args": ["tat", "that"]}
+{"fn": "one_slip", "args": ["five", "fine"]}
+{"fn": "one_slip", "args": ["yess", "yes"]}
+{"fn": "one_slip", "args": ["ahaed", "ahead"]}
+{"fn": "one_slip", "args": ["ye", "yes"]}
+{"fn": "one_slip", "args": ["forr", "for"]}
+{"fn": "one_slip", "args": ["goo", "go"]}
+{"fn": "one_slip", "args": ["thnak", "thank"]}
+{"fn": "one_slip", "args": ["yuo", "you"]}
+{"fn": "one_slip", "args": ["plesae", "please"]}
+{"fn": "one_slip", "args": ["abc", "abd"]}
