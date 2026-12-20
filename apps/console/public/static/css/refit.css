@@ -73,10 +73,15 @@
   /* the viewer: the canvas under both columns, the panel a floating glass card on it */
   #app.wb:not(.intake) #workbench .viewer:not(.gc-stage):not(.tm-stage)>.v-canvas{grid-column:1/-1}
   #app.wb:not(.intake) #workbench .viewer:not(.gc-stage):not(.tm-stage)>.v-bar{grid-row:1/3;z-index:6;margin:10px 10px 10px 0;
-    border:0;border-radius:14px;align-self:stretch;
+    align-self:stretch}
+  /* THE GLASS CARD (.v-glass): one look for the result panel and the part panel before the mesh (chat flow, 20 Dec) -
+     every result-side panel, and any panel that names the class */
+  #app.wb:not(.intake) #workbench .viewer:not(.gc-stage):not(.tm-stage)>.v-bar,#workbench .viewer>.v-bar.v-glass{
+    border:0;border-radius:14px;
     background:var(--rf-sheen),var(--rf-glass-panel);backdrop-filter:blur(26px) saturate(1.3);-webkit-backdrop-filter:blur(26px) saturate(1.3);
     box-shadow:inset 0 1px 0 rgba(255,255,255,.10),inset 0 0 0 1px rgba(255,255,255,.05),0 24px 60px -24px rgba(0,0,0,.85)}
-  :root[data-theme="light"] #app.wb:not(.intake) #workbench .viewer:not(.gc-stage):not(.tm-stage)>.v-bar{
+  :root[data-theme="light"] #app.wb:not(.intake) #workbench .viewer:not(.gc-stage):not(.tm-stage)>.v-bar,
+  :root[data-theme="light"] #workbench .viewer>.v-bar.v-glass{
     box-shadow:0 18px 40px -20px rgba(40,38,30,.35),0 0 0 1px rgba(40,38,30,.07)}
   /* the panel folded (shell/refit.js): the canvas keeps the room, nothing else moves */
   #app.rf-nopanel #workbench .viewer:not(.gc-stage):not(.tm-stage)>.v-bar{display:none}

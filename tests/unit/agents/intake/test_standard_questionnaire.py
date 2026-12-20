@@ -521,10 +521,10 @@ class OpusChat:
             finally:
                 CX.end_turn(str(SID), kw["key"])
             opus_plan_up(began, self.proceed)
-            # (as after a plan turn whose plan still stands: the record's flag says a plan waits to be built)
-            if (EC.owed(str(SID)) or {}).get("key") == kw["key"]:
-                EC._write_owed(str(SID), {"key": kw["key"], "status": "done", "reply": self.reply, "plan": "",
-                                          "proceed": self.proceed, "since": _time.time()})
+            # (as after a plan turn whose plan still stands: the record's flag says a plan waits to be built; each
+            # turn writes its own slot - an answer is never dropped for a newer message)
+            EC._settle(str(SID), kw["key"], {"key": kw["key"], "status": "done", "reply": self.reply, "plan": "",
+                                             "proceed": self.proceed, "since": _time.time()})
         self.finish = finish
         monkeypatch.setattr(seam, "_engineer_talk_enqueuer", enqueue)
 

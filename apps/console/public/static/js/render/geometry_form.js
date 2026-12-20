@@ -5,117 +5,21 @@
 // on its own and every later change as an amendment; the chat's plan bar is the only Proceed. The unit
 // is a fact; the chat changes it. On a part Opus owns, what Opus has a tool for is shown and never
 // taken here (chatOnly); on the routes with no Opus path the CFD set-up stays the user's to change.
-import { esc, realName } from "../core/format.js";
+import { esc } from "../core/format.js";
 
 /* the two prefixes the conversation carries for the intake's sake; people see the words after them */
 export const DRAWING_MARK = "GEOMETRY CHECK (drawing your part):";
 export const CONFIRMED_MARK = "GEOMETRY CHECK (confirmed by the user):";
-/* how a whole thermal model's declaration begins after the mark (application/geometry_confirmation
-   THERMAL_LEAD): it was confirmed on the thermal model panel, not on a picture */
-export const THERMAL_LEAD = "the thermal model";
-/* how an FEA part's declaration begins after the mark (application/geometry_confirmation FEA_LEAD):
-   it was confirmed on the FEA stage, with no fluid, openings or flow */
-export const FEA_LEAD = "a solid part for structural analysis (FEA)";
 
-/** A stored message as a person should read it: the marks the intake reads are taken off - and,
-    for a thermal model, the intake's own enum words (input_kind, mesh_fidelity) too. `mark`: the mark the server
-    already took off the text (the history's `check_mark`, contracts/user_notes.for_browser) - a confirmed check's
-    declaration is read as one all the same, its first letter as the declaration has it. */
+/** A stored message as a person should read it: the marks the intake reads are taken off. A CONFIRMED CHECK reads as
+    nothing (DESIGN "Chat content", 20 Dec: no "✓ Confirmed" block - the part's facts are on its panel and its card,
+    and Opus says them in its own words when they matter): "". `mark`: the mark the server already took off the text
+    (the history's `check_mark`, contracts/user_notes.for_browser). */
 export function displayText(text, mark = "") {
-  let t = String(text == null ? "" : text);
-  if (mark === "confirmed" && !t.startsWith(CONFIRMED_MARK)) t = `${CONFIRMED_MARK} ${t.charAt(0).toLowerCase()}${t.slice(1)}`;
+  const t = String(text == null ? "" : text);
+  if (mark === "confirmed" || t.startsWith(CONFIRMED_MARK)) return "";
   if (t.startsWith(DRAWING_MARK)) { const r = t.slice(DRAWING_MARK.length).trim(); return r.charAt(0).toUpperCase() + r.slice(1); }
-  if (t.startsWith(CONFIRMED_MARK)) {
-    const r = t.slice(CONFIRMED_MARK.length).trim();
-    if (r.startsWith(THERMAL_LEAD + " ") || r === THERMAL_LEAD)
-      return "Confirmed on the thermal model panel: " + r.slice(THERMAL_LEAD.length).trim()
-        .replace(/, input_kind [a-z-]+/g, "").replace(/ \(mesh_fidelity [a-z]+\)/g, "");
-    if (r.startsWith(FEA_LEAD))
-      return feaConfirmedCard(r) || "Confirmed on the stage: " + r.replace(/, input_kind solid-body:/, ":");
-    return flowConfirmedCard(r);
-  }
   return t;
-}
-
-/** A FLOW PART CONFIRMED ON THE PICTURE, as a person reads it: a title and a few short lines (its size, how
- *  the fluid goes, the ground or the openings), never the declaration the intake reads (application/
- *  geometry_confirmation.confirmation_message) with its input_kind and far-field margins. */
-export function flowConfirmedCard(r) {
-  const head = r.match(/^the file is (.+?), input_kind [a-z-]+; the fluid flows (around|through) it\./);
-  let name = "";
-  // VER-mark24: the file's part name only when it is a real name - never "Confirmed: ID_1"
-  if (head) { const m = head[1].match(/\(([^()]*)\)$/); if (m) name = realName(m[1]); }
-  const lines = [];
-  const size = r.match(/Part size: (\d+) x (\d+) x (\d+) mm/);
-  const unit = (r.match(/The file is in ([a-z]+)/) || [])[1];
-  if (size) lines.push(`- ${size[1]} × ${size[2]} × ${size[3]} mm${unit && unit !== "millimetres" ? ` (file in ${unit})` : ""}`);
-  const around = head ? head[2] === "around" : /No openings: the fluid flows around/.test(r);
-  if (around) {
-    const axis = (r.match(/The fluid travels along ([+-][xyz])/) || [])[1];
-    lines.push(`- Flow around it${axis ? `, along ${axis}` : ""}`);
-    if (/The part stands on the ground/.test(r)) lines.push("- On the ground");
-    else if (/free in the flow/.test(r)) lines.push("- Free in the air, no ground");
-  } else {
-    lines.push("- Flow through it");
-    const ports = (r.match(/Openings: (.*?)\.(?: [A-Z]|$)/) || [])[1];
-    if (ports) {
-      const by = { inlet: [], outlet: [] };
-      ports.split("; ").forEach((row) => {
-        const m = row.match(/^(.+?) \((inlet|outlet)\)/);
-        if (m) by[m[2]].push(m[1]);
-      });
-      const bits = [];
-      if (by.inlet.length) bits.push(`In: ${by.inlet.join(", ")}`);
-      if (by.outlet.length) bits.push(`Out: ${by.outlet.join(", ")}`);
-      if (bits.length) lines.push(`- ${bits.join(" · ")}`);
-    } else if (/No openings were confirmed/.test(r)) {
-      lines.push("- No openings marked yet");
-    }
-    const regions = (r.match(/Its (\d+) regions/) || [])[1];
-    if (regions) lines.push(`- ${regions} regions, each its own`);
-  }
-  const renamed = (r.match(/so (opening \d+ is called [^;]+(?:, opening \d+ is called [^;]+)*);/) || [])[1];
-  if (renamed) lines.push(`- Renamed to keep names apart: ${renamed}`);
-  return `**✓ Confirmed${name ? `: ${name}` : ""}**${lines.length ? "\n" + lines.join("\n") : ""}`;
-}
-
-/** AN FEA PART CONFIRMED ON THE STAGE, as a person reads it: a title and a few short lines (what it is meshed
- *  as, its size, its parts and joins, the clean check), never the paragraph the intake reads. The words come
- *  from the declaration itself (application/geometry_confirmation.fea_confirmation_message); "" when its size
- *  cannot be found, so the caller shows the declaration whole. */
-export function feaConfirmedCard(r) {
-  const size = r.match(/Part size: (\d+) x (\d+) x (\d+) mm/);
-  if (!size) return "";
-  const afterLead = r.slice(FEA_LEAD.length);
-  const cut = afterLead.indexOf(", input_kind");
-  const nameRaw = (cut > 0 ? afterLead.slice(0, cut) : "").trim();
-  const name = nameRaw.startsWith("(") && nameRaw.endsWith(")") ? realName(nameRaw.slice(1, -1)) : "";
-  const as = /Meshed as: shell where thin/.test(r) ? "shell where thin, solid where thick"
-    : /Meshed as: a shell/.test(r) ? "shell (mid-surface, plate elements)" : "solid";
-  const unit = (r.match(/The file is in ([a-z]+)/) || [])[1];
-  const lines = [`- **FEA** · ${as} mesh`,
-    `- ${size[1]} × ${size[2]} × ${size[3]} mm${unit && unit !== "millimetres" ? ` (file in ${unit})` : ""}`];
-  const bodies = Number((r.match(/(\d+) bodies\./) || [])[1]) || 0;
-  const apart = /Parts connected: not joined/.test(r);
-  const conn = apart ? "not touching - not joined"
-    : { bonded: "bonded where they touch", contact: "contact where they touch" }[
-      (r.match(/Parts connected: (bonded|contact)/) || [])[1]];
-  const joints = (r.match(/Where the parts meet: (\d+) joints?/) || [])[1];
-  if (bodies > 1 || conn) {
-    const bits = [`${bodies || "Several"} parts`];
-    if (conn) bits.push(conn);
-    if (joints) bits.push(`${joints} joint${joints === "1" ? "" : "s"}`);
-    lines.push(`- ${bits.join(" · ")}`);
-  }
-  const clean = (r.match(/Clean check: ([^.]*)/) || [])[1] || "";
-  // THE STAGE'S OWN VERDICT, never a guess: clean, not checked (a check that did not run is no "not clean"),
-  // a surface (its open edges are what make it one), else not clean - the server leads with the stage's line
-  if (clean) lines.push(/^the geometry is clean/i.test(clean) ? "- ✓ Geometry clean"
-    : /^(not checked|the clean check did not run|the geometry was not checked)/i.test(clean) ? "- Not checked"
-    : /^the file is a surface/i.test(clean) ? "- A surface, meshed as a shell"
-    : "- ⚠ Not clean - we'll still try");
-  lines.push("- Every face kept as a named group: set loads and supports in your solver");
-  return `**✓ Confirmed${name ? `: ${name}` : ""}**\n${lines.join("\n")}`;
 }
 
 /** A reason the check gives in lower case ("the file declares ...") as a sentence on the stage. */

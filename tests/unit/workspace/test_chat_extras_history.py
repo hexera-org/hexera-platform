@@ -29,7 +29,7 @@ def _card(n, kind="build"):
 
 def test_the_history_keeps_each_turns_steps_cards_and_answered_question(CX):
     CX.begin_turn(SID, "k1", {"build": 14, "step": "Volume & layers"})
-    for words in ["Reading your message…", "Looking at the part…", "Looking at the part…", "Reading the plan…",
+    for words in ["Looking at the part…", "Looking at the part…", "Reading the plan…",
                   "Checking the answer…", "Setting up the mesh…"]:
         CX.add_step(SID, "k1", words)
     CX.keep_card(SID, _card(14))
@@ -41,7 +41,7 @@ def test_the_history_keeps_each_turns_steps_cards_and_answered_question(CX):
     msgs = [{"role": "user", "content": "show me 14"},
             {"role": "assistant", "content": "Here it is.", "reply_key": "k1", "by": "mesh_engineer"}]
     got = CX.decorate(SID, msgs)
-    assert got[1]["steps"] == ["Read your message", "Looked at the part", "Read the plan", "Set up the mesh"]
+    assert got[1]["steps"] == ["Looked at the part", "Read the plan", "Set up the mesh"]
     assert got[1]["cards"] == [_card(14)]
     assert got[1]["answered"] == {"question": "Aim for fewest cells or best shape?",
                                   "choices": ["Fewest cells", "Best shape"], "answer": "Best shape"}

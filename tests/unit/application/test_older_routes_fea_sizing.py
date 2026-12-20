@@ -208,29 +208,3 @@ async def test_a_shell_part_keeps_its_older_card(stage):
     assert plan["state"] == "sized" and "120,000" in plan["words"]
 
 
-@pytest.mark.asyncio
-async def test_the_model_panel_runs_no_word_reader_on_any_part_opus_owns(stage, monkeypatch):
-    from meshpipeline.application import card_read
-    from meshpipeline.application import model_spec as SPEC
-    from meshpipeline.engines import cfd_engineer as CE
-    panel = {"rows": [{"status": "next_best", "why": "the faces cannot be picked", "name": "Not found yet: blade tips"}]}
-    monkeypatch.setattr(SPEC, "view", lambda s: panel)
-    monkeypatch.setattr(card_read, "read_shared", lambda s, **k: stage.seen.older.append("read") or dict(panel))
-    # an FEA solid, before the plan step: no panel, and the words are not read into one
-    assert (await stage.route.get_check_model(SID, "alice", "org-1")) == {"status": "none"}
-    assert (await stage.route.read_check_model(SID, "alice", "org-1")) == {"status": "none"}
-    assert stage.seen.older == []
-    # a CFD part round a body, before the plan step: Opus's too (solid_path alone left it out)
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW, topology="external"))
-    monkeypatch.setattr(CE, "engineer_upload", lambda ref: True)
-    stage.session.messages = pm.with_route_set([{"role": "user", "content": "airflow around it"}], "external_cfd")
-    assert EC.owns(stage.session) and not EC.solid_path(stage.session)
-    assert (await stage.route.read_check_model(SID, "alice", "org-1")) == {"status": "none"}
-    assert stage.seen.older == []
-    # a shell is not Opus's: its panel is read and drawn, the reader's verdicts with it
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    stage.session.messages = pm.with_route_set([{"role": "user", "content": "stress testing"}], "fea")
-    stage.seen.mesh_as = "shell"
-    assert (await stage.route.get_check_model(SID, "alice", "org-1"))["rows"][0]["status"] == "next_best"
-    assert (await stage.route.read_check_model(SID, "alice", "org-1"))["rows"][0]["status"] == "next_best"
-    assert stage.seen.older == ["read"]

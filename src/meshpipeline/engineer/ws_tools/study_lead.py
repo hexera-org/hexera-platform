@@ -11,16 +11,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from meshpipeline.application import build_commands as BC
 from meshpipeline.application import study_lead as LEAD
+from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import ws_registry as REG
-
-
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    # (the shape engineer/tools.py's _tool makes)
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "required": required}}}
-
+from meshpipeline.engineer.tools import _tool
+from meshpipeline.engineer.ws_tools import _commands as CMD
 
 _NUM = {"type": "number"}
 _FIELD = {"type": "string", "description": "a fact key from the part's fields (base_size_mm, growth, cells, "
@@ -37,9 +32,22 @@ _STUDY = {"type": "string", "description": "the study's id; left out, this part'
 
 
 _POINT = {"type": "object", "properties": {
-    "commands": {"type": "array", "items": BC.ITEM},
+    "commands": {"type": "array", "items": TL.COMMAND, "description": "the point's full commands, each flat"},
     "mode": {"type": "string", "enum": list(LEAD.MODES)}, "parent": {"type": "integer"},
     "report": {"type": "array", "items": {"type": "string"}}, "note": {"type": "string"}}, "required": ["commands"]}
+
+
+def _points(items: Any) -> tuple[list[dict[str, Any]], str]:
+    """The points with their commands flat (engineer/ws_tools/_commands), or the refusal that says the shape wanted."""
+    out = []
+    for i, p in enumerate(items or []):
+        if not isinstance(p, dict):
+            continue
+        commands, bad = CMD.read(p.get("commands"), f"points[{i}].commands")
+        if bad:
+            return [], bad
+        out.append({**p, "commands": commands} if "commands" in p else dict(p))
+    return out, ""
 
 
 def _run(fn, *args: Any, **kw: Any) -> dict[str, Any]:
@@ -54,7 +62,9 @@ def _run(fn, *args: Any, **kw: Any) -> dict[str, Any]:
     "look_sample_points",
     "A spread-out set of n points over the ranges you would vary (a Latin hypercube, the most spread of many draws). "
     "A fact to choose from, nothing more: use it, change it or ignore it. The same question gives the same points.",
-    {"n": {"type": "integer"}, "vary": {"type": "array", "items": _VARY}}, ["n", "vary"]), lists=("talk", "running"))
+    {"n": {"type": "integer"}, "vary": {"type": "array", "items": _VARY}}, ["n", "vary"],
+    {"n": 8, "vary": [{"field": "base_size_mm", "from": 2, "to": 5}, {"field": "growth", "from": 1.15, "to": 1.3}]}),
+    lists=("talk", "running"))
 def look_sample_points(session, args: dict[str, Any]) -> dict[str, Any]:
     return _run(lambda: {"points": LEAD.sample_points(args.get("n"), list(args.get("vary") or []))})
 
@@ -88,9 +98,17 @@ def look_sample_points(session, args: dict[str, Any]) -> dict[str, Any]:
      "points": {"type": "array", "items": _POINT, "description": "the first round, one build per point, all at once: a "
                 "map over the ranges (look_sample_points gives a spread-out set)"},
      "user_cells": {"type": "integer", "description": "the cell count the user typed, only when they typed one"}},
-    ["name", "aim", "limits", "vary", "plan", "budget", "card_numbers", "points"]))
+    ["name", "aim", "limits", "vary", "plan", "budget", "card_numbers", "points"],
+    {"name": "Fewest cells at y+ 1", "aim": {"field": "cells", "better": "low"},
+     "limits": [{"field": "y_plus_est_max", "op": "<=", "value": 1}],
+     "vary": [{"field": "base_size_mm", "from": 3, "to": 6}], "plan": "a map of 4, then up to 8 more near the best",
+     "budget": 12, "card_numbers": ["cells", "y_plus_est_max"],
+     "points": [{"commands": [{"op": "size", "where": ["all"], "size_mm": 3}]},
+                {"commands": [{"op": "size", "where": ["all"], "size_mm": 6}]}]}))
 def propose_study(session, args: dict[str, Any]) -> dict[str, Any]:
-    points = [p for p in args.get("points") or [] if isinstance(p, dict)]
+    points, bad = _points(args.get("points"))
+    if bad:
+        return {"refused": bad}
     if not points:
         return {"refused": "give `points`: the first round's builds, each with its full commands. The card's Proceed "
                            "starts them"}
@@ -142,11 +160,18 @@ def _whole(v: Any) -> int | None:
     "budget: more builds need a changed card and a new press. "
     "You are woken with the results when every build of the round is done.",
     {"study": _STUDY, "why": {"type": "string"}, "points": {"type": "array", "items": _POINT}},
-    ["why", "points"]))
+    ["why", "points"],
+    {"why": "searching base 3-4.5 mm near #9", "points": [
+        {"commands": [{"op": "size", "where": ["all"], "size_mm": 3.5}], "parent": 9},
+        {"commands": [{"op": "size", "where": ["all"], "size_mm": 4}], "parent": 9}]}))
 def study_round(session, args: dict[str, Any]) -> dict[str, Any]:
+    points, bad = _points(args.get("points"))
+    if bad:
+        return {"refused": bad}
+
     def go() -> dict[str, Any]:
         study = LEAD.current_study(str(session.session_id), args.get("study") or None)
-        briefs = [LEAD.brief(dict(p), study) for p in args.get("points") or [] if isinstance(p, dict)]
+        briefs = [LEAD.brief(p, study) for p in points]
         return LEAD.start_round(session, study, briefs, str(args.get("why") or ""))
     return _run(go)
 
@@ -156,7 +181,7 @@ def study_round(session, args: dict[str, Any]) -> dict[str, Any]:
     "A study as it stands: its record (aim, limits, vary, budget used, rounds), a round's builds with their numbers, "
     "checks, summaries and pictures (the last round when round is left out), and, as facts, the builds that pass "
     "every check ranked by the aim - or, when none passes, the closest build and what it misses.",
-    {"study": _STUDY, "round": {"type": "integer"}}, []), lists=("talk", "running"))
+    {"study": _STUDY, "round": {"type": "integer"}}, [], {"round": 2}), lists=("talk", "running"))
 def look_study(session, args: dict[str, Any]) -> dict[str, Any]:
     def go() -> dict[str, Any]:
         study = LEAD.current_study(str(session.session_id), args.get("study") or None) if args.get("study") \
@@ -187,7 +212,8 @@ def _latest(session_id: str) -> dict[str, Any]:
     "closest build or nothing) and why is one line on why. Returns the facts to write the closing from: the best "
     "build's numbers, the builds to compare, and what to do next (the lean closing message, plot, compare_builds, "
     "the version card).",
-    {"study": _STUDY, "best": {"type": "integer"}, "why": {"type": "string"}}, ["why"]))
+    {"study": _STUDY, "best": {"type": "integer"}, "why": {"type": "string"}}, ["why"],
+    {"best": 11, "why": "the fewest cells of the builds that pass every check"}))
 def end_study(session, args: dict[str, Any]) -> dict[str, Any]:
     def go() -> dict[str, Any]:
         study = LEAD.current_study(str(session.session_id), args.get("study") or None)
@@ -216,7 +242,8 @@ _NO_CHECK = ("the part check of this file can't be shown again here (it is off, 
                   "description": "what the mesh is for now: fea, external_cfd (flow around it), internal_cfd (flow "
                                  "through it), cfd (a flow, through or around not said). Leave it out when the "
                                  "analysis stays and only the openings are marked again"}},
-    ["said", "why"]))
+    ["said", "why"], {"said": "actually it's CFD, air flowing through it", "why": "FEA to a flow through it",
+                      "analysis": "internal_cfd"}))
 def reopen_part_check(session, args: dict[str, Any]) -> dict[str, Any]:
     from meshpipeline.application import card_rule as CR
     from meshpipeline.application import chat_extras as CX

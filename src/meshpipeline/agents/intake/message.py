@@ -1479,16 +1479,6 @@ async def _settle_unit_change(inbound: InboundMessage, db, *, locked, messages: 
             reason="the file's unit changed" if change.approval_withdrawn else ""))
 
 
-async def take_waiting_message(session_id, *, session_repo, db_factory) -> dict | None:
-    """The message that waited for Opus's first answer, taken once under the session's row lock: two polls at the same
-    moment hand it over once (engineer_chat.take_waiting). None when there is nothing to hand over."""
-    from meshpipeline.application import engineer_chat as EC
-    async with db_factory() as db:
-        if await session_repo.get_for_update(db, session_id) is None:
-            return None
-        return await asyncio.to_thread(EC.take_waiting, str(session_id))
-
-
 def _unit_that_holds(session_id: str, messages) -> tuple[str, Any]:
     """(the question, the unit it proposes) when the unit is all the part check waits for."""
     from meshpipeline.application import geometry_hold as gh
@@ -1888,15 +1878,18 @@ async def take_back_turn_reply(session_id, texts, *, session_repo, db_factory) -
     return gone
 
 
-async def keep_reply_once(session_id, reply: str, *, key: str, by: str, session_repo, db_factory) -> bool:
+async def keep_reply_once(session_id, reply: str, *, key: str, by: str, session_repo, db_factory,
+                          extra: dict | None = None) -> bool:
     """A reply that came later (the AI mesh engineer's, application/engineer_chat) kept in the conversation exactly once,
-    under the session's lock - however many times the console asks for it. True when it was kept now."""
+    under the session's lock - however many times the console asks for it. `extra`: more of the message's own marks
+    (a stopped turn's {"stopped": True}). True when it was kept now."""
     async with db_factory() as db:
         locked = await session_repo.get_for_update(db, session_id)
         if locked is None or any(isinstance(m, dict) and m.get("reply_key") == key
                                  for m in getattr(locked, "messages", None) or []):
             return False
-        await session_repo.append_message(db, session_id, "assistant", reply, extra={"reply_key": key, "by": by})
+        await session_repo.append_message(db, session_id, "assistant", reply,
+                                          extra={**(extra or {}), "reply_key": key, "by": by})
         await db.commit()
     return True
 

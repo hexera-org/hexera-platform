@@ -1,5 +1,5 @@
 // Responsibility: Type a checked reply out in the chat, word by word and quickly (Areen, 15 Dec: "feel like ChatGPT /
-// Claude"), once the whole reply is ready. Nothing is revealed that the page does not already hold in full.
+// Claude"), once the whole reply is ready; and pace a reply's text as it streams in (render/thinking.js).
 // Boundaries: markup it is handed only - the reply's text is already rendered (core/format.mdChat); a reopened
 // conversation and reduced motion show it whole. No timers outlive the element.
 
@@ -56,4 +56,54 @@ export function typeOut(el, total = REVEAL_MS) {
     };
     tick();
   });
+}
+
+/* ------------------------------------------------------------------ text as it streams (render/thinking.js) */
+/* the pace: `base` characters a second at least; a backlog is shown within `lag` seconds; the speed eases toward its
+   target at `ease` a second (no lurches); a checked reply that lands while some of it is still to show finishes within
+   `settle` seconds */
+export const PACE = { base: 70, lag: 0.6, ease: 6, settle: 0.5 };
+
+/** how many characters of text `html` holds */
+export function textLength(html) {
+  const t = document.createElement("template");
+  t.innerHTML = html || "";
+  return t.content.textContent.length;
+}
+
+/** the first `n` characters of `html`'s text, with the markup around them kept (a list stays a list, bold stays
+ *  bold); everything after them is left out. No element is left open without text in it. */
+export function cutHtml(html, n) {
+  const t = document.createElement("template");
+  t.innerHTML = html || "";
+  const root = t.content;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let left = Math.max(0, Math.floor(n)), last = null;
+  while (walk.nextNode()) {
+    const node = walk.currentNode, len = node.nodeValue.length;
+    if (left >= len) { left -= len; last = node; if (!left) break; continue; }
+    if (left > 0) { node.nodeValue = node.nodeValue.slice(0, left); last = node; }
+    break;
+  }
+  if (!last) return "";
+  if (root.lastChild) {
+    const r = document.createRange();
+    r.setStartAfter(last);
+    r.setEndAfter(root.lastChild);
+    r.deleteContents();
+  }
+  const out = document.createElement("div");
+  out.appendChild(root);
+  return out.innerHTML;
+}
+
+/** One step of the reveal: `shown` characters of `total` after `dt` seconds at speed `rate`; returns {shown, rate}. */
+export function pace(shown, total, rate, dt, p = PACE) {
+  const backlog = Math.max(0, total - shown);
+  if (!backlog) return { shown: total, rate: Math.min(rate, p.base) };
+  const target = Math.max(p.base, backlog / p.lag);
+  const r = rate + (target - rate) * Math.min(1, dt * p.ease);
+  // eased, but never slower than the floor, and never so slow that the backlog outlasts about a second
+  const speed = Math.max(r, p.base, backlog / (p.lag + 0.4));
+  return { shown: Math.min(total, shown + speed * dt), rate: speed };
 }

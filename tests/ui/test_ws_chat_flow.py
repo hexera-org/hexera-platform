@@ -1,7 +1,6 @@
 # Responsibility: Verify package 02's chat in the shipped page on ?mock=1 (spec F2): Opus's message from the history
 #   draws its steps above its words, its build card under it and the answer under its question, and the same again
-#   after a reload; a message typed during a turn waits greyed and goes when the turn ends; Send now stops the turn and
-#   sends first; Stop asks the server to stop. A live turn reads in the reference chat's order: the user's words, the
+#   after a reload; a message typed during a turn goes at once, with no "Send now". A live turn reads in the reference chat's order: the user's words, the
 #   step lines, the build card and the viewer card pushed during the turn (each once), then Opus's words. Screenshots
 #   at 1280/1440/1920/2560 when FEATURE_SHOTS names a folder.
 # Boundaries: the page is the shipped one; only ?mock=1 (the shipped mock layer) stands in for the server. The turn's
@@ -53,7 +52,7 @@ READ = """(() => {
   const card = document.querySelector('#cc .wsx-card');
   return {
     order: col.slice(-3).map((e) => e.classList.contains('im-card') ? 'card' : (e.classList.contains('user') ? 'user' : 'opus')),
-    steps: opus ? [...opus.querySelectorAll('.wsx-step')].map((s) => s.textContent.trim()) : null,
+    steps: opus ? [...opus.querySelectorAll('.ag-line')].map((s) => s.textContent.trim()) : null,
     // the reference chat's order: the step lines, then the card, then Opus's words
     stepsAboveWords: (() => { const st = opus && opus.querySelector(':scope > .wsx-steps'), cd = document.querySelector('#cc .wsx-card');
       const tx = [...document.querySelectorAll('#cc .im.assistant > .txt')].at(-1);
@@ -86,7 +85,9 @@ def test_the_history_draws_steps_card_and_answer_in_place_and_again_after_a_relo
     assert page.evaluate(READ) == first
 
 
-def test_a_message_during_a_turn_waits_then_goes_and_send_now_and_stop_reach_the_server(page, base_url):
+def test_a_message_during_a_turn_goes_at_once_with_no_send_now(page, base_url):
+    # DESIGN "Console" (20 Dec): the server queues each message in order - the page holds none back, and draws no
+    # "Send now" (the composer's own Send is Stop while Opus answers: test_chatflow_chat.py)
     _open(page, base_url)
     page.evaluate("""(async () => {
       const r = await import('/static/js/workspace/registry.js');
@@ -95,31 +96,15 @@ def test_a_message_during_a_turn_waits_then_goes_and_send_now_and_stop_reach_the
       inp.value = 'then plot shape against base size'; inp.dispatchEvent(new Event('input'));
       document.getElementById('send-btn').click();
     })()""")
-    page.wait_for("document.querySelector('#cc .wsx-queued')", what="the message to wait")
-    got = page.evaluate("""({sent: window.__wsMock.sent.length,
-      queued: [...document.querySelectorAll('#cc .wsx-queued .bub')].map((b) => b.textContent),
-      last: document.querySelector('#cc > .im:last-child').classList.contains('wsx-queued'),
-      stop: !!document.querySelector('.wsx-ctl.wsx-on')})""")
-    assert got == {"sent": 0, "queued": ["then plot shape against base size"], "last": True, "stop": True}
-    # Send now: the box's words go first, and the turn is asked to stop
-    page.evaluate("""(() => { const inp = document.getElementById('chat-input');
-      inp.value = 'stop, compare #6 and #9'; inp.dispatchEvent(new Event('input'));
-      [...document.querySelectorAll('.wsx-ctl-btn')].find((b) => /Send now/.test(b.textContent)).click(); })()""")
-    page.wait_for("window.__wsMock.calls.some((c) => c.endsWith('/chat/engineer/mock-wing/stop'))",
-                  what="Send now to stop the turn")
+    page.wait_for("window.__wsMock.sent.length === 1", what="the message to go at once")
+    got = page.evaluate("""({queued: document.querySelectorAll('#cc .wsx-queued').length,
+      now: [...document.querySelectorAll('button')].filter((b) => /Send now/.test(b.textContent)).length,
+      user: [...document.querySelectorAll('#cc .im.user .bub')].map((b) => b.textContent).pop()})""")
+    assert got == {"queued": 0, "now": 0, "user": "then plot shape against base size"}, got
     if FEATURE_SHOTS:
         _shots(page, "flow_running")
     page.evaluate("(async () => (await import('/static/js/workspace/registry.js')).setTurnState('idle'))()")
-    page.wait_for("window.__wsMock.sent.length === 2", what="both waiting messages to go", timeout=20)
-    sent = [m["content"] for m in page.evaluate("window.__wsMock.sent")]
-    assert sent == ["stop, compare #6 and #9", "then plot shape against base size"]
-    assert page.evaluate("document.querySelectorAll('#cc .wsx-queued').length") == 0
-    # Stop alone
-    n = page.evaluate("window.__wsMock.calls.filter((c) => c.endsWith('/stop')).length")
-    page.evaluate("""(async () => { (await import('/static/js/workspace/registry.js')).setTurnState('running');
-      [...document.querySelectorAll('.wsx-ctl-btn')].find((b) => /Stop/.test(b.textContent)).click(); })()""")
-    page.wait_for(f"window.__wsMock.calls.filter((c) => c.endsWith('/stop')).length === {n + 1}", what="Stop")
-    assert_clean(page, "the chat's Stop and Send now")
+    assert_clean(page, "a message during a turn")
 
 
 FEATURE_SHOTS = os.environ.get("FEATURE_SHOTS")
@@ -181,7 +166,7 @@ def test_the_small_crosses_are_drawn_not_typed_so_no_fallback_font_shows(page, b
     _open(page, base_url)
     got = page.evaluate("""(() => {
       const host = document.getElementById('input-bar') || document.body;
-      return ['box-chip-x', 'wsx-unqueue'].map((cls) => {
+      return ['box-chip-x'].map((cls) => {
         const b = document.createElement('button'); b.type = 'button'; b.className = cls; b.textContent = '\u2715';
         host.appendChild(b);
         const cs = getComputedStyle(b), a = getComputedStyle(b, '::before'), z = getComputedStyle(b, '::after');
@@ -281,15 +266,11 @@ def _plot_cards(page):
 
 
 def test_the_chats_fills_are_see_through_and_match_the_solid_look(page, base_url):
-    """The see-through chat (01, Areen's 28.webp): the user's bubble, a card, the question card and the folded steps
+    """The see-through chat (01, Areen's 28.webp): the user's bubble, a card and the question card
     are lifts of the text colour, not solid fills, so a part drawn under the chat shows through them; over the solid
     chat (#0c0c0c) they still read as the old --surface-raised (#1c1c1b) and --surface-1 (#111110)."""
     _open(page, base_url)
     got = page.evaluate("""(() => {
-      const cc = document.getElementById('cc');
-      const fold = document.createElement('details'); fold.className = 'wsx-steps wsx-fold';
-      fold.innerHTML = '<summary>Looked at the part</summary>'; const host = document.createElement('div');
-      host.className = 'im assistant'; host.appendChild(fold); cc.appendChild(host);
       const rgba = (s) => { const m = s.match(/color\\(srgb ([\\d.]+) ([\\d.]+) ([\\d.]+)(?: \\/ ([\\d.]+))?\\)/);
         if (m) return [+m[1] * 255, +m[2] * 255, +m[3] * 255, m[4] == null ? 1 : +m[4]];
         const n = s.match(/[\\d.]+/g).map(Number); return [n[0], n[1], n[2], n[3] == null ? 1 : n[3]]; };
@@ -297,9 +278,9 @@ def test_the_chats_fills_are_see_through_and_match_the_solid_look(page, base_url
       const look = (sel) => { const e = document.querySelector(sel); if (!e) return null;
         const c = rgba(getComputedStyle(e).backgroundColor); return { alpha: c[3], solid: over(c, [12, 12, 12]) }; };
       const out = { bubble: look('#cc .im.user .bub'), card: look('#cc .im-card:has(> .wsx-card)'),
-                    asked: look('#cc .wsx-asked'), fold: look('#cc .wsx-fold > summary') };
-      host.remove(); return out; })()""")
-    old = {"bubble": (28, 28, 27), "card": (17, 17, 16), "asked": (17, 17, 16), "fold": (17, 17, 16)}
+                    asked: look('#cc .wsx-asked') };
+      return out; })()""")
+    old = {"bubble": (28, 28, 27), "card": (17, 17, 16), "asked": (17, 17, 16)}
     for what, want in old.items():
         assert got[what] is not None, f"no {what} on the page"
         assert got[what]["alpha"] < 0.2, (what, got[what])

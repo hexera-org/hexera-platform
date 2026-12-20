@@ -23,6 +23,7 @@ import time
 from typing import Any
 
 from meshpipeline.engineer import ws_registry as REG
+from meshpipeline.engineer.tools import _tool
 
 logger = logging.getLogger(__name__)
 
@@ -39,12 +40,6 @@ HOLES = {"yes": 0, "each_hole": 1}
 AIR = {"air_around_part": 0, "as_is": 1}
 #: the most holes said in a turn's facts (the rest are counted)
 HOLES_SAID = 30
-
-
-def _tool(name: str, description: str, properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
-    # (the shape engineer/tools.py's _tool makes)
-    return {"type": "function", "function": {"name": name, "description": description, "parameters": {
-        "type": "object", "properties": properties, "required": required}}}
 
 
 def _positive(v: Any) -> float | None:
@@ -218,7 +213,9 @@ _WHY = {"type": "string", "description": "what you read, in a few plain words"}
      "add": {"type": "array", "items": {"type": "object", "properties": {
          "hole": {"type": "integer"}, "name": {"type": "string"},
          "role": {"type": "string", "enum": ["inlet", "outlet"]}}, "required": ["hole"]}}},
-    ["said", "why"]))
+    ["said", "why"], {"said": "opening 2 is the outlet, and the small hole is the inlet",
+                      "why": "opening 2 the outlet; hole 0 made the inlet", "openings": [{"id": 2, "role": "outlet"}],
+                      "add": [{"hole": 0, "role": "inlet"}]}))
 def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
     sid, said, refused = _common(session, args)
     if refused:
@@ -293,7 +290,8 @@ def set_stage_openings(session, args: dict[str, Any]) -> dict[str, Any]:
      "close_leaks": {"type": "boolean"}, "leak_size_mm": {"type": "number"},
      "holes": {"type": "string", "enum": sorted(HOLES)},
      "air_region": {"type": "string", "enum": sorted(AIR)}},
-    ["said", "why"]))
+    ["said", "why"], {"said": "it's a hollow duct, close any gaps up to 0.5 mm", "why": "a wall surface; leaks closed",
+                      "input_kind": "body-surface", "close_leaks": True, "leak_size_mm": 0.5}))
 def set_stage_inputs(session, args: dict[str, Any]) -> dict[str, Any]:
     sid, said, refused = _common(session, args)
     if refused:

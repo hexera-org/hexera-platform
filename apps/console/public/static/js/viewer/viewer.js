@@ -163,7 +163,7 @@ export async function openViewer(job,anchorEl,opts){
       opts.unreviewed?reasonDetails(opts.reasoning):'');};
   const _up=upStore(job);
   const upAxis=savedUp(_up.scope,_up.id)||'+z';
-  box.innerHTML=`<div class="v-bar">
+  box.innerHTML=`<div class="v-bar v-glass">
       <div class="v-sec v-head rp-head">
         ${opts.noMesh?'':verdictHtml(verdictOf(opts))}
         <div class="v-row"><span class="v-status" id="v-status-${job}">loading…</span></div>

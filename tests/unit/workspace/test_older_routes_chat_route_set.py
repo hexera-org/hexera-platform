@@ -1,10 +1,10 @@
 # Responsibility: Verify the chat at THE STAGE BEFORE THE PLAN STEP (an upload, no intake approval, no job - where the
 #   card bug hid) on a part Opus owns, through the real chat turn, the real engineer_chat queue and wait records and
 #   Opus's real set_route record: a message on an Opus CFD part reaches Opus; a second message sent while Opus is still
-#   answering is held, then answered once that answer is in; Opus's set_route overrides the word patterns (the misreads
+#   answering is queued at once and answered after it, both kept; Opus's set_route overrides the word patterns (the misreads
 #   of HANDOVER: another language, "wind loads on this sign", "stress in the pipe wall from the water flowing through
 #   it", a purpose said in a later message, cooling words on CAD) and is applied once its turn's reply is collected -
-#   dropped when the user wrote again or the part check was confirmed; a 2D plane-stress model stays off Opus; a turn
+#   dropped when a newer message has been answered since or the part check was confirmed; a 2D plane-stress model stays off Opus; a turn
 #   nobody typed never quotes the user; and no rule question's buttons are drawn under Opus's replies.
 # Boundaries: the message authority's accept and the worker queue are faked (the queue records what it was handed);
 #   the unit tier's in-memory object store holds the engineer's records. No network, no model.
@@ -91,7 +91,6 @@ def world(monkeypatch):
     monkeypatch.setattr(msg, "take_back_turn_reply", take_back)
     monkeypatch.setattr(seam, "enqueue_engineer_talk", queue)
     monkeypatch.setattr(chat, "_keep_unasked_before", AsyncMock())
-    monkeypatch.setattr(chat, "_go_on_by_itself", AsyncMock(return_value=False))
     monkeypatch.setattr(chat, "_live_card", AsyncMock(return_value=None))
     monkeypatch.setattr(CA, "resolve", lambda s, a: [])
     monkeypatch.setattr(shell_check, "stage_choice", lambda sid_: "solid")
@@ -104,7 +103,7 @@ async def _say(world, text):
 
 def _answered(world, key, reply):
     """Opus's turn `key` ended on the worker with `reply` (what run_talk writes in the reply slot)."""
-    EC._write_owed(str(world.sid), {**(EC.owed(str(world.sid)) or {}), "key": key, "status": "done", "reply": reply})
+    EC._settle(str(world.sid), key, {**(EC.slot(str(world.sid), key) or {}), "status": "done", "reply": reply})
 
 
 # ---------------------------------------------------------------- 1. a CFD part's messages, before the plan step
@@ -128,20 +127,23 @@ async def test_a_message_on_an_opus_cfd_part_before_the_plan_step_reaches_opus(w
     assert follow["purpose"] == "cfd" and follow["flow"]["flow_topology"] == "internal"
 
 
-async def test_a_second_message_while_opus_answers_is_held_then_answered(world):
+async def test_a_second_message_while_opus_answers_is_queued_at_once_and_answered_after_it(world):
     world.row = _session(world.sid, [], geometry_source=STL)
     first = (await _say(world, "CFD, air flowing around this car")).engineer_reply
-    second = await _say(world, "and the mirrors matter most")
-    assert second.engineer_reply not in (None, "", first) and len(world.queued) == 1      # held, not asked over it
-    poll = await chat.engineer_reply(world.sid, second.engineer_reply, owner_id="alice", organization_id="")
-    assert poll == {"status": "thinking", "doing": EC.WAITING_WORDS}
+    second = (await _say(world, "and the mirrors matter most")).engineer_reply
+    assert second not in (None, "", first) and [q["key"] for q in world.queued] == [first, second]   # both asked
+    assert world.queued[1]["text"] == "and the mirrors matter most"
+    poll = await chat.engineer_reply(world.sid, second, owner_id="alice", organization_id="")
+    assert poll == {"status": "queued"}
     _answered(world, first, "Here is my plan for the car.")
-    poll = await chat.engineer_reply(world.sid, second.engineer_reply, owner_id="alice", organization_id="")
-    assert poll["status"] == "thinking" and len(world.queued) == 2                        # sent on, once
-    assert world.queued[1]["key"] == second.engineer_reply and world.queued[1]["text"] == "and the mirrors matter most"
-    assert [m["content"] for m in world.row.messages if m["role"] == "assistant"] == ["Here is my plan for the car."]
-    await chat.engineer_reply(world.sid, second.engineer_reply, owner_id="alice", organization_id="")
-    assert len(world.queued) == 2                                                           # (never twice)
+    _answered(world, second, "The mirrors get the finest cells.")
+    got = await chat.engineer_reply(world.sid, second, owner_id="alice", organization_id="")
+    assert got["status"] == "done" and got["reply"] == "The mirrors get the finest cells." and "next_reply" not in got
+    assert (await chat.engineer_reply(world.sid, first, owner_id="alice", organization_id=""))["reply"] == \
+        "Here is my plan for the car."                                                  # never dropped
+    assert [m["content"] for m in world.row.messages if m["role"] == "assistant"] == \
+        ["The mirrors get the finest cells.", "Here is my plan for the car."]
+    assert len(world.queued) == 2                                                       # (nothing sent on twice)
 
 
 # ---------------------------------------------------------------------------- 2. Opus's set_route, applied
@@ -194,11 +196,11 @@ async def test_a_stage_open_on_another_route_opens_again(world):
     assert EC.early_route(world.row) == EC.EARLY_FEA
 
 
-async def test_the_route_set_is_dropped_when_the_user_has_written_again(world):
+async def test_the_route_set_is_dropped_when_a_newer_message_has_been_answered(world):
     world.row = _session(world.sid, ["wind loads on this sign"])
     key = (await _say(world, "wind loads on this sign")).engineer_reply
     _opus_sets(world, key, "wind loads", "fea")
-    EC._write_owed(str(world.sid), {"key": "newer", "status": "thinking", "since": time.time()})
+    EC._write_owed(str(world.sid), {"key": "newer", "status": "done", "since": time.time()})
     assert await chat._route_set(world.sid, key, world.repo, "alice") is None
     assert pm.ANALYSIS_SET not in world.row.messages[-2] and RS.pending(str(world.sid)) is None
 

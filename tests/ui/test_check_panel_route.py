@@ -123,7 +123,8 @@ def test_the_part_is_drawn_before_anything_is_said_with_the_chat_open_and_clicks
                proceed: !!root.querySelector('.gc-proceed, .fea-proceed'), text: root.innerText}};
     }})()""")
     assert out["pickReady"] is True, out
-    assert out["panelShown"] is False and out["proceed"] is False, out
+    # (chat flow, 20 Dec: the glass part panel with its reading status shows from the upload on - never a form)
+    assert out["panelShown"] is True and out["proceed"] is False, out
     live.wait_for(f"document.querySelector('#gstage-{sid}.fea-stage')", timeout=90, what="the FEA stage once said")
     assert not live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
     assert_clean(live, "the part drawn first, then the FEA stage")
@@ -203,53 +204,3 @@ def test_the_flow_panel_is_clean_keeps_its_setup_and_has_no_proceed(live):
                  "(skip review)", " m length", "Proceed"):
         assert gone not in out["text"], (gone, out["text"])
     assert_clean(live, "the cleaned check panel")
-
-
-def _lost_turn(live, sid: str, lost: int) -> dict:
-    """THE CONFIRM'S PICK-UP ON A KEPT ROUTE: a shell part (the FEA stage, `opus` false - no Opus path owns a shell),
-    whose older intake asks its next question from the confirm. On Opus's part nothing is sent in the user's name
-    (test_older_routes_console)."""
-    live.evaluate(f"window.__lostTurns = {lost}; window.__continues = []")
-    live.evaluate("""(async () => { (await import('/static/js/shell/composer.js')).setPickupWaits([150, 150, 150]); })()""")
-    _watch(live, sid, ["", "", "fea"])
-    live.wait_for("window.__confirmed !== null", timeout=90, what="the flow screen to go on by itself")
-    during = live.evaluate("""(() => ({mark: !!document.querySelector('#cc .im-pending .tk-mark')}))()""")
-    live.wait_for("!document.querySelector('#cc .im-pending') && /plan/.test(document.getElementById('cc').innerText)",
-                  timeout=30, what="the chat to say the way on")
-    out = live.evaluate("""(() => ({chat: document.getElementById('cc').innerText, sent: window.__continues,
-                                    markDuringConfirm: window.__markDuring,
-                                    input: document.getElementById('chat-input').disabled}))()""")
-    out["during"] = during
-    return out
-
-
-def test_a_confirm_whose_next_turn_was_lost_asks_for_it_again_and_the_plan_comes(live):
-    # dev, 12 Dec (a 32 m yacht, "external CFD"): the screen went on by itself, the confirmation landed in 1.6 s, and
-    # nothing came after it - no plan, no question, no Proceed - until the user typed again. The turn is asked again.
-    from meshpipeline.application.geometry_hold import CONTINUE_TEXT
-    out = _lost_turn(live, "lost-turn-comes", lost=1)
-    assert out["markDuringConfirm"] is True, out                      # the working mark stood while it confirmed
-    assert out["sent"] == [CONTINUE_TEXT, CONTINUE_TEXT], out          # one try failed, the second brought the plan
-    assert "Here is the plan, at last." in out["chat"] and "did not come back" not in out["chat"], out
-    assert out["input"] is False, out
-    assert_clean(live, "a lost turn after the confirm, asked again")
-
-
-def test_a_confirm_whose_next_turn_never_comes_says_so_with_the_way_on(live):
-    out = _lost_turn(live, "lost-turn-never", lost=9)
-    assert len(out["sent"]) == 3, out                                  # three tries, then it stops asking
-    assert "Your part is confirmed, but the plan did not come back. Send any message to carry on." in out["chat"], out
-    assert "Type go" not in out["chat"], out                            # no magic word to type
-    assert out["input"] is False, out                                  # the chat is open: any message is the way on
-    assert_clean(live, "a lost turn after the confirm, never answered")
-
-
-def test_a_confirm_request_that_dies_after_the_confirmation_landed_still_brings_the_plan(live):
-    # the same yacht, reproduced: the confirmation was kept at once, the request carrying the next turn stayed open
-    # 300 s and came back 503 - "Could not confirm" on a panel that had already gone, so the user saw nothing
-    live.evaluate("window.__confirmDies = true")
-    out = _lost_turn(live, "confirm-request-dies", lost=0)
-    assert "✓ Confirmed: the part, kept" in out["chat"], out            # what the server holds is said
-    assert "Here is the plan, at last." in out["chat"] and "Could not confirm" not in out["chat"], out
-    assert len(out["sent"]) == 1 and out["input"] is False, out
-    assert_clean(live, "a confirm request that died after the confirmation landed")

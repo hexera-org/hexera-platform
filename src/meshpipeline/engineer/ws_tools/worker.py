@@ -13,6 +13,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from meshpipeline.engineer.tools import with_example
 from meshpipeline.engineer.ws_registry import hook, prompt, tool
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,9 @@ REPORT_TO_LEAD = {"type": "function", "function": {
                                                                           "shows."}},
                          "required": ["look"]}}},
         "required": ["summary"]}}}
+with_example(REPORT_TO_LEAD, {"summary": "Built 412k cells at 2.2 mm; worst shape 0.18 at E7, fixed to 0.27.",
+                              "found": ["E7: 3 slivers, worst 0.18"], "fixed": ["E7: 0.4 mm on the edge, 0.18 -> 0.27"],
+                              "left": [], "pictures": [{"look": "L5_2", "caption": "the slivers at E7"}]})
 
 WORKER_PROMPT = (
     "STUDY WORKER. When your first message says you are a worker of a study, you build one point of a study the user "

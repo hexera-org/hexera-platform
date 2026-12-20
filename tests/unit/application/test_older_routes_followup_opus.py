@@ -1,9 +1,7 @@
 # Responsibility: Verify the follow-ups and the sizing facts Opus is given (wave 2, D2): a message sent during a run that the
 #   run did not build is handed to Opus at the job's end - a turn nobody typed, whose reply and plan are the card - never
 #   a card of the user's raw words under a title code chose (re-audit end_to_end R5); Opus not reachable then is said
-#   plainly, the messages kept; the console waits for that turn's reply; a message kept because Opus was down before
-#   the plan step is tried again by the page's poll, never answered "couldn't answer" in between (R15); the gmsh
-#   routes tell Opus the volume mesher the build really uses (R11) and every number the sizer chooses of its own,
+#   plainly, the messages kept; the console waits for that turn's reply; the gmsh routes tell Opus the volume mesher the build really uses (R11) and every number the sizer chooses of its own,
 #   sized on this part (R8).
 # Boundaries: the job's row, the session and Opus's queue are stand-ins; the object store is the suite's in-memory one;
 #   no gmsh, no model.
@@ -15,13 +13,9 @@ import asyncio
 import uuid
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
-from tests.unit.workspace.test_older_routes_chat_opus_turn import _outcome, _turn, part  # noqa: F401
 
-from meshpipeline.agents.intake import message as msg
-from meshpipeline.api.v1 import chat
 from meshpipeline.application import card_rule as CR
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import engineer_followup as FU
@@ -139,80 +133,15 @@ def test_opus_not_reachable_at_the_runs_end_is_said_plainly_and_the_message_kept
 
 
 def test_the_console_waits_for_the_turn_opus_was_asked(monkeypatch):
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1", "job_id": "jobA", "note": "m7", "status": "done"})
+    # (message k1's own reply slot: sent during run jobA, kept there as note m7)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "k1", "job_id": "jobA", "note": "m7", "status": "done"}
+                        if key == "k1" else None)
     FU._keep_asked(SID, "jobA", "kU", ["m7"])
     got = asyncio.run(EC.followup(SID, "k1", messages=[], db_factory=None))
     assert got == {"line": "", "reply_key": "kU", "job_id": None, "change_of": None}
 
 
-# --------------------------------------------- 2. Opus down before the plan step: the page's poll tries again (R15)
-async def test_opus_down_before_the_plan_step_keeps_the_message_and_gives_the_page_its_key(part):  # noqa: F811
-    part.keys = ["", ""]
-    part.outcome = _outcome()
-    got = await _turn(part, "Mesh it for FEA")
-    assert got.reply == EC.OPUS_DOWN and part.said == [EC.OPUS_DOWN]
-    # the page shows the line and polls the kept message: each poll sends it to Opus again
-    assert got.engineer_reply == "k-held" and got.reply_later is True
-
-
-def _held_session():
-    return SimpleNamespace(id=uuid.UUID(SID), owner_id="alice", job_id=None, geometry_source=None)
-
-
-async def test_a_message_kept_while_opus_was_down_is_tried_again_until_it_goes(monkeypatch):
-    # before the plan step: no plan, no card; the first turn could not be queued and its slot says failed
-    EC._write_owed(SID, {"key": "k0", "status": "failed", "reply": EC.NO_ANSWER, "since": 1.0})
-    key = EC.hold(SID, text="Mesh it for FEA", down=True)
-    assert key
-    got = await EC.collect(SID, key, session_repo=None, db_factory=None)
-    assert got == {"status": "thinking", "doing": EC.DOWN_WORDS}
-
-    tries = []
-
-    def ask(session, **kw):
-        tries.append(kw)
-        if len(tries) == 1:
-            EC._write_owed(SID, {"key": kw["key"], "status": "failed", "reply": EC.NO_ANSWER})   # (_not_queued)
-            return ""
-        return kw["key"]
-
-    async def take(session_id, **kw):
-        return EC.take_waiting(str(session_id))
-
-    class Repo:
-        async def get_for_owner(self, db, sid, owner, organization_id=None):
-            return _held_session()
-
-    @asynccontextmanager
-    async def db():
-        yield SimpleNamespace()
-    monkeypatch.setattr(EC, "ask", ask)
-    monkeypatch.setattr(EC, "owns", lambda row: True)
-    monkeypatch.setattr(msg, "take_waiting_message", take)
-    monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(chat, "_after_reply", AsyncMock(return_value={}))
-    # the page's poll: Opus still down - the message waits again, never "couldn't answer"
-    await chat._send_waiting(uuid.UUID(SID), Repo(), "alice")
-    assert len(tries) == 1 and tries[0]["text"] == "Mesh it for FEA" and tries[0]["key"] == key
-    got = await EC.collect(SID, key, session_repo=None, db_factory=None)
-    assert got == {"status": "thinking", "doing": EC.DOWN_WORDS}
-    assert EC.owed(SID)["key"] == "k0"                                   # (the slot as it was before the try)
-    # the next poll: Opus answers now - the same message, the same key, once
-    await chat._send_waiting(uuid.UUID(SID), Repo(), "alice")
-    assert len(tries) == 2 and tries[1]["key"] == key
-    await chat._send_waiting(uuid.UUID(SID), Repo(), "alice")
-    assert len(tries) == 2
-
-
-def test_a_second_message_while_opus_is_down_keeps_the_first():
-    EC._write_owed(SID, {"key": "k0", "status": "failed"})
-    EC.hold(SID, text="first", down=True)
-    EC._write_owed(SID, {"key": "k1", "status": "failed"})
-    EC.hold(SID, text="second", down=True)
-    assert [r["text"] for r in EC.waiting(SID)["rows"]] == ["first", "second"]
-
-
-# ----------------------------------------------------------- 3. what Opus is told of the gmsh routes (R8, R11)
+# ----------------------------------------------------------- 2. what Opus is told of the gmsh routes (R8, R11)
 def test_the_fea_route_says_the_volume_mesher_the_build_uses():
     from meshpipeline.engineer.routes import gmsh_fea as GF
     d = GF.GmshFea.defaults(None, SimpleNamespace(diag=200.0))

@@ -31,9 +31,11 @@ router = APIRouter()
 # they want and clicks faces or bodies on the part, in any order. The greeting asks no question: it says what
 # they can do.
 #
-# OPUS SPEAKS AFTER THE READ (clean-out, 20 Dec): on a file Opus owns from the upload on (engineer_chat.owns - CAD or a
-# triangle file) no fixed sentence is said; Opus answers what the user says, from the part's reading. The sentence is
-# kept only for an upload no Opus path owns (an ECXML thermal model: its older intake reads it back as the first step).
+# OPUS SPEAKS AFTER THE READ (chat flow, 20 Dec): on a file Opus owns from the upload on (engineer_chat.owns - CAD or a
+# triangle file) the chat's one fixed line is PART_RECEIVED, like any LLM chat acknowledging an attachment; everything
+# else in the chat is the user's or Opus's. The longer sentence is kept only for an upload no Opus path owns (an ECXML
+# thermal model: its older intake reads it back as the first step).
+PART_RECEIVED = "Got your part."
 UPLOAD_ACKNOWLEDGEMENT = (
     "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them."
 )
@@ -55,9 +57,10 @@ def opus_owns_upload(session_id, *, suffix: str, filename: str) -> bool | None:
 
 
 def upload_greeting(session_id, *, suffix: str, filename: str) -> str:
-    """The upload's fixed greeting: UPLOAD_ACKNOWLEDGEMENT for an upload no Opus path owns, "" for one Opus owns.
-    Never raises: unknown is Opus's (no fixed sentence; the chat still answers the first message)."""
-    return UPLOAD_ACKNOWLEDGEMENT if opus_owns_upload(session_id, suffix=suffix, filename=filename) is False else ""
+    """The upload's fixed greeting: UPLOAD_ACKNOWLEDGEMENT for an upload no Opus path owns, PART_RECEIVED for one Opus
+    owns. Never raises: unknown is Opus's."""
+    owned = opus_owns_upload(session_id, suffix=suffix, filename=filename)
+    return UPLOAD_ACKNOWLEDGEMENT if owned is False else PART_RECEIVED
 
 _JOBS_DIR = Path(rtcfg.JOBS_DIR)
 _JOBS_DIR.mkdir(parents=True, exist_ok=True)
@@ -456,9 +459,8 @@ async def upload_step_file(
     await _asyncio.to_thread(_enqueue_geometry_check, str(session_id), owner_id, source_payload=_source_payload,
                              interpretation_payload=_interpretation_payload)
 
-    # An upload is an upload. Nothing has been parsed, measured or checked at this point: on a file Opus owns nothing
-    # fixed is said (Opus answers from the part's reading), and on one no Opus path owns the acknowledgement is a
-    # fixed server-owned sentence (upload_greeting).
+    # An upload is an upload. Nothing has been parsed, measured or checked at this point: the acknowledgement is a
+    # fixed server-owned sentence (upload_greeting) - PART_RECEIVED on a file Opus owns.
     greeting = upload_greeting(session_id, suffix=suffix, filename=filename)
 
     if greeting:

@@ -1,5 +1,5 @@
 # Responsibility: Verify THE ONE SLOT right above the chat box (Areen, 18 Dec) in the shipped page on ?mock=1, one thing at
-#   a time: "Reading your part…" with the working mark from the upload; "Part read · 43 s" for a few seconds, then gone;
+#   a time: nothing while the part is read nor once it is (the reading is the part panel's own small status);
 #   the one thing missing; the part's one live card - closed to its title and one line, open on a click to its rows, the
 #   rows that changed since the last revision marked, the same card changed in place; Proceed only when the card can be
 #   approved, off while the part is still read ("Still reading your part…") and while Opus works; the repair choice
@@ -152,38 +152,33 @@ def test_nothing_waits_nothing_there_and_the_old_bar_and_replaced_cards_are_gone
         assert not (REPO / "apps/console/public/static/js/workspace" / gone).exists(), gone
 
 
-def test_reading_then_read_then_gone_in_the_one_place_one_line_high(chat):
+def test_the_reading_is_never_said_in_the_slot_and_its_one_line_states_are_one_height(chat):
+    """The part's reading is a small status on the part's own panel (chat flow, 20 Dec): the slot says nothing while the
+    part is read nor once it is read; its one-line states (the one thing missing, a closed card) are one line high."""
     box = chat.evaluate(READ)["boxTop"]
-    got = _push(chat, None, {"state": "running", "why": "", "seconds": 0})
-    assert got["mode"] == "reading" and got["say"] == "Reading your part…" and got["mark"], got
-    assert got["host"] == "input-bar" and got["first"] and got["above"] and got["boxTop"] == box, "the chat box never moves"
-    one = got["height"]
-    _shot(chat, "slot_reading")
-    done = _push(chat, None, {"state": "done", "why": "", "seconds": 43})
-    assert done["mode"] == "done" and done["say"] == "Part read · 43 s" and done["height"] == one, done
-    _shot(chat, "slot_read")
-    chat.wait_for("!document.getElementById('live-card')", timeout=8, what="'Part read' to fade")
-    assert chat.evaluate(READ)["boxTop"] == box
-    # a part found read on a reload says nothing
-    assert not _push(chat, None, {"state": "done", "why": "", "seconds": 43})["shown"]
-    # the one thing missing is the same height
+    for reading in ({"state": "running", "why": "", "seconds": 0}, {"state": "done", "why": "", "seconds": 43}):
+        got = _push(chat, None, reading)
+        assert not got["shown"] and got["slots"] == 0, (reading, got)
+    assert chat.evaluate(READ)["boxTop"] == box, "the chat box never moves"
+    # the one thing missing
     unit = "What unit is this file in?"
     miss = _push(chat, _card("plan", "Single mesh", can_approve=False, missing=unit))
-    assert miss["mode"] == "missing" and miss["say"] == unit and miss["go"] is None and miss["height"] == one, miss
+    assert miss["mode"] == "missing" and miss["say"] == unit and miss["go"] is None, miss
+    assert miss["host"] == "input-bar" and miss["first"] and miss["above"] and miss["boxTop"] == box, miss
+    one = miss["height"]
     _shot(chat, "slot_missing")
-    # a closed card without a repair choice too
+    # a closed card without a repair choice is the same height
     closed = _push(chat, _card("plan", "Single mesh", 2))
     assert closed["mode"] == "card" and closed["height"] == one and closed["go"] == "Proceed", closed
     assert_clean(chat, "the slot's one-line states")
 
 
-def test_the_composer_follows_the_reading_from_the_upload(chat):
+def test_the_composer_follows_the_reading_from_the_upload_and_the_slot_stays_empty(chat):
     _server(chat, """(() => { let n = 0; return (kind) => [200, { card: null, part_reading: ++n < 3
       ? { state: 'running', why: '', seconds: 0 } : { state: 'done', why: '', seconds: 12 } }]; })()""")
     chat.evaluate("window.__C.refreshCard('mock-wing')")
-    chat.wait_for("document.querySelector('#live-card[data-mode=reading]')", what="Reading your part")
-    chat.wait_for("document.querySelector('#live-card[data-mode=done]')", timeout=10, what="Part read")
-    assert chat.evaluate(READ)["say"] == "Part read · 12 s"
+    chat.wait_for("window.__sent.filter((s) => s[0] === 'read').length >= 3", timeout=10, what="the reading followed to its end")
+    assert not chat.evaluate("!!document.getElementById('live-card')"), "the reading is said on the part's panel only"
     reads = chat.evaluate("window.__sent.filter((s) => s[0] === 'read').length")
     chat.settle(2.0)
     assert chat.evaluate("window.__sent.filter((s) => s[0] === 'read').length") == reads, "it stops asking once read"

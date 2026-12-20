@@ -207,8 +207,10 @@ def test_the_chat_marks_a_corrected_reply_in_its_row_and_the_page_reads_it(tmp_p
     rows, lives = [], []
     monkeypatch.setattr(REC, "restore", lambda sid, here: None)
     monkeypatch.setattr(REC, "save", lambda here, sid: None)
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, row: rows.append(dict(row)))
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1"})
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: rows.append(dict(row)) if row["status"] != "thinking"
+                        else None)
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, row: None)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "k1"})
     monkeypatch.setattr(chat_push, "publish", lambda *a, **k: None)
     monkeypatch.setattr(chat_push, "publish_live", lambda sid, key, p: lives.append((key, p)))
 

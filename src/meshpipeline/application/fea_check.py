@@ -565,8 +565,8 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
     if not isinstance(got, dict):
         return None
     if got.get("sizing"):
-        # WORD-tmp2: no "by then" with nothing it points at - what happens if they press Proceed first, in plain words;
-        # the console replaces this line once the part is confirmed (render/fea_form.settlePlan)
+        # WORD-tmp2: no "by then" with nothing it points at - what happens if they press Proceed first, in plain words
+        # (the part panel no longer shows a mesh-size line: chat flow, 20 Dec)
         return {"state": "sizing", "words": ("Sizing the mesh... You need not wait: if you proceed first, the run sizes "
                                                  "the mesh itself.")}
     if not got.get("sized"):

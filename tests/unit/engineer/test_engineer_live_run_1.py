@@ -129,21 +129,6 @@ def test_a_change_set_after_a_run_offers_proceed_without_the_plan_field(tmp_path
 
 
 # --------------------------------------------------------------------------------- 4. no rule text on the FEA solid
-def test_the_panel_route_runs_no_word_reader_on_a_part_opus_owns(monkeypatch):
-    # (clean-out, 20 Dec: the reader no longer runs with only its verdicts hidden - on Opus's part it does not run)
-    from meshpipeline.api.v1 import geometry
-    from meshpipeline.application import engineer_chat as EC
-    from meshpipeline.application import model_spec as SPEC
-    panel = {"rows": [{"status": "next_best", "why": "x"}]}
-
-    async def _owned(*a):
-        return _session()
-    monkeypatch.setattr(geometry, "_owned_session", _owned)
-    monkeypatch.setattr(SPEC, "view", lambda s: panel)
-    monkeypatch.setattr(EC, "owns", lambda s: True)
-    assert asyncio.run(geometry.get_check_model(SID, "alice", "org"))["status"] == "none"
-    monkeypatch.setattr(EC, "owns", lambda s: False)
-    assert asyncio.run(geometry.get_check_model(SID, "alice", "org"))["rows"][0]["status"] == "next_best"
 
 
 def test_the_solid_path_is_known_before_the_plan(monkeypatch):

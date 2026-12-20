@@ -1,16 +1,16 @@
-// Responsibility: Build the FEA part check - the "Your part" panel beside the part, READ ONLY (Areen, 17 Dec: "This
-// panel should just show that general information. It shouldn't have a proceed button or anything."): a header (the
-// part's or file's name and a purpose tag), a few key facts (size, the unit it was read in, how many parts, the clean
-// check in one line, the thinnest wall), then sections that are always shown: the hot spots the mesh is refined at,
-// the shell (only when the user's words asked for one) and, for an ASSEMBLY, its joins - how the parts are joined by
-// the rule, each pair's type and the small gaps listed once. Only the extra detail folds. No Proceed, no input, no
-// picker, no switch: every decision is said in the chat, and the chat's plan bar holds the one Proceed. It also builds
-// the body the part's confirmation sends - the part as measured, every answer left to the server's rule.
+// Responsibility: Build the FEA part panel beside the part, before the mesh - READ ONLY (Areen, 17 Dec: "This panel
+// should just show that general information. It shouldn't have a proceed button or anything."), the same glass card
+// as the result panel (chat flow, 20 Dec): the part's name and its FEA chip; Size with its unit in it; Parts only when
+// there are more than one; the clean check as one line, its detail behind an expander; the thinnest wall; and the
+// part's Features - fillets, holes, sharp inside corners, notches - each a row with its count and range that opens its
+// places and lights them on the part (a kind with none found has no row). A shell (only when the user's words asked for
+// one) and, for an assembly, its joins follow. No unit box, no mesh size, no footnotes, no "Your model": every decision
+// is said in the chat, and the chat's plan bar holds the one Proceed. It also builds the body the part's confirmation
+// sends - the part as measured, every answer left to the server's rule.
 // Boundaries: markup and the body. No fluid, no openings, no flow axis and no stickers: an FEA part is meshed as
-// itself. It fetches nothing and starts no run; the stage and the card both use it, and confirming is the callback
-// they were handed.
+// itself. It fetches nothing and starts no run; the stage uses it, and confirming is the callback it was handed.
 import { esc, realName } from "../core/format.js";
-import { bindUnit, shown, unitFactHtml, unitOf } from "./geometry_form.js";
+import { shown, unitOf } from "./geometry_form.js";
 
 /* LENGTHS AS PEOPLE READ THEM: a part under about a metre in a file drawn in metres is shown in
    millimetres ("36.5 mm", not "0.0365 m"); the unit box still says the file's own unit. The served
@@ -71,6 +71,8 @@ export function setFold(w, open) {
   w.classList.toggle("open", !!open);
   const b = btnOf(w);
   if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+  // the stage lights an open Features row's places on the part (geometry_stage.js)
+  w.dispatchEvent(new CustomEvent("fea-fold", { bubbles: true, detail: { key: w.dataset.fold, open: !!open } }));
 }
 
 /** Open every fold an element sits in (a mark on the part was clicked: its line is shown). */
@@ -86,55 +88,46 @@ function reopen(root, keys) {
 }
 
 /* ======================================================================================
- * KEY FACTS: size, unit, parts, the clean check.
+ * KEY FACTS: size, parts, the clean check, the thinnest wall.
  * ====================================================================================== */
 
-/** The size row: the three sides, the unit beside them. */
-function sizeHtml(p) {
+/** The size, its unit in it: "164 × 59 × 92 mm". */
+function sizeText(p) {
   const s = (p.size_mm || []).map((v) => len(v, p));
-  return s.length === 3 ? `${esc(s.join(" × "))} <span class="gc-u">${esc(lenUnit(p))}</span>` : "not measured";
+  return s.length === 3 ? `${s.join(" × ")} ${lenUnit(p)}` : "not measured";
 }
 
-function bodiesHtml(f) {
-  const n = f.bodies;
-  // a file of loose surfaces (an IGES of trimmed faces) has no solids to count: its bodies are the pieces
-  // its faces sew into (cad/fea_measure.sewn_bodies)
-  if (!n && f.bodies_sewn > 0) return `${f.bodies_sewn} (sewn from surfaces)`;
-  // the clean check counts the pieces a solid is made of: one solid of two overlapping pieces is
-  // said as such, so the two lines never disagree
-  if (n === 1 && f.pieces > 1) return `1 solid, ${f.pieces} pieces that pass into each other`;
-  if (n === 1) return "1";
-  if (n > 1) return `${n} (an assembly)`;
-  return "not counted";
+/** How many parts the file holds: its solids, or - a file of loose surfaces (an IGES of trimmed faces) - the pieces
+ *  its faces sew into (cad/fea_measure.sewn_bodies). */
+const partCount = (f) => Number(f.bodies) || Number(f.bodies_sewn) || 0;
+function bodiesText(f) {
+  const n = partCount(f);
+  return !f.bodies && f.bodies_sewn > 0 ? `${n} (sewn from surfaces)` : `${n}`;
 }
 
-/** What the clean check found, in one line ("✓ Clean", "⚠ Part_7 may have self-crossing faces - we'll still
- *  try"); the detail opens under it on a click. */
-const cleanSig = (f) => `${f.clean}/${f.clean_short || ""}/${(f.clean_details || []).length}/${f.clean_summary || ""}`;
+/** What the clean check found, in one line ("✓ Clean", "⚠ 238 gaps in the CAD"); its detail - the check's own words
+ *  and what reading the file says (RHINO-2: a Rhino model's objects carried as triangles or left out, and why) -
+ *  opens under it on a click. */
+const notesOf = (f) => (f.file_notes || []).filter((t) => t && String(t).trim());
+const cleanSig = (f) => `${f.clean}/${f.clean_short || ""}/${(f.clean_details || []).length}/${f.clean_summary || ""}/${notesOf(f).join("|")}`;
 function cleanHtml(f) {
   const warned = (f.warnings || []).length > 0;
   const cls = f.clean === false || warned ? "bad" : f.clean === true ? "ok" : "unk";
   const mark = cls === "ok" ? "✓" : cls === "bad" ? "⚠" : "?";
   const short = f.clean_short
     || (cls === "ok" ? "Clean" : f.clean === false || warned ? "Not clean - we'll still try" : "Not checked");
-  const details = (f.clean_details || (cls === "ok" ? [] : [f.clean_summary])).filter((d) => d && String(d).trim());
+  const details = [...(f.clean_details || (cls === "ok" ? [] : [f.clean_summary])), ...notesOf(f)]
+    .filter((d) => d && String(d).trim() && String(d).trim() !== short);
   const line = `<span class="ic">${mark}</span><span class="fea-clean-short">${esc(short)}</span>`;
   if (!details.length) return `<span class="fea-clean ${cls}" data-sig="${attr(cleanSig(f))}">${line}</span>`;
   return `<span class="fea-clean ${cls}" data-sig="${attr(cleanSig(f))}" data-fold="clean">
-      <button type="button" class="fea-fold-btn fea-clean-btn" aria-expanded="false">${line}${CHEV}</button>
+      <button type="button" class="fea-fold-btn fea-clean-btn" aria-expanded="false" aria-label="${attr(`${short} - more`)}">${line}${CHEV}</button>
       <span class="fea-clean-more fea-fold-body" hidden>${details.map((d) => `<span class="fea-line">${esc(d)}</span>`).join("")}</span></span>`;
 }
 
-/** What reading the file says, under the check, always open (RHINO-2: a Rhino model's objects carried as
- *  their triangles or left out, and why). Nothing is drawn when the reading said nothing. */
-const notesOf = (f) => (f.file_notes || []).filter((t) => t && String(t).trim());
-const notesSig = (f) => notesOf(f).join("\n");
-function fileNotesHtml(f) {
-  const n = notesOf(f);
-  const row = n.length ? `<div class="rc-row"><div class="rc-k">Note</div><div class="rc-v">${
-    n.map((t) => `<span class="fea-line">${esc(t)}</span>`).join("")}</div></div>` : "";
-  return `<div class="fea-file-notes" data-sig="${attr(notesSig(f))}"${n.length ? "" : " hidden"}>${row}</div>`;
-}
+/** The parts row, only for more than one part. */
+const partsRowHtml = (f) => (partCount(f) > 1
+  ? `<div class="rc-row fea-parts-row"><div class="rc-k">Parts</div><div class="rc-v fea-bodies">${esc(bodiesText(f))}</div></div>` : "");
 
 /* ======================================================================================
  * THE ASSEMBLY: its parts and joins, the one answer in the fold's header.
@@ -220,7 +213,7 @@ export function followAssembly(root, a) {
   const html = assemblyHtml(a);
   if (box) box.outerHTML = html;
   else {
-    const before = root.querySelector(".fea-plan") || root.querySelector(".fea-blocked") || root.querySelector(".fea-end");
+    const before = root.querySelector(".fea-blocked") || root.querySelector(".fea-end");
     if (!before) return false;
     before.insertAdjacentHTML("beforebegin", html);
   }
@@ -283,179 +276,34 @@ export function assemblyHtml(a) {
   return `<div class="fea-assembly" data-sig="${attr(assemblySig(a))}">${secHtml(head, body, { cls: "fea-sec-asm" })}</div>`;
 }
 
-/* PLAN-fea-22: THE SIZE CHOICE. The check sizes the mesh once the part is shown: while it does, the
-   panel says so; then, when the full-rules mesh needs a bigger machine than the standard one, the two
-   meshes - full rules, and a quicker one sized to the standard machine - each with its size, machine
-   and time, the one the evidence recommends picked, and why. `pl` is the server's `fea.plan`. */
-// (the words too: a shell's count moves when a size is typed, SHSTAGE-n (card size); and each offer, taken or not)
-const offersSig = (pl) => ((pl && pl.offers) || []).map((o) => `${o.id}:${o.taken ? 1 : 0}`).join(",");
-const planSig = (pl) => (pl ? `${pl.state}/${(pl.options || []).length}/${pl.recommended || ""}/${pl.words || ""}/${offersSig(pl)}` : "none");
-
-/* PLAN-fea-46: OFFERS TO MESH OVER SMALL FEATURES, WITH THEIR COST - one quiet line under "Mesh size" for the biggest
-   ("14 fillets under 1 mm cost about 40% of the elements. Say so in the chat to mesh them at the size around them.").
-   Information only (Areen, 17 Dec): the user takes an offer by saying it in the chat, never by a button here; keeping
-   them fine is doing nothing. Taken (by words), the line says so. More than one: "and 1 more" opens the rest. Lengths
-   as the panel says them. */
-/* What the user gives up, said with every offer: the stress at those features reads less exactly (FIX B, 12 Dec). */
-export const offerTradeOff = (n) => `Stress at ${n === 1 ? "it" : "them"} will read less exact.`;
-/** Taken: the size its faces really get - the size around them, or finer where their elements would not build valid
- *  coarser (the tee's fillets asked 5 mm get 2.62 mm: said as that, never as 5). */
-export function offerTakenText(o, p) {
-  const n = Number(o.count) || 0, them = n === 1 ? "it" : "them";
-  const size = Number(o.size_mm) || 0, held = Number(o.held_mm) || size;
-  const why = held < size * 0.995 ? `the coarsest ${them === "it" ? "it meshes" : "they mesh"} validly` : `the size around ${them}`;
-  return `${lengthsIn(o.short, p)}: meshed at ${lengthText(held, p)}, ${why}.`;
-}
-function oneOfferHtml(o, p) {
-  const n = Number(o.count) || 0;
-  if (o.taken) {
-    return `<div class="fea-offer fea-offer-taken" data-offer="${attr(o.id)}"><span class="fea-offer-line">${esc(offerTakenText(o, p))}</span></div>`;
-  }
-  const line = `${lengthsIn(o.words, p)} ${n === 1 ? "costs" : "cost"} about ${Number(o.saving_pct) || 0}% of the elements. `
-    + `Say so in the chat to mesh ${n === 1 ? "it" : "them"} at the size around ${n === 1 ? "it" : "them"}. ${offerTradeOff(n)}`;
-  return `<div class="fea-offer" data-offer="${attr(o.id)}"><span class="fea-offer-line">${esc(line)}</span></div>`;
-}
-export function offerHtml(pl, p) {
-  const offers = (pl && pl.state === "sized" && pl.offers) || [];
-  if (!offers.length) return "";
-  const [first, ...rest] = offers;
-  return `<div class="fea-offers">${oneOfferHtml(first, p)}${rest.length
-    ? `<button type="button" class="fea-offer-more" aria-expanded="false">and ${rest.length} more</button><div class="fea-offer-rest" hidden>${rest.map((o) => oneOfferHtml(o, p)).join("")}</div>`
-    : ""}</div>`;
-}
-
-/** The offers' "and N more" and hover (PLAN-fea-46), once per panel. `getPlan()`: the plan as it stands; `h`:
- *  {light(faces | null)} - pointing at an offer lights its faces on the part. */
-export function bindOffers(root, getPlan, p, h) {
-  const offerOf = (el) => {
-    const box = el && el.closest ? el.closest(".fea-offer") : null;
-    const pl = getPlan();
-    return box ? { box, o: ((pl && pl.offers) || []).find((x) => x.id === box.dataset.offer) } : null;
-  };
-  root.addEventListener("click", (ev) => {
-    const more = ev.target.closest && ev.target.closest(".fea-offer-more");
-    if (!more) return;
-    const rest = more.nextElementSibling;
-    if (rest) { rest.hidden = false; more.hidden = true; more.setAttribute("aria-expanded", "true"); }
-  });
-  root.addEventListener("pointerover", (ev) => {
-    const got = offerOf(ev.target);
-    if (got && got.o) h.light(got.o.faces || []);
-  });
-  root.addEventListener("pointerout", (ev) => {
-    const got = offerOf(ev.target);
-    if (got && !(ev.relatedTarget && got.box.contains(ev.relatedTarget))) h.light(null);
-  });
-}
-
-export function planHtml(pl, p = null) {
-  if (!pl) return "";
-  const head = `<div class="rc-row"><div class="rc-k">Mesh size</div>`;
-  if (pl.state !== "sized" || !pl.choice) {
-    return `<div class="fea-plan" data-sig="${esc(planSig(pl))}">${head}<div class="rc-v fea-plan-words">${esc(pl.words || "")}</div></div>${offerHtml(pl, p)}${pl.why && pl.state === "sized" ? `<div class="gc-note">${esc(pl.why)}</div>` : ""}</div>`;
-  }
-  // TWO MESHES TO CHOOSE FROM (PLAN-fea-22): the one the evidence recommends, said as information - the other is
-  // there to ask for in the chat, never a radio here (Areen, 17 Dec)
-  const rec = (pl.options || []).find((o) => o.recommended) || (pl.options || [])[0];
-  const other = (pl.options || []).filter((o) => o !== rec);
-  const short = rec && (rec.short || []).length ? `<ul class="fea-plan-short">${rec.short.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
-  const said = rec ? `<b>${esc(rec.label)}</b> <span class="fea-plan-rec">recommended</span> <span class="fea-plan-words">${esc(rec.words)}</span>${short}` : esc(pl.words || "");
-  const alt = other.length ? `<div class="gc-note fea-plan-alt">${esc(`Also possible: ${other.map((o) => `${o.label}, ${o.words}`).join("; ")}. Say so in the chat to use it.`)}</div>` : "";
-  return `<div class="fea-plan" data-sig="${esc(planSig(pl))}">${head}<div class="rc-v">${said}</div></div>
-      ${alt}${offerHtml(pl, p)}${pl.why ? `<div class="gc-note">${esc(pl.why)}</div>` : ""}</div>`;
-}
-
-/* WORD-tmp2: A "SIZING..." LINE NEVER OUTLIVES ITS STEP (S03-18, S05-05: "Sizing the mesh... You can go on" stood on a
-   confirmed card for good). Once the part is confirmed while the mesh was still being sized, the line says what happens
-   now - the run sizes it - and no later poll draws "Sizing" back. */
-const SETTLED = "settled";
-export const PLAN_SETTLED_WORDS = "The run sizes the mesh when it starts: the sizes you set, and our rules for the rest.";
-
-/** The size line once the part is confirmed: a line still "sizing" is replaced by what the run does; a sized line
- *  (the user's pick, or nothing to choose) is left as it is. True when it changed. */
-export function settlePlan(root) {
-  const box = root && root.querySelector ? root.querySelector(".fea-plan") : null;
-  if (!box || !String(box.dataset.sig || "").startsWith("sizing/")) return false;
-  const words = box.querySelector(".fea-plan-words");
-  if (words) words.textContent = PLAN_SETTLED_WORDS;
-  box.dataset.sig = SETTLED;
-  return true;
-}
-
-/* PLAN-fea-47: THE OFFER OUTLIVES PROCEED (dev 13 Dec: "FEA please" confirms the part in 2 s, the plan and its offers
-   land minutes later, and no run starts before they do - the offer was never seen). A line settled at Proceed keeps
-   its words; the offers are drawn under it while the run has not started. Keyed by the offers and their state, so a
-   poll that brings nothing new redraws nothing. True when it changed. */
-const followSig = (pl) => JSON.stringify(((pl && pl.state === "sized" && pl.offers) || []).map((o) => [o.id, o.taken || ""]));
-export function followOffers(root, pl, p = null) {
-  const box = root && root.querySelector ? root.querySelector(".fea-plan") : null;
-  if (!box || box.dataset.sig !== SETTLED) return false;
-  const sig = followSig(pl);
-  if (box.dataset.offers === sig) return false;
-  box.dataset.offers = sig;
-  const was = box.querySelector(".fea-offers");
-  const html = offerHtml(pl, p);
-  if (was) was.remove();
-  if (html) box.insertAdjacentHTML("beforeend", html);
-  return true;
-}
-
-/** THE SIZE LINE TAKEN AWAY: the server's `fea.plan` is null on the AI mesh engineer's FEA solid (its plan is its own
- *  chat message, as targets) - a line drawn before the part was known to be one goes (live run 2, 15 Dec: "Mesh size:
- *  About 61,706 elements" stood beside the engineer's plan). True when it changed. */
-export function dropPlan(root) {
-  const box = root && root.querySelector ? root.querySelector(".fea-plan") : null;
-  if (!box) return false;
-  box.remove();
-  return true;
-}
-
-/** The size line landing after the panel was drawn (the check sizes the mesh once the part is shown): drawn in
- *  place. True when it changed. */
-export function followPlan(root, pl, p = null) {
-  if (!pl) return false;
-  const box = root.querySelector(".fea-plan");
-  if (box && box.dataset.sig === planSig(pl)) return false;
-  // a line settled when the part went on stays settled: the run sizes the mesh itself (settlePlan)
-  if (box && box.dataset.sig === SETTLED) return false;
-  const html = planHtml(pl, p);
-  if (box) box.outerHTML = html;
-  else {
-    const after = root.querySelector(".fea-assembly") || root.querySelector(".fea-measure");
-    if (!after) return false;
-    after.insertAdjacentHTML("afterend", html);
-  }
-  return true;
-}
-
 /* ======================================================================================
- * THE HOT SPOTS: shown only - version 1 refines every one automatically.
+ * THE FEATURES: what the measurement found that the mesh refines - shown only.
  * ====================================================================================== */
 
-/** One hot spot in a few words, its size in the file's numbers: "90° corner", "hole · r 7.5 mm". */
+/** One place in a few words, its size in the panel's unit: "90° corner", "hole · r 7.5 mm". */
 function spotWords(h, p) {
-  const u = `<span class="gc-u">${esc(lenUnit(p))}</span>`;
-  if (h.type === "sharp_corner") return `${esc(String(Math.round(h.angle_deg)))}° corner`;
+  if (h.type === "sharp_corner") return `${Math.round(h.angle_deg)}° corner`;
   const name = { hole: "hole", fillet: "fillet", notch: "notch", groove: "groove", slot: "slot", "flanged hole": "flanged hole" }[h.shape] || "spot";
-  return `${esc(name)} · r ${esc(len(h.radius_mm, p))} ${u}`;
+  return `${name} · r ${len(h.radius_mm, p)} ${lenUnit(p)}`;
 }
 
-/** One type's spots in one line: "160 · 14° to 149°, refinement capped" / "29 · radius 1.2 to 15 mm". */
-export function groupSummary(type, rows, p) {
-  const n = rows.length;
+/** A range of numbers in words: "2 mm" when they are all the same, else "1.2 – 15 mm". */
+const rangeText = (vals, say, unit) => {
+  const lo = Math.min(...vals), hi = Math.max(...vals);
+  return `${lo === hi ? say(lo) : `${say(lo)} – ${say(hi)}`}${unit}`;
+};
+
+/** One kind's range in one line: "14° – 149°" / "r 1.2 – 15 mm" / "2 round, 3 slots · r 2 mm"; "" with no sizes. */
+export function featureRange(type, rows, p) {
   if (type === "sharp_corner") {
     const a = rows.map((h) => Math.round(Number(h.angle_deg))).filter((v) => !isNaN(v));
-    if (!a.length) return `${n}`;
-    const lo = Math.min(...a), hi = Math.max(...a);
-    return `${n} · ${lo === hi ? `${lo}°` : `${lo}° to ${hi}°`}, refinement capped`;
+    return a.length ? rangeText(a, (v) => `${v}°`, "") : "";
   }
   const r = rows.map((h) => Number(h.radius_mm)).filter((v) => !isNaN(v));
   // A HOLE IS ANY LOOP THROUGH THE WALL: holes of more than one shape say how many of each ("2 round, 3 slots")
   const kinds = type === "hole" ? holeKinds(rows) : "";
-  if (!r.length) return kinds ? `${n} · ${kinds}` : `${n}`;
-  const lo = Math.min(...r), hi = Math.max(...r);
-  const u = lenUnit(p);
-  return `${n} · ${kinds ? `${kinds} · ` : ""}radius ${lo === hi ? len(lo, p) : `${len(lo, p)} to ${len(hi, p)}`} ${u}`;
+  const size = r.length ? `r ${rangeText(r, (v) => len(v, p), ` ${lenUnit(p)}`)}` : "";
+  return [kinds, size].filter(Boolean).join(" · ");
 }
 
 const HOLE_KINDS = [["hole", "round", "round"], ["slot", "slot", "slots"], ["flanged hole", "flanged", "flanged"]];
@@ -467,27 +315,29 @@ function holeKinds(rows) {
     .map(([k, one, many]) => `${k} ${k === 1 ? one : many}`).join(", ");
 }
 
-const measureState = (m) => (!m ? "none" : m.measured ? "measured" : "unmeasured");
-/** The hot spots are listed in groups, one per type, in the order the server sends them (sharpest
- *  and smallest first). */
-const GROUP_WORDS = { sharp_corner: "Sharp inside corners", notch: "Notches and grooves", fillet: "Fillets", hole: "Holes" };
+const measureState = (m, p) => `${!m ? "none" : m.measured ? "measured" : "unmeasured"}/${lenUnit(p || {})}`;
+/** The kinds the panel lists, in the order an engineer reads them; anything else the measurement names is "Other". */
+const FEATURE_WORDS = { fillet: "Fillets", hole: "Holes", sharp_corner: "Sharp inside corners", notch: "Notches" };
+const FEATURE_ORDER = [...Object.keys(FEATURE_WORDS), "other"];
+/** The row a place is listed under. */
+export const featureOf = (h) => (FEATURE_WORDS[h && h.type] ? h.type : "other");
 
-/** The hot spots in groups by type: [[type, [spot, ...]], ...], in the order the types first come. */
-function spotGroups(spots) {
+/** The places in rows by kind: [[kind, [place, ...]], ...] - only kinds with places, in FEATURE_ORDER. */
+function featureGroups(spots) {
   const groups = new Map();
   spots.forEach((h) => {
-    const k = GROUP_WORDS[h.type] ? h.type : "other";
+    const k = featureOf(h);
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k).push(h);
   });
-  return [...groups.entries()];
+  return FEATURE_ORDER.filter((k) => groups.has(k)).map((k) => [k, groups.get(k)]);
 }
 
-/** What the measurement found (cad/fea_measure): the thinnest wall (a key fact) and the hot spots' fold, each
- *  type its own sub-row with its count and range. `m` is the server's `fea.measure`; nothing at all before the
+/** What the measurement found (cad/fea_measure): the thinnest wall (a key fact) and the Features, one row per kind
+ *  with its count and range, each opening its places. `m` is the server's `fea.measure`; nothing at all before the
  *  part was measured. */
 export function measureHtml(m, p) {
-  return `<div class="fea-measure" data-state="${measureState(m)}">${measureBody(m, p)}</div>`;
+  return `<div class="fea-measure" data-state="${measureState(m, p)}">${measureBody(m, p)}</div>`;
 }
 
 /** WORD-tmp8 (A4): a CAD face as the user reads it - "Face_25" -> "on face 25", "Part_2_Face_7" -> "on part 2, face 7";
@@ -502,37 +352,30 @@ export function faceWords(id) {
 function measureBody(m, p) {
   if (!m) return "";
   if (!m.measured) {
-    return `<div class="rc-row"><div class="rc-k">Hot spots</div><div class="rc-v fea-unmeasured">Not measured: ${esc(m.reason || "")}</div></div>`;
+    return `<div class="rc-row"><div class="rc-k">Features</div><div class="rc-v fea-unmeasured">Not measured: ${esc(m.reason || "")}</div></div>`;
   }
-  const u = `<span class="gc-u">${esc(lenUnit(p))}</span>`;
   // no wall measured: no row (a "not measured" line beside a shell card that names its walls reads as a contradiction)
   const wallRow = m.thickness_min_mm == null ? ""
-    : `<div class="rc-row"><div class="rc-k">Thinnest wall</div><div class="rc-v fea-wall">${esc(len(m.thickness_min_mm, p))} ${u}${m.thickness_face ? ` <span class="fea-where">${esc(faceWords(m.thickness_face))}</span>` : ""}</div></div>`;
-  const contacts = m.contacts ? `<div class="fea-line fea-muted fea-contacts">${esc(plural(Number(m.contacts), "place"))} where parts touch (not corners)</div>` : "";
-  const spots = m.hot_spots || [];
-  if (!spots.length) {
-    return `${wallRow}<div class="rc-row"><div class="rc-k">Hot spots</div><div class="rc-v fea-spots-sum">none found</div></div>${contacts}`;
-  }
-  // EVERY hot spot is listed, in a group per type; each group opens on a click (a spot left out looks the same
-  // as one never found)
-  const list = spotGroups(spots).map(([type, rows]) => {
-    const lines = rows.map((h) =>
-      `<li class="fea-spot-row" data-spot="${attr(h.id)}"><span class="fea-spot-id">${esc(h.id)}</span><span>${spotWords(h, p)}</span></li>`).join("");
-    const sum = groupSummary(type, rows, p).replace(/^\d+( · )?/, "").replace(", refinement capped", ", capped");
+    : `<div class="rc-row"><div class="rc-k">Thinnest wall</div><div class="rc-v fea-wall">${esc(lengthText(m.thickness_min_mm, p))}${m.thickness_face ? ` <span class="fea-where">${esc(faceWords(m.thickness_face))}</span>` : ""}</div></div>`;
+  const groups = featureGroups(m.hot_spots || []);
+  if (!groups.length) return wallRow;
+  const counts = m.counts || {};
+  // each kind one row - its count (the measurement's own, which counts places it did not send) and range; a click
+  // opens its places, each lighting its mark on the part
+  const rows = groups.map(([type, list]) => {
+    const n = Math.max(list.length, type === "other" ? 0 : Number(counts[type]) || 0);
+    const lines = list.map((h) =>
+      `<li class="fea-spot-row" data-spot="${attr(h.id)}"><span class="fea-spot-id">${esc(h.id)}</span><span>${esc(spotWords(h, p))}</span></li>`).join("");
+    const unlisted = n > list.length ? `<li class="fea-line fea-muted fea-spot-unsent">${n - list.length} more not listed</li>` : "";
     return `<li class="fea-spot-group" data-type="${attr(type)}" data-fold="spots:${attr(type)}">
-      <button type="button" class="fea-fold-btn fea-grp-btn" aria-expanded="false">${CHEV}<span class="fea-grp-t">${esc(GROUP_WORDS[type] || "Other hot spots")}</span><span class="fea-spot-n">${rows.length}</span><span class="fea-spot-sum">${esc(sum)}</span></button>
-      <ul class="fea-spot-rows fea-fold-body" hidden>${lines}</ul></li>`;
+      <button type="button" class="fea-fold-btn fea-grp-btn" aria-expanded="false">${CHEV}<span class="fea-grp-t">${esc(FEATURE_WORDS[type] || "Other")}</span><span class="fea-spot-n">${n}</span><span class="fea-spot-sum">${esc(featureRange(type, list, p))}</span></button>
+      <ul class="fea-spot-rows fea-fold-body" hidden>${lines}${unlisted}</ul></li>`;
   }).join("");
-  // only a part past the record's own limit (thousands of hot spots) has any the server did not send
-  const unsent = m.more ? `<div class="fea-line fea-muted fea-spot-unsent">${m.more} more found than the measurement keeps</div>` : "";
-  const capped = spots.some((h) => h.capped)
-    ? `<div class="fea-line fea-muted">Sharp corners: refinement stops at a set level (their stress never settles).</div>` : "";
-  // what the chosen mesh does at them, in the server's words (a shell: its holes and bends, or the size the user typed)
-  const head = `<span class="fea-sec-t">Hot spots</span><span class="fea-sec-n">${spots.length + (m.more || 0)}</span><span class="fea-sec-sum">${esc(m.refine_words || "refined automatically")}</span>`;
-  return `${wallRow}${secHtml(head, `<ul class="fea-spots" aria-label="Hot spots the mesh will be refined at">${list}</ul>${unsent}${capped}${contacts}`, { cls: "fea-sec-spots" })}`;
+  return `${wallRow}${secHtml(`<span class="fea-sec-t">Features</span>`,
+    `<ul class="fea-spots" aria-label="Features of the part">${rows}</ul>`, { cls: "fea-sec-spots" })}`;
 }
 
-/** Wire the hot-spot list (and every other tagged row): `light(id)` (if given) runs when a line is clicked, and
+/** Wire the place rows (and every other tagged row): `light(id)` (if given) runs when a line is clicked, and
  *  `light(id, "hover")` while it is pointed at (`light(null, "hover")` when the pointer leaves): pointing shows
  *  the line's mark on the part, a click chooses it. */
 export function bindMeasure(root, light) {
@@ -555,13 +398,16 @@ export function lightSpotRow(root, id) {
   });
 }
 
-/** A measurement that lands after the panel was drawn (the stage opened while the check was
- *  still naming): the wall and hot-spot lines are drawn in place. True when they changed. */
+/** A measurement that lands after the panel was drawn (the stage opened while the check was still naming), or a
+ *  unit settled in the chat: the wall and the features are drawn in place, and the size row in the unit now in
+ *  force. True when they changed. */
 export function followMeasure(root, m, p, light) {
+  const size = root.querySelector(".fea-size");
+  if (size && size.textContent !== sizeText(p)) size.textContent = sizeText(p);
   const box = root.querySelector(".fea-measure");
-  if (!box || box.dataset.state === measureState(m)) return false;
+  if (!box || box.dataset.state === measureState(m, p)) return false;
   const folds = openFolds(root);
-  box.dataset.state = measureState(m);
+  box.dataset.state = measureState(m, p);
   box.innerHTML = measureBody(m, p);
   reopen(box, folds);
   bindMeasure(box, light);
@@ -569,16 +415,19 @@ export function followMeasure(root, m, p, light) {
 }
 
 /** THE FULL READING LANDED AFTER THE PANEL WAS DRAWN (the stage opened on the quick preview of a
- *  big file): its bodies and its clean check are said in place. True when they changed. */
+ *  big file): its parts and its clean check are said in place. True when they changed. */
 export function followClean(root, f) {
   if (!f) return false;
   let moved = false;
-  const bodies = root.querySelector(".fea-bodies");
-  if (bodies && bodies.textContent !== bodiesHtml(f)) { bodies.textContent = bodiesHtml(f); moved = true; }
+  const parts = root.querySelector(".fea-parts-row"), want = partsRowHtml(f);
+  if (parts && !want) { parts.remove(); moved = true; }
+  else if (want && (!parts || parts.outerHTML !== want)) {
+    if (parts) parts.outerHTML = want;
+    else root.querySelector(".fea-size-row").insertAdjacentHTML("afterend", want);
+    moved = true;
+  }
   const clean = root.querySelector(".fea-clean");
   if (clean && clean.dataset.sig !== cleanSig(f)) { clean.outerHTML = cleanHtml(f); moved = true; }
-  const notes = root.querySelector(".fea-file-notes");
-  if (notes && notes.dataset.sig !== notesSig(f)) { notes.outerHTML = fileNotesHtml(f); moved = true; }
   // A STOP THE FULL READING FOUND (a surface, not a closed solid): said with the way on - the part does not go on
   // (feaHolds); SURF-18: a file still being read as a surface waits, and the line says why
   const said = blockedText(f), end = root.querySelector(".fea-end");
@@ -590,6 +439,21 @@ export function followClean(root, f) {
   if (box && !said) { box.remove(); moved = true; }
   else if (box && box.textContent !== said) { box.textContent = said; box.classList.toggle("fea-waiting", !f.single_part_only); moved = true; }
   return moved;
+}
+
+/* THE READING STATUS: while the part is still being read and measured, one small line on the panel says what is
+   being done now - the check's own words (its progress `current`), never a line in the chat. Gone once it is done. */
+/** The words while the check is at work on the part, "" once it is not. `progress` is the check's `progress` view. */
+export const readingText = (progress) => (progress && progress.live && String(progress.current || "").trim()) || "";
+const statusHtml = (words) => `<div class="fea-reading" role="status"${words ? "" : " hidden"}><span class="gc-spin" aria-hidden="true"></span><span class="fea-reading-t">${esc(words)}</span></div>`;
+/** Say the reading status as it stands. True when it changed. */
+export function followReading(root, progress) {
+  const box = root && root.querySelector(".fea-reading");
+  const words = readingText(progress);
+  if (!box || (box.hidden === !words && box.querySelector(".fea-reading-t").textContent === words)) return false;
+  box.querySelector(".fea-reading-t").textContent = words;
+  box.hidden = !words;
+  return true;
 }
 
 /** What the panel says when the part cannot go on yet: a stop with its way on, or a surface still being read. */
@@ -728,7 +592,7 @@ export function followMeshAs(root, s, changed) {
   let box = root.querySelector(".fea-meshas");
   const folds = openFolds(root);
   if (!box) {
-    const at = root.querySelector(".fea-assembly") || root.querySelector(".fea-plan") || root.querySelector(".fea-blocked")
+    const at = root.querySelector(".fea-assembly") || root.querySelector(".fea-blocked")
       || root.querySelector(".fea-end");
     if (!at) return false;
     at.insertAdjacentHTML("beforebegin", meshAsHtml(s));
@@ -760,28 +624,56 @@ function titleOf(f, p) {
 }
 
 
-/** The panel's body for one check: `f` is the server's `fea` view, `p` the proposal (size, unit). Read only: facts,
- *  and a stop or a wait said in words. Nothing on it to press. */
-export function feaPanelHtml(f, p) {
+/** The panel's body for one check: `f` is the server's `fea` view, `p` the proposal (size, unit), `progress` the
+ *  check's progress view (the reading status). Read only: facts, and a stop or a wait said in words. Nothing on it to
+ *  press but the expanders. */
+export function feaPanelHtml(f, p, progress = null) {
   const said = blockedText(f);
   const title = titleOf(f, p);
   return `<div class="v-row v-titlerow fea-head"><b class="v-title fea-title" title="${attr(title)}">${esc(title)}</b>
       <span class="fea-tag" title="Every face is kept as a named group, so you set the supports, loads and materials in your own solver.">${esc(purposeTag(f.shell))}</span></div>
+    ${statusHtml(readingText(progress))}
     <div class="gc-form fea-form">
       <div class="fea-facts">
-        <div class="rc-row"><div class="rc-k">Size</div><div class="rc-v fea-size">${sizeHtml(p)}</div></div>
-        <div class="rc-row fea-unit-row"><div class="rc-k">Unit</div><div class="rc-v">${unitFactHtml(p)}</div></div>
-        <div class="rc-row"><div class="rc-k">Parts</div><div class="rc-v fea-bodies">${esc(bodiesHtml(f))}</div></div>
+        <div class="rc-row fea-size-row"><div class="rc-k">Size</div><div class="rc-v fea-size">${esc(sizeText(p))}</div></div>
+        ${partsRowHtml(f)}
         <div class="rc-row fea-clean-row"><div class="rc-k">Check</div><div class="rc-v">${cleanHtml(f)}</div></div>
-        ${fileNotesHtml(f)}
         ${measureHtml(f.measure, p)}
       </div>
       ${meshAsHtml(f.shell)}
       ${assemblyHtml(f.assembly)}
-      ${planHtml(f.plan, p)}
       ${said ? `<div class="fea-blocked${f.single_part_only ? "" : " fea-waiting"}" role="alert">${esc(said)}</div>` : ""}
       <div class="fea-end" hidden></div>
     </div>`;
+}
+
+/** THE PART BEFORE ITS PURPOSE IS SAID (RENDER FIRST, upload on): the same glass panel with only what is known - the
+ *  part's name, its size once measured, and the reading status. No chip (the purpose is the user's to say), no rows
+ *  that are still to come. The scene reads its `.gc-form`. */
+export function partPanelHtml(p, progress = null) {
+  const title = realName(p.part) || "Your part";
+  const size = (p.size_mm || []).length === 3
+    ? `<div class="rc-row fea-size-row"><div class="rc-k">Size</div><div class="rc-v fea-size">${esc(sizeText(p))}</div></div>` : "";
+  return `<div class="v-row v-titlerow fea-head"><b class="v-title fea-title" title="${attr(title)}">${esc(title)}</b></div>
+    ${statusHtml(readingText(progress))}
+    <div class="gc-form fea-form"><div class="fea-facts">${size}</div></div>`;
+}
+
+/** The part view's panel as the check now stands: its name, size and reading status, followed in place (the scene
+ *  holds the panel's form). True when it changed. */
+export function followPartPanel(root, p, progress) {
+  if (!root) return false;
+  let moved = followReading(root, progress);
+  const title = root.querySelector(".fea-title"), name = realName(p.part) || "Your part";
+  if (title && title.textContent !== name) { title.textContent = name; title.title = name; moved = true; }
+  const facts = root.querySelector(".fea-facts");
+  const size = (p.size_mm || []).length === 3 ? sizeText(p) : "";
+  const row = facts && facts.querySelector(".fea-size");
+  if (facts && (row ? row.textContent : "") !== size) {
+    facts.innerHTML = size ? `<div class="rc-row fea-size-row"><div class="rc-k">Size</div><div class="rc-v fea-size">${esc(size)}</div></div>` : "";
+    moved = true;
+  }
+  return moved;
 }
 
 /** The body the part's confirmation sends: the part as measured - its name, size, the unit it was read in and the
@@ -795,11 +687,10 @@ export function readFeaForm(root, p) {
   return body;
 }
 
-/** Wire the panel: the folds open on a click, the unit and sizes follow the unit in force. Returns `{goOn}`: sends the
+/** Wire the panel: the folds open on a click. Returns `{goOn}`: sends the
  *  part's confirmation (the measured part, `readFeaForm`) - called by the stage when the part goes on by itself, never
  *  by a button - and runs `done()` once the server holds it; it throws when the server refused it. */
 export function bindFeaPanel(root, f, p, { confirm, done }) {
-  bindUnit(root, p);
   const form = root.querySelector(".fea-form") || root;
   // THE FOLDS, one listener for the form, so a fold drawn again later opens too: a fold's button, or a pair's line
   form.addEventListener("click", (e) => {
@@ -820,7 +711,6 @@ export function bindFeaPanel(root, f, p, { confirm, done }) {
       if (sent) return;
       await confirm(readFeaForm(form, p), "");
       sent = true;
-      settlePlan(form);
       if (done) done();
     },
     sent: () => sent,

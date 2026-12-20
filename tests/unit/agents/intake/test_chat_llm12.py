@@ -118,16 +118,6 @@ async def test_a_unit_before_a_route_still_goes_to_the_intake(monkeypatch):
 
 # 2. the reader's click question
 
-def test_the_model_read_never_returns_a_question_to_post(monkeypatch):
-    from meshpipeline.api.v1 import geometry as G
-    from meshpipeline.application import model_spec as SPEC
-    monkeypatch.setattr(G, "_owned_session", AsyncMock(return_value=SimpleNamespace(job_id=None)))
-    monkeypatch.setattr(SPEC, "read_now", lambda session, owner_id="": {
-        "status": "ready", "ask": "Please click the bolt holes."})
-    got = asyncio.run(G.read_check_model(SID, owner_id="alice", organization_id="org-1"))
-    assert got == {"status": "ready"}
-
-
 def test_the_readers_open_question_is_in_the_note_for_the_model(monkeypatch):
     from meshpipeline.application import model_spec as SPEC
     monkeypatch.setattr(SPEC, "load", lambda sid: {"read": {"question": "Which holes are the bolt holes?"}})

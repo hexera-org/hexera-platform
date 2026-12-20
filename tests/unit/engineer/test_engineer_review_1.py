@@ -264,8 +264,11 @@ def test_a_message_while_the_run_is_going_is_the_engineers_and_writes_no_record(
         seen.update(k)
         return "It is still going: 2 of 4 steps done.", "a plan", {"id": "m1", "words": "how is it going?"}, False
     monkeypatch.setattr(EC, "_talk", _talk)
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, row: seen.setdefault("owed", row))
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "key9"})
+    # (the turn's own reply slot, as its end writes it)
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: seen.update(owed=row) if row["status"] != "thinking"
+                        else None)
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, row: None)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "key9"})
     assert EC.run_talk(session_id="s1", owner_id="u1", key="key9", text="how is it going?", running=True) == \
         {"status": "done"}
     assert seen["running"] is True and saved == [] and seen["owed"]["plan"] == ""

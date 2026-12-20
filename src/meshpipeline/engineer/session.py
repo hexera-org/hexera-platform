@@ -956,10 +956,12 @@ class EngineerSession:
         read, once when it could not be, once when it has landed. "" for a part read all along."""
         now, was = str(self.part_reading.get("state") or "done"), str(self.s.get("part_reading") or "done")
         self.s["part_reading"] = now
-        from meshpipeline.engineer.part_input import READING_SAID
+        from meshpipeline.engineer.part_input import READING_SAID, eta_said
         known = json.dumps(sc.summary())
         if now == "running" or (now == "failed" and was != "failed"):
-            return READING_SAID[now].format(known=known, why=str(self.part_reading.get("why") or "unknown")[:200])
+            # (while it runs: how far it has got and roughly how long is left - application/engineer_part.reading_eta)
+            return READING_SAID[now].format(known=known, why=str(self.part_reading.get("why") or "unknown")[:200],
+                                            eta=eta_said(self.part_reading.get("eta")))
         return READING_SAID["landed"].format(known=known) if now == "done" and was != "done" else ""
 
     async def _run(self, out: TurnOutcome) -> None:
