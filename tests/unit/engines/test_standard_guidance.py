@@ -56,16 +56,16 @@ def test_the_fea_plan_step_reads_it_before_the_notes():
     assert CFD_ONLY not in out["user_notes"]
 
 
-def test_the_builder_its_workspace_file_the_snappy_planner_and_the_reviewer_read_it(tmp_path):
+def test_the_builder_its_workspace_file_and_the_reviewer_read_it(tmp_path):
     from meshpipeline.agents.builder import attempt
 
     state = _state(purpose="external_flow")
     note = attempt.user_notes_note(tmp_path, state)
     assert INTENT in note and CFD_ONLY in note and note.index(INTENT) < note.index(RUN_NOTE)
-    # the snappy planner reads the attempt's user_notes.txt (written from the same notes)
+    # the attempt's user_notes.txt is written from the same notes
     assert un.write_file(tmp_path, attempt._guidance_notes(state))
-    planner = un.workspace_block(tmp_path, consumer="builder_workspace")
-    assert INTENT in planner and planner.index(INTENT) < planner.index(RUN_NOTE)
+    written = (tmp_path / un.NOTES_FILE).read_text(encoding="utf-8")
+    assert INTENT in written and written.index(INTENT) < written.index(RUN_NOTE)
     # the reviewer: context only, never a criterion (NOTE-3)
     ctx = un.context_block(MS.guidance_notes(state), consumer="reviewer")
     assert INTENT in ctx and "CONTEXT ONLY" in ctx

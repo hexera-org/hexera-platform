@@ -12,9 +12,6 @@ from collections.abc import Callable
 from meshpipeline.application.maintenance import cleanup as _cleanup
 from meshpipeline.application.maintenance import reconcile as _reconcile
 
-_CLI_DOC = ("One-shot maintenance sweep: reap stalled jobs, purge expired uploads, reconcile "
-            "orphaned objects, finish account erasures, then exit.")
-
 #: WHAT THE HOSTED SCHEDULE RUNS, in order, each named by the Celery task it stands in for.
 #:
 #: celery_app.py declares these as a beat schedule, and the compose stack runs them that way: a

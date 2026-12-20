@@ -32,9 +32,3 @@ def append(record: dict[str, Any]) -> None:
             "no dead-letter sink configured - runtime composition must call set_dead_letter_sink()")
     _sink.append(record)
 
-
-def recent(limit: int = 100) -> list[dict[str, Any]]:
-    if _sink is None:
-        raise DeadLetterError(
-            "no dead-letter sink configured - runtime composition must call set_dead_letter_sink()")
-    return _sink.recent(limit)

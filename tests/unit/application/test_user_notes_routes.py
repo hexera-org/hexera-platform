@@ -14,13 +14,6 @@ SPEC = ("Assembly of 6 solids, mm.\n"
 NOTES = un.clean([un.make(SPEC, source=un.SOURCE_CHAT, turn=2)])
 
 
-# CFD: the snappy planner reads them, and its one-line remark reaches the result
-
-
-def test_cfd_a_run_without_notes_shows_the_planner_exactly_what_it_did(tmp_path):
-    assert un.workspace_block(tmp_path, consumer="builder_workspace") == ""
-
-
 # FEA: the judgement calls are shown them; a run without notes asks the question it always did
 
 def _record():

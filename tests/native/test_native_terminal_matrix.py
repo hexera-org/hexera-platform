@@ -57,9 +57,10 @@ def _migrated_schema():
 
 @pytest.fixture(scope="session", autouse=True)
 def _adapters():
+    from tests.mesh_executor_double import LocalMeshExecutor
+
     import meshpipeline.contracts.mesh_execution as meshmod
     import meshpipeline.contracts.object_storage as osmod
-    from meshpipeline.adapters.mesh_execution.local import LocalMeshExecutor
     from meshpipeline.runtime.composition import install_adapters
     install_adapters()
     assert osmod.get_object_store() is not None

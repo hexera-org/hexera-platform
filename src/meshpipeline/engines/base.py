@@ -130,7 +130,6 @@ class DownstreamTarget:
 #: How closely a mesh's wall follows the body, weakest first. A body-fitted wall delivers
 #: everything a staircased one does and more, never the other way round.
 WALL_FITS: tuple[str, ...] = ("staircased", "body-fitted")
-CELL_KINDS: tuple[str, ...] = ("hex-dominant", "tetrahedral")
 
 
 @dataclass(frozen=True)
@@ -144,7 +143,7 @@ class DeliveredMesh:
     .plan_requirements). Anything less is offered to the user, never delivered silently. Declared
     here with the rest of the engine's capability, never inferred from its name."""
 
-    cells: str            # one of CELL_KINDS - what fills the volume
+    cells: str            # "hex-dominant" or "tetrahedral" - what fills the volume
     walls: str            # one of WALL_FITS - how the cells meet the body
     prism_layers: bool    # can deliver the near-wall prism layers a brief asks for, reliably
     #: THE WORD A USER HEARS FOR ONE OF THEM, on the live line and nowhere else ("1.22M of about

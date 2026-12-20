@@ -360,7 +360,8 @@ OPT_IN_DROPPABLE=()
 for _name in "${AI_MODEL_SETTINGS[@]}"; do
   [ -n "${!_name:-}" ] || OPT_IN_DROPPABLE+=("${_name}")
 done
-# RETIRED NAMES (clean-out, 20 Dec): every setting the clean-out deleted, the same list as settings/inventory.REMOVED
+# RETIRED NAMES (clean-out, 20 Dec): every setting the clean-out deleted, the same list as the clean-out section of
+# settings/inventory.REMOVED
 # (which names them at startup). Nothing reads them any more - the DeepSeek provider is gone, the job record takes
 # intake's and the reviewer's models from their routes, and the switches went with their paths. A live revision that
 # still carries one drops it on this rollout rather than stopping it.

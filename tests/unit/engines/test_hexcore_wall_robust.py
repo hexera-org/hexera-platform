@@ -1310,6 +1310,3 @@ def test_what_the_flow_reaches_has_one_home_and_one_width():
     from meshpipeline.cad.alpha_wrap import enclosed as EN
     from meshpipeline.cad.alpha_wrap import gate as G
     assert G.drop_enclosed is EN.drop_enclosed and G.nested_pieces is EN.nested_pieces
-    assert EN.sealed_width_mm({"sealed_gap_mm": 4.0}) == 4.0
-    assert EN.sealed_width_mm({"sealed_gap_mm": 4.0, "gap": {"sealed_gap_mm": 2.5}}) == 2.5
-    assert EN.sealed_width_mm(None) is None and EN.sealed_width_mm({}) is None

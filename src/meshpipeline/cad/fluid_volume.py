@@ -1165,11 +1165,6 @@ def stage(x: Extraction, declared: list, out_dir, *, angular_deflection: float =
     return rec
 
 
-def _file_safe(name: str) -> str:
-    import re
-    return re.sub(r"[^A-Za-z0-9_]", "_", str(name)) or "patch"
-
-
 # ------------------------------------------------------------------- a bounded child run ----
 #: How long the geometry check waits for the split before it keeps its face-by-face reading (seconds; VER-25's
 #: check, not the hex core's). INT-tmp48: the internal staging

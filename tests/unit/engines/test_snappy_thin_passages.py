@@ -65,23 +65,28 @@ def _cylinder(r, length, n, *, inward):
     return tris
 
 
+def _real_thinnest(tris, cell_m):
+    """The thinnest REAL reading two cells of cell_m do not fit across (None when there is none)."""
+    from meshpipeline.cad.thin_features import measure_from_triangles, real_thickness
+    T = np.asarray(tris, dtype=float)
+    t, coincident = real_thickness(T, measure_from_triangles(T))
+    thin = np.isfinite(t) & ~coincident & (t < 2.0 * cell_m)
+    return float(t[thin].min()) if thin.any() else None
+
+
 def test_a_tube_bore_and_its_outer_skin_are_not_a_thin_plate():
     # annular_001's tube as its hollow-wall staging carries it: the bore and the outer skin,
     # 5.4 mm apart; the probe paired a bore facet with an outer one 21 degrees round and read
     # 0.42 mm. A gap reads the same from both faces, so there is no thin feature here.
-    from meshpipeline.cad.thin_features import thin_refinement_boxes
     tris = (_cylinder(0.0756, 0.82, 63, inward=True) + _cylinder(0.081, 0.82, 63, inward=False)
             + _cylinder(0.0624, 0.82, 63, inward=False))
-    boxes = thin_refinement_boxes(tris, cell_m=0.0011, budget_cells=1_000_000)
-    assert len(boxes) == 0 and not boxes.thinnest_m
+    assert _real_thinnest(tris, 0.0011) is None
 
 
 def test_a_real_plate_still_reads_its_thickness():
     from meshpipeline.cad.stl_io import _box_triangles
-    from meshpipeline.cad.thin_features import thin_refinement_boxes
     plate = _box_triangles([0.0, 0.0, 0.0], [0.2, 0.2, 0.002])      # 2 mm thick
-    boxes = thin_refinement_boxes(plate, cell_m=0.004, budget_cells=1_000_000)
-    assert boxes and boxes.thinnest_m == pytest.approx(0.002, rel=1e-6)
+    assert _real_thinnest(plate, 0.004) == pytest.approx(0.002, rel=1e-6)
 
 
 # the retry, narrow passages first

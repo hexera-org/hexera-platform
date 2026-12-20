@@ -301,39 +301,6 @@ def _chords(points: np.ndarray, faces: np.ndarray, normals: np.ndarray, areas: n
     return t_in, t_out, np.ones(k), pts
 
 
-#: Points the gap field of an external body is read at: about a millisecond a chord, so a few
-#: seconds on any body (the passage measure's own sample, engines/passage_flow.SAMPLE_POINTS).
-GAP_FIELD_SAMPLES = 12_000
-
-
-def body_gap_field(tris, *, samples: int = GAP_FIELD_SAMPLES, seed: int = 7):
-    """(points, half-gap, wall area per point) of the gaps BETWEEN the separate bodies of an
-    external-flow surface (a wheel and its arch, a flap and the wing it trails, a slat), read by the
-    same fluid chords as the traits: out of each body along its normal to another body's wall
-    facing back. The half-gap is inf where no other body faces it - open flow, which the engine
-    sizes itself. A gap within one body (a panel seam, the inside of a bend) is not this rule's: it
-    is the body's own detail. None when the surface has one body or cannot be read."""
-    w = _weld(np.asarray(tris, dtype=float))
-    if w is None:
-        return None
-    _keys, counts, _pairs, _pe = _edges(w.faces, len(w.points))
-    closed = bool((counts == 2).all())
-    n_comp, labels = _components(w.faces, len(w.points))
-    if n_comp < 2:
-        return None
-    faces, normals, areas = _oriented(w, closed)
-    body = labels[faces[:, 0]]
-    _t_in, t_out, _wts, pts = _chords(w.points, faces, normals, areas, w.diag, seed=seed,
-                                      samples=samples, inward=False, body_of_face=body)
-    if not len(pts):
-        return None
-    k = len(pts)
-    half = np.where(np.isfinite(t_out), 0.5 * t_out, np.inf)
-    if not np.isfinite(half).any():
-        return None
-    return pts, half, np.full(k, float(areas.sum()) / k)
-
-
 #: Octree levels a narrow spot may be refined below the wall cell (engines/passage.
 #: narrow_passage_regions' max_level_bump): no engine refines a chord narrower than the typical
 #: one over 2^this, so the estimate does not cost it finer either - and a sliver where two faces
@@ -502,9 +469,9 @@ def measure(tris, *, flow: str = "", input_kind: str = "", form: str = "",
             if len(fin):
                 traits["scale_ratio"] = w.diag / max(float(np.percentile(fin, 5)), 1e-300)
         # THE GAPS BETWEEN THE BODY'S PARTS (a wheel and its arch, a flap and its slot): the
-        # chords out of one body that meet ANOTHER body's wall facing back (body_gap_field's
-        # reading). The open far field is the engine's own sizing, and a seam within one body is
-        # its own detail; only these are the gap rule's.
+        # chords out of one body that meet ANOTHER body's wall facing back. The open far field is
+        # the engine's own sizing, and a seam within one body is its own detail; only these are the
+        # gap rule's.
         gaps = np.zeros(0)
         if n_comp >= 2:
             try:

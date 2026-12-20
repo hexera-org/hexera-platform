@@ -588,25 +588,5 @@ def cell_volumes(grid: Grid) -> np.ndarray:
     return dz[:, None, None] * dy[None, :, None] * dx[None, None, :]
 
 
-def stats(grid: Grid) -> dict:
-    """Plain numbers about the grid: cells, sizes, the largest neighbour ratio and aspect."""
-    out: dict = {"cells": grid.n_cells, "shape_xyz": list(grid.shape),
-                 "background_cell_m": grid.background}
-    worst_ratio = 1.0
-    for i, a in enumerate("xyz"):
-        w = grid.widths(i)
-        ratio = float(np.max(np.maximum(w[1:] / w[:-1], w[:-1] / w[1:]))) if len(w) > 1 else 1.0
-        worst_ratio = max(worst_ratio, ratio)
-        out[f"{a}_cells"] = len(w)
-        out[f"{a}_min_m"] = float(w.min())
-        out[f"{a}_max_m"] = float(w.max())
-        out[f"{a}_max_neighbour_ratio"] = ratio
-    out["max_neighbour_ratio"] = worst_ratio
-    wmin = [float(grid.widths(i).min()) for i in range(3)]
-    wmax = [float(grid.widths(i).max()) for i in range(3)]
-    out["max_aspect_ratio_bound"] = max(wmax) / min(wmin)
-    return out
-
-
 __all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "air_spaces", "cell_volumes",
-           "cluster", "paint", "stats"]
+           "cluster", "paint"]

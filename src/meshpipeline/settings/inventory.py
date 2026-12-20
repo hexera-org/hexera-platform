@@ -830,10 +830,6 @@ INVENTORY: list[Group] = [
         EnvVar("MODEL_DEFAULT_CONCURRENCY_BUDGET", "8", kind="int", exposure="internal"),
     ]),
 
-    # INTERNAL: the snappy engine's thin-feature layer policy (engines/snappy/layer_policy.py).
-    Group("Advanced: snappy thin-feature layer policy", note="INTERNAL. Geometry-adaptive local prism layers: the classifier measures local thickness/sharpness on the tessellated surface and locally reduces layer counts at thin/razor features instead of letting one global count fold cells or collapse everywhere.", vars=[
-    ]),
-
     # EXTERNAL: nobody edits these in .env; a platform or a library supplies them.
     Group("Platform-supplied", note="EXTERNAL. Declared so the catalogue accounts for every name the code reads, but set by Cloud Run, Compose, the dispatcher or a library: not by editing .env.", vars=[
         EnvVar("CLOUD_RUN_EXECUTION", "", exposure="external", consumer="app", help="injected by Cloud Run; the execution this process belongs to"),

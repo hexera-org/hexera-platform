@@ -418,8 +418,6 @@ def world(monkeypatch, tmp_path):
     monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit_superseded", lambda **kw: {})
     monkeypatch.setattr("meshpipeline.cad.unit_evidence.parser_applied_unit",
                         lambda *_a, **_k: LengthUnit.metre)
-    monkeypatch.setattr("meshpipeline.cad.thin_features.thin_refinement_boxes",
-                        lambda *_a, **_k: [])
     for fn in ("choose_passage_radius", "port_radius_stats"):
         monkeypatch.setattr(f"meshpipeline.engines.passage.{fn}", lambda *_a, **_k: {})
     monkeypatch.setattr("meshpipeline.engines.passage.staged_passage_field",

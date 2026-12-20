@@ -220,22 +220,6 @@ def test_a_beat_before_any_stage_says_nothing():
     assert rec.said == []
 
 
-def test_a_mended_pass_says_how_many_and_where():
-    from meshpipeline.contracts import narration as N
-    m = {"elements": 113, "left": 0, "places": [{"face": "Part_1_Face_14", "elements": 100},
-                                                {"face": "rib_top", "elements": 13}, {"at_mm": [1, 2, 3]}]}
-    # a bare face id is never said ("near face 14" named a face no screen shows): a named boundary is
-    assert N.mended_line(m) == "Mended 113 elements in place near rib top and 1 other place"
-    # a face in the words its producer wrote (the face picker's plain label) is said as written
-    m2 = {"elements": 9, "places": [{"face": "Face_9", "where": "the flat face, 143 \u00d7 112 mm"}]}
-    assert N.mended_line(m2) == "Mended 9 elements in place near the flat face, 143 \u00d7 112 mm"
-    # faces known only by their ids are counted, never named
-    m3 = {"elements": 4, "places": [{"face": "Face_12"}, {"face": "Part_2_Face_3"}]}
-    assert N.mended_line(m3) == "Mended 4 elements in place at 2 spots"
-    assert N.mended_line({"elements": 1, "places": []}) == "Mended 1 element in place"
-    assert N.mended_line({"elements": 0}) == ""
-
-
 def test_the_size_jump_note_says_where_and_rides_with_the_reviews_numbers():
     from meshpipeline.contracts import narration as N
     q = {"cells": 1204331, "min_sicn": 0.21, "fea": {"through_wall_min": 3},

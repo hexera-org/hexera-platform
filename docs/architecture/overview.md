@@ -80,12 +80,12 @@ The console opens no database, no Redis and no object store. Everything it knows
 for. That is what lets it scale to zero, stay off the VPC, and deploy on its own schedule — and it
 is why a console change can never require a migration.
 
-**Accounts are env-backed today.** `CONSOLE_AUTH_USERS` carries email addresses and scrypt password
-hashes, delivered as a Secret Manager reference. It is a launch expedient, not an account system:
-there is no signup, no reset, no lockout, and no organisation boundary. Replacing it with database
-accounts is the next piece of work, and the tenant columns it will scope on
-(`Principal.organization_id`, `api_keys.organization_id`) are already carried and deliberately
-unused.
+**Accounts live in Identity Platform and the API's own tables.** Identity Platform holds the
+credential (email, password hash, verification, reset); the API holds the account (`organizations`,
+`users`, `memberships`, `credit_ledger`), provisioned by `POST /auth/session` from the verified ID
+token. Signup is on unless `CONSOLE_SIGNUP_ENABLED` turns it off. The old env-backed
+`CONSOLE_AUTH_USERS` list is gone from the code: see
+[identity-platform.md](../deployment/identity-platform.md).
 
 ## Three tiers (this is what keeps it sane)
 1. **Generic spine** (built once): the graph, the builder agent loop, the reviewer's

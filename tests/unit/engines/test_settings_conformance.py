@@ -621,7 +621,6 @@ def test_count_met_band(built, asked, what, met):
 ])
 def test_count_tolerance_from_the_users_words(quote, band):
     assert MR.count_tolerance("solid", quote) == pytest.approx(band) == MR.count_tolerance("shell", quote)
-    assert MR.COUNT_TOLERANCE == MR.COUNT_BAND
 
 
 def test_exactly_is_held_tight_on_the_result():

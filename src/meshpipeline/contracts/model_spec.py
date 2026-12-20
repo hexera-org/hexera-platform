@@ -911,7 +911,6 @@ def _deck_status(pieces: Iterable[str], spec: Mapping | None) -> dict:
 #: a count across one feature: kept and shown, no mesher lane places it yet
 ACROSS_FEATURE_WHY = ("kept in your model's settings; the mesher has no count for one feature yet, so the size there "
                       "comes from your other sizes")
-HEX_NEXT_BEST = "meshed with 10-node tetrahedra - an all-hex mesh of a milled body is not built yet"
 #: NOTE-spec4: a hex body is swept by the model route (engines/model_route) - bricks, first order
 HEX_ORDER_NEXT_BEST = "swept as 8-node hexahedra (CHEXA) - the hex mesh is first order"
 SHELL_ORDER_NEXT_BEST = "written as first-order shells (CQUAD4 / CTRIA3) - second-order shells are not written yet"

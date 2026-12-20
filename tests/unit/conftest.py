@@ -581,7 +581,8 @@ def _pytest_ns(**kw):
 
 @_pytest.fixture(autouse=True)
 def _compose_test_adapters():
-    from meshpipeline.adapters.ws_ticket.memory import MemoryWsTicketStore
+    from tests.ws_ticket_double import MemoryWsTicketStore
+
     from meshpipeline.contracts import (
         event_stream,
         model_inference,

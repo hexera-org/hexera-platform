@@ -522,15 +522,6 @@ def _to_segments(p: np.ndarray, a: np.ndarray, b: np.ndarray) -> tuple[np.ndarra
     return dist, foot, seg
 
 
-def _span(p: np.ndarray) -> float:
-    """How far apart the farthest of the points are (from the one farthest from their middle: only distances decide,
-    so a part turned any way reads the same)."""
-    if len(p) < 2:
-        return 0.0
-    far = p[int(np.argmax(np.linalg.norm(p - p.mean(axis=0), axis=1)))]
-    return float(np.linalg.norm(p - far, axis=1).max())
-
-
 def _along(feet: np.ndarray, a: np.ndarray, b: np.ndarray, link: float) -> float:
     """How much of the edge a-b (its segments) lies beside the points `feet` on it: the length of the edge's pieces
     (each no longer than `link`) whose middle is within `link` of a foot. Measured ALONG the edge, so a run round a

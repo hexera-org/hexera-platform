@@ -1,5 +1,6 @@
-# Responsibility: Issue and consume WebSocket tickets within one process.
-# Boundaries: the in-process store: correct for one instance and for tests, never shared across processes.
+# Responsibility: Issue and consume WebSocket tickets within one process, for the tests.
+# Boundaries: a test double - production binds the Redis store (runtime/composition); never shared across processes.
+# Moved out of src/meshpipeline/adapters (clean-out, 20 Dec).
 from __future__ import annotations
 
 import secrets

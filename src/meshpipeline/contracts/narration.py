@@ -278,73 +278,6 @@ def where_words(places: Iterable[Any] | None, *, count: bool = True) -> str:
     return f" near {faces[0]}" + (f" and {rest} other place{'s' if rest > 1 else ''}" if rest > 0 else "")
 
 
-def mended_line(mended: dict | None) -> str:
-    """LAD-fea-19's mend in one line: "Mended 113 elements in place near the flat face, 40 × 25 mm". '' when nothing
-    was mended."""
-    m = mended if isinstance(mended, dict) else {}
-    k = int(_num(m.get("elements")) or 0)
-    if k <= 0:
-        return ""
-    return plain(f"Mended {k:,} element{'' if k == 1 else 's'} in place{where_words(m.get('places'))}") or ""
-
-
-#: A build line that says a pass was mended in place, not thrown away: the run box shows it under the attempt's steps.
-MENDED_UNIT = "mended"
-
-
-async def amended(publish: Any, mended: dict | None, *, op_id: str = "") -> bool:
-    """Say that a pass's few flat elements were mended where they were (one line under the attempt's steps)."""
-    line = mended_line(mended)
-    if not line:
-        return False
-    return await astep(publish, "say", line, n=int(_num((mended or {}).get("elements")) or 0), unit=MENDED_UNIT,
-                       op_id=op_id)
-
-
-#: THE NEW-ATTEMPT SIGNAL inside one build: a "plan" step counted in this unit. The run box reads it as "Attempt N",
-#: with its words as the one line saying why and what happens next (apps/console/public/static/js/core/run_format.isNewTry).
-ATTEMPTS_UNIT = "attempts"
-
-
-async def atry(publish: Any, why: str, *, n: int, of: int | None = None, op_id: str = "") -> bool:
-    """Say that a new attempt starts inside this build, why, and what it does next - one short plain line ("The first
-    way could not meet every check · trying again a different way"). `n` is the attempt starting (2 or more), `of` how
-    many the build may make when it knows."""
-    return await astep(publish, "plan", why, n=max(2, int(n)), of=int(of) if of else None, unit=ATTEMPTS_UNIT,
-                       op_id=op_id)
-
-
-def length_words(m: float) -> str:
-    """A cell size as an engineer reads it: "160 mm", "0.42 mm", "1.2 m"."""
-    return f"{m:.3g} m" if m >= 1 else f"{m * 1e3:.3g} mm"
-
-
-def cfd_plan_lines(*, internal: bool, cells: int | None = None, layers: int | None = None,
-                   wake: bool = False, boxes: int = 0, cells_across: int | None = None,
-                   base_m: float | None = None, wall_m: float | None = None) -> list[str]:
-    """What a CFD plan decided, in plain words, from its own numbers (engines/snappy/drivers):
-    the base cell and the finest wall cell when the case carries them."""
-    from meshpipeline.events import cells_words
-
-    out = ["The fluid fills the inside of your part, so I'm meshing the space within it." if internal
-           else "The flow goes around your part, so I'm meshing the space around it."]
-    if base_m and base_m > 0:
-        finer = (f", refined down to about {length_words(wall_m)} at the walls"
-                 if wall_m and 0 < wall_m < base_m else "")
-        out.append(f"Base cells about {length_words(base_m)} across{finer}.")
-    if internal and cells_across:
-        out.append(f"At least {int(cells_across)} cells go across the narrowest passage, so the flow there is resolved.")
-    if layers:
-        out.append(f"{int(layers)} thin wall layers follow every wall, where the flow changes fastest.")
-    if wake:
-        out.append("The wake behind the part gets finer cells.")
-    if boxes:
-        out.append(f"{int(boxes)} more {'area gets' if int(boxes) == 1 else 'areas get'} finer cells where the flow needs them.")
-    if cells:
-        out.append(f"I expect about {cells_words(cells)} cells.")
-    return [line for line in (plain(x) for x in out) if line]
-
-
 def grid_plan_lines(plan: dict | None) -> list[str]:
     """What a thermal model's grid plan decided (engines/snapgrid/runner.plan_for), in plain words,
     from its own numbers: the detail level and cell limit, the cells through thin layers and across
@@ -691,9 +624,9 @@ def pass_words(n: int, most: int) -> str:
     return f"Pass {int(n)} of up to {int(most)}"
 
 
-__all__ = ["ATTEMPTS_UNIT", "KINDS", "MAX_CHARS", "MENDED_UNIT", "QUALITY_TITLE", "amended", "atry", "mended_line",
+__all__ = ["KINDS", "MAX_CHARS", "QUALITY_TITLE",
            "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
            "machine_words",
-           "pass_words", "plain", "plan_lines", "quality_line", "review_line", "cfd_plan_lines",
-           "grid_plan_lines", "layer_cover_words", "length_words", "soften",
+           "pass_words", "plain", "plan_lines", "quality_line", "review_line",
+           "grid_plan_lines", "layer_cover_words", "soften",
            "stage_words", "still_words"]

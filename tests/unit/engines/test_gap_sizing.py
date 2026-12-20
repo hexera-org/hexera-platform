@@ -231,19 +231,6 @@ def test_the_estimate_at_approval_names_the_choice_only_over_the_limit():
     assert G.estimate_from_traits(T(), limit=8_000_000) is None
 
 
-# EXTERNAL FLOW: the gaps between the parts of a body (a wheel and its arch, a flap and its slot)
-
-def _two_blocks(gap: float):
-    """Two 100 mm blocks side by side, `gap` metres apart, as triangles in metres."""
-    def block(x0):
-        x1, y, z = x0 + 0.1, 0.1, 0.1
-        v = np.array([[x0, 0, 0], [x1, 0, 0], [x1, y, 0], [x0, y, 0],
-                      [x0, 0, z], [x1, 0, z], [x1, y, z], [x0, y, z]], dtype=float)
-        quads = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (0, 4, 7, 3)]
-        return [v[[a, b, c]] for a, b, c, d in quads] + [v[[a, c, d]] for a, b, c, d in quads]
-    return np.asarray(block(0.0) + block(0.1 + gap))
-
-
 # SNAPPY REFINES A NARROW SPOT BY DISTANCE FROM ITS OWN WALL, NOT BY A BOX ROUND IT
 
 
@@ -278,5 +265,3 @@ def test_the_fewer_cells_choice_is_never_offered():
     est = G.estimate_from_traits({"gap_cells": 2.0e7}, limit=8_000_000)
     assert est is not None and est.over_limit and not hasattr(est, "guidance")
     assert "NEVER ask this" in G.NARROW_GAPS_PARAM_SPEC.ask and "Leave it out" in G.NARROW_GAPS_PARAM_SPEC.ask
-
-

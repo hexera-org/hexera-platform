@@ -162,7 +162,7 @@ def test_the_quicker_mesh_is_not_planned_when_the_full_one_fits_the_standard_mac
 
 
 def _cells_before(tris: np.ndarray, size: float) -> list[np.ndarray]:
-    """cad/fea_joins._cells as it was (np.unique over the rows)."""
+    """cad/fea_joins' cells as they were (np.unique over the rows), before _cell_index."""
     key = np.floor(tris.mean(axis=1) / max(size, 1e-300)).astype(np.int64)
     _u, inv = np.unique(key, axis=0, return_inverse=True)
     inv = np.asarray(inv).ravel()
@@ -177,7 +177,9 @@ def test_the_joins_cells_are_the_same_cells_in_the_same_order(seed):
     rng = np.random.default_rng(seed)
     tris = rng.normal(scale=20.0, size=(5000, 3, 3)) - 7.0          # negative keys too
     for size in (0.5, 3.0, 40.0):
-        got, want = J._cells(tris, size), _cells_before(tris, size)
+        order, starts, ends = J._cell_index(tris, size)
+        got = [order[s:e] for s, e in zip(starts.tolist(), ends.tolist(), strict=True)]
+        want = _cells_before(tris, size)
         assert len(got) == len(want) and all(np.array_equal(a, b) and a.dtype == b.dtype for a, b in zip(got, want))
 
 

@@ -20,7 +20,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from meshpipeline.engines.checkmesh_validity import CHECKMESH_FATAL, fatal_defects
+from meshpipeline.engines.checkmesh_validity import fatal_defects
 
 logger = logging.getLogger(__name__)
 
@@ -37,8 +37,6 @@ _CM = {
     "max_aspect_ratio": re.compile(r"Max aspect ratio\s*=\s*([\d.eE+-]+)"),
     "skew_faces": re.compile(r"(\d+)\s+highly skew faces"),
 }
-#: checkMesh's validity failures: ONE reading for every OpenFOAM engine (engines/checkmesh_validity)
-_FATAL = CHECKMESH_FATAL
 
 
 def default_bashrc() -> str:

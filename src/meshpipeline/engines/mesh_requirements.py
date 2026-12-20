@@ -3264,8 +3264,6 @@ FLOW_FIELDS = ("near_wall", "local", "cells:target", "cells:ceiling", "cells:flo
 #: the flow planners on their calibrated estimates), and a wider band let real misses read as met (25% held 0.76 N as
 #: met; the flow route's 0.75-1.33 N held a third over). The shell plan's re-aim and the FEA plan's line use it too.
 COUNT_BAND = 0.15
-#: the same band under the name the typed-requests branch gave it (one number: COUNT_BAND)
-COUNT_TOLERANCE = COUNT_BAND
 #: NOTE-new6: "exactly N" is held to this share; a tolerance the user typed with the count ("500k +/- 5%") is theirs
 COUNT_EXACT = 0.02
 _COUNT_OWN = re.compile(r"(?:±|\+/-|\+-|\bwithin\b|\bplus or minus\b)\s*(\d+(?:\.\d+)?)\s*(?:%|percent\b)", re.I)

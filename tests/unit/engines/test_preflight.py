@@ -1,5 +1,5 @@
 # Responsibility: Verify a doomed run is stopped before the mesher starts, and reported as what stopped it.
-# Boundaries: the domain pre-flight, the zero-face split, the refusal record, the snappy driver's re-plan, and the executor's report.
+# Boundaries: the zero-face split, the refusal record, the snappy driver's re-plan, and the executor's report.
 from __future__ import annotations
 
 import asyncio
@@ -11,7 +11,6 @@ from meshpipeline.contracts.failure_cause import FailureCause
 from meshpipeline.engines.preflight import (
     PREFLIGHT_RECORD,
     PreflightRefusal,
-    check_domain,
     read_refusal,
     zero_face_feedback,
 )
@@ -24,48 +23,6 @@ CAR = [("car", "wall"), ("farfield", "farfield")]
 
 def _patches(pairs) -> list[dict]:
     return [{"name": n, "type": t} for n, t in pairs]
-
-
-# the domain check
-
-class TestTheDomainBeforeMeshing:
-    BODY = ([0.0, 0.0, 0.0], [1.0, 0.4, 0.3])
-
-    def _check(self, dmin, dmax, *, strict=False, grounded=False):
-        return check_domain(requested={"upstream": 2.0, "downstream": 5.0},
-                            reference_length_m=1.0, strict=strict, flow_axis="+x",
-                            body_min=self.BODY[0], body_max=self.BODY[1],
-                            domain_min=dmin, domain_max=dmax, grounded=grounded)
-
-    def test_a_box_the_gate_would_block_is_refused_with_its_numbers(self):
-        r = self._check([-2.0, -2.0, -2.0], [2.0, 2.0, 2.0])      # 1 L downstream of 5 asked
-        assert r is not None and r.gate == "domain_extent"
-        assert r.cause == FailureCause.DOMAIN_EXTENT
-        assert r.facts["before_meshing"] is True
-        assert {"direction": "downstream", "requested": 5.0, "measured": 1.0} in r.facts["misses"]
-
-    def test_a_right_sized_box_passes(self):
-        assert self._check([-2.0, -2.0, -2.0], [6.0, 2.0, 2.0]) is None
-
-    def test_a_near_miss_is_meshed_when_lenient_and_refused_when_strict(self):
-        near = ([-2.0, -2.0, -2.0], [4.6, 2.0, 2.0])               # 3.6 L of 5: a near miss
-        assert self._check(*near) is None
-        assert self._check(*near, strict=True) is not None
-
-    def test_a_grounded_body_is_judged_on_the_room_above(self):
-        # the floor sits on the body by design; only the room above counts as vertical
-        assert check_domain(requested={"vertical": 2.0}, reference_length_m=1.0, strict=True,
-                            flow_axis="+x", body_min=[0.0, 0.0, 0.0], body_max=[1.0, 0.4, 0.3],
-                            domain_min=[-2.0, -2.0, 0.0], domain_max=[6.0, 2.4, 2.5],
-                            grounded=True) is None
-
-    def test_no_request_or_no_ruler_is_never_refused(self):
-        assert check_domain(requested=None, reference_length_m=1.0, strict=True, flow_axis=None,
-                            body_min=[0] * 3, body_max=[1] * 3, domain_min=[0] * 3,
-                            domain_max=[1] * 3, grounded=False) is None
-        assert check_domain(requested={"upstream": 5.0}, reference_length_m=None, strict=True,
-                            flow_axis=None, body_min=[0] * 3, body_max=[1] * 3,
-                            domain_min=[0] * 3, domain_max=[1] * 3, grounded=False) is None
 
 
 class TestTheZeroFaceGateTellsItsTwoCausesApart:

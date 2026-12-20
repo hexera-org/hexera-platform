@@ -194,8 +194,9 @@ def _app():
 
 @pytest.fixture
 def tickets(monkeypatch):
+    from tests.ws_ticket_double import MemoryWsTicketStore
+
     import meshpipeline.contracts.ws_ticket as WT
-    from meshpipeline.adapters.ws_ticket.memory import MemoryWsTicketStore
     prev = WT._store
     WT.set_ws_ticket_store(MemoryWsTicketStore())
     yield WT

@@ -11,7 +11,6 @@ from pydantic import BaseModel
 
 import meshpipeline.settings.runtime as rtcfg
 from meshpipeline.api.security import org_dep, owner_dep, plan_dep
-from meshpipeline.cad.ingest.upload_check import STEP_HEADER_REFUSAL as _STEP_HEADER_REFUSAL
 from meshpipeline.contracts.intake_formats import (
     ACCEPTED_SUFFIXES,
     refusal_suffix,
@@ -132,10 +131,6 @@ def checked_upload(dest: Path, suffix: str) -> tuple[Path, str]:
                     suffix, verdict.suffix)
         return moved, verdict.suffix
     return dest, suffix
-
-
-STEP_HEADER_REFUSAL = _STEP_HEADER_REFUSAL
-
 
 
 async def _save_part(part: UploadFile, dest: Path, budget: int) -> int:

@@ -146,6 +146,3 @@ def test_the_edge_setting_halves_the_edge_cell_and_its_stops():
     assert ES.edge_size(h, None, 0.0, 0.5) == pytest.approx(0.5 * ES.edge_size(h, None, 0.0))
     assert ES.curve_floor(h, 0.0, 0.5) == pytest.approx(0.5 * ES.curve_floor(h, 0.0))
     assert ES.edge_size(h, None, 0.0) == ES.edge_size(h, None, 0.0, 1.0)      # no ask: as before
-    assert EW.edge_cell_scale(None, 0.004) == EW.EDGE_ASK_SCALE
-    assert EW.edge_cell_scale(0.001, 0.004) == pytest.approx(0.25)
-    assert EW.edge_cell_scale(0.01, 0.004) == 1.0

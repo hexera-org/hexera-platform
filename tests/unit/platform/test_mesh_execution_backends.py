@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import pytest
+from tests.mesh_executor_double import LocalMeshExecutor
 
 import meshpipeline.settings.providers as provcfg
-from meshpipeline.adapters.mesh_execution.local import LocalMeshExecutor
 from meshpipeline.contracts.mesh_execution import MeshExecutor, run_mesh, set_mesh_executor
 from meshpipeline.runtime.composition import build_mesh_executor
 
@@ -68,7 +68,7 @@ def test_meshing_without_a_composed_executor_fails_loudly():
 
 # the local executor: real, in-process dispatch
 def test_the_local_executor_meshes_through_the_neutral_engine_dispatch(monkeypatch, tmp_path):
-    import meshpipeline.adapters.mesh_execution.local as local_mod
+    import meshpipeline.engines.dispatch as dispatch_mod
 
     called: dict = {}
 
@@ -76,7 +76,7 @@ def test_the_local_executor_meshes_through_the_neutral_engine_dispatch(monkeypat
         called.update(workspace=workspace, engine=engine, timeout=timeout)
         return {"rc": 0, "timed_out": False, "log_tail": "meshed"}
 
-    monkeypatch.setattr(local_mod, "run_engine_local", _fake_dispatch)
+    monkeypatch.setattr(dispatch_mod, "run_engine_local", _fake_dispatch)
     out = LocalMeshExecutor().run(tmp_path, engine="gmsh", timeout=60)
     assert out == {"rc": 0, "timed_out": False, "log_tail": "meshed"}
     assert called["engine"] == "gmsh" and called["timeout"] == 60

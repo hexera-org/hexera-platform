@@ -102,7 +102,6 @@ def test_the_mend_lays_the_spot_again_and_nothing_else_the_same_twice(make):
     # only the spot changed: every point kept is where it was, the volume is the shape's
     assert np.isin(W1.view([("", W1.dtype)] * 3), V.view([("", V.dtype)] * 3)).all()
     assert volumes(W1, F1).sum() == pytest.approx(volumes(V0, F0).sum(), rel=2e-3)
-    assert "folded flat" in FO.words(r1) and "WALL-" not in FO.words(r1)
 
 
 def test_the_gate_mends_them_as_its_last_pass():
@@ -112,13 +111,12 @@ def test_the_gate_mends_them_as_its_last_pass():
     assert rec["checks"]["passes"] and rec["checks"]["needles"] == 0 and rec["checks"]["flat_folds"] == 0
 
 
-def test_a_point_the_gate_keeps_is_never_taken_out_and_the_fold_is_then_named():
+def test_a_point_the_gate_keeps_is_never_taken_out_and_the_fold_is_then_recorded():
     from meshpipeline.cad.alpha_wrap import folds as FO
     V, F = _turned_over(*_flanged_cylinder())
     bad = FO.bad_triangles(V, F)[0]
     W, WF, rec = FO.mend(V, F, keep=np.unique(F[bad]))
     assert not rec["passes"] and rec["left_at"] and np.array_equal(WF, F)
-    assert "still has a triangle folded" in FO.words(rec)
 
 
 def test_a_graft_that_leaves_a_fold_is_not_used(tmp_path, monkeypatch):

@@ -151,11 +151,6 @@ def read_by_reader() -> list[Control]:
     return [c for c in CONTROLS.values() if not c.field]
 
 
-def by_field(name: str) -> Control | None:
-    """The control an existing reader field is (growth, ...), or None."""
-    return next((c for c in CONTROLS.values() if c.field == name), None)
-
-
 def prompt_lines() -> str:
     """The reader's instructions for `controls`, generated from the table."""
     lines = []
@@ -198,4 +193,4 @@ def lane_of(lane: str, key: str) -> str | NotHere | Legacy | None:
 
 
 __all__ = ["CONTROLS", "KINDS", "LANES", "RULE", "STAGES", "WHERE", "WHOLE_MESH", "Control", "Legacy", "NotHere",
-           "asked_words", "by_field", "lane_of", "place_of", "prompt_lines", "read_by_reader"]
+           "asked_words", "lane_of", "place_of", "prompt_lines", "read_by_reader"]

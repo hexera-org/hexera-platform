@@ -321,12 +321,12 @@ modes.
 
 ## Data collection
 
-One switch, default on. With it on, a run's captured operations are stored per tenant and the
+One switch, default off (opt-in). With it on, a run's captured operations are stored per tenant and the
 finished run is exported to the local corpus; with it off nothing optional is recorded.
 
 | Key | Default | Notes |
 |---|---|---|
-| `DATA_COLLECTION_ENABLED` | `true` | the only data-collection setting |
+| `DATA_COLLECTION_ENABLED` | `false` | the only data-collection setting; opt-in |
 | `DATA_ROOT` | `./data` | operational per-job files; the stack sets `/srv/data` in containers |
 | `CORPUS_DIR` | `./data/corpus` | written only while collection is on; **not swept**: see below |
 
@@ -667,8 +667,8 @@ derived from it rather than as their own literal paths. Setting either one expli
 just that one.
 
 `STATIC_DIR` is the browser client the API serves at `/ui`. The relative default finds the
-repository's `ui/` on a host and the installed `/srv/ui` in the image; an explicit override wins
-over both. If the resolved directory does not exist the API still starts and still serves its
+repository's `apps/console/public/static` on a host and the installed `/srv/apps/console/public/static`
+in the image; an explicit override wins over both. If the resolved directory does not exist the API still starts and still serves its
 API: it logs that the directory is missing and leaves `/ui` and `/static` unmounted.
 
 ## Complete settings roster

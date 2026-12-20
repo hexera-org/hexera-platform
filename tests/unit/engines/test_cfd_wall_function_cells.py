@@ -10,9 +10,7 @@ from __future__ import annotations
 import pytest
 from tests.unit.engines.test_cfd_wall_treatment import OK_INTERNAL, PATCHES, SHM, _num
 from tests.unit.engines.test_layer_census import _write_column_mesh
-from tests.unit.engines.test_thin_plate_refinement import _plate
 
-from meshpipeline.cad.thin_features import thin_refinement_boxes
 from meshpipeline.contracts import flow_conditions as FC
 from meshpipeline.engines import cfd_requirements as CR
 from meshpipeline.engines import layer_census as LC
@@ -149,40 +147,7 @@ def test_the_y_plus_row_names_the_jump_instead_of_no_layer(tmp_path):
     assert old["met"] is False and "layers of that height stand on 0% of the wall" in old["delivered"]
 
 
-# -- CFDREQ-24: a thin feature's cells under a wall-function layer -----------------------------------------------------
-
-def test_a_thin_spot_is_refined_only_to_one_cell_across_when_two_would_squash_the_layer():
-    # a 2.2 mm wall under a 3.42 mm wall cell and a 1.92 mm first layer: two across wanted 0.86 mm cells (+2)
-    plain = thin_refinement_boxes(_plate(0.0022), cell_m=0.00342)
-    assert plain and plain[0]["level_bump"] == 2 and plain.layer_note == ""
-    held = thin_refinement_boxes(_plate(0.0022), cell_m=0.00342, keep_cell_m=0.00192 / 2.0)
-    assert held and held[0]["level_bump"] == 1                  # 1.71 mm: one across, the plate still captured
-    assert 0.00342 / 2 <= 0.0022 and "one across" in held.layer_note and "finer than" not in held.layer_note
-
-
-def test_a_feature_thinner_than_the_layer_suits_keeps_the_cells_it_needs_and_says_so():
-    held = thin_refinement_boxes(_plate(0.0006), cell_m=0.00342, keep_cell_m=0.00096)
-    assert held and 0.00342 / 2 ** held[0]["level_bump"] <= 0.0006      # still captured
-    assert "stands under thinner cells" in held.layer_note
-
+# -- CFDREQ-24 / 29: the keep cell under a wall-function layer ----------------------------------------------------------
 
 # -- CFDREQ-29: no thinner cell above the wall-function layer -----------------------------------------------------------
 
-def test_a_thin_spot_no_reachable_level_captures_is_not_refined_under_a_wall_function_layer():
-    # a 0.03 mm reading under 2.628 mm wall cells: even +4 (0.164 mm) is wider than it, so the refinement captures
-    # nothing and only puts the 1.57 mm layer on cells it cannot stand on
-    plate, cell, keep = _plate(0.00003), 0.002628, 0.001569 / CR.FIRST_CAP_REL
-    plain = thin_refinement_boxes(plate, cell_m=cell)
-    assert plain and plain[0]["level_bump"] >= 1             # no layer to keep: refined as before
-    held = thin_refinement_boxes(plate, cell_m=cell, keep_cell_m=keep)
-    assert not held                                          # no box: the wall keeps its cells
-    assert held.thinnest_m == pytest.approx(0.00003, rel=0.2)
-    assert "were not refined" in held.layer_note and "2.63 mm cells there" in held.layer_note
-    assert "stands under thinner cells" not in held.layer_note
-
-
-def test_a_thin_spot_the_levels_capture_is_still_refined_under_a_wall_function_layer():
-    # CFDREQ-24's plate: 2.2 mm under 3.42 mm cells, +1 gives 1.71 mm - one across, captured - so it is kept
-    held = thin_refinement_boxes(_plate(0.0022), cell_m=0.00342, keep_cell_m=0.00192 / CR.FIRST_CAP_REL)
-    assert held and held[0]["level_bump"] == 1
-    assert "were not refined" not in held.layer_note

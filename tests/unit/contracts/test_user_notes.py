@@ -92,10 +92,8 @@ def test_every_workspace_gets_the_file_and_a_run_without_notes_gets_none(tmp_pat
     assert un.write_file(tmp_path, notes)
     text = (tmp_path / un.NOTES_FILE).read_text(encoding="utf-8")
     assert SPEC in text and "typed in the notes box" in text
-    assert SPEC in un.workspace_block(tmp_path, consumer="builder_workspace")
     assert not un.write_file(tmp_path, [])
     assert not (tmp_path / un.NOTES_FILE).exists()
-    assert un.workspace_block(tmp_path, consumer="builder_workspace") == ""
 
 
 def test_a_remark_is_one_plain_line_best_effort(tmp_path):

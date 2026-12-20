@@ -138,35 +138,3 @@ def test_a_map_that_cannot_place_the_seed_drops_nothing(tmp_path):
     W = np.asarray(read_stl_triangles(wall), dtype=float).reshape(-1, 3, 3)
     # no caps: the channel's space runs out of both ends to the open air round the part - a leak, the map says nothing
     assert not P.FluidMap(W, None, SEED, hollow=True).ok
-
-
-def test_the_thin_note_never_says_a_dropped_spot_was_refined():
-    # CFDREQ-24 x CFDREQ-29 (cad/thin_features): a 0.05 mm reading no reachable level captures is dropped, a 2.2 mm
-    # plate beside it is refined - the note says the 0.05 mm spot was NOT refined, never "refined to ... one across"
-    from tests.unit.engines.test_thin_plate_refinement import _plate
-
-    from meshpipeline.cad.thin_features import thin_refinement_boxes
-    from meshpipeline.engines import cfd_requirements as CR
-    far = _plate(0.0022) + np.array([0.12, 0.0, 0.0])
-    held = thin_refinement_boxes(np.concatenate([_plate(0.00005), far]), cell_m=0.002628,
-                                 keep_cell_m=0.001569 / CR.FIRST_CAP_REL)
-    assert held                                                # the 2.2 mm plate keeps its box
-    assert "were not refined" in held.layer_note
-    assert "refined to" not in held.layer_note and "one across" not in held.layer_note
-
-
-def test_the_named_gap_reaches_the_delivery_in_one_plain_line(tmp_path):
-    from types import SimpleNamespace
-
-    from meshpipeline.application.final_result import FLUID_GAP_NAMED, RunOutcome, fluid_gap_named_caveat
-    from meshpipeline.engines import gap_sizing as GS
-    plan = SimpleNamespace(spots=126, narrowest_m=0.00024, where_m=(0.0137, 0.0036, -0.0049), needed=13.0e6, rule=13.0,
-                           regions=[{"radius_m": 0.00012}, {"radius_m": 0.0005}])
-    words = GS.write_named(tmp_path, plan)
-    assert "about 0.24 mm to 1 mm wide" in words and "15 million cells" in words and "ask for it" in words
-    assert "13 cells across" in words
-    c = fluid_gap_named_caveat(RunOutcome(executor_success=True, quality=GS.named_quality(tmp_path)))
-    assert c is not None and c["kind"] == FLUID_GAP_NAMED and c["words"] == words
-    assert fluid_gap_named_caveat(RunOutcome(executor_success=False, quality=GS.named_quality(tmp_path))) is None
-    # a pass with nothing to name leaves no record behind
-    assert GS.write_named(tmp_path, None) == "" and GS.named_quality(tmp_path) == {}

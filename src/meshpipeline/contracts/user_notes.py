@@ -685,19 +685,6 @@ def chat_block(notes: Any, *, consumer: str = "chat", limit: int = PROMPT_CHARS)
               "is guidance, not a promise: do not claim a size or a count the note does not give.")
 
 
-def workspace_block(workspace: Any, *, consumer: str, limit: int = PROMPT_CHARS) -> str:
-    """The notes block for a step that holds only the attempt's workspace: user_notes.txt as
-    written there ('' when the run has no notes)."""
-    _reader(consumer)
-    try:
-        text = (Path(workspace) / NOTES_FILE).read_text(encoding="utf-8").strip() if workspace else ""
-    except OSError:
-        return ""
-    if len(text) > limit:
-        text = text[:limit] + f"\n... (cut here; the full notes are in {NOTES_FILE})"
-    return text
-
-
 # #
 # the result's line (best effort, never a check)
 # #
@@ -811,5 +798,5 @@ __all__ = ["ATTACHED_TEXT_MAX", "ATTACHMENT_KEYS", "FACE_KEYS", "carried", "for_
            "answers_now", "asked", "capture", "chat_block", "clean", "clicked", "context_block", "drop_remark", "is_skip", "make", "says_internal_ids",
            "merge", "own_notes", "MAX_ANSWERS_CHARS", "PLAN_LEAD", "said",
            "prompt_block", "SYSTEM_LEADS", "system_written", "without_lead",
-           "read_remarks", "record_remark", "render", "result_lines", "workspace_block",
+           "read_remarks", "record_remark", "render", "result_lines",
            "write_file"]
