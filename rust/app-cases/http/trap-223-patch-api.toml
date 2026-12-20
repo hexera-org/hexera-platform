@@ -7,12 +7,11 @@ body = '{"name": "Plain"}'
 X-User-Id = "recorder-user"
 
 [response]
-status = 429
+status = 404
 optional_headers = []
 
 [response.headers]
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
-retry-after = "[..]"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

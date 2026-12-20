@@ -1,1 +1,1 @@
-{"detail":"Rate limit exceeded, retry shortly"}
+{"detail":[{"type":"missing","loc":["body","auto_accept_repairs"],"msg":"Field required","input":{}}]}

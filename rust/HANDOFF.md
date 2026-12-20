@@ -18,6 +18,7 @@ step at a time through `rust/capped.sh`).
 - Recording loop: add requests to `rust/app-cases/http-inputs.jsonl` (destructive ones last) ->
   `rust/capped.sh rust-anything app record . --http --ready "GET /readyz" --ready-timeout 120 --db-reset "$PWD/rust/tools/db_reset.sh" --normalize timestamps --normalize uuids --normalize key-order --inputs rust/app-cases/http-inputs.jsonl --timeout 60 -- rust/tools/run_api.sh '{port}'`
   -> `python3 -I rust/tools/narrow_cases.py rust/app-cases/http` -> `rust-anything app replay .` must be 100%.
+  Export `rust/tools/record.env` with the stack env when replaying through the front door (ADR-011).
 - Wiring loop: write glue in `rust/app/src/units/<unit>.rs`, then with the stack env exported
   (`set -a; . stack.env; set +a`) run `$RA app wire . <unit>-rs --skip-gate [--route ...all routes of that unit...]`.
 - Status: replay 582/582 through the front door, fallback 89.5%. Routes in Rust and units: see MAP.md. Shared app

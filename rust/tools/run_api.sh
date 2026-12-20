@@ -4,5 +4,5 @@
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:-/tmp/claude-1000/s/762642848952/scratchpad/stack/stack.env}"
-set -a; . "$ENV_FILE"; set +a
+set -a; . "$ENV_FILE"; if [ "${HEXERA_RECORD_LIMITS:-1}" = 1 ]; then . "$ROOT/rust/tools/record.env"; fi; set +a
 exec "$ROOT/.venv/bin/uvicorn" meshpipeline.runtime.api_server:app --host 127.0.0.1 --port "${1:-${PORT:?}}" --workers 1

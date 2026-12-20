@@ -103,3 +103,15 @@ Decision: `bridge --force` is used only for a file whose own imports do not incl
 dependency, checked before each use and noted in MAP.md. It is never used on a file that imports
 the blocker. No other `--force` or `--accept-*` flag is covered by this.
 Consequences: The forced unit still has to pass `diff` and `gate` unloosened before it is wired.
+
+## ADR-011: Recordings run with the rate limits raised
+Status: accepted (2026-12-20)
+Context: A recording sends a few hundred requests a minute as one caller, so with the default limits
+(240 per caller per minute) 300 of 582 cases recorded the limiter's 429 instead of the route's own
+behaviour, hiding exactly the routes still to port.
+Decision: The recording stack loads `rust/tools/record.env` (limits of a million per minute) for the
+Python API, and the front door is replayed with the same file exported. The limiter itself is proven
+separately, against Python, by a dedicated check rather than by masked route cases.
+Consequences: Replay no longer exercises the 429 path; the limiter needs its own comparison check
+(listed in MAP.md until it exists).
+

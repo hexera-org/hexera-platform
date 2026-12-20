@@ -1,1 +1,1 @@
-{"detail":"Rate limit exceeded, retry shortly"}
+{"detail":[{"type":"missing","loc":["body","session_id"],"msg":"Field required","input":{}}]}

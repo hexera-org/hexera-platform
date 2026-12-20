@@ -6,12 +6,11 @@ path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys/0d0e0000-0000-4000-8000-0000000000
 X-User-Id = "recorder-user"
 
 [response]
-status = 429
+status = 404
 optional_headers = []
 
 [response.headers]
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
-retry-after = "[..]"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

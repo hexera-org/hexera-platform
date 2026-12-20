@@ -42,7 +42,8 @@ answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `
 Redis queues (envelope captured from a real `apply_async`; round trip proven by `rust/tools/check_celery_message.py`,
 which decodes a Rust-written message with Celery's own consumer). Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
-decided before counting so nothing is counted twice). Replay: `rust/capped.sh rust-anything app replay .`
+decided before counting so nothing is counted twice). Rate limiting is proven by `rust/tools/check_rate_limit.sh` (same 429 onset as Python alone, mixed Rust and Python
+routes; ADR-011 raises the limits for recordings). Replay: `rust/capped.sh rust-anything app replay .`
 (local stack: `rust/tools/db_reset.sh`, `rust/tools/run_api.sh`).
 
 ## Units
