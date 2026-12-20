@@ -124,11 +124,17 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             || route.ends_with("/plan-sizes")
             || route.ends_with("/thickness");
         if off_first {
-            if !geometry_files::off_first(route) || canonical_param(&params, "session_id").is_none()
-            {
+            let Some(session_id) = canonical_param(&params, "session_id") else {
                 return to_python(req).await;
+            };
+            if geometry_files::off_first(route) {
+                return geometry_files::while_off(route, req).await;
             }
-            return geometry_files::while_off(route, req).await;
+            // with the check on: the thickness through the geometry service (ADR-012) when one is deployed
+            if route.ends_with("/thickness") && crate::geometry::configured() {
+                return geometry_files::thickness(session_id, req).await;
+            }
+            return to_python(req).await;
         }
         let Some(session_id) = canonical_param(&params, "session_id") else {
             return to_python(req).await;

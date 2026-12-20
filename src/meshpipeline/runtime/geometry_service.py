@@ -4,7 +4,7 @@
 #             arguments, calls the application function the Python API route calls, and returns its value as JSON;
 #             it reads no tenant data the caller did not name and decides nothing about ownership (the backend has
 #             checked the session belongs to the caller before it asks).
-# Collaborates with: rust/app/src/geometry.rs (the client); application/face_pick.py.
+# Collaborates with: rust/app/src/geometry.rs (the client); application/face_pick.py, application/wall_map.py.
 #
 # Run: python -m meshpipeline.runtime.geometry_service   (binds GEOMETRY_SERVICE_HOST:GEOMETRY_SERVICE_PORT,
 #      default 127.0.0.1:8090; refuses to start without GEOMETRY_SERVICE_TOKEN).
@@ -32,8 +32,13 @@ def _face_among(args: dict):
     return face_pick.face_among(str(args["session_id"]), args["point_m"], args.get("names") or [])
 
 
+def _wall_map(args: dict):
+    from meshpipeline.application import wall_map
+    return wall_map.payload(str(args["session_id"]))
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
-FUNCTIONS = {"face_at": _face_at, "face_among": _face_among}
+FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map}
 
 
 def _token() -> str:

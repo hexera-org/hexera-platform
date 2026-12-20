@@ -77,7 +77,8 @@ Python geometry workers through (an open design item in HANDOFF.md).
 Reads of stored facts only (API-NO-CAD), but through numpy: face maps loaded from stored arrays, `np.unique`
 ordering, float sums. They need careful units of their own (application/face_pick, plan_sizes.merged, wall_map).
 
-- `GET /api/v1/geometry/{session_id}/check/thickness`, `.../check/plan-sizes`,
+- `GET /api/v1/geometry/{session_id}/check/plan-sizes`, (the Thickness view is in Rust through the geometry service when it
+  is configured),
   `.../check/model`, `.../check/parts`, `GET /api/v1/geometry/{session_id}/check` (the stage's main read).
 
 ## Scale

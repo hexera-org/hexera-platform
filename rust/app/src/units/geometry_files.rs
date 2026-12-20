@@ -334,3 +334,36 @@ pub async fn face_at(session_id: uuid::Uuid, req: Request) -> Response {
         Err(e) => python_api::server_error("geometry_files", e),
     }
 }
+
+/// `GET /api/v1/geometry/{session_id}/check/thickness` (`get_check_thickness`) with the check on: the wall measured
+/// under every face, from the stored FEA measurement on the kept face map, computed by the geometry service
+/// (`wall_map.payload`). The caller has checked the switch is on and a service is configured.
+pub async fn thickness(session_id: uuid::Uuid, req: Request) -> Response {
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("geometry_files", "unexpected credential");
+        }
+    };
+    match owned(&p, session_id).await {
+        Ok(true) => {}
+        Ok(false) => return refused(StatusCode::NOT_FOUND, "Session not found"),
+        Err(e) => return python_api::server_error("geometry_files", e),
+    }
+    let args = json!({ "session_id": session_id.hyphenated().to_string() });
+    match crate::geometry::call("wall_map", &args).await {
+        Ok(serde_json::Value::Null) => refused(
+            StatusCode::NOT_FOUND,
+            "No wall thickness was measured for this part.",
+        ),
+        Ok(view) => python_api::json(StatusCode::OK, &view),
+        Err(e) => python_api::server_error("geometry_files", e),
+    }
+}

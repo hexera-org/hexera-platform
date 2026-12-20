@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at asked of
+# The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at and
+# GET .../check/thickness (with the check on; wall_map.payload) asked of
 # the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
@@ -10,7 +11,7 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
 GS_ENV="$(mktemp -p "$LOGS" geometry-service-env.XXXX)"
-{ grep -v '^GEOMETRY_SERVICE_' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; } > "$GS_ENV"
+{ grep -v '^GEOMETRY_SERVICE_\|^GEOMETRY_CHECK_ENABLED=' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; echo 'GEOMETRY_CHECK_ENABLED=true'; } > "$GS_ENV"
 set -a; . "$GS_ENV"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$GS_ENV"
 FALLBACKS="$LOGS/geometry-service-fallbacks.log"
@@ -39,7 +40,14 @@ fm = FM.from_triangles(tris, scale_to_m=0.001)
 sid = "0a5e0000-0000-4000-8000-000000000005"
 kept = face_pick.keep(sid, fm)
 assert kept, "the face map was not kept"
-record = {"status": "ready", "session_id": sid, "facts": {face_pick.FACT_KEY: kept, "scale_to_m": 0.001}}
+# the wall the check measured under three of the faces (cad/fea_measure's record), for the Thickness view
+measure = {"scale_to_m": 0.001, "faces": {
+    "Region_1": {"thickness_wall_mm": 2.5, "thin_spots": [{"thickness_mm": 1.25, "at_mm": [1.0, 2.0, 0.0]},
+                                                          {"thickness_mm": 3.0, "at_mm": [5.0, 5.0, 0.0]}]},
+    "Region_2": {"thickness_min_mm": 3.0}, "Region_4": {"relief": True, "thickness_wall_mm": 9.0}},
+    "thickness": {"min_mm": 1.0, "at_mm": [0.5, 0.5, 0.5]}}
+record = {"status": "ready", "session_id": sid,
+          "facts": {face_pick.FACT_KEY: kept, "scale_to_m": 0.001, "fea_measure": measure}}
 import tempfile, pathlib
 with tempfile.TemporaryDirectory() as tmp:
     path = pathlib.Path(tmp) / "scout.json"
@@ -65,10 +73,15 @@ CASES = [(S5, {"point_m": [0.005, 0.005, 0.0]}), (S5, {"point_m": [0.005, 0.005,
          (S5, {"point_m": [0.005, 0.0, 0.005], "normal": [0.0, -1.0, 0.0], "extra": 1}),
          (S6, {"point_m": [0.005, 0.005, 0.0]}), (S1, {"point_m": [0, 0, 0]}), (SB, {"point_m": [0, 0, 0]}),
          (S5, {"point_m": [0.005, 0.005]}), (S5, {"point_m": ["0.005", 0.005, 0]})]
-LEFT = 2  # the last two bodies are pydantic's to judge
+CASES += [(S5, None), (S6, None), (S1, None), (SB, None), ("%7B" + S5 + "%7D", None)]  # the Thickness view
+LEFT = 2  # the two bodies pydantic judges
 def ask(port, sid, body):
-    req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/faces/at", data=json.dumps(body).encode(),
-                                 headers={"X-User-Id": "recorder-user", "Content-Type": "application/json"})
+    if body is None:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/thickness",
+                                     headers={"X-User-Id": "recorder-user"})
+    else:
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/faces/at", data=json.dumps(body).encode(),
+                                     headers={"X-User-Id": "recorder-user", "Content-Type": "application/json"})
     try:
         r = urllib.request.urlopen(req)
     except urllib.error.HTTPError as e:
