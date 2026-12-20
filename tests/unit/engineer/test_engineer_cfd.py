@@ -238,7 +238,7 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
     from meshpipeline.agents.intake.agent import _opus_part
     from meshpipeline.application import shell_check
 
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
 
     def st(purpose, *, plan=False):
         return {"session_id": "s1", "purpose": purpose, "dimensionality": "3D", "messages": [],
@@ -253,7 +253,7 @@ def test_the_intake_asks_no_flow_conditions_under_the_engineers_cfd_plan(monkeyp
         assert _opus_part(st("structural", plan=plan), ref("bracket.step"))      # an FEA solid is Opus's too
     assert not _opus_part(st("external_cfd"), ref("board.ecxml"))                # a whole thermal model is not
     assert not _opus_part(st("external_cfd"), None)                              # nor anything before an upload
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("shell", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
     assert not _opus_part(st("structural"), ref("panel.step"))                   # nor a shell
 
 

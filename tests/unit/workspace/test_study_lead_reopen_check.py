@@ -59,10 +59,12 @@ def named(monkeypatch):
 
 
 async def _plan_step(monkeypatch, said: str, declaration: str, early: str, job: str, turn, **kw):
-    """THE PLAN STEP AS PRODUCTION REACHES IT on a part uploaded as CAD: Opus answers from the upload on and puts its
-    plan on the card (18 Dec), and the card's Proceed makes the approval record (message.arm_for_press)."""
+    """THE PLAN STEP AS PRODUCTION REACHES IT on a part uploaded as CAD: Opus answers from the upload on, sets the route
+    from the words (its set_route: no word pattern reads them, decision 3) and puts its plan on the card (18 Dec), and
+    the card's Proceed makes the approval record (message.arm_for_press)."""
     from meshpipeline.contracts.geometry_source import GeometrySourceRef
     world = await _run(monkeypatch, [("say", said)])
+    world.session.messages = pm.with_route_set(world.session.messages, "fea" if job == "fea" else "external_cfd")
     world.session.geometry_source = SimpleNamespace(suffix_hint=".step", original_filename="part.step")
     part = GeometrySourceRef.from_payload({
         "source_id": "src-1", "owner_id": "alice", "object_key": "geometry/src-1/part.step", "sha256": "0" * 64,

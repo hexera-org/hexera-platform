@@ -32,12 +32,14 @@ BIG = {"measured": True, "basis": "cad", "bodies": 3, "hot_spots": [{}] * 1764, 
 @pytest.fixture
 def naming(monkeypatch):
     """The FEA naming of a measured CAD part, with every way to the rule sizing recorded: the sizing itself and the
-    hand-off to a sizing VM. `mesh_as` is the stage's settled choice (nothing confirmed yet: solid)."""
+    hand-off to a sizing VM. `mesh_as` is the stage's settled choice (nothing confirmed yet: solid); `opus` the
+    OPUS_STAGE marker the naming reads ({}: Opus's part, as the upload keeps it; None: a part an older route answers);
+    `started` the shell checks started, `read` the mesh-as model readings."""
     stored = {"status": gc.STATUS_SCOUTED, "source": dict(SOURCE),
               "facts": {"input_kind": "solid-body", "flow": "external", "openings": [], "notes": [],
                         "size_mm": [200.0, 100.0, 5.0], "solids": 1, "scale_to_m": 0.001, "unit_assumed": False},
               "snapshots": []}
-    seen = SimpleNamespace(sized=[], sent=[], landed={}, mesh_as="solid")
+    seen = SimpleNamespace(sized=[], sent=[], landed={}, mesh_as="solid", opus={}, started=[], read=[])
     monkeypatch.setattr(gc, "_wait_for_scout", lambda sid, **_k: stored)
     monkeypatch.setattr(gc, "store_status",
                         lambda sid, status, step, **kw: seen.landed.update(status=status, **kw) or seen.landed)
@@ -46,8 +48,12 @@ def naming(monkeypatch):
     monkeypatch.setattr(gc, "keep_face_map", lambda *a, **k: None)
     monkeypatch.setattr(gc, "size_fea_plan", lambda sid, *a, **k: seen.sized.append(sid) or {"sized": True})
     monkeypatch.setattr(BS, "send_away", lambda sid, *a, **k: seen.sent.append(sid) or True)
-    monkeypatch.setattr(shell_check, "start", lambda *a, **k: False)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: (seen.mesh_as, ""))
+    monkeypatch.setattr(shell_check, "start", lambda *a, **k: seen.started.append(a) and False)
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: seen.mesh_as)
+    monkeypatch.setattr(gc, "read_opus_stage", lambda sid: seen.opus)
+    from meshpipeline.application import mesh_as
+    real = mesh_as.read_mesh_as_sync
+    monkeypatch.setattr(mesh_as, "read_mesh_as_sync", lambda text, **k: seen.read.append(text) or real(text, **k))
     return seen
 
 
@@ -60,7 +66,23 @@ def test_an_opus_fea_solid_before_the_plan_step_starts_no_sizing(naming):
     assert BS.predicted_worker_s(out["facts"][FACT_KEY]) > BS.THRESHOLD_S  # (it would have gone to a VM)
 
 
+def test_on_opus_s_part_the_naming_reads_no_word_and_starts_no_mid_surface(naming):
+    # (decision 3: shell or solid is Opus's call - no word table, no mesh-as model, no background mid-surface)
+    out = gc._name(session_id="s1", owner_id="o", purpose_text="a shell mesh of this bracket for stress testing",
+                   interpretation=None)
+    assert out["status"] == gc.STATUS_READY
+    assert naming.read == [] and naming.started == [] and naming.sized == []
+    assert out["facts"][gc.MESH_AS_KEY]["value"] == ""
+
+
+def test_a_part_an_older_route_answers_gets_its_background_mid_surface(naming):
+    naming.opus = None
+    gc._name(session_id="s1", owner_id="o", purpose_text="stress testing of this bracket", interpretation=None)
+    assert naming.read and len(naming.started) == 1
+
+
 def test_a_shell_said_in_the_words_is_still_sized(naming):
+    naming.opus = None              # (Opus said it does not mesh a shell: the older route answers)
     out = gc._name(session_id="s1", owner_id="o", purpose_text="a shell mesh of this bracket for stress testing",
                    interpretation=None)
     assert naming.sized == ["s1"]
@@ -71,6 +93,7 @@ def test_a_shell_said_in_the_words_is_still_sized(naming):
 
 def test_a_shell_already_confirmed_on_the_stage_is_still_sized(naming):
     # (a naming run again after a unit change, on a part the stage settled as a shell or shell + solid)
+    naming.opus = None              # (the stage settled a shell: not Opus's part, the marker removed)
     for kind in ("shell", "mixed"):
         naming.mesh_as = kind
         gc._name(session_id=f"s-{kind}", owner_id="o", purpose_text="stress testing", interpretation=None)
@@ -78,9 +101,10 @@ def test_a_shell_already_confirmed_on_the_stage_is_still_sized(naming):
 
 
 def test_unknown_is_opus_s_solid_and_nothing_starts(monkeypatch):
-    def broken(sid, notes=None):
+    def broken(sid):
         raise RuntimeError("store down")
-    monkeypatch.setattr(shell_check, "confirmed_choice", broken)
+    monkeypatch.setattr(gc, "read_opus_stage", lambda sid: None)
+    monkeypatch.setattr(shell_check, "stage_choice", broken)
     assert gc.rule_sizing_due("s1", {}) is False
 
 
@@ -124,7 +148,8 @@ def stage(monkeypatch):
                               geometry_interpretation_id=uuid.uuid4(), intake_gate={}, purpose="", dimensionality="",
                               intake_patches=[], user_notes=[], request_txt=None,
                               geometry_source=SimpleNamespace(suffix_hint=".step", original_filename="part.step"),
-                              messages=[{"role": "user", "content": "stress testing of this bracket"}])
+                              messages=pm.with_route_set([{"role": "user", "content": "stress testing of this bracket"}],
+                                                         "fea"))
     seen = SimpleNamespace(mesh_as="solid", older=[])
 
     async def _owned(session_id, owner_id, organization_id):
@@ -141,7 +166,7 @@ def stage(monkeypatch):
         yield SimpleNamespace(commit=AsyncMock())
     monkeypatch.setattr(dbmod, "get_db", _db)
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: seen.mesh_as)
     monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: (seen.mesh_as, ""))
 
     async def _stand(session_id, facts, sess, owner_id, organization_id):
@@ -195,12 +220,13 @@ async def test_the_model_panel_runs_no_word_reader_on_any_part_opus_owns(stage, 
     # a CFD part round a body, before the plan step: Opus's too (solid_path alone left it out)
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW, topology="external"))
     monkeypatch.setattr(CE, "engineer_upload", lambda ref: True)
-    stage.session.messages = [{"role": "user", "content": "airflow around it"}]
+    stage.session.messages = pm.with_route_set([{"role": "user", "content": "airflow around it"}], "external_cfd")
     assert EC.owns(stage.session) and not EC.solid_path(stage.session)
     assert (await stage.route.read_check_model(SID, "alice", "org-1")) == {"status": "none"}
     assert stage.seen.older == []
     # a shell is not Opus's: its panel is read and drawn, the reader's verdicts with it
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
+    stage.session.messages = pm.with_route_set([{"role": "user", "content": "stress testing"}], "fea")
     stage.seen.mesh_as = "shell"
     assert (await stage.route.get_check_model(SID, "alice", "org-1"))["rows"][0]["status"] == "next_best"
     assert (await stage.route.read_check_model(SID, "alice", "org-1"))["rows"][0]["status"] == "next_best"

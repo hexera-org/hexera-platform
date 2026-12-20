@@ -648,12 +648,27 @@ def _plan_led(workspace, rows: list) -> list:
         return lines
 
 
+def mesh_as_for_run(session_id: str, state, notes) -> tuple[str, str, bool]:
+    """SHELL OR SOLID FOR THE RUN, AND WHOSE RUN IT IS (decision 3, 20 Dec): (fea_mesh_as, fea_mesh_as_why, opus).
+    The stage's settled choice (shell_check.stage_choice) decides with the payload whether the run is Opus's
+    (pipeline/opus_run.owns, the one ownership check for runs); on Opus's run that choice stands and no note is read
+    by rule - the notes are Opus's turn, and a shell asked in them is its hand-off. On a kept route the notes may still
+    ask for a shell (shell_check.confirmed_choice). Blocking (the store)."""
+    from meshpipeline.application.shell_check import confirmed_choice, stage_choice
+    from meshpipeline.pipeline import opus_run
+    staged = stage_choice(session_id)
+    if opus_run.owns({**dict(state or {}), "fea_mesh_as": staged}):
+        return staged, "", True
+    mesh_as, why = confirmed_choice(session_id, notes)
+    return mesh_as, why, False
+
+
 def _planner_model() -> str:
     from meshpipeline.engines.snappy.settings import PLANNER_MODEL
     return PLANNER_MODEL
 
 
-RUN_ENTRY = register_run_entry(run_pipeline)
+register_run_entry(run_pipeline)      # (the dispatch backend enters the pipeline through it)
 
 
 async def _run_async(req: JobRequest) -> dict:
@@ -983,12 +998,13 @@ async def _run_async(req: JobRequest) -> dict:
         from meshpipeline.application.part_matches import for_run as _part_matches
         initial_state["part_matches"] = await asyncio.to_thread(
             _part_matches, str(session_id or ""), req.user_notes, request_txt)
-        # SHSTAGE-5: SHELL OR SOLID, as settled on the stage at Proceed (solid when nothing says) - or a shell the
-        # user asked for in a note on the request card after it
-        # (a shell asked in a note on a triangle file is a solid, with the sentence the result says: fea_mesh_as_why)
-        from meshpipeline.application.shell_check import confirmed_choice
-        initial_state["fea_mesh_as"], initial_state["fea_mesh_as_why"] = await asyncio.to_thread(
-            confirmed_choice, str(session_id or ""), req.user_notes)
+        # SHSTAGE-5: SHELL OR SOLID, as settled on the stage at Proceed (solid when nothing says). ON OPUS'S RUN
+        # (pipeline/opus_run.owns on the stage's choice, decision 3) nothing else: the notes are Opus's to read, and a
+        # shell asked in them is its hand-off. On a kept route, a shell the user asked for in a note on the request card
+        # after it (a shell asked in a note on a triangle file is a solid, with the sentence the result says:
+        # fea_mesh_as_why)
+        initial_state["fea_mesh_as"], initial_state["fea_mesh_as_why"], _opus_run = await asyncio.to_thread(
+            mesh_as_for_run, str(session_id or ""), initial_state, req.user_notes)
         # SHSTAGE-8: a shell's elements as the user clicked them on the stage ("" when they left the control as it
         # started: the notes and settings decide, STD-4)
         from meshpipeline.application.shell_elements import confirmed as _confirmed_elements
@@ -1023,10 +1039,10 @@ async def _run_async(req: JobRequest) -> dict:
             _route = (_SPEC.ROUTE_FEA if purpose == _FEA else
                       _SPEC.ROUTE_FLOW if initial_state.get("flow_topology") else "")
             from meshpipeline.application import mark_intent as _MI
-            # (the thermal stage has no spec: its notes as before). OPUS'S RUN (an FEA solid on engines/fea_engineer, a
-            # flow on cfd_engineer's hex core) reads every word and mark of the change itself (fea_engineer.turn_input,
-            # cfd_engineer.engineer_reads_words): no separate MarkIntent model, nor its mark_asks word rules, there
-            if _route and not _CS.opus_reads(initial_state, engine=str(_pinned_engine or "")) \
+            # (the thermal stage has no spec: its notes as before). OPUS'S RUN (pipeline/opus_run.owns: an FEA solid,
+            # every flow run) reads every word and mark of the change itself (fea_engineer.turn_input, cfd_engineer):
+            # no separate MarkIntent model, nor its mark_asks word rules, there
+            if _route and not _CS.opus_reads(initial_state) \
                     and (_CS.words_of(req.user_notes)[1] or _MI.items_of(req.user_notes)):
                 await _say_reading(_SPEC.READING_WORDS, "change-read")
                 # VER-any6: the marks' own words read for what they mean, with the route the mesh was made on
@@ -1047,7 +1063,9 @@ async def _run_async(req: JobRequest) -> dict:
             _edited = await asyncio.to_thread(_SPEC.treatments_edited, str(session_id or ""))
             _texts = [str(n.get("text") or "") for n in req.user_notes or [] if isinstance(n, dict)]
             _settled = str(initial_state.get("fea_mesh_as") or "solid")
-            if not initial_state.get("fea_mesh_as_why"):     # (a shell that cannot be made - a triangle file - stays)
+            # (a shell that cannot be made - a triangle file - stays; on Opus's run the stage's choice stands: a spec
+            # record from before the part was Opus's never moves it, nor do the notes' words by rule - decision 3)
+            if not initial_state.get("fea_mesh_as_why") and not _opus_run:
                 initial_state["fea_mesh_as"] = _SPEC.run_mesh_as(_spec, _settled, edited=_edited, texts=_texts)
             if initial_state["fea_mesh_as"] in ("shell", "mixed"):
                 _spec = _SPEC.for_shell_run(_spec, await asyncio.to_thread(_SPEC.body_ids, str(session_id or "")))

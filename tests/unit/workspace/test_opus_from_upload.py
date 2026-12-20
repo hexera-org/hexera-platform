@@ -33,6 +33,8 @@ STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222
 
 
 STL = SimpleNamespace(suffix_hint=".stl", original_filename="duct.stl")
+#: the real plan-step check (the route's harness stands it in)
+_REAL_APPLIES = EC.applies
 
 
 def _session(**kw) -> SimpleNamespace:
@@ -56,28 +58,37 @@ class _Store:
 
 
 # ------------------------------------------------------------------------------------------------ whose message it is
-@pytest.mark.parametrize(("reading", "kw", "want"), [
-    (pm.PurposeReading(), {}, EC.EARLY_UNSAID),
-    (pm.PurposeReading(route=pm.ROUTE_FEA), {}, EC.EARLY_FEA),
-    (pm.PurposeReading(route=pm.ROUTE_FLOW, topology="external"), {}, EC.EARLY_CFD),
-    (pm.PurposeReading(route=pm.ROUTE_FLOW), {}, EC.EARLY_UNSAID),
+#: what Opus's set_route kept on the user's message ("" nothing set: no word pattern reads the words - decision 3)
+@pytest.mark.parametrize(("words", "analysis", "kw", "want"), [
+    ("what is this part?", "", {}, EC.EARLY_UNSAID),
+    ("static stress analysis of this bracket", "", {}, EC.EARLY_UNSAID),      # (words alone set nothing)
+    ("static stress analysis of this bracket", "fea", {}, EC.EARLY_FEA),
+    ("CFD, air flowing around this car", "external_cfd", {}, EC.EARLY_CFD),
+    ("a flow, I am not sure which", "cfd", {}, EC.EARLY_UNSAID),
     # 19 Dec: flow through a part, and CFD from a triangle file, are Opus's from the first message too
-    (pm.PurposeReading(route=pm.ROUTE_FLOW, topology="internal"), {}, EC.EARLY_CFD),
-    (pm.PurposeReading(route=pm.ROUTE_FLOW, topology="internal"), {"geometry_source": STL}, EC.EARLY_CFD),
-    (pm.PurposeReading(route=pm.ROUTE_FLOW, topology="external"), {"geometry_source": STL}, EC.EARLY_CFD),
-    (pm.PurposeReading(route=pm.ROUTE_FLOW), {"geometry_source": STL}, EC.EARLY_UNSAID),
-    (pm.PurposeReading(), {"geometry_source": STL}, EC.EARLY_UNSAID),
-    # cooling words on an uploaded part: a flow the stage checks as one, Opus's with the purpose open (19 Dec wiring)
-    (pm.PurposeReading(route=pm.ROUTE_ELECTRONICS), {}, EC.EARLY_UNSAID),
-    (pm.PurposeReading(), {"job_id": uuid.uuid4()}, None),
-    (pm.PurposeReading(), {"geometry_source": None}, None),
-    (pm.PurposeReading(), {"geometry_source": SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml")},
+    ("the water flowing through this pipe", "internal_cfd", {}, EC.EARLY_CFD),
+    ("the water flowing through this pipe", "internal_cfd", {"geometry_source": STL}, EC.EARLY_CFD),
+    ("air around it", "external_cfd", {"geometry_source": STL}, EC.EARLY_CFD),
+    ("a flow", "cfd", {"geometry_source": STL}, EC.EARLY_UNSAID),
+    ("what is this part?", "", {"geometry_source": STL}, EC.EARLY_UNSAID),
+    # cooling words on an uploaded part: Opus's with the purpose open until it sets it
+    ("cooling of this enclosure", "", {}, EC.EARLY_UNSAID),
+    # a shell or 2D plane-stress model: Opus's until Opus says it does not mesh it
+    ("a shell model with CQUAD4 for Femap", "", {}, EC.EARLY_UNSAID),
+    ("a shell model with CQUAD4 for Femap", "off", {}, None),
+    ("2D plane stress model of this bracket", "off", {}, None),
+    ("what is this part?", "", {"job_id": uuid.uuid4()}, None),
+    ("what is this part?", "", {"geometry_source": None}, None),
+    ("what is this part?", "", {"geometry_source": SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml")},
      None),
 ])
-def test_the_early_route(monkeypatch, reading, kw, want):
-    monkeypatch.setattr(pm, "reading_for", lambda messages: reading)
-    monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
-    assert EC.early_route(_session(**kw)) == want
+def test_the_early_route(monkeypatch, words, analysis, kw, want):
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    messages = [{"role": "user", "content": words}]
+    if analysis:
+        messages = pm.with_route_set(messages, "fea" if analysis == "off" else analysis, opus=analysis != "off")
+    assert EC.early_route(_session(messages=messages, **kw)) == want
 
 
 def test_the_plan_step_is_not_early(monkeypatch):
@@ -120,7 +131,7 @@ def early(monkeypatch):
     async def db():
         yield None
     got = SimpleNamespace(taken=[], asked=[])
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
 
     async def take_back(sid, texts, **kw):
         got.taken.extend(texts)
@@ -171,7 +182,8 @@ async def test_a_message_while_opus_s_run_goes_is_opus_s_with_the_run(early):
 
 @pytest.mark.parametrize("words", ["a shell model with CQUAD4 for Femap", "2D plane stress model of this bracket"])
 async def test_a_part_with_no_opus_path_keeps_its_own_route(early, words):
-    row = _session(messages=[{"role": "user", "content": words}])
+    # (Opus read the words and said it does not mesh them: set_route with opus_meshes false)
+    row = _session(messages=pm.with_route_set([{"role": "user", "content": words}], "fea", opus=False))
     assert await _send(msg.MessageStatus.geometry_hold, reply="x", row=row) is None
     assert await _send(msg.MessageStatus.geometry_hold, reply="x", row=_session(
         geometry_source=SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml"))) is None
@@ -182,7 +194,8 @@ async def test_a_part_with_no_opus_path_keeps_its_own_route(early, words):
                                    "coolant flow through this manifold"])
 async def test_a_message_on_an_opus_cfd_part_before_the_plan_step_reaches_opus(early, words):
     # (no intake approval, no job: the stage before the plan step, where the card bug hid)
-    row = _session(messages=[{"role": "user", "content": words}], geometry_source=STL)
+    analysis = "external_cfd" if "around" in words else "internal_cfd"        # (what Opus's set_route kept)
+    row = _session(messages=pm.with_route_set([{"role": "user", "content": words}], analysis), geometry_source=STL)
     assert EC.early_route(row) == EC.EARLY_CFD and not EC.applies(row)
     got = await _send(msg.MessageStatus.geometry_hold, reply="checking your part.", row=row)
     assert got is not None and got.engineer_reply == "k1" and early.asked[0]["text"] == "what is this part?"
@@ -207,9 +220,14 @@ async def test_proceed_is_off_while_the_part_is_read(live, monkeypatch):
 async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(live, monkeypatch):
     # 19 Dec, dev and dev-areen: before the intake's plan step the page's GET /chat/card ran the older routes' sync,
     # which found no plan waiting and withdrew Opus's card - so no card ever showed. Opus keeps the card from the upload on.
+    # (the REAL owns / early_route on an uploaded STEP whose route Opus set from the words: no stand-in)
     live.repo.row.intake_gate = {}          # (no intake plan waiting: the plan step is not reached)
-    monkeypatch.setattr(EC, "applies", lambda s: False)
-    monkeypatch.setattr(EC, "early_route", lambda s: EC.EARLY_FEA)
+    live.repo.row.geometry_source = source_row(STEP)
+    live.repo.row.messages = pm.with_route_set([{"role": "user", "content": "Mesh this for FEA."}], "fea")
+    monkeypatch.setattr(EC, "applies", _REAL_APPLIES)
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
+    assert EC.early_route(live.repo.row) == EC.EARLY_FEA and not EC.applies(live.repo.row)
     monkeypatch.setattr(CP, "_reading_marker", lambda sid: {"state": "done", "since": 1.0, "seconds": 9})
     await _up(live, "plan")
     for _ in range(3):
@@ -219,8 +237,13 @@ async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(
 
 async def test_on_the_kept_shell_route_the_older_sync_still_takes_a_stale_plan_card_back(live, monkeypatch):
     # (card_press.sync_plan serves only the routes with no Opus path: a shell here)
+    # (a real shell: Opus read a shell ask and said it does not mesh it - set_route with opus_meshes false)
     live.repo.row.intake_gate = {}
-    monkeypatch.setattr(EC, "owns", lambda s: False)
+    live.repo.row.geometry_source = source_row(STEP)
+    live.repo.row.messages = pm.with_route_set([{"role": "user", "content": "a shell model with CQUAD4"}], "fea",
+                                               opus=False)
+    monkeypatch.setattr(EC, "applies", _REAL_APPLIES)
+    assert EC.owns(live.repo.row) is False
     await _up(live, "plan")
     assert await live.card() is None
 
@@ -319,14 +342,19 @@ async def test_the_press_on_no_route_of_opus_still_says_there_is_no_plan(monkeyp
 
 
 # ----------------------------------------------------------------------- flow through a part before the plan step
-THROUGH = [{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}]
+#: the words, with the route Opus's set_route kept on them (flow through the part)
+THROUGH = pm.with_route_set([{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}],
+                            "internal_cfd")
+AROUND = pm.with_route_set([{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}],
+                           "external_cfd")
 OPENINGS = [{"name": "inlet", "type": "inlet", "area_mm2": 314.0}, {"name": "outlet", "type": "outlet",
                                                                     "area_mm2": 314.0}, {"name": "wall", "type": "wall"}]
 
 
-def test_flow_through_a_part_is_read_from_the_words_before_the_purpose_is_written(monkeypatch):
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW,
-                                                                              topology="internal"))
+def test_flow_through_a_part_is_opus_s_set_route_before_the_purpose_is_written():
+    # (the words alone set nothing: no pattern reads through or around)
+    words = [{"role": "user", "content": "Mesh the water flowing through this pipe for CFD"}]
+    assert not EC.early_through(_session(messages=words, geometry_source=STL))
     row = _session(messages=THROUGH, geometry_source=STL)
     assert EC.early_route(row) == EC.EARLY_CFD and EC.purpose_of(row) == "cfd"
     assert EC.early_through(row) and EC.flow_of(row) == {"flow_topology": "internal", "intake_patches": []}
@@ -353,13 +381,9 @@ def test_the_record_made_at_the_press_through_a_part_carries_its_openings():
     assert ok, why
 
 
-def test_proceed_waits_for_the_openings_through_a_part(monkeypatch):
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW,
-                                                                              topology="internal"))
+def test_proceed_waits_for_the_openings_through_a_part():
     assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL)) is True
     assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL, intake_patches=OPENINGS)) is True
     assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL, intake_patches=OPENINGS,
                                      input_kind="solid-body")) is False
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW,
-                                                                              topology="external"))
-    assert CP._openings_due(_session(messages=THROUGH, geometry_source=STL)) is False
+    assert CP._openings_due(_session(messages=AROUND, geometry_source=STL)) is False

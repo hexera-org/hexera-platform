@@ -317,23 +317,14 @@ def folded(record: Mapping, reading: Mapping, *, job_id: str, extra: Sequence[Ma
     return out
 
 
-def opus_reads(state: Mapping | None, *, engine: str = "") -> bool:
-    """WHETHER OPUS READS THIS RUN'S CHANGE ITSELF (19 Dec, older-routes clean-out): an FEA solid run on the AI mesh
-    engineer (engines/fea_driver.driver_for -> engines/fea_engineer.drive: every note's words and picks are its turn,
-    fea_engineer.turn_input) or a flow run on its hex core (engines/cfd_engineer.engineer_reads_words, `engine` the
-    pinned one). Then nothing here reads them first - no separate MarkIntent model and no mark_asks word rules
-    (at_run_start is not called). A typed engine other than the hex core keeps its own reading, as do the kept routes
-    (a shell, shell + solid, ECXML thermal). Never raises: unknown is not Opus's run."""
-    try:
-        from meshpipeline.engines import cfd_engineer as CE
-        from meshpipeline.engines import fea_driver as FD
-        from meshpipeline.engines import fea_engineer as FE
-        if FD.driver_for(dict(state or {})) is FE.drive:
-            return True
-        return CE.engineer_reads_words(str(engine or ""), state)
-    except Exception:  # noqa: BLE001
-        logger.warning("change spec: whether the run is Opus's was not read", exc_info=True)
-        return False
+def opus_reads(state: Mapping | None) -> bool:
+    """WHETHER OPUS READS THIS RUN'S CHANGE ITSELF: the run is Opus's (pipeline/opus_run.owns - every CFD run, whichever
+    mesher, and every FEA solid; the one ownership check for runs, decision 3). Then nothing here reads the change's
+    words first - no separate MarkIntent model and no mark_asks word rules (at_run_start is not called): Opus's turn
+    reads every note's words and picks (engines/fea_engineer.turn_input, engines/cfd_engineer). The kept routes (a
+    shell, shell + solid, 2D, ECXML thermal) keep their own reading. Never raises: unknown is not Opus's run."""
+    from meshpipeline.pipeline import opus_run
+    return opus_run.owns(state)
 
 
 def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = "", route: str = "",

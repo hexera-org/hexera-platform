@@ -48,7 +48,7 @@ def test_a_named_support_or_load_takes_the_engineer_route(monkeypatch):
     from meshpipeline.engines import fea_driver as FD
     state = {"purpose": "structural", "intake_patches": NAMED}
     assert FD.applies(state) and FD.driver_for(state) is FE.drive
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=(): ("solid", None))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     s = SimpleNamespace(id="s1", purpose="structural", dimensionality="3D", intake_patches=NAMED, user_notes=[],
                         geometry_source=None)
     assert EC.solid_path(s)

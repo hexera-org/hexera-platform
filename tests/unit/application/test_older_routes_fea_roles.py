@@ -45,7 +45,7 @@ def test_before_the_plan_step_the_same_part_is_opus_s(FD, monkeypatch):
     from meshpipeline.engines import fea_engineer as FE
     from meshpipeline.engines import meshing_standard as MS
     from meshpipeline.pipeline.engine_select import chosen_while_designing
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", None))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     session = SimpleNamespace(id="s-before-plan", purpose="structural", dimensionality="3D",
                               intake_patches=[{"name": "Bolt holes", "type": "support"},
                                               {"name": "Top face", "type": "load"}],

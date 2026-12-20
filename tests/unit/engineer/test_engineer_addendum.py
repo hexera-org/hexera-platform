@@ -162,11 +162,11 @@ def _session(**kw):
 def test_an_fea_solid_is_the_engineers_and_a_shell_is_not(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     assert EC.applies(_session())
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("shell", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
     assert not EC.applies(_session())
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     assert not EC.applies(SimpleNamespace(**{**vars(_session()), "purpose": "external aerodynamics"}))
     assert not EC.applies(SimpleNamespace(**{**vars(_session()), "intake_gate": {}}))      # no plan yet
 

@@ -1,7 +1,7 @@
-# Responsibility: OPUS SETS THE ROUTE BEFORE THE PLAN STEP (older-routes clean-out, 19 Dec): the word patterns of
-#   application/purpose_map are a first guess of what the mesh is for; Opus reads the user's words itself and its
-#   set_route wins - FEA solid, CFD around, CFD through, or not its to mesh (an older route answers).
-# Owns: the set_route tool, the turn_context hook that tells Opus what the patterns guessed, and the request record the
+# Responsibility: OPUS SETS THE ROUTE BEFORE THE PLAN STEP (older-routes clean-out, 19 Dec; decision 3, 20 Dec): no
+#   word pattern reads what the mesh is for on Opus's part; Opus reads the user's words itself and its set_route sets
+#   it - FEA solid, CFD around, CFD through, or not its to mesh (an older route answers).
+# Owns: the set_route tool, the turn_context hook that tells Opus the route in force, and the request record the
 #   tool leaves for the API (route_set.json beside the engineer's chat state): kept, then applied once the turn's reply
 #   is collected.
 # Boundaries: the worker never touches the database: the tool only keeps the request. The API applies it to the user's
@@ -35,9 +35,10 @@ FOLLOW_TEXT = ("[Nobody typed this. The route you set from the user's words is n
 #: what each analysis is, in plain words (the follow-up turn and the hook)
 WHAT = {"fea": "an FEA solid (structural)", "external_cfd": "CFD, the flow around the part",
         "internal_cfd": "CFD, the flow through the part", "cfd": "CFD, through or around not said yet"}
-#: what the patterns guessed, by the early route the API kept for the turn (engineer_chat.mark_early)
+#: the route in force, by the early route the API kept for the turn (engineer_chat.mark_early): set by Opus's set_route
+#: or the part check's settled purpose - never read from the words by code (decision 3, 20 Dec)
 _GUESS = {"fea": "an FEA solid (structural)", "cfd": "CFD (a flow around or through the part)",
-          "": "nothing: they found no purpose in the words"}
+          "": "nothing yet"}
 
 
 def _key(session_id: str, name: str = ROUTE_SET) -> str:
@@ -111,11 +112,11 @@ def _tool(name: str, description: str, properties: dict[str, Any], required: lis
 
 @REG.tool(_tool(
     "set_route",
-    "Say what the mesh is for, from the user's words, before the part check is confirmed. Code's word patterns only "
-    "guess it (the turn's facts say what they guessed); your reading wins over theirs from now on. Call it when the "
-    "user's words say what the mesh is for and it is not what the patterns guessed, or the patterns found nothing: "
-    "words they misread ('stress in the pipe wall from the water flowing through it' is FEA), cooling or heat words on "
-    "a flow ('CFD around the heat sink' is CFD around it), another language. analysis: fea (the part's own solid "
+    "Say what the mesh is for, from the user's words, before the part check is confirmed. No code reads it from their "
+    "words: until you set it, the route is not set (the turn's facts say what is in force). Call it as soon as the "
+    "user's words say what the mesh is for, in any phrasing or language ('stress in the pipe wall from the water "
+    "flowing through it' is FEA; 'CFD around the heat sink' is CFD around it), and again when they change it. "
+    "analysis: fea (the part's own solid "
     "mesh, structural), external_cfd (flow around it), internal_cfd (flow through it), cfd (a flow, through or around "
     "not said). opus_meshes: false when their words ask for a mesh you do not make - a shell or mid-surface model, "
     "shell + solid, a 2D plane-stress model, a drawing - then the older route answers from the next message; say so "
@@ -160,16 +161,16 @@ def set_route(session, args: dict[str, Any]) -> dict[str, Any]:
 # ---------------------------------------------------------------------------------------------------- the hook
 @REG.hook("turn_context")
 def route_guessed(session) -> str | None:
-    """Before the plan step: what the word patterns guessed the mesh is for, and that Opus's reading wins."""
+    """Before the plan step: the route in force (what Opus set, or nothing yet), and that Opus's reading sets it."""
     sid = str(getattr(session, "session_id", "") or "")
     early = _early(sid) if sid else None
     if early is None or early not in _GUESS:
         return None
-    return (f"WHAT THE MESH IS FOR, BEFORE THE PART CHECK IS CONFIRMED: code's word patterns guessed "
-            f"{_GUESS[early]}. A guess only: read the user's words yourself, in any language and any phrasing. When "
-            "they say what the mesh is for and it is not that guess, call set_route with their words. When they ask "
+    return (f"WHAT THE MESH IS FOR, BEFORE THE PART CHECK IS CONFIRMED: the route in force is {_GUESS[early]}. No "
+            "code reads it from the user's words: read them yourself, in any language and any phrasing. When they "
+            "say what the mesh is for and it is not that route, call set_route with their words. When they ask "
             "for a mesh you do not make - a shell or mid-surface model, shell + solid, a 2D plane-stress or "
-            "plane-strain model, a drawing - call set_route with opus_meshes false, even when the guess was FEA.")
+            "plane-strain model, a drawing - call set_route with opus_meshes false, even when the route is FEA.")
 
 
 __all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "ROUTE_SET", "follow_text", "keep", "pending",

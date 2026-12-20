@@ -39,7 +39,8 @@ OWNER = "alice"
 SID = uuid.UUID("33333333-3333-4333-8333-333333333333")
 PARENT = uuid.UUID("aaaabbbb-1111-4111-b111-aaaaaaaaaaaa")
 STEP = source_ref(owner_id=OWNER, filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
-FEA_WORDS = [{"role": "user", "content": "Structural FEA of this bracket, a solid mesh"}]
+#: the words, with the route Opus's set_route kept on them (no word pattern reads them: decision 3)
+FEA_WORDS = pm.with_route_set([{"role": "user", "content": "Structural FEA of this bracket, a solid mesh"}], "fea")
 WORDS = "this hole looks too coarse to me, sort it out"
 
 
@@ -79,7 +80,7 @@ def opus(monkeypatch):
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
     monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
     shape = SimpleNamespace(mesh_as="solid")
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: (shape.mesh_as, ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: shape.mesh_as)
     got = SimpleNamespace(session=_session(), shape=shape, kept=[],
                           asked=AsyncMock(return_value=SimpleNamespace(reply="", engineer_reply="k1")))
     monkeypatch.setattr(SIM, "get_db", _fake_db)

@@ -628,23 +628,16 @@ def solid_fea(reading: PurposeReading | None, messages: Sequence | None) -> bool
 
 
 # ----------------------------------------------------------------------------------- Opus's route, before the plan step
-#: OPUS SETS THE ROUTE (older-routes clean-out, 19 Dec): the word patterns above are a first guess only. Opus reads every
-#: message before the plan step anyway; when it reads what the mesh is for in words the patterns misread or miss
-#: ("stress in the pipe wall from the water flowing through it", "CFD around the heat sink", another language), its
-#: set_route (engineer/ws_tools/route_set) keeps that reading on the user's own message, as its reopen_part_check does
+#: OPUS SETS THE ROUTE (older-routes clean-out, 19 Dec; decision 3, 20 Dec): on an uploaded part the word patterns above
+#: never decide whose part it is, nor its route. Opus reads every message before the plan step; its set_route
+#: (engineer/ws_tools/route_set) keeps what it read on the user's own message, as its reopen_part_check does
 #: (ANALYSIS_SET): every reader of the route then agrees - the part check's stage, the intake, and who answers. OPUS_OFF
 #: beside it: Opus read a route it does not mesh (a shell or shell + solid, 2D plane stress, a drawing, an ECXML model's
-#: electronics cooling); the older route answers, with the analysis Opus read.
+#: electronics cooling); the older route answers, with the analysis Opus read, and reads the words by its own rules.
 OPUS_OFF = "opus_off"
 #: what the pre-filter says of a conversation before its plan step: Opus's FEA solid, Opus's CFD (through or around
 #: known), Opus with the purpose still open (it asks), or not Opus's (an older route answers)
 OPUS_FEA, OPUS_CFD, OPUS_UNSAID, OPUS_NOT = "fea", "cfd", "unsaid", "off"
-
-
-#: A 2D PLANE-STRESS (OR PLANE-STRAIN) MODEL: the FEA builder loop's (engines/fea_driver.applies keeps 2D there), never
-#: Opus's solid until a 2D route moves onto Opus - so the pre-filter does not hand it to Opus (Opus's own set_route,
-#: when it read the words otherwise, still wins)
-_PLANE_2D = _rx(r"\bplane[- ]?(stress|strain)\b")
 
 
 def _latest_user(messages) -> int | None:
@@ -665,43 +658,45 @@ def with_route_set(messages, analysis: str, *, opus: bool = True) -> list:
     return out
 
 
-def _set_in_force(messages) -> Mapping | None:
-    """The user message whose kept analysis (ANALYSIS_SET) is the latest word on the route, as _latest_word reads it:
-    None when none is kept, or a later message names an analysis outright."""
+def _route_back_to_opus(text: str) -> bool:
+    """On a part an older route answers (Opus said OPUS_OFF), whether a later message of the user's asks for what Opus
+    meshes: a flow named outright, or a solid mesh ("make it a solid instead"). Read only off Opus's parts (the older
+    route reads words by rule there); the next message is then Opus's again, and Opus reads it."""
+    return named_analysis(text).route == ROUTE_FLOW or mesh_as_of(text).value == MESH_SOLID
+
+
+def _opus_set(messages) -> Mapping | None:
+    """The user message carrying the route Opus set last (ANALYSIS_SET, with OPUS_OFF or not): None when Opus set none,
+    or when it said OPUS_OFF and a later message asks for what Opus meshes (_route_back_to_opus). A later message
+    never takes back a route Opus meshes: Opus reads every message on its part and sets the route again itself."""
     users = [m for m in messages or [] if isinstance(m, Mapping) and m.get("role") == "user"
              and str(m.get("content") or "").strip()]
     for i in range(len(users) - 1, -1, -1):
-        if _set_reading(users[i]) is not None:
-            return users[i]
-        if i == 0 or named_analysis(str(users[i].get("content") or "")).settled:
+        if _set_reading(users[i]) is None:
+            continue
+        if users[i].get(OPUS_OFF) and any(_route_back_to_opus(str(m.get("content") or "")) for m in users[i + 1:]):
             return None
+        return users[i]
     return None
 
 
 def opus_route(messages) -> tuple[str, PurposeReading]:
-    """THE PRE-FILTER BEFORE THE PLAN STEP: which of Opus's routes the conversation is on (OPUS_*), with the reading
-    it stands on. What Opus set (set_route, reopen_part_check) wins: OPUS_OFF on its message is not Opus's, an FEA it
-    kept is its FEA solid whatever shell words the patterns find. With nothing set, the word patterns decide as before -
-    an FEA solid, a shell or a 2D plane-stress model (not Opus's), a flow with its kind said or not - except cooling
-    words on an uploaded part: the stage checks those as a flow and the run is CFD (application/geometry_hold
-    .hold_reply), so they are a flow here too, their kind read as any flow's; a whole thermal model is told apart by its
-    file, before this is read. Anything else is Opus's with the purpose open: it reads the words itself and asks only if
-    they do not say."""
-    msgs = [m for m in messages or [] if isinstance(m, Mapping)]
-    reading = reading_for(msgs)
-    kept = _set_in_force(msgs)
-    if kept is not None and kept.get(OPUS_OFF):
+    """THE ROUTE BEFORE THE PLAN STEP, AS OPUS SET IT (decision 3, 20 Dec): which of Opus's routes the conversation is
+    on (OPUS_*), with the reading Opus kept (set_route, reopen_part_check: ANALYSIS_SET). No word table reads the
+    user's words here: they are Opus's. Nothing set is OPUS_UNSAID (Opus reads the words, sets the route or asks);
+    OPUS_OFF on Opus's message is OPUS_NOT (the older route answers - a shell, shell + solid, 2D plane stress, a
+    drawing); FEA is Opus's FEA solid; a flow with its kind set is OPUS_CFD, a flow with through or around not set yet
+    is OPUS_UNSAID (Opus asks). A whole thermal model or a drawing is told apart by its file, before this is read."""
+    kept = _opus_set(messages)
+    if kept is None:
+        return OPUS_UNSAID, PurposeReading(why="nothing set by Opus yet")
+    reading = _set_reading(kept) or PurposeReading()
+    if kept.get(OPUS_OFF):
         return OPUS_NOT, reading
     if reading.route == ROUTE_FEA:
-        if kept is not None:
-            return OPUS_FEA, reading
-        words = "\n".join(_user_texts(msgs))
-        return (OPUS_FEA if solid_fea(reading, msgs) and not _PLANE_2D.search(words) else OPUS_NOT), reading
-    if reading.route == ROUTE_ELECTRONICS:
-        words = "\n".join(t for t in _user_texts(msgs) if not general_question(t))
-        reading = PurposeReading(route=ROUTE_FLOW, topology=_topology(words), why="cooling, read as a flow: " + reading.why)
-    if reading.route == ROUTE_FLOW:
-        return (OPUS_CFD if reading.topology in ("external", "internal") else OPUS_UNSAID), reading
+        return OPUS_FEA, reading
+    if reading.route == ROUTE_FLOW and reading.topology in ("external", "internal"):
+        return OPUS_CFD, reading
     return OPUS_UNSAID, reading
 
 __all__ = ["ANALYSES", "ANALYSIS_KEYS", "ANALYSIS_LABELS", "ANALYSIS_QUESTION", "ASK_DOMAIN",

@@ -55,9 +55,12 @@ def owns(session) -> bool:
     """OPUS OWNS THIS PART (19 Dec): THE ONE CHECK every call site that chooses between Opus and an older route reads.
     True from the upload on: at the plan step or after it (applies), before it (early_route), and on an Opus kind - an
     FEA solid, or a flow round or through a part from CAD or a triangle file - whose part check was opened again after
-    a run. False only on the routes with no Opus path: a shell or shell + solid, an ECXML thermal model, a drawing,
-    electronics cooling, or no upload yet. (Two checks, each call site reading one, let the older routes' card sync
-    take Opus's card back before the plan step, 19 Dec.) Never raises: unknown is the older route."""
+    a run. False only on the routes with no Opus path, and only when Opus or the file says so - never a word table over
+    the user's words (decision 3, 20 Dec): Opus's set_route with opus_meshes false (a shell or shell + solid, 2D plane
+    stress, a drawing), a shell or shell + solid the stage settled (shell_check.stage_choice), an ECXML thermal model or
+    a drawing file, or no upload yet. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
+    (Two checks, each call site reading one, let the older routes' card sync take Opus's card back before the plan
+    step, 19 Dec.) Never raises: unknown is the older route."""
     try:
         if applies(session) or early_route(session) is not None:
             return True
@@ -86,22 +89,15 @@ def solid_path(session) -> bool:
     """The AI mesh engineer's FEA solid from the part check on, the plan step not yet reached included: structural, a
     3D solid as things stand (not a shell or shell + solid), with the faces the user named with a role or without
     (Opus places them: engines/fea_engineer.named_said). What the panel and the stage
-    say on this path is the engineer's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec)."""
+    say on this path is the engineer's to say - no rule estimate or rule verdict beside it (live run 1, 15 Dec).
+    Shell or solid is the stage's settled choice only (shell_check.stage_choice): no note is read by rule."""
     if session is None or not getattr(session, "id", None):
         return False
     from meshpipeline.engines import fea_driver as FD
     state = {"purpose": getattr(session, "purpose", None) or "",
              "dimensionality": getattr(session, "dimensionality", None) or "",
              "intake_patches": list(getattr(session, "intake_patches", None) or [])}
-    if not FD.applies(state):
-        return False
-    try:
-        from meshpipeline.application import shell_check
-        mesh_as, _ = shell_check.confirmed_choice(str(session.id), notes=list(getattr(session, "user_notes", None)
-                                                                              or []))
-    except Exception:  # noqa: BLE001 - unknown is the solid path, as the run reads it
-        mesh_as = "solid"
-    return mesh_as not in ("shell", "mixed")
+    return FD.applies(state) and _stage_says_solid(session)
 
 
 def cfd_path(session) -> bool:
@@ -127,7 +123,7 @@ def flow_of(session) -> dict:
 
 def early_through(session) -> bool:
     """Before the plan step, with no purpose written yet: the flow goes through the part (the early route's internal
-    CFD) - as Opus set it (its set_route), else as the word patterns read it (purpose_map.opus_route). Never raises."""
+    CFD) - as Opus set it (its set_route, purpose_map.opus_route); no word pattern reads it. Never raises."""
     if session is None or str(getattr(session, "purpose", "") or "").strip():
         return False
     try:
@@ -146,8 +142,8 @@ def through_confirmed(session) -> bool:
 
 
 def purpose_of(session) -> str:
-    """The engineer's job on this session: "cfd" on a CFD session (or, before the plan step, when the words say
-    a flow), else "fea"."""
+    """The engineer's job on this session: "cfd" on a CFD session (or, before the plan step, when Opus set a flow),
+    else "fea"."""
     try:
         early = early_route(session)
     except Exception:  # noqa: BLE001 - unknown: the session's own route, as before
@@ -158,15 +154,17 @@ def purpose_of(session) -> str:
 
 
 # --------------------------------------------------------------------------------- Opus from the upload on (18 Dec)
-#: what the words of a session before its plan step say the mesh is for: an FEA solid, flow round a CAD body, or
-#: nothing yet (Opus then says what the part is and asks what the mesh is for)
+#: what the mesh is for on a session before its plan step, as Opus set it (set_route): an FEA solid, a flow round or
+#: through the part, or nothing set yet (Opus reads the words, sets the route, or asks what the mesh is for)
 EARLY_FEA, EARLY_CFD, EARLY_UNSAID = "fea", "cfd", ""
 #: beside the record: the route the last turn was asked on, read by the turn itself (engineer/ws_tools/early_turn)
 EARLY = "early.json"
 #: what Opus is told while the user has not said what the mesh is for
-UNSAID_LINE = ("\nTHE USER HAS NOT SAID WHAT THE MESH IS FOR YET. Answer what they said; say in a line or two what the "
-               "part is, from what is known; and ask what the mesh is for: structural FEA, or a flow (through the part "
-               "or around it). Make no plan and put nothing on the card until they say.")
+UNSAID_LINE = ("\nWHAT THE MESH IS FOR IS NOT SET YET: no code reads it from the user's words - you do. If their "
+               "words say it (structural FEA of the solid, a flow through the part, a flow around it, or a mesh you do "
+               "not make), call set_route with their words now. If they do not, answer what they said; say in a line "
+               "or two what the part is, from what is known; and ask what the mesh is for: structural FEA, or a flow "
+               "(through the part or around it). Make no plan and put nothing on the card until the route is set.")
 
 
 def _generic_upload(ref: Any) -> bool:
@@ -183,11 +181,11 @@ def _generic_upload(ref: Any) -> bool:
 
 
 def _stage_says_solid(session) -> bool:
-    """The part check's stage left the part a solid (not a shell, nor shell + solid); unknown is a solid."""
+    """The part check's stage left the part a solid (not a shell, nor shell + solid): its settled choice only
+    (shell_check.stage_choice), never the user's notes read by rule; unknown is a solid."""
     try:
         from meshpipeline.application import shell_check
-        mesh_as, _ = shell_check.confirmed_choice(str(session.id), notes=list(getattr(session, "user_notes", None)
-                                                                              or []))
+        mesh_as = shell_check.stage_choice(str(session.id))
     except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
         return True
     return mesh_as not in ("shell", "mixed")
@@ -196,12 +194,12 @@ def _stage_says_solid(session) -> bool:
 def early_route(session) -> str | None:
     """OPUS FROM THE UPLOAD ON (Areen, 18 Dec): a session before its plan step whose every message Opus answers at once
     - EARLY_FEA (an FEA solid), EARLY_CFD (flow round a body or through a part, from CAD or a triangle file - 19 Dec)
-    or EARLY_UNSAID (nothing said yet). None when it is not Opus's this way: the plan step reached (applies), a run
-    going, no upload yet, a whole thermal model or a drawing, a shell or shell + solid, a 2D plane-stress model, or a
-    route Opus itself said it does not mesh. What the words say is purpose_map.opus_route's: what Opus set with its
-    set_route (engineer/ws_tools/route_set) wins over the word patterns, which are a first guess only; cooling words on
-    an uploaded part are a flow (its stage checks them as one). (Through a part the intake still asks for the openings
-    on the part check - its stage turns are its own - and Proceed waits for them: card_press.OPENINGS_FIRST.)"""
+    or EARLY_UNSAID (nothing set yet). None when it is not Opus's this way: the plan step reached (applies), a run
+    going, no upload yet, a whole thermal model or a drawing file, a shell or shell + solid the stage settled, or a
+    route Opus itself said it does not mesh (set_route with opus_meshes false: a shell, shell + solid, 2D plane stress).
+    The route is purpose_map.opus_route's: what Opus set with its set_route (engineer/ws_tools/route_set); no word
+    table reads the user's words here (decision 3, 20 Dec). (Through a part the intake still asks for the openings on
+    the part check - its stage turns are its own - and Proceed waits for them: card_press.OPENINGS_FIRST.)"""
     if session is None or not getattr(session, "id", None) or getattr(session, "job_id", None):
         return None
     ref = getattr(session, "geometry_source", None)
@@ -210,8 +208,8 @@ def early_route(session) -> str | None:
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.engines import cfd_engineer as CE
     messages = list(getattr(session, "messages", None) or [])
-    # (THE LATEST WORD ON THE ANALYSIS WINS, as the part check reads it: a session whose analysis changed after its
-    # check carries the old one in its purpose until the new plan is pressed)
+    # (THE LATEST ROUTE OPUS SET WINS: a session whose analysis changed after its check carries the old one in its
+    # purpose until the new plan is pressed)
     kind, reading = pm.opus_route(messages)
     if kind == pm.OPUS_NOT:
         return None

@@ -33,7 +33,8 @@ HOLD_LINE = "I'll show the part on the check beside the chat - confirm it there.
 def _session(**kw) -> SimpleNamespace:
     """Before the plan step: an upload, no intake approval, no job."""
     base = {"id": SID, "owner_id": "alice", "job_id": None, "purpose": "", "geometry_source": source_row(STEP),
-            "messages": [{"role": "user", "content": "Structural FEA of this bracket"}], "intake_gate": {},
+            "messages": pm.with_route_set([{"role": "user", "content": "Structural FEA of this bracket"}], "fea"),
+            "intake_gate": {},
             "intake_patches": [], "dimensionality": "", "user_notes": [], "request_txt": None, "review_brief_txt": "",
             "domain": "", "mesh_engine": "", "engine_params": {}, "input_kind": "", "requested_mesh_fidelity": None}
     return SimpleNamespace(**{**base, **kw})
@@ -41,12 +42,12 @@ def _session(**kw) -> SimpleNamespace:
 
 @pytest.fixture
 def part(monkeypatch):
-    """The words say an FEA solid; the stage leaves the part a solid (Opus's) or a shell (no Opus path)."""
+    """Opus set an FEA solid from the words; the stage leaves the part a solid (Opus's) or a shell (no Opus path)."""
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
     monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
     got = SimpleNamespace(mesh_as="solid", row=_session(), taken=[], asked=[], held=[], said=[], keys=["k1"],
                           outcome=None, intake=None)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: (got.mesh_as, ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: got.mesh_as)
 
     class Repo:
         async def get_for_owner(self, db, sid, owner, organization_id=None):
@@ -232,7 +233,7 @@ def test_every_turn_asked_marks_its_route_and_carries_what_the_app_did(monkeypat
     marked, sent = [], []
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
     monkeypatch.setattr(pm, "solid_fea", lambda r, m: True)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     monkeypatch.setattr(EC, "mark_early", lambda sid, route: marked.append(route))
     monkeypatch.setattr(EC, "owed", lambda sid: None)
     monkeypatch.setattr(EC, "_write_owed", lambda sid, row: None)
@@ -285,7 +286,8 @@ async def test_the_check_goes_on_by_itself_on_an_early_cfd_part_and_not_on_a_kep
     monkeypatch.setattr(CP, "part_reading", lambda sid: {"state": "done"})
     went = AsyncMock(return_value={"ok": True})
     monkeypatch.setattr(CB, "confirm_if_free", went)
-    part.row = _session(messages=[{"role": "user", "content": "CFD, air around this car"}])
+    part.row = _session(messages=pm.with_route_set([{"role": "user", "content": "CFD, air around this car"}],
+                                                   "external_cfd"))
     assert EC.early_route(part.row) == EC.EARLY_CFD and not EC.solid_path(part.row)
     assert await chat._go_on_by_itself(SID, "alice", "", _repo(part)) is True and went.await_count == 1
     part.row = _session(geometry_source=SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml"))

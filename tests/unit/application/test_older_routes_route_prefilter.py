@@ -1,7 +1,7 @@
 # Responsibility: Verify the route pre-filter before the plan step (purpose_map.opus_route) and Opus's override of it
 #   (purpose_map.with_route_set, kept by its set_route): words the patterns misread or miss go where Opus read them, and
 #   every reader of the route agrees - the part check's stage (fea_check.stage_route) and the intake (reading_for).
-#   With nothing set by Opus, the patterns still decide as they did.
+#   With nothing set by Opus, no pattern decides (decision 3, 20 Dec): the route is open and Opus reads the words.
 # Boundaries: pure functions over the conversation; the tool's own record is tested in test_older_routes_route_tool.
 from __future__ import annotations
 
@@ -15,37 +15,23 @@ def _said(*words: str) -> list[dict]:
     return [{"role": "user", "content": w} for w in words]
 
 
-# ------------------------------------------------------------------------------- the patterns, when Opus said nothing
-@pytest.mark.parametrize(("words", "kind", "topology"), [
-    ("Structural FEA of this bracket, a solid mesh", pm.OPUS_FEA, ""),
-    ("check whether this bracket holds 5 kN", pm.OPUS_FEA, ""),
-    ("air around the wing", pm.OPUS_CFD, "external"),
-    ("hydraulic pressure drop through the valve", pm.OPUS_CFD, "internal"),
-    ("for OpenFOAM", pm.OPUS_UNSAID, ""),                      # a flow, through or around not said: Opus asks
-    ("mesh this wing", pm.OPUS_UNSAID, ""),                    # nothing said
-    ("a shell model with CQUAD4 for Femap", pm.OPUS_NOT, ""),  # a shell: the shell route
+# ---------------------------------------------------------------------------- no pattern decides, when Opus said nothing
+@pytest.mark.parametrize("words", [
+    "Structural FEA of this bracket, a solid mesh",
+    "check whether this bracket holds 5 kN",
+    "air around the wing",
+    "hydraulic pressure drop through the valve",
+    "for OpenFOAM",
+    "mesh this wing",
+    "a shell model with CQUAD4 for Femap",                 # (a shell ask is Opus's to read and hand over)
+    "2D plane stress model of this bracket",
+    "CFD around the heat sink",                             # (cooling words: the patterns' electronics cooling)
+    "coolant flow through this manifold",
+    "cooling of this PCB enclosure with 3 fans, 40 W",
 ])
-def test_with_nothing_set_the_patterns_still_decide(words, kind, topology):
+def test_with_nothing_set_no_pattern_decides(words):
     got, reading = pm.opus_route(_said(words))
-    assert got == kind and reading.topology == topology
-
-
-@pytest.mark.parametrize(("words", "topology"), [
-    ("CFD around the heat sink", "external"),
-    ("external aerodynamics of the car, including the brake cooling ducts", "external"),
-    ("internal flow through the cooling jacket", "internal"),
-    ("coolant flow through this manifold", "internal"),
-])
-def test_cooling_words_on_an_uploaded_part_are_a_flow_opus_meshes(words, topology):
-    # (the patterns call these electronics cooling, whose uploaded-part case the stage checks as a flow and runs as CFD)
-    assert pm.read_purpose(words).route == pm.ROUTE_ELECTRONICS
-    got, reading = pm.opus_route(_said(words))
-    assert got == pm.OPUS_CFD and reading.route == pm.ROUTE_FLOW and reading.topology == topology
-
-
-def test_cooling_words_with_no_flow_kind_leave_the_purpose_open_for_opus():
-    got, _ = pm.opus_route(_said("cooling of this PCB enclosure with 3 fans, 40 W"))
-    assert got == pm.OPUS_UNSAID
+    assert got == pm.OPUS_UNSAID and reading.route == "" and reading.topology == ""
 
 
 # --------------------------------------------------------------------------------------------- Opus's reading wins
@@ -91,11 +77,22 @@ def test_opus_s_route_holds_over_later_words_that_name_no_analysis():
     assert got == pm.OPUS_CFD and reading.topology == "external"
 
 
-def test_a_later_message_that_names_another_analysis_outright_is_the_latest_word():
+def test_a_later_message_never_changes_opus_s_route_by_rule():
+    # (Opus reads that message and sets the route again itself: set_route, or reopen_part_check after the check)
     kept = pm.with_route_set(_said("análisis estructural de esta pieza"), "fea") + _said(
         "actually run CFD on it instead, air flowing around it")
     got, reading = pm.opus_route(kept)
-    assert got == pm.OPUS_CFD and reading.route == pm.ROUTE_FLOW
+    assert got == pm.OPUS_FEA and reading.route == pm.ROUTE_FEA
+
+
+@pytest.mark.parametrize(("later", "kind"), [
+    ("actually run CFD on it instead, air flowing around it", pm.OPUS_UNSAID),     # back to Opus, which reads it
+    ("make it a solid mesh instead", pm.OPUS_UNSAID),
+    ("static stress analysis, 5 mm plates", pm.OPUS_NOT),                         # the kept route's own words
+])
+def test_on_a_kept_route_a_later_ask_for_what_opus_meshes_hands_back(later, kind):
+    kept = pm.with_route_set(_said("a shell model with CQUAD4"), "fea", opus=False) + _said(later)
+    assert pm.opus_route(kept)[0] == kind
 
 
 def test_a_later_route_opus_set_beats_its_earlier_one():

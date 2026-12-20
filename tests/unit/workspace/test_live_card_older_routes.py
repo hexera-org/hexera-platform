@@ -5,7 +5,7 @@
 #   refused; a plan withdrawn takes its card back; the press starts its run. Every test runs on a real older-route
 #   session: an FEA part uploaded as CAD whose part check settled it a shell (engineer_chat.owns is False on it).
 # Boundaries: the harness is test_study_lead_proceed_route's, with the real engineer_chat.applies put back; the stage's
-#   settled choice (shell_check.confirmed_choice) and the intake model's one-word reading of a go are scripted.
+#   settled choice (shell_check.stage_choice) and the intake model's one-word reading of a go are scripted.
 from __future__ import annotations
 
 import copy
@@ -40,7 +40,7 @@ def older(route, monkeypatch):  # noqa: F811
     row = route.repo.row
     row.purpose, row.dimensionality, row.geometry_source, row.user_notes = "structural", "3D", source_row(STEP), []
     monkeypatch.setattr(EC, "applies", APPLIES)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: (route.mesh_as, ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: route.mesh_as)
     monkeypatch.setattr(PG, "_ask", says_go)
     monkeypatch.setattr(msg.uc, "needs_confirmation", lambda locked: False)
     monkeypatch.setattr(ap, "approved_card", lambda s: {

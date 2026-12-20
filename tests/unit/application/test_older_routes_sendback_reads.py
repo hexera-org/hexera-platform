@@ -1,7 +1,7 @@
 # Responsibility: Verify that on OPUS'S RUNS nothing reads a change's words and marks before or after Opus (19 Dec,
 #   older-routes clean-out): the run-start reading (application/change_spec.at_run_start - the MarkIntent model and its
-#   mark_asks word-rule fallback) is skipped on a run Opus builds (change_spec.opus_reads: an FEA solid on
-#   engines/fea_engineer, a flow on cfd_engineer's hex core) and kept on the kept routes (a shell, a typed engine), and
+#   mark_asks word-rule fallback) is skipped on a run Opus builds (change_spec.opus_reads = pipeline/opus_run.owns: an
+#   FEA solid, every flow run) and kept on the kept routes (a shell, shell + solid, 2D, ECXML thermal), and
 #   a mark's row on Opus's run is judged from Opus's structured rows only - never by reading our own result sentence
 #   back with a regex (application/mark_results, reviewer_render 15). A kept route still reads its own lines.
 # Boundaries: pure - no model, no mesher; the workspace files the engines write are stood in for.
@@ -22,22 +22,29 @@ LINE = "You asked for finer elements at Face 7: the last mesh had about 4 mm the
 # ------------------------------------------------------------------------------------- the run-start reading ----
 def test_opus_s_runs_read_the_change_themselves():
     assert CS.opus_reads(SOLID)                                                         # an FEA solid: fea_engineer
-    assert CS.opus_reads({"purpose": "external_cfd"}, engine="bodyfit")                 # a flow on the hex core
-    assert CS.opus_reads({"purpose": "internal_cfd"}, engine="bodyfit")
+    assert CS.opus_reads({"purpose": "external_cfd"})                                   # every flow run is Opus's
+    assert CS.opus_reads({"purpose": "internal_cfd"})
 
 
 def test_the_kept_routes_keep_their_own_reading():
     assert not CS.opus_reads({**SOLID, "fea_mesh_as": "shell"})                         # a shell
     assert not CS.opus_reads({**SOLID, "fea_mesh_as": "mixed"})                         # shell + solid
-    assert not CS.opus_reads({"purpose": "external_cfd"}, engine="vmtk")                # a typed engine Opus has no route for
-    assert CS.opus_reads({"purpose": "external_cfd"}, engine="snappy")                  # typed snappy: Opus builds it
+    assert not CS.opus_reads({**SOLID, "dimensionality": "2D"})                         # 2D plane stress
     assert not CS.opus_reads({"purpose": "thermal"}) and not CS.opus_reads(None)
+
+
+def test_the_change_reading_is_the_run_s_one_ownership_check():
+    # (decision 3: change_spec.opus_reads agrees with pipeline/opus_run.owns on every run, a typed engine's included)
+    from meshpipeline.pipeline import opus_run
+    for state in (SOLID, {**SOLID, "fea_mesh_as": "shell"}, {"purpose": "external_cfd", "mesh_engine": "vmtk"},
+                  {"purpose": "internal_cfd", "mesh_engine": "netgen"}, {"purpose": "thermal"}, None):
+        assert CS.opus_reads(state) is opus_run.owns(state)
 
 
 def test_the_run_start_skips_the_mark_reader_on_opus_s_run():
     # application/pipeline_run's run-start hunk: at_run_start (MarkIntent + mark_asks) only when Opus does not read
     src = (Path(__file__).resolve().parents[3] / "src/meshpipeline/application/pipeline_run.py").read_text()
-    guard = src.index("_CS.opus_reads(initial_state, engine=")
+    guard = src.index("_CS.opus_reads(initial_state)")
     assert guard < src.index("_CS.at_run_start, str(session_id)")
     assert src.index("_CS.words_of(req.user_notes)[1] or _MI.items_of(req.user_notes)") > guard
 

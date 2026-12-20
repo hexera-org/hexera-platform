@@ -472,8 +472,9 @@ OPUS_STAGE = "opus_stage.json"
 
 
 def read_opus_stage(session_id: str) -> dict | None:
-    """What Opus set for the stage ({} while nothing), or None on a part no Opus path owns (or an unreadable store:
-    the older route's reading stands). Never raises."""
+    """What Opus set for the stage ({} while nothing), or None on a part no Opus path owns. An unreadable store is {}:
+    unknown is Opus's part with nothing set, so no word rule reads the user's words (the next read of the check puts
+    the marker in step: sync_opus_stage). Never raises."""
     from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
 
     try:
@@ -481,9 +482,9 @@ def read_opus_stage(session_id: str) -> dict | None:
         return got if isinstance(got, dict) else {}
     except ObjectNotFound:
         return None
-    except Exception as exc:  # noqa: BLE001 - unknown: the older route's reading
+    except Exception as exc:  # noqa: BLE001 - unknown: no word rule (Opus's part, nothing set)
         logger.warning("geometry check: Opus's stage settings unreadable for %s (%s)", session_id, type(exc).__name__)
-        return None
+        return {}
 
 
 def keep_opus_stage(session_id: str, stage: dict | None) -> bool:
@@ -3142,17 +3143,19 @@ def rule_sizing_due(session_id: str, facts: dict | None) -> bool:
     """WHETHER THE STAGE'S RULE SIZING RUNS (cleanout, 19 Dec): only for a part the older FEA route meshes
     (engines/fea_driver.drive, which reuses the kept plans: fea_driver.size_choice) - a shell the user's words asked
     for (shell_check.wants_shell: the naming's reading), or a shell / shell + solid already confirmed on the stage (a
-    naming run again after a unit change). Anything else is Opus's FEA solid (engineer_chat.owns reads the same two
-    facts: the words and the stage's settled choice): Opus plans its own mesh and never reads these plans, so the
+    naming run again after a unit change) - on a part Opus does not own (the OPUS_STAGE marker, which follows
+    engineer_chat.owns). Anything else is Opus's FEA solid: Opus plans its own mesh and never reads these plans, so the
     sizing (up to fea_plan_options.BUDGET_S, or a VM of its own: application/big_sizing) is not started. A shell said
     only after the naming gets no stage sizing: its card counts from the shell check (shell_check.with_shell_card) and
     its run sizes the mesh itself, as every run that starts before the sizing lands does. Never raises: unknown is
     Opus's solid (nothing started)."""
     try:
+        if read_opus_stage(session_id) is not None:
+            return False                # (Opus's part, the marker kept in step with engineer_chat.owns: never sized)
         from meshpipeline.application import shell_check
         if shell_check.wants_shell(facts):
             return True
-        return shell_check.confirmed_choice(session_id)[0] in ("shell", "mixed")
+        return shell_check.stage_choice(session_id) in ("shell", "mixed")
     except Exception:  # noqa: BLE001 - unknown: no sizing; a run sizes its own mesh
         logger.warning("geometry naming: whether the part is sized was not read - session=%s", session_id,
                        exc_info=True)

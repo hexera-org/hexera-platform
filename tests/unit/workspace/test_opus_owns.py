@@ -25,7 +25,8 @@ from meshpipeline.application import shell_check
 SID = uuid.UUID("33333333-3333-4333-8333-333333333333")
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
 ECXML = SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml")
-FEA_WORDS = [{"role": "user", "content": "Structural FEA of this bracket, a solid mesh"}]
+#: the words, with the route Opus's set_route kept on them (no word pattern reads them: decision 3)
+FEA_WORDS = pm.with_route_set([{"role": "user", "content": "Structural FEA of this bracket, a solid mesh"}], "fea")
 
 
 def _session(**kw) -> SimpleNamespace:
@@ -37,11 +38,10 @@ def _session(**kw) -> SimpleNamespace:
 
 @pytest.fixture
 def solid(monkeypatch):
-    """The words say an FEA solid and the stage leaves the part a solid: Opus's route from the upload on."""
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    monkeypatch.setattr(pm, "solid_fea", lambda r, m: r.route == pm.ROUTE_FEA)
+    """Opus set an FEA solid and the stage leaves the part a solid (`mesh_as`: the stage's settled choice): Opus's
+    route from the upload on."""
     got = SimpleNamespace(mesh_as="solid")
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: (got.mesh_as, ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: got.mesh_as)
     return got
 
 
@@ -52,24 +52,25 @@ def test_opus_owns_the_part_before_the_plan_step_with_no_approval(solid):
     assert EC.owns(s)
 
 
-def test_the_routes_with_no_opus_path_are_not_owned(solid, monkeypatch):
+def test_the_routes_with_no_opus_path_are_not_owned(solid):
     solid.mesh_as = "shell"
-    assert not EC.owns(_session())                                      # a shell
+    assert not EC.owns(_session())                                      # a shell the stage settled
     solid.mesh_as = "solid"
     assert not EC.owns(_session(geometry_source=ECXML))                 # a whole thermal model
     assert not EC.owns(_session(geometry_source=None))                  # no upload yet
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
-    assert not EC.owns(_session(messages=[{"role": "user", "content": "a 2D plane stress model of it"}]))  # 2D
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW))
+    two_d = pm.with_route_set([{"role": "user", "content": "a 2D plane stress model of it"}], "fea", opus=False)
+    assert not EC.owns(_session(messages=two_d))                        # 2D, as Opus read it
     kept = pm.with_route_set([{"role": "user", "content": "Schalenmodell"}], "fea", opus=False)
     assert not EC.owns(_session(messages=kept))                         # a route Opus said it does not mesh
+    # (the words alone never take the part off Opus: a shell or 2D ask is Opus's to read and hand over)
+    assert EC.owns(_session(messages=[{"role": "user", "content": "a 2D plane stress model of it"}]))
 
 
-def test_cooling_words_on_an_uploaded_part_are_opus_s_flow(solid, monkeypatch):
+def test_cooling_words_on_an_uploaded_part_are_opus_s_flow(solid):
     # (19 Dec route wiring: the patterns call it electronics cooling; on CAD the stage checks it as a flow and the run
     # is CFD - so it is Opus's, with the purpose open until the words say through or around)
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_ELECTRONICS))
-    assert EC.owns(_session()) and EC.early_route(_session()) == EC.EARLY_UNSAID
+    cooling = [{"role": "user", "content": "cooling of this enclosure"}]
+    assert EC.owns(_session(messages=cooling)) and EC.early_route(_session(messages=cooling)) == EC.EARLY_UNSAID
     assert not EC.owns(_session(geometry_source=ECXML))                 # (an ECXML model keeps its own pipeline)
 
 

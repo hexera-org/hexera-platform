@@ -147,10 +147,10 @@ def test_the_panel_route_runs_no_word_reader_on_a_part_opus_owns(monkeypatch):
 def test_the_solid_path_is_known_before_the_plan(monkeypatch):
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import shell_check
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "solid")
     before = _session(intake_gate={}, job_id=None)
     assert EC.solid_path(before) and not EC.applies(before)
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("shell", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
     assert not EC.solid_path(before)
 
 

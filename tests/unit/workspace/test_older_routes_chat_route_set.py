@@ -94,7 +94,7 @@ def world(monkeypatch):
     monkeypatch.setattr(chat, "_go_on_by_itself", AsyncMock(return_value=False))
     monkeypatch.setattr(chat, "_live_card", AsyncMock(return_value=None))
     monkeypatch.setattr(CA, "resolve", lambda s, a: [])
-    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid_, notes=None: ("solid", ""))
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid_: "solid")
     return w
 
 
@@ -111,12 +111,21 @@ def _answered(world, key, reply):
 async def test_a_message_on_an_opus_cfd_part_before_the_plan_step_reaches_opus(world):
     world.row = _session(world.sid, [], geometry_source=STL)
     out = await _say(world, "Mesh the water flowing through this pipe for CFD")
-    assert EC.owns(world.row) and not EC.applies(world.row) and EC.early_route(world.row) == EC.EARLY_CFD
+    # (no word pattern reads the route: the part is Opus's with the route open until Opus sets it - decision 3)
+    assert EC.owns(world.row) and not EC.applies(world.row) and EC.early_route(world.row) == EC.EARLY_UNSAID
     assert out.engineer_reply and out.reply_later and out.reply == "" and world.taken == [HOLD]
     (turn,) = world.queued
     assert turn["key"] == out.engineer_reply and "water flowing through this pipe" in turn["text"]
-    assert turn["purpose"] == "cfd" and turn["flow"]["flow_topology"] == "internal"
+    assert "flow" not in turn
     assert out.brief == chat.opus_brief() and out.choices == []
+    # Opus reads the words and sets the route: the plan comes next on the flow through the part
+    world.queued.clear()
+    _opus_sets(world, out.engineer_reply, "the water flowing through this pipe", "internal_cfd")
+    _answered(world, out.engineer_reply, "Flow through the pipe.")
+    await chat.engineer_reply(world.sid, out.engineer_reply, owner_id="alice", organization_id="")
+    assert EC.early_route(world.row) == EC.EARLY_CFD
+    (follow,) = world.queued
+    assert follow["purpose"] == "cfd" and follow["flow"]["flow_topology"] == "internal"
 
 
 async def test_a_second_message_while_opus_answers_is_held_then_answered(world):
@@ -176,7 +185,7 @@ async def test_opus_s_route_overrides_the_word_patterns_before_the_plan_step(wor
 
 async def test_a_stage_open_on_another_route_opens_again(world):
     world.row = _session(world.sid, ["air flowing around this road sign at 40 m/s"])
-    assert EC.early_route(world.row) == EC.EARLY_CFD
+    assert EC.early_route(world.row) == EC.EARLY_UNSAID       # (the stage opened on the flow its words read)
     key = (await _say(world, "air flowing around this road sign at 40 m/s")).engineer_reply
     _opus_sets(world, key, "this road sign", "fea")
     _answered(world, key, "That is a wind load on the sign: FEA.")
@@ -205,10 +214,10 @@ async def test_the_route_set_is_dropped_once_the_part_check_is_confirmed(world, 
 
 
 async def test_a_2d_plane_stress_model_stays_off_opus(world):
-    # (fea_driver keeps 2D on the builder loop: the pre-filter never hands it to Opus...)
+    # (fea_driver keeps 2D on the builder loop. No word pattern hands it off: the words are Opus's to read...)
     world.row = _session(world.sid, ["2D plane stress model of this bracket"])
-    assert not EC.owns(world.row) and EC.early_route(world.row) is None
-    # (...and words it misses are Opus's to hand off: its set_route with opus_meshes false, and no follow-up turn)
+    assert EC.owns(world.row) and EC.early_route(world.row) == EC.EARLY_UNSAID
+    # (...and Opus hands it off: its set_route with opus_meshes false, and no follow-up turn)
     world.row = _session(world.sid, ["ein ebener Spannungszustand, bitte"])
     key = (await _say(world, "ein ebener Spannungszustand, bitte")).engineer_reply
     world.queued.clear()
@@ -250,6 +259,7 @@ async def test_no_rule_question_s_buttons_under_opus_s_replies(world):
     world.row.messages.append({"role": "assistant", "content": CHECK_FAILED_LINE})
     assert pm.choices_for(CHECK_FAILED_LINE)                    # (the rule's buttons exist...)
     assert await chat._last_choices(world.row) == []            # (...and are never sent on Opus's part)
-    shell = _session(world.sid, ["a shell model with CQUAD4 for Femap"])
+    shell = _session(world.sid, [], messages=pm.with_route_set(
+        [{"role": "user", "content": "a shell model with CQUAD4 for Femap"}], "fea", opus=False))
     shell.messages.append({"role": "assistant", "content": CHECK_FAILED_LINE})
     assert await chat._last_choices(shell) == pm.choices_for(CHECK_FAILED_LINE)     # (a kept route keeps them)

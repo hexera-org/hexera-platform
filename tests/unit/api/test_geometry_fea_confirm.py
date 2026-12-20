@@ -181,7 +181,7 @@ async def test_plain_fea_serves_no_shell_and_confirms_a_solid_as_before(stage):
     assert "Meshed as" not in out["message"] and "shell" not in out["message"].lower()
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "solid" and record["fea_mesh_as_picked"] == ""
-    assert shell_check.confirmed_mesh_as(str(SID)) == "solid"
+    assert shell_check.confirmed_choice(str(SID))[0] == "solid"
 
 
 @pytest.mark.asyncio
@@ -199,7 +199,7 @@ async def test_a_said_shell_serves_the_shell_and_confirms_it(stage):
     assert "Meshed as: a shell" in out["message"]
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (words)"
-    assert shell_check.confirmed_mesh_as(str(SID)) == "shell"
+    assert shell_check.confirmed_choice(str(SID))[0] == "shell"
 
 
 @pytest.mark.asyncio
@@ -304,7 +304,7 @@ async def test_a_surface_file_is_served_as_a_shell_and_confirmed_at_the_thicknes
     record = json.loads(store.objects[f"sessions/{SID}/geometry_check/confirmed.json"])
     assert record["fea_mesh_as"] == "shell" and record["fea_mesh_as_picked"] == "shell (surface file)"
     assert record["fea_shell_thickness_mm"] == 1.2          # the server's reading, never the client's 9.0
-    assert shell_check.confirmed_mesh_as(str(SID)) == "shell"
+    assert shell_check.confirmed_choice(str(SID))[0] == "shell"
     assert surface_check.confirmed_thickness(str(SID)) == 1.2
 
 
