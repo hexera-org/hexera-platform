@@ -14,6 +14,27 @@ ADR-004 says providers are called over their HTTP APIs and ADR-008 that recordin
 responses. Port it as glue-level Rust with a fake provider server (as check_stripe.sh fakes Stripe), not as
 recorded units.
 
+Plan (2026-12-20):
+- Build it as its own library crate, `rust/model-inference`, so it compiles and tests on its own before
+  the front door depends on it. Bottom-up:
+  1. the route types (`contracts/model_routing.py`: Capability, FailureCategory, the failover sets,
+     QuotaDomain, RouteTarget, RetryPolicy, ModelRoute);
+  2. the routes (`adapters/model_inference/routes.py`, from the agents' settings modules);
+  3. the providers over HTTP (`providers.py`, `anthropic_api`/`openai_api`, `messages.py`, `streaming.py`);
+  4. the attempt loop (`routing.py`: backoff with jitter, Retry-After, capacity admission, breakers,
+     usage, RouteExhausted text);
+  5. the router and its role calls (`router.py`, `contracts/model_inference.py`: call_builder_model and
+     the rest);
+  6. the decision cache (`contracts/decision_cache.py`).
+- The route types and `RetryPolicy.backoff_for` are pure: bridge them with rust-anything where their
+  shapes allow it.
+- The rest is async I/O: check it with a fake provider server (as rust/tools/check_stripe.sh fakes
+  Stripe), comparing the requests and the results Python and Rust produce for the same canned answers,
+  failures and timeouts included.
+- It unlocks no route by itself. Each consumer below is an agent (agents/intake ~ the chat's intake,
+  agents/builder, agents/reviewer, the engineer) that has to be ported over it; ADR-004 says the langgraph
+  agents become plain Rust state machines.
+
 - `PUT /api/v1/organization/meshing-standard`: words that need reading call the builder model
   (`MS.read_at_save`). The answer for read words also needs `MS.understood` (engines/meshing_standard,
   engines/mesh_requirements) and `key_of` (a hash over the full prompt and tool schema). Only the empty-text
@@ -46,6 +67,13 @@ ordering, float sums. They need careful units of their own (application/face_pic
 
 - `GET /api/v1/geometry/{session_id}/check/thickness`, `.../check/plan-sizes`, `.../check/shell-surface`,
   `.../check/model`, `.../check/parts`, `GET /api/v1/geometry/{session_id}/check` (the stage's main read).
+
+## Scale
+
+What the remaining routes reach, in Python lines (2026-12-20): agents 32.7k, engineer 17.8k, application
+54.8k (much of it already reached by ported routes), contracts 16.9k, adapters 9.5k. The service layer that
+ADR-001 assigns to Rust is still mostly in Python behind these routes; the geometry core (engines 215k,
+cad 143k) stays Python by ADR-001.
 
 ## Blocked by an owner decision (size; MAP.md "Owner decisions waiting")
 
