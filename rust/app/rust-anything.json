@@ -59,7 +59,8 @@
         "GET /api/v1/organization",
         "GET /api/v1/organization/repair-settings",
         "PUT /api/v1/organization/repair-settings",
-        "POST /api/v1/ws/ticket"
+        "POST /api/v1/ws/ticket",
+        "GET /api/v1/account/export"
       ],
       "switch": "RUST_ANYTHING_UNIT_TENANT_SCOPE"
     },

@@ -24,12 +24,52 @@ pub fn with_security_headers(mut res: Response) -> Response {
 #[derive(Clone, Copy)]
 pub struct AnsweredHere;
 
+/// `json.dumps(value, ensure_ascii=False, separators=(",", ":"))`, as Starlette's `JSONResponse`
+/// renders a body: serde's text for everything but floats, which Python writes as `repr` does
+/// (`1000000000000000.0`, `1e+16`, `1.5e-07`; serde writes `1e15`, `1e16`, `1.5e-7`).
+pub fn dumps(v: &serde_json::Value) -> String {
+    fn write(v: &serde_json::Value, out: &mut String) {
+        use serde_json::Value;
+        match v {
+            Value::Number(n) if n.is_f64() => {
+                out.push_str(&py_compat::repr_float(n.as_f64().unwrap_or(f64::NAN)));
+            }
+            Value::Array(items) => {
+                out.push('[');
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    write(item, out);
+                }
+                out.push(']');
+            }
+            Value::Object(map) => {
+                out.push('{');
+                for (i, (k, item)) in map.iter().enumerate() {
+                    if i > 0 {
+                        out.push(',');
+                    }
+                    out.push_str(&Value::String(k.clone()).to_string());
+                    out.push(':');
+                    write(item, out);
+                }
+                out.push('}');
+            }
+            other => out.push_str(&other.to_string()),
+        }
+    }
+    let mut out = String::new();
+    write(v, &mut out);
+    out
+}
+
 /// A JSON body as FastAPI sends it (`application/json`, compact separators).
 pub fn json(status: StatusCode, body: &serde_json::Value) -> Response {
     let mut res = (
         status,
         [(header::CONTENT_TYPE, "application/json")],
-        body.to_string(),
+        dumps(body),
     )
         .into_response();
     res.extensions_mut().insert(AnsweredHere);
@@ -154,4 +194,25 @@ pub fn set_original(o: crate::original::Original) {
 
 pub fn original() -> Option<crate::original::Original> {
     ORIGINAL.get().cloned()
+}
+
+#[cfg(test)]
+mod dumps_tests {
+    use serde_json::json;
+
+    #[test]
+    fn floats_are_written_as_python_writes_them() {
+        let v: serde_json::Value = serde_json::from_str(
+            r#"{"a":1e15,"b":1e16,"c":1.5e-7,"d":3.0,"e":[0.1,2,-0.0],"f":"é\n"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            super::dumps(&v),
+            r#"{"a":1000000000000000.0,"b":1e+16,"c":1.5e-07,"d":3.0,"e":[0.1,2,-0.0],"f":"é\n"}"#
+        );
+        assert_eq!(
+            super::dumps(&json!({"n": 7, "s": null, "t": true})),
+            r#"{"n":7,"s":null,"t":true}"#
+        );
+    }
 }

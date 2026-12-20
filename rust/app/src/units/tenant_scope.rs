@@ -1,6 +1,7 @@
 //! Glue from the front door to `tenant-scope-rs`: the organisation routes (`api/v1/organization.py`)
 //! `GET /api/v1/organization`, `GET` and `PUT /api/v1/organization/repair-settings`
-//! (`account_service.organization_view`, `application/repair_settings.py`).
+//! (`account_service.organization_view`, `application/repair_settings.py`), and the account export
+//! `GET /api/v1/account/export` (`privacy_service.export_account`, in `account_export.rs`).
 
 use std::collections::HashMap;
 
@@ -12,6 +13,11 @@ use serde_json::{Value, json};
 use sqlx::Row;
 
 use crate::auth::{self, Credential, Principal};
+
+#[path = "account_export.rs"]
+mod account_export;
+#[path = "export_columns.rs"]
+mod export_columns;
 use crate::original;
 use crate::python_api::{self, json as respond};
 
@@ -80,6 +86,12 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
             return python_api::server_error("tenant_scope", "unexpected credential");
         }
     };
+    if route == "GET /api/v1/account/export" {
+        return match account_export::export(&principal).await {
+            Ok(res) => res,
+            Err(e) => python_api::server_error("account_export", e),
+        };
+    }
     let got = match (route, allowed) {
         ("GET /api/v1/organization", _) => {
             organization(&principal).await.map(|b| (StatusCode::OK, b))

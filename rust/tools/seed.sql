@@ -376,3 +376,26 @@ INSERT INTO mesh_versions (id, session_id, name, major, minor, build_id, build_n
  NULL, '{}', '{}', '{}', '{}',
  NULL, NULL, NULL, 'Other', '2026-11-09 12:00:00+00', NULL);
 COMMIT;
+
+-- account export (rust port recordings): unit readings whose floats Python and serde write differently, a repair
+-- job (an enum column), and s1's attached files incl. ids the export leaves out and an empty `at`
+BEGIN;
+INSERT INTO geometry_interpretations (id, owner_id, geometry_source_id, unit, scale_to_metres, basis, evidence, created_at, organization_id) VALUES
+('0a61e000-0000-4000-8000-000000000001', 'recorder-user', '0a90e000-0000-4000-8000-000000000001', 'mm', 0.001, 'header', 'STEP header says MILLI METRE', '2026-03-05 10:00:00.5+00', '0a000000-0000-4000-8000-000000000001'),
+('0a61e000-0000-4000-8000-000000000002', 'recorder-user', '0a90e000-0000-4000-8000-000000000001', 'um', 1e-05, 'user', 'told in the chat', '2026-03-05 10:00:01+00', '0a000000-0000-4000-8000-000000000001'),
+('0a61e000-0000-4000-8000-000000000003', 'recorder-user', '0a90e000-0000-4000-8000-000000000001', 'm', 1000000000000000.0, 'guess', 'size heuristic', '2026-03-05 10:00:02+00', '0a000000-0000-4000-8000-000000000001');
+INSERT INTO cad_repair_jobs (id, owner_id, organization_id, geometry_source_id, geometry_interpretation_id, simulation_job_id, status,
+                             target_engine, service_priority, customer_intent, current_strategy, repair_status, blocked_reason,
+                             created_at, updated_at, assigned_operator, assigned_at) VALUES
+('0ac7e000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ '0a61e000-0000-4000-8000-000000000001', NULL, 'received', 'gmsh', 2, 'make it mesh', 'auto', 'pending', NULL,
+ '2026-03-05 11:00:00+00', '2026-03-05 11:00:00.000001+00', NULL, NULL);
+UPDATE chat_sessions SET attachments = '{
+  "0123456789abcdef": {"kind": "pdf", "name": "spec.pdf", "mime": "application/pdf", "bytes": 1200, "pages": 3, "chars": null,
+                       "object_key": "sessions/s1/0123456789abcdef/file", "sha256": "00", "at": "2026-03-05T10:00:00+00:00"},
+  "fedcba9876543210": {"kind": "text", "name": "notes é.txt", "mime": "text/plain", "bytes": 10, "chars": 10, "cut": false, "at": ""},
+  "0123456789ABCDEF": {"kind": "pdf", "name": "upper.pdf"},
+  "abc": {"kind": "pdf", "name": "short.pdf"},
+  "1111222233334444": "not an entry"
+}' WHERE id = '0a5e0000-0000-4000-8000-000000000001';
+COMMIT;
