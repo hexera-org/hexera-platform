@@ -20,6 +20,8 @@ mod engine_tables;
 mod geometry_files;
 #[path = "job_status.rs"]
 mod job_status;
+#[path = "review_read.rs"]
+mod review_read;
 use crate::original;
 use crate::python_api::{self, json as respond};
 
@@ -97,6 +99,15 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             return to_python(req).await;
         };
         return geometry_files::handle(route, session_id, params.get("name").cloned(), req).await;
+    }
+    if route == "GET /api/v1/simulation/{job_id}/review" {
+        if auth::needs_python(req.headers()) {
+            return to_python(req).await;
+        }
+        let Some(job_id) = canonical_param(&params, "job_id") else {
+            return to_python(req).await;
+        };
+        return review_read::handle(job_id, req).await;
     }
     match route {
         "GET /api/v1/projects" => list(req).await,

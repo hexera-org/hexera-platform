@@ -552,3 +552,29 @@ INSERT INTO cad_repair_attempts (id, repair_job_id, attempt_no, mode, profile, t
 ('0ac8e000-0000-4000-8000-000000000012', '0ac7e000-0000-4000-8000-000000000007', 2, 'repair', 'default', 'v1', 'aa', '', 'failed', NULL, NULL, NULL, NULL, NULL, '2026-03-08 09:03:00+00'),
 ('0ac8e000-0000-4000-8000-000000000013', '0ac7e000-0000-4000-8000-000000000008', 1, 'repair', 'default', 'v1', 'aa', 'dd', 'done', NULL, NULL, NULL, NULL, NULL, '2026-03-08 09:02:00+00');
 COMMIT;
+
+-- per-defect repair review (rust port: GET /simulation/{job_id}/review). j1 delivered: its offered items (no park)
+-- are served even though an earlier cycle parked; j7 failed with an open park: closed; j12 parked: open, its
+-- latest park the newer of two; j6 has none
+BEGIN;
+INSERT INTO simulation_jobs
+SELECT (jsonb_populate_record(NULL::simulation_jobs, to_jsonb(j) || '{"id": "0a10b000-0000-4000-8000-000000000012",
+        "status": "pending_review", "dispatch_payload": {"session_id": "0a5e0000-0000-4000-8000-000000000001"},
+        "final_result": {"review_truncated": "3"}}'::jsonb)).*
+  FROM simulation_jobs j WHERE j.id = '0a10b000-0000-4000-8000-000000000001';
+INSERT INTO repair_review_parks (id, job_id, created_at, status, closed_at, closed_by, kept_operations, source_sha256, geometry_session_id) VALUES
+('0aa40000-0000-4000-8000-000000000001', '0a10b000-0000-4000-8000-000000000001', '2026-03-05 10:00:00+00', 'closed', '2026-03-05 10:05:00+00', 'run', '[]', 'aa', 'geo-j1'),
+('0aa40000-0000-4000-8000-000000000007', '0a10b000-0000-4000-8000-000000000007', '2026-03-05 10:00:00+00', 'open', NULL, NULL, '[]', 'bb', 'geo-j7'),
+('0aa40000-0000-4000-8000-000000000012', '0a10b000-0000-4000-8000-000000000012', '2026-03-05 09:00:00+00', 'closed', '2026-03-05 09:30:00+00', 'run', '[]', 'cc', 'geo-old'),
+('0aa40000-0000-4000-8000-000000000013', '0a10b000-0000-4000-8000-000000000012', '2026-03-05 10:00:00+00', 'open', NULL, NULL, '[]', 'cc', 'geo-j12');
+INSERT INTO repair_review_items (id, park_id, job_id, group_key, defect_code, severity, entity_type, entity_index, fingerprint, measurements, message, origin, pairing_key, proposal, camera, state, decision, decided_at, decision_history) VALUES
+('0aa50000-0000-4000-8000-000000000001', NULL, '0a10b000-0000-4000-8000-000000000001', 'small_face', 'small_face', 'warning', 'face', 9, 'f9', '{"area_mm2": 1e-05}', 'a face of 0.00001 mm²', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL),
+('0aa50000-0000-4000-8000-000000000002', NULL, '0a10b000-0000-4000-8000-000000000001', 'small_face', 'small_face', 'warning', 'face', 3, 'f3', '[]', 'é small', 'triage', '', '{"op": ""}', '{"eye": [0.5, 1e16]}', 'accepted', '{"action": "accept"}', '2026-03-05 10:00:00.5+00', '[]'),
+('0aa50000-0000-4000-8000-000000000003', NULL, '0a10b000-0000-4000-8000-000000000001', 'small_face', 'small_face', 'warning', 'face', 4, 'f4', '{}', 'third', 'triage', '', '{"op": 7}', '{}', 'left', NULL, '2026-03-05 10:01:00+00', '[{"action": "leave"}]'),
+('0aa50000-0000-4000-8000-000000000004', NULL, '0a10b000-0000-4000-8000-000000000001', 'wire_gap', 'wire_gap', 'error', 'edge', 2, 'e2', '{"gap_mm": 0.05}', 'a gap', 'triage', 'pair-1', '{"op": "close_gap", "mm": 1e-05}', '{}', 'open', NULL, NULL, NULL),
+('0aa50000-0000-4000-8000-000000000005', '0aa40000-0000-4000-8000-000000000001', '0a10b000-0000-4000-8000-000000000001', 'parked', 'parked', 'fatal', 'edge', 1, 'p1', '{}', 'from the closed park', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL),
+('0aa50000-0000-4000-8000-000000000006', '0aa40000-0000-4000-8000-000000000007', '0a10b000-0000-4000-8000-000000000007', 'zz', 'sliver', 'info', 'face', 1, 's1', '{}', 'sliver', 'triage', '', '{"op": "drop"}', '{}', 'open', NULL, NULL, NULL),
+('0aa50000-0000-4000-8000-000000000007', '0aa40000-0000-4000-8000-000000000013', '0a10b000-0000-4000-8000-000000000012', 'b_group', 'notch', 'warning', 'face', 1, 'n1', '{}', 'notch', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL),
+('0aa50000-0000-4000-8000-000000000008', '0aa40000-0000-4000-8000-000000000013', '0a10b000-0000-4000-8000-000000000012', 'a_group', 'notch', 'warning', 'face', 2, 'n2', '{}', 'notch', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL),
+('0aa50000-0000-4000-8000-000000000009', '0aa40000-0000-4000-8000-000000000012', '0a10b000-0000-4000-8000-000000000012', 'old', 'notch', 'error', 'face', 1, 'o1', '{}', 'old park', 'triage', '', NULL, '{}', 'open', NULL, NULL, NULL);
+COMMIT;

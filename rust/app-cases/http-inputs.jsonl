@@ -606,3 +606,9 @@
 {"name": "geo-card-upper", "method": "GET", "path": "/api/v1/geometry/0a5e0000-0000-4000-8000-000000000001/check/parts/CARD_A.png", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-model-braces", "method": "GET", "path": "/api/v1/geometry/%7B0a5e0000-0000-4000-8000-000000000001%7D/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "geo-model-bad-id", "method": "GET", "path": "/api/v1/geometry/x-1/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "review-01", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000001/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "review-07", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000007/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "review-12", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000012/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "review-06", "method": "GET", "path": "/api/v1/simulation/0a10b000-0000-4000-8000-000000000006/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "review-other-org", "method": "GET", "path": "/api/v1/simulation/0b10b000-0000-4000-8000-000000000001/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "review-bad-id", "method": "GET", "path": "/api/v1/simulation/x-1/review", "headers": {"X-User-Id": "recorder-user"}}

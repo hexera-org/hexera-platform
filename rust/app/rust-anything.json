@@ -38,7 +38,8 @@
         "GET /api/v1/geometry/{session_id}/check/skin",
         "GET /api/v1/geometry/{session_id}/check/edge-health",
         "GET /api/v1/geometry/{session_id}/check/parts/model",
-        "GET /api/v1/geometry/{session_id}/check/parts/{name}.png"
+        "GET /api/v1/geometry/{session_id}/check/parts/{name}.png",
+        "GET /api/v1/simulation/{job_id}/review"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },

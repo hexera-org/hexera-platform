@@ -15,5 +15,6 @@ optional_headers = []
 access-control-allow-origin = "*"
 content-type = "application/json"
 referrer-policy = "strict-origin-when-cross-origin"
+vary = "Accept-Encoding"
 x-content-type-options = "nosniff"
 x-frame-options = "DENY"

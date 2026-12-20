@@ -1,7 +1,7 @@
 # What is left before the lift
 
 The Python app serves 118 operations (its OpenAPI paths) plus `/health`, `/readyz`, the WebSockets and the
-settings-dependent docs/metrics/static paths. On 2026-12-20, 66 of the 118 are answered in Rust (MAP.md lists
+settings-dependent docs/metrics/static paths. On 2026-12-20, 75 of the 118 are answered in Rust (MAP.md lists
 them by unit). This file lists the rest by what blocks each, so the next unit can be picked by its blocker.
 Update it when a route moves.
 
@@ -60,15 +60,9 @@ ordering, float sums. They need careful units of their own (application/face_pic
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the
     workspace's `job_end` hooks.
-- `POST /api/v1/simulation/{job_id}/dispute`, `GET /api/v1/simulation/{job_id}/review`,
-  `POST /api/v1/simulation/{job_id}/review/decision`.
+- `POST /api/v1/simulation/{job_id}/dispute`, `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
+  asks the model interpreter).
 - `POST /api/v1/account/erasure`.
-
-## In progress
-
-- The Stripe family (a helper, 2026-12-20): `POST /api/v1/billing/checkout`, `/billing/credits/checkout`,
-  `/billing/plan`, `/billing/portal`, `POST /api/v1/webhooks/stripe`, `GET`/`POST
-  /api/v1/admin/billing/organizations/{organization_id}/invoices`, `POST /api/v1/admin/billing/meter/sweep`.
 
 ## Left for the lift itself
 

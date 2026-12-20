@@ -7,7 +7,6 @@ X-User-Id = "recorder-user"
 
 [response]
 status = 200
-literal = ["body"]
 optional_headers = []
 
 [response.headers]
