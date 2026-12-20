@@ -1,0 +1,110 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/persistence/repair_job_state.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "repair-job-state-rs",
+  "exports": [
+    {
+      "name": "legal_sources",
+      "file": "src/meshpipeline/persistence/repair_job_state.py",
+      "line": 85,
+      "params": [
+        {
+          "name": "target",
+          "ts_type": "S",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "frozenset",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_legal",
+      "file": "src/meshpipeline/persistence/repair_job_state.py",
+      "line": 89,
+      "params": [
+        {
+          "name": "current",
+          "ts_type": "S",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "target",
+          "ts_type": "S",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_terminal",
+      "file": "src/meshpipeline/persistence/repair_job_state.py",
+      "line": 93,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "awaits_human",
+      "file": "src/meshpipeline/persistence/repair_job_state.py",
+      "line": 100,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "is_blocked",
+      "file": "src/meshpipeline/persistence/repair_job_state.py",
+      "line": 112,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "messages": true,
+  "end_state": "scaffold"
+}

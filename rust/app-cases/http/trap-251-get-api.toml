@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/projects/0a5e0000000040008000000000000001"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/versions/v-fam-c/bundle"
 
 [request.headers]
 X-User-Id = "recorder-user"

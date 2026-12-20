@@ -170,16 +170,20 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
 // Admin (`api/v1/admin_ops.py`, `api/v1/admin_billing.py`)
 // ---------------------------------------------------------------------------------------------
 
-/// `admin_dep`: `None` to go on, else the refusal (404 with no admin key configured, 403 with the
-/// audit line for a wrong one).
-fn admin_refusal(headers: &axum::http::HeaderMap) -> Option<Response> {
+/// What `admin_dep` will answer, decided without its side effect (the audit line), so a caller can
+/// decide before counting and refuse after the limiter, as Python's middleware runs first.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Admin {
+    Allowed,
+    NotConfigured,
+    Wrong,
+}
+
+pub(super) fn admin_check(headers: &axum::http::HeaderMap) -> Admin {
     let configured = optional_env("ADMIN_API_KEY", "");
     let configured = configured.trim();
     if configured.is_empty() {
-        return Some(respond(
-            StatusCode::NOT_FOUND,
-            &json!({ "detail": "not found" }),
-        ));
+        return Admin::NotConfigured;
     }
     let given: String = headers
         .get("x-admin-key")
@@ -193,14 +197,32 @@ fn admin_refusal(headers: &axum::http::HeaderMap) -> Option<Response> {
             .zip(configured.bytes())
             .fold(0u8, |a, (x, y)| a | (x ^ y))
             == 0;
-    if same {
-        return None;
+    if same { Admin::Allowed } else { Admin::Wrong }
+}
+
+/// `admin_dep`'s refusal: 404 with no admin key configured, 403 with the audit line for a wrong one.
+pub(super) fn admin_refused(check: Admin) -> Option<Response> {
+    match check {
+        Admin::Allowed => None,
+        Admin::NotConfigured => Some(respond(
+            StatusCode::NOT_FOUND,
+            &json!({ "detail": "not found" }),
+        )),
+        Admin::Wrong => {
+            crate::audit::record_outcome(
+                "admin.authenticate",
+                "refused",
+                "admin",
+                "",
+                "",
+                &json!({}),
+            );
+            Some(respond(
+                StatusCode::FORBIDDEN,
+                &json!({ "detail": "admin credential required" }),
+            ))
+        }
     }
-    crate::audit::record_outcome("admin.authenticate", "refused", "admin", "", "", &json!({}));
-    Some(respond(
-        StatusCode::FORBIDDEN,
-        &json!({ "detail": "admin credential required" }),
-    ))
 }
 
 /// One integer query parameter as FastAPI reads it: `Ok(default)` when absent, `Err` (Python
@@ -239,22 +261,16 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
     let headers = req.headers().clone();
     let limit_known = limit.is_ok();
     // admin_dep runs before the query is validated: a refusal wins over a bad `limit`
-    if let Some(refused) = {
-        let r = admin_refusal(&headers);
-        if r.is_none() && !limit_known {
-            return to_python(req).await;
-        }
-        r
-    } {
-        drop(req);
-        if let Some(limited) = crate::rate_limit::enforce(counted).await {
-            return limited;
-        }
-        return refused;
+    let check = admin_check(&headers);
+    if check == Admin::Allowed && !limit_known {
+        return to_python(req).await;
     }
     drop(req);
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
+    }
+    if let Some(refused) = admin_refused(check) {
+        return refused;
     }
     let n = limit.unwrap_or(0);
     let got = match route {
@@ -708,8 +724,8 @@ async fn admin_write(route: &str, params: HashMap<String, String>, req: Request)
     });
     let req = Request::from_parts(parts, axum::body::Body::empty());
     let counted = crate::rate_limit::plan(&req);
-    let refusal = admin_refusal(&headers);
-    if refusal.is_none() && valid.is_none() {
+    let check = admin_check(&headers);
+    if check == Admin::Allowed && valid.is_none() {
         return to_python(Request::from_parts(
             req.into_parts().0,
             axum::body::Body::from(bytes),
@@ -720,7 +736,7 @@ async fn admin_write(route: &str, params: HashMap<String, String>, req: Request)
     if let Some(limited) = crate::rate_limit::enforce(counted).await {
         return limited;
     }
-    if let Some(refused) = refusal {
+    if let Some(refused) = admin_refused(check) {
         return refused;
     }
     let Some((amount, op, text)) = valid else {

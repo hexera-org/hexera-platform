@@ -1,0 +1,476 @@
+{"fn": "legal_sources", "args": ["x"], "ok": {"$set": []}, "post": true}
+{"fn": "legal_sources", "args": [0], "ok": {"$set": []}, "post": true}
+{"fn": "legal_sources", "args": [true], "ok": {"$set": []}, "post": true}
+{"fn": "legal_sources", "args": [{"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "legal_sources", "args": [[]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "legal_sources", "args": [["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "legal_sources", "args": [{"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "legal_sources", "args": [null], "ok": {"$set": []}, "post": true}
+{"fn": "legal_sources", "args": [{}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [null, ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [true, []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [null, null], "ok": false, "post": true}
+{"fn": "is_legal", "args": [true, ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": ["x", []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{}, {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [0, 0], "ok": false, "post": true}
+{"fn": "is_legal", "args": [[], true], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [[], {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [0, {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [[], "x"], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": ["x", {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [0, null], "ok": false, "post": true}
+{"fn": "is_legal", "args": [[], null], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [[], ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [true, true], "ok": false, "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, "x"], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, true], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [true, {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, 0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [null, "x"], "ok": false, "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, null], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": ["x", "x"], "ok": false, "post": true}
+{"fn": "is_legal", "args": [[], {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], 0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [true, "x"], "ok": false, "post": true}
+{"fn": "is_legal", "args": [0, ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [[], []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [true, {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [null, true], "ok": false, "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{}, ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": ["x", null], "ok": false, "post": true}
+{"fn": "is_legal", "args": ["x", ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": ["x", {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{}, {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{}, "x"], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, "x"], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], null], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": ["x", true], "ok": false, "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{}, 0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], ["a", 1]], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [null, 0], "ok": false, "post": true}
+{"fn": "is_legal", "args": [null, {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], "x"], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [true, null], "ok": false, "post": true}
+{"fn": "is_legal", "args": [[], 0], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [0, {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [true, {}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [[], {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [0, "x"], "ok": false, "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [0, {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [null, {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [null, []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [0, true], "ok": false, "post": true}
+{"fn": "is_legal", "args": [0, []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, true], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{}, []], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [{}, {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": "b"}, 0], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{}, null], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], true], "error": "TypeError: unhashable type: 'list'", "post": true}
+{"fn": "is_legal", "args": [true, 0], "ok": false, "post": true}
+{"fn": "is_legal", "args": [null, {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{}, true], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": ["x", 0], "ok": false, "post": true}
+{"fn": "is_legal", "args": [["a", 1], {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, null], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": ["x", {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [["a", 1], {"a": {"b": "c"}}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": [{"a": {"b": "c"}}, {"a": "b"}], "error": "TypeError: unhashable type: 'dict'", "post": true}
+{"fn": "is_legal", "args": ["x", "X"], "ok": false, "post": true}
+{"fn": "is_legal", "args": ["X", "x"], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"a": "b"}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": ["x"], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [0], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [true], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [null], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [[]], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [["a", 1]], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"extra": {"keep": "v1"}}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": false, "post": true}
+{"fn": "is_terminal", "args": [[3, 1, 2]], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [0], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [["a", 1]], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [true], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [null], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [[]], "ok": false, "post": true}
+{"fn": "awaits_human", "args": ["x"], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"a": "b"}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"extra": {"keep": "v1"}}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": false, "post": true}
+{"fn": "awaits_human", "args": [[3, 1, 2]], "ok": false, "post": true}
+{"fn": "is_blocked", "args": ["x"], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"a": "b"}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [true], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [[]], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [0], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [["a", 1]], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [null], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"extra": {"keep": "v1"}}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": false, "post": true}
+{"fn": "is_blocked", "args": [[3, 1, 2]], "ok": false, "post": true}
+{"fn": "is_terminal", "args": ["received"], "ok": false, "post": true,"from":{"source":"inputs","line":1,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["received"], "ok": false, "post": true,"from":{"source":"inputs","line":2,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["received"], "ok": false, "post": true,"from":{"source":"inputs","line":3,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["received"], "ok": {"$set": ["customer_blocked", "waiting_customer"]}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":5,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":6,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":7,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["inspecting"], "ok": {"$set": ["received", "retrying"]}, "post": true,"from":{"source":"inputs","line":8,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":9,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["awaiting_strategy"], "ok": true, "post": true,"from":{"source":"inputs","line":10,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":11,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["awaiting_strategy"], "ok": {"$set": ["escalated", "inspecting", "mesh_review", "repair_review"]}, "post": true,"from":{"source":"inputs","line":12,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":13,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":14,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":15,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["repairing"], "ok": {"$set": ["awaiting_strategy", "retrying"]}, "post": true,"from":{"source":"inputs","line":16,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":17,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["repair_review"], "ok": true, "post": true,"from":{"source":"inputs","line":18,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":19,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["repair_review"], "ok": {"$set": ["manual_cleanup", "repairing"]}, "post": true,"from":{"source":"inputs","line":20,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":21,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":22,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":23,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["meshing"], "ok": {"$set": ["awaiting_strategy", "repair_review", "retrying"]}, "post": true,"from":{"source":"inputs","line":24,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":25,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["mesh_review"], "ok": true, "post": true,"from":{"source":"inputs","line":26,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":27,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["mesh_review"], "ok": {"$set": ["meshing"]}, "post": true,"from":{"source":"inputs","line":28,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":29,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["manual_cleanup"], "ok": true, "post": true,"from":{"source":"inputs","line":30,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":31,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["manual_cleanup"], "ok": {"$set": ["awaiting_strategy", "escalated", "mesh_review", "repair_review"]}, "post": true,"from":{"source":"inputs","line":32,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":33,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":34,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":35,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["retrying"], "ok": {"$set": ["escalated", "mesh_review", "repair_review"]}, "post": true,"from":{"source":"inputs","line":36,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":37,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["escalated"], "ok": true, "post": true,"from":{"source":"inputs","line":38,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":39,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["escalated"], "ok": {"$set": ["awaiting_strategy", "manual_cleanup", "mesh_review", "meshing", "repair_review", "repairing", "retrying", "service_failed"]}, "post": true,"from":{"source":"inputs","line":40,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":41,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["waiting_customer"], "ok": true, "post": true,"from":{"source":"inputs","line":42,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":43,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["waiting_customer"], "ok": {"$set": ["awaiting_strategy", "escalated", "inspecting", "manual_cleanup", "mesh_review", "received", "repair_review"]}, "post": true,"from":{"source":"inputs","line":44,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":45,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":46,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["customer_blocked"], "ok": true, "post": true,"from":{"source":"inputs","line":47,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["customer_blocked"], "ok": {"$set": ["awaiting_strategy", "escalated", "waiting_customer"]}, "post": true,"from":{"source":"inputs","line":48,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":49,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":50,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["service_failed"], "ok": true, "post": true,"from":{"source":"inputs","line":51,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["service_failed"], "ok": {"$set": ["escalated", "inspecting", "meshing", "repairing", "retrying"]}, "post": true,"from":{"source":"inputs","line":52,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["delivered"], "ok": true, "post": true,"from":{"source":"inputs","line":53,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":54,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":55,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["delivered"], "ok": {"$set": ["delivery_disputed", "mesh_review"]}, "post": true,"from":{"source":"inputs","line":56,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["repair_delivered"], "ok": true, "post": true,"from":{"source":"inputs","line":57,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":58,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":59,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["repair_delivered"], "ok": {"$set": ["delivery_disputed", "repair_review"]}, "post": true,"from":{"source":"inputs","line":60,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":61,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["delivery_disputed"], "ok": true, "post": true,"from":{"source":"inputs","line":62,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":63,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["delivery_disputed"], "ok": {"$set": ["delivered", "repair_delivered"]}, "post": true,"from":{"source":"inputs","line":64,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["dead_lettered"], "ok": true, "post": true,"from":{"source":"inputs","line":65,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":66,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":67,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["dead_lettered"], "ok": {"$set": ["escalated", "service_failed"]}, "post": true,"from":{"source":"inputs","line":68,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["expired"], "ok": true, "post": true,"from":{"source":"inputs","line":69,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["expired"], "ok": false, "post": true,"from":{"source":"inputs","line":70,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["expired"], "ok": false, "post": true,"from":{"source":"inputs","line":71,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["expired"], "ok": {"$set": ["customer_blocked", "waiting_customer"]}, "post": true,"from":{"source":"inputs","line":72,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":73,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["cancelled"], "ok": false, "post": true,"from":{"source":"inputs","line":74,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["cancelled"], "ok": false, "post": true,"from":{"source":"inputs","line":75,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["cancelled"], "ok": {"$set": ["awaiting_strategy", "customer_blocked", "escalated", "inspecting", "manual_cleanup", "mesh_review", "meshing", "received", "repair_review", "repairing", "retrying", "service_failed", "waiting_customer"]}, "post": true,"from":{"source":"inputs","line":76,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [""], "ok": false, "post": true,"from":{"source":"inputs","line":77,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [""], "ok": false, "post": true,"from":{"source":"inputs","line":78,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [""], "ok": false, "post": true,"from":{"source":"inputs","line":79,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [""], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":80,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["Received"], "ok": false, "post": true,"from":{"source":"inputs","line":81,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["Received"], "ok": false, "post": true,"from":{"source":"inputs","line":82,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["Received"], "ok": false, "post": true,"from":{"source":"inputs","line":83,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["Received"], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":84,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": ["nope"], "ok": false, "post": true,"from":{"source":"inputs","line":85,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": ["nope"], "ok": false, "post": true,"from":{"source":"inputs","line":86,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": ["nope"], "ok": false, "post": true,"from":{"source":"inputs","line":87,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": ["nope"], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":88,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [" received"], "ok": false, "post": true,"from":{"source":"inputs","line":89,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [" received"], "ok": false, "post": true,"from":{"source":"inputs","line":90,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [" received"], "ok": false, "post": true,"from":{"source":"inputs","line":91,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [" received"], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":92,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":93,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":94,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":95,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [null], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":96,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [3], "ok": false, "post": true,"from":{"source":"inputs","line":97,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [3], "ok": false, "post": true,"from":{"source":"inputs","line":98,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [3], "ok": false, "post": true,"from":{"source":"inputs","line":99,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [3], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":100,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [true], "ok": false, "post": true,"from":{"source":"inputs","line":101,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [true], "ok": false, "post": true,"from":{"source":"inputs","line":102,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [true], "ok": false, "post": true,"from":{"source":"inputs","line":103,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [true], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":104,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [["received"]], "ok": false, "post": true,"from":{"source":"inputs","line":105,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [["received"]], "ok": false, "post": true,"from":{"source":"inputs","line":106,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [["received"]], "ok": false, "post": true,"from":{"source":"inputs","line":107,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [["received"]], "error": "TypeError: unhashable type: 'list'", "post": true,"from":{"source":"inputs","line":108,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [{"a": 1}], "ok": false, "post": true,"from":{"source":"inputs","line":109,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [{"a": 1}], "ok": false, "post": true,"from":{"source":"inputs","line":110,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [{"a": 1}], "ok": false, "post": true,"from":{"source":"inputs","line":111,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [{"a": 1}], "error": "TypeError: unhashable type: 'dict'", "post": true,"from":{"source":"inputs","line":112,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_terminal", "args": [1.5], "ok": false, "post": true,"from":{"source":"inputs","line":113,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "awaits_human", "args": [1.5], "ok": false, "post": true,"from":{"source":"inputs","line":114,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_blocked", "args": [1.5], "ok": false, "post": true,"from":{"source":"inputs","line":115,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "legal_sources", "args": [1.5], "ok": {"$set": []}, "post": true,"from":{"source":"inputs","line":116,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":117,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "inspecting"], "ok": true, "post": true,"from":{"source":"inputs","line":118,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":119,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":120,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":121,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":122,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":123,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":124,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":125,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":126,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "waiting_customer"], "ok": true, "post": true,"from":{"source":"inputs","line":127,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":128,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":129,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":130,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":131,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":132,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":133,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":134,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":135,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", ""], "ok": false, "post": true,"from":{"source":"inputs","line":136,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":137,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["received", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":138,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":139,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":140,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "awaiting_strategy"], "ok": true, "post": true,"from":{"source":"inputs","line":141,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":142,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":143,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":144,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":145,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":146,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":147,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":148,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "waiting_customer"], "ok": true, "post": true,"from":{"source":"inputs","line":149,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":150,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "service_failed"], "ok": true, "post": true,"from":{"source":"inputs","line":151,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":152,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":153,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":154,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":155,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":156,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":157,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", ""], "ok": false, "post": true,"from":{"source":"inputs","line":158,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":159,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["inspecting", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":160,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":161,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":162,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":163,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "repairing"], "ok": true, "post": true,"from":{"source":"inputs","line":164,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":165,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "meshing"], "ok": true, "post": true,"from":{"source":"inputs","line":166,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":167,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "manual_cleanup"], "ok": true, "post": true,"from":{"source":"inputs","line":168,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":169,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "escalated"], "ok": true, "post": true,"from":{"source":"inputs","line":170,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "waiting_customer"], "ok": true, "post": true,"from":{"source":"inputs","line":171,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "customer_blocked"], "ok": true, "post": true,"from":{"source":"inputs","line":172,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":173,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":174,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":175,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":176,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":177,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":178,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":179,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", ""], "ok": false, "post": true,"from":{"source":"inputs","line":180,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":181,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["awaiting_strategy", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":182,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":183,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":184,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":185,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":186,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "repair_review"], "ok": true, "post": true,"from":{"source":"inputs","line":187,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":188,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":189,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":190,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":191,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "escalated"], "ok": true, "post": true,"from":{"source":"inputs","line":192,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":193,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":194,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "service_failed"], "ok": true, "post": true,"from":{"source":"inputs","line":195,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":196,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":197,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":198,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":199,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":200,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":201,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", ""], "ok": false, "post": true,"from":{"source":"inputs","line":202,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":203,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repairing", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":204,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":205,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":206,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "awaiting_strategy"], "ok": true, "post": true,"from":{"source":"inputs","line":207,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":208,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":209,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "meshing"], "ok": true, "post": true,"from":{"source":"inputs","line":210,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":211,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "manual_cleanup"], "ok": true, "post": true,"from":{"source":"inputs","line":212,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "retrying"], "ok": true, "post": true,"from":{"source":"inputs","line":213,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "escalated"], "ok": true, "post": true,"from":{"source":"inputs","line":214,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "waiting_customer"], "ok": true, "post": true,"from":{"source":"inputs","line":215,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":216,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":217,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":218,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "repair_delivered"], "ok": true, "post": true,"from":{"source":"inputs","line":219,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":220,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":221,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":222,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":223,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", ""], "ok": false, "post": true,"from":{"source":"inputs","line":224,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":225,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["repair_review", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":226,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":227,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":228,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":229,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":230,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":231,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":232,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "mesh_review"], "ok": true, "post": true,"from":{"source":"inputs","line":233,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":234,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":235,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "escalated"], "ok": true, "post": true,"from":{"source":"inputs","line":236,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":237,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":238,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "service_failed"], "ok": true, "post": true,"from":{"source":"inputs","line":239,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":240,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":241,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":242,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":243,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":244,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "cancelled"], "ok": true, "post": true,"from":{"source":"inputs","line":245,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", ""], "ok": false, "post": true,"from":{"source":"inputs","line":246,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":247,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["meshing", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":248,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":249,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":250,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":251,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":252,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":253,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":254,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":255,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":256,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":257,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":258,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":259,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":260,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":261,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":262,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":263,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":264,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":265,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":266,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "cancelled"], "ok": false, "post": true,"from":{"source":"inputs","line":267,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", ""], "ok": false, "post": true,"from":{"source":"inputs","line":268,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":269,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":270,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":271,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":272,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":273,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":274,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":275,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":276,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":277,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":278,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":279,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":280,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":281,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":282,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":283,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":284,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":285,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":286,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":287,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":288,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "cancelled"], "ok": false, "post": true,"from":{"source":"inputs","line":289,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", ""], "ok": false, "post": true,"from":{"source":"inputs","line":290,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":291,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["Received", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":292,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":293,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":294,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":295,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":296,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":297,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":298,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":299,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":300,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":301,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":302,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":303,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":304,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":305,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":306,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":307,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":308,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":309,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":310,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "cancelled"], "ok": false, "post": true,"from":{"source":"inputs","line":311,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", ""], "ok": false, "post": true,"from":{"source":"inputs","line":312,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":313,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": ["nope", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":314,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "received"], "ok": false, "post": true,"from":{"source":"inputs","line":315,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "inspecting"], "ok": false, "post": true,"from":{"source":"inputs","line":316,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "awaiting_strategy"], "ok": false, "post": true,"from":{"source":"inputs","line":317,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "repairing"], "ok": false, "post": true,"from":{"source":"inputs","line":318,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "repair_review"], "ok": false, "post": true,"from":{"source":"inputs","line":319,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "meshing"], "ok": false, "post": true,"from":{"source":"inputs","line":320,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "mesh_review"], "ok": false, "post": true,"from":{"source":"inputs","line":321,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "manual_cleanup"], "ok": false, "post": true,"from":{"source":"inputs","line":322,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "retrying"], "ok": false, "post": true,"from":{"source":"inputs","line":323,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "escalated"], "ok": false, "post": true,"from":{"source":"inputs","line":324,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "waiting_customer"], "ok": false, "post": true,"from":{"source":"inputs","line":325,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "customer_blocked"], "ok": false, "post": true,"from":{"source":"inputs","line":326,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "service_failed"], "ok": false, "post": true,"from":{"source":"inputs","line":327,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":328,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "repair_delivered"], "ok": false, "post": true,"from":{"source":"inputs","line":329,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "delivery_disputed"], "ok": false, "post": true,"from":{"source":"inputs","line":330,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "dead_lettered"], "ok": false, "post": true,"from":{"source":"inputs","line":331,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "expired"], "ok": false, "post": true,"from":{"source":"inputs","line":332,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "cancelled"], "ok": false, "post": true,"from":{"source":"inputs","line":333,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", ""], "ok": false, "post": true,"from":{"source":"inputs","line":334,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "Received"], "ok": false, "post": true,"from":{"source":"inputs","line":335,"file":"rust/repair-job-state-rs/inputs.jsonl"}}
+{"fn": "is_legal", "args": [" received", "nope"], "ok": false, "post": true,"from":{"source":"inputs","line":336,"file":"rust/repair-job-state-rs/inputs.jsonl"}}

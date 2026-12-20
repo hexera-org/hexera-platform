@@ -1,8 +1,9 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/billing/plans"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/queue?limit=999"
 
 [request.headers]
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

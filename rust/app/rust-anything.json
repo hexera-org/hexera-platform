@@ -107,6 +107,17 @@
         "GET /api/v1/versions/{version_id}/bundle"
       ],
       "switch": "RUST_ANYTHING_UNIT_VERSION_SERVICE"
+    },
+    {
+      "name": "repair-job-state",
+      "crate": "repair-job-state-rs",
+      "path": "../repair-job-state-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/admin/repair/queue",
+        "GET /api/v1/admin/repair/throughput"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_REPAIR_JOB_STATE"
     }
   ],
   "kind": "http",

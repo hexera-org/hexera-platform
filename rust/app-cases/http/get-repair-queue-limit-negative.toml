@@ -1,0 +1,18 @@
+[request]
+method = "GET"
+path = "/api/v1/admin/repair/queue?limit=-3&offset=-2"
+
+[request.headers]
+X-Admin-Key = "recording-admin-key-example"
+X-User-Id = "recorder-user"
+
+[response]
+status = 200
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

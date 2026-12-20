@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/persistence/repair_job_state.py",
+  "files": 1,
+  "fingerprint": "6ecaf88237026b03",
+  "file_sha256": {
+    "src/meshpipeline/persistence/repair_job_state.py": "0e01f10e6e9ceb56e11d679c7f3473f8d144d9fa8f80eea37a79dbbe2a531c16"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 476,
+  "cases_hash": "25fa2e0e6731fe9e",
+  "coverage": {
+    "lines": 58,
+    "reached": 58,
+    "files": [
+      {
+        "file": "src/meshpipeline/persistence/repair_job_state.py",
+        "lines": 58,
+        "reached": 58,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 476,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/repair-job-state-rs",
+      "--messages",
+      "--inputs",
+      "rust/repair-job-state-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

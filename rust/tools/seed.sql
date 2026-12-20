@@ -399,3 +399,31 @@ UPDATE chat_sessions SET attachments = '{
   "1111222233334444": "not an entry"
 }' WHERE id = '0a5e0000-0000-4000-8000-000000000001';
 COMMIT;
+
+-- admin repair queue (rust port recordings): jobs across tenants and states, a priority/created_at tie broken by id,
+-- delivered jobs for the mean time to delivery, attempts and decisions to count
+BEGIN;
+INSERT INTO cad_repair_jobs (id, owner_id, organization_id, geometry_source_id, geometry_interpretation_id, simulation_job_id, status,
+                             target_engine, service_priority, customer_intent, current_strategy, repair_status, blocked_reason,
+                             created_at, updated_at, assigned_operator, assigned_at) VALUES
+('0ac7e000-0000-4000-8000-000000000002', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, '0a10b000-0000-4000-8000-000000000001', 'delivered', 'gmsh', 1, NULL, 'repair', 'repaired', NULL,
+ '2026-03-06 09:00:00+00', '2026-03-06 10:00:00.5+00', 'ops-ana', '2026-03-06 09:05:00+00'),
+('0ac7e000-0000-4000-8000-000000000003', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, NULL, 'repair_delivered', 'gmsh', 1, NULL, 'repair', 'repaired', NULL,
+ '2026-03-06 09:00:00+00', '2026-03-06 09:20:00+00', NULL, NULL),
+('0ac7e000-0000-4000-8000-000000000004', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, NULL, 'customer_blocked', 'cfmesh', 3, 'flow volume', 'manual', 'blocked', 'the file is a surface only',
+ '2026-03-07 09:00:00+00', '2026-03-07 09:00:00+00', 'ops-ben', '2026-03-07 09:10:00+00'),
+('0ac7e000-0000-4000-8000-000000000005', 'recorder-user', '0a000000-0000-4000-8000-000000000001', '0a90e000-0000-4000-8000-000000000001',
+ NULL, NULL, 'escalated', 'gmsh', 2, NULL, 'auto', 'pending', NULL,
+ '2026-03-05 11:00:00+00', '2026-03-05 12:00:00+00', NULL, NULL);
+INSERT INTO cad_repair_attempts (id, repair_job_id, attempt_no, mode, profile, tool_version, input_sha256, output_sha256, status, report, caps, measurements, started_at, ended_at, created_at) VALUES
+('0ac8e000-0000-4000-8000-000000000001', '0ac7e000-0000-4000-8000-000000000002', 1, 'inspect', 'default', 'v1', 'aa', NULL, 'done', '{"defects": 2}', NULL, NULL, NULL, NULL, '2026-03-06 09:01:00+00'),
+('0ac8e000-0000-4000-8000-000000000002', '0ac7e000-0000-4000-8000-000000000002', 2, 'repair', 'default', 'v1', 'aa', 'bb', 'done', '{"defects": 0}', NULL, NULL, NULL, NULL, '2026-03-06 09:10:00+00'),
+('0ac8e000-0000-4000-8000-000000000003', '0ac7e000-0000-4000-8000-000000000004', 1, 'inspect', 'default', 'v1', 'cc', NULL, 'failed', NULL, NULL, NULL, NULL, NULL, '2026-03-07 09:01:00+00');
+INSERT INTO cad_repair_decisions (id, repair_job_id, decision, from_status, actor, reason, notes, created_at) VALUES
+('0ac9e000-0000-4000-8000-000000000001', '0ac7e000-0000-4000-8000-000000000002', 'repair', 'awaiting_strategy', 'ops-ana', NULL, NULL, '2026-03-06 09:05:00+00'),
+('0ac9e000-0000-4000-8000-000000000002', '0ac7e000-0000-4000-8000-000000000002', 'retry', 'repair_review', 'ops-ana', 'one more', NULL, '2026-03-06 09:30:00+00'),
+('0ac9e000-0000-4000-8000-000000000003', '0ac7e000-0000-4000-8000-000000000004', 'block', 'awaiting_strategy', 'ops-ben', 'surface only', 'asked for a solid', '2026-03-07 09:10:00+00');
+COMMIT;

@@ -1,9 +1,9 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/organization/repair-settings"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/credits/history"
 
 [request.headers]
-X-User-Id = "recorder@example.com"
+X-User-Id = "nobody@example.com"
 
 [response]
 status = 404

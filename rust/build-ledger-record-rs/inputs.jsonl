@@ -1,0 +1,364 @@
+{"fn": "status_of", "args": ["succeeded", null]}
+{"fn": "status_of", "args": ["failed", null]}
+{"fn": "status_of", "args": ["cancelled", null]}
+{"fn": "status_of", "args": ["running", null]}
+{"fn": "status_of", "args": ["queued", null]}
+{"fn": "status_of", "args": ["awaiting_review", null]}
+{"fn": "status_of", "args": ["", null]}
+{"fn": "status_of", "args": ["Succeeded", null]}
+{"fn": "status_of", "args": [null, null]}
+{"fn": "status_of", "args": [0, null]}
+{"fn": "status_of", "args": [1, null]}
+{"fn": "status_of", "args": [true, null]}
+{"fn": "status_of", "args": [["succeeded"], null]}
+{"fn": "status_of", "args": [{"value": "succeeded"}, null]}
+{"fn": "status_of", "args": [{"$num": "NaN"}, null]}
+{"fn": "status_of", "args": ["succeeded", null]}
+{"fn": "status_of", "args": ["succeeded", {}]}
+{"fn": "status_of", "args": ["succeeded", []]}
+{"fn": "status_of", "args": ["succeeded", "x"]}
+{"fn": "status_of", "args": ["succeeded", {"requirement_caveats": ["mesh is coarse near the inlet"]}]}
+{"fn": "status_of", "args": ["succeeded", {"requirement_caveats": []}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": true}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": 0}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "NaN"}}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": {"$num": "-0"}}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": ""}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": [1]}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": "held"}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": "Opus suggests a finer wall"}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$set": []}}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$bytes": []}}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$bytes": [1]}}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$tuple": []}}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$tuple": [0]}}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {"$int": "1267650600228229401496703205376"}}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": 0.0}]}
+{"fn": "status_of", "args": ["succeeded", {"lead": {}}]}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 1]]}]}
+{"fn": "status_of", "args": ["succeeded", {"$dict": [[1, "a"], ["lead", 0]]}]}
+{"fn": "status_of", "args": ["succeeded", {"$tuple": ["lead", 1]}]}
+{"fn": "status_of", "args": ["succeeded", {"$object": {"$set": [1]}}]}
+{"fn": "status_of", "args": ["succeeded", {"mesh_size": {"held": false, "cells": 3400000}, "requirement_caveats": null, "lead": null, "engine": "gmsh"}]}
+{"fn": "parent_job_of", "args": [null, ""]}
+{"fn": "parent_job_of", "args": [{}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [[], "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": ["x", "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "rebuild", "of_job_id": "abc-123"}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"of_job_id": "abc-123"}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "explain", "of_job_id": "abc-123"}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": null, "of_job_id": "abc-123"}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "rebuild", "of_job_id": "7f3e2a10-0000-4000-8000-000000000001"}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "rebuild", "of_job_id": 123}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "rebuild", "of_job_id": ""}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "rebuild"}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"$dict": [[1, 2], ["of_job_id", "j-9"]]}}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": ["rebuild"], "user_notes": [{"change_of": "1a2b3c4d-aaaa"}], "review_brief_txt": "x\n\nCHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d): asked"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1a2b3c4d-aaaa"}], "review_brief_txt": "x\n\nCHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d): the engineer marked"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1a2b3c4d-aaaa"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d): x"}, "1a2b3c4d-aaaa"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1a2b3c4d-aaaa"}, {"change_of": ""}, {"text": "finer"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ffff0000"}, {"change_of": "1a2b3c4d"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000) then CHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1a2b3c4d"}, {"change_of": "ffff0000"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ffff0000) then CHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1a2b3c4d"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d9)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1A2B-3C4D"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1A2B-3C)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "1a2b"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1a2b3c4d)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": 12345678}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1234)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": true}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1234)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": 1.5}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job 1)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": ["ab"]}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job )"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": 123}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "12"}], "review_brief_txt": 12}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "change asked on the previous result (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": {"$tuple": [{"change_of": "ab"}]}, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": "ab", "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": 5, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": true, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": 0, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": {"change_of": "ab"}, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": {"$set": ["x"]}, "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "7f3e2a10-0000-4000-8000-000000000001"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "ab"]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ab"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, ""]}
+{"fn": "parent_job_of", "args": [{"user_notes": [{"change_of": "ébc"}], "review_brief_txt": "CHANGE ASKED ON THE PREVIOUS RESULT (job ab)"}, "Ｊöb 🚀"]}
+{"fn": "parent_job_of", "args": [{"user_dispute": {"mode": "rebuild", "of_job_id": "j1"}}]}
+{"fn": "study_of", "args": [null]}
+{"fn": "study_of", "args": [{}]}
+{"fn": "study_of", "args": [[]]}
+{"fn": "study_of", "args": [{"study": null}]}
+{"fn": "study_of", "args": [{"study": "s"}]}
+{"fn": "study_of", "args": [{"study": {}}]}
+{"fn": "study_of", "args": [{"study": {"id": "st_42", "round": 2, "build": 7, "worker_mode": "fix"}}]}
+{"fn": "study_of", "args": [{"study": {"id": "st_42", "round": true, "build": 2.0, "worker_mode": "as_set"}}]}
+{"fn": "study_of", "args": [{"study": {"id": "st", "round": {"$int": "1267650600228229401496703205376"}, "build": -3, "worker_mode": "free"}}]}
+{"fn": "study_of", "args": [{"study": {"id": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "worker_mode": "other"}}]}
+{"fn": "study_of", "args": [{"study": {"id": "é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀é😀", "worker_mode": 1}}]}
+{"fn": "study_of", "args": [{"study": {"id": 123, "round": 0}}]}
+{"fn": "study_of", "args": [{"study": {"id": 0}}]}
+{"fn": "study_of", "args": [{"study": {"id": true}}]}
+{"fn": "study_of", "args": [{"study": {"id": ["a", "b"]}}]}
+{"fn": "study_of", "args": [{"study": {"id": 1.5}}]}
+{"fn": "study_of", "args": [{"study": {"id": 1e+20}}]}
+{"fn": "study_of", "args": [{"study": {"id": 1e-05}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$num": "NaN"}}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"k": null}}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$tuple": [1]}}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$set": []}}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$bytes": [104, 39, 10]}}}]}
+{"fn": "study_of", "args": [{"study": {"id": "s", "round": null, "build": "7", "worker_mode": null}}]}
+{"fn": "study_of", "args": [{"study": {"$dict": [[1, 1], ["id", "d"], ["round", 3]]}}]}
+{"fn": "study_of", "args": [{"study": {"$tuple": ["id"]}}]}
+{"fn": "study_of", "args": [{"study": {"id": {"$dict": [[null, 1], [{"$tuple": [1, 2]}, "x"], [2.5, false]]}}}]}
+{"fn": "study_of", "args": [{"study": {"id": "it's \"q\"\n"}}]}
+{"fn": "study_of", "args": [{"study": {"id": ["it's", "a\"b", "\\"]}}]}
+{"fn": "study_of", "args": [{"study": {"id": -0.0}}]}
+{"fn": "study_of", "args": [{"study": {"id": [{"$num": "-0"}, {"$num": "Infinity"}, {"$num": "-Infinity"}, 1e+16, 1000000000000000.0, 0.1, 123456789.123]}}]}
+{"fn": "num", "args": [null]}
+{"fn": "num", "args": [true]}
+{"fn": "num", "args": [false]}
+{"fn": "num", "args": [0]}
+{"fn": "num", "args": [1]}
+{"fn": "num", "args": [-1]}
+{"fn": "num", "args": [2.5]}
+{"fn": "num", "args": [-0.0]}
+{"fn": "num", "args": [{"$num": "-0"}]}
+{"fn": "num", "args": [{"$num": "NaN"}]}
+{"fn": "num", "args": [{"$num": "Infinity"}]}
+{"fn": "num", "args": [{"$num": "-Infinity"}]}
+{"fn": "num", "args": ["3"]}
+{"fn": "num", "args": [""]}
+{"fn": "num", "args": [[1]]}
+{"fn": "num", "args": [{}]}
+{"fn": "num", "args": [{"$int": "1267650600228229401496703205376"}]}
+{"fn": "num", "args": [{"$int": "-18446744073709551616"}]}
+{"fn": "num", "args": [1e+308]}
+{"fn": "num", "args": [5e-324]}
+{"fn": "num", "args": [{"$tuple": [1]}]}
+{"fn": "num", "args": [{"$set": [1]}]}
+{"fn": "num", "args": [{"$bytes": [1]}]}
+{"fn": "settings_of", "args": [null]}
+{"fn": "settings_of", "args": [[]]}
+{"fn": "settings_of", "args": [{"$tuple": []}]}
+{"fn": "settings_of", "args": ["abc"]}
+{"fn": "settings_of", "args": [5]}
+{"fn": "settings_of", "args": [true]}
+{"fn": "settings_of", "args": [0]}
+{"fn": "settings_of", "args": [{"op": "size"}]}
+{"fn": "settings_of", "args": [{"$set": ["a"]}]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "all", "size_mm": 2.5}, {"op": "size", "where": ["wall", "All "], "size_mm": 1}, {"op": "size", "where": "inlet", "size_mm": 0.5}, {"op": "graded_size"}, {"op": "expression_size", "expr": "x"}, {"op": "growth", "rate": 1.2}, {"op": "layers", "count": 5, "first_mm": 0.01, "growth": 1.2, "total_mm": 0.3}, {"op": "count_target", "count": null, "elements": 2000000}, {"op": "elements", "kind": "tet", "order": 2}, {"op": "volume_mesher", "algorithm": "hxt"}, {"op": "growth", "rate": 1.15}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "ALL", "size_mm": true}, {"op": "size", "where": " all ", "size_mm": {"$num": "NaN"}}, {"op": "size", "where": "\u001fall\u001c", "size_mm": 3}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": {"$tuple": ["all"]}, "size_mm": 1}, {"op": "size", "where": null, "size_mm": 1}, {"op": "size", "where": [null, 5, "all"], "size_mm": {"$int": "1267650600228229401496703205376"}}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "all", "size_mm": "2"}, {"op": "size", "where": "all", "size_mm": {"$num": "Infinity"}}, {"op": "size", "where": "all", "size_mm": 7}]]}
+{"fn": "settings_of", "args": [[{"op": null}, {"op": 0}, {"op": ["size"]}, {"op": "SIZE"}, "size", null, 5, {}]]}
+{"fn": "settings_of", "args": [[{"op": "count_target", "count": 0, "elements": 5}, {"op": "count_target", "elements": 1500000.0}, {"op": "count_target"}]]}
+{"fn": "settings_of", "args": [[{"op": "elements", "kind": "", "order": 1.0}, {"op": "elements", "kind": 5, "order": "2"}, {"op": "elements", "kind": "hex"}]]}
+{"fn": "settings_of", "args": [[{"op": "volume_mesher", "algorithm": 3}, {"op": "volume_mesher"}, {"op": "volume_mesher", "algorithm": ""}]]}
+{"fn": "settings_of", "args": [[{"op": "layers", "count": {"$num": "-0"}, "first_mm": -0.5, "growth": false, "total_mm": null}]]}
+{"fn": "settings_of", "args": [[{"$dict": [["op", "growth"], [1, 2], ["rate", 1.3]]}]]}
+{"fn": "settings_of", "args": [[{"op": "size", "where": "wall", "size_mm": 1}, {"op": "size", "where": "wall", "size_mm": 1}, {"op": "size", "where": "wall", "size_mm": 1}]]}
+{"fn": "measured_of", "args": [null, null]}
+{"fn": "measured_of", "args": [{}, {}]}
+{"fn": "measured_of", "args": [{"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}, null]}
+{"fn": "measured_of", "args": [null, {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}]}
+{"fn": "measured_of", "args": [{"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}, {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}]}
+{"fn": "measured_of", "args": [[], {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}]}
+{"fn": "measured_of", "args": [{"elements": null, "nodes": true, "quality": [1], "size_mm": "x"}, {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}]}
+{"fn": "measured_of", "args": [{"under_floor": 0, "quality": {"min": {"$num": "NaN"}, "under_limit": 4}}, null]}
+{"fn": "measured_of", "args": [{"quality": null}, {"quality": {"min": 0.1, "under_limit": 2}}]}
+{"fn": "measured_of", "args": [null, {"cfd": {"layer_cover_pct": 70, "y_plus_max": {"$num": "Infinity"}}}]}
+{"fn": "measured_of", "args": [null, {"cfd": {"coverage_pct": true, "layer_cover_pct": 70}}]}
+{"fn": "measured_of", "args": [null, {"cfd": [1], "layers": [5]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"min": 2}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"min": null, "f1": 1}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"f1": 3, "f2": 1.5, "f3": {"$num": "NaN"}, "f4": true}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": []}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"min": 2}, {"min": 2.0}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"min": 2.0}, {"min": 2}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"cells": {"$int": "1267650600228229401496703205376"}}, {"cells": {"$int": "-18446744073709551616"}}, {"cells": -1e+300}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"cells": {"$int": "1267650600228229401496703205376"}}, {"cells": 1e+40}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": [{"cells": 1e+31}, {"cells": {"$int": "1267650600228229401496703205376"}}]}]}
+{"fn": "measured_of", "args": [null, {"through_wall": "abc"}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"$tuple": [{"min": 1}]}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"$dict": [[1, 5], ["x", 2]]}}]}
+{"fn": "measured_of", "args": [null, {"through_wall": {"$dict": [["min", 7], [1, 5]]}}]}
+{"fn": "measured_of", "args": [{"elements": 0, "nodes": -0.0}, {"elements": 9}]}
+{"fn": "measured_of", "args": [{"size_mm": {"min": -1, "max": {"$int": "1267650600228229401496703205376"}}}, null]}
+{"fn": "measured_of", "args": [{"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}]}
+{"fn": "facts_of", "args": []}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": [{"op": "size", "where": "all", "size_mm": 2.5}, {"op": "size", "where": ["wall", "All "], "size_mm": 1}, {"op": "size", "where": "inlet", "size_mm": 0.5}, {"op": "graded_size"}, {"op": "expression_size", "expr": "x"}, {"op": "growth", "rate": 1.2}, {"op": "layers", "count": 5, "first_mm": 0.01, "growth": 1.2, "total_mm": 0.3}, {"op": "count_target", "count": null, "elements": 2000000}, {"op": "elements", "kind": "tet", "order": 2}, {"op": "volume_mesher", "algorithm": "hxt"}, {"op": "growth", "rate": 1.15}], "numbers": {"elements": 3400000, "nodes": 620000, "quality": {"min": 0.23, "inverted": 0, "under_limit": 12}, "under_floor": null, "size_mm": {"min": 0.1, "median": 1.2, "max": 5.0}, "growth": {"max": 1.4}}, "summary": {"elements": 1, "nodes": 2, "quality": {"min": 0.5, "inverted": 3, "under_limit": 1}, "size_everywhere_mm": {"min": 1, "median": 2, "max": 3}, "layers": {"all": 5}, "cfd": {"coverage_pct": 92.5, "layer_cover_pct": 80, "y_plus_max": 5.2, "y_plus_min": 0.4, "first_layer_mm": 0.01}, "through_wall": [{"min": 3}, {"cells": 2}, {"min": null, "cells": 4}, "x", {"min": "a"}]}, "delivered": "t2", "tries": [{"id": "t1"}, {"id": "t2"}]}, "final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 0.1}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}, "seconds": 1234.56}}
+{"fn": "facts_of", "args": [], "kwargs": {"final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 0.1}, "engine": "gmsh"}, "seconds": 12.34}}
+{"fn": "facts_of", "args": [], "kwargs": {"final_result": {"mesh_size": {"cells": 3500000, "held": false}, "cad_fidelity": {"mesh_to_cad_max_mm": 0.04, "max_mm": 0.1}, "engine": "gmsh"}, "quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}}}
+{"fn": "facts_of", "args": [], "kwargs": {"quality": {"max_non_ortho": 65.2, "max_skewness": 3.1, "cells": 3600000}}}
+{"fn": "facts_of", "args": [], "kwargs": {"final_result": {"mesh_size": [1], "cad_fidelity": {"max_mm": {"$num": "NaN"}, "distance_max_mm": 2}}}}
+{"fn": "facts_of", "args": [], "kwargs": {"final_result": {"cad_fidelity": {"mesh_to_cad_max_mm": null, "max_mm": 0.2, "distance_max_mm": 3}}}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": [], "final_result": "x", "quality": 5}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": "abc", "numbers": [], "summary": null}}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": 5}}}
+{"fn": "facts_of", "args": [], "kwargs": {"engineer": {"controls": {"$tuple": [{"op": "growth", "rate": 2}]}}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 0.05}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 0.25}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 0.35}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 0}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": -0.0}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$num": "-0"}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": -1}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": true}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": "5"}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$num": "NaN"}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$num": "Infinity"}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 1e+300}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 7}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$int": "1267650600228229401496703205376"}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": 2.675}}
+{"fn": "facts_of", "args": [], "kwargs": {"seconds": null}}
+{"fn": "facts_of", "args": [], "kwargs": {"quality": {"max_non_ortho": true, "max_skewness": "3", "cells": {"$num": "NaN"}}, "final_result": {"mesh_size": {"cells": null}}}}
+{"fn": "clean_facts", "args": [null]}
+{"fn": "clean_facts", "args": [{}]}
+{"fn": "clean_facts", "args": [[]]}
+{"fn": "clean_facts", "args": [0]}
+{"fn": "clean_facts", "args": [""]}
+{"fn": "clean_facts", "args": [false]}
+{"fn": "clean_facts", "args": [{"a": 1, "b": null, "c": "", "d": "word", "e": {"$num": "NaN"}, "f": true, "g": 2.5, "h": [1], "i": {"$int": "1267650600228229401496703205376"}, "j": {"$num": "-0"}, "k": {"$num": "Infinity"}, "l": {}, "m": "ünï 😀"}]}
+{"fn": "clean_facts", "args": [[1]]}
+{"fn": "clean_facts", "args": ["abc"]}
+{"fn": "clean_facts", "args": [5]}
+{"fn": "clean_facts", "args": [true]}
+{"fn": "clean_facts", "args": [{"$tuple": [1]}]}
+{"fn": "clean_facts", "args": [1.5]}
+{"fn": "clean_facts", "args": [{"$set": [1]}]}
+{"fn": "clean_facts", "args": [{"$int": "1267650600228229401496703205376"}]}
+{"fn": "clean_facts", "args": [{"$num": "NaN"}]}
+{"fn": "clean_facts", "args": [{"$bytes": [1]}]}
+{"fn": "clean_facts", "args": [{"$dict": [[1, 2], [null, 3], [{"$tuple": [1, 2]}, 4], [2.5, "x"], [true, 7], ["1", "dup"], [false, 0], [{"$bytes": [120]}, 5]]}]}
+{"fn": "clean_facts", "args": [{"$dict": [[{"$num": "-0"}, 1], [1e+16, 2], [1e-05, 3], [{"$int": "1267650600228229401496703205376"}, 4], [{"$tuple": []}, 5], [{"$tuple": ["a"]}, 6]]}]}
+{"fn": "steps_of", "args": [null]}
+{"fn": "steps_of", "args": [[]]}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]]}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"flow": true}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"flow": true, "reused": ["ready", "volume"]}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": {"$tuple": ["surface"]}}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": "ready"}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": [1]}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": [[1]]}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": null}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": {"improve": 1}}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": {"$set": ["layers", "ready"]}}}
+{"fn": "steps_of", "args": [[{"key": "uploading", "seconds": 3.2}, {"key": "surface", "seconds": 10}, {"key": "volume", "seconds": 20.55}, {"key": "layers", "seconds": 5}, {"key": "optimising", "seconds": 2.25}, {"key": "measuring", "seconds": 1}, {"key": "planning", "seconds": 0.5}, {"key": "quality_pass", "seconds": 4}, {"key": "comparison", "seconds": 1.5}, {"key": "refill", "seconds": 2}, {"key": "delivering", "seconds": 0.3}, {"key": "unknown_key", "seconds": 4}, {"key": null, "seconds": 1}, {"key": "cells", "seconds": -1}, {"key": "cells", "seconds": true}, {"key": "cells", "seconds": {"$num": "NaN"}}, "notamapping", {"key": "patches", "seconds": 0.15}, {"key": "features", "seconds": 0.25}, {"key": "", "seconds": 3}]], "kwargs": {"reused": 5}}
+{"fn": "steps_of", "args": ["abc"]}
+{"fn": "steps_of", "args": [{"$tuple": [{"key": "cells", "seconds": 2}]}]}
+{"fn": "steps_of", "args": [{"key": "cells"}]}
+{"fn": "steps_of", "args": [5]}
+{"fn": "steps_of", "args": [0]}
+{"fn": "steps_of", "args": [{"$set": [1]}]}
+{"fn": "steps_of", "args": [[{"key": "cells", "seconds": 1e+308}, {"key": "volume", "seconds": 1e+308}]]}
+{"fn": "steps_of", "args": [[{"key": "cells", "seconds": {"$int": "1267650600228229401496703205376"}}]]}
+{"fn": "steps_of", "args": [[{"key": "cells", "seconds": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}]]}
+{"fn": "steps_of", "args": [[{"key": "wall", "seconds": 0.05}, {"key": "wrap", "seconds": 0.1}]], "kwargs": {"flow": true}}
+{"fn": "steps_of", "args": [[{"key": "cells", "seconds": 0}]]}
+{"fn": "steps_of", "args": [[{"key": "layers", "seconds": 1}]], "kwargs": {"flow": false}}
+{"fn": "steps_of", "args": [[{"key": "surface", "seconds": {"$num": "-0"}}]]}
+{"fn": "steps_of", "args": [[{"key": 5, "seconds": 1}, {"key": ["x"], "seconds": 1}, {"key": true, "seconds": 2}]]}
+{"fn": "steps_of", "args": [[{"$dict": [["key", "cells"], [1, 2], ["seconds", 4]]}]]}
+{"fn": "tries_of", "args": [null]}
+{"fn": "tries_of", "args": [{}]}
+{"fn": "tries_of", "args": [[]]}
+{"fn": "tries_of", "args": ["x"]}
+{"fn": "tries_of", "args": [{"delivered": "t2", "tries": [{"id": "t1", "why": "too coarse near the fillet"}, {"id": "t2"}, {"id": "t3", "why": ""}, {"id": ""}, {"id": 5, "why": null}, "x", {"why": "no id"}, {"id": "t4", "why": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"}, {"id": "t2", "why": "kept twice"}]}]}
+{"fn": "tries_of", "args": [{"delivered": 5, "tries": [{"id": 5, "why": []}, {"id": 5.0, "why": 3}, {"id": true, "why": true}, {"id": 0}]}]}
+{"fn": "tries_of", "args": [{"tries": 5}]}
+{"fn": "tries_of", "args": [{"tries": "ab"}]}
+{"fn": "tries_of", "args": [{"tries": null}]}
+{"fn": "tries_of", "args": [{"tries": 0}]}
+{"fn": "tries_of", "args": [{"tries": true}]}
+{"fn": "tries_of", "args": [{"tries": {"a": 1}}]}
+{"fn": "tries_of", "args": [{"tries": {"$tuple": [{"id": "a"}]}}]}
+{"fn": "tries_of", "args": [{"tries": {"$set": ["a"]}}]}
+{"fn": "tries_of", "args": [{"delivered": null, "tries": [{"id": "a"}]}]}
+{"fn": "tries_of", "args": [{"delivered": ["a"], "tries": [{"id": ["a"]}]}]}
+{"fn": "tries_of", "args": [{"tries": [{"$dict": [["id", "d1"], [2, 3]]}]}]}
+{"fn": "tries_of", "args": [{"tries": 1.5}]}
+{"fn": "tries_of", "args": [{"tries": {"$int": "1267650600228229401496703205376"}}]}
+{"fn": "tries_of", "args": [{"delivered": "a", "tries": [{"id": "a", "why": {"x": 1}}]}]}
+{"fn": "count_words", "args": [0]}
+{"fn": "count_words", "args": [1]}
+{"fn": "count_words", "args": [999.5]}
+{"fn": "count_words", "args": [1000.5]}
+{"fn": "count_words", "args": [2.5]}
+{"fn": "count_words", "args": [-2.5]}
+{"fn": "count_words", "args": [3.5]}
+{"fn": "count_words", "args": [9999.5]}
+{"fn": "count_words", "args": [9412]}
+{"fn": "count_words", "args": [10000]}
+{"fn": "count_words", "args": [12500]}
+{"fn": "count_words", "args": [13500]}
+{"fn": "count_words", "args": [820000]}
+{"fn": "count_words", "args": [999999]}
+{"fn": "count_words", "args": [1000000.0]}
+{"fn": "count_words", "args": [3400000]}
+{"fn": "count_words", "args": [3450000]}
+{"fn": "count_words", "args": [1e+21]}
+{"fn": "count_words", "args": [1.7976931348623157e+308]}
+{"fn": "count_words", "args": [-1e+300]}
+{"fn": "count_words", "args": [-1234567]}
+{"fn": "count_words", "args": [true]}
+{"fn": "count_words", "args": [false]}
+{"fn": "count_words", "args": ["5"]}
+{"fn": "count_words", "args": [null]}
+{"fn": "count_words", "args": [{"$num": "NaN"}]}
+{"fn": "count_words", "args": [{"$num": "Infinity"}]}
+{"fn": "count_words", "args": [{"$num": "-Infinity"}]}
+{"fn": "count_words", "args": [-0.0]}
+{"fn": "count_words", "args": [{"$num": "-0"}]}
+{"fn": "count_words", "args": [{"$int": "1267650600228229401496703205376"}]}
+{"fn": "count_words", "args": [{"$int": "-18446744073709551616"}]}
+{"fn": "count_words", "args": [{"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}]}
+{"fn": "count_words", "args": [{"$int": "-999999999999999999999999999999"}]}
+{"fn": "count_words", "args": [9223372036854775807]}
+{"fn": "count_words", "args": [-9223372036854775808]}
+{"fn": "count_words", "args": [999949999]}
+{"fn": "count_words", "args": [999950000]}
+{"fn": "count_words", "args": [12345.678]}
+{"fn": "count_words", "args": [0.4]}
+{"fn": "count_words", "args": [-0.5]}
+{"fn": "count_words", "args": [-1.5]}
+{"fn": "count_words", "args": [[1]]}
+{"fn": "count_words", "args": [9999.4]}
+{"fn": "count_words", "args": [1234]}
+{"fn": "count_words", "args": [9999]}
+{"fn": "summary_of", "args": ["passed", {"cells": 3400000, "worst_shape": 0.234}, null]}
+{"fn": "summary_of", "args": ["notes", {"cells": 3400000, "worst_shape": 0.234}, {"lead": "x"}]}
+{"fn": "summary_of", "args": ["passed", {}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": 9412, "worst_shape": 0.235}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": 820000, "worst_shape": 5}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": true, "worst_shape": true}, null]}
+{"fn": "summary_of", "args": ["passed", {"worst_shape": {"$int": "1267650600228229401496703205376"}}, null]}
+{"fn": "summary_of", "args": ["passed", {"worst_shape": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}, null]}
+{"fn": "summary_of", "args": ["passed", {"worst_shape": {"$num": "NaN"}, "cells": {"$num": "NaN"}}, null]}
+{"fn": "summary_of", "args": ["passed", {"worst_shape": -0.0}, null]}
+{"fn": "summary_of", "args": ["passed", {"worst_shape": 0.125}, null]}
+{"fn": "summary_of", "args": ["passed", {"worst_shape": 1e+300}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": {"$int": "10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"}}, null]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, {"failure_detail": "  Mesh   failed\n at  step\t3  done\u001c"}]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, null]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, {"failure_detail": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"}]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, {"failure_detail": 0}]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, {"failure_detail": ["a"]}]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, {"failure_detail": "   "}]}
+{"fn": "summary_of", "args": ["not_delivered", null, [1]]}
+{"fn": "summary_of", "args": ["not_delivered", {"cells": 3400000, "worst_shape": 0.234}, {"failure_detail": 12.5}]}
+{"fn": "summary_of", "args": ["stopped", null, null]}
+{"fn": "summary_of", "args": ["building", null, null]}
+{"fn": "summary_of", "args": ["weird", {"cells": 3400000, "worst_shape": 0.234}, null]}
+{"fn": "summary_of", "args": ["", {"cells": 3400000, "worst_shape": 0.234}, null]}
+{"fn": "summary_of", "args": ["Passed", {"cells": 5}, null]}
+{"fn": "summary_of", "args": ["passed", null, null]}
+{"fn": "summary_of", "args": ["passed", [1], null]}
+{"fn": "summary_of", "args": ["passed", "abc", null]}
+{"fn": "summary_of", "args": ["passed", 5, null]}
+{"fn": "summary_of", "args": ["notes", {"$tuple": [1]}, null]}
+{"fn": "summary_of", "args": ["passed", {"$dict": [[1, 2], ["cells", 12000]]}, null]}
+{"fn": "summary_of", "args": ["passed", {"cells": -50.5, "worst_shape": "0.2"}, null]}

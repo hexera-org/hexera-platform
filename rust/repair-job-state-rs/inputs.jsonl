@@ -1,0 +1,336 @@
+{"fn": "is_terminal", "args": ["received"]}
+{"fn": "awaits_human", "args": ["received"]}
+{"fn": "is_blocked", "args": ["received"]}
+{"fn": "legal_sources", "args": ["received"]}
+{"fn": "is_terminal", "args": ["inspecting"]}
+{"fn": "awaits_human", "args": ["inspecting"]}
+{"fn": "is_blocked", "args": ["inspecting"]}
+{"fn": "legal_sources", "args": ["inspecting"]}
+{"fn": "is_terminal", "args": ["awaiting_strategy"]}
+{"fn": "awaits_human", "args": ["awaiting_strategy"]}
+{"fn": "is_blocked", "args": ["awaiting_strategy"]}
+{"fn": "legal_sources", "args": ["awaiting_strategy"]}
+{"fn": "is_terminal", "args": ["repairing"]}
+{"fn": "awaits_human", "args": ["repairing"]}
+{"fn": "is_blocked", "args": ["repairing"]}
+{"fn": "legal_sources", "args": ["repairing"]}
+{"fn": "is_terminal", "args": ["repair_review"]}
+{"fn": "awaits_human", "args": ["repair_review"]}
+{"fn": "is_blocked", "args": ["repair_review"]}
+{"fn": "legal_sources", "args": ["repair_review"]}
+{"fn": "is_terminal", "args": ["meshing"]}
+{"fn": "awaits_human", "args": ["meshing"]}
+{"fn": "is_blocked", "args": ["meshing"]}
+{"fn": "legal_sources", "args": ["meshing"]}
+{"fn": "is_terminal", "args": ["mesh_review"]}
+{"fn": "awaits_human", "args": ["mesh_review"]}
+{"fn": "is_blocked", "args": ["mesh_review"]}
+{"fn": "legal_sources", "args": ["mesh_review"]}
+{"fn": "is_terminal", "args": ["manual_cleanup"]}
+{"fn": "awaits_human", "args": ["manual_cleanup"]}
+{"fn": "is_blocked", "args": ["manual_cleanup"]}
+{"fn": "legal_sources", "args": ["manual_cleanup"]}
+{"fn": "is_terminal", "args": ["retrying"]}
+{"fn": "awaits_human", "args": ["retrying"]}
+{"fn": "is_blocked", "args": ["retrying"]}
+{"fn": "legal_sources", "args": ["retrying"]}
+{"fn": "is_terminal", "args": ["escalated"]}
+{"fn": "awaits_human", "args": ["escalated"]}
+{"fn": "is_blocked", "args": ["escalated"]}
+{"fn": "legal_sources", "args": ["escalated"]}
+{"fn": "is_terminal", "args": ["waiting_customer"]}
+{"fn": "awaits_human", "args": ["waiting_customer"]}
+{"fn": "is_blocked", "args": ["waiting_customer"]}
+{"fn": "legal_sources", "args": ["waiting_customer"]}
+{"fn": "is_terminal", "args": ["customer_blocked"]}
+{"fn": "awaits_human", "args": ["customer_blocked"]}
+{"fn": "is_blocked", "args": ["customer_blocked"]}
+{"fn": "legal_sources", "args": ["customer_blocked"]}
+{"fn": "is_terminal", "args": ["service_failed"]}
+{"fn": "awaits_human", "args": ["service_failed"]}
+{"fn": "is_blocked", "args": ["service_failed"]}
+{"fn": "legal_sources", "args": ["service_failed"]}
+{"fn": "is_terminal", "args": ["delivered"]}
+{"fn": "awaits_human", "args": ["delivered"]}
+{"fn": "is_blocked", "args": ["delivered"]}
+{"fn": "legal_sources", "args": ["delivered"]}
+{"fn": "is_terminal", "args": ["repair_delivered"]}
+{"fn": "awaits_human", "args": ["repair_delivered"]}
+{"fn": "is_blocked", "args": ["repair_delivered"]}
+{"fn": "legal_sources", "args": ["repair_delivered"]}
+{"fn": "is_terminal", "args": ["delivery_disputed"]}
+{"fn": "awaits_human", "args": ["delivery_disputed"]}
+{"fn": "is_blocked", "args": ["delivery_disputed"]}
+{"fn": "legal_sources", "args": ["delivery_disputed"]}
+{"fn": "is_terminal", "args": ["dead_lettered"]}
+{"fn": "awaits_human", "args": ["dead_lettered"]}
+{"fn": "is_blocked", "args": ["dead_lettered"]}
+{"fn": "legal_sources", "args": ["dead_lettered"]}
+{"fn": "is_terminal", "args": ["expired"]}
+{"fn": "awaits_human", "args": ["expired"]}
+{"fn": "is_blocked", "args": ["expired"]}
+{"fn": "legal_sources", "args": ["expired"]}
+{"fn": "is_terminal", "args": ["cancelled"]}
+{"fn": "awaits_human", "args": ["cancelled"]}
+{"fn": "is_blocked", "args": ["cancelled"]}
+{"fn": "legal_sources", "args": ["cancelled"]}
+{"fn": "is_terminal", "args": [""]}
+{"fn": "awaits_human", "args": [""]}
+{"fn": "is_blocked", "args": [""]}
+{"fn": "legal_sources", "args": [""]}
+{"fn": "is_terminal", "args": ["Received"]}
+{"fn": "awaits_human", "args": ["Received"]}
+{"fn": "is_blocked", "args": ["Received"]}
+{"fn": "legal_sources", "args": ["Received"]}
+{"fn": "is_terminal", "args": ["nope"]}
+{"fn": "awaits_human", "args": ["nope"]}
+{"fn": "is_blocked", "args": ["nope"]}
+{"fn": "legal_sources", "args": ["nope"]}
+{"fn": "is_terminal", "args": [" received"]}
+{"fn": "awaits_human", "args": [" received"]}
+{"fn": "is_blocked", "args": [" received"]}
+{"fn": "legal_sources", "args": [" received"]}
+{"fn": "is_terminal", "args": [null]}
+{"fn": "awaits_human", "args": [null]}
+{"fn": "is_blocked", "args": [null]}
+{"fn": "legal_sources", "args": [null]}
+{"fn": "is_terminal", "args": [3]}
+{"fn": "awaits_human", "args": [3]}
+{"fn": "is_blocked", "args": [3]}
+{"fn": "legal_sources", "args": [3]}
+{"fn": "is_terminal", "args": [true]}
+{"fn": "awaits_human", "args": [true]}
+{"fn": "is_blocked", "args": [true]}
+{"fn": "legal_sources", "args": [true]}
+{"fn": "is_terminal", "args": [["received"]]}
+{"fn": "awaits_human", "args": [["received"]]}
+{"fn": "is_blocked", "args": [["received"]]}
+{"fn": "legal_sources", "args": [["received"]]}
+{"fn": "is_terminal", "args": [{"a": 1}]}
+{"fn": "awaits_human", "args": [{"a": 1}]}
+{"fn": "is_blocked", "args": [{"a": 1}]}
+{"fn": "legal_sources", "args": [{"a": 1}]}
+{"fn": "is_terminal", "args": [1.5]}
+{"fn": "awaits_human", "args": [1.5]}
+{"fn": "is_blocked", "args": [1.5]}
+{"fn": "legal_sources", "args": [1.5]}
+{"fn": "is_legal", "args": ["received", "received"]}
+{"fn": "is_legal", "args": ["received", "inspecting"]}
+{"fn": "is_legal", "args": ["received", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["received", "repairing"]}
+{"fn": "is_legal", "args": ["received", "repair_review"]}
+{"fn": "is_legal", "args": ["received", "meshing"]}
+{"fn": "is_legal", "args": ["received", "mesh_review"]}
+{"fn": "is_legal", "args": ["received", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["received", "retrying"]}
+{"fn": "is_legal", "args": ["received", "escalated"]}
+{"fn": "is_legal", "args": ["received", "waiting_customer"]}
+{"fn": "is_legal", "args": ["received", "customer_blocked"]}
+{"fn": "is_legal", "args": ["received", "service_failed"]}
+{"fn": "is_legal", "args": ["received", "delivered"]}
+{"fn": "is_legal", "args": ["received", "repair_delivered"]}
+{"fn": "is_legal", "args": ["received", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["received", "dead_lettered"]}
+{"fn": "is_legal", "args": ["received", "expired"]}
+{"fn": "is_legal", "args": ["received", "cancelled"]}
+{"fn": "is_legal", "args": ["received", ""]}
+{"fn": "is_legal", "args": ["received", "Received"]}
+{"fn": "is_legal", "args": ["received", "nope"]}
+{"fn": "is_legal", "args": ["inspecting", "received"]}
+{"fn": "is_legal", "args": ["inspecting", "inspecting"]}
+{"fn": "is_legal", "args": ["inspecting", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["inspecting", "repairing"]}
+{"fn": "is_legal", "args": ["inspecting", "repair_review"]}
+{"fn": "is_legal", "args": ["inspecting", "meshing"]}
+{"fn": "is_legal", "args": ["inspecting", "mesh_review"]}
+{"fn": "is_legal", "args": ["inspecting", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["inspecting", "retrying"]}
+{"fn": "is_legal", "args": ["inspecting", "escalated"]}
+{"fn": "is_legal", "args": ["inspecting", "waiting_customer"]}
+{"fn": "is_legal", "args": ["inspecting", "customer_blocked"]}
+{"fn": "is_legal", "args": ["inspecting", "service_failed"]}
+{"fn": "is_legal", "args": ["inspecting", "delivered"]}
+{"fn": "is_legal", "args": ["inspecting", "repair_delivered"]}
+{"fn": "is_legal", "args": ["inspecting", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["inspecting", "dead_lettered"]}
+{"fn": "is_legal", "args": ["inspecting", "expired"]}
+{"fn": "is_legal", "args": ["inspecting", "cancelled"]}
+{"fn": "is_legal", "args": ["inspecting", ""]}
+{"fn": "is_legal", "args": ["inspecting", "Received"]}
+{"fn": "is_legal", "args": ["inspecting", "nope"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "received"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "inspecting"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "repairing"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "repair_review"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "meshing"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "mesh_review"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "retrying"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "escalated"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "waiting_customer"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "customer_blocked"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "service_failed"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "delivered"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "repair_delivered"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "dead_lettered"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "expired"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "cancelled"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", ""]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "Received"]}
+{"fn": "is_legal", "args": ["awaiting_strategy", "nope"]}
+{"fn": "is_legal", "args": ["repairing", "received"]}
+{"fn": "is_legal", "args": ["repairing", "inspecting"]}
+{"fn": "is_legal", "args": ["repairing", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["repairing", "repairing"]}
+{"fn": "is_legal", "args": ["repairing", "repair_review"]}
+{"fn": "is_legal", "args": ["repairing", "meshing"]}
+{"fn": "is_legal", "args": ["repairing", "mesh_review"]}
+{"fn": "is_legal", "args": ["repairing", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["repairing", "retrying"]}
+{"fn": "is_legal", "args": ["repairing", "escalated"]}
+{"fn": "is_legal", "args": ["repairing", "waiting_customer"]}
+{"fn": "is_legal", "args": ["repairing", "customer_blocked"]}
+{"fn": "is_legal", "args": ["repairing", "service_failed"]}
+{"fn": "is_legal", "args": ["repairing", "delivered"]}
+{"fn": "is_legal", "args": ["repairing", "repair_delivered"]}
+{"fn": "is_legal", "args": ["repairing", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["repairing", "dead_lettered"]}
+{"fn": "is_legal", "args": ["repairing", "expired"]}
+{"fn": "is_legal", "args": ["repairing", "cancelled"]}
+{"fn": "is_legal", "args": ["repairing", ""]}
+{"fn": "is_legal", "args": ["repairing", "Received"]}
+{"fn": "is_legal", "args": ["repairing", "nope"]}
+{"fn": "is_legal", "args": ["repair_review", "received"]}
+{"fn": "is_legal", "args": ["repair_review", "inspecting"]}
+{"fn": "is_legal", "args": ["repair_review", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["repair_review", "repairing"]}
+{"fn": "is_legal", "args": ["repair_review", "repair_review"]}
+{"fn": "is_legal", "args": ["repair_review", "meshing"]}
+{"fn": "is_legal", "args": ["repair_review", "mesh_review"]}
+{"fn": "is_legal", "args": ["repair_review", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["repair_review", "retrying"]}
+{"fn": "is_legal", "args": ["repair_review", "escalated"]}
+{"fn": "is_legal", "args": ["repair_review", "waiting_customer"]}
+{"fn": "is_legal", "args": ["repair_review", "customer_blocked"]}
+{"fn": "is_legal", "args": ["repair_review", "service_failed"]}
+{"fn": "is_legal", "args": ["repair_review", "delivered"]}
+{"fn": "is_legal", "args": ["repair_review", "repair_delivered"]}
+{"fn": "is_legal", "args": ["repair_review", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["repair_review", "dead_lettered"]}
+{"fn": "is_legal", "args": ["repair_review", "expired"]}
+{"fn": "is_legal", "args": ["repair_review", "cancelled"]}
+{"fn": "is_legal", "args": ["repair_review", ""]}
+{"fn": "is_legal", "args": ["repair_review", "Received"]}
+{"fn": "is_legal", "args": ["repair_review", "nope"]}
+{"fn": "is_legal", "args": ["meshing", "received"]}
+{"fn": "is_legal", "args": ["meshing", "inspecting"]}
+{"fn": "is_legal", "args": ["meshing", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["meshing", "repairing"]}
+{"fn": "is_legal", "args": ["meshing", "repair_review"]}
+{"fn": "is_legal", "args": ["meshing", "meshing"]}
+{"fn": "is_legal", "args": ["meshing", "mesh_review"]}
+{"fn": "is_legal", "args": ["meshing", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["meshing", "retrying"]}
+{"fn": "is_legal", "args": ["meshing", "escalated"]}
+{"fn": "is_legal", "args": ["meshing", "waiting_customer"]}
+{"fn": "is_legal", "args": ["meshing", "customer_blocked"]}
+{"fn": "is_legal", "args": ["meshing", "service_failed"]}
+{"fn": "is_legal", "args": ["meshing", "delivered"]}
+{"fn": "is_legal", "args": ["meshing", "repair_delivered"]}
+{"fn": "is_legal", "args": ["meshing", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["meshing", "dead_lettered"]}
+{"fn": "is_legal", "args": ["meshing", "expired"]}
+{"fn": "is_legal", "args": ["meshing", "cancelled"]}
+{"fn": "is_legal", "args": ["meshing", ""]}
+{"fn": "is_legal", "args": ["meshing", "Received"]}
+{"fn": "is_legal", "args": ["meshing", "nope"]}
+{"fn": "is_legal", "args": ["", "received"]}
+{"fn": "is_legal", "args": ["", "inspecting"]}
+{"fn": "is_legal", "args": ["", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["", "repairing"]}
+{"fn": "is_legal", "args": ["", "repair_review"]}
+{"fn": "is_legal", "args": ["", "meshing"]}
+{"fn": "is_legal", "args": ["", "mesh_review"]}
+{"fn": "is_legal", "args": ["", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["", "retrying"]}
+{"fn": "is_legal", "args": ["", "escalated"]}
+{"fn": "is_legal", "args": ["", "waiting_customer"]}
+{"fn": "is_legal", "args": ["", "customer_blocked"]}
+{"fn": "is_legal", "args": ["", "service_failed"]}
+{"fn": "is_legal", "args": ["", "delivered"]}
+{"fn": "is_legal", "args": ["", "repair_delivered"]}
+{"fn": "is_legal", "args": ["", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["", "dead_lettered"]}
+{"fn": "is_legal", "args": ["", "expired"]}
+{"fn": "is_legal", "args": ["", "cancelled"]}
+{"fn": "is_legal", "args": ["", ""]}
+{"fn": "is_legal", "args": ["", "Received"]}
+{"fn": "is_legal", "args": ["", "nope"]}
+{"fn": "is_legal", "args": ["Received", "received"]}
+{"fn": "is_legal", "args": ["Received", "inspecting"]}
+{"fn": "is_legal", "args": ["Received", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["Received", "repairing"]}
+{"fn": "is_legal", "args": ["Received", "repair_review"]}
+{"fn": "is_legal", "args": ["Received", "meshing"]}
+{"fn": "is_legal", "args": ["Received", "mesh_review"]}
+{"fn": "is_legal", "args": ["Received", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["Received", "retrying"]}
+{"fn": "is_legal", "args": ["Received", "escalated"]}
+{"fn": "is_legal", "args": ["Received", "waiting_customer"]}
+{"fn": "is_legal", "args": ["Received", "customer_blocked"]}
+{"fn": "is_legal", "args": ["Received", "service_failed"]}
+{"fn": "is_legal", "args": ["Received", "delivered"]}
+{"fn": "is_legal", "args": ["Received", "repair_delivered"]}
+{"fn": "is_legal", "args": ["Received", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["Received", "dead_lettered"]}
+{"fn": "is_legal", "args": ["Received", "expired"]}
+{"fn": "is_legal", "args": ["Received", "cancelled"]}
+{"fn": "is_legal", "args": ["Received", ""]}
+{"fn": "is_legal", "args": ["Received", "Received"]}
+{"fn": "is_legal", "args": ["Received", "nope"]}
+{"fn": "is_legal", "args": ["nope", "received"]}
+{"fn": "is_legal", "args": ["nope", "inspecting"]}
+{"fn": "is_legal", "args": ["nope", "awaiting_strategy"]}
+{"fn": "is_legal", "args": ["nope", "repairing"]}
+{"fn": "is_legal", "args": ["nope", "repair_review"]}
+{"fn": "is_legal", "args": ["nope", "meshing"]}
+{"fn": "is_legal", "args": ["nope", "mesh_review"]}
+{"fn": "is_legal", "args": ["nope", "manual_cleanup"]}
+{"fn": "is_legal", "args": ["nope", "retrying"]}
+{"fn": "is_legal", "args": ["nope", "escalated"]}
+{"fn": "is_legal", "args": ["nope", "waiting_customer"]}
+{"fn": "is_legal", "args": ["nope", "customer_blocked"]}
+{"fn": "is_legal", "args": ["nope", "service_failed"]}
+{"fn": "is_legal", "args": ["nope", "delivered"]}
+{"fn": "is_legal", "args": ["nope", "repair_delivered"]}
+{"fn": "is_legal", "args": ["nope", "delivery_disputed"]}
+{"fn": "is_legal", "args": ["nope", "dead_lettered"]}
+{"fn": "is_legal", "args": ["nope", "expired"]}
+{"fn": "is_legal", "args": ["nope", "cancelled"]}
+{"fn": "is_legal", "args": ["nope", ""]}
+{"fn": "is_legal", "args": ["nope", "Received"]}
+{"fn": "is_legal", "args": ["nope", "nope"]}
+{"fn": "is_legal", "args": [" received", "received"]}
+{"fn": "is_legal", "args": [" received", "inspecting"]}
+{"fn": "is_legal", "args": [" received", "awaiting_strategy"]}
+{"fn": "is_legal", "args": [" received", "repairing"]}
+{"fn": "is_legal", "args": [" received", "repair_review"]}
+{"fn": "is_legal", "args": [" received", "meshing"]}
+{"fn": "is_legal", "args": [" received", "mesh_review"]}
+{"fn": "is_legal", "args": [" received", "manual_cleanup"]}
+{"fn": "is_legal", "args": [" received", "retrying"]}
+{"fn": "is_legal", "args": [" received", "escalated"]}
+{"fn": "is_legal", "args": [" received", "waiting_customer"]}
+{"fn": "is_legal", "args": [" received", "customer_blocked"]}
+{"fn": "is_legal", "args": [" received", "service_failed"]}
+{"fn": "is_legal", "args": [" received", "delivered"]}
+{"fn": "is_legal", "args": [" received", "repair_delivered"]}
+{"fn": "is_legal", "args": [" received", "delivery_disputed"]}
+{"fn": "is_legal", "args": [" received", "dead_lettered"]}
+{"fn": "is_legal", "args": [" received", "expired"]}
+{"fn": "is_legal", "args": [" received", "cancelled"]}
+{"fn": "is_legal", "args": [" received", ""]}
+{"fn": "is_legal", "args": [" received", "Received"]}
+{"fn": "is_legal", "args": [" received", "nope"]}

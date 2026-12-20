@@ -39,6 +39,21 @@
 {"name": "post-api-v1-admin-repair-jobs-job-id-standalone-bad-id", "method": "POST", "path": "/api/v1/admin/repair/jobs/not-an-id/standalone", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json", "X-Admin-Key": "recording-admin-key-example"}, "body": "{}"}
 {"name": "get-api-v1-admin-repair-queue", "method": "GET", "path": "/api/v1/admin/repair/queue", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
 {"name": "get-api-v1-admin-repair-throughput", "method": "GET", "path": "/api/v1/admin/repair/throughput", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-escalated-blocked", "method": "GET", "path": "/api/v1/admin/repair/queue?status=escalated,customer_blocked", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-unknown-status", "method": "GET", "path": "/api/v1/admin/repair/queue?status=received,nope", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-empty-names", "method": "GET", "path": "/api/v1/admin/repair/queue?status=,received,,", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-operator", "method": "GET", "path": "/api/v1/admin/repair/queue?operator=ops-ana", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-unassigned", "method": "GET", "path": "/api/v1/admin/repair/queue?unassigned=true&operator=ops-ana", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-unassigned-yes", "method": "GET", "path": "/api/v1/admin/repair/queue?unassigned=yes", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-page", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=2&offset=1", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-page-2", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=2&offset=4", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-limit-big", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=999", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-limit-zero", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=0", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-limit-negative", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=-3&offset=-2", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-limit-word", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=ten", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "recording-admin-key-example"}}
+{"name": "get-repair-queue-bad-key", "method": "GET", "path": "/api/v1/admin/repair/queue?limit=ten", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "wrong"}}
+{"name": "get-repair-queue-no-key", "method": "GET", "path": "/api/v1/admin/repair/queue", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-throughput-bad-key", "method": "GET", "path": "/api/v1/admin/repair/throughput", "headers": {"X-User-Id": "recorder-user", "X-Admin-Key": "wrong"}}
 {"name": "get-api-v1-api-keys", "method": "GET", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-api-keys", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "get-api-v1-billing", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "recorder-user"}}

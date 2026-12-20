@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/not-an-id/check/edge-health"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/engineer/not-an-id/not-an-id"
 
 [request.headers]
 X-User-Id = "recorder-user"

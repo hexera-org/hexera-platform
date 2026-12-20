@@ -1,0 +1,312 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/application/build_ledger_record.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "build-ledger-record-rs",
+  "exports": [
+    {
+      "name": "status_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 34,
+      "params": [
+        {
+          "name": "job_status",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parent_job_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 50,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "own_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\""
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "study_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 65,
+      "params": [
+        {
+          "name": "payload",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "num",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 88,
+      "params": [
+        {
+          "name": "v",
+          "ts_type": "number",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "number | int | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "settings_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 108,
+      "params": [
+        {
+          "name": "controls",
+          "ts_type": "Mapping[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "measured_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 145,
+      "params": [
+        {
+          "name": "numbers",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "summary",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "facts_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 190,
+      "params": [
+        {
+          "name": "engineer",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "quality",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        },
+        {
+          "name": "seconds",
+          "ts_type": "number | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None",
+          "keyword_only": true
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "clean_facts",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 217,
+      "params": [
+        {
+          "name": "facts",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "Record<string, unknown>",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "steps_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 237,
+      "params": [
+        {
+          "name": "stages",
+          "ts_type": "Mapping[] | undefined",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "flow",
+          "ts_type": "boolean",
+          "optional": true,
+          "rest": false,
+          "default": "False",
+          "keyword_only": true
+        },
+        {
+          "name": "reused",
+          "ts_type": "string[]",
+          "optional": true,
+          "rest": false,
+          "default": "()",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "tries_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 259,
+      "params": [
+        {
+          "name": "engineer",
+          "ts_type": "Mapping | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "dict[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "count_words",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 277,
+      "params": [
+        {
+          "name": "n",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "summary_of",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 289,
+      "params": [
+        {
+          "name": "status",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "facts",
+          "ts_type": "Mapping",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "final_result",
+          "ts_type": "Mapping | undefined",
+          "optional": true,
+          "rest": false,
+          "default": "None"
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "number_new",
+      "file": "src/meshpipeline/application/build_ledger_record.py",
+      "line": 81,
+      "reason": "list(range(top+1, top+1+count)) allocates count items up front; the declared int domain draws counts near 2**31, which exhaust memory in the original, so record and gate's held-out check cannot run it"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}
