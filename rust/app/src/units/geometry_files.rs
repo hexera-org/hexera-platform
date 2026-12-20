@@ -339,6 +339,34 @@ pub async fn face_at(session_id: uuid::Uuid, req: Request) -> Response {
 /// under every face, from the stored FEA measurement on the kept face map, computed by the geometry service
 /// (`wall_map.payload`). The caller has checked the switch is on and a service is configured.
 pub async fn thickness(session_id: uuid::Uuid, req: Request) -> Response {
+    stage_view(
+        session_id,
+        req,
+        "wall_map",
+        "No wall thickness was measured for this part.",
+    )
+    .await
+}
+
+/// `GET /api/v1/geometry/{session_id}/check/plan-sizes` (`get_check_plan_sizes`) with the check on: each face's size
+/// from the plan the next run will mesh, computed by the geometry service (`plan_sizes.next_payload`).
+pub async fn plan_sizes(session_id: uuid::Uuid, req: Request) -> Response {
+    stage_view(
+        session_id,
+        req,
+        "plan_sizes",
+        "No planned sizes for this part yet.",
+    )
+    .await
+}
+
+/// A stage view the geometry service computes for an owned session: its value, or the route's 404 for None.
+async fn stage_view(
+    session_id: uuid::Uuid,
+    req: Request,
+    function: &str,
+    missing: &str,
+) -> Response {
     let counted = crate::rate_limit::plan(&req);
     let headers = req.headers().clone();
     drop(req);
@@ -358,11 +386,8 @@ pub async fn thickness(session_id: uuid::Uuid, req: Request) -> Response {
         Err(e) => return python_api::server_error("geometry_files", e),
     }
     let args = json!({ "session_id": session_id.hyphenated().to_string() });
-    match crate::geometry::call("wall_map", &args).await {
-        Ok(serde_json::Value::Null) => refused(
-            StatusCode::NOT_FOUND,
-            "No wall thickness was measured for this part.",
-        ),
+    match crate::geometry::call(function, &args).await {
+        Ok(serde_json::Value::Null) => refused(StatusCode::NOT_FOUND, missing),
         Ok(view) => python_api::json(StatusCode::OK, &view),
         Err(e) => python_api::server_error("geometry_files", e),
     }

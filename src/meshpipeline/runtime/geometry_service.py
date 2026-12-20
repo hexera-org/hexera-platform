@@ -37,8 +37,23 @@ def _wall_map(args: dict):
     return wall_map.payload(str(args["session_id"]))
 
 
+async def _plan_sizes(args: dict):
+    """`plan_sizes.next_payload(session_id, session)` as the route calls it, with the session read by id: the backend
+    has checked it is the caller's (`_owned_session`) before it asks."""
+    import uuid
+
+    from meshpipeline.application import plan_sizes
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+    from meshpipeline.persistence.session import get_db
+    sid = str(args["session_id"])
+    async with get_db() as db:
+        session = await SessionRepository().get_internal(db, uuid.UUID(sid))
+    return await plan_sizes.next_payload(sid, session)
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
-FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map}
+#: An async one is awaited; a plain one runs in a thread, as the API route runs it.
+FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes}
 
 
 def _token() -> str:
@@ -94,7 +109,7 @@ async def app(scope, receive, send) -> None:
         await answer(400, {"error": {"type": "BadRequest", "message": "the body must be a JSON object"}})
         return
     try:
-        result = await asyncio.to_thread(fn, args)
+        result = await fn(args) if asyncio.iscoroutinefunction(fn) else await asyncio.to_thread(fn, args)
     except Exception as exc:  # noqa: BLE001 - the caller answers it as its route's blameless 500
         logger.exception("geometry service: %s raised", name)
         await answer(500, {"error": {"type": type(exc).__name__, "message": str(exc)[:500]}})

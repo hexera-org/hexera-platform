@@ -134,6 +134,9 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             if route.ends_with("/thickness") && crate::geometry::configured() {
                 return geometry_files::thickness(session_id, req).await;
             }
+            if route.ends_with("/plan-sizes") && crate::geometry::configured() {
+                return geometry_files::plan_sizes(session_id, req).await;
+            }
             return to_python(req).await;
         }
         let Some(session_id) = canonical_param(&params, "session_id") else {

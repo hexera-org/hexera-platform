@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at and
-# GET .../check/thickness (with the check on; wall_map.payload) asked of
+# GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) asked of
 # the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
@@ -74,10 +74,12 @@ CASES = [(S5, {"point_m": [0.005, 0.005, 0.0]}), (S5, {"point_m": [0.005, 0.005,
          (S6, {"point_m": [0.005, 0.005, 0.0]}), (S1, {"point_m": [0, 0, 0]}), (SB, {"point_m": [0, 0, 0]}),
          (S5, {"point_m": [0.005, 0.005]}), (S5, {"point_m": ["0.005", 0.005, 0]})]
 CASES += [(S5, None), (S6, None), (S1, None), (SB, None), ("%7B" + S5 + "%7D", None)]  # the Thickness view
+CASES += [(sid, "sizes") for sid in (S5, S6, S1, SB, "0a5e0000-0000-4000-8000-000000000003")]  # the Sizes view
 LEFT = 2  # the two bodies pydantic judges
 def ask(port, sid, body):
-    if body is None:
-        req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/thickness",
+    if body is None or body == "sizes":
+        view = "thickness" if body is None else "plan-sizes"
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/{view}",
                                      headers={"X-User-Id": "recorder-user"})
     else:
         req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/faces/at", data=json.dumps(body).encode(),
