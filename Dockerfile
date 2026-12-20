@@ -11,7 +11,7 @@
 #
 #   wheel     builds the ONE `meshpipeline` distribution. Source lives ONLY here.
 #
-#   runtime-base  installs that wheel into site-packages (+ ui/, alembic/, entrypoints) and
+#   runtime-base  installs that wheel into site-packages (+ the browser client, alembic/, entrypoints) and
 #             verifies it resolves from site-packages with its package data. The three runtime
 #             targets build on this, so production runs the SAME artefact the tests install -
 #             no source tree, no PYTHONPATH.
@@ -45,7 +45,7 @@
 # mesh image with one command.
 #
 # LAYER ORDER IS LOAD-BEARING. `mesh-toolchain` sits BELOW the application layers, so a change
-# to ui/ or the wheel does not invalidate OpenFOAM and vmtk. Inverted, every mesh build
+# to the browser client or the wheel does not invalidate OpenFOAM and vmtk. Inverted, every mesh build
 # re-downloads ~67 MB of OpenFOAM packages from whichever SourceForge mirror is chosen that
 # minute, and an unreachable mirror fails the build.
 # Docker's cache keeps that layer across commits. A COMPLETELY fresh build still downloads
@@ -538,7 +538,7 @@ RUN pip install --no-cache-dir --no-deps /tmp/*.whl \
     && rm -f /tmp/verify_install.py
 
 
-COPY ui/ ./ui/
+COPY apps/console/public/static/ ./apps/console/public/static/
 COPY docs/reference/third-party.md ./third-party.md
 COPY alembic.ini .
 COPY alembic/ ./alembic/
@@ -645,7 +645,7 @@ RUN pip install --no-cache-dir --no-deps /tmp/*.whl \
     && rm -f /tmp/verify_install.py
 
 
-COPY ui/ ./ui/
+COPY apps/console/public/static/ ./apps/console/public/static/
 COPY docs/reference/third-party.md ./third-party.md
 COPY alembic.ini .
 COPY alembic/ ./alembic/

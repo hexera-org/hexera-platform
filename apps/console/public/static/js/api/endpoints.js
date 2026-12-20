@@ -123,14 +123,6 @@ export async function getEngineerReply(sessionId, key) {
   return r.json();
 }
 
-/** THE PART'S ONE LIVE CARD (contracts/workspace.LiveCard): {id, revision, kind, ref, title, rows, state, can_approve,
- *  missing, button, started}, or null when nothing has been put up. */
-export async function getLiveCard(sessionId) {
-  const r = await apiFetch(`/api/v1/chat/card/${sessionId}`, { headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return (await r.json()).card || null;
-}
-
 /** THE SLOT ABOVE THE CHAT BOX in one read: {card, part_reading} - the live card (or null) and how the part's reading
  *  goes ({state: "running" | "done" | "failed", why, seconds} or null). */
 export async function getCardState(sessionId) {
@@ -167,26 +159,6 @@ export async function approveCard(sessionId, id, revision) {
   if (d && typeof d === "object" && "card" in d) err.card = d.card;
   err.status = r.status;
   throw err;
-}
-
-/** The console's notes box: the user's own text, kept word for word beside the session's other
- *  notes, with the files attached and faces picked ({attachments, faces}). Resolves to {session_id, brief} - the
- *  card as it now stands. */
-export async function addNote(sessionId, text, extra = {}) {
-  const r = await apiFetch("/api/v1/chat/notes",
-    { method: "POST", headers: headers(),
-      body: JSON.stringify({ session_id: sessionId, text, ...carried(extra) }) });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
-/** PLAN-fea-46: take one of the user's notes back before the run (the stage's Undo of an offer they pressed), by
- *  the id the stage was served with it. Resolves to {user_notes, brief}. */
-export async function removeNote(sessionId, noteId) {
-  const r = await apiFetch(`/api/v1/chat/notes/${sessionId}/${encodeURIComponent(noteId)}`,
-    { method: "DELETE", headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.json();
 }
 
 /** One file attached to the chat or the notes box: resolves to the stored row {id, kind: "image" | "text", name,
@@ -231,15 +203,6 @@ export async function getModelSpec(sessionId) {
  *  the first time it comes up. */
 export async function readModelSpec(sessionId) {
   const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/model/read`, { method: "POST", headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
-/** NOTE-spec3: the user's edits on the card ([{path: "bodies.Part_1.treatment", value: "solid"}]); resolves to the
- *  card as it now stands. */
-export async function editModelSpec(sessionId, edits) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/model`,
-    { method: "POST", headers: headers(), body: JSON.stringify({ edits }) });
   if (!r.ok) throw await readError(r);
   return r.json();
 }

@@ -309,7 +309,7 @@ export async function openViewer(job,anchorEl,opts){
   // mesh. Their statement joins the review brief, the SAME mesh is re-reviewed against
   // it, and the verdict is honoured (it can still fail). Validity is never overridden.
   const _acc=document.getElementById('v-accept-'+job);
-  if(_acc)_acc.onclick=()=>acceptMesh(job,opts.findings||[]);
+  if(_acc)_acc.onclick=()=>acceptMesh(job,opts.findings||[],{opus:!!opts.opus});
 
   // lazy: fetch + init only once the panel is actually on screen - until
   // then (and while fetching) the viewport shows the loading screen

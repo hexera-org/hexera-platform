@@ -56,10 +56,19 @@ let deps = {
   sessionStarted() {},
 };
 export function configureComposer(d) { deps = { ...deps, ...d }; }
-// PLAN-fea-46: the stage's offer pressed (or taken back) moved the notes - the card as it now stands
-if (typeof window !== "undefined") {
-  window.addEventListener("hexera:brief", (e) => { if (e && e.detail && deps.brief) deps.brief(e.detail); });
+
+/* OPUS OWNS THE PART (application/engineer_chat.owns): the server says so on every card it sends (`brief.mesh_plan.
+   engineer`, api/v1/chat OPUS_BRIEF - any other card is an older route's) and on the part check (`opus`). There the
+   chat is the only input: Opus asks in its own words, so no question buttons are drawn, and nothing but the card's
+   Proceed starts a run. */
+export function noteOwner(d) {
+  if (!d) return;
+  if (typeof d.opus === "boolean") setState.opus(d.opus);
+  const b = d.brief;
+  if (b && typeof b === "object") setState.opus(!!(b.mesh_plan && b.mesh_plan.engineer));
 }
+/** The buttons under an application question - only on the routes with no Opus path (a shell, a thermal model). */
+function offerChoices(list) { deps.choices(getState.opus() ? [] : (list || []), sendText); }
 
 /* THE PART'S ONE LIVE CARD (application/card_rule): what its Proceed would start, as the server last sent it to this page.
    Every answer that can change it carries it (`card`), and the server's live_card push says to read it again. With it
@@ -525,18 +534,6 @@ function openTurn() {
     if (!_turnsOpen) wsReg.setTurnState("idle");
   };
 }
-/* A RUN OPUS STARTED (pkg 05, 6ba088008): a typed yes to its plan makes Opus start the run, and the reply's poll names
-   it (job_id, done). It opens exactly as after Proceed (main.js attachJob) - once: a run already this page's, or one
-   opened before from this poll, a later poll of it or a reload's, is not opened again. */
-const _runsOpened = new Set();
-function openStartedRun(id) {
-  const k = String(id || "");
-  if (!k || _runsOpened.has(k) || k === String(getState.jobId() || "")) return false;
-  _runsOpened.add(k);
-  deps.onJobStarted(k);
-  return true;
-}
-
 /* each reply is waited for once: a message that waited for an answer (pkg 05, 518ad6c4) is named again by that answer */
 const _awaited = new Set();
 function engineerLater(sessionId, key, waiting) {
@@ -567,6 +564,7 @@ function engineerLater(sessionId, key, waiting) {
           if (got.reply) deps.chat("assistant", got.reply, { typed: true, msg: replyMsg(got) });
         }
         noteCard(got.card);
+        noteOwner(got);
         if (got.brief) deps.brief(got.brief);
       }
       // WHAT THE REPLY SET GOING, in our own line under it (the part check's, or why it could not open)
@@ -575,14 +573,12 @@ function engineerLater(sessionId, key, waiting) {
       if (got.next_reply && !_awaited.has(String(got.next_reply))) engineerLater(sessionId, got.next_reply, deps.pending());
       // OPUS OPENED THE PART CHECK AGAIN (the analysis changed, or the openings are marked again): its stage opens
       if (got.restage) { end(); reopenStage(sessionId); return; }
-      if (got.done && got.job_id) openStartedRun(got.job_id);
+      // (Opus's reply never starts a run, a typed yes included: only the card's Proceed does - application/card_press)
       const f = got.followup;
       if (f === "waiting") { again(FOLLOW_UP_POLL_MS); return; }
-      if (f && typeof f === "object") {
-        if (f.line) { deps.chat("assistant", f.line); refreshCard(sessionId); }
-        if (f.job_id && f.change_of) deps.onChangeStarted(f.change_of, f.job_id, { sessionId });
-        else if (f.job_id) openStartedRun(f.job_id);
-      }
+      // (what the run's end said about a message sent during it: nothing is started here - a change it asked for is on
+      // the card and starts with its Proceed, application/engineer_followup)
+      if (f && typeof f === "object" && f.line) { deps.chat("assistant", f.line); refreshCard(sessionId); }
       end();
       return;
     }
@@ -605,7 +601,10 @@ const CHECK_OFFLINE_AFTER = 5;
 /* AFTER THE CHECK IS CONFIRMED THE WAY ON IS NEVER SILENT (dev, 12 Dec: a yacht's screen went on by itself, the
    confirmation landed, and nothing came after it - no plan, no question, no Proceed). The confirm carries the intake's
    next turn; when that turn failed on the server (it keeps the confirmation and runs the turn on the next message) the
-   same words are sent again here, after these waits, with the working mark standing where the answer will be. */
+   same words are sent again here, after these waits, with the working mark standing where the answer will be.
+   ONLY ON THE ROUTES WITH NO OPUS PATH (a shell, a thermal model: their older intake asks its next question from the
+   confirm, and nothing else would ask it). On Opus's parts nothing is ever sent in the user's name: Opus reads only
+   what the user typed, and when its answer did not come the chat says so plainly. */
 const CONTINUE_TEXT = "I confirmed the geometry check. Go on.";      // application/geometry_hold.CONTINUE_TEXT
 const PICKUP_WAITS_MS = [2000, 8000, 20000];
 /* ...and no try starts once this long has passed since Proceed: a turn that keeps running past the server's request
@@ -800,34 +799,38 @@ export async function watchGeometryCheck(sessionId) {
     // the confirmation's short card says what stands; a second line listing the edits only repeated it
     void edits;
     if (reply.message) deps.chat("assistant", reply.message);
-    // THE INTAKE PICKS UP: the confirm ran one chat turn for the user, and its reply is the next
-    // question - or the dispatch, when nothing was left to ask. The turn's own words are the
-    // application's ("continued_with"), never the user's: the Confirmed card above already says it.
+    // THE CHAT PICKS UP: the confirm ran one chat turn, and its reply is the next question or the plan (never a run:
+    // only the card's Proceed starts one). The turn's own words are the application's ("continued_with"), never the
+    // user's: the Confirmed card above already says it.
     _checkState = "done"; _stageOpen = false;
     releaseHold();
     let next = reply.next;
+    noteOwner(next);
     if (!reply.amended && !saysSomething(next)) {
-      // NOTHING CAME WITH THE CONFIRMATION: the turn is asked for again, and if it still does not come the chat says
-      // so with the way on - the screen never sits with no plan, no question and nothing to press
-      waiting = deps.pending();
-      const again = await pickUpAfterConfirm(sessionId, since);
-      clear();
-      if (getState.sessionId() !== sessionId) return reply;
+      // NOTHING CAME WITH THE CONFIRMATION: on an older route the turn is asked for again; if it still does not come
+      // (or the part is Opus's) the chat says so with the way on - the screen never sits with nothing to press
+      let again = null;
+      if (!getState.opus()) {
+        waiting = deps.pending();
+        again = await pickUpAfterConfirm(sessionId, since);
+        clear();
+        if (getState.sessionId() !== sessionId) return reply;
+      }
       if (again) next = again;
       else if (!next || !next.brief) deps.chat("assistant", PICKUP_FAILED);
     }
     if (next) {
-      if (next.reply && !startsRun(next)) deps.chat("assistant", next.reply);
-      deps.choices(next.choices || [], sendText);
+      if (next.reply) deps.chat("assistant", next.reply);
+      offerChoices(next.choices);
       if (next.card !== undefined) noteCard(next.card); else refreshCard(sessionId);
       deps.brief(next.brief);
       // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
       if (next.then && next.then.reply) {
-        deps.chat("assistant", next.then.reply); deps.choices(next.then.choices || [], sendText); }
+        deps.chat("assistant", next.then.reply); offerChoices(next.then.choices); }
       // NOTE-19: the reply comes later, with the card's poll of the reading - the mark waits where it will be
       if (next.engineer_reply) engineerLater(sessionId, next.engineer_reply, deps.pending());
       else if (next.reply_later && !next.reply) deps.replyLater(deps.pending());
-      if (next.done && next.job_id) { disableInput(); deps.onJobStarted(next.job_id); }
+      // (nothing is started from here: the card's Proceed is the one start, on every route)
     }
     return reply;
   };
@@ -836,7 +839,7 @@ export async function watchGeometryCheck(sessionId) {
     let d = null;
     try { d = await getGeometryCheck(sessionId); } catch { /* transient; try again */ }
     const status = d && d.status;
-    if (d) _checkMode = d.check_mode || (d.route === "fea" ? "fea" : "");
+    if (d) { _checkMode = d.check_mode || (d.route === "fea" ? "fea" : ""); noteOwner(d); }
     if (d && d.progress && d.progress.live) { n = 0; keepHolding(); }   // at work: not idle
     if (confirmedSeen) {
       // AFTER PROCEED THE WATCH IS QUIET: no live line, only the mid-surface the stage still waits on
@@ -967,7 +970,7 @@ export async function watchGeometryCheck(sessionId) {
       // drawn here with its two buttons beside the stage; a press sets the stage's form (sendText)
       // (asked once: the watch goes on below, and the same question is never said twice)
       if (d.ask && d.ask.reply && d.ask.reply !== askedOnce) {
-        askedOnce = d.ask.reply; deps.chat("assistant", d.ask.reply); deps.choices(d.ask.choices || [], sendText);
+        askedOnce = d.ask.reply; deps.chat("assistant", d.ask.reply); offerChoices(d.ask.choices);
       }
       readySeen = true; pace(d);
       if (!waitingFull && !fullDone) { fullDone = true; shellSig = shellSigOf(d); }
@@ -1084,15 +1087,16 @@ async function sendTurn(txt, sessionId, extra, carries, drawn = null) {
     // the chips go only once the message is in: a refused send keeps the pictures, files and faces - and a face
     // picked while "Reading…" stood stays under the box for the next message
     if (carries) { chips.clear("chat", { keys: carried }); sayUnder("chat", ""); }
+    noteOwner(d);
     if (!startsRun(d) && (!d.reply_later || (d.engineer_reply && d.reply))) deps.chat("assistant", d.reply);
-    deps.choices(d.choices || [], sendText);
+    offerChoices(d.choices);
     noteCard(d.card);
     deps.brief(d.brief);
     followCheckAfterWords(sessionId);
     // NOTE-spec1: the words go into "Your model" on the part; its one question, when it has one, is asked here once
     if (!d.done) modelAfterWords(sessionId).then((ask) => { if (ask && getState.sessionId() === sessionId) deps.chat("assistant", ask); });
     // ONE MORE MESSAGE AFTER THE PLAN (CFDREQ-37): the flow conditions the plan assumed, asked under the card
-    if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); deps.choices(d.then.choices || [], sendText); }
+    if (d.then && d.then.reply) { deps.chat("assistant", d.then.reply); offerChoices(d.then.choices); }
     if (d.engineer_reply) {
       // (a reply said now - the plan step's first line - goes above the mark: the engineer's answer comes under it)
       let w = waiting;
@@ -1137,6 +1141,7 @@ export async function planAfterModel(sessionId) {
   try { h = await getChatHistory(sessionId); } catch (e) { h = null; }
   if (!h || !h.brief || h.job_id || getState.sessionId() !== sessionId) return false;
   noteCard(h.card);
+  noteOwner(h);
   deps.brief(h.brief);
   return true;
 }
@@ -1152,7 +1157,8 @@ export function resumeSession(sessionId, history, { watch = true } = {}) {
   const inp = $("step-file-input"); if (inp) inp.disabled = true;
   startSays("");
   clipSays();
-  deps.choices((history && history.choices) || [], sendText);
+  noteOwner(history);
+  offerChoices(history && history.choices);
   _reading = null;
   noteCard(history && history.card);
   refreshCard(sessionId);              // (how the part's reading goes is the card read's, not the history's)
@@ -1188,6 +1194,19 @@ function controlsHost() {
     btn.insertAdjacentElement("beforebegin", host);
   }
   return host || null;
+}
+
+/** WORDS FOR THE USER TO FINISH IN THE CHAT BOX (on a part Opus owns, a screen's own question goes there - Opus reads
+ *  what the user then sends, and any run it leads to waits on the card's Proceed). Nothing is sent: the box gets
+ *  `text` (unless the user already typed something) and the caret, at its end. False when the box is not open. */
+export function draft(text) {
+  const inp = $("chat-input");
+  if (!inp || inp.disabled) return false;
+  if (!inp.value.trim()) inp.value = String(text || "");
+  inp.focus();
+  try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch { /* not a text box */ }
+  inp.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
 }
 
 /** Say something in the chat for the user, as if typed (a note that chooses the engine). */

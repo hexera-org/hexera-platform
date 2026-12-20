@@ -12,7 +12,7 @@
  * stage, checked API health and ran the deep-link handler. Nothing here runs until the browser
  * loads this module, and this module is the only thing index.html loads.
  */
-import { apiFetch, setNotifier, useIdentity } from "./api/client.js";
+import { apiFetch, setNotifier } from "./api/client.js";
 import { cancelJob, finalizePartMatches, getChatHistory, getJob, getPartMatches, getPartModel,
   getPartPicture, pickPartMatch } from "./api/endpoints.js";
 import { dispatch, resultSurface } from "./core/events.js";
@@ -27,7 +27,7 @@ import { configure as configureStream, lastSeq, replay, start as startStream, te
   from "./realtime/stream.js";
 import { confirmCancel } from "./shell/cancel.js";
 import { REPAIR_GOING, REVIEW_WAITING, RUN_GOING, browseForPart, configureComposer, continueSession, disableInput,
-  enableInput, holdForRun, mountComposer, noteCard, offerNewRun, planAfterModel, promptForRun, reopenStage,
+  draft, enableInput, holdForRun, mountComposer, noteCard, noteOwner, offerNewRun, planAfterModel, promptForRun, reopenStage,
   resumeEngineerReply, resumeSession, say, setPlaceholder, showRunFile, waitForPart }
   from "./shell/composer.js";
 import { intakeOrder, runOrder } from "./core/conversation.js";
@@ -225,7 +225,9 @@ setResultHandler((data, anchor) => {
     openViewer(job, anchor,
       { metrics: { attempts: data.attempts, pass: false }, files: data.files || [],
         createdAt: data.createdAt, endedAt: data.endedAt,
-        unreviewed: true, findings: data.findings || [], reasoning: data.reasoning || "", replaces });
+        unreviewed: true, findings: data.findings || [], reasoning: data.reasoning || "", replaces,
+        // Opus's own report closed the run: "This is acceptable" goes to the chat, never a box of its own
+        opus: data.leadBy === "mesh_engineer" });
   } else {
     // A TERMINAL failure - no valid mesh was ever produced. Any mesh file left in the workspace
     // is structurally INVALID; showing it as "your mesh" would be a lie, and the outcome message
@@ -342,6 +344,9 @@ configureDispute({
     if (d.engineer_reply) resumeEngineerReply(d.session_id, d.engineer_reply);
     noteCard(d.card);
   },
+  // ON OPUS'S PARTS the chat is the one input: "This is acceptable" puts its words in the chat box
+  opus: () => getState.opus(),
+  chat: (text) => draft(text),
 });
 
 /* what "stop this run" means: ask first, then the API. The ending arrives through the stream and
@@ -405,20 +410,18 @@ function bootLive() {
     .then((m) => m.loaded.then((names) => { if (m.failed.length) packagesLost(); return names; }))
     .catch((e) => { console.warn("workspace", e); packagesLost(); return []; });
 
-  /* Deep link: /ui?job=<id>[&user=<owner>]
+  /* Deep link: /ui?job=<id>
    *
    * ONE link, two jobs to do - a run can legitimately take hours and a user WILL reload the
    * page.
    *   still running -> re-attach to the live stream, replaying the history first
    *   finished      -> replay the whole run, then show the result and the mesh
-   * The optional `user` parameter sets the identity for this page load; jobs are
-   * owner-scoped. */
+   * Who the caller is never travels in the address: the console's proxy sets it from the sign-in. */
   const params = new URLSearchParams(location.search);
   // TWO WAYS TO NAME THE RUN, one meaning. The query string is the original contract and still
   // the only one ui/index.html uses; the global is how the console's /runs/<id> route hands the
   // id over without a redirect through a query string it would then have to clean up.
   const deepLinkJob = params.get("job") || globalThis.__HEXERA_BOOT_JOB__ || null;
-  if (params.get("user")) useIdentity(params.get("user"));
   const deepLinkSession = params.get("session") || null;
   // ONE LAYOUT (Areen, 18 Dec): the page is painted as the workspace - the chat on the left, the empty view on the
   // right - whatever the address opens: a new part, a conversation read back, a run
@@ -499,6 +502,8 @@ async function openRun(runId) {
   // the conversation is the page's at once, the run still going included: a message sent while it runs goes to it,
   // and its end opens the box for the next word exactly as live (Areen's propeller run, 15 Dec)
   if (latest && (getState.jobId() === runId || inWorkspace())) continueSession(job.session_id);
+  // whose part it is, as the conversation's card says (after the conversation became the page's: that resets it)
+  if (latest) noteOwner(history);
   if (latest && history.engineer_reply) resumeEngineerReply(job.session_id, history.engineer_reply);
   // the part check Opus opened again after this run still waits: its stage opens, as it did live
   const next = () => { openForNext(); if (history.restage) reopenStage(job.session_id); };

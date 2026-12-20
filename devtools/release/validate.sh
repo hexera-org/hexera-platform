@@ -372,7 +372,7 @@ PRODUCT_VERSION="$(sed -n 's/^__version__[[:space:]]*=[[:space:]]*"\(.*\)"/\1/p'
 # registry to cache into and no credential to reach one.
 #
 # WHY IT IS WORTH THE COMPLEXITY: the Dockerfile deliberately isolates the native floor in its
-# own `mesh-toolchain` stage so that a change to the wheel or to ui/ does not re-download ~67 MB
+# own `mesh-toolchain` stage so that a change to the wheel or to the browser client does not re-download ~67 MB
 # of OpenFOAM from a SourceForge mirror. Without an exported cache that isolation buys nothing on
 # CI, where every run starts on a fresh runner with an empty local cache - the stage is rebuilt
 # from scratch every time precisely because nothing carried it between runs. `mode=max` exports
@@ -571,7 +571,7 @@ fi
 # artifact instead. A missing browser is a FAILED check, never a skip.
 stage "UI: vendored assets, then the built image serving the page to a real browser"
 # The vendored browser assets are shipped bytes like any other. `sha256sum -c` runs INSIDE the
-# image against ui/vendor/SHA256SUMS, so this proves the artifact carries the pinned bundle -
+# image against its vendor/SHA256SUMS, so this proves the artifact carries the pinned bundle -
 # not that the checkout does. A vendored blob that changed without its pin (or its provenance
 # note) being updated fails the release here.
 if [ -z "${IMAGE_ID[app]}" ]; then
@@ -579,7 +579,7 @@ if [ -z "${IMAGE_ID[app]}" ]; then
     "no app image was built"
 elif VEND="$(docker run --rm --label "amp-release=${STAMP}" --network none \
       --entrypoint sh "${IMAGE_TAG[app]}" -c \
-      'cd /srv/ui/vendor && sha256sum -c SHA256SUMS' 2>&1)"; then
+      'cd /srv/apps/console/public/static/vendor && sha256sum -c SHA256SUMS' 2>&1)"; then
   record "vendored browser assets match their pinned checksums (in the app image)" passed 1 \
     "$(echo "${VEND}" | tr '\n' ' ')"
 else

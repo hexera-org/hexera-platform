@@ -594,6 +594,10 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             repair_goal_source="form" if mine.get("repair_goal") else "default",
             repair_auto_accept=bool(mine.get("repair_auto_accept")) and allowed,
             repair_auto_accept_allowed=allowed)
+    # OPUS OWNS THE PART (engineer_chat.owns, the one check): the console's panel is information only there, and what Opus
+    # has a tool for (the flow's direction, the far field, the ground) is said in the chat, never taken on the panel
+    from meshpipeline.application import engineer_chat as _owner
+    payload["opus"] = bool(await asyncio.to_thread(_owner.owns, session))
     return payload
 
 

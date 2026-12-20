@@ -51,7 +51,7 @@ def test_the_shipped_ui_accept_action_sends_no_flags():
     import pathlib
     import re
 
-    src = pathlib.Path("ui/js/viewer/dispute.js").read_text()
+    src = pathlib.Path("apps/console/public/static/js/viewer/dispute.js").read_text()
     accept = src[src.index("export function acceptMesh"):]
     call = re.search(r"disputeReview\([^)]*\)", accept)
     assert call, "acceptMesh no longer calls disputeReview"
@@ -62,15 +62,15 @@ def test_the_shipped_ui_cancel_control_asks_before_it_calls():
     import pathlib
     import re
 
-    src = pathlib.Path("ui/js/shell/cancel.js").read_text()
+    src = pathlib.Path("apps/console/public/static/js/shell/cancel.js").read_text()
     body = src[src.index("export function confirmCancel"):]
     # the confirm step: the call is wired to a button inside a modal, never made on entry
     assert "modal(" in body and 'querySelector("#c-go")' in body and "cancelJob(" in body
     assert body.index("modal(") < body.index("cancelJob("), "cancelJob runs before the confirm modal"
-    api = pathlib.Path("ui/js/api/endpoints.js").read_text()
+    api = pathlib.Path("apps/console/public/static/js/api/endpoints.js").read_text()
     assert re.search(r"/api/v1/simulation/\$\{jobId\}/cancel", api), "the UI does not know the cancel route"
     # the control only appears on a LIVE run: the entrypoint reveals it where it attaches the stream
-    main = pathlib.Path("ui/js/main.js").read_text()
+    main = pathlib.Path("apps/console/public/static/js/main.js").read_text()
     assert main.count("Stage.showCancel()") == 2, "the Cancel control is not revealed on both live paths"
     assert "isTerminalStatus(job.status)" in main
 

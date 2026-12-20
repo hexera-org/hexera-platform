@@ -269,19 +269,19 @@ def _resolved(cwd: Path, **env) -> dict:
 
 
 def test_a_host_checkout_resolves_the_repository_ui():
-    # The defect this replaces: /srv/ui does not exist on a host, so the API logged a warning and
-    # served no UI at all. The relative default finds the checkout's ui/ instead.
+    # The defect this replaces: an absolute container path does not exist on a host, so the API logged
+    # a warning and served no UI at all. The relative default finds the checkout's console static tree.
     got = _resolved(REPO)
-    assert got["static"] == str((REPO / "ui").resolve())
+    assert got["static"] == str((REPO / "apps" / "console" / "public" / "static").resolve())
     assert (Path(got["static"]) / "index.html").is_file(), "the resolved host UI has no index.html"
 
 
 def test_the_container_layout_resolves_the_installed_ui(tmp_path):
-    # The image sets WORKDIR /srv and copies the client to /srv/ui, so the SAME relative default
-    # resolves to the installed directory there. Simulated by a working directory that has ui/.
-    (tmp_path / "ui").mkdir()
+    # The image sets WORKDIR /srv and copies the client to /srv/apps/console/public/static, so the SAME
+    # relative default resolves to the installed directory there. Simulated by a working directory that has it.
+    (tmp_path / "apps" / "console" / "public" / "static").mkdir(parents=True)
     got = _resolved(tmp_path)
-    assert got["static"] == str(tmp_path / "ui")
+    assert got["static"] == str(tmp_path / "apps" / "console" / "public" / "static")
     assert got["data"] == str(tmp_path / "data")
     assert got["ws"] == str(tmp_path / "workspaces")
 
@@ -296,9 +296,11 @@ def test_the_dockerfile_layout_agrees_with_the_resolved_container_path():
     # produces under that WORKDIR - so the two cannot drift apart silently.
     dockerfile = (REPO / "Dockerfile").read_text(encoding="utf-8")
     assert "WORKDIR /srv" in dockerfile
-    assert "COPY ui/ ./ui/" in dockerfile
+    assert "COPY apps/console/public/static/ ./apps/console/public/static/" in dockerfile
+    assert "COPY ui/" not in dockerfile, "the image still copies the retired ui/ duplicate"
     compose = (REPO / "docker-compose.yml").read_text(encoding="utf-8")
-    assert "./ui:/srv/ui:ro" in compose, "compose no longer mounts the client where the image expects it"
+    assert "./apps/console/public/static:/srv/apps/console/public/static:ro" in compose, \
+        "compose no longer mounts the client where the image expects it"
 
 
 def test_a_missing_ui_directory_disables_the_route_without_crashing(tmp_path):

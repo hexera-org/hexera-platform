@@ -296,7 +296,8 @@ def test_cfd_internal_names_roles_and_openings_set_on_the_panel_reach_the_run(li
     skin, check = _internal()
     _watch(live, sid, skin, check, plan={**PLAN, "purpose": "cfd"})
     live.wait_for("window.__confirms.length >= 1", timeout=40, what="the check to go on by itself")
-    row = lambda i: f'.gc-table tr[data-id="{i}"]'
+    def row(i):
+        return f'.gc-table tr[data-id="{i}"]'
     # RENAME opening 1, and FLIP its role to outlet
     _set(live, sid, f"{row(1)} .gc-name", "feed")
     _set(live, sid, f"{row(1)} .gc-role", "outlet")
@@ -374,14 +375,14 @@ def test_an_stl_with_no_units_says_the_unit_is_guessed_and_the_chats_inches_chan
     assert line.startswith("Read as millimetres · 120 × 60 × 38 mm") and "guessed: the file has no units" in line, line
     _one_panel(live, sid)
     # THE CHAT: "it's in inches" - the server records the unit from the words (Opus reads them) and the check says so
-    live.evaluate(f"""(() => {{
+    live.evaluate("""(() => {
       const c = JSON.parse(JSON.stringify(window.__check));
-      Object.assign(c.proposal, {{unit: 'in', unit_basis: 'user_confirmed'}});
+      Object.assign(c.proposal, {unit: 'in', unit_basis: 'user_confirmed'});
       window.__check = c;
       document.getElementById('chat-input').value = "it's in inches";
       document.getElementById('send-btn').disabled = false;
       document.getElementById('send-btn').click();
-    }})()""")
+    })()""")
     live.wait_for(f"(document.querySelector('#gstage-{sid} .gc-unit-v') || {{}}).textContent === 'inches'", timeout=20,
                   what="the panel to read the part in inches")
     line = _unit_line(live, sid)
@@ -428,7 +429,6 @@ def test_shell_the_panel_shows_the_shell_reading_with_no_control(live):
 @pytest.fixture(scope="module")
 def thermal(tmp_path_factory):
     from test_thermal_panel import _served
-
     from tests.unit.cad.ecxml_models import set_top_box
     return _served(set_top_box(), tmp_path_factory.mktemp("info-thermal"))
 
@@ -511,7 +511,7 @@ def test_no_code_keys_on_a_panel_button():
     """A hang test, read from the code itself: no timer, poll or wait anywhere in the console's scripts keys on a
     panel's Proceed (the one Proceed is the live card's, in workspace/chat/live_card.js)."""
     hits = []
-    for root in (REPO / "ui" / "js", REPO / "apps" / "console" / "public" / "static" / "js"):
+    for root in (REPO / "apps" / "console" / "public" / "static" / "js",):
         for f in sorted(root.rglob("*.js")):
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
                 code = line.split("//", 1)[0]
@@ -565,7 +565,7 @@ def test_no_panel_markup_holds_a_proceed_or_a_confirm_button():
     (workspace/chat/live_card.js, `lc-go`); no panel, card or fallback screen holds one, and the old screens that did
     are gone - not hidden, not kept. The plan bar is gone too."""
     hits = []
-    for root in (REPO / "ui" / "js", REPO / "apps" / "console" / "public" / "static" / "js"):
+    for root in (REPO / "apps" / "console" / "public" / "static" / "js",):
         assert not (root / "render" / "repair_choice.js").exists(), root
         for f in sorted(root.rglob("*.js")):
             lines = f.read_text(encoding="utf-8").splitlines()
@@ -576,7 +576,7 @@ def test_no_panel_markup_holds_a_proceed_or_a_confirm_button():
     assert hits == [], "a Proceed outside the chat, or an old screen, is still in the code:\n" + "\n".join(hits)
     # ...and the CFD set-up is still there (Areen, 17 Dec): the openings' name, role, add and remove, and the external
     # flow's direction, reference length, far field and ground - in the panel's markup and in the page served
-    for root in (REPO / "ui" / "js", REPO / "apps" / "console" / "public" / "static" / "js"):
+    for root in (REPO / "apps" / "console" / "public" / "static" / "js",):
         form = (root / "render" / "geometry_form.js").read_text(encoding="utf-8")
         for mark in ('class="gc-name"', '"gc-role"', 'class="gc-add', 'class="gc-x"', '"gc-sel gc-axis"', 'class="gc-num gc-ref"',
                      'gc-ext-${k}', 'class="gc-ground"'):

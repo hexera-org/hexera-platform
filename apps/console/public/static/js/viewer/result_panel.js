@@ -198,13 +198,6 @@ function skewOf(surf = {}) {
   return { max, lim, wall, over: Number(s.n_over) || 0, limitWords };
 }
 
-/** A CFD mesh's figures past their limit, as notes in the server's shape ("title - why: measured x, limit y").
- *  `said`: the notes the run already gave - a measure one of them names is not said again (the car of 3 Dec listed
- *  its non-orthogonality twice, "77.4" and "77.42"). */
-export function cfdPastLimit(surf = {}, said = []) {
-  return cfdPastRows(surf).filter((r) => !r.said(said)).map((r) => r.text);
-}
-
 /* a CFD mesh's measures past their limit as rows: the words, the count past the limit and what it counts (the
    stored spread's own word: non-orthogonality and skewness are judged face by face) */
 function cfdPastRows(surf = {}) {

@@ -38,7 +38,7 @@ export function Workbench({
       </div>
 
       {/* THE FIRST PAINT IS THE WORKSPACE (Areen, 18 Dec): the chat, the top row and the empty view are in the page
-          itself; main.js fills them in and never draws another layout. The same markup as ui/index.html. The attributes
+          itself; main.js fills them in and never draws another layout. The same markup as public/static/index.html (the /ui shell the API serves). The attributes
           the first-paint script may change are marked, so React leaves them as it finds them. */}
       <div className={bootJobId ? "wb ws-app" : "wb intake ws-app"} id="app" suppressHydrationWarning>
         <header>

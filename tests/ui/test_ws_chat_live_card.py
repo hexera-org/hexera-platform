@@ -143,13 +143,13 @@ def test_nothing_waits_nothing_there_and_the_old_bar_and_replaced_cards_are_gone
     got = chat.evaluate(READ)
     assert not got["shown"] and got["slots"] == 0, got
     assert chat.evaluate("!document.querySelector('#plan-bar, .ws-wait-hint, .ws-proceed')")
-    for root in (REPO / "ui", REPO / "apps" / "console" / "public" / "static"):
+    for root in (REPO / "apps" / "console" / "public" / "static",):
         for f in [*root.rglob("*.js"), *root.rglob("*.css")]:
             text = f.read_text(encoding="utf-8")
             for gone in ("or press Proceed.'", "replaces the waiting Proceed", "plan-bar", "wsx-replaced", "changeBar"):
                 assert gone not in text, f"{f.relative_to(REPO)} still has {gone!r}"
     for gone in ("chat/replaced.js", "studies/cards.js", "studies/waiting.js", "versions/cards.js"):
-        assert not (REPO / "ui/js/workspace" / gone).exists(), gone
+        assert not (REPO / "apps/console/public/static/js/workspace" / gone).exists(), gone
 
 
 def test_reading_then_read_then_gone_in_the_one_place_one_line_high(chat):

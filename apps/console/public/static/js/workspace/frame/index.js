@@ -31,8 +31,6 @@ reg.onPush("view", (msg) => {
 /* ------------------------------------------------------------------ the three buttons B1 answers */
 
 const BUTTON_WORDS = { open_outputs: "Open outputs", show_in_viewer: "Show in Viewer", proceed: "Proceed" };
-export const builtinButtons = Object.keys(BUTTON_WORDS);
-export function buttonWords(name) { return BUTTON_WORDS[name] || ""; }
 
 /* what the press names (the card's revision is the chat's: shell/composer.pressCard): the card's study or version (a family is a study), else its build */
 function proceedContext(card) {

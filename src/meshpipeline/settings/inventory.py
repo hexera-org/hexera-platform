@@ -644,7 +644,7 @@ INVENTORY: list[Group] = [
         EnvVar("JOBS_DIR", derived="<DATA_ROOT>/jobs", kind="path", help="per-job upload staging"),
         EnvVar("CORPUS_DIR", derived="<DATA_ROOT>/corpus", kind="path", help="written only while collection is on; not swept: remove samples you no longer want"),
         EnvVar("WORKSPACE_BASE", "./workspaces", kind="path", help="engine workspaces for running jobs"),
-        EnvVar("STATIC_DIR", "./ui", kind="path", help="the browser client served at /ui; ./ui is your checkout on a host and /srv/ui in the image, because both resolve it from the working directory"),
+        EnvVar("STATIC_DIR", "./apps/console/public/static", kind="path", help="the browser client served at /ui (the console's own static tree, one copy); the same relative path is your checkout on a host and /srv/apps/console/public/static in the image, because both resolve it from the working directory"),
     ]),
 
     Group("Request limits", vars=[

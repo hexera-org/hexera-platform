@@ -86,7 +86,6 @@ def _is_python(path: str) -> bool:
             "tests/native/",
             "tests/unit/",
             "tests/ui/",
-            "ui/",
         ))
     )
 
@@ -102,7 +101,7 @@ def _needs_images(path: str) -> bool:
             "tests/integration/",
             "tests/native/",
             "tests/ui/",
-            "ui/",
+            "apps/console/public/static/",
         ))
     )
 

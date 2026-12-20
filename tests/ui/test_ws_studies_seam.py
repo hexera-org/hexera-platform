@@ -10,7 +10,7 @@ from conftest import REPO
 
 pytestmark = pytest.mark.ui
 
-SEAM = REPO / "ui" / "js" / "workspace" / "registry.js"
+SEAM = REPO / "apps" / "console" / "public" / "static" / "js" / "workspace" / "registry.js"
 need_seam = pytest.mark.skipif(not SEAM.exists(), reason="the B1 seam (ui/js/workspace/registry.js) is not merged here yet")
 
 

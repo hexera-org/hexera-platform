@@ -20,7 +20,8 @@
  */
 import { amendGeometryCheck, getEdgeHealth, getGeometrySkin, getPlanSizes, getShellSurface, getThickness } from "../api/endpoints.js";
 import { esc } from "../core/format.js";
-import { applyFlow, bindAxis, bindUnit, changedAnswers, CLOSED, extentAlong, followOpenings, followSuggestion,
+import { get as getState } from "../core/state.js";
+import { applyFlow, bindAxis, bindUnit, changedAnswers, chatOnly, CLOSED, extentAlong, followOpenings, followSuggestion,
   followUnit, formHtml, goesOnLater, noteDrawn, markConfirmed, readExternal, readForm, rowHtml, shown, sizeWords, tableHead, unitOf } from "../render/geometry_form.js";
 import { bindFeaPanel, bindMeasure, bindOffers, dropPlan, effectiveMeshAs, feaHolds, feaPanelHtml, followAssembly, followClean, followMeasure, followMeshAs, followOffers, followPlan, readFeaForm, settlePlan, interfaceMarks,
   lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
@@ -266,13 +267,15 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
   const release = () => { if (intakeBox() === box) endIntake(); else stopAll(); };
   const panel = box.querySelector(".gc-panel");
   const form = panel.querySelector(".gc-form");
+  // OPUS OWNS THE PART: what it has a tool for is said in the chat, never taken on this panel (geometry_form chatOnly)
+  let opusPart = typeof d.opus === "boolean" ? d.opus : getState.opus();
   const redraw = () => {
     panel.querySelector(".gc-lead").innerHTML = leadHtml(p);
     form.innerHTML = formHtml(p);
-    applyFlow(form); bindUnit(panel, p); bindAxis(form, p); noteDrawn(form); bindPerforated();
+    applyFlow(form); bindUnit(panel, p); bindAxis(form, p); noteDrawn(form); bindPerforated(); chatOnly(form, opusPart);
     if (scene) scene.rebind();
   };
-  applyFlow(form); bindUnit(panel, p); bindAxis(form, p); noteDrawn(form);
+  applyFlow(form); bindUnit(panel, p); bindAxis(form, p); noteDrawn(form); chatOnly(form, opusPart);
   /* THE INFO LINE says what is happening, in plain words and never a question: whether the file said its unit,
      whether the openings are still being named, whether the part is still measured - the answers are the chat's. */
   let naming = false, stalled = false, failedWhy = "", unitNeeded = !!d.unit_needed;
@@ -403,6 +406,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
    *  line offers the naming again). Positions and sizes are the code's and do not move. */
   function update(d2) {
     if (!d2) return;
+    if (typeof d2.opus === "boolean" && d2.opus !== opusPart) { opusPart = d2.opus; chatOnly(form, opusPart); }
     if (scene && d2.preview !== "running") scene.loadHealth();    // VIEW-1: stored with the full reading
     unitNeeded = !!d2.unit_needed;
     const q = d2.proposal || {};

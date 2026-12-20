@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-UI = REPO / "ui"
+UI = REPO / "apps" / "console" / "public" / "static"
 SRC = REPO / "src" / "meshpipeline"
 
 

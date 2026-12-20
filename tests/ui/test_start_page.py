@@ -469,7 +469,7 @@ def test_a_package_that_does_not_load_is_said_and_the_page_still_works(page, bas
 
 def test_the_console_page_is_the_same_first_paint():
     # the console draws the same markup itself (apps/console): same script, same classes and ids in the frame
-    page_html = (REPO / "ui" / "index.html").read_text(encoding="utf-8")
+    page_html = (REPO / "apps" / "console" / "public" / "static" / "index.html").read_text(encoding="utf-8")
     here = REPO / "apps" / "console" / "src" / "app" / "_components"
     script = re.search(r"String\.raw`(.*?)`", (here / "first-paint.ts").read_text(encoding="utf-8"), re.S).group(1)
     assert f"<script>{script}</script>" in page_html

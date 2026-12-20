@@ -15,9 +15,9 @@ from conftest import REPO, assert_clean
 
 pytestmark = pytest.mark.ui
 
-MOCK_DATA = REPO / "ui" / "js" / "api" / "mock_data"
+MOCK_DATA = REPO / "tests" / "ui" / "fixtures" / "static" / "js" / "api" / "mock_data"
 FIXTURES = REPO / "tests" / "fixtures" / "workspace"
-WORKSPACE_JS = REPO / "ui" / "js" / "workspace"
+WORKSPACE_JS = REPO / "apps" / "console" / "public" / "static" / "js" / "workspace"
 DUMMY = "_seam_dummy"
 
 REGISTRY_NAMES = ["registerWindow", "openWindow", "registerCard", "registerSidePanel", "onPush", "onHistoryMessage",
@@ -56,9 +56,7 @@ def _session(page):
 
 def test_mock_data_is_the_contracts_examples():
     names = sorted(p.stem for p in MOCK_DATA.glob("*.json"))
-    assert names, "ui/js/api/mock_data is empty"
-    if not FIXTURES.is_dir():
-        pytest.skip("tests/fixtures/workspace has not landed in this branch yet (A1's seam)")
+    assert names, "tests/ui/fixtures/static/js/api/mock_data is empty"
     want = sorted(p.stem for p in FIXTURES.glob("*.json"))
     assert names == want, f"mock_data files {names} differ from the fixtures {want}"
     for n in names:

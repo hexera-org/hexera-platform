@@ -7,7 +7,7 @@ from pathlib import Path
 import meshpipeline.events as E
 
 ROOT = Path(__file__).parent.parent.parent.parent
-UI = ROOT / "ui"
+UI = ROOT / "apps" / "console" / "public" / "static"
 APP = ROOT / "src" / "meshpipeline"
 
 

@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
       { source: "/usage", destination: "/settings/billing", permanent: false },
       { source: "/conversations/:path*", destination: "/runs", permanent: false },
       { source: "/repair", destination: "/runs", permanent: false },
+      // public/static/index.html is the API's own /ui shell (the local stack and the browser tests serve it from this
+      // same tree); the console's own pages are the way in here, so it is never served as a page of its own
+      { source: "/static/index.html", destination: "/runs", permanent: false },
     ];
   },
   // The container copies one self-contained tree rather than installing at image build time.

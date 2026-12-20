@@ -96,7 +96,7 @@ def test_the_meshers_raw_output_never_reaches_a_screen():
     root = Path(__file__).resolve().parents[3]
     raw = re.compile(r"executor_?[oO]utput")
     where = [root / "src" / "meshpipeline" / "api", root / "src" / "meshpipeline" / "events",
-             root / "apps" / "console", root / "ui" / "js", root / "packages" / "hexera-api-client"]
+             root / "apps" / "console", root / "packages" / "hexera-api-client"]
     seen = [str(p.relative_to(root)) for d in where if d.exists() for p in d.rglob("*")
             if p.is_file() and p.suffix in {".py", ".ts", ".tsx", ".js", ".jsx", ".vue"}
             and "node_modules" not in p.parts and raw.search(p.read_text(errors="ignore"))]

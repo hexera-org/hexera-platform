@@ -103,7 +103,7 @@ def test_an_assembly_is_a_kind_the_form_offers_and_the_confirm_accepts():
     literal = next(a for a in typing.get_args(annotation) if typing.get_origin(a) is typing.Literal)
     assert set(typing.get_args(literal)) == set(kinds)
     # and so does the console's form, in both copies the parity rule keeps identical
-    for copy in ("ui/js/render/geometry_form.js", "apps/console/public/static/js/render/geometry_form.js"):
+    for copy in ("apps/console/public/static/js/render/geometry_form.js",):
         js = (REPO / copy).read_text(encoding="utf-8")
         kind_block = re.search(r"export const KIND = \[(.*?)\];", js, re.S).group(1)
         assert re.findall(r'\["([a-z-]+)",', kind_block) == kinds, copy

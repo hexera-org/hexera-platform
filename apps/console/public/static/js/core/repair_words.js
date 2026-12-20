@@ -91,36 +91,8 @@ export function plainOr(text, ownWords) {
   return isPlain(text) ? String(text).trim() : ownWords;
 }
 
-/* ---------- the choice ---------- */
-
-/** The three options of the geometry-check form, in order, default first. `key` is the dispatch's `repair_goal`. */
-export const CHOICES = [
-  { key: "meshing", label: "Repair + mesh",
-    help: "We fix any problems in your CAD, then mesh it." },
-  { key: "standalone", label: "Repair CAD only",
-    help: "You get a repaired STEP file back. No mesh." },
-  { key: "off", label: "Mesh only",
-    help: "We mesh your CAD exactly as it is." },
-];
-
-/** The form's "skip repair" box: ticked, the run's `repair_goal` is "off" (no repair check, no repair). */
-export const AS_UPLOADED = {
-  label: "Mesh my file as uploaded (skip CAD repair)",
-  help: "We will not check or change your CAD. If it has defects, meshing may fail.",
-};
-
 /** What a run that skipped repair says, in the lane, the report and the job's repair section. */
 export const SKIPPED_LINE = "Repair skipped at your request; meshing your file as uploaded.";
-
-/** A goal the backend or the intake set, as one of the three keys; anything else is the default. */
-export function choiceKey(goal) {
-  return CHOICES.some((c) => c.key === goal) ? goal : "meshing";
-}
-
-/** The label of a goal ("Repair CAD only"). */
-export function choiceLabel(goal) {
-  return CHOICES.find((c) => c.key === choiceKey(goal)).label;
-}
 
 /* ---------- the live lane ---------- */
 
@@ -329,20 +301,6 @@ export function secondsWords(s) {
   const m = Math.floor(t / 60), h = Math.floor(m / 60);
   if (h) return `${h} h ${m % 60} min`;
   return `${m} min${t % 60 ? ` ${t % 60} s` : ""}`;
-}
-
-/** Problems found and fixed, by plain type: [{type, name, found, fixed}], most found first. */
-export function byType(r) {
-  const out = new Map();
-  for (const p of (r || {}).problems || []) {
-    const name = problemName(p.type, p.type_text);
-    const row = out.get(name) || { type: PROBLEM_WORDS[p.type] ? p.type : "unknown", typeText: p.type_text, name,
-      found: 0, fixed: 0 };
-    row.found += 1;
-    if (statusOf(p) === "fixed") row.fixed += 1;
-    out.set(name, row);
-  }
-  return [...out.values()].sort((a, b) => b.found - a.found);
 }
 
 /** The review threshold in mm: a change past it waits for a person's review. Read from `review_threshold_mm` (the

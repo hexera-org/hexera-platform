@@ -31,11 +31,6 @@ function verdictText(verdict) {
     : "The reviewer asked for changes.";
 }
 
-/** What a failed verdict turns out to have been once a rebuild follows it: a request for changes,
- *  not the run's last word. The renderer rewords the verdict line with it when the next attempt
- *  opens, and marks the review's lane "sent back" rather than ticking it. */
-export const SENT_BACK = "Verdict: sent back for a rebuild - the reviewer asked for changes";
-
 /** How many attempts a finished run made, as its timeline counts them. Only an attempt in which a
  *  mesher RAN counts - the `meshing` event is published just before the mesher starts, after every
  *  refusal - so a run whose every attempt was refused before meshing says that nothing was built,

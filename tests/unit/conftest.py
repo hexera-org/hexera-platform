@@ -11,7 +11,7 @@ from pathlib import Path
 # repo's shipped frontend BEFORE any meshpipeline import so the whole-app HTTP smoke can
 # exercise those routes on the real assembled app. setdefault: an explicit override still wins,
 # and this is a no-op wherever STATIC_DIR is already the shipped UI (e.g. /srv/ui in-image).
-os.environ.setdefault("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "ui"))
+os.environ.setdefault("STATIC_DIR", str(Path(__file__).resolve().parents[2] / "apps" / "console" / "public" / "static"))
 
 # THE FEA FILL ON ONE THREAD, THE SAME MESH EVERY RUN (MESH-25). In production an FEA solid's volume is filled by
 # HXT on every core of the job, and that fill may then differ slightly run to run (the founder's decision, 13 Nov:

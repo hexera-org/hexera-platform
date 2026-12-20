@@ -21,8 +21,9 @@ const state = {
   jobStatus: "",        // last status the poller saw: '' | running | succeeded | failed | cancelled
   outcomeMessage: "",   // the closing text, held until the result card is built
   laneCursor: null,     // which timeline lane the event stream is currently in
-  userId: "",           // identity for this page load (settings or ?user=)
+  userId: "",           // identity for this page load (the saved one, api/client.js)
   runOrigins: {},       // job id -> the conversation it came from, for every run this page began
+  opus: false,          // Opus owns this conversation's part (the server's engineer_chat.owns, as it last said)
 };
 
 export const get = {
@@ -35,6 +36,10 @@ export const get = {
   outcomeMessage: () => state.outcomeMessage,
   laneCursor: () => state.laneCursor,
   userId: () => state.userId,
+  /** OPUS OWNS THE PART (application/engineer_chat.owns, said by the server on the part check's `opus` and on the
+   *  card's `mesh_plan.engineer`): chat is the only input there - no panel input, no question buttons, no start but
+   *  the card's Proceed. False until the server says so, and for the routes with no Opus path. */
+  opus: () => state.opus,
 };
 
 /* WHO NEEDS TO KNOW the page's conversation or run changed (the workspace frame reloads its builds): watch(key, fn)
@@ -51,12 +56,17 @@ export function watch(key, fn) {
 }
 
 export const set = {
-  sessionId(v) { const b = state.sessionId; state.sessionId = v || null; changed("sessionId", b); },
+  sessionId(v) {
+    const b = state.sessionId; state.sessionId = v || null;
+    if (state.sessionId !== b) state.opus = false;   // another conversation: the server says again whose part it is
+    changed("sessionId", b);
+  },
   jobId(v) { const b = state.jobId; state.jobId = v || null; changed("jobId", b); },
   jobStatus(v) { state.jobStatus = v || ""; },
   outcomeMessage(v) { state.outcomeMessage = v || ""; },
   laneCursor(v) { state.laneCursor = v || null; },
   userId(v) { state.userId = v || ""; },
+  opus(v) { state.opus = !!v; },
 };
 
 /** The statuses a run cannot leave. One exported set, so the deep link, the poller and the

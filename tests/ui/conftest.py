@@ -4,26 +4,118 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import tempfile
 import threading
 import time
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from _chrome import INSTALL_HINT, Browser, find_chrome, usable_chrome
 
 REPO = Path(__file__).parents[2]
+#: the page's one copy (the console's static tree), and the test-only files served beside it
+STATIC = REPO / "apps" / "console" / "public" / "static"
+FIXTURE_STATIC = Path(__file__).parent / "fixtures" / "static"
+#: the shell's own entry scripts, which a ?mock=1 page loads through the fixture's mock_boot.js instead
+_ENTRY = re.compile(r'<script type="module" src="/static/js/(?:main|shell/refit|core/press)\.js"></script>\n?')
+_MOCK_BOOT = '<script type="module" src="/static/js/api/mock_boot.js"></script>\n'
+
+
+def mock_shell(html: str) -> str:
+    """The /ui shell as a ?mock=1 page loads it: the page's three entry scripts swapped for the demo part's boot
+    module (which installs the workspace shim, then imports the same three in the same order)."""
+    first = _ENTRY.search(html)
+    assert first, "the /ui shell no longer loads /static/js/main.js as a module script"
+    return html[:first.start()] + _MOCK_BOOT + _ENTRY.sub("", html[first.start():])
+
+
+class FixtureOverlay:
+    """THE TEST FIXTURES BESIDE THE PAGE (the demo part behind ?mock=1, its push and event lists): nothing of them ships
+    in the product tree. A path under /static that tests/ui/fixtures/static holds is served from there; /ui?mock=1 is
+    the page's shell booting through mock_boot.js; everything else is the application's - the in-process app, or the
+    server at `upstream` (a built image, UI_BROWSER_BASE_URL), reached over HTTP."""
+
+    def __init__(self, app=None, upstream: str = ""):
+        self.app, self.upstream = app, upstream.rstrip("/")
+
+    async def __call__(self, scope, receive, send):
+        from starlette.responses import FileResponse, HTMLResponse
+        if scope["type"] == "http":
+            path = scope["path"]
+            if path.startswith("/static/"):
+                f = (FIXTURE_STATIC / path[len("/static/"):]).resolve()
+                if f.is_file() and FIXTURE_STATIC.resolve() in f.parents:
+                    return await FileResponse(f, headers={"Cache-Control": "no-cache"})(scope, receive, send)
+            if (path == "/ui" or path.startswith("/ui/")) and parse_qs(scope["query_string"].decode()).get("mock") == ["1"]:
+                html = await self._shell()
+                return await HTMLResponse(mock_shell(html), headers={"Cache-Control": "no-cache"})(scope, receive, send)
+        if self.app is not None:
+            return await self.app(scope, receive, send)
+        return await self._proxy(scope, receive, send)
+
+    async def _shell(self) -> str:
+        if self.app is not None:
+            return (STATIC / "index.html").read_text(encoding="utf-8")
+        import httpx
+        async with httpx.AsyncClient() as c:
+            r = await c.get(f"{self.upstream}/ui")
+            r.raise_for_status()
+            return r.text
+
+    async def _proxy(self, scope, receive, send):
+        from starlette.responses import Response
+        if scope["type"] != "http":          # a socket to a built image is not stood in for: closed at once
+            if scope["type"] == "websocket":
+                await send({"type": "websocket.close", "code": 1013})
+            return
+        import httpx
+        body = b""
+        while True:
+            m = await receive()
+            body += m.get("body", b"")
+            if not m.get("more_body"):
+                break
+        qs = scope["query_string"].decode()
+        url = f"{self.upstream}{scope['path']}" + (f"?{qs}" if qs else "")
+        drop = {"host", "content-length", "connection", "accept-encoding"}
+        headers = [(k.decode(), v.decode()) for k, v in scope["headers"] if k.decode().lower() not in drop]
+        async with httpx.AsyncClient(timeout=120) as c:
+            r = await c.request(scope["method"], url, headers=headers, content=body)
+        keep = {k: v for k, v in r.headers.items()
+                if k.lower() not in {"content-length", "content-encoding", "transfer-encoding", "connection"}}
+        await Response(r.content, status_code=r.status_code, headers=keep)(scope, receive, send)
+
+
+def _serve(asgi, host: str = "127.0.0.1"):
+    import uvicorn
+    server = uvicorn.Server(uvicorn.Config(asgi, host=host, port=0, log_level="error", access_log=False))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.time() + 30
+    while not server.started:
+        if time.time() > deadline:
+            raise AssertionError("the application did not start for the browser suite")
+        time.sleep(0.05)
+    return server, thread, server.servers[0].sockets[0].getsockname()[1]
 
 
 @pytest.fixture(scope="session")
 def base_url():
     external = os.environ.get("UI_BROWSER_BASE_URL")
     if external:
-        yield external.rstrip("/")
+        # the built image serves the page; the fixtures are served beside it, by a local overlay that passes every
+        # other request on to the image (reachable from the browser at the same host the image was given on)
+        host = urlsplit(external).hostname or "127.0.0.1"
+        server, thread, port = _serve(FixtureOverlay(upstream=external), host=host)
+        yield f"http://{host}:{port}"
+        server.should_exit = True
+        thread.join(timeout=15)
         return
 
-    os.environ.setdefault("STATIC_DIR", str(REPO / "ui"))
+    os.environ.setdefault("STATIC_DIR", str(STATIC))
     os.environ.setdefault("DEEPSEEK_API_KEY", "x")
     os.environ.setdefault("DEEPINFRA_API_KEY", "x")
     os.environ.setdefault("POSTGRES_PASSWORD", "x")
@@ -35,20 +127,9 @@ def base_url():
     os.environ.setdefault("JOBS_DIR", str(_runtime / "data" / "jobs"))
     os.environ.setdefault("CORPUS_DIR", str(_runtime / "data" / "corpus"))
     os.environ.setdefault("WORKSPACE_BASE", str(_runtime / "workspaces"))
-    import uvicorn
-
     from meshpipeline.api.app import app
 
-    server = uvicorn.Server(uvicorn.Config(
-        app, host="127.0.0.1", port=0, log_level="error", access_log=False))
-    thread = threading.Thread(target=server.run, daemon=True)
-    thread.start()
-    deadline = time.time() + 30
-    while not server.started:
-        if time.time() > deadline:
-            raise AssertionError("the application did not start for the browser suite")
-        time.sleep(0.05)
-    port = server.servers[0].sockets[0].getsockname()[1]
+    server, thread, port = _serve(FixtureOverlay(app))
     yield f"http://127.0.0.1:{port}"
     server.should_exit = True
     thread.join(timeout=15)

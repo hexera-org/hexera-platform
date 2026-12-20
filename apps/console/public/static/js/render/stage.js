@@ -80,13 +80,6 @@ const DESIGN_SHOWN = 4;
 /* how many of the mesher's steps the build row shows folded: the NEWEST, the older ones open with the row (a shell
    run says a line per quality pass, and a long run says many) */
 const BUILD_SHOWN = 4;
-/* WORD-tmp3: what a numbered step is a step OF: "Quality pass 4: worst warpage ..." -> "Quality pass #", "Mesh 3 is the
-   best so far: ..." -> "Mesh # is the best so far"; null for a step with no number before its colon ("First mesh done:
-   9,412 elements") */
-export const stepKind = (t) => {
-  const m = String(t || "").match(/^([A-Za-z][^:]{0,60}?):/);
-  return m && /\d/.test(m[1]) ? m[1].replace(/\d[\d,.]*/g, "#") : null;
-};
 
 const MARKS = {
   done: "finished", bad: "did not pass", back: "sent back for a rebuild",
@@ -681,11 +674,10 @@ export const Stage = {
     cv.onmousemove=(e)=>{const id=at(e);cv.title=id?name(id):'';cv.style.cursor=id&&this._pmOpen!=null?'pointer':'';};
     cv.onclick=(e)=>{e.stopPropagation();this._pmClick(at(e));};},
 
-  /* THE BUTTONS UNDER AN APPLICATION QUESTION (application/purpose_map): what the mesh is for when
-     the words did not say, and an FEA part's analysis type. A click sends the button's words as the
-     user's own answer. A "coming soon" choice is greyed but still clickable: the part is then
-     meshed as for static stress, and the chat says so. One row per open question; the next reply
-     retires it. */
+  /* THE BUTTONS UNDER AN APPLICATION QUESTION (application/purpose_map), on the routes with no Opus path only (on
+     Opus's parts the composer hands none: Opus asks in its own words). A click sends the button's words as the
+     user's own answer. A "coming soon" choice (its label says so) is greyed but still clickable. One row per open
+     question; the next reply retires it. */
   choices(list,pick){
     const old=this._qcEl;
     if(old){old.querySelectorAll('button').forEach(b=>{b.disabled=true;});old.classList.add('done');this._qcEl=null;}
@@ -693,7 +685,7 @@ export const Stage = {
     this.clearEmpty();
     const g=document.createElement('div');g.className='im assistant qc';
     g.innerHTML=`<div class="qc-row" role="group" aria-label="Pick an answer">${list.map((c,i)=>
-      `<button type="button" class="qc-btn${c.soon?' soon':''}" data-i="${i}"${c.soon?' title="Coming soon: meshed as for static stress for now"':''}>${esc(c.label)}</button>`).join('')}</div>`;
+      `<button type="button" class="qc-btn${c.soon?' soon':''}" data-i="${i}">${esc(c.label)}</button>`).join('')}</div>`;
     g.querySelectorAll('.qc-btn').forEach(b=>b.addEventListener('click',()=>{
       const c=list[Number(b.dataset.i)]||{};
       g.querySelectorAll('.qc-btn').forEach(x=>{x.disabled=true;});

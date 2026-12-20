@@ -602,7 +602,7 @@ def _hits(text: str, terms: list[str]) -> list[str]:
 
 
 #: the customer's repair surfaces: every string they hold is held to the whole rule
-REPAIR_SURFACES = ["ui/js/render/repair.js", "ui/js/viewer/repair_view.js",
+REPAIR_SURFACES = ["apps/console/public/static/js/render/repair.js", "apps/console/public/static/js/viewer/repair_view.js",
                    "apps/console/src/app/_components/repair-settings.ts",
                    "apps/console/src/app/_components/repair-settings-view.tsx"]
 #: identifiers a code string may hold as a key or selector, never as words shown (class names, data keys)
@@ -613,7 +613,7 @@ def test_no_ui_string_names_the_repairs_internals(live):
     terms, ids = _terms(live)
     # THE NARROW TERMS ANYWHERE: no customer page may hold a search-strategy word or a class identifier
     narrow = [t for t in terms if t in ("tournament", "entrant", "rule seed", "seed rule", "conformal", "search_ai")] + ids
-    files = [p for p in (REPO / "ui" / "js").rglob("*.js") if p.name != "repair_words.js"]
+    files = [p for p in (REPO / "apps" / "console" / "public" / "static" / "js").rglob("*.js") if p.name != "repair_words.js"]
     files += [p for p in (REPO / "apps" / "console" / "src").rglob("*.ts*") if ".test." not in p.name]
     offenders = [f"{p.relative_to(REPO)}: {s!r}" for p in files for s in _strings(p) if _hits(s, narrow)]
     assert not offenders, "internal repair vocabulary in a UI string:\n  " + "\n  ".join(offenders)

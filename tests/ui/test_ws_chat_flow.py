@@ -17,7 +17,7 @@ from conftest import REPO, assert_clean
 
 pytestmark = pytest.mark.ui
 
-HISTORY = json.loads((REPO / "ui" / "js" / "api" / "mock_data" / "history_message.json").read_text())
+HISTORY = json.loads((Path(__file__).parent / "fixtures" / "static" / "js" / "api" / "mock_data" / "history_message.json").read_text())
 WIDTHS = (1280, 1440, 1920, 2560)
 
 

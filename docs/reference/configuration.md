@@ -649,7 +649,7 @@ your machine, and `WORKDIR /srv` inside the image.
 | `JOBS_DIR` | *derived* `<DATA_ROOT>/jobs` | follows `DATA_ROOT` |
 | `CORPUS_DIR` | *derived* `<DATA_ROOT>/corpus` | follows `DATA_ROOT` |
 | `WORKSPACE_BASE` | `./workspaces` | `<checkout>/workspaces`, `/srv/workspaces` |
-| `STATIC_DIR` | `./ui` | `<checkout>/ui`, `/srv/ui` |
+| `STATIC_DIR` | `./apps/console/public/static` | `<checkout>/apps/console/public/static`, `/srv/apps/console/public/static` |
 
 Overriding `DATA_ROOT` moves `JOBS_DIR` and `CORPUS_DIR` with it, because they are declared as
 derived from it rather than as their own literal paths. Setting either one explicitly overrides

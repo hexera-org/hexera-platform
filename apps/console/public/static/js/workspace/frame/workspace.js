@@ -5,15 +5,13 @@
 //       the panes of registered windows, and the study rows that pushes fill in before the list is read again.
 // Boundaries: it reads only through api/workspace.js and hears pushes only through the registry. With no builds list
 //             from the server (an older server, a run opened by link) the top row and the panel additions are not
-//             drawn and the page is as before; registered windows still open in a pane. With ?mock=1 it opens the
-//             demo part. Nothing here builds, tags or sends on its own: "Tag as version" puts words in the chat box.
+//             drawn and the page is as before; registered windows still open in a pane. Nothing here builds, tags or
+//             sends on its own: "Tag as version" puts words in the chat box.
 import * as reg from "../registry.js";
 import * as api from "../../api/workspace.js";
-import { installed, mockOn, ready as mockReady } from "../../api/mock_workspace.js";
 import { get as getState, watch } from "../../core/state.js";
-import { intakeOrder } from "../../core/conversation.js";
 import { Stage, openLightbox } from "../../render/stage.js";
-import { holdPush, resumeSession } from "../../shell/composer.js";
+import { holdPush } from "../../shell/composer.js";
 import { getGeometrySkin } from "../../api/endpoints.js";
 import { openViewer } from "../../viewer/viewer.js";
 import { renderBuildHeader } from "../builds/header.js";
@@ -107,10 +105,9 @@ async function load() {
 function followLive() {
   clearInterval(ws.timer);
   const going = allBuilds().some((b) => b.status === "building") || ws.studies.some((s) => s.status === "running");
-  if (going && !mockOn()) ws.timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+  if (going) ws.timer = setInterval(() => { if (!document.hidden) refresh(); }, 15000);
   // the chat stream stays open while a study runs, so its study and worker pushes arrive
-  // (the demo part has no socket: mock_push plays its pushes)
-  if (ws.sid && !mockOn()) holdPush(ws.sid, ws.studies.some((s) => s.status === "running" || s.status === "waiting_proceed"));
+  if (ws.sid) holdPush(ws.sid, ws.studies.some((s) => s.status === "running" || s.status === "waiting_proceed"));
 }
 
 async function refresh() {
@@ -263,7 +260,7 @@ function frame() {
     if (!top) {
       top = el("div", "ws-top", `<div class="ws-crumbs-host"></div><div class="ws-wins"></div>`);
       wb.prepend(top);
-      ws.part = ws.part || partName(($("file-label") || {}).textContent || "") || (mockOn() && installed() ? installed().part : "");
+      ws.part = ws.part || partName(($("file-label") || {}).textContent || "");
       mountCrumbs(top.querySelector(".ws-crumbs-host"), {
         part: ws.part, sid: () => ws.sid, projectsHref: globalThis.__HEXERA_ROUTED__ ? "/runs" : "",
         // a menu item that asks Opus sends the words, as if typed and sent (the chat draws them)
@@ -554,34 +551,6 @@ export async function showBuild(n, { chip = true, bring = true } = {}) {
   return true;
 }
 
-/* ---------------------------------------------------------------- the demo part (?mock=1) */
-
-async function until(test, ms = 8000) {
-  const t0 = Date.now();
-  while (!test()) { if (Date.now() - t0 > ms) return false; await new Promise((r) => setTimeout(r, 40)); }
-  return true;
-}
-
-async function bootDemo() {
-  const part = await mockReady;
-  if (!part) return;
-  await until(() => $("cc") || ($("stage") && $("stage").children.length));
-  // the stored conversation is drawn once every package is in, so its cards and step lines are theirs
-  const [h] = await Promise.all([api.history(part.session), import("../plugins.js").then((m) => m.loaded, () => [])]);
-  if (!h) return;
-  Stage.clearEmpty();
-  for (const it of intakeOrder(h.messages)) Stage.chat(it.role, it.text, undefined, it.msg ? { msg: it.msg } : null);
-  resumeSession(part.session, h, { watch: false });
-  // the demo part is a part on screen from the start: its records are read now, not when the work area opens
-  await until(() => ws.sid === part.session);
-  const asked = !!ws.viewArgs;   // a build asked for in the Viewer while the demo loaded is the one shown
-  await (ws.loading || load());
-  await until(() => ws.builds);
-  const best = (part.study && part.study.best && part.study.best.build) || 14;
-  if (!asked && !ws.viewAsked && !ws.viewArgs) await showBuild(best, { chip: false, bring: false });
-  document.documentElement.dataset.wsDemo = "ready";
-}
-
 /* ---------------------------------------------------------------- start */
 
 function start() {
@@ -603,10 +572,9 @@ function start() {
   }).observe(app, { attributes: true, attributeFilter: ["class"] });
   frameStart();
   if (getState.sessionId()) onSession(getState.sessionId());
-  if (mockOn()) bootDemo();
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start, { once: true });
 else start();
 
-globalThis._wsdbg = { frameContext, showBuild, fullBuild, state: () => ws, askInChat, refresh };
+globalThis._wsdbg = { frameContext, showBuild, fullBuild, state: () => ws, askInChat, refresh, load };

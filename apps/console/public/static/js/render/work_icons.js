@@ -38,6 +38,3 @@ export function workIcon(kind) {
   const body = ICONS[kind];
   return body ? `<svg class="wi wi-${kind}" viewBox="0 0 18 18" ${A} aria-hidden="true" focusable="false">${body}</svg>` : "";
 }
-
-/** The kinds that have an icon. */
-export const WORK_KINDS = Object.freeze(Object.keys(ICONS));

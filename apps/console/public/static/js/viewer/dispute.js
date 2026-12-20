@@ -17,14 +17,20 @@
 import { esc } from "../core/format.js";
 import { disputeReview } from "../api/endpoints.js";
 
-let onRerun = () => {}, onWaits = () => {};
+let onRerun = () => {}, onWaits = () => {}, opusOwns = () => false, toChat = () => false;
 /** Installed by the entrypoint: onRerun (newJobId, message, disputedJobId, sessionId?) -> void. The disputed run is
  *  named so the new one can belong to the same conversation - not to whatever the page holds. onWaits(answer): what was
- *  asked is on the part's card and starts with its Proceed (Areen, 18 Dec). */
-export function configureDispute({ onRerun: fn, onWaits: waits } = {}) {
+ *  asked is on the part's card and starts with its Proceed (Areen, 18 Dec). opus() -> whether Opus owns the part;
+ *  chat(text) -> words put in the chat box for the user to finish (false when the box is not open). */
+export function configureDispute({ onRerun: fn, onWaits: waits, opus, chat } = {}) {
   onRerun = fn || (() => {});
   onWaits = waits || (() => {});
+  opusOwns = opus || (() => false);
+  toChat = chat || (() => false);
 }
+
+/** What the chat box is given when the user says a held-back mesh is good enough, on a part Opus owns. */
+export const ACCEPT_IN_CHAT = "This mesh is good enough for my study, because ";
 
 function modal(html) {
   const m = document.createElement("div");
@@ -58,8 +64,11 @@ export function revisionOf(job) { const r = revisions.get(job); return r ? r.fro
 export function revisionEnded(job) { revisions.delete(job); }
 
 /** CASE B - the reviewer held it back, and the user states a bar it should be judged against.
- *  The SAME mesh is re-reviewed; validity is never overridden and it can still fail. */
-export function acceptMesh(job, findings) {
+ *  The SAME mesh is re-reviewed; validity is never overridden and it can still fail.
+ *  ON A PART OPUS OWNS (`opus`, or the page's own reading of the server) there is no box of its own and nothing starts
+ *  here: the words go in the chat box, Opus answers them, and any second look waits on the card's Proceed. */
+export function acceptMesh(job, findings, { opus = false } = {}) {
+  if ((opus || opusOwns()) && toChat(ACCEPT_IN_CHAT)) return;
   const { el: m, close } = modal(`<div class="box">
     <h3>Is this mesh good enough for your study?</h3>
     <div>It was held back on ${findings.length ? "<b>" + findings.map(esc).join("</b>, <b>") + "</b>" : "quality"}.

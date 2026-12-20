@@ -147,6 +147,6 @@ def test_a_message_during_the_drawing_waits_and_one_after_the_grace_does_not():
 
 
 def test_the_console_strips_the_same_marks_the_api_writes():
-    js = (Path(__file__).resolve().parents[3] / "ui" / "js" / "render" / "geometry_form.js").read_text()
+    js = (Path(__file__).resolve().parents[3] / "apps" / "console" / "public" / "static" / "js" / "render" / "geometry_form.js").read_text()
     assert f'DRAWING_MARK = "{DRAWING_MARK}"' in js
     assert 'CONFIRMED_MARK = "GEOMETRY CHECK (confirmed by the user):"' in js

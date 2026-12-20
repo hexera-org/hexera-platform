@@ -2,9 +2,9 @@
 // one editable row per numbered opening - and read the answer back out of it.
 // Boundaries: markup and a reading of it. It fetches nothing, draws no scene, and decides nothing
 // about what is right. Areen, 17 Dec: the panel has NO Proceed or confirm - the stage sends the facts
-// on its own and every later change as an amendment; the chat's plan bar is the only Proceed. The CFD
-// set-up stays the user's to change here: opening names, roles, add/remove, the flow direction, the
-// far field and the ground. The unit is a fact; the chat changes it.
+// on its own and every later change as an amendment; the chat's plan bar is the only Proceed. The unit
+// is a fact; the chat changes it. On a part Opus owns, what Opus has a tool for is shown and never
+// taken here (chatOnly); on the routes with no Opus path the CFD set-up stays the user's to change.
 import { esc, realName } from "../core/format.js";
 
 /* the two prefixes the conversation carries for the intake's sake; people see the words after them */
@@ -339,6 +339,22 @@ export function airRegionHtml(p) {
     `<label><input class="gc-air-a" type="radio" name="gc-air" value="${i}"${i === 0 ? " checked" : ""}> ${esc(t)}</label>`).join(" ");
   const ask = a.question ? `<div class="gc-ask">${esc(a.question)}</div>` : "";
   return `<div class="rc-row gc-air"><div class="rc-k">Air region</div><div class="rc-v">${ask}<div class="gc-note">${esc(a.line)}</div>${opts}</div></div>`;
+}
+
+/** OPUS OWNS THE PART (the check's `opus`, application/engineer_chat.owns): chat is the only input, so the settings
+ *  Opus sets with its own tools are shown here and never taken - the user says them in the chat (engineer/tools:
+ *  set_flow for the way the flow goes, set_ground for the ground and which way is up, set_domain for the far field;
+ *  reopen_part_check for through or around). Still taken here, because Opus has no tool for them yet: the openings
+ *  (names, roles, add, remove), the holes' answer, the air region, the leaks and the reference length. */
+export const SAID_IN_CHAT = ".gc-flow, .gc-axis, .gc-ground, .gc-extents input";
+export const SAY_IT_IN_CHAT = "Say it in the chat to change it.";
+export function chatOnly(root, on) {
+  if (!root) return;
+  root.querySelectorAll(SAID_IN_CHAT).forEach((el) => {
+    el.disabled = !!on;
+    if (on) el.title = SAY_IT_IN_CHAT;
+    else if (el.title === SAY_IT_IN_CHAT) el.removeAttribute("title");
+  });
 }
 
 /** The form for one proposal: the kind and flow selects, the openings table, the notes, and the

@@ -8,7 +8,7 @@ import pytest
 import meshpipeline.events as E
 
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
-UI = Path(__file__).parent.parent.parent.parent / "ui"
+UI = Path(__file__).parent.parent.parent.parent / "apps" / "console" / "public" / "static"
 
 
 # the contract

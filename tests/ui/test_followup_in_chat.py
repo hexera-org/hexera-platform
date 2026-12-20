@@ -1,6 +1,8 @@
 # Responsibility: Verify review 4's console item: a message sent while a run goes keeps its reply's poll going until
-# the server says what became of it at the run's end - well past the old 60 seconds - and then says that line and
-# draws the change run's box after it, as for a change typed on the result. No separate timer: the reply's own poll.
+# the server says what became of it at the run's end - well past the old 60 seconds - and then says that line. Nothing
+# is started from it: a change it asked for is on the part's card and starts with its Proceed (application/
+# engineer_followup writes no job_id; the page's old branch that opened one is gone). No separate timer: the reply's
+# own poll.
 # Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater, ui/js/main.js adoptChange); only the
 # network is stood in for, and the poll's pace is quickened through the composer's support hook.
 from __future__ import annotations
@@ -59,18 +61,18 @@ def test_a_message_sent_during_a_run_gets_its_follow_up_however_long_the_run_tak
     # (the page writes "2 mm" with a non-breaking space: compared with plain spaces)
     live.wait_for("document.getElementById('cc').innerText.replace(/\\u00a0/g, ' ').includes(__L__)"
                   .replace("__L__", json.dumps(LINE)), timeout=60, what="the follow-up line")
-    live.wait_for("document.querySelectorAll('#cc .proc').length === 2", timeout=30, what="the change run's box")
+    live.settle(1.5)
     seen = live.evaluate(READ)
     seen["order"] = [o.replace("\u00a0", " ") for o in seen["order"]]
     polls = live.evaluate("window.__RB.polls")
     assert polls > 40, polls
     order = seen["order"]
-    # said once each, in order: the reply, then the line, then the change run's box
+    # said once each, in order: the reply, then the line
     assert order.count("A:" + LINE) == 1 and order.count("A:Noted: that goes into the next version.") == 1, order
     assert order.index("A:Noted: that goes into the next version.") < order.index("A:" + LINE), order
-    assert order[-1].startswith("BOX:") and order.index("A:" + LINE) < len(order) - 1, order
-    # the message sent during the run drew no second box for the run already going: two boxes, that run and the change
-    assert len([o for o in order if o.startswith("BOX:")]) == 2, order
+    # NOTHING STARTED FROM THE FOLLOW-UP (even one naming a run): one box, the run that was going - the change waits on
+    # the card's Proceed
+    assert len([o for o in order if o.startswith("BOX:")]) == 1, order
     # and the poll stops once settled
     after = live.evaluate("new Promise(r => setTimeout(() => r(window.__RB.polls), 400))")
     assert after == polls, (polls, after)

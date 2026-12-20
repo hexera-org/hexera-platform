@@ -564,7 +564,7 @@ def test_the_multipart_route_and_the_direct_route_share_one_set_of_checks():
 
 def _ui(rel: str) -> str:
     from pathlib import Path
-    return (Path(__file__).resolve().parents[3] / "ui" / "js" / rel).read_text(encoding="utf-8")
+    return (Path(__file__).resolve().parents[3] / "apps" / "console" / "public" / "static" / "js" / rel).read_text(encoding="utf-8")
 
 
 def test_the_console_sends_a_large_file_straight_to_storage_with_progress():
