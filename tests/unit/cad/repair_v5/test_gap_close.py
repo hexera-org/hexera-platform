@@ -6,15 +6,15 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import limits, seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.ops import REGISTRY
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.verdict import thin_sizing as TS
-from meshpipeline.cad.repair_v5 import diagnose as D
-from meshpipeline.cad.repair_v5 import gap_close as GC
-from meshpipeline.cad.repair_v5 import loop as L
-from meshpipeline.cad.repair_v5.result import BODIES_MERGED, GAP_CLOSED, GAP_OPENED, from_v5
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import gap_close as GC
+from meshpipeline.cad.repair import limits, seq
+from meshpipeline.cad.repair import loop as L
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.ops import REGISTRY
+from meshpipeline.cad.repair.result import BODIES_MERGED, GAP_CLOSED, GAP_OPENED, from_v5
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.verdict import thin_sizing as TS
 
 # --- the cause kind --------------------------------------------------------------------------------------------
 

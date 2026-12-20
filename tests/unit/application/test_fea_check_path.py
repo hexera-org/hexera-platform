@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 from meshpipeline.application import fea_check
 from meshpipeline.application import geometry_confirmation as gcf
-from meshpipeline.application import purpose_map as pm
 
 
 def _said(*texts):
@@ -31,7 +30,7 @@ def test_the_view_says_the_bodies_and_the_clean_check_in_plain_words():
     clean = {"solids": 1, "cad_check": {"clean": True, "summary": "The geometry is clean."}}
     view = fea_check.fea_view(clean)
     assert view["bodies"] == 1 and view["clean"] is True and "assembly" not in view
-    assert view["question"] == "Is this your part and are the units right?"
+    assert "question" not in view          # (application D4: a fixed question nothing reads)
     dirty = {"solids": 1, "cad_check": {"clean": False, "count": 2,
                                         "summary": "The geometry is not clean: 2 faces overlap"}}
     assert fea_check.fea_view(dirty)["clean_summary"].startswith("The geometry is not clean")
@@ -52,8 +51,8 @@ def test_the_declared_clean_check_says_what_the_stage_said():
     assert fea_check.declared_clean(dirty).startswith(short)
 
 
-def test_several_bodies_are_an_assembly_with_one_question():
-    # measured: the parts, where they touch, and the question with bonded the default
+def test_several_bodies_are_an_assembly_joined_by_the_rule_off_opus_s_part():
+    # measured: the parts, where they touch, and the older route's rule with bonded the default
     facts = {"solids": 2, "fea_measure": {"measured": True, "assembly": {
         "parts": [{"id": "Part_1", "name": "Flange", "faces": 6}, {"id": "Part_2", "name": "", "faces": 6}],
         "interfaces": [{"id": "Interface_1", "kind": "touching", "parts": ["Part_1", "Part_2"],
@@ -61,16 +60,15 @@ def test_several_bodies_are_an_assembly_with_one_question():
                         "faces": {"Part_1": ["Part_1_Face_2"], "Part_2": ["Part_2_Face_1"]}}],
         "free_parts": [], "notes": []}}}
     asm = fea_check.fea_view(facts)["assembly"]
-    assert asm["question"] == "How are the parts connected?" and asm["default"] == "bonded"
+    assert "question" not in asm and asm["default"] == "bonded"
     assert [o["key"] for o in asm["options"]] == ["bonded", "contact"]
     assert asm["summary"] == "2 parts, 1 place where parts touch"
     assert asm["interfaces"][0]["at_mm"] == [10.0, 5.0, 5.0]
     assert fea_check.parts_words(asm) == "2 parts: Part_1 (Flange) and Part_2"
-    # not measured yet: still an assembly, still the question
+    # not measured yet: still an assembly
     bare = fea_check.fea_view({"solids": 3})["assembly"]
-    assert bare["parts"] == [] and bare["summary"] == "3 parts" and bare["question"]
+    assert bare["parts"] == [] and bare["summary"] == "3 parts" and bare["default"] == "bonded"
     assert "assembly" not in fea_check.fea_view({"solids": 1})
-    assert fea_check.connection_answer("Contact") == "contact" and fea_check.connection_answer("weld") == ""
 
 
 def test_the_declaration_is_a_structural_solid_with_no_fluid_words():
@@ -100,9 +98,9 @@ def test_the_naming_step_asks_no_model_for_an_fea_part(monkeypatch):
     out = gc._name(session_id="s1", owner_id="o", purpose_text="stress testing", interpretation=None)
     assert out["status"] == gc.STATUS_READY and out["vision"] == {} and out["proposal"]["openings"] == []
     # the answer to the purpose question decides it, as the stage reads it
-    assert gc._is_fea("simulation\n" + pm.DOMAIN_CHOICES[1][1])
-    assert not gc._is_fea("simulation\n" + pm.DOMAIN_CHOICES[0][1])
-    assert gc._is_fea("thermal\n" + pm.THERMAL_CHOICES[1][1])
+    assert gc._is_fea("simulation\n" + "The part's strength, stress or vibration (FEA)")
+    assert not gc._is_fea("simulation\n" + "A fluid flowing through or around the part (CFD)")
+    assert gc._is_fea("thermal\n" + "Heat moving through a solid part")
 
 
 def test_one_solid_of_overlapping_pieces_is_said_the_same_on_both_lines():

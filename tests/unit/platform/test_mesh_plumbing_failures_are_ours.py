@@ -89,8 +89,6 @@ def exchange(monkeypatch, tmp_path):
 def _ours(out: dict) -> str:
     assert out["rc"] == RC_INFRASTRUCTURE and not out.get("timed_out")
     assert str(out["log_tail"]).startswith(RUN_NOT_STARTED_TAG)
-    from meshpipeline.engines.fea_driver import not_run
-    assert not_run(out)
     return not_run_kind(out["log_tail"])
 
 
@@ -154,7 +152,7 @@ def test_each_plumbing_failure_is_told_as_ours_with_its_reason(error, kind, says
     assert not_run_kind(error) == kind
     what, nxt = describe("run_infrastructure", {"not_run": {"pass": 1, "where": "gce", "error": error}})
     assert says in what and "our failure" in what
-    assert "CAD" not in what + nxt and "geometry check" not in what + nxt and "run it again" in nxt
+    assert "CAD" not in what + nxt and "geometry check" not in what + nxt and "Proceed on its card" in nxt
 
 
 

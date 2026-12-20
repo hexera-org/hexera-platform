@@ -14,8 +14,8 @@ pytest.importorskip("OCP.STEPControl", reason="the CAD kernel is a native-tier d
 
 from test_native_repair_v4_end_to_end import Wire, defect_step, wire  # noqa: E402,F401  - fixtures, shared not copied
 
-import meshpipeline.cad.repair_v4 as v4  # noqa: E402
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger  # noqa: E402
+import meshpipeline.cad.repair.search_entry as v4  # noqa: E402
+from meshpipeline.cad.repair.model_ledger import WaveLedger  # noqa: E402
 from meshpipeline.contracts.model_inference import REPAIR_V4_PROPOSE_ROUTES  # noqa: E402
 
 
@@ -62,7 +62,7 @@ def test_a_file_never_spends_past_its_ceiling_even_when_the_budget_asks_for_more
         defect_step: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wire: Wire) -> None:
     import time
 
-    from meshpipeline.cad.repair_v4.proposer import FILE_USD_CEILING
+    from meshpipeline.cad.repair.proposer import FILE_USD_CEILING
 
     monkeypatch.setattr(v4, "ARM", "search_ai")
     # ASK FOR MORE THAN THE CEILING, whatever the ceiling is: it was $1 when this test said `5.0`, and the CRS v5 beta

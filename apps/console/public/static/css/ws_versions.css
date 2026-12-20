@@ -1,7 +1,7 @@
 /* Responsibility: The Versions window (package 08): the list of versions grouped by name, a family set as its
    coarse / medium / fine table, one version's facts, its changes, the bundle download and Delete with a confirm.
    Boundaries: values from tokens.css and the refit glass only; no new colour. Delete is the one red word, quiet until
-   pressed. Loaded by ui/js/workspace/versions/index.js through css(). */
+   pressed. Loaded by apps/console/public/static/js/workspace/versions/index.js through css(). */
 
 .ws-versions-host{height:100%;min-height:0;container-type:inline-size}
 .ws-versions{display:grid;grid-template-columns:minmax(200px,260px) minmax(0,1fr);height:100%;min-height:0;

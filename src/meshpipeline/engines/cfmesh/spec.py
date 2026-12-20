@@ -120,6 +120,13 @@ def _viewer_surface():
     return polymesh_viewer
 
 
+def _run_driver():
+    # A TYPED 3D cfMesh, round a body or through a part, is the AI mesh engineer's (engines/cfd_engineer: Opus builds
+    # with it, looks and fixes; engineer/routes/foam_cfd); only a 2D case keeps this engine's builder loop / rules plan
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
+
+
 
 # WHERE cfMesh IS AT HOME (engines/home_turf.py reads these; thresholds from the HOME-TURF lab
 # sweep, 2026-10-05). An octree of cartesian cells fitted to a watertight surface, with
@@ -246,11 +253,6 @@ SPEC = EngineSpec(
         # staged surface carries them as separate STL solids (prepare_surface stages each under
         # the declared wall it matches).
         supports_multiple_wall_patches=True,
-        # A CAD file is tessellated as ONE surface (cad_tessellate.tessellate_to_stl), so the
-        # parts a STEP assembly names never reach geom.fms apart. Only STL solids are kept.
-        keeps_regions_from=("stl-solids",),
-        # every staged part is a wall patch, so with several walls each part must be one of them
-        parts_become_walls=True,
         # What this case writer builds. EXTERNAL: the far field is one box surface written as the
         # first non-wall patch (one), and a 2D case merges its front and back into exactly one
         # empty patch. INTERNAL: the carve delivers one wall and the declared ports.
@@ -282,6 +284,7 @@ SPEC = EngineSpec(
         _load_criteria=_criteria,
         _load_workspace_scaffold=_workspace_scaffold,
         _load_viewer_surface=_viewer_surface,
+        _load_run_driver=_run_driver,
         _load_review_renderer=_review_renderer,
         render_artifacts=_RENDER_ARTIFACTS,
         inspection_targets=_INSPECTION_TARGETS,

@@ -1,7 +1,7 @@
 # Responsibility: Decide, for one chat turn, whether the geometry check is waiting on this answer -
 # and if so hand the user's words to the naming step and say what the conversation shows while
 # the part is drawn.
-# Boundaries: the rule (`should_hold`) is pure; the rest reads the check's stored markers and the
+# Boundaries: the rule (`hold_decision`) is pure; the rest reads the check's stored markers and the
 # session's confirmed unit and queues the naming through the contract seam. It takes no lock and
 # writes no message: the intake message authority does both, under the session's row lock, so a
 # message and a confirmation never interleave.
@@ -19,7 +19,7 @@ DRAWING_MARK = "GEOMETRY CHECK (drawing your part):"
 #: size and clean check). D6 (dev, 11 Dec): a screen opened by the user's words goes on by itself - its Proceed is
 #: hidden unless something needs their OK - so the line never tells them to press it. The words are
 #: purpose_map.FEA_HOLD's.
-HOLD_REPLY = f"{DRAWING_MARK} checking your part. It goes on by itself once the check is done; anything I need from you, I'll ask here."
+HOLD_REPLY = f"{DRAWING_MARK} checking your part. It goes on by itself once the check is done; anything it needs from you is asked here."
 #: What the conversation says to a message sent while the part is still being drawn: the same step,
 #: in the same words.
 WAIT_REPLY = HOLD_REPLY
@@ -27,15 +27,15 @@ WAIT_REPLY = HOLD_REPLY
 #: check_mode "thermal"). Nothing on its panel is an opening to check: the file names every part,
 #: its power and the room air, so the line says what the file is and what to press. The model's
 #: own headline (application/thermal_view.headline) leads once the check has read the file.
-THERMAL_HOLD_REPLY = f"{DRAWING_MARK} {{headline}} The parts are beside this chat; it goes on by itself - tell me here if anything should change."
+THERMAL_HOLD_REPLY = f"{DRAWING_MARK} {{headline}} The parts are beside this chat; it goes on by itself."
 #: ...before the check has read the file: there is no headline yet to give.
 THERMAL_OPENING_REPLY = (
     f"{DRAWING_MARK} opening your thermal model now. It will appear beside this chat and goes on "
-    "by itself - tell me here if anything should change."
+    "by itself."
 )
 THERMAL_WAIT_REPLY = (
     f"{DRAWING_MARK} still opening your thermal model - it will appear beside this chat in a "
-    "moment and go on by itself; I'll carry on from that."
+    "moment and go on by itself."
 )
 #: What the confirm sends as the user's turn so the intake picks up where the hold left it.
 CONTINUE_TEXT = "I confirmed the geometry check. Go on."
@@ -95,7 +95,9 @@ def _fold(text: str) -> str:
 
 
 def asks_check_again(text: str) -> bool:
-    """The user's words ask to run the part check again ("Check again", "try the check again", "retry")."""
+    """The user's words ask to run the part check again ("Check again", "try the check again", "retry"). Only on the
+    routes with no Opus path (agents/intake/message._settle_geometry_hold): on Opus's part Opus reads the words and runs
+    the check again with its reopen_part_check (message.reopen_part_check)."""
     said = _fold(text)
     return said in ("check again", "retry", "try again", "rerun", "re run", "run it again", "check it again") or (
         "again" in said.split() and any(w in said.split() for w in ("check", "checking", "retry", "run", "try")))
@@ -111,11 +113,6 @@ def carried_on(messages: list[dict] | None) -> bool:
         return False
     return any(m.get("role") == "user" and str(m.get("content") or "").strip()
                and not asks_check_again(str(m.get("content"))) for m in said[last + 1:])
-
-
-def should_hold(stored: dict | None, requested: dict | None, confirmed: dict | None) -> bool:
-    """Whether this chat turn is the one that hands the user's words to the naming."""
-    return hold_decision(stored, requested, confirmed) == "queue"
 
 
 #: What a message sent while an FEA part is still being checked is answered with: the stage step's line.
@@ -191,12 +188,8 @@ def purpose_from(messages: list[dict] | None) -> str:
 
 
 def hold_applies(session_id: str) -> str | None:
-    """The rule, read against the store: "queue", "wait" or None; None when the check is
-    disabled or no check exists."""
-    import meshpipeline.settings.geometry_check as gcfg
-
-    if not gcfg.GEOMETRY_CHECK_ENABLED:
-        return None
+    """The rule, read against the store: "queue", "wait" or None; None when
+    no check exists."""
     from meshpipeline.application.geometry_check import (
         check_object_key,
         naming_requested,
@@ -253,11 +246,7 @@ def stage_settles_unit(session_id: str) -> bool:
     """WHETHER THE STAGE WILL SETTLE THE FILE'S UNIT: a geometry check is under way or ready and not
     yet confirmed, so the part will be shown with its unit box and Proceed records the unit (Areen,
     2026-11-13: while the stage is up, every setting is made on it - the chat asks none of them).
-    False when the check is off, missing, failed or already confirmed: the chat asks, as before."""
-    import meshpipeline.settings.geometry_check as gcfg
-
-    if not gcfg.GEOMETRY_CHECK_ENABLED:
-        return False
+    False when the check is missing, failed or already confirmed: the chat asks, as before."""
     from meshpipeline.application import geometry_progress as gp
     from meshpipeline.application.geometry_check import check_object_key, naming_requested, read_check, time_boxed
     from meshpipeline.contracts.object_storage import ObjectNotFound, get_object_store
@@ -297,13 +286,9 @@ def check_ready(session_id: str) -> bool:
 
 def measured_size_mm(session_id: str) -> list[float] | None:
     """The part's size as the scout measured it - the file's own numbers read as millimetres -
-    for the unit question to show in each candidate unit. None when the check is off, has not
+    for the unit question to show in each candidate unit. None when the check has not
     measured the part yet, read the unit from the file, or cannot be read: the question is
     then asked without the hint, and proposes nothing."""
-    import meshpipeline.settings.geometry_check as gcfg
-
-    if not gcfg.GEOMETRY_CHECK_ENABLED:
-        return None
     from meshpipeline.application.geometry_check import read_check
 
     try:
@@ -323,10 +308,6 @@ def measured_unit_inference(session_id: str, words: str = "") -> dict | None:
     reading (application/geometry_check.unit_inference). The confirmed form wins over the scout's
     guess for the flow, the ground and the part's name. None when there is nothing measured to
     read, or the file stated its unit."""
-    import meshpipeline.settings.geometry_check as gcfg
-
-    if not gcfg.GEOMETRY_CHECK_ENABLED:
-        return None
     import json
 
     from meshpipeline.application.geometry_check import check_object_key, read_check, unit_inference
@@ -521,11 +502,7 @@ async def record_unit(db, session, owner_id: str, organization_id: str, unit: st
 
 
 def stage_can_reopen(session_id: str) -> bool:
-    """Whether the part can be shown on a stage again: the check is on and has read the part."""
-    import meshpipeline.settings.geometry_check as gcfg
-
-    if not gcfg.GEOMETRY_CHECK_ENABLED:
-        return False
+    """Whether the part can be shown on a stage again: the check has read the part."""
     try:
         from meshpipeline.application.geometry_check import read_check
         return str((read_check(session_id) or {}).get("status") or "") in ("scouted", "ready")
@@ -549,9 +526,11 @@ def reopen_stage(session_id: str) -> None:
 def queue_naming(session_id: str, owner_id: str, purpose_text: str, interpretation: dict | None) -> bool:
     """Hand the words and the unit to the naming step and leave the marker that says so. False
     when nothing is configured to run it, so the caller lets the intake carry on."""
-    from meshpipeline.application.geometry_check import mark_naming_requested
+    from meshpipeline.application.geometry_check import mark_naming_requested, naming_words
     from meshpipeline.contracts.geometry_check import enqueue_naming
 
+    # (on Opus's part only the analysis line Opus set goes: never the user's words - geometry_check.naming_words)
+    purpose_text = naming_words(session_id, purpose_text)
     if not enqueue_naming(session_id=session_id, owner_id=owner_id, purpose_text=purpose_text,
                           interpretation=interpretation):
         return False
@@ -573,5 +552,5 @@ def withdraw_naming(session_id: str) -> None:
 __all__ = ["CONTINUE_TEXT", "DRAWING_MARK", "HOLD_REPLY", "reopen_stage", "stage_can_reopen", "THERMAL_HOLD_REPLY", "THERMAL_OPENING_REPLY",
            "THERMAL_WAIT_REPLY", "WAIT_GRACE_S", "WAIT_REPLY", "ensure_fixed_unit", "hold_applies",
            "hold_decision", "hold_reply", "interpretation_payload", "measured_size_mm", "purpose_from",
-           "queue_naming", "record_unit", "should_hold", "stored_thermal", "unit_fixing_format",
+           "queue_naming", "record_unit", "stored_thermal", "unit_fixing_format",
            "upload_check_mode", "wait_reply", "withdraw_naming"]

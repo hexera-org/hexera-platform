@@ -308,7 +308,7 @@ def _export(
     _section_failure_reason = ("none" if not (classifier_sections and classifier_sections[-1])
                                else _SECTION_FAILURE_LABELS.get(classifier_sections[-1], "mesh_quality"))
     quality = classify_quality(
-        reviewer_verdict=final_verdict, api_failure=state.get("api_failure", ""),
+        api_failure=state.get("api_failure", ""),
         solvability_failed=bool(state.get("solvability_failed", False)),
         executor_ever_succeeded=any(state.get("executor_successes", [])),
     )

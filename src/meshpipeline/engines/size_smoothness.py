@@ -221,7 +221,7 @@ def words(share: float, limit: float) -> str:
     """VER-26's row in plain words, when the wall misses the limit."""
     return (f"On {100.0 * share:.0f}% of the wall the cell size jumps from one cell to the next where the wall is "
             f"flat - patches of small cells meet patches of much larger ones with no edge or curve of the part "
-            f"there to call for it (we aim for at most {100.0 * limit:.0f}%)")
+            f"there to call for it (the target is at most {100.0 * limit:.0f}%)")
 
 
 __all__ = ["FLAT_DEG", "FRONT_RATIO", "JUMP_RATIO", "QUALITY_KEY", "RULE", "WALL_FRONT_LIMIT", "front_share", "measure",

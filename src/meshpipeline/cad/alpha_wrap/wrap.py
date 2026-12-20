@@ -53,8 +53,6 @@ LAST_WRAP_S = 300.0
 #: LADDER_TOL of a step past a rung is taken at that rung
 LADDER_TOL = 0.05
 LADDER_STEP = 2.0 ** 0.25
-#: ...a wrap's time against its size: faces ~ alpha^-2, time ~ faces^PRICE_FACE_EXP (WALL-tmp14's fit)
-TIME_EXP = 2.3
 
 
 #: where the program lives in the mesh image (Dockerfile `alphawrap-build`)
@@ -92,9 +90,7 @@ def sizes(diag_mm: float) -> tuple[float, float]:
 
 #: the shortest time a wrap is given; no wrap is started with less than this left
 WRAP_MIN_SECONDS = 30.0
-#: WALL-tmp3: the share of the time left a wrap gets while a coarser size is still allowed
-SLOW_TRY_SHARE = 0.6
-#: WALL-tmp17: ...but the first wrap, priced to SLOW_TRY_SHARE (cad/alpha_wrap/stage: the plan), is stopped only at this
+#: WALL-tmp17: ...but the first wrap, priced to its plan (cad/alpha_wrap/stage), is stopped only at this
 #: share - 1.25 x its plan. With the stop ON the plan, every part slower than its price was stopped: owner shape B
 #: (lab, 4 Dec) at 0.96 mm makes 895,734 faces in 293 s against 732,800 predicted and a 268 s stop
 FIRST_STOP_SHARE = 0.75
@@ -512,7 +508,7 @@ def wrap_outside(soup_stl: Path, workdir: Path, diag_mm: float, *, timeout: floa
     force_last = False
     while True:
         out_stl = workdir / "wrap_skin.stl"
-        # WALL-tmp3: the clock is read BEFORE each wrap. A size that may still go coarser gets SLOW_TRY_SHARE of what
+        # WALL-tmp3: the clock is read BEFORE each wrap. A size that may still go coarser gets a share of what
         # is left, so a wrap too slow at it leaves time for a coarser one (the last size allowed gets all of it); none
         # is started with less than WRAP_MIN_SECONDS left (lab sweep: a second wrap started after the clock ran out
         # and was refused "within -1 minutes")

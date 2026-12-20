@@ -48,10 +48,11 @@ def test_a_measuring_check_stops_quietly_and_a_shell_said_later_starts_it_again(
     from meshpipeline.application.geometry_check import MESH_AS_KEY
 
     monkeypatch.setattr(shell_check, "wants_shell", lambda *_a, **_k: True)
-    assert shell_check.start_if_asked("s1", "o1", facts={**facts, MESH_AS_KEY: {}})
+    # (on a part the older FEA route answers: on Opus's part no word starts it, test_older_routes_ownership_core)
+    assert shell_check.start_if_asked("s1", "o1", facts={**facts, MESH_AS_KEY: {}}, owned=False)
     assert _status(store, "s1")["status"] == shell_check.MEASURING and _status(store, "s1")["run"] != run
     assert not shell_check._cancelled("s1", _status(store, "s1")["run"])
-    assert not shell_check.start_if_asked("s1", "o1", facts={**facts, MESH_AS_KEY: {}})    # (once)
+    assert not shell_check.start_if_asked("s1", "o1", facts={**facts, MESH_AS_KEY: {}}, owned=False)    # (once)
 
 
 def test_the_workers_extraction_is_ended_when_the_check_is_cancelled(monkeypatch, tmp_path):

@@ -10,6 +10,7 @@
 import { BOXES, BOX_WORKER_STEP, liveBoxes, placeBuild, studyCounts } from "./boxes.js";
 import { heldChanges, repairChosen, repairFromRecord, repairFromRun } from "./repair_box.js";
 import { fmtCount, fmtValue } from "../measures/ramp.js";
+import { WITH_MESH, statusRole, statusWord } from "../frame/format.js";
 
 export const KEY_SETTINGS = 3;
 const KEY_PROBLEMS = 4;
@@ -58,9 +59,6 @@ const OP = { "<=": "\u2264", ">=": "\u2265", "<": "<", ">": ">", "==": "=" };
 const ENGINE = { hexcore: "hex core", bodyfit: "hex core", gmsh: "tets", gmsh_fea: "tets", ftetwild: "tets",
                  netgen: "tets with layers", cfmesh: "hex-dominant", snappy: "hex-dominant",
                  snappyhexmesh: "hex-dominant", polydual: "poly", poly: "poly", shell: "shell" };
-const STATUS_ROLE = { passed: "ok", notes: "warn", not_delivered: "bad", building: "busy", stopped: "idle" };
-const STATUS_WORDS = { passed: "Passed", notes: "Passed with notes", not_delivered: "Not delivered",
-                       building: "Building", stopped: "Stopped" };
 
 function keyWords(key) {
   const t = String(key || "").replace(/_(mm|m|s|pct|deg)$/, "").replace(/_/g, " ").trim();
@@ -229,7 +227,7 @@ export function createPipelineView(deps) {
     // a build being made shows what the run box has at once; its job's record follows
     if (liveRun()) render();
     const [outs, job] = await Promise.all([
-      b.status === "passed" || b.status === "notes" ? call(fn.outputs, S.sid, n) : null,
+      WITH_MESH.has(b.status) ? call(fn.outputs, S.sid, n) : null,
       jid ? call(fn.job, jid) : null]);
     if (my !== S.seq || !S.el) return;
     S.outputs = arr(outs, "outputs") || [];
@@ -404,8 +402,8 @@ export function createPipelineView(deps) {
     status.hidden = !st;
     if (st) {
       const held = st === "building" && S.live && S.live.waiting;
-      status.textContent = held ? "Waiting for your review" : S.build.status_words || STATUS_WORDS[st] || "";
-      status.dataset.role = held ? "warn" : STATUS_ROLE[st] || "idle";
+      status.textContent = held ? "Waiting for your review" : statusWord(st, S.build.status_words);
+      status.dataset.role = held ? "warn" : statusRole(st);
     }
   }
 
@@ -528,8 +526,10 @@ export function createPipelineView(deps) {
       }),
       ...box.checks.map((c) => {
         const lim = c.op && c.limit !== undefined && c.limit !== null ? `${OP[c.op] || c.op} ${num(c.limit)}` : "";
-        const word = c.result === "failed" ? "failed" : c.result === "not_measured" ? "not measured" : "";
-        return { sec: "checks", el: h("li", { class: `wpl-check is-${c.result || "passed"}` },
+        // a check with no result was not measured (as the Checks window says): never drawn as passed
+        const res = c.result === "passed" || c.result === "failed" ? c.result : "not_measured";
+        const word = res === "failed" ? "failed" : res === "not_measured" ? "not measured" : "";
+        return { sec: "checks", el: h("li", { class: `wpl-check is-${res}` },
           chip(kv(c.name, lim), lim ? `${c.name} ${lim}` : c.name, { step: box.name, input: c.field || null }, "wpl-set"),
           word ? h("span", { class: "wpl-word" }, word) : null) };
       }),

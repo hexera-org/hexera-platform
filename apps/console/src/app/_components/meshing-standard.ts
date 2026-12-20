@@ -50,13 +50,16 @@ export const EMPTY_HINT =
   'or "Jacobian above 0.6".';
 
 /**
- * The one line under the box: which runs read the standard and what beats it. The FEA route (solid and shell,
- * engines/fea_driver.read_requirements) and the flow route (engines/cfd_requirements.read_for_attempt) merge it with
- * the notes; each line counts only for the kind of mesh it is written for (engines/meshing_standard STD-5).
+ * The one line under the box: which runs read the standard and what beats it - said as it is, never more. The older
+ * routes merge it with the notes (shell and shell + solid: engines/fea_driver.read_requirements; the older flow
+ * builder: engines/cfd_requirements.read_for_attempt); Opus, which plans solid and CFD meshes (engines/fea_engineer,
+ * engines/cfd_engineer), is not handed it yet (clean-out, 20 Dec: owner decision whether it should be). Each line
+ * counts only for the kind of mesh it is written for (engines/meshing_standard STD-5).
  */
 export const APPLIES =
-  "Used on solid, shell and CFD runs. A line written for one kind of mesh, like a shell size, counts only for that " +
-  "kind. What you write in a run's notes wins for that run.";
+  "Used on shell and shell + solid runs. Solid and CFD meshes are planned by Opus, which does not read this standard " +
+  "yet: say a rule in the chat for those. A line written for one kind of mesh, like a shell size, counts only for " +
+  "that kind. What you write in a run's notes wins for that run.";
 
 /** The line beside the Shell elements switch: whether a choice is saved, in plain words. */
 export function shellChoiceLine(set: boolean, changed: boolean): string {

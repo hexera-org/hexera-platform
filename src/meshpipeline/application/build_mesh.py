@@ -27,7 +27,7 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 #: the builds that delivered a mesh
-WITH_MESH = ("passed", "notes")
+WITH_MESH = ("passed", "notes", "concerns", "not_reviewed")
 #: a study build's viewer payload, beside its other files (studies/<study>/b<n>/), the same shape as a job's
 VIEW_FILE = "viewer_data.json"
 #: the mark of a remake asked for, holding its time: another ask within REMAKE_AGAIN_S does not ask again

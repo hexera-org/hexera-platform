@@ -3,7 +3,7 @@
 # closing report reads as it
 # wrote it - paragraphs and real bullets, no "Needs a look" over a passed mesh; the panel and the chat round a measured
 # figure the same way (1.065 -> 1.07 on both).
-# Boundaries: the page's own modules (ui/js/render/stage.js, render/outcome.js, viewer/result_panel.js,
+# Boundaries: the page's own modules (apps/console/public/static/js/render/stage.js, render/outcome.js, viewer/result_panel.js,
 # realtime/stream.js) in the WSL Chrome; no server behind them.
 from __future__ import annotations
 
@@ -114,15 +114,14 @@ def test_a_run_reopened_while_it_runs_takes_the_next_word_when_it_ends(live, bas
 
 def test_a_run_started_here_keeps_its_conversation_to_the_end(live):
     # however the page's own session was lost on the way, the run knows its conversation, and that takes the next word
-    from test_run_in_chat import _job, _stub, _talk
+    from test_run_in_chat import CARD, _job, _press, _stub, _talk
     job, session = "lr1-live", "lr1-sess-live"
     cfg = {"jobs": {job: _job(job, session)},
            "history": {session: {"session_id": session, "job_id": job, "messages": []}},
-           "replies": [{"session_id": session, "done": True, "job_id": job, "reply": "queued"}]}
+           "card": CARD, "presses": [job], "replies": []}
     live.evaluate(_stub(cfg))
     _talk(live, session, ["Here is the plan."])
-    live.evaluate("""(async () => { const c = await import('/static/js/shell/composer.js'); await c.say('Proceed'); })()""",
-                  timeout=30)
+    _press(live)                                               # the card's Proceed: the one start
     live.wait_for("document.querySelector('#cc .proc')", what="the run box")
     live.evaluate("""(async () => {
       const st = await import('/static/js/core/state.js');

@@ -43,7 +43,7 @@ logger = logging.getLogger(__name__)
 
 NOT_TESTED = "not yet tested in the real solver"
 #: The downloads a flow mesh offers, in menu order: (logical key, file, label). The label's part
-#: after " - " is the caveat the result screen shows as a small tag (ui/js/viewer/result_panel.fileLabel).
+#: after " - " is the caveat the result screen shows as a small tag (apps/console/public/static/js/viewer/result_panel.fileLabel).
 EXPORT_ARTIFACTS: tuple[tuple[str, str, str], ...] = (
     ("export_openfoam_case", "export_openfoam_case.zip", "OpenFOAM case (.zip)"),
     ("export_fluent", "export_fluent.zip", f"Ansys Fluent mesh (.msh) - {NOT_TESTED}"),
@@ -289,7 +289,12 @@ def fluent_types(workspace) -> tuple[dict[str, str], dict[str, str]]:
     the converter wrote it}). From the confirmed role, never the name: an inlet with a speed (or a volume flow) is a
     velocity-inlet, one given as a mass flow a mass-flow-inlet; an outlet a pressure-outlet; a wall a wall; a
     symmetry plane a symmetry. An inlet whose flow the conditions do not state, and any other role (the far field),
-    is left as foamMeshToFluent wrote it, and said."""
+    is left as foamMeshToFluent wrote it, and said.
+
+    The flow is read from the kept intake's conditions line in request.txt (the kept 2D cfMesh route). On Opus's runs
+    the build case carries no request.txt (engineer/routes/hexcore.commands_only, called by every Opus CFD route), so
+    no typed words are read there and each inlet is said as having no flow on record with the mesh - Opus's speed is
+    a look tool's argument (engineer/session._t_look_y_plus) and is not recorded for the export yet."""
     import json as _json
 
     from meshpipeline.contracts import flow_conditions as FC
@@ -303,6 +308,8 @@ def fluent_types(workspace) -> tuple[dict[str, str], dict[str, str]]:
     except OSError:
         request = ""
     c = FC.read(request, [p for p in ports if isinstance(p, dict)]) if request else None
+    no_flow = ("an inlet whose flow the conditions do not state: left as the converter wrote it" if request else
+               "an inlet with no flow on record with this mesh: left as the converter wrote it")
     speed = str((c or {}).get("speed_words") or "")
     types: dict[str, str] = {}
     left: dict[str, str] = {}
@@ -312,7 +319,7 @@ def fluent_types(workspace) -> tuple[dict[str, str], dict[str, str]]:
         name, role = str(p["name"]), str(p.get("type") or "").lower()
         if role == "inlet":
             if c is None or c.get("velocity_ms") is None and not _MASS_FLOW.search(speed):
-                left[name] = "an inlet whose flow the conditions do not state: left as the converter wrote it"
+                left[name] = no_flow
             else:
                 types[name] = "mass-flow-inlet" if _MASS_FLOW.search(speed) else "velocity-inlet"
         elif role == "outlet":

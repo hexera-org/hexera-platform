@@ -9,11 +9,11 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq as Q
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v5 import brep_faults as F
-from meshpipeline.cad.repair_v5 import diagnose as D
-from meshpipeline.cad.repair_v5 import loop
+from meshpipeline.cad.repair import brep_faults as F
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import loop
+from meshpipeline.cad.repair import seq as Q
+from meshpipeline.cad.repair.local_verify import Defect
 
 REVERSE = {("F", 1): "F1", ("F", 2): "F2", ("F", 3): "F3", ("F", 4): "F4", ("B", 1): "B1", ("B", 2): "B2"}
 FACTS = {"diag_mm": 100.0, "tolerance": {}, "splines": [], "curve_splines": [],
@@ -70,8 +70,8 @@ def test_periodic_failure_naming_bodies_is_aimed_at_their_closed_faces_or_bad_se
 
 
 def test_new_ops_are_registered_for_the_class_menus_only() -> None:
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
-    from meshpipeline.cad.repair_v4.proposer import offered_ops
+    from meshpipeline.cad.repair.ops import REGISTRY
+    from meshpipeline.cad.repair.proposer import offered_ops
 
     for name in ("rebuild_boundary_edge", "rebuild_seam"):
         assert name in REGISTRY and name not in offered_ops()
@@ -93,9 +93,9 @@ def test_a_turned_seam_is_measured_and_rebuilt_onto_its_vertices(tmp_path: Path,
     from OCP.TopLoc import TopLoc_Location
     from OCP.TopoDS import TopoDS
 
-    from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: F401 - registers the kernel fns
-    from meshpipeline.cad.repair_v4.ops.boundary import SEAM_DEV_MM, _rebuild_seam, seam_deviation, seams_of
-    from meshpipeline.cad.repair_v4.ws_kernel import _maps
+    from meshpipeline.cad.repair import kernel_calls  # noqa: F401 - registers the kernel fns
+    from meshpipeline.cad.repair.ops.boundary import SEAM_DEV_MM, _rebuild_seam, seam_deviation, seams_of
+    from meshpipeline.cad.repair.ws_kernel import _maps
 
     shape = BRepPrimAPI_MakeCylinder(10, 30).Shape()
     fmap = _maps(shape)["face"]
@@ -129,10 +129,10 @@ def test_injected_pole_reads_back_missing_an_edge_and_the_rebuild_closes_it(tmp_
     from OCP.BRepTools import BRepTools
     from OCP.gp import gp_Pnt
 
-    from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: F401 - registers the kernel fns
-    from meshpipeline.cad.repair_v4.ops.boundary import _rebuild_boundary_edge
-    from meshpipeline.cad.repair_v4.ws_kernel import read_brep
-    from meshpipeline.cad.repair_v5.brep_facts_kernel import _v5_brep_facts
+    from meshpipeline.cad.repair import kernel_calls  # noqa: F401 - registers the kernel fns
+    from meshpipeline.cad.repair.brep_facts_kernel import _v5_brep_facts
+    from meshpipeline.cad.repair.ops.boundary import _rebuild_boundary_edge
+    from meshpipeline.cad.repair.ws_kernel import read_brep
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[4] / "devtools" / "validation" / "v4_eval"))
     import inject

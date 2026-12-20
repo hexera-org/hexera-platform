@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests import _press as press
 
 from meshpipeline.application import version_service as VS
 
@@ -37,7 +38,8 @@ async def _tag(env, n=14, *, name="Wing", number="1.0", facts=None, bundle=("all
         env.build(n, facts=facts or S.CAR_FACTS, files=S.CAR_FILES)
     got = await VS.propose(SID, name=name, build=n, number=number, note="Study best.", bundle=list(bundle),
                            key_numbers=list(keys))
-    return await VS.make(SID, got["proposal"])
+    with press.version(got["proposal"]):
+        return await VS.make(SID, got["proposal"])
 
 
 async def test_a_proposal_alone_tags_nothing(env):
@@ -85,7 +87,8 @@ async def test_the_files_survive_the_builds_clean_up(env):
 async def test_making_twice_gives_the_one_version(env):
     env.build(14, facts=S.CAR_FACTS, files=S.CAR_FILES)
     got = await VS.propose(SID, name="Wing", build=14, number="1.0", bundle=["mesh"])
-    a = await VS.make(SID, got["proposal"])
+    with press.version(got["proposal"]):
+        a = await VS.make(SID, got["proposal"])
     b = await VS.make(SID, got["proposal"])
     assert a["id"] == b["id"] and len(env.records.versions) == 1
 
@@ -288,34 +291,24 @@ def _study(env, *, best=14, status="ended"):
     return st["id"]
 
 
-async def test_an_ended_studys_winner_is_offered_when_the_turn_ends(env):
+async def test_a_studys_winner_gets_no_code_made_version_card(env):
+    """Lead decision 4 (application R6): only Opus proposes. An ended or stopped study puts up no version card of its
+    own; the winner is Opus's to offer with propose_version (study_lead's closing facts say so)."""
     env.build(14, facts=S.CAR_FACTS, files=S.CAR_FILES)
     await _tag(env, 8, number="1.0")
-    study = _study(env)
-    assert await VS.study_ended(study) == []
-    sent = await VS.flush_offers(SID)
-    assert len(sent) == 1
-    rows = {r[0]: r[1] for r in sent[0][1]["rows"]}
-    assert rows["Name"] == "Wing" and rows["Version"] == "v1.1 (follows v1.0)" and rows["From"] == "Build #14"
-    assert rows["Note"] == "Highest worst shape that passes."
-    assert await VS.flush_offers(SID) == []
-    assert len(env.records.versions) == 1          # offered, not saved
+    assert await VS.study_ended(_study(env)) == []
+    assert await VS.study_ended(_study(env, status="stopped")) == []
+    assert await VS.study_ended(_study(env, best=None)) == []
+    assert not hasattr(VS, "flush_offers")
+    assert len(env.records.versions) == 1          # nothing saved, nothing offered
+    assert "offer" not in {p["kind"] for p in env.records.proposals.values()}
 
 
-async def test_no_offer_when_the_lead_proposed_its_own(env):
-    env.build(14, facts=S.CAR_FACTS, files=S.CAR_FILES)
-    study = _study(env)
-    await VS.study_ended(study)
-    await VS.propose(SID, name="Wing", build=14, number="1.0", bundle=["all"])
-    assert await VS.flush_offers(SID) == []
-
-
-async def test_a_stopped_studys_winner_is_offered_at_once(env):
-    env.build(14, facts=S.CAR_FACTS, files=S.CAR_FILES)
-    sent = await VS.study_ended(_study(env, status="stopped"))
-    assert len(sent) == 1 and sent[0][1]["kind"] == "version"
-
-
-async def test_a_study_with_no_best_offers_nothing(env):
-    study = _study(env, best=None)
-    assert await VS.study_ended(study) == [] and await VS.flush_offers(SID) == []
+async def test_the_fine_member_warning_reads_the_cell_setting_never_a_copy(env, monkeypatch):
+    # (re-audit #2 application R12: the warning said "above 20 M" from a literal, wrong once the setting moves)
+    import meshpipeline.settings.policy as polcfg
+    env.build(14, facts=S.CAR_FACTS)
+    monkeypatch.setattr(polcfg, "CELL_BUILD_WITHOUT_ASKING", 1_000)
+    got = await VS.propose_family(SID, base_build=14, ratio=1.3, commands=BASE_COMMANDS)
+    assert any("above 1,000: it needs the user's own words" in w for w in got["warnings"]), got["warnings"]
+    assert not any("20 M" in w for w in got["warnings"])

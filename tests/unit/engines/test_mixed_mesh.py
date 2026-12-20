@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from tests import shell_readback as SRB
 
 from meshpipeline.engines import mixed_links as ml
 from meshpipeline.engines import mixed_mesh as mm
@@ -153,7 +154,7 @@ def test_the_join_ties_every_link_node_and_the_decks_carry_it(boss_split, tmp_pa
     assert cdb.count("\nCE,NEXT") == len(joined.ties) and cdb.rstrip().endswith("FINISH") and "ET,2,187" in cdb
     # SHWRITE-1: the solid region's elements are the part's too, in every deck
     n_all = joined.shell.n_elements + len(solid.tets)
-    assert sw.read_inp(tmp_path / "mixed.inp").parts == {"Part_1": set(range(1, n_all + 1))}
+    assert SRB.read_inp(tmp_path / "mixed.inp").parts == {"Part_1": set(range(1, n_all + 1))}
     assert f"CMBLOCK,PART_1,ELEM,{n_all:>8d}" in cdb and cdb.index("ET,2,187") < cdb.index("CMBLOCK,PART_1,")
     assert bdf.count('$HMNAME COMP                   1"Part_1"') == 2 and '$HMNAME PROP' in bdf
 

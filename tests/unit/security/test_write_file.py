@@ -3,7 +3,8 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.agents.builder.agent import _PROTECTED_PATHS, _tool_write_file
+from meshpipeline.agents.builder.tools.workspace import _PROTECTED_PATHS
+from meshpipeline.agents.builder.tools.workspace import write_file as _tool_write_file
 
 
 @pytest.fixture

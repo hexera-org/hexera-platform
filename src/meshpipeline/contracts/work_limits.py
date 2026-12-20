@@ -42,7 +42,6 @@ from typing import Any
 # #
 
 #: Planned work decides: a step runs its planned work, and the clock never decides what a run does.
-TIME_PLANNED_WORK = "TIME-1"
 #: The guard is GUARD_FACTOR times the planned time at the slow rate, within the floor and ceiling.
 TIME_GUARD = "TIME-2"
 #: A guard that trips is an infrastructure failure: replayed once, then "ran out of time".
@@ -72,15 +71,8 @@ TIME_PASSAGE_STEP = "TIME-14"
 #: again.
 TIME_OPTIONAL_STEP = "TIME-23"
 
-#: The flow run's last rung keeps its own time: each wrap-rung step's builder is guarded by the rung's own
-#: time (CFD_WRAP_TIME_S), never by the builder's hour per attempt (TIME-5).
-TIME_WRAP_STEP_GUARD = "TIME-24"
-#: A wrap-rung step its guard stopped hands the same wrapped surface to the rung's next engine, with that
-#: engine's own time, instead of the same step again: the last rung still gets its turn on another engine.
-TIME_WRAP_TRIP_MOVES_ON = "TIME-25"
-#: An attempt whose own mesh step is still working when its guard runs out is that guard's trip: no second
-#: copy of the same work (the rules plan, AIG-1) is started beside it.
-TIME_NO_SECOND_COPY = "TIME-26"
+# An attempt whose own mesh step is still working when its guard runs out is that guard's trip: no second
+# copy of the same work (the rules plan, AIG-1) is started beside it. (TIME-26)
 #: With a kept mesh in hand (CFDREQ-28), the whole attempt - not only its native runs - ends by the hand-back time.
 TIME_HELD_ATTEMPT = "TIME-27"
 #: A cfMesh step (or the cfMesh run as a whole) past its BUDGET - planned from the plan's cells at measured rates
@@ -88,10 +80,6 @@ TIME_HELD_ATTEMPT = "TIME-27"
 #: said: never a replay of the same work (with a valid mesh in hand, TIME-8 keeps it as before).
 TIME_STEP_BUDGET = "TIME-28"
 
-TIME_RULES = (TIME_PLANNED_WORK, TIME_GUARD, TIME_TRIP, TIME_WAIT, TIME_JOB_GUARD,
-              TIME_REPAIR_CLOCK, TIME_REPAIR_WORK, TIME_KEEP_VALID, TIME_SAME_ON_REPLAY,
-              TIME_PASSAGE_STEP, TIME_OPTIONAL_STEP, TIME_WRAP_STEP_GUARD, TIME_WRAP_TRIP_MOVES_ON,
-              TIME_NO_SECOND_COPY, TIME_HELD_ATTEMPT, TIME_STEP_BUDGET)
 
 #: The trips that do NOT end the attempt: a wait's guard is that step failing (TIME-4), a trip
 #: once a valid mesh was already in hand keeps that mesh (TIME-8), a trip inside one passage's
@@ -285,7 +273,7 @@ def _num(v: Any) -> float | None:
 
 __all__ = ["CEILINGS_S", "FILL_RATES", "USUAL_FILL_RATES", "FLOORS_S", "GUARD_FACTOR", "GUARD_REPLAYS",
            "NOT_ATTEMPT_ENDING", "PlannedWork", "RAN_OUT_OF_TIME", "REPLAY", "TIME_GUARD",
-           "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP", "TIME_PASSAGE_STEP", "TIME_PLANNED_WORK",
+           "TIME_JOB_GUARD", "TIME_KEEP_VALID", "TIME_OPTIONAL_STEP", "TIME_PASSAGE_STEP",
            "TIME_REPAIR_CLOCK", "TIME_STEP_BUDGET",
-           "TIME_REPAIR_WORK", "TIME_RULES", "TIME_TRIP", "TIME_WAIT", "after_trip",
+           "TIME_REPAIR_WORK", "TIME_TRIP", "TIME_WAIT", "after_trip",
            "ends_attempt", "guard_for", "guard_seconds", "trip_words", "work_limit"]

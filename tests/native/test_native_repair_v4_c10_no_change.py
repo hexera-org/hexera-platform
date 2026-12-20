@@ -12,10 +12,10 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY  # noqa: E402
-from meshpipeline.cad.repair_v4.search import _fingerprint  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY  # noqa: E402
+from meshpipeline.cad.repair.search import _fingerprint  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 300
 

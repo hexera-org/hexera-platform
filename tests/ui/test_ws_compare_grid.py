@@ -1,7 +1,7 @@
 # Responsibility: The Compare window in a real browser: 2-6 builds in ONE WebGL context, cameras locked together,
 #                 one shared key, a click on a cell opens that build alone, and every state (nothing ticked, one, a
 #                 build that will not load, more than six).
-# Boundaries: the shipped modules under ui/js/workspace/compare; the registry and the API answers are stood in for.
+# Boundaries: the shipped modules under apps/console/public/static/js/workspace/compare; the registry and the API answers are stood in for.
 from __future__ import annotations
 
 import re
@@ -164,8 +164,8 @@ def test_empty_one_failed_and_more_than_six(live):
 
 
 def test_shape_ramp_mirrors_the_viewer():
-    viewer = (REPO / "ui/js/viewer/viewer.js").read_text()
-    mine = (REPO / "ui/js/workspace/compare/shape_ramp.js").read_text()
+    viewer = (REPO / "apps/console/public/static/js/viewer/viewer.js").read_text()
+    mine = (REPO / "apps/console/public/static/js/workspace/compare/shape_ramp.js").read_text()
     stops = lambda s: re.sub(r"\s", "", re.search(r"STOPS\s*=\s*(\[\[.*?\]\]\]);", s).group(1))   # noqa: E731
     assert stops(viewer) == stops(mine)
     past_v = re.search(r"const PAST=\[(.*?)\];", viewer).group(1).replace(" ", "")

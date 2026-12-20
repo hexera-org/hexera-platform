@@ -44,7 +44,9 @@ WRAP_MAX_SECONDS = 3600.0
 #: the Camaro and a propeller ran past a 90-minute job and it ended with NO mesh at all
 WRAP_ATTEMPT_SHARE = 0.6
 #: ...and never more than the setting BODYFIT_WRAPPED_ATTEMPT_MAX_S (60 minutes; settings/policy.py) of a user's time,
-#: unless the user asked for the detail or said to wait (the plan's "attempt_lifted"): then the share alone holds
+#: unless the engineer set its own time allowance on the build (engineer/routes/hexcore "time_allowance", decision 5 of
+#: the clean-out, 20 Dec: Opus reads the user's words, code reads Opus's number): the plan's "attempt_max_s" is then
+#: the engineer's and "attempt_lifted" says so - that many minutes, not the share
 ATTEMPT_MAX_DEFAULT_S = 3600.0
 #: a bare round whose mesh comes out past the cells a job builds without asking (CELL_BUILD_WITHOUT_ASKING, handed on
 #: in the plan) never replaces a sound round within it: on the glider the cube fill of round 1 stopped and the
@@ -87,10 +89,6 @@ TAIL_MIN_M = 3.0
 #: the largest x 1.5. (Before the grading the glider's were 46,270,773 cells, 71 per triangle, 27.8 min.)
 TETS_CELLS_PER_WALL_TRIANGLE = 15.0
 TETS_ROUND_MIN = 19.0
-#: words a user may write that say to wait for the wrapped hex core mesh (lift the 60-minute cap)
-PATIENCE = ("take longer", "takes longer", "taking longer", "however long", "no matter how long", "don't mind waiting",
-            "do not mind waiting", "happy to wait", "willing to wait", "can wait", "even if it is slow",
-            "even if slow", "no time limit", "take as long", "takes as long")
 #: the reasons a file is wrapped (bodyfit_spec.json "wrap": {"reason": ...})
 REASON_STL = "stl"
 REASON_NOT_CLOSED = "not_closed"
@@ -136,19 +134,14 @@ def predict_minutes(wall_triangles: int, bare_rounds: int) -> float:
     return HEXCORE_MIN * m + 1.0 + (1 + int(bare_rounds)) * round_min + TAIL_MIN + TAIL_MIN_M * m
 
 
-def says_to_wait(text: str) -> str:
-    """The words in the user's request that say to wait for the mesh however long it takes ('' when none)."""
-    low = " ".join(str(text or "").lower().replace("\u2019", "'").split())
-    return next((p for p in PATIENCE if p in low), "")
-
-
 def attempt_minutes(budget_s: float, info: dict | None = None) -> tuple[float, float | None]:
     """LAD-cfd-30: (the wrapped attempt's minutes, the cap that bound it or None): the share of the job's stated time,
-    and at most the setting's cap unless the plan lifted it (the user asked for the detail, or said to wait)."""
+    and at most the setting's cap - unless the engineer set its own time allowance (the plan's "attempt_lifted", its
+    minutes in "attempt_max_s"): then exactly those minutes."""
     info = info or {}
-    share = WRAP_ATTEMPT_SHARE * job_minutes(budget_s)
     if info.get("attempt_lifted"):
-        return share, None
+        return float(info.get("attempt_max_s") or ATTEMPT_MAX_DEFAULT_S) / 60.0, None
+    share = WRAP_ATTEMPT_SHARE * job_minutes(budget_s)
     cap = float(info.get("attempt_max_s") or ATTEMPT_MAX_DEFAULT_S) / 60.0
     return (cap, cap) if cap < share else (share, None)
 
@@ -170,106 +163,6 @@ def wrap_stage_minutes(wall_triangles: int) -> float:
     return WRAP_STAGE_MIN + WRAP_STAGE_MIN_M * max(0.0, float(wall_triangles)) / 1e6
 
 
-def layer_minutes(wall_triangles: int, budget_s: float, info: dict | None = None) -> float:
-    """LAD-cfd-30: the minutes the layers, the fill and the tail may take - the attempt's minutes (attempt_minutes) less
-    the wrap stage's predicted minutes. A function of the wall's size, the job's stated time and the plan only, so the
-    same file in the same job plans the same rounds on any machine."""
-    return attempt_minutes(budget_s, info)[0] - wrap_stage_minutes(wall_triangles)
-
-
-def early_check(info: dict) -> Callable[[int, int], str]:
-    """LAD-cfd-30 AFTER mmgs's FIRST PASS (cad/alpha_wrap/remesh): given the second pass's predicted wall and the first
-    pass's, '' when the attempt can still layer and fill it in its minutes (info["attempt_min"], set by run), else the
-    words it steps aside with. Sizes only, the same prediction as the plan after the wrap.
-    NOT CALLED BY THE RUN since WATCH-1 (bodyfit_mesh._early_check): no predicted minutes refuse the layers; kept for
-    the record's prediction words only."""
-    att = float(info.get("attempt_min") or 0.0)
-    cap = info.get("cap_min")
-
-    def check(n_pred: int, first_n: int) -> str:
-        if att <= 0:
-            return ""
-        left = att - wrap_stage_minutes(n_pred)
-        if plan_rounds(n_pred, left) is not None:
-            return ""
-        said = (f"the wrapped wall would come out at about {int(n_pred):,} triangles (its first pass made "
-                f"{int(first_n):,}), and its layers and fill would take about {predict_minutes(n_pred, 0):.0f} minutes, "
-                f"more than the {max(0.0, left):.0f} minutes left for them")
-        if cap is not None:
-            said += (f" (the wrapped hex core mesh keeps to {float(cap):.0f} minutes so the other meshers have their "
-                     "time; to get it anyway, ask for the hex core mesh even if it takes longer, or type a wall size)")
-        return said + "; the other meshers take the file as drawn instead"
-    return check
-
-
-#: WALL-tmp2, THE WRAPPED WALL FITS THE ATTEMPT: the wall the wrap aims at is never larger than the largest wall whose
-#: wrap stage and first round of layers and fill (the measured rates above, sizes only) fit the attempt's minutes; mmgs's
-#: second pass aims under it with SECOND_PASS_FACTOR's overshoot priced in - coarser than the plan's wall cell when it
-#: must be, and said - instead of the attempt stepping aside because the wall came out fine (lab sweep, batch 001: four
-#: parts refused at about 1.56 M predicted triangles, their first pass 1.3-2.2 M, the attempt's minutes fitting about
-#: 1.2 M)
-RULE_FIT = "WALL-tmp2"
-
-
-def fit_triangles(attempt_min: float) -> int:
-    """WALL-tmp2: the largest wall (triangles) whose wrap stage and round 0 (wrap_stage_minutes + predict_minutes) fit
-    `attempt_min` minutes; 0 when not even an empty wall does. A function of sizes only (repeatable)."""
-    def total(n: int) -> float:
-        return wrap_stage_minutes(n) + predict_minutes(n, 0)
-    att = float(attempt_min or 0.0)
-    if att <= 0 or total(0) > att:
-        return 0
-    lo, hi = 0, 1_000
-    while total(hi) <= att and hi < 64_000_000:
-        lo, hi = hi, hi * 2
-    while hi - lo > 1_000:
-        mid = (lo + hi) // 2
-        lo, hi = (mid, hi) if total(mid) <= att else (lo, mid)
-    return int(lo)
-
-
-#: WALL-tmp8: the minutes kept back from the run's own end when round 0 runs past the attempt's share (the census, the
-#: export and the checks after it)
-RULE_OVER = "WALL-tmp8"
-TIME_SAFETY_MIN = 2.0
-
-
-def layers_for_time(wall_triangles: int, layers: int, minutes_left: float) -> dict:
-    """WALL-tmp8: round 0 on a wall of `wall_triangles` in the run's own `minutes_left` (less TIME_SAFETY_MIN): all
-    `layers` when predict_minutes(.., 0) fits, else the most layers that fit with the route rounds' minutes taken in
-    proportion to the layers (the hex core and the tail are not). "go": whether round 0 runs."""
-    m = max(0.0, float(wall_triangles)) / 1e6
-    rnd = ROUND_MIN * m + ROUND_MIN2 * m * m
-    need = predict_minutes(wall_triangles, 0)
-    left = float(minutes_left) - TIME_SAFETY_MIN
-    n = max(0, int(layers))
-    if need > left:
-        n = int(n * max(0.0, (left - (need - rnd)) / rnd)) if rnd > 0 else 0
-    go = need <= left or n >= 1
-    return {"rule": RULE_OVER, "layers_asked": int(layers), "layers_used": min(int(layers), n) if go else 0,
-            "minutes_left": round(left, 1), "predicted_min": round(need, 1), "go": bool(go)}
-
-
-def layers_for_by_plan(wall_triangles: int, layers: int, planned_min: float, real_min: float) -> dict:
-    """WALL-tmp8 by the plan (WALL-tmp21): the layers PLANNED from the planned minutes (a count from counts - the same
-    job gives the same count on any load); only when the run really has less than that does its safety stop take the
-    next planned steps down - halves of the planned count, down to one layer - recorded "by_clock" and said. (b001_039,
-    5 Dec: 15 asked layers cut to 2 because 7.8 minutes were read off the clock.)"""
-    plan = layers_for_time(wall_triangles, layers, planned_min)
-    fit = {**plan, "planned_min": round(float(planned_min), 1), "layers_planned": int(plan["layers_used"]),
-           "by_clock": False}
-    if float(real_min) >= float(planned_min):
-        return fit
-    real = layers_for_time(wall_triangles, layers, real_min)
-    if real["go"] and int(real["layers_used"]) >= int(plan["layers_used"]) and plan["go"]:
-        return fit
-    n = int(plan["layers_used"]) if plan["go"] else int(layers)
-    while n > 1 and n > int(real["layers_used"]):
-        n = max(1, n // 2)
-    return {**fit, "layers_used": n if real["go"] else 0, "go": bool(real["go"]),
-            "minutes_left": real["minutes_left"], "by_clock": True}
-
-
 #: WALL-tmp35, THE WRAPPED ATTEMPT'S LAYERS AND ROUNDS COME FROM COUNTS (the owner, 5 Dec: no planned minutes refuse,
 #: thin or end a step). Under the progress watch the layer count is the plan's and the user's: it is never lowered for
 #: predicted or measured minutes, and the bare rounds are the plan's fixed BARE_ROUNDS. Only two things lower it, each
@@ -278,18 +171,18 @@ def layers_for_by_plan(wall_triangles: int, layers: int, planned_min: float, rea
 #: arithmetic: when it would make more cells than the ceiling the attempt stops and says so (the user must be asked) -
 #: never a silent coarsening. The predicted minutes stay in the record, for information only. With the WALL-tmp34 count
 #: rule the walls are about 3x bigger and the old minutes plan (LAD-cfd-30's step-aside "its layers and fill would take
-#: about N minutes") cut or refused them. TIME_LAYERS: the old minutes plan's switch, default OFF.
-#: LAD-cfd-tmp82: no cube fill and a tetrahedra fill past the cells built without asking - the product asks (the part
-#: decides up to that ceiling, past it the user); [False] restores the old step aside to the other meshers
-TETS_PAST_CEILING_ASKS = [True]
+#: about N minutes") cut or refused them; that minutes plan and its switch were removed (clean-out, 20 Dec).
+#: LAD-cfd-tmp82: no cube fill and a tetrahedra fill past the cell ceiling - the attempt stops and says so with the
+#: numbers (the engineer reads it in the build's record and decides: a larger count target lifts the ceiling)
 RULE_TETS_ASK = "LAD-cfd-tmp82"
+#: what follows a wrapped attempt that stops with its wall made (runner: the last rung fills it) - the ladder of other
+#: meshers that "tried the file as drawn" is gone
+LAST_RUNG_NEXT = "the hex core's last rung (plain tetrahedra from the wrapped wall, no wall layers) is tried next; a larger count target on the build raises the limit"
+
+
+def _first_up(text: str) -> str:
+    return text[:1].upper() + text[1:]
 RULE_LAYERS_COUNT = "WALL-tmp35"
-TIME_LAYERS = [False]
-
-
-def counts_only() -> bool:
-    """WALL-tmp35: whether the wrapped attempt is planned by counts alone (the old switch off)."""
-    return not TIME_LAYERS[0]
 
 
 def layers_by_counts(wall_triangles: int, layers: int, *, ceiling: int, typed: bool = False,
@@ -340,15 +233,6 @@ def layers_by_counts(wall_triangles: int, layers: int, *, ceiling: int, typed: b
         out["words"] = (f"{asked} layers asked, {n} built because on this wall of {t:,} triangles {why} "
                         f"({cells(n):,} cells with {n})")
     return out
-
-
-def plan_rounds(wall_triangles: int, minutes_left: float) -> int | None:
-    """LAD-cfd-30: the most bare rounds (0..BARE_ROUNDS) whose predicted minutes fit `minutes_left`; None when not even
-    round 0 fits - the attempt then steps aside before the layers start."""
-    for k in range(BARE_ROUNDS, -1, -1):
-        if predict_minutes(wall_triangles, k) <= minutes_left:
-            return k
-    return None
 
 
 def wall_layer_count(V: np.ndarray, T: np.ndarray, *, first: float, growth: float, n: int) -> int:
@@ -503,10 +387,8 @@ RETRY_ALPHA_FACTOR = 2.0
 #: (WALL-tmp33), so a wrap the memory guard stops ran on a box smaller than that - the run ends there as out of memory,
 #: the plan kept, and the product runs the SAME plan one machine up. Never one wrap size coarser because this box was
 #: small. Only on the largest product machine (none bigger left) is the wall made one size coarser - a fixed step, by
-#: count (RETRY_ALPHA_FACTOR) - and the user told with the numbers. MEMORY_COARSER = [True] restores the old way (the
-#: WALL-tmp9 retry on any box).
+#: count (RETRY_ALPHA_FACTOR) - and the user told with the numbers.
 RULE_OOM = "WALL-tmp38"
-MEMORY_COARSER = [False]
 
 
 def _bigger_machine(ws: Path) -> bool:
@@ -550,7 +432,7 @@ def run(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Callable,
     info = dict(spec.get("wrap") or {})
     alpha = float(w.get("alpha_mm") or 0.0)
     oom = w.get("out_of_memory") if isinstance(w.get("out_of_memory"), dict) else None
-    if oom is not None and not MEMORY_COARSER[0]:
+    if oom is not None:
         if _bigger_machine(ws):
             # WALL-tmp38: a box smaller than the plan's machine - the run ends as out of memory, the plan kept
             oom.update(rule=RULE_OOM, plan_kept=True, largest_machine=False)
@@ -583,7 +465,7 @@ def run(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Callable,
     got = once(60.0 * room if room > 0 else None)
     record["wrap"]["retry_coarser"] = {"rule": RULE_RETRY, "tried": True, "first": first,
                                        "alpha_mm": RETRY_ALPHA_FACTOR * alpha, "delivered": got is not None}
-    if oom is not None and not MEMORY_COARSER[0]:
+    if oom is not None:
         record["wrap"]["retry_coarser"].update(rule=RULE_OOM, for_memory=oom)
     return got
 
@@ -609,7 +491,7 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
     plan_b = WALL_PLAN_JOB_S
     info["seconds"] = wall_plan_seconds(plan_b)
     info["stop_seconds"] = round(max(60.0, min(info["seconds"], attempt_end - time.monotonic())), 1)
-    # for the check after mmgs's first pass and the wall's aim, inside the wrap stage (early_check, fit_triangles)
+    # the attempt's planned minutes, in the record (information only: no clock refuses a step, WATCH-1)
     wall_att, wall_cap = attempt_minutes(plan_b, info)
     info["attempt_min"], info["cap_min"] = round(wall_att, 3), wall_cap
     info["plan_rule"], info["plan_job_s"] = RULE_WALL_PLAN, WALL_PLAN_JOB_S
@@ -696,37 +578,33 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
                                "predicted_min": round(predict_minutes(tris, 0), 1),
                                "bare_rounds_allowed": rounds_allowed,
                                "attempt_min": round(att_min, 1), "cap_min": cap_min,
-                               "attempt_lifted": str(info.get("attempt_lifted") or ""),
-                               "lifted": bool(info.get("budget_lifted"))}
-    by_counts = counts_only()
-    if by_counts:
-        # WALL-tmp35 (joined 4: on joined 3's watched attempt): the layers are the plan's or the user's, lowered only by
-        # the cells or the plan machine's memory (told); the predicted minutes above are information only
-        record["wrap"]["clock"].update(information_only=True, rule_counts=RULE_LAYERS_COUNT)
-        # the same ceiling the wall's count cap used (WALL-tmp34): the cells built without asking, or the user's
-        try:
-            room = BM._memory_plan_room(spec)
-        except Exception:                               # noqa: BLE001 - an unknown plan machine binds nothing
-            room = None
-        lay = layers_by_counts(tris, int(spec.get("layers") or 0), ceiling=int(BM.wall_ceiling(spec)),
-                               typed=bool(spec.get("layers_typed")), room=room,
-                               plan_cells=float(spec.get("estimated_cells") or 0.0),
-                               cubes=bool(spec.get("hexcore") or BM.HEXCORE[0]))
-        record["wrap"]["layers_by_counts"] = lay
-        if lay["stop"]:
-            record["wrap"]["refused"] = lay["words"]
-            record["wrap"]["ask_user"] = True
-            record["wrap"]["words"] = (f"The hex core mesh was not built: {lay['words']}. Meanwhile the other "
-                                       "meshers try the file as drawn.")
-            log_lines.append(f"[bodyfit] wrapped wall: {lay['words']}")
-            return None
-        if int(lay["layers_used"]) < int(lay["layers_asked"]):
-            spec.setdefault("layers_asked", int(lay["layers_asked"]))
-            spec["layers"] = int(lay["layers_used"])
-            record["wrap"]["layers"] = {**(record["wrap"].get("layers") or {"asked": lay["layers_asked"]}),
-                                        "used": int(lay["layers_used"]), "rule": RULE_LAYERS_COUNT,
-                                        "words": lay["words"]}
-            log_lines.append(f"[bodyfit] wrapped wall: {lay['words']}")
+                               "attempt_lifted": str(info.get("attempt_lifted") or "")}
+    # WALL-tmp35 (joined 4: on joined 3's watched attempt): the layers are the plan's or the user's, lowered only by
+    # the cells or the plan machine's memory (told); the predicted minutes above are information only
+    record["wrap"]["clock"].update(information_only=True, rule_counts=RULE_LAYERS_COUNT)
+    # the same ceiling the wall's count cap used (WALL-tmp34): the cells built without asking, or the user's
+    try:
+        room = BM._memory_plan_room(spec)
+    except Exception:                               # noqa: BLE001 - an unknown plan machine binds nothing
+        room = None
+    lay = layers_by_counts(tris, int(spec.get("layers") or 0), ceiling=int(BM.wall_ceiling(spec)),
+                           typed=bool(spec.get("layers_typed")), room=room,
+                           plan_cells=float(spec.get("estimated_cells") or 0.0),
+                           cubes=bool(spec.get("hexcore") or BM.HEXCORE[0]))
+    record["wrap"]["layers_by_counts"] = lay
+    if lay["stop"]:
+        record["wrap"]["refused"] = lay["words"]
+        record["wrap"]["ask_user"] = True
+        record["wrap"]["words"] = f"The hex core mesh was not built: {lay['words']}. {_first_up(LAST_RUNG_NEXT)}."
+        log_lines.append(f"[bodyfit] wrapped wall: {lay['words']}")
+        return None
+    if int(lay["layers_used"]) < int(lay["layers_asked"]):
+        spec.setdefault("layers_asked", int(lay["layers_asked"]))
+        spec["layers"] = int(lay["layers_used"])
+        record["wrap"]["layers"] = {**(record["wrap"].get("layers") or {"asked": lay["layers_asked"]}),
+                                    "used": int(lay["layers_used"]), "rule": RULE_LAYERS_COUNT,
+                                    "words": lay["words"]}
+        log_lines.append(f"[bodyfit] wrapped wall: {lay['words']}")
     P.write_spec(ws, spec)
     prepare()
     hx = record.get("hexcore") or {}
@@ -736,7 +614,8 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
         cuts.append("the cube fill (tetrahedra filled instead)")
     elif not hx.get("ok") and "Stalled" in str(hx.get("why") or ""):
         stalls.append("the cube fill (tetrahedra filled instead)")
-    ceiling = int(info.get("cell_ceiling") or CELL_CEILING_DEFAULT)
+    # the cells built without asking, or the plan's budget when the engineer's count raised it (hexcore.plan_overrides)
+    ceiling = max(int(info.get("cell_ceiling") or CELL_CEILING_DEFAULT), int(spec.get("budget") or 0))
     if hx and not hx.get("ok"):
         # LAD-cfd-30: NO CUBE FILL - the plan priced cubes; the tetrahedra fill from the wall's own cells is far bigger.
         # Only its size can send it aside (past the cells built without asking); its predicted minutes are information
@@ -745,25 +624,16 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
         cells = int(TETS_CELLS_PER_WALL_TRIANGLE * tris)
         need = HEXCORE_MIN * m + 1.0 + TETS_ROUND_MIN * m + TAIL_MIN + TAIL_MIN_M * m
         record["wrap"]["clock"].update(tets_cells_predicted=cells, tets_predicted_min=round(need, 1))
-        if cells > ceiling and TETS_PAST_CEILING_ASKS[0]:
-            # LAD-cfd-tmp82: past the cells built without asking the product asks (never a silent step aside); the
-            # other meshers try the file meanwhile, as for a typed layer count past the ceiling (WALL-tmp35)
-            said = (f"the cube fill could not be built on the wrapped wall, and filling it with tetrahedra would make "
-                    f"about {cells:,} cells, past the {ceiling:,} built without asking")
-            record["wrap"].update(refused=said, ask_user=True, ask_rule=RULE_TETS_ASK, ask_cells=cells,
-                                  words=f"The hex core mesh was not built: {said}. Say if it should be built at that "
-                                        "size. Meanwhile the other meshers try the file as drawn.")
-            log_lines.append(f"[bodyfit] wrapped wall: {said} - asking")
-            return None
         if cells > ceiling:
-            said = (f"the cube fill could not be built on the wrapped wall ({str(hx.get('why') or 'it stopped')}); "
-                    f"filling with tetrahedra from the wall's cells would make about {cells:,} cells, past the "
-                    f"{ceiling:,} built without asking; the other meshers take the file as drawn instead")
-            record["wrap"]["refused"] = said
-            log_lines.append(f"[bodyfit] wrap stepped aside after the cube fill: {said}")
+            # LAD-cfd-tmp82: past the cell ceiling the attempt stops and says so with its numbers (never a silent step
+            # aside); the engineer reads it in the build's record (native key "wrap") and decides
+            said = (f"the cube fill could not be built on the wrapped wall, and filling it with tetrahedra would make "
+                    f"about {cells:,} cells, past the {ceiling:,}-cell limit")
+            record["wrap"].update(refused=said, ask_user=True, ask_rule=RULE_TETS_ASK, ask_cells=cells,
+                                  cube_fill_why=str(hx.get("why") or "it stopped"),
+                                  words=f"The hex core mesh was not built: {said}. {_first_up(LAST_RUNG_NEXT)}.")
+            log_lines.append(f"[bodyfit] wrapped wall: {said}")
             return None
-        if not by_counts:
-            rounds_allowed = 0
     best: dict | None = None
     best_round = -1
     bare = np.zeros((0, 3))
@@ -843,7 +713,7 @@ def _run_once(ws: Path, spec: dict, record: dict, *, stage: Callable, route: Cal
                     "without asking")
         else:
             said = f"no round of its layers and fill came out sound ({last.get('why') or 'no mesh'})"
-        said += "; the other meshers take the file as drawn instead"
+        said += f"; {LAST_RUNG_NEXT}"
         record["wrap"].update(refused=said, by_clock=by_clock, words=refused_words(said, by_clock=by_clock))
         log_lines.append(f"[bodyfit] wrap stepped aside: {said}")
         return None
@@ -915,16 +785,12 @@ def delivered(record: dict) -> dict:
         words += " " + fc_words
         out["floor_cut"] = {k: (w.get("floor_cut") or {}).get(k) for k in ("rule", "contact", "pockets")}
     clock: dict = w["clock"] if isinstance(w.get("clock"), dict) else {}
-    lim = (w.get("remesh") or {}).get("budget_limited")
     total = round(float(clock.get("wrap_stage_predicted_min") or 0.0) + float(clock.get("predicted_min") or 0.0))
-    if clock.get("lifted") and int(w.get("wall_triangles") or 0) > 0 and not lim:
-        # a finer surface the user asked for: its wall is not held to the target - the time it costs is said
-        words += (f" The finer surface you asked for ({int(w['wall_triangles']):,} wall triangles) makes the "
-                  f"layers and the fill take about {clock.get('predicted_min')} minutes.")
     if clock.get("attempt_lifted") and clock.get("cap_min") is None and total:
-        # the user said to wait (or asked for the detail): the attempt was not held to the usual cap
-        words += (f" As you asked, the wrapped hex core mesh was not held to the usual "
-                  f"{ATTEMPT_MAX_DEFAULT_S / 60:.0f} minutes: it was planned at about {total} minutes.")
+        # the engineer set its own time allowance on the build: the attempt was not held to the usual cap
+        words += (f" The wrapped hex core mesh was given {float(clock.get('attempt_min') or 0):.0f} minutes "
+                  f"({clock['attempt_lifted']}) instead of the usual {ATTEMPT_MAX_DEFAULT_S / 60:.0f}: it was planned "
+                  f"at about {total} minutes.")
     rc_ = w.get("retry_coarser") if isinstance(w.get("retry_coarser"), dict) else None
     if rc_ and rc_.get("delivered") and isinstance(rc_.get("for_memory"), dict):
         # WALL-tmp38: the largest machine could not hold the planned wall; one wrap size coarser, told with numbers
@@ -967,40 +833,6 @@ def delivered(record: dict) -> dict:
     return out
 
 
-def top_profile_words(tp, n: int) -> str:
-    """LAD-cfd-tmp42: what re-spacing the lowered columns did, in plain words ('' when nothing worth saying): with the
-    plan's count, where the wall holds fewer layers and how many; with a typed count, where its top layer stays thin."""
-    if not isinstance(tp, dict) or n < 2:
-        return ""
-
-    def where(spots) -> str:
-        if not isinstance(spots, dict):
-            return ""
-        cnt = int(spots.get("count") or 0)
-        big = (spots.get("largest") or [{}])[0].get("at_mm")
-        return ((f", in {cnt} spots" if cnt > 1 else "")
-                + (f", the largest near ({big[0]:g}, {big[1]:g}, {big[2]:g}) mm" if big else ""))
-    if tp.get("count_typed"):
-        thin_ = tp.get("thin_top")
-        thin: dict = thin_ if isinstance(thin_, dict) else {}
-        share = 100.0 * float(thin.get("area_share") or 0.0)
-        if share < 0.5:
-            return ""
-        return (f"The {n} layers you asked for are kept everywhere; on {share:.0f}% of the wall there is too little "
-                f"room for them to grow to the cells above, so their top layer stays thin there" + where(thin) + ". ")
-    fewer_ = tp.get("fewer")
-    fewer: dict = fewer_ if isinstance(fewer_, dict) else {}
-    share = 100.0 * float(fewer.get("area_share") or 0.0)
-    if share < 0.5:
-        return ""
-    by = {int(k): 100.0 * float(v or 0.0) for k, v in (tp.get("fewer_by_count") or {}).items()}
-    top2 = sorted(((v, k) for k, v in by.items() if v >= 1.0), reverse=True)[:2]
-    said = ", ".join(f"{k} on {v:.0f}%" for v, k in sorted(top2, key=lambda x: -x[1]))
-    return (f"Where the room is small ({share:.0f}% of the wall) the planned {n} layers are fewer and thicker, the "
-            f"first layer kept, so the last one meets the cells above at a similar size"
-            + (f" ({said})" if said else "") + where(fewer) + ". ")
-
-
 def per_spot_words(fc) -> str:
     """LAD-cfd-tmp25: the layers built spot by spot (first_cells' by_count), in plain words ('' when not counted per
     spot): how much of the wall has every asked layer, and the most common fewer counts."""
@@ -1010,14 +842,12 @@ def per_spot_words(fc) -> str:
         return ""
     share = {int(k): 100.0 * float(v or 0.0) for k, v in bc.items()}
     full = share.get(n, 0.0)
-    tp = top_profile_words(fc.get("top_profile"), n)
     if full >= 99.5:
-        return f"All {n} wall layers asked are built over the whole wall. " + tp
+        return f"All {n} wall layers asked are built over the whole wall. "
     if fc.get("keep_count_rule"):
         # LAD-cfd-tmp36: every spot keeps the count; where none fits is said, with where the largest such spot is
         bs = fc.get("bare_spots") if isinstance(fc.get("bare_spots"), dict) else {}
-        # LAD-cfd-tmp42: a re-spaced wall's fewer layers are said by top_profile_words; "none" is the bare wall alone
-        none = share.get(0, 0.0) if fc.get("top_profile") else max(0.0, 100.0 - full)
+        none = max(0.0, 100.0 - full)
         out = f"All {n} wall layers asked are built on {full:.0f}% of the wall"
         if none >= 0.5:
             spots = int(bs.get("count") or 0)
@@ -1026,7 +856,7 @@ def per_spot_words(fc) -> str:
                     "where the layer cells came out misshapen)"
                     + (f", in {spots} spots" if spots > 1 else "")
                     + (f", the largest near ({big[0]:g}, {big[1]:g}, {big[2]:g}) mm" if big else ""))
-        return out + ". " + tp
+        return out + ". "
     fewer = sorted(((v, k) for k, v in share.items() if 0 < k < n and v >= 1.0), reverse=True)[:2]
     said = ", ".join(f"{k} on {v:.0f}%" for v, k in sorted(fewer, key=lambda x: -x[1]))
     lead = f"all {n} are built on {full:.0f}% of the wall" if full >= 0.5 else f"none of the wall holds all {n}"
@@ -1064,4 +894,4 @@ def refused_output(record: dict) -> str:
 
 
 __all__ = ["BARE_RING", "BARE_ROUNDS", "REASON_FOLDED", "REASON_NOT_CLOSED", "REASON_STL", "RULE", "bare_points",
-           "delivered", "first_cell_words", "per_spot_words", "top_profile_words", "reason_of", "refused_output", "run", "wanted"]
+           "delivered", "first_cell_words", "per_spot_words", "reason_of", "refused_output", "run", "wanted"]

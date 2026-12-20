@@ -57,7 +57,7 @@ def test_the_run_line_follows_the_run_row_by_row(live):
       ev({type:'stage', stage:'reviewer'});
       const reviewing = line();
       ev({type:'verdict', stage:'reviewer', verdict:'PASS'});
-      Stage.final({pass:true, createdAt:'2026-10-19T10:00:00Z', endedAt:'2026-10-19T10:07:12Z', attempts:1});
+      Stage.final({pass:true, reviewOutcome:'passed', createdAt:'2026-10-19T10:00:00Z', endedAt:'2026-10-19T10:07:12Z', attempts:1});
       return {waiting, planning, meshing, checking, reviewing, done: line(),
               clock: document.getElementById('proc-clock').textContent};
     })()""", timeout=60)
@@ -164,7 +164,7 @@ def test_a_count_with_an_estimate_draws_a_bar_under_the_words_and_a_count_alone_
 def test_the_bar_caps_at_full_and_never_walks_backwards(live):
     out = live.evaluate("""(async () => {
       const { createRunProgress } = await import('/static/js/render/run_progress.js');
-      const { progressHtml } = await import('/static/js/render/check_progress.js');
+      const { barWidth } = await import('/static/js/render/check_progress.js');
       let t = 0; const m = createRunProgress(() => t);
       const say = (n, of) => m.narrate({kind:'fill', text:'Filling the volume', n, of, unit:'cells'}, t);
       m.lane('builder', 0);
@@ -172,7 +172,7 @@ def test_the_bar_caps_at_full_and_never_walks_backwards(live):
       say(900000, 1900000);   const half = m.view().progress;
       say(820000, 1900000);   const reread = m.view();     // the mesher re-read its log: smaller
       say(2400000, 1900000);  const over = m.view();       // an `of` smaller than the count
-      const width = (p) => (progressHtml(p, {}).match(/gp-bar[^]*?width:([^"]+)"/) || [])[1] || '';
+      const width = (p) => barWidth(p.progress);
       // a rebuild starts the estimate again from nothing
       m.attempt(2, t); m.lane('builder', t); m.meshing('cfmesh', 1800, {}, t);
       say(100000, 1900000);

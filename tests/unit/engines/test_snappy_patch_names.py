@@ -37,8 +37,8 @@ def _case(tmp_path: Path) -> Path:
 
 def test_only_names_are_hidden_never_a_type_a_group_a_file_or_a_solid(tmp_path):
     ws = _case(tmp_path)
-    (ws / ".snapped_mesh" / "processor0" / "constant" / "polyMesh").mkdir(parents=True)
-    kept = ws / ".snapped_mesh" / "processor0" / "constant" / "polyMesh" / "boundary"
+    (ws / "processor0" / "constant" / "polyMesh").mkdir(parents=True)
+    kept = ws / "processor0" / "constant" / "polyMesh" / "boundary"
     kept.write_text(BOUNDARY)
     mapping = PN.hide(ws)
     assert mapping == {"symmetry": "symmetry_hxown", "wall": "wall_hxown"}
@@ -108,7 +108,6 @@ def test_the_leak_is_closed_under_the_private_name_and_the_mesh_keeps_its_names(
     rc.write_text(FAKE_BASHRC)
     out = N._run_snappy_local(ws, bashrc=str(rc), timeout=120)
     assert out["rc"] == 0, out
-    assert "leak_writer_fault" not in out, "the leak closure ran: no fallback run without the sealed-space points"
     assert "    wall\n    {" in (ws / "constant" / "polyMesh" / "boundary").read_text()
     assert (ws / "system" / "snappyHexMeshDict").read_text() == SHM, "the case's dict as it was authored"
     assert "wall_hxown" not in (ws / "snappyHexMesh.log").read_text()

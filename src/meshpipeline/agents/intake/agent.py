@@ -230,16 +230,16 @@ INTAKE_TOOLS: list[dict] = [
         "function": {
             "name": "propose_engine_selection",
             "description": (
-                "Settle the engine - the ONE way it is ever asked. Two uses: (1) the user NAMED or "
-                "CHANGED the engine in their own words (e.g. 'use Gmsh', 'switch to cfMesh'): pass "
-                "their words in user_named_verbatim and it is selected at once, with no question. "
-                "(2) The user has named NO engine: propose the one you would use for THIS case, "
-                "with a one-line `reason`. The application then asks them its own one-line "
-                "question ('I'd mesh this with X: <reason>. OK, or do you use a different "
-                "mesher?') and the turn ENDS there - you do not compose that reply, and you never "
-                "ask the engine in your own words. An engine the user already confirmed is never "
-                "proposed again. NEVER call this in a turn where you compared engines, to replace "
-                "an engine the user chose, or to route around a refusal."
+                "Settle the engine - the ONE way it is ever settled; it is never asked. Two uses: (1) the "
+                "user NAMED or CHANGED the engine in their own words (e.g. 'use Gmsh', 'switch to "
+                "cfMesh'): pass their words in user_named_verbatim and it is selected at once. (2) The "
+                "user has named NO engine: propose the one you would use for THIS case, with a one-line "
+                "`reason`. The application selects the engine for the part itself (the measured "
+                "recommendation, or an engine that reads the file itself, else your capable pick) with "
+                "no question to the user; the plan card names it. You never ask about the engine in your "
+                "own words. An engine the user already confirmed is never proposed again. NEVER call "
+                "this in a turn where you compared engines, to replace an engine the user chose, or to "
+                "route around a refusal."
             ),
             "parameters": {
                 "type": "object",
@@ -277,13 +277,11 @@ INTAKE_TOOLS: list[dict] = [
         "function": {
             "name": "confirm_engine_selection",
             "description": (
-                "Record the user's confirmation of the proposed engine, given after they saw the "
-                "application's engine question ('I'd mesh this with X ... OK?'). A plain 'yes', "
-                "'ok', 'sure', 'go with that' or 'your call' answers that question and confirms X "
-                "- the application reads it itself, so this call is then simply accepted. "
-                "Otherwise quote their words "
-                "exactly: the application checks the quote against their actual message and "
-                "refuses words they did not write. If they answered with a different engine, call "
+                "Record the user's confirmation of an engine that is proposed and not yet selected. The "
+                "application selects the engine itself (propose_engine_selection) and asks nothing about "
+                "it, so this is rarely needed: an engine already selected is simply accepted. Otherwise "
+                "quote the user's words exactly: the application checks the quote against their actual "
+                "message and refuses words they did not write. If they named a different engine, call "
                 "propose_engine_selection for that engine instead."
             ),
             "parameters": {
@@ -878,7 +876,7 @@ def _build_llm_messages(system: str, state_messages: list, *, place_held: bool =
 # line. Older turns name their pictures in a bracket line: the model knows they exist, never sees them again. The
 # data URLs are built here, at call time, from the stored file; nothing that is kept (the transcript) holds them.
 MAX_TURN_PICTURES = 4
-NO_VISION_LINE = "I could not look at the picture here; it is kept with your notes."
+NO_VISION_LINE = "The picture could not be looked at here; it is kept with your notes."
 
 
 def _pictures_of(m: Any) -> list[dict]:
@@ -1302,9 +1300,9 @@ def _block_ask_plainly() -> str:
         "Write the way an engineer talks to a colleague: short sentences, everyday words, the "
         "user's own terms. Each reply asks ONE clear thing. When several values belong together "
         "and are confirmed together (the flow conditions, say), put them in a short numbered list "
-        "- at most five lines, each with the value you propose - and ask once: 'OK, or tell me "
-        "what to change.' Never two separate questions in one reply, and never one long sentence "
-        "carrying several.\n"
+        "- at most five lines, each with the value you propose - and ask once: 'Are these right?' "
+        "Never two separate questions in one reply, and never one long sentence carrying several. "
+        "No 'I' or 'we', and never 'tell me' or 'say': say what is proposed, not who proposes it.\n"
         "Say only what moves the setup forward. Do not recap what is settled - the engine, the "
         "geometry check, earlier answers; the summary before the run shows all of it. Never "
         "narrate your bookkeeping to the user: no 'I'll record', 'I'll carry forward', 'as an "
@@ -1314,11 +1312,11 @@ def _block_ask_plainly() -> str:
         "3D internal fluid mesh. For the CFD case, should I use a steady, single-phase, "
         "incompressible air-flow setup with ...?\"\n"
         "But:\n"
-        "\"Flow conditions - I'd go with:\n"
+        "\"Flow conditions - proposed:\n"
         "1. Air at 15 °C and sea-level pressure\n"
         "2. 10 m/s at the inlet\n"
         "3. k-ω SST with wall functions, y⁺ 30–300\n"
-        "OK, or tell me what to change.\""
+        "Are these right?\""
     )
 
 
@@ -1480,7 +1478,7 @@ async def _measured_recommendation(state, state_messages):
             patches=list(state.get("intake_patches") or []), said="\n".join(turn.user_texts(state_messages)),
             source_format=measured_choice.source_format_of(getattr(ref, "suffix_hint", ""),
                                                            getattr(ref, "original_filename", "")),
-            traits=traits, measure=False)
+            traits=traits, measure=False, dimensionality=str(state.get("dimensionality") or ""))
     except Exception as exc:  # noqa: BLE001 - advice never breaks a turn
         logger.warning("Intake: engine recommendation unavailable (%s: %s)", type(exc).__name__, str(exc)[:200])
         return None
@@ -1500,13 +1498,18 @@ def _case_from_words(state_messages) -> tuple[str, str]:
     return "", ""
 
 
-def _engineer_cfd(st) -> bool:
-    """A CFD session (round a body or through a part, CAD or a triangle file - not an ECXML thermal model): the AI
-    mesh engineer's (engines/cfd_engineer, engineer_chat.cfd_path)."""
-    from meshpipeline.engines import cfd_engineer as CE
-    case = tuple(getattr(st, "declared_case", None) or ())
-    return bool(case) and CE.applies({"purpose": str(case[0] or "")}) \
-        and CE.engineer_upload(getattr(st, "source_ref", None))
+def _opus_part(state: Mapping, source_ref: Any) -> bool:
+    """OPUS'S PART: application/engineer_chat.owns - the one check - read on the turn's session as the card reads it
+    (reply_writer.card_session_of) with the upload's reference. Its plan and every line about it are Opus's: none of
+    this turn's older lines (the conditions asked or said back after the plan, the analysis said back, the plan's
+    lead) is written for it. (The chat hands Opus every message of such a part before this turn - api/v1/chat
+    _opus_turn: this holds if one gets here all the same.) Never raises: unknown is Opus's once there is an upload (wave 5
+    decision 2), as owns reads it."""
+    from meshpipeline.agents.intake import reply_writer as _rw
+    from meshpipeline.application import engineer_chat as EC
+    session = _rw.card_session_of(state)
+    session.geometry_source = source_ref
+    return EC.owns(session)
 
 
 def _declared_case(state_messages) -> tuple | None:
@@ -1629,8 +1632,9 @@ async def node_intake(state: PipelineState) -> dict:
         llm_messages, state_messages = turn.apply_notes_nudge(llm_messages, state_messages)
 
     _ctx = turn.hydrate(state, state_messages)
-    # A plain yes to the application's own engine question ("I'd mesh this with X ... OK?") is
-    # read HERE, before the model runs. The question named the engine, so "yes", "ok", "go with
+    # A plain yes to an engine still only proposed is read HERE, before the model runs (the application
+    # selects the engine itself now and asks nothing, so a proposed engine is rare: a selection kept from
+    # before that change). The question named the engine, so "yes", "ok", "go with
     # that" or "your call" binds to it and needs no quote; the model used to have to quote the
     # user to confirm, and a "yes" it paraphrased was refused as words they never wrote - then
     # asked again.
@@ -1841,9 +1845,12 @@ async def node_intake(state: PipelineState) -> dict:
         if _back:
             # a turn that said nothing is the step's own line alone, never "I could not settle this"
             assistant_text = _back if _said_nothing else flow.closed_with(assistant_text, _back)
-    if _exec_state.submit_args and fea_path(_exec_state):
+    # OPUS'S PART (engineer_chat.owns): none of the older lines below is written for it
+    _opus = bool(_exec_state.submit_args) and await asyncio.to_thread(_opus_part, state, _exec_state.source_ref)
+    if _exec_state.submit_args and fea_path(_exec_state) and not _opus:
         # A "COMING SOON" ANALYSIS is said with the plan it is meshed by (as for static stress): the
-        # plan's line is the application's, and a note the model wrote beside it would be lost
+        # plan's line is the application's, and a note the model wrote beside it would be lost. Never on Opus's part:
+        # the analysis there is Opus's reading of the words, not purpose_map.analysis_of's regex (wave-2 15)
         from meshpipeline.application import purpose_map as _pm
         _note = _pm.coming_soon_note(flow.analysis_said(_said))
         if _note and _note not in assistant_text and not any(
@@ -1859,7 +1866,8 @@ async def node_intake(state: PipelineState) -> dict:
                 _ack = await _SA.sentence(_f, session_id=_ctx.session_id, user_id=_ctx.owner_id)
                 assistant_text = _SA.before_plan_line(assistant_text, _ack)
     if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE
-            and not state.get("request_txt") and assistant_text.strip() in ap.PROCEED_ASKS):
+            and not state.get("request_txt") and assistant_text.strip() in ap.PROCEED_ASKS
+            and not _opus):
         # CHAT-llm6: THE FIRST PLAN IS SAID IN THE MODEL'S OWN WORDS - one or two sentences on what the plan is, from
         # its own numbers, before the plan's line (nothing when the model cannot: the line alone, as before)
         _lead = await _rw.plan_lead(_said, session_id=_ctx.session_id, user_id=_ctx.owner_id,
@@ -1867,23 +1875,23 @@ async def node_intake(state: PipelineState) -> dict:
         if _lead:
             assistant_text = f"{_lead}\n\n{assistant_text.strip()}"
     _then_ask = ""
-    if (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
-            and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)
-            and flow.conditions_ask_after_plan(_said) and not _engineer_cfd(_exec_state)):
-        # (on the AI mesh engineer's CFD session the engineer settles the fluid, the speed and the wall itself, in
-        # its plan: no second voice asks them under the card - engines/cfd_engineer)
+    _cfd_plan = (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
+                 and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)
+                 and not _opus)
+    # (on Opus's CFD part Opus settles the fluid, the speed and the wall itself, in its plan: no second voice asks
+    # them under the card or says them back - engines/cfd_engineer)
+    if _cfd_plan and flow.conditions_ask_after_plan(_said):
         # CFDREQ-37 (rulebook 122): THE CONDITIONS ARE ASKED AFTER THE PLAN - the plan stands on the proposal, and one
         # more message, under the card, says what it assumed, with its two buttons; nothing waits on it
         _then_ask = flow.conditions_question(_said)
-    elif (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
-            and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)):
+    elif _cfd_plan:
         # CFDREQ-37: THE CONDITIONS THE USER TYPED ARE SAID BACK before the plan line - the values the plan
         # really carries, in a sentence the model writes under a guard (the plain sentence when it cannot)
         from meshpipeline.agents.intake import conditions_reply
         assistant_text = await conditions_reply.said_back(
             _said, _exec_state.submit_args, assistant_text, first_plan=not state.get("request_txt"),
             session_id=_ctx.session_id, user_id=_ctx.owner_id)
-    if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE
+    if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE and not _opus
             and state.get("previous_run") and assistant_text.lstrip().startswith("Changed from the last run")):
         # CHAT-llm12: A CHANGE ASKED AFTER DELIVERY IS ANSWERED BY THE MODEL - what will change and where, from the
         # delivered mesh's numbers and the card's rows for this message - before the plan line (the app's "Changed

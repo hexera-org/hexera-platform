@@ -6,12 +6,12 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import (
+from meshpipeline.cad.repair import (
     kernel_calls,  # noqa: F401 - imports ws_kernel in its working order
     ws_kernel,
 )
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Workspace
 
 
 class _Pool:
@@ -61,7 +61,7 @@ def test_an_unbounded_lineage_is_sized_from_the_trimmed_shape(monkeypatch: pytes
     ("split_angle", ["F1"], {"max_deg": 90}),                    # ops/__init__.py's shared runner
 ])
 def test_every_op_payload_carries_the_lineages_diagonal(op: str, targets: list[str], params: dict) -> None:
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     ws = _indexed()
     pool = _Pool({"declined": "no_change", "detail": {}})

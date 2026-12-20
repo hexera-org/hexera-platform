@@ -31,9 +31,6 @@ from meshpipeline.engines.bodyfit.foam_exec import (  # noqa: F401
 )
 from meshpipeline.engines.bodyfit.solvability import check_solvability  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.bodyfit.staging import stage_cad
-from meshpipeline.engines.domain_extent_gate import (  # noqa: F401  (engine-adapter seam)
-    extent_gate_for_request as check_domain_extents,
-)
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.mesher_stage import note as note_stage
 from meshpipeline.render.review_artifacts import build_review_msh  # noqa: F401
@@ -113,7 +110,7 @@ WALL_STOPPED_RC = 124
 STAGE_KIND = {"surface": "cad_surface", "isurface": "cad_surface", "icore": "cad_surface", "wrap": "wrap",
               "P": "plan", "P1": "plan", "iP": "plan", "iP1": "plan", "A": "fill", "A2": "fill", "iA": "fill",
               "B": "layers", "iB": "layers", "iBprobe": "layers",
-              # LAD-cfd-tmp60 / tmp69: the last rung's plain fills (fill_watch.STAGE_KIND)
+              # LAD-cfd-tmp60 / tmp69: the last rung's plain fills
               "T": "fill", "T1": "fill"}
 #: INT-tmp48 / WATCH-1: THE STAGES WHOSE PROGRAM IS WATCHED INSIDE THEM - the wrap stage runs the wrap program under its
 #: own watch (cad/alpha_wrap/wrap.run_alphawrap, kind "wrap": a stuck size takes the next planned coarser one, said).
@@ -735,7 +732,7 @@ def _leave_out_rooms(ws: Path, spec: dict, *, bashrc: str, deadline: float, wrap
     """LAD-cfd-tmp63 on an external mesh (engines/bodyfit/enclosed_air; on a wrapped wall the openings' width is the
     wrap's sealed width); a step that stops never loses the mesh."""
     from meshpipeline.engines.bodyfit import enclosed_air as EA
-    if spec.get("flow") == "internal" or not EA.ENABLED:
+    if spec.get("flow") == "internal":
         return {}
     try:
         return EA.leave_out(ws, spec, foam=_foam, bashrc=bashrc, deadline=deadline,
@@ -1091,11 +1088,9 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         wrapped = True
         spec["wrap"] = {**dict(spec.get("wrap") or {}), "reason": WRP.reason_of(spec, rc_s, surf)}
         t_w = time.monotonic()
-        # LAD-cfd-tmp60: the wrapped attempt's safety stop leaves the last rung its planned reserve (counted on the
-        # wrapped wall's planned size, never on a measured second)
-        # LAD-cfd-tmp69: the reserve is recorded, never held back - no clock ends a step that is still making progress
-        wrap_end = deadline if LR.RESERVE_OFF else max(t_w, deadline - LR.reserve_seconds(LR.WRAP_TRIANGLES_PLAN))
-        record["clock"]["wrapped_reserve_s"] = round(deadline - wrap_end, 1)
+        # LAD-cfd-tmp69: no reserve is held back from the wrapped attempt - no clock ends a step that is still making
+        # progress (the last rung's reserve is recorded only, below)
+        wrap_end = deadline
 
         def _prepare() -> None:
             _floor_mend(ws, spec, record)
@@ -1125,8 +1120,7 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         record["not_closed"] = {"loose_faces": int(surf.get("loose_faces") or 0),
                                 "open_edges": int(surf.get("open_edges") or 0), "why": surf.get("why")}
         (ws / REPORT_FILE).write_text(json.dumps(record, indent=1, default=str))
-        words = P.not_closed_words(record["not_closed"]["loose_faces"], record["not_closed"]["open_edges"],
-                                   user_named=False)
+        words = P.not_closed_words(record["not_closed"]["loose_faces"], record["not_closed"]["open_edges"])
         out = describe_native_result(returncode=NOT_CLOSED_RC, args=[MODULE], stage="bodyfit",
                                      output=f"[BODYFIT_NOT_CLOSED] {words}")
         out["bodyfit"] = record
@@ -1376,10 +1370,10 @@ def _run_bodyfit_once(workspace, *, timeout: int = 3600, bashrc: str = _DEFAULT_
         (ws / QUALITY_FILE).write_text(json.dumps(q, default=str))
         record["built"] = {"route": built["route"], "cells": q.get("cells")}
         if t_rung is not None:
-            # LAD-cfd-tmp66: a last-rung mesh with no wall layers is a SPARE, never an ok hex core delivery - kept with
-            # its own outcome class where the engine ladder can pick it up, the run handed on to the next engine
-            record["spare"] = LR.keep_spare(ws, record, layers_asked=int(spec.get("layers") or 0),
-                                            layers_built=0, words=str(record["pick"].get("rung_words") or ""))
+            # LAD-cfd-tmp66: a last-rung mesh with no wall layers is a SPARE, never an ok hex core delivery - recorded
+            # with its own outcome class and words, which the hex core route hands to Opus with the build
+            record["spare"] = LR.spare_entry(record, layers_asked=int(spec.get("layers") or 0),
+                                             layers_built=0, words=str(record["pick"].get("rung_words") or ""))
     timing["total_s"] = round(time.monotonic() - t0, 1)
     record["timing"] = timing
     if built is None:

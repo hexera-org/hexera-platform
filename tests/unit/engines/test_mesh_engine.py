@@ -4,10 +4,10 @@ from pathlib import Path
 APP = Path(__file__).parent.parent.parent.parent / "src" / "meshpipeline"
 
 
-def test_get_engine_returns_cfmesh_and_caches():
+def test_get_engine_returns_the_default_and_caches():
     from meshpipeline.engines.runtime import get_engine
-    eng = get_engine()                              # no name → configured default
-    assert eng.name == "cfmesh"
+    eng = get_engine()                              # no name → the catalog default (the engineer's hex core)
+    assert eng.name == "bodyfit"
     assert get_engine() is eng                      # cached
 
 
@@ -17,7 +17,7 @@ def test_get_engine_is_name_keyed_and_rejects_unknown():
     from meshpipeline.engines.registry import UnknownEngineError
     from meshpipeline.engines.runtime import get_engine
     assert get_engine("cfmesh").name == "cfmesh"
-    assert get_engine("").name == "cfmesh"                 # UNSET → default
+    assert get_engine("").name == "bodyfit"                # UNSET → default
     with pytest.raises(UnknownEngineError):
         get_engine("does-not-exist")
 

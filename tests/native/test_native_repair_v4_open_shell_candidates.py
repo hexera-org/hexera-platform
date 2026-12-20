@@ -18,9 +18,9 @@ from OCP.TopAbs import TopAbs_FACE  # noqa: E402
 from OCP.TopExp import TopExp_Explorer  # noqa: E402
 from OCP.TopoDS import TopoDS  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import search as S  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair import search as S  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 
 def _open_box(path: Path) -> str:

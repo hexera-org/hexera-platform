@@ -52,7 +52,7 @@ LOADER = f"{SRC}/settings/env.py"
 #: looking for comes from the catalogue. Exact path, and the inspection must be the catalogue's own
 #: retired_present() - which returns names and guidance, never a value, so it cannot become a
 #: lookup. A read that resolves a value here is a bypass like any other.
-REMOVED_ITERATOR = f"{SRC}/runtime/startup.py"
+REMOVED_ITERATOR = f"{SRC}/runtime/retired_names.py"
 RETIRED_INSPECTION = "retired_present"
 
 

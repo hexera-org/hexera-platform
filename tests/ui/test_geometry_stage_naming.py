@@ -218,10 +218,10 @@ def test_a_file_with_no_unit_says_what_was_assumed_and_the_chat_settles_it(live)
     sid = SESSION + "-unit"
     check = _check("scouted"); check["unit_needed"] = True
     _open(live, sid, check)
-    # THE UNIT: the file does not say it - the info line says millimetres are assumed and that the chat is where to
-    # say another; the unit row carries one short tag; every size wears that unit
+    # THE UNIT: the file does not say it - the info line says plainly that millimetres are assumed (decision 3: no
+    # "say the unit in the chat"); the unit row carries one short tag; every size wears that unit
     waiting = _look(live, sid)
-    assert "unit" in waiting["info"] and "chat" in waiting["info"] and not [c for c in waiting["controls"] if "proceed" in c or "rc-go" in c], waiting
+    assert waiting["info"] == "The file does not say its unit: millimetres assumed." and not [c for c in waiting["controls"] if "proceed" in c or "rc-go" in c], waiting
     assert waiting["unit"] == "millimetres" and waiting["hint"] == "guessed: the file has no units" and waiting["symbols"] == ["mm"], waiting
     assert "1 × 0.5 × 0.5 m" in waiting["lead"], waiting
     # the chat settles it (centimetres): every size follows, and so does the length in words

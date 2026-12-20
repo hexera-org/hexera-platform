@@ -11,7 +11,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from meshpipeline.cad.repair_v4.search import _cheap_all_pass
+from meshpipeline.cad.repair.search import _cheap_all_pass
 
 
 def _member(status: str = "pass"):
@@ -131,7 +131,7 @@ def test_with_no_all_pass_every_candidate_still_runs() -> None:
 
 def test_the_flag_is_OFF_unless_asked_for(monkeypatch) -> None:
     """Default off is the ruling: an unmeasured early stop gambles against the owner's no-loss-of-clean rule."""
-    from meshpipeline.cad.repair_v4.search import early_stop_enabled
+    from meshpipeline.cad.repair.search import early_stop_enabled
 
     monkeypatch.delenv("CRS_V4_EARLY_STOP", raising=False)
     assert early_stop_enabled() is False
@@ -146,7 +146,7 @@ def test_the_flag_is_OFF_unless_asked_for(monkeypatch) -> None:
 def test_the_flag_s_docstring_NAMES_the_two_tests_it_would_break() -> None:
     """LEAD-3's requirement: whoever flips this must read those tests first, so they are named in the docstring
     rather than left to be rediscovered."""
-    from meshpipeline.cad.repair_v4.search import early_stop_enabled
+    from meshpipeline.cad.repair.search import early_stop_enabled
 
     doc = early_stop_enabled.__doc__ or ""
     assert "test_the_search_ai_arm_reaches_the_ai_proposer_and_the_search_det_arm_cannot" in doc

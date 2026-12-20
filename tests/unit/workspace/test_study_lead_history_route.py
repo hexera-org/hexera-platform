@@ -10,14 +10,11 @@ import time
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import engineer_chat as EC
 
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-
-from .test_study_lead_proceed_route import SID, _study, route  # noqa: E402,F401
-
-START_GATE = True        # (the real gate: tests/unit/conftest)
+from .test_study_lead_proceed_route import SID, _study, route  # noqa: F401
 
 RUN = "61ebc2f9-1142-4ad6-91a6-fd96833b7136"
 ASK = "good its fine now, but now i want the holes to be finer, the fillet as well"
@@ -44,8 +41,9 @@ async def test_the_history_names_the_conversations_latest_run_after_its_link_was
 
 
 async def test_a_reply_the_page_never_fetched_is_kept_on_the_next_read_once(part, monkeypatch):
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k9", "status": "done", "reply": ANSWER,
-                                                 "since": time.time() - 30, "plan": ""})
+    row = {"key": "k9", "status": "done", "reply": ANSWER, "since": time.time() - 30, "plan": ""}
+    monkeypatch.setattr(EC, "owed", lambda sid: row)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: row if key == "k9" else None)     # (its own reply slot)
     first = await _history()
     again = await _history()
     said = [m for m in part.repo.row.messages if m.get("content") == ANSWER]
@@ -54,7 +52,9 @@ async def test_a_reply_the_page_never_fetched_is_kept_on_the_next_read_once(part
 
 
 async def test_while_opus_still_works_the_key_comes_back_for_the_page_to_poll(part, monkeypatch):
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k9", "status": "thinking", "since": time.time()})
+    row = {"key": "k9", "status": "thinking", "since": time.time()}
+    monkeypatch.setattr(EC, "owed", lambda sid: row)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: row if key == "k9" else None)
     got = await _history()
     assert got["engineer_reply"] == "k9"
     assert not any(m.get("content") == ANSWER for m in part.repo.row.messages)
@@ -64,4 +64,4 @@ async def test_while_a_study_card_waits_the_history_sends_the_plan_card_without_
     _study(part)
     got = await _history()
     assert got["brief"] is not None and "proceed_ask" not in got["brief"]
-    assert got["brief"]["mesh_plan"]["state"] == "replaced" and got["awaiting_confirmation"] is False
+    assert got["brief"]["mesh_plan"] == {"engineer": True} and got["awaiting_confirmation"] is False

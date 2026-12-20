@@ -18,9 +18,6 @@ from meshpipeline.engines.bodyfit.deliverable import (
 logger = logging.getLogger(__name__)
 
 
-#: CFDREQ-905: the layer figure the gate and the words read is the wall AREA with the whole stack at the plan (False: the
-#: count over wall faces at the plan, as before)
-ONE_FIGURE = True
 
 def _stated_reference_length(ws: Path) -> float | None:
     """The reference length the user quoted the far field in, when the intake approved one."""
@@ -33,14 +30,13 @@ def _stated_reference_length(ws: Path) -> float | None:
 
 
 def requested_layers_for(ws: Path) -> tuple[int, int, int]:
-    """(target, stated in the request, planned): the layers the delivered mesh is counted against - the request's
-    stated count when it states one, else the plan's stack (bodyfit_spec.json; no meshDict on this route)."""
+    """(target, stated, planned): the layers the delivered mesh is counted against - the plan's stack
+    (bodyfit_spec.json), which is the engineer's layers command or the hex core's default (cfd.md R10: every hex core
+    run is the engineer's, so the user's words in request.txt are never read here; Opus reads them and sets the
+    layers). `stated` is always 0, kept so the tuple matches the other engines' finalize."""
     from meshpipeline.engines.bodyfit.plan import read_spec
-    from meshpipeline.engines.layer_census import stated_layers
-    from meshpipeline.engines.workspace_facts import read_request_txt
-    stated = stated_layers(read_request_txt(ws))
     planned = int(read_spec(ws).get("layers") or 0)
-    return (stated or planned), stated, planned
+    return planned, 0, planned
 
 
 def planned_first_of(ws: Path) -> float | None:
@@ -94,24 +90,23 @@ def census_quality(ws: Path, intake_patches: list) -> dict:
                                                    for v in per.values()) / area, 2)
     out["layer_area_any_pct"] = round(100.0 * sum(v["area_with_any_layer"] * v["area_m2"]
                                                   for v in per.values()) / area, 2)
-    if ONE_FIGURE:
-        from meshpipeline.engines.layer_census import layer_figures
-        figs = layer_figures(per)
-        if figs:
-            # CFDREQ-905: THE STACK IS TOLD BY TWO FIGURES, BOTH BY WALL AREA, FROM ONE FUNCTION. The Windsor body's
-            # result carried five (26%, 90.17%, 74.83%, 25.47%, 90.4%) and two of them both read "all ten layers":
-            # a count over wall FACES (its fillets, 1% of the area, were half the faces) beside an area share by
-            # shape (dev, 2 Dec). The gate, the headline and the words read layer_coverage_pct = the whole stack at
-            # the plan; the other counts stay only in layer_census_detail
-            # (layer_area_at_plan_pct stays: the y+ row's share of the wall whose first cell is at the planned height)
-            detail = {k: out.pop(k) for k in ("layer_coverage_at_plan_pct",) if k in out}
-            detail["layer_coverage_faces_pct"] = out.get("layer_coverage_pct")
-            detail["layer_coverage_faces_shape_pct"] = out.get("layer_coverage_shape_pct")
-            out["layer_census_detail"] = detail
-            out.update(layer_coverage_pct=figs["full_stack_area_pct"], layer_area_full_pct=figs["full_stack_area_pct"],
-                       layer_area_any_pct=figs["any_layer_area_pct"], layer_figures=figs,
-                       # the whole stack by shape alone, by area too (what the stack-lost words set beside the figure)
-                       layer_coverage_shape_pct=out["layer_area_full_pct"])
+    from meshpipeline.engines.layer_census import layer_figures
+    figs = layer_figures(per)
+    if figs:
+        # CFDREQ-905: THE STACK IS TOLD BY TWO FIGURES, BOTH BY WALL AREA, FROM ONE FUNCTION. The Windsor body's
+        # result carried five (26%, 90.17%, 74.83%, 25.47%, 90.4%) and two of them both read "all ten layers":
+        # a count over wall FACES (its fillets, 1% of the area, were half the faces) beside an area share by
+        # shape (dev, 2 Dec). The gate, the headline and the words read layer_coverage_pct = the whole stack at
+        # the plan; the other counts stay only in layer_census_detail
+        # (layer_area_at_plan_pct stays: the y+ row's share of the wall whose first cell is at the planned height)
+        detail = {k: out.pop(k) for k in ("layer_coverage_at_plan_pct",) if k in out}
+        detail["layer_coverage_faces_pct"] = out.get("layer_coverage_pct")
+        detail["layer_coverage_faces_shape_pct"] = out.get("layer_coverage_shape_pct")
+        out["layer_census_detail"] = detail
+        out.update(layer_coverage_pct=figs["full_stack_area_pct"], layer_area_full_pct=figs["full_stack_area_pct"],
+                   layer_area_any_pct=figs["any_layer_area_pct"], layer_figures=figs,
+                   # the whole stack by shape alone, by area too (what the stack-lost words set beside the figure)
+                   layer_coverage_shape_pct=out["layer_area_full_pct"])
     out["per_patch_layers"] = {
         n: {"layers": v["mean_layers"], "target": target, "coverage_pct": v["coverage_pct"],
             "area_with_full_layers": v["area_with_full_layers"],

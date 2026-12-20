@@ -106,7 +106,10 @@ def test_a_3d_multiregion_mesh_with_an_empty_patch_fails(tmp_path, monkeypatch):
 def test_checkmesh_saying_not_1d_or_2d_is_fatal_in_every_openfoam_engine(engine):
     import importlib
 
-    fatal = importlib.import_module(f"meshpipeline.engines.{engine}.foam_exec")._FATAL
+    from meshpipeline.engines import checkmesh_validity as CV
+
+    fatal_defects = importlib.import_module(f"meshpipeline.engines.{engine}.foam_exec").fatal_defects
+    assert fatal_defects is CV.fatal_defects                 # ONE reading for every OpenFOAM engine
     said = ("***Total number of faces on empty patches is not divisible by the number of cells "
-            "in the mesh. Hence this mesh is not 1D or 2D.").lower()
-    assert [label for marker, label in fatal if marker in said] == ["empty patches on a 3D mesh"]
+            "in the mesh. Hence this mesh is not 1D or 2D.")
+    assert fatal_defects(said) == ["empty patches on a 3D mesh"]

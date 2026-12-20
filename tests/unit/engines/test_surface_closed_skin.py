@@ -14,7 +14,14 @@ pytest.importorskip("OCP.BRepPrimAPI")
 pytest.importorskip("gmsh")
 
 from tests import surface_fixtures as sx  # noqa: E402
-from tests.unit.engines.test_surface_run import _as_before, _AsBefore, _drive, _Run, _stage  # noqa: E402
+from tests.unit.engines.test_surface_run import (  # noqa: E402,E501
+    _as_before,
+    _AsBefore,
+    _drive,
+    _opus_as_before,
+    _Run,
+    _stage,
+)
 
 from meshpipeline.cad import surface_model as sm  # noqa: E402
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
@@ -79,7 +86,9 @@ def test_a_closed_hull_not_asked_to_shell_goes_on_as_before(tmp_path, monkeypatc
     def never(_ws):
         raise AssertionError("the closed skin was read for a run that did not ask for a shell")
 
+    from meshpipeline.engines import fea_engineer as FE
     monkeypatch.setattr(surface_run, "closed_skin_check", never)
+    monkeypatch.setattr(FE, "drive", _opus_as_before)               # past the surface runs, a solid is Opus's
     with pytest.raises(_AsBefore):
         _skin_drive(tmp_path, monkeypatch, sx.closed_skin(40.0, 40.0, 40.0), {"purpose": "structural"})
 

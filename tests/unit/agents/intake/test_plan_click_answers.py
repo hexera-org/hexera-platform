@@ -49,7 +49,7 @@ def _click(face, text=""):
 
 
 def test_the_rule_id_is_cited():
-    assert PT.CLICK_RULE == UN.RULE_CLICK_ANSWERS == "NOTE-22"
+    assert PT.CLICK_RULE == "NOTE-22"
 
 
 @pytest.mark.parametrize("text", ["", "this one", "here", "that hole", "these", "this one please", "That's the one",
@@ -113,9 +113,9 @@ def test_the_click_sets_the_waiting_words_on_exactly_the_face_clicked(face, wher
     assert len(card["rows"]) == 1 and card["rows"][0]["faces"][0]["id"] == face["id"]
     assert card["rows"][0]["note"] == "n2"
     plain = PT.reply_for(click, card, note_id="n2")
-    assert plain == f"I've set a finer mesh on {where}."
+    assert plain == f"Done: set a finer mesh on {where}."
     f = PR.facts(click, card, note_id="n2")
-    assert f["message"]["a_click_that_answers_their_earlier_words"] == SAID and PR.check(plain, f) == ""
+    assert f["message"]["a_click_that_answers_their_earlier_words"] == SAID
     # the run: the same one rule binds the words to those faces
     assert [x["id"] for x in MR.picked_for(SAID, UN.clean(notes))] == [face["id"]]
 
@@ -156,10 +156,10 @@ def test_the_which_one_reply_stores_the_ask_with_the_plan_step_state(monkeypatch
     repo.append_message = AsyncMock()
     repo.set_intake_gate = AsyncMock()
 
-    async def _w(note, view, **_k):
+    async def _w(session, note, view, **_k):
         return PT.reply_for(note, view, note_id="n1"), PR.SOURCE_FALLBACK
-    said = asyncio.run(PR.answer_owed(s, _card([ASKED]), owner_id="alice", session_repo=repo, db_factory=_db,
-                                      write_fn=_w))
+    monkeypatch.setattr(PR, "requirement_said", _w)
+    said = asyncio.run(PR.answer_owed(s, _card([ASKED]), owner_id="alice", session_repo=repo, db_factory=_db))
     assert "11 holes" in said
     gate = repo.set_intake_gate.await_args.args[2]
     assert gate[PT.WAITING] == WAITING and gate["approval"] == s.intake_gate["approval"]

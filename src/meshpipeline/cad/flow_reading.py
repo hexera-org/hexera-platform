@@ -62,7 +62,6 @@ SPANS_PART = 0.8
 ROUND_OUTSIDE = 0.85
 #: ...read only at depths where at least this share of the rays finds the hole's wall (a ring all round)
 RING_RAYS = 0.75
-ROUND_OUTSIDE_RULE = "INS-20"
 #: A CONE behind a mouth: the passage widens a little - by no more than CONE_STEP of the mouth's
 #: radius per quarter-diameter step, the corpus diffusers' 0.04 to 0.08 - at DIFFUSER_STEPS steps
 #: running, past WIDENS and short of OPENS (beyond that it has opened into a chamber). A NARROWING
@@ -462,7 +461,7 @@ def vehicle_said(wheels: dict) -> dict:
         return said
     return _said("along", AXES.index(k), CONF_VEHICLE_AXIS,
                  f"it stands on {n} separate supports at its lowest plane, like a vehicle on its wheels: the flow "
-                 f"runs along its length ({k}); its two ends look alike, so which one meets the flow is for you to say")
+                 f"runs along its length ({k}); its two ends look alike, so which one meets the flow is not read from the shape")
 
 
 def rotor_axis(sym: Symmetry) -> int | None:
@@ -512,8 +511,8 @@ def body_or_passage(skin: Skin, sym: Symmetry, fill: float, hull: float, facts: 
         if float(np.dot(n0, n1)) < -0.95:
             return {"flow": "external", "input_kind": "solid-body", "body_kind": "bar", "confidence": 0.55,
                     "reason": "a straight convex bar whose two flat ends are all it has reads as a body in a flow "
-                              "(a cylinder in cross-flow, a stack, a tower, an extruded wing); if it is the fluid "
-                              "inside a straight pipe, say so"}
+                              "(a cylinder in cross-flow, a stack, a tower, an extruded wing), not the fluid "
+                              "inside a straight pipe"}
     if facts.get("body_kind") == "surface" and not openings:
         return {"flow": "external", "input_kind": "solid-body", "body_kind": "surface", "confidence": 0.5,
                 "reason": "the file holds surfaces with no open end a fluid could pass through, so it reads as a "

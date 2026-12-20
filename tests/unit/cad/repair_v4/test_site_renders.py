@@ -8,8 +8,8 @@ import math
 import pytest
 
 from meshpipeline.cad.repair import bounded_child
-from meshpipeline.cad.repair_v4 import site_renders as sr
-from meshpipeline.cad.repair_v4.model_route import ModelImage
+from meshpipeline.cad.repair import site_renders as sr
+from meshpipeline.cad.repair.model_route import ModelImage
 
 PART = (0.0, 0.0, 0.0, 100.0, 50.0, 20.0)
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR" + (16).to_bytes(4, "big") * 2 + b"\x08\x02\x00\x00\x00"
@@ -86,7 +86,7 @@ def test_render_sites_reads_the_childs_answer(monkeypatch):
 
 
 def test_the_site_render_kernel_is_on_the_bounded_child_allow_list():
-    assert bounded_child.key_for(sr._site_render_kernel) == "repair_v4.site_renders"
+    assert bounded_child.key_for(sr._site_render_kernel) == "crs.site_renders"
 
 
 @pytest.mark.parametrize("answer", [None, {"error": "could not read a shape: ValueError"}])

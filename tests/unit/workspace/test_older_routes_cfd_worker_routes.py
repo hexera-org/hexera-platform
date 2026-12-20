@@ -1,0 +1,114 @@
+# Responsibility: Verify A CFD STUDY OR FAMILY WORKER BUILDS ON ITS RECORD'S ENGINE (wave 3 decision 5, end_to_end R13):
+#   the worker's route is the one a single run builds that engine on (engines/cfd_engineer.job_for) - a typed
+#   snappyHexMesh or cfMesh round a body, any through-a-part mesher inside one - never the hex core pinned; an engine
+#   that cannot mesh the flow leaves the worker on the hex core, told to say so; the chat's routes are unchanged.
+# Boundaries: application/engineer_part._route_for and study_workers.engineer_runner with every port faked; no part is
+#   read, no mesher runs.
+from __future__ import annotations
+
+import json
+import types
+from pathlib import Path
+
+import pytest
+
+from meshpipeline.application import study_workers as W
+from meshpipeline.engines import cfd_engineer as CE
+
+FLOW = {"flow_topology": "internal", "intake_patches": [{"name": "in", "type": "inlet"},
+                                                        {"name": "out", "type": "outlet"}]}
+
+
+def _part(tmp_path):
+    return types.SimpleNamespace(path=tmp_path / "part.step", unit_to_mm=1.0, job=lambda: {})
+
+
+@pytest.mark.parametrize("engine,flow,cls", [
+    ("snappy", None, "SnappyCfd"), ("cfmesh", None, "CfMeshCfd"), ("bodyfit", None, "HexCore"),
+    ("snappy", FLOW, "SnappyInside"), ("cfmesh", FLOW, "CfMeshInside"), ("vmtk", FLOW, "VmtkCfd"),
+    ("netgen", FLOW, "NetgenCfd"), ("bodyfit", FLOW, "HexCoreInternal")])
+def test_a_cfd_worker_s_route_is_the_single_run_s_route_of_its_engine(engine, flow, cls, tmp_path):
+    from meshpipeline.application import engineer_part as EP
+    make, name, check = EP._route_for(tmp_path, "s1", "o", None, "cfd", flow=flow, engine=engine)
+    route = make(_part(tmp_path))
+    assert type(route).__name__ == cls and name == engine and check is CE.final_check
+    assert tuple(getattr(route, "also_builds", ())) == ()      # the run's own route builds only itself
+    if flow:
+        assert route.state["intake_patches"] == FLOW["intake_patches"]
+
+
+def test_an_engine_that_cannot_mesh_the_flow_leaves_the_worker_on_the_hex_core(tmp_path):
+    from meshpipeline.application import engineer_part as EP
+    make, name, _c = EP._route_for(tmp_path, "s1", "o", None, "cfd", flow=None, engine="vmtk")
+    assert name == "bodyfit" and type(make(_part(tmp_path))).__name__ == "HexCore"
+
+
+def test_the_chat_s_routes_still_settle_the_other_engines(tmp_path):
+    from meshpipeline.application import engineer_part as EP
+    make, name, _c = EP._route_for(tmp_path, "s1", "o", None, "cfd", flow=FLOW)
+    route = make(_part(tmp_path))
+    assert name == "bodyfit" and set(route.also_builds) == {"snappy", "cfmesh", "vmtk", "netgen"}
+
+
+def _run(tmp_path, monkeypatch, record, flow):
+    from meshpipeline.application import engineer_part as EP
+    from meshpipeline.engineer import ports as P
+    from meshpipeline.engineer import record as REC
+    from meshpipeline.engineer import session as ES
+
+    here = tmp_path / "w"
+    seen: dict = {}
+
+    def restore(sid, dest):
+        Path(dest).mkdir(parents=True, exist_ok=True)
+        (Path(dest) / "session.json").write_text(json.dumps(record))
+        return True
+
+    def talk_part(*a, **k):
+        seen["engine_asked"] = k.get("engine")
+        _make, name, _check = EP._route_for(here, "s1", "o", None, "cfd", flow=k.get("flow"), engine=k.get("engine"))
+        return types.SimpleNamespace(name=name, route=object(), check=None)
+
+    class Session:
+        def __init__(self, folder, **k):
+            seen["routes"] = k["routes"]
+            self.s = json.loads((Path(folder) / "session.json").read_text())
+            self.t = {}
+
+        async def turn(self, words):
+            seen["words"], seen["engine"] = words, self.s["engine"]
+            return types.SimpleNamespace(delivered=None, mesh_path=None)
+
+        def save(self):
+            pass
+
+    monkeypatch.setattr(W, "_session_info", lambda sid: (None, "cfd", [], flow))
+    monkeypatch.setattr(W, "worker_dir", lambda *a: here)
+    monkeypatch.setattr(REC, "restore", restore)
+    monkeypatch.setattr(REC, "save", lambda *a: None)
+    monkeypatch.setattr(EP, "talk_part", talk_part)
+    monkeypatch.setattr(P, "router_engineer", lambda *a: None)
+    monkeypatch.setattr(P, "router_checker", lambda *a: None)
+    monkeypatch.setattr(ES, "EngineerSession", Session)
+    monkeypatch.setattr(W.SS, "worker_report_of", lambda *a: {})
+    monkeypatch.setattr(W.SS, "stopping", lambda *a: False)
+    monkeypatch.setattr(W.WR, "keep_all_pictures", lambda *a: [])
+    monkeypatch.setattr(W.WR, "build_pictures", lambda *a: [])
+    monkeypatch.setattr(W.WR, "record_of", lambda *a: {})
+    monkeypatch.setattr(W.WR, "keep_record", lambda *a: None)
+    W.engineer_runner(study={"id": "st_1", "session_id": "s1", "owner_id": "o", "name": "Duct study"}, build=2,
+                      round_n=1, brief={"commands": [], "mode": "fix"}, doing=lambda *a, **k: None)
+    return seen
+
+
+@pytest.mark.parametrize("engine,flow", [("snappy", None), ("cfmesh", None), ("vmtk", FLOW), ("netgen", FLOW)])
+def test_a_worker_on_a_part_whose_record_names_a_typed_engine_builds_on_it(engine, flow, tmp_path, monkeypatch):
+    seen = _run(tmp_path, monkeypatch, {"purpose": "cfd", "engine": engine, "engine_as_asked": True}, flow)
+    assert seen["engine_asked"] == engine and set(seen["routes"]) == {engine} and seen["engine"] == engine
+    assert "cannot mesh this flow" not in seen["words"]
+
+
+def test_a_worker_whose_engine_cannot_mesh_the_flow_builds_on_the_hex_core_and_says_so(tmp_path, monkeypatch):
+    seen = _run(tmp_path, monkeypatch, {"purpose": "cfd", "engine": "vmtk", "engine_as_asked": True}, {})
+    assert set(seen["routes"]) == {"bodyfit"} and seen["engine"] == "bodyfit"
+    assert "cannot mesh this flow" in seen["words"] and "report_to_lead" in seen["words"]

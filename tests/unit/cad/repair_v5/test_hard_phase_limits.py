@@ -18,11 +18,10 @@ import pytest
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _Judge, _local, _patched, _site
 from tests.unit.cad.repair_v5.test_loop import _WSI, _pair_facts, _recording  # noqa: F401  (autouse fixture)
 
-from meshpipeline.cad.repair_v4 import limits
-from meshpipeline.cad.repair_v4.verdict import wall
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5.tournament import Guarded
+from meshpipeline.cad.repair import limits, loop
+from meshpipeline.cad.repair.tournament import Guarded
+from meshpipeline.cad.repair.verdict import wall
+from meshpipeline.cad.repair.worker_pool import WorkerPool
 
 #: a fake slow check asks for far more than any phase has: only the phase can stop it in time
 SLOW_TIMEOUT_S = 600.0
@@ -196,8 +195,8 @@ def test_a_call_queued_behind_busy_workers_waits_no_longer_than_its_phase(pool: 
 
 
 def test_a_checker_call_cut_at_its_phase_end_is_the_wall_not_a_dead_checker() -> None:
-    from meshpipeline.cad.repair_v4.verdict import assemble
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict import assemble
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     def dead() -> Any:
         raise CheckerUnavailable("check_valid: timeout: check_valid cut at its phase's deadline; worker killed")
@@ -212,9 +211,9 @@ def test_a_checker_call_cut_at_its_phase_end_is_the_wall_not_a_dead_checker() ->
 def test_the_judges_step_export_cut_at_its_phase_end_is_the_wall_too(monkeypatch: pytest.MonkeyPatch) -> None:
     """Measured on the first paired run: a round-end check's STEP export (`step_for`, before layer 1) was refused
     at the phase end and the file was excluded. The search's judge converts the whole judgement, export included."""
-    from meshpipeline.cad.repair_v4 import search
-    from meshpipeline.cad.repair_v4.verdict.assemble import PanelWallExhausted
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair import search
+    from meshpipeline.cad.repair.verdict.assemble import PanelWallExhausted
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     def refused(*a: Any, **k: Any) -> Any:
         raise CheckerUnavailable("cannot write 'x.brep' as STEP: timeout: write_step_xcaf not started: its phase's "
@@ -226,7 +225,7 @@ def test_the_judges_step_export_cut_at_its_phase_end_is_the_wall_too(monkeypatch
 
 
 def test_a_round_end_check_cut_by_the_phase_keeps_the_previous_best_state(pool: WorkerPool) -> None:
-    from meshpipeline.cad.repair_v4.verdict.assemble import PanelWallExhausted
+    from meshpipeline.cad.repair.verdict.assemble import PanelWallExhausted
 
     class _CutJudge(_Judge):
         def full(self, pool_: Any, ws: Any, original: str) -> Any:
@@ -240,7 +239,7 @@ def test_a_round_end_check_cut_by_the_phase_keeps_the_previous_best_state(pool: 
 
 
 def test_a_fallback_whose_start_check_is_cut_leaves_the_class_state(pool: WorkerPool) -> None:
-    from meshpipeline.cad.repair_v4.verdict.assemble import PanelWallExhausted
+    from meshpipeline.cad.repair.verdict.assemble import PanelWallExhausted
 
     def fallback(best: Any, verdict: Any, left: float) -> Any:
         raise PanelWallExhausted("cut at its phase's deadline")
@@ -253,7 +252,7 @@ def test_a_fallback_whose_start_check_is_cut_leaves_the_class_state(pool: Worker
 def test_a_model_call_is_cancelled_at_its_phase_end(monkeypatch: pytest.MonkeyPatch) -> None:
     import asyncio
 
-    from meshpipeline.cad.repair_v4 import model_route, proposer
+    from meshpipeline.cad.repair import model_route, proposer
     from meshpipeline.contracts import model_inference
 
     released: list = []

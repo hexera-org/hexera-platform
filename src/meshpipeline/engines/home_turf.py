@@ -139,13 +139,6 @@ def first_pick_either_way(spec, flow: str, facts: Mapping) -> str:
     return ""
 
 
-def first_pick_holds(spec, flow: str, facts: Mapping) -> bool:
-    """ENG-12: every first-pick row the engine declares for this flow holds on measured facts (a
-    fact the case does not carry is no first pick); False when it declares none for the flow. ENG-13: or every row
-    of one of its further groups (EngineSpec.first_pick_also) holds the same way."""
-    return first_pick_group(spec, flow, facts) >= 0
-
-
 def row_problems(spec) -> list[str]:
     """What is wrong with a spec's rows (unknown fact, op, severity or flow; a value the op cannot
     compare) - empty for a well-formed declaration. Tests run it over every registered engine."""
@@ -178,4 +171,4 @@ def row_problems(spec) -> list[str]:
     return out
 
 
-__all__ = ["TURF_FACTS", "TurfFact", "TurfVerdict", "first_pick_either_way", "first_pick_group", "first_pick_holds", "row_problems", "rows_for", "verdict"]
+__all__ = ["TURF_FACTS", "TurfFact", "TurfVerdict", "first_pick_either_way", "first_pick_group", "row_problems", "rows_for", "verdict"]

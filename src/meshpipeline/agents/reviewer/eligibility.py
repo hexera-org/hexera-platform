@@ -402,8 +402,7 @@ def _objective_defects(plan, ledger: EvidenceLedger) -> list[str]:
 
 
 def evaluate_eligibility(plan, ledger: EvidenceLedger, findings: tuple[AxisFinding, ...],
-                         *, lifecycle_ok: bool = True,
-                         obligations: tuple | None = None) -> EligibilityDecision:
+                         *, obligations: tuple | None = None) -> EligibilityDecision:
     reasons: list[str] = []
     axes_by_name = {ax.name: ax for ax in plan.axes}
     obligated_kinds = (frozenset(o.kind for o in obligations)
@@ -444,12 +443,6 @@ def evaluate_eligibility(plan, ledger: EvidenceLedger, findings: tuple[AxisFindi
     # 5. an all-passing submission may not contradict a measured failure
     if not failed_axes:
         reasons.extend(_objective_defects(plan, ledger))
-
-    # 6. conflicts and lifecycle
-    for c in ledger.unresolved_conflicts():
-        reasons.append(f"unresolved evidence conflict: {c.summary}")
-    if not lifecycle_ok:
-        reasons.append("renderer/evidence lifecycle did not complete")
 
     if reasons:
         return EligibilityDecision(

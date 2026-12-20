@@ -310,14 +310,6 @@ def test_a_pinch_still_there_after_the_planned_rounds_goes_on_giving_way_locally
     assert rec["pinch_given_up_share"] < HB.PINCH_GIVE_UP_SHARE
 
 
-def test_a_pinch_that_would_eat_the_core_is_still_the_stop(monkeypatch):
-    m, removed, body = _slanted_plate()
-    monkeypatch.setattr(HB, "PINCH_GIVE_UP_SHARE", -1.0)          # no room at all to give way
-    monkeypatch.setattr(HB, "LOCAL_FALLBACK", [False])            # (LAD-cfd-tmp80 off: the old stop)
-    _out, rec = HB.cut_and_repair(m, removed, body, rounds=0)
-    assert rec["pinch_rounds"][-1] > 0 and "pinch_extra_rounds" not in rec
-
-
 def test_a_cube_left_on_the_body_is_cut_there_not_a_stop():
     # LAD-cfd-tmp33: a cube touching the body that the distance cut kept is the band's - cut, not the whole core lost
     n = 5
@@ -640,7 +632,6 @@ def test_the_floor_edges_of_a_big_core_read_as_32_bit_labels_are_still_the_floor
     v32 = (verts + shift).astype(np.int32)
     open_ok = np.isclose(big_pts[:, 2], 0.0)
     faces = np.arange(len(size))
-    assert HB.PINCH_KEY_RULE == "LAD-cfd-914"
     assert not HB.pinched_faces(v32, start, size, faces, open_ok).any()
     assert HB.pinched_faces(v32, start, size, faces).any()                # still an open sheet in the air
 

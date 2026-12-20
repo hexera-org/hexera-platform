@@ -31,10 +31,10 @@ STUDY_GOING = "The study “{name}” is still building. Proceed opens when it e
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
 #: flow through a part before the plan step: the run needs the openings (and what the file is) the user confirmed
 OPENINGS_FIRST = "Mark where the flow goes in and out on the part first. Proceed opens when the openings are confirmed."
-UNIT_FIRST = "Say what unit the file is in first (mm, cm, m or inches)."
+UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
 #: why a press was refused, in plain words; the card as it is now goes with each
 OLD_CARD = "The card has changed since. This is the plan now: check it, then press Proceed."
-NO_CARD = "There is no plan to start yet. Say what you want to mesh and Opus will put it on a card."
+NO_CARD = "There is no plan to start yet."
 STILL_STARTING = "It is starting. Give it a moment."
 NOT_STARTED = "It did not start: {why}. Nothing is running. Press Proceed to try again."
 #: Proceed is off while the part is still being read
@@ -78,12 +78,10 @@ class _Ask:
 
 
 # ------------------------------------------------------------------------------------------------ the card as it is
-def _engineer(session: Any) -> bool:
+def _opus(session: Any) -> bool:
+    """Opus owns this part (engineer_chat.owns): its card is Opus's, and the older routes' sync never touches it."""
     from meshpipeline.application import engineer_chat as EC
-    try:
-        return bool(EC.applies(session))
-    except Exception:  # noqa: BLE001 - unknown is the older route
-        return False
+    return EC.owns(session)
 
 
 def _plan_rows(session: Any) -> list[list[str]]:
@@ -145,8 +143,7 @@ def _openings_due(session: Any) -> bool:
 
 def _opus_answering(session_id: str) -> bool:
     from meshpipeline.application import engineer_chat as EC
-    row = EC.owed(session_id) or {}
-    return row.get("status") == "thinking" and not EC.overdue(row)
+    return EC.busy(session_id)
 
 
 async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Callable[[], Any]) -> str:
@@ -156,7 +153,7 @@ async def missing(session: Any, row: dict[str, Any] | None, *, db_factory: Calla
         return ""
     sid, kind = str(session.id), row.get("kind")
     try:
-        if await asyncio.to_thread(_engineer, session) and await asyncio.to_thread(_opus_answering, sid):
+        if await asyncio.to_thread(_opus, session) and await asyncio.to_thread(_opus_answering, sid):
             return OPUS_ANSWERING       # (what he typed last may change what is on the card, whatever its kind)
         if kind in ("plan", "study", "family"):
             # (the part is read from the upload on: what the card builds needs it read - 18 Dec)
@@ -285,7 +282,7 @@ def part_reading(session_id: str, *, now: float | None = None) -> dict[str, Any]
 
 
 async def _row(session: Any) -> dict[str, Any] | None:
-    if not await asyncio.to_thread(_engineer, session):
+    if not await asyncio.to_thread(_opus, session):
         await asyncio.to_thread(sync_plan, session)
     return await asyncio.to_thread(CR.front, str(session.id))
 
@@ -414,7 +411,7 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         await asyncio.to_thread(CR.not_started, str(session_id), str(card_id))
         logger.exception("card press: card %s revision %s did not start - session=%s", card_id, revision, session_id)
         # (a service's own plain refusal carries its words: the credits, the limits, a mesh no longer kept)
-        why = str(getattr(exc, "detail", "") or "") or f"something went wrong on our side ({type(exc).__name__})"
+        why = str(getattr(exc, "detail", "") or "") or "something went wrong on our side"
         return await refused(NOT_STARTED.format(why=why.rstrip(".")))
     row = await asyncio.to_thread(CR.started, str(session_id), str(card_id), what) or row
     logger.info("card press: card %s revision %s (%s) started %s - session=%s", card_id, revision, row.get("kind"),
@@ -467,7 +464,7 @@ async def _start_plan(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str,
                                         session_repo=ask.session_repo, db_factory=ask.db_factory)
     if why or held is None:
         raise Refused(why or NO_CARD)
-    if not await asyncio.to_thread(_engineer, held):
+    if not await asyncio.to_thread(_opus, held):
         # (an engineer session's words are Opus's: it read every one of them in the conversation)
         await _read_notes_first(held, ask.owner_id)
     # PROCEED SENDS WHAT THE CARD SHOWS (18 Dec): its repair choice is the run's; the form's older choice never wins
@@ -497,7 +494,9 @@ async def _start_study(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str
     except LEAD.Refused as exc:
         raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     n = len(got.get("builds") or [])
-    line = f"The study has started: {n} build{'' if n == 1 else 's'} at once. I'll write when this round is done."
+    # (a plain notice, no first person: Opus is woken after the round and writes then - application/study_lead)
+    line = (f"The study has started: {n} build{'' if n == 1 else 's'} at once. Opus reports on "
+            f"{'it' if n == 1 else 'them'} in the chat when this round is done.")
     await _say(ask, line)
     return {"reply": line, "study_id": str(row.get("ref"))}
 
@@ -509,10 +508,10 @@ async def _start_family(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
     except VS.VersionError as exc:
         raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     n = len(got["started"])
-    line = (f"The mesh family has started: {n} meshes at once. I'll show them side by side when they are done."
+    line = (f"The mesh family has started: {n} meshes at once. They are shown side by side when they are done."
             if not got.get("added") else
-            f"Building {n} more mesh{'es' if n > 1 else ''} in the family. I'll show {'them' if n > 1 else 'it'} "
-            "with the others when done.")
+            f"Building {n} more mesh{'es' if n > 1 else ''} in the family. {'They are' if n > 1 else 'It is'} "
+            "shown with the others when done.")
     await _say(ask, line)
     return {"reply": line, "study_id": str(row.get("ref"))}
 
@@ -529,8 +528,9 @@ async def _start_version(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[s
 
 
 async def _start_change(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str, Any]:
-    """A change to a delivered mesh: marks and words sent on it (the change path's own), or what was sent while its run
-    was going (engineer_followup)."""
+    """A change to a delivered mesh: marks and words sent on it (the change path's own: on Opus's part a turn of Opus's,
+    api/v1/simulation._to_opus), or what was sent while its run was going (engineer_followup) - on a part Opus owns now
+    those go to Opus too (_change_to_opus), and only on a kept route does the press start the change run."""
     data = dict(row.get("data") or {})
     of_job = str(data.get("of_job") or "")
     if data.get("body") is not None:
@@ -541,6 +541,8 @@ async def _start_change(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
         return {"reply": out.reply, "job_id": str(out.job_id) if out.job_id else None, "change_of": of_job}
     from meshpipeline.application import engineer_followup as FU
     notes = list(data.get("notes") or [])
+    if await asyncio.to_thread(_opus, session):
+        return await _change_to_opus(ask, session, of_job, notes)
     try:
         async with ask.db_factory() as db:
             job = await FU._job(db, of_job)
@@ -552,6 +554,44 @@ async def _start_change(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
     line = FU.CHANGING + FU.quoted(notes) + "."
     await _say(ask, line, job_id=new, also={"change_of": of_job})
     return {"reply": line, "job_id": new, "change_of": of_job}
+
+
+#: AN OLDER CHANGE CARD PRESSED ON A PART THAT IS OPUS'S NOW (re-audit #2 application R8): the turn nobody typed that
+#: hands its messages to Opus - nothing is started by the press; Opus's own card does it
+CHANGE_PRESSED_KIND = "change card pressed"
+CHANGE_PRESSED_TEXT = ("[Nobody typed this. The user pressed Proceed on a change card put up before this part was yours. "
+                       "It held these messages they sent: {said}. Read them now. Where they ask for a change, plan it on "
+                       "the mesh last delivered, set it and state the plan: your plan is the part's card, and only its "
+                       "Proceed builds it - never say it has started. One or two short sentences.]")
+#: what the user reads at that press (a plain notice: Opus's own reply follows in the chat)
+CHANGE_TO_OPUS = "Sent to Opus: {said}. Its plan for the change goes on the card; nothing has started yet."
+#: ... when Opus could not be asked, even twice: nothing started, and the card waits again
+CHANGE_NOT_ASKED = ("Opus isn't answering right now, so the change you sent was not read and nothing has started. "
+                    "Press Proceed again to send it.")
+
+
+async def _change_to_opus(ask: _Ask, session: Any, of_job: str, notes: list[dict[str, Any]]) -> dict[str, Any]:
+    """The older change card's messages, on a part Opus owns now: a turn of Opus's, asked twice when it could not be
+    queued (never a change run started by code with a fixed line). No run starts, so the answer names none."""
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.application import engineer_followup as FU
+    said = FU.quoted(notes) or "(no words)"
+    text = CHANGE_PRESSED_TEXT.format(said=said)
+    key = ""
+    for _ in range(2):
+        key = await asyncio.to_thread(lambda: EC.ask(session, owner_id=ask.owner_id, kind=CHANGE_PRESSED_KIND,
+                                                     text=text))
+        if key:
+            break
+    if not key:
+        logger.warning("card press: Opus could not be asked about the change card's messages - session=%s",
+                       ask.session_id)
+        raise Refused(CHANGE_NOT_ASKED)
+    line = CHANGE_TO_OPUS.format(said=said)
+    await _say(ask, line)
+    logger.info("card press: the change card's messages went to Opus (turn %s, of job %s) - session=%s", key, of_job,
+                ask.session_id)
+    return {"reply": line}
 
 
 _STARTS: dict[str, Callable[[_Ask, Any, dict[str, Any]], Awaitable[dict[str, Any]]]] = {

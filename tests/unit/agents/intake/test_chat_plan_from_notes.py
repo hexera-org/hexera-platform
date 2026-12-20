@@ -46,7 +46,6 @@ def _key(session):
 @pytest.fixture(autouse=True)
 def _check_plan(monkeypatch):
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: {FC.PLAN_FULL: CHECK_PLAN})
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: FC.PLAN_FULL)
     monkeypatch.setattr(ML, "PLAN_POLL_S", 0.02)
     monkeypatch.setattr(ML, "PLAN_WAIT_S", 1.0)                 # the wait is real: kept short here
 

@@ -25,11 +25,10 @@ UNKNOWN_ENV = "aurora-eu-west-1"
 #: depending on whose machine ran them. python-dotenv's override=False treats a set-but-empty
 #: variable as already configured, so an explicit "" is what actually blocks that leak.
 _BASE = {
-    # openai credentials every shipped route; deepseek and deepinfra are supported providers no
-    # route resolves to, and are blanked rather than omitted so this suite proves the enabled
-    # profile boots WITHOUT them instead of leaning on a key the developer's .env happens to hold.
+    # openai credentials every shipped route; deepinfra is a supported provider no route resolves
+    # to, and is blanked rather than omitted so this suite proves the enabled profile boots
+    # WITHOUT it instead of leaning on a key the developer's .env happens to hold.
     "OPENAI_API_KEY": "x",
-    "DEEPSEEK_API_KEY": "",
     "DEEPINFRA_API_KEY": "",
     "MESH_API_KEY": "",
     "USER_TOKEN_SECRET": "",

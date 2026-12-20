@@ -1,5 +1,5 @@
 # Responsibility: Push a chat reply's live state to the page the moment it changes: the AI mesh engineer's status line while it works ("Building mesh 2…"), its thinking lines and reply text as they stream, and the word that its checked reply is ready.
-# Owns: the payload shapes ({key, status, doing} and {key, status: live, text, plan, lines, thought_s}) and the port the runtime binds (set_chat_push); publishing never raises.
+# Owns: the payload shapes ({key, status, doing?, unasked?} and {key, status: live, text, plan, lines, thought_s}) and the port the runtime binds (set_chat_push); publishing never raises.
 # Boundaries: the streamed text is not the kept reply - the page still fetches the checked reply from its route and replaces what streamed (saying so when it differs); no socket handling (api/v1/ws.py); no Redis (adapters/event_stream/redis.py binds it).
 # Collaborates with: application/engineer_chat.py (publishes), api/v1/ws.py (the page's socket), runtime/composition.py (binds the Redis side).
 """THE CHAT'S PUSH (Areen, 15 Dec: a reply shows the moment it is ready, the 10 s poll only as the fallback).
@@ -24,8 +24,11 @@ from typing import Any, Protocol
 
 logger = logging.getLogger(__name__)
 
-#: the states a payload may carry
-THINKING, DONE, FAILED, LIVE = "thinking", "done", "failed", "live"
+#: the states a payload may carry. ONE TURN PER MESSAGE, IN ORDER (20 Dec): "thinking" with no words is the first sign
+#: the worker is on message `key` (the page moves its one mark under it); "thinking" with `doing` is one of its steps;
+#: "live" its text so far; "retrying" its model call failed and is asked once more; "done" | "failed" | "stopped" its
+#: end (the page then fetches the checked reply). A turn nobody typed carries `unasked: true` on its first push.
+THINKING, DONE, FAILED, LIVE, RETRYING, STOPPED = "thinking", "done", "failed", "live", "retrying", "stopped"
 #: THE WORKSPACE'S PUSHES (contract workspace-v1 8.7): Opus opens a view, a card lands in the chat, a study and its
 #: workers move. Sent with publish_event; each may carry its turn's `key`, so the page puts it where its event began.
 VIEW, CARD, STUDY, WORKER = "view", "card", "study", "worker"
@@ -36,7 +39,7 @@ EVENT_FIELDS = ("show", "card", "study", "worker", "study_id", "live_card")
 LIVE_FIELDS = ("text", "plan", "lines", "thought_s")
 LIVE_TEXT_CHARS = 8000
 #: every field a pushed payload may have (api/v1/ws.py forwards nothing else)
-FIELDS = frozenset({"key", "status", "doing", *LIVE_FIELDS, *EVENT_FIELDS})
+FIELDS = frozenset({"key", "status", "doing", "unasked", *LIVE_FIELDS, *EVENT_FIELDS})
 
 
 class ChatListener(Protocol):
@@ -56,19 +59,21 @@ def set_chat_push(publish: Callable[[str, str], None] | None, listen: Callable[[
     _publish, _listen = publish, listen
 
 
-def payload(key: str, status: str, doing: str = "") -> dict[str, Any]:
+def payload(key: str, status: str, doing: str = "", *, unasked: bool = False) -> dict[str, Any]:
     out: dict[str, Any] = {"key": str(key), "status": status}
     if doing:
         out["doing"] = str(doing)[:120]
+    if unasked:
+        out["unasked"] = True
     return out
 
 
-def publish(session_id: str, key: str, status: str, doing: str = "") -> None:
+def publish(session_id: str, key: str, status: str, doing: str = "", *, unasked: bool = False) -> None:
     """Tell a page watching this conversation what its reply is doing. Never raises: the poll is the fallback."""
     if _publish is None:
         return
     try:
-        _publish(str(session_id), json.dumps(payload(key, status, doing)))
+        _publish(str(session_id), json.dumps(payload(key, status, doing, unasked=unasked)))
     except Exception:  # noqa: BLE001 - a push that fails is caught up by the page's poll
         logger.info("chat push: not sent - session=%s", session_id, exc_info=True)
 
@@ -139,6 +144,7 @@ def listener(session_id: str) -> ChatListener | None:
     return _listen(str(session_id)) if _listen is not None else None
 
 
-__all__ = ["CARD", "DONE", "EVENT_FIELDS", "FAILED", "FIELDS", "LIVE", "LIVE_CARD", "STUDY", "THINKING", "VIEW", "WORKER",
+__all__ = ["CARD", "DONE", "EVENT_FIELDS", "FAILED", "FIELDS", "LIVE", "LIVE_CARD", "RETRYING", "STOPPED", "STUDY",
+           "THINKING", "VIEW", "WORKER",
            "ChatListener", "event_payload", "listener", "live_payload", "payload", "publish", "publish_event",
            "publish_live", "set_chat_push"]

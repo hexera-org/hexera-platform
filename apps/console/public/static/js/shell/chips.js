@@ -1,9 +1,8 @@
-// Responsibility: Hold the chips under the chat box and the notes box - the files attached and the faces picked - and draw them.
+// Responsibility: Hold the chips under the chat box - the files attached and the faces picked - and draw them.
 // Boundaries: state and DOM for the chip row only; uploading a file (shell/attach.js) and picking a face (viewer/face_pick.js) add chips here.
 
-/* THE CHIP ROW UNDER EACH BOX. One row per box ("chat", "notes"), empty and invisible until something is attached
- * or picked. The row's state lives here, not in the DOM: the notes box is redrawn with the plan card, and its chips
- * must survive that, so mount() draws the row again from what is held.
+/* THE CHIP ROW UNDER THE BOX. One row per box (only "chat" today), empty and invisible until something is attached
+ * or picked. The row's state lives here, not in the DOM, so mount() draws the row again from what is held.
  *
  *   add(box, {kind: "image" | "file" | "face", label, value, thumb?, title?, pending?, onRemove?}) -> key
  *   update(box, key, patch), remove(box, key), clear(box), items(box)
@@ -135,7 +134,7 @@ export function payload(name) {
  * context (setContext / getContext / onContext); this draws it. Clicking a build, a plot point, a grid cell or a
  * pipeline input sets it; × clears it. It stays until changed: it follows what is shown, not one message.
  *
- *   setAbout(ctx) = registry.setContext(ctx)   clearAbout()   about() -> {context, label} | null
+ *   clearAbout()   (it is set through registry.setContext)
  *   mountAbout(anchor): its row, put right before `anchor` (the chat box) */
 let _aboutHost = null;
 const aboutNow = () => { const c = getContext(); const label = aboutLabel(c); return label ? { context: c, label } : null; };
@@ -174,9 +173,7 @@ onContext(() => {
   for (const fn of _listeners) { try { fn("about", ab ? [ab] : []); } catch (e) { console.warn("chips listener", e); } }
 });
 
-export function setAbout(context) { setContext(context); }
 export function clearAbout() { setContext(null); }
-export function about() { return aboutNow(); }
 
 export function mountAbout(anchor) {
   if (!anchor) return null;

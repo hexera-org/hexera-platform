@@ -44,7 +44,7 @@ class Markers:
 
 
 def _caps():
-    from meshpipeline.cad.repair_v4 import model_ledger
+    from meshpipeline.cad.repair import model_ledger
 
     return model_ledger.WAVE_CAPS_USD
 
@@ -174,7 +174,7 @@ def test_the_shard_ledger_carries_the_wave_types_cap(tmp_path) -> None:
 def test_a_shard_started_with_another_wave_type_is_refused(tmp_path) -> None:
     m = Markers()
     ev.plan_wave(ev.WAVES["dev_search"], wave_id="w", n_shards=2, markers=m, n_files=10).open_ledger(0, tmp_path / "a", m)
-    from meshpipeline.cad.repair_v4 import model_ledger
+    from meshpipeline.cad.repair import model_ledger
 
     with pytest.raises(model_ledger.ShardArithmeticError):
         model_ledger.WaveLedger.for_shard("checkpoint", wave_id="w", n_shards=2, shard_index=1,

@@ -12,8 +12,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-
-from meshpipeline.engineer.ports import Recorded, reply
+from tests.unit.engineer.recorded import Recorded, reply
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 SID = "00000000-0000-0000-0000-0000000000b2"
@@ -76,7 +75,8 @@ def test_a_question_with_an_unchecked_number_is_never_sent_in_part(tmp_path):
     out = asyncio.run(s.talk("make it good"))
     said = " ".join(out.messages)
     assert "1.75" not in said and "fine" not in said and "Shall I" not in said, said
-    assert said == "Could you say a little more about what you want from the mesh?"
+    # (Opus is asked again from the facts first - end_to_end R8; it gave no words here, so the plain notice goes)
+    assert said.startswith("The engineer's question quoted numbers that could not be checked"), said
 
 
 # ------------------------------------------------------------------------------- 2. during a run: one voice

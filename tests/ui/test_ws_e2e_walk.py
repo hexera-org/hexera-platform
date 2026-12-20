@@ -21,8 +21,6 @@ import os
 import time
 from pathlib import Path
 
-import pytest
-
 WIDTHS = [(1280, 800), (1440, 900), (1920, 1080), (2560, 1440)]
 MODE = os.environ.get("WS_WALK_MODE", "mock")
 OUT = Path(os.environ["WS_WALK_OUT"]) if os.environ.get("WS_WALK_OUT") else None
@@ -246,6 +244,10 @@ def _open(page, url: str, fresh: bool = False) -> None:
     if fresh:
         page.evaluate("localStorage.clear()")
         page.open(url, ready=READY)
+    if MODE == "real" and USER and page.evaluate("localStorage.getItem('mg_uid') || ''") != USER:
+        # the owner on a stack with no sign-in: the page's saved identity (api/client.js), never a ?user= in the address
+        page.evaluate(f"localStorage.setItem('mg_uid', {json.dumps(USER)})")
+        page.open(url, ready=READY)
     if MODE != "real" and "mock=1" in url:
         page.wait_for("document.documentElement.dataset.wsDemo === 'ready'", timeout=90, what="the demo part")
     page.wait_for("(async () => { await globalThis.__hexeraWorkspacePackages; return true; })()", timeout=60,
@@ -256,7 +258,7 @@ def _open(page, url: str, fresh: bool = False) -> None:
 def _url(base_url: str) -> str:
     if MODE == "real":
         if USER:
-            return f"{base_url}/ui?user={USER}&session={PART}"
+            return f"{base_url}/ui?session={PART}"
         return f"{base_url}/ui" + (f"#{PART}" if PART else "")
     return f"{base_url}/ui?mock=1"
 
@@ -297,9 +299,9 @@ def test_workspace_walk(browser, base_url):
                                  " return R.windows().map((w) => w.id); } catch (e) { return null; } })()")
     finally:
         browser.close_page(probe)
-    baseline = windows is None
-    # Before the frame lands, shoot today's console the same way: a baseline to compare round 1 against.
-    steps = [(0, "console_today", "", [])] if baseline else REAL_STEPS if MODE == "real" else MOCK_STEPS
+    # the workspace registry must import: a page whose frame did not load fails here, never skips
+    assert windows is not None, "the workspace registry did not import on the page"
+    steps = REAL_STEPS if MODE == "real" else MOCK_STEPS
     if OUT:
         OUT.mkdir(parents=True, exist_ok=True)
     shots, hard = [], []
@@ -349,8 +351,6 @@ def test_workspace_walk(browser, base_url):
                                                                                             time.gmtime()),
                                                           "windows": windows, "shots": shots}, indent=1))
         _sheet(OUT, shots)
-    if baseline:
-        pytest.skip(f"the workspace frame (package 01) has not merged here yet; {len(shots)} baseline pictures")
     errors = sorted({e for s in shots for e in s["errors"]})
     assert not errors, "the walk hit page or console errors:\n  " + "\n  ".join(errors[:12])
     assert not hard, "polish faults a user would see:\n  " + "\n  ".join(hard[:20])

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from meshpipeline.contracts.failure_cause import FailureCause
 from meshpipeline.engines.cad_fidelity import gate_cad_fidelity
-from meshpipeline.engines.gates import GateCtx, GateFeedback, GateSpec, refuse
+from meshpipeline.engines.gates import GateCtx, GateFeedback, GateSpec, not_judged, refuse
 from meshpipeline.engines.passage import PASSAGE_FLOOR_CELLS
 from meshpipeline.engines.region_check import gate_port_areas
 from meshpipeline.engines.resolution_policy import CELL_LIMIT_PROVES, gate_cell_limit
@@ -32,11 +32,11 @@ def _polymesh_is_complete(pm: Path, engine_label: str) -> tuple[bool, str]:
         return False, (
             f"constant/polyMesh is incomplete - missing {missing}. An OpenFOAM mesh is the whole "
             f"set {list(_POLYMESH_REQUIRED)}; no solver or reader can open it without them. "
-            f"{engine_label} did not finish writing the mesh - run_mesh again.")
+            f"{engine_label} did not finish writing the mesh.")
     empty = [f for f in _POLYMESH_REQUIRED if (pm / f).stat().st_size == 0]
     if empty:
         return False, (f"constant/polyMesh is incomplete - {empty} are present but EMPTY; "
-                       f"{engine_label} was interrupted mid-write. Run run_mesh again.")
+                       f"{engine_label} was interrupted mid-write.")
     return True, ""
 
 
@@ -119,18 +119,17 @@ def _gate_resolution_floor(ctx: GateCtx) -> tuple[bool, str]:
     from meshpipeline.engines.passage_flow import judge_resolution, refuse_under_resolved
     floor = accepted_floor(ctx.workspace, ctx.engine_params) or PASSAGE_FLOOR_CELLS
     verdict = judge_resolution(ctx.manifest_or_load().get("quality") or {}, floor)
+    if verdict.scope == "unmeasured":
+        return True, not_judged("no cells-across measure of the passage on this mesh")
     if verdict.ok:
         return True, ""
-    return False, refuse_under_resolved(
-        verdict,
-        "Fix in meshDict: lower the wall localRefinement cellSize to about 2 x (narrowest radius) "
-        "/ 13 with refinementThickness about one radius, lower maxCellSize, and run_mesh again.")
+    return False, refuse_under_resolved(verdict, "")
 
 
 def _gate_patch_contract(ctx: GateCtx) -> tuple[bool, str]:
     manifest = ctx.manifest_or_load()
     if not (manifest and ctx.intake_patches):
-        return True, ""
+        return True, not_judged("no boundary named at intake to compare the mesh against")
     from meshpipeline.engines.contract import check_contract
     ok, diag = check_contract(
         intake_patches=ctx.intake_patches,
@@ -144,40 +143,6 @@ def _gate_boundary_types(ctx: GateCtx) -> tuple[bool, str]:
     from meshpipeline.engines.bodyfit.deliverable import reconcile_boundary_types
     reason = reconcile_boundary_types(ctx.workspace, ctx.intake_patches or [])
     return (False, reason) if reason else (True, "")
-
-
-def _gate_wall_function_layer(ctx: GateCtx) -> tuple[bool, str]:
-    """CFDREQ-27 on the body-fitted route: answered, never refused, as on cfMesh - its layers are grown off the
-    CAD wall's own triangles, so the wall cell under the first layer is the one the plan sized it for. The gate refuses snappyHexMesh's wall-function layer when it
-    sits under a much thinner cell on more of the wall than the y+ row can leave out, because snappy lays the layer
-    on its snapped wall cells and no setting lifts them; the ladder then moves the run here. cfMesh splits its wall
-    cell to build the layer, so it is the engine that builds that layer, and refusing it would leave the run no
-    engine to move to. What its wall really carries is still measured and told on the y+ row (CFDREQ-19/26)."""
-    return True, ""
-
-
-def wall_function_judged_by_y_plus(lost: dict) -> bool:
-    """LAD-cfd-tmp11: whether the stack the layer row judged short is a wall-function stack - judged by y+ on the wall's
-    area instead (layer_census.y_plus_figures, told with the result), not by its height against the plan."""
-    return str((lost or {}).get("treatment") or "") == "functions"
-
-
-def _gate_layer_stack(ctx: GateCtx) -> tuple[bool, str]:
-    """CFDREQ-28 on cfMesh: the same judgement as snappyHexMesh's - the planned stack kept on under the layer row's
-    share of the wall is refused, so when both engines' meshes miss it the one whose wall is nearer the bar is
-    delivered (engine_fallback.gate_distance, LAD-cfd-9), never the later one only because a gate passed it."""
-    from meshpipeline.engines.cfd_requirements import STACK_KEPT_PCT, stack_lost
-    got = stack_lost(ctx.workspace, ctx.manifest_or_load().get("quality") or {})
-    if not got:
-        return True, ""
-    if wall_function_judged_by_y_plus(got):
-        # LAD-cfd-tmp11: a wall-function stack is judged by y+ on wall area, said with the result (its words carry the
-        # advice where the band holds too little of the wall) - a solver runs the mesh, so it is never refused for this
-        return True, ""
-    return False, refuse(
-        f"The {got['layers']}-layer stack was kept on {got['coverage_pct']:.1f}% of the wall, under the "
-        f"{STACK_KEPT_PCT:.0f}% the layer row needs.",
-        FailureCause.MESH_QUALITY.value, **got)
 
 
 def _gate_quality_floor(ctx: GateCtx) -> tuple[bool, str]:
@@ -221,14 +186,6 @@ FLOW_GATES: tuple[GateSpec, ...] = (
     GateSpec(key="boundary_types", check=_gate_boundary_types, section="GROUPS",
              proves="Each boundary is typed as the solver needs it (wall / symmetry / empty)",
              cause=FailureCause.BOUNDARY_TYPE),
-    # CFDREQ-27: the same gate as snappy's, in the same place; on cfMesh it never refuses (the reason is on the gate)
-    GateSpec(key="wall_function_layer", check=_gate_wall_function_layer, section="MESH",
-             proves="The wall-function first layer sits on cells that suit it - its prism layers are grown on the CAD wall itself",
-             cause=FailureCause.MESH_QUALITY),
-    # CFDREQ-28: the same gate as snappy's, in the same place
-    GateSpec(key="layer_stack", check=_gate_layer_stack, section="MESH",
-             proves="The planned boundary-layer stack stands on the share of the wall the layer row needs (80%)",
-             cause=FailureCause.MESH_QUALITY),
     # SHARED with every flow engine (engines/cad_fidelity.py), and LAST: a sound, correctly named mesh
     # is held to the CAD it was built from - its boundary on the surface, none of the surface
     # missing, the fluid volume the CAD's. The numbers are recorded either way; only a mesh that is

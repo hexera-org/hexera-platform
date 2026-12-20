@@ -15,7 +15,7 @@ _W, _H = 0.12, 0.06                                   # duct section, metres
 
 
 def _fan(polys):
-    """Each polygon fanned from its first vertex, as boundary_triangles_of_polymesh reads a polyMesh."""
+    """Each polygon fanned from its first vertex, as boundary_of_polymesh reads a polyMesh."""
     return np.asarray([[p[0], p[k], p[k + 1]] for p in polys for k in range(1, len(p) - 1)],
                       dtype=np.int64)
 

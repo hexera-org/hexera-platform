@@ -1,8 +1,6 @@
 # Responsibility: Verify a boundary name the file or the stage carries reaches the case under the same spelling on both sides - the declared patch, the staged part and the matcher between them - even when a mesher keeps that name for itself.
-# Boundaries: the name rule, admission's region matching, the engines' region staging and the stage's confirmation; no mesher runs.
+# Boundaries: the name rule, the engines' region staging and the stage's confirmation; no mesher runs.
 from __future__ import annotations
-
-from types import SimpleNamespace
 
 import pytest
 
@@ -16,7 +14,6 @@ from meshpipeline.contracts.patch_names import (
     normalize_declaration,
     same_patch_name,
 )
-from meshpipeline.engines.base import _unassigned_regions, _unmatched_walls
 from meshpipeline.engines.declared_boundary import stage_regions
 from meshpipeline.engines.purposes import PURPOSES
 
@@ -40,9 +37,6 @@ def test_a_part_with_a_reserved_name_matches_the_wall_declared_for_it(parts, as_
     # the user names each wall after the file's part - the only names they can see
     walls = _declared_walls(parts)
     file_names = parts if as_file == "raw" else [safe_solid_name(p) for p in parts]
-    evidence = SimpleNamespace(surface_analysis={"region_names": file_names})
-    assert _unmatched_walls(evidence, walls) == []
-    assert _unassigned_regions(evidence, walls) == []
     staged = stage_regions({n: [i] for i, n in enumerate(file_names)}, walls)
     # every part is written under the declared wall, so every declared wall gets its faces
     assert sorted(staged) == sorted(walls)

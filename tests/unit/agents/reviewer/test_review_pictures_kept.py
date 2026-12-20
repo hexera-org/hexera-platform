@@ -23,7 +23,7 @@ import meshpipeline.agents.reviewer.visual as visual
 from meshpipeline.contracts import model_inference as llm_router
 from meshpipeline.trace import policy as trace_policy
 
-UI = Path(__file__).resolve().parents[4] / "ui" / "js" / "render" / "review_row.js"
+UI = Path(__file__).resolve().parents[4] / "apps" / "console" / "public" / "static" / "js" / "render" / "review_row.js"
 
 
 def _again(monkeypatch, tmp_path, history, *, manifest=_MANIFEST, rounds=()):

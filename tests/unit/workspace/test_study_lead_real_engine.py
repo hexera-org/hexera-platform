@@ -12,15 +12,14 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
+from meshpipeline.engineer.ws_tools import region_swarm as RT
+from meshpipeline.engineer.ws_tools import study_lead as T
+from meshpipeline.engineer.ws_tools import worker as WT
 
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
-from meshpipeline.engineer.ws_tools import region_swarm as RT  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
-from meshpipeline.engineer.ws_tools import worker as WT  # noqa: E402
-
-from .test_study_lead_fakes import Lead, check, says  # noqa: E402
+from .test_study_lead_fakes import Lead, check, says
 
 LIMITS = [{"field": "cells", "op": "<=", "value": 20_000_000}, {"field": "worst_shape", "op": ">=", "value": 0.1}]
 AIM = {"field": "worst_shape", "better": "high", "tolerance": 0.01}
@@ -160,9 +159,8 @@ def test_a_study_runs_on_the_real_engine_from_card_to_best(real):
     st = SS.get_study(sid)
     assert st.status == "ended" and st.best.build == b and st.best.value == 0.23
     # 04's end_study ran hook study_ended at once (no worker out): it does not wake a lead that ended the study
-    # itself, and the phone notice goes once
+    # itself
     assert real.woken == []
-    assert len(real.notices) == 1 and "has ended" in real.notices[0][1]
 
 
 def test_the_swarm_trial_brief_is_taken_by_04s_worker_onto_its_base(real, tmp_path, monkeypatch):

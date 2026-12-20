@@ -30,7 +30,7 @@ def test_cfmesh_plus_structural_is_rejected_as_impossible():
     # the rejected engine may be named ("cfmesh cannot…"); no OTHER engine may be named unsolicited
     assert not any(n in _msg for n in engine_names() if n != "cfmesh"), \
         f"rejection named a replacement engine without being asked: {_msg!r}"
-    assert "ask me to recommend" in _msg   # a recommendation is available ONLY on request
+    assert "an implemented engine meshes this purpose" in _msg and "ask me" not in _msg   # no named engine, no "I will"
 
 
 def test_gmsh_structural_from_solid_body_passes_the_gate():

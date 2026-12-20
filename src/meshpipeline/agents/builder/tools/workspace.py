@@ -6,11 +6,6 @@ import logging
 import os
 from pathlib import Path
 
-#: THE staged surface every engine analyses. A DERIVED workspace artefact - written upstream by the
-#: engine's own tessellator - not the source geometry and not an identity. It carries no unit,
-#: which is precisely why a tool that measures it must also hold the interpretation.
-STAGED_SURFACE = "input.stl"
-
 logger = logging.getLogger(__name__)
 
 
@@ -74,11 +69,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "write_file":      "Writing the mesh spec",
-    "read_file":       "Reading the brief",
-    "list_directory":  "Checking the workspace",
-}
 
 _PROTECTED_PATHS = frozenset({
     "input.stl",

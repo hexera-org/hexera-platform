@@ -1,6 +1,6 @@
 # Responsibility: Verify CHAT-llm12 with a stubbed model: a turn where the app did nothing with the message gives the
-# writer their message and the context only (no did-list, next step or plain sentence to read back); words before any
-# route are answered by the writer, not the intake's questionnaire; the reader's click question is never returned to
+# writer their message and the context only (no did-list, next step or plain sentence to read back); the reader's click
+# question is never returned to
 # be posted as a bubble; the thinnest wall is the part panel's (value and face) and a body's wall is labelled typical;
 # the plan is said as the plan only when it is the cost of the notes as they stand; and the did-list agrees with it
 # before the model speaks.
@@ -12,14 +12,11 @@ import threading
 import time
 import uuid
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-import meshpipeline.agents.intake.message as msg
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import reply_writer as RW
-from meshpipeline.application import geometry_hold as gh
 
 PART = {"bodies": [{"name": "exercise jion", "size_mm": [76.0, 74.0, 42.0], "typical_wall_mm": 9.94}],
         "body_count": 1}
@@ -65,68 +62,10 @@ def test_a_set_claim_on_a_nothing_turn_is_still_caught():
     assert RW.check("I've set 2 mm on the whole part.", b)
 
 
-# 4. before a route
-
-def test_words_before_a_route_are_answered_by_the_writer_with_no_did_list():
-    stub = Stub("Ha, fair. Whenever you like, tell me what you want to do with it.")
-    convo = [{"role": "assistant", "content": "Got your part. What are you meshing this for?"},
-             {"role": "user", "content": "lol fair enough"}]
-    got = asyncio.run(RW.before_route(convo, "lol fair enough", ask_fn=stub))
-    assert got.startswith("Ha, fair")
-    note = _note(stub.sent[0])
-    assert "did_this_turn" not in note and "next_step" not in note and note["stage"] == RW.BEFORE_ROUTE_STAGE
-    # the model sees the question was already asked: it is in the conversation it is given
-    assert any("What are you meshing this for?" in str(m.get("content")) for m in stub.sent[0])
-
-
-def test_words_before_a_route_fall_back_to_one_plain_line():
-    got = asyncio.run(RW.before_route([], "hi", ask_fn=Stub(RuntimeError("down"))))
-    assert got == RW.BEFORE_ROUTE_FALLBACK
-
-
 SID = uuid.UUID("dddd1111-2222-4222-b222-ddddddddddd1")
 
 
-async def _settle_before_route(monkeypatch, content: str, *, note: str = ""):
-    monkeypatch.setattr(gh, "hold_applies", lambda sid: "queue")
-    monkeypatch.setattr(gh, "stored_thermal", lambda sid: (False, ""))
-    monkeypatch.setattr(gh, "upload_check_mode", AsyncMock(return_value="solid"))
-    queued: list = []
-    monkeypatch.setattr(gh, "queue_naming", lambda *a: queued.append(a) or True)
-    repo = MagicMock(); repo.append_message = AsyncMock()
-    inbound = msg.InboundMessage(session_id=SID, owner_id="alice", content=content, organization_id="org-1")
-    messages = [{"role": "assistant", "content": "Got your part."}, {"role": "user", "content": content}]
-    locked = SimpleNamespace(id=SID, owner_id="alice", job_id=None, intake_gate={}, messages=messages)
-    out = await msg._settle_geometry_hold(inbound, AsyncMock(), locked=locked, messages=messages, revision="r1",
-                                          session_repo=repo, logger=MagicMock(), note=note)
-    return out, repo, queued
-
-
-@pytest.mark.asyncio
-async def test_small_talk_before_a_route_goes_to_the_writer_not_the_questionnaire(monkeypatch):
-    out, repo, queued = await _settle_before_route(monkeypatch, "lol fair enough")
-    assert out is not None and out.status is msg.MessageStatus.before_route_talk and out.answered
-    assert out.write_reply == msg.STAGE_BEFORE_ROUTE and not out.reply
-    assert repo.append_message.await_count == 0 and not queued        # the route writes and keeps the reply
-
-
-@pytest.mark.asyncio
-async def test_a_unit_before_a_route_still_goes_to_the_intake(monkeypatch):
-    out, _repo, _q = await _settle_before_route(monkeypatch, "the file is in inches")
-    assert out is None
-
-
 # 2. the reader's click question
-
-def test_the_model_read_never_returns_a_question_to_post(monkeypatch):
-    from meshpipeline.api.v1 import geometry as G
-    from meshpipeline.application import model_spec as SPEC
-    monkeypatch.setattr(G, "_owned_session", AsyncMock(return_value=SimpleNamespace(job_id=None)))
-    monkeypatch.setattr(SPEC, "read_now", lambda session, owner_id="": {
-        "status": "ready", "ask": "Please click the bolt holes."})
-    got = asyncio.run(G.read_check_model(SID, owner_id="alice", organization_id="org-1"))
-    assert got == {"status": "ready"}
-
 
 def test_the_readers_open_question_is_in_the_note_for_the_model(monkeypatch):
     from meshpipeline.application import model_spec as SPEC
@@ -282,7 +221,7 @@ def test_a_part_is_named_as_the_user_sees_it_never_by_its_number(monkeypatch):
 
 
 def test_the_cards_not_possible_row_is_said_as_not_possible():
-    why = "not possible: about 9.1 billion elements; the finest we can do here is 0.4 mm"
+    why = "not possible: about 9.1 billion elements; the finest this part allows is 0.4 mm"
     did = RW.did_from_turn([{"asked": "0.001 mm elements", "status": "not_placed", "why": why}])
     assert did[0]["status"] == RW.NOT_POSSIBLE and did[0]["why"] == why
     b = RW.brief(words="make it 0.001 mm everywhere", stage="plan", did=did)
@@ -411,7 +350,7 @@ GENERAL = {"target": {"kind": "general", "ids": [], "name": "General"},
            "source": "said", "weight": "stated", "quote": "FEA"}
 TINY = {"target": {"kind": "model", "ids": [], "name": "Whole model"}, "what": "Use 0.001 mm elements everywhere.",
         "status": "not_possible",
-        "why": "not possible: about 2.0 x 10^15 elements; the finest we can do here is 0.25 mm",
+        "why": "not possible: about 2.0 x 10^15 elements; the finest this part allows is 0.25 mm",
         "source": "said", "weight": "stressed", "quote": "make it 0.001 mm everywhere"}
 FIVE = {"target": {"kind": "model", "ids": [], "name": "Whole model"}, "what": "Use 5 mm element size throughout",
         "status": "applied", "why": "", "source": "said", "weight": "stated", "quote": "use 5 mm on the whole part"}

@@ -43,36 +43,6 @@ class TestRegionCountOverTheLimit:
         assert check_connected(tmp_path)[0]
 
 
-class TestSoundPassKept:
-    def _pass(self, ws: Path, tag: str) -> None:
-        _polymesh(ws, [0, 0], [1])
-        (ws / "constant" / "polyMesh" / "tag").write_text(tag)
-        (ws / "mesh_quality.json").write_text(json.dumps({"tag": tag}))
-
-    def test_a_broken_last_pass_gives_way_to_the_kept_sound_one(self, tmp_path):
-        from meshpipeline.engines.snappy import drivers as d
-        self._pass(tmp_path, "sound")
-        assert d._keep_sound_mesh(tmp_path)
-        self._pass(tmp_path, "broken")
-        assert d._end_passes(tmp_path, False, "j") is True
-        assert (tmp_path / "constant" / "polyMesh" / "tag").read_text() == "sound"
-        assert json.loads((tmp_path / "mesh_quality.json").read_text())["tag"] == "sound"
-        assert not (tmp_path / d._SOUND_KEEP).exists()
-
-    def test_a_sound_last_pass_stands(self, tmp_path):
-        from meshpipeline.engines.snappy import drivers as d
-        self._pass(tmp_path, "older")
-        d._keep_sound_mesh(tmp_path)
-        self._pass(tmp_path, "newest")
-        assert d._end_passes(tmp_path, True, "j") is True
-        assert (tmp_path / "constant" / "polyMesh" / "tag").read_text() == "newest"
-        assert not (tmp_path / d._SOUND_KEEP).exists()
-
-    def test_nothing_kept_nothing_delivered(self, tmp_path):
-        from meshpipeline.engines.snappy import drivers as d
-        assert d._end_passes(tmp_path, False, "j") is False
-
-
 def test_the_after_switch_rung_reads_no_clock():
     st = {"engine": "snappy", "retry_count": 1, "engine_ladder": {"switches": [{"to": "snappy"}]},
           "resolution_ladder": {"rung": 0, "switched": True},

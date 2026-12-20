@@ -216,7 +216,6 @@ def floor_wedge(ws: Path, spec: dict, points_mm) -> dict:
 #: kept only when the triangles round it come out with area and unfolded; a spot it cannot mend is left and said. The
 #: wall stage is the first net (it makes none, WALL-tmp37); this is the second, and never ends a route.
 RULE_FOLD = "LAD-cfd-tmp76"
-FOLD_MEND = True
 #: the definitions the wall stage counts by (WALL-tmp37, cad/alpha_wrap/folds.py - the same numbers, so both nets
 #: agree): a FLAT FOLD is an edge whose two triangles' unit normals have n1.n2 <= -cos(FOLD_DEG); a SLIVER (the wall's
 #: "needle") has quality 2 r_in / R_circ under SLIVER_QUALITY, or area under SLIVER_AREA_SHARE x the wall's median
@@ -461,7 +460,7 @@ def fold_mend(ws: Path, spec: dict) -> dict:
     """LAD-cfd-tmp76: the wall's flat and folded-flat triangles mended where they are (see RULE_FOLD), the wall file
     written again when anything changed. Returns the record ({} when the wall has none)."""
     from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
-    if not FOLD_MEND or not (ws / BM.SURFACE_STL).exists():
+    if not (ws / BM.SURFACE_STL).exists():
         return {}
     V, T = BM._read_wall(ws)
     cell = median_edge(V, T)                  # (WALL-tmp37: slivers by the median edge, fixed for the mend)
@@ -556,5 +555,5 @@ def fold_mend(ws: Path, spec: dict) -> dict:
     return out
 
 
-__all__ = ["FLOOR_TOL", "FOLD_COS", "FOLD_DEG", "FOLD_MEND", "FOLD_MOVE_MAX_MM", "RULE", "RULE_FOLD", "SLIVER_AREA_SHARE",
+__all__ = ["FLOOR_TOL", "FOLD_COS", "FOLD_DEG", "FOLD_MOVE_MAX_MM", "RULE", "RULE_FOLD", "SLIVER_AREA_SHARE",
            "SLIVER_QUALITY", "bad_triangles", "median_edge", "floor_contact", "fold_mend", "fold_words", "folded_pairs", "mend", "quality"]

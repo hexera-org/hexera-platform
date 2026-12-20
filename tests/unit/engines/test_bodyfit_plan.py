@@ -58,34 +58,6 @@ def test_with_nothing_asked_the_stack_is_ours():
     assert top == pytest.approx(P.LAST_LAYER_REL * 0.001)
 
 
-def _ask(layers: dict, physics: dict | None = None, rows=()):
-    from meshpipeline.engines.cfd_requirements import Ask
-    return Ask({"layers": layers, "physics": physics or {}, "rows": list(rows)}, "bodyfit")
-
-
-def test_a_count_and_first_height_the_user_gave_are_built():
-    ask = _ask({"count": 6, "first_mm": 0.02, "growth": 1.15},
-               rows=[{"id": "r1", "field": "layers:count", "asked": "6 layers"},
-                     {"id": "r2", "field": "layers:first_height", "asked": "0.02 mm"}])
-    lay = P.layer_plan(ask, 0.001, 0.06, "the body's length along the flow")
-    assert lay["layers"] == 6 and lay["first_m"] == pytest.approx(2e-5) and lay["growth"] == 1.15
-    assert ask.rows["r1"]["status"] == "applied" and ask.rows["r2"]["status"] == "applied"
-
-
-def test_a_resolved_wall_from_the_conditions_gets_a_y_plus_one_first_layer():
-    ask = _ask({"y_plus": 1.0, "treatment": "resolved"}, {"fluid": "air", "velocity_ms": 40.0, "flow": "external"},
-               rows=[{"id": "c1", "field": "layers:y_plus", "asked": "y+ about 1"}])
-    lay = P.layer_plan(ask, 0.002, 1.0, "the body's length along the flow")
-    assert 1e-6 < lay["first_m"] < 5e-5
-    assert lay["layers"] >= 5
-    assert ask.rows["c1"]["status"] in ("applied", "nearest")
-
-
-def test_no_layers_asked_builds_none():
-    ask = _ask({"count": 0}, rows=[{"id": "r1", "field": "layers:count", "asked": "no layers"}])
-    assert P.layer_plan(ask, 0.001, 0.06, "x")["layers"] == 0
-
-
 def test_route_a_passing_every_check_is_delivered_and_b_is_not_needed():
     assert P.pick({"mesh_ok": True, "fatal": []}, None)[0] == "A"
 
@@ -106,11 +78,12 @@ def test_neither_passing_delivers_the_sound_one_with_fewer_misses_then_more_laye
 
 
 def test_the_not_closed_words_are_plain_and_say_the_way_on():
-    w = P.not_closed_words(166, 214, user_named=False)
+    w = P.not_closed_words(166, 214)
     assert w == ("Your file is not one closed solid (it has 166 loose faces and 214 open edges), so hex core "
-                 "cannot wrap it. The standard mesher builds this mesh instead.")
-    w = P.not_closed_words(0, 1, user_named=True)
-    assert "(it has 1 open edge)" in w and w.endswith("Upload it as a closed solid, or pick another mesher.")
+                 "cannot wrap it. No other mesher was tried in its place: the file needs closing first, or another "
+                 "mesher.")
+    assert "(it has 1 open edge)" in P.not_closed_words(0, 1)
+    assert "standard mesher" not in w
 
 
 def test_the_spec_round_trips(tmp_path):
@@ -162,16 +135,10 @@ def test_the_finalize_counts_layers_against_the_plan(tmp_path):
     from meshpipeline.engines.bodyfit.finalize import planned_first_of, requested_layers_for
     (tmp_path / P.SPEC_FILE).write_text(json.dumps({"layers": 8, "first_m": 2e-5}))
     assert requested_layers_for(tmp_path) == (8, 0, 8)
+    # cfd.md R10: the user's words are Opus's to read; a count in request.txt never sets the hex core's target
+    (tmp_path / "request.txt").write_text("please use 12 prism layers")
+    assert requested_layers_for(tmp_path) == (8, 0, 8)
     assert planned_first_of(tmp_path) == pytest.approx(2e-5)
-
-
-def test_a_thin_first_layer_still_meets_the_wall_cell():
-    n, g = P.reach_core(1.5e-5, 0.0005, 10, 1.2)
-    assert 1.5e-5 * g ** (n - 1) >= P.TOP_MIN_REL * 0.0005 * (1 - 1e-9)
-    assert P.stack_height(1.5e-5, g, n) <= P.MAX_STACK_REL * 0.0005 * (1 + 1e-9)
-    assert n <= P.MAX_LAYERS and g <= P.MAX_GROWTH
-    assert P.reach_core(1.5e-5, 0.0005, 10, 1.2, growth_fixed=True)[1] == 1.2
-    assert P.reach_core(1e-4, 0.0005, 5, 1.2) == (5, 1.2)            # already there: unchanged
 
 
 def test_a_route_a_mesh_with_faces_past_70_degrees_sends_the_run_to_route_b():
@@ -532,17 +499,8 @@ def test_past_the_aim_the_words_say_what_the_part_needs():
     est = lambda hh: int(30_000_000 * (0.001 / hh) ** 2)            # noqa: E731
     h, n, words = P.fit_budget(wall_m=0.001, budget=20_000_000, estimate=est)
     assert h > 0.001 and n <= 20_000_000
-    assert "30 million" in words and "20 million" in words and "type a cell count" in words
-    h, n, words = P.fit_budget(wall_m=0.001, budget=5_000_000, estimate=est, typed=True)
-    assert "you asked for" in words and "30 million" in words
-
-
-def test_a_plan_over_an_hour_says_so_before_the_run():
-    assert P.long_plan_words(2_000_000) == ""
-    cells = (P.LONG_PLAN_MIN + 30) * 60 * P.PLAN_CELLS_PER_S
-    said = P.long_plan_words(cells)
-    assert "million cells" in said and "type a cell count" in said.lower()
-    assert P.plan_minutes(cells) > P.LONG_PLAN_MIN
+    # told to the engineer, who sets the count or the wall size on the build - never words for the user to type
+    assert "30 million" in words and "20 million" in words and "count target" in words and "type" not in words
 
 
 def test_a_route_past_the_cells_built_without_asking_is_never_delivered(monkeypatch):

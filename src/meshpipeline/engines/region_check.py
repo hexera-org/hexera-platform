@@ -378,14 +378,17 @@ def _mouth_kept(ctx, misses: list[dict]) -> list[dict]:
 def gate_port_areas(ctx) -> tuple[bool, str]:
     """The shared gate: every declared inlet/outlet delivered at about the size of its opening -
     the one measured on the geometry, else the one declared. A manifest without patch areas (an
-    engine that does not record them) is not judged."""
+    engine that does not record them) is not judged, and not listed as a passed check."""
     from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.engines.gates import refuse
+    from meshpipeline.engines.gates import not_judged, refuse
     manifest = ctx.manifest_or_load()
     delivered = delivered_areas(manifest)
     if not delivered:
-        return True, ""
+        return True, not_judged("the mesh records no port areas to compare")
     expected = expected_port_areas(ctx.intake_patches, measured_openings(manifest))
+    if not any(_num(delivered.get(name)) is not None for name in expected):
+        # no declared inlet/outlet with a size to hold a delivered patch to: nothing compared
+        return True, not_judged("no declared opening with a size to compare the mesh's ports against")
     misses = port_area_misses(delivered, {k: a for k, (a, _) in expected.items()})
     for m in misses:
         m["expected_from"] = expected[m["name"]][1]
@@ -405,8 +408,7 @@ def gate_port_areas(ctx) -> tuple[bool, str]:
     detail = (f"the mesh's {said} - the patch is not that opening: it took in faces round it, or "
               "the mesh fills a different region than the fluid")
     return False, refuse(
-        f"[PORT_REGION] {detail}. Bind each port to its own opening face (in gmsh, leave the "
-        "port groups out of gmsh_spec.json and the engine binds them), then run_mesh again.",
+        f"[PORT_REGION] {detail}.",
         FailureCause.PATCH_NOT_CAPTURED, detail=detail, misses=misses)
 
 

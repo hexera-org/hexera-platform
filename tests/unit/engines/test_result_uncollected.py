@@ -10,7 +10,6 @@ from meshpipeline.adapters.mesh_execution.cloud_run_client import (
     _uncollected,
 )
 from meshpipeline.contracts.mesh_execution import RC_INFRASTRUCTURE
-from meshpipeline.engines.snappy.judge import _repair_message
 
 _REMOTE = {"rc": 0, "timed_out": False,
            "quality": {"cells": 7004293, "faces": 22029824, "mesh_ok": False}}
@@ -35,29 +34,3 @@ def test_a_failure_before_any_result_is_still_the_plain_marker():
     assert RESULT_UNCOLLECTED_MARKER not in r["log_tail"]
 
 
-def test_the_judge_tells_the_planner_to_shrink_the_mesh_when_the_archive_was_over_cap():
-    r = _uncollected("snappy", _REMOTE, _Over("archive is 557411851 bytes, over the 536870912 cap"))
-    msg = _repair_message("rc", r, {})
-    assert "TOO LARGE TO COLLECT" in msg and "REDUCE max_cells" in msg
-    assert "never started" not in msg
-
-
-def test_the_judge_keeps_the_never_started_advice_for_a_true_dispatch_failure():
-    msg = _repair_message("rc", _fail("snappy", "ConnectionError: no route"), {})
-    assert "never started" in msg and "Resubmit this plan unchanged" in msg
-
-
-def test_an_uncollected_result_for_another_reason_asks_for_an_unchanged_resubmit():
-    r = _uncollected("snappy", _REMOTE, OSError("disk full"))
-    msg = _repair_message("rc", r, {})
-    assert "RESULT NOT COLLECTED" in msg and "resubmit this plan unchanged" in msg
-
-
-def test_exit_137_is_read_as_out_of_memory_not_a_setup_issue():
-    # shell_tube_bundle_009 (job f5ae41d3): two runs on the 16 GiB task ended rc=137 and the
-    # planner was told to try strict quality and a larger domain - a bigger mesh
-    text = _repair_message("rc", {"rc": 137, "timed_out": False, "log_tail": ""}, {})
-    assert "KILLED FOR MEMORY" in text and "REDUCE" in text
-    assert "larger domain_margin" not in text
-    plain = _repair_message("rc", {"rc": 1, "timed_out": False, "log_tail": ""}, {})
-    assert "setup issue" in plain

@@ -410,10 +410,10 @@ def _assign(out: list[dict], und: dict, facts: dict) -> None:
 
 
 # ------------------------------------------------------------------ what the check tells ----
-#: THE CHECK'S PLAIN LINES (placeholder rules, docs/RULES.md CHECK-n): a doubt about what the user
+#: THE CHECK'S PLAIN LINES (CHECK-1..3: doubt, roles_question, fitting_note): a doubt about what the user
 #: said the part is, the way the fluid goes when the roles are a guess, and what a fitting's flow
-#: region leaves out. Each is one line the card shows and the plan carries.
-RULE_DOUBT, RULE_ROLES_ASK, RULE_FITTING = "CHECK-1", "CHECK-2", "CHECK-3"
+#: region leaves out. Each is one line the card shows and the plan carries - off Opus's part only
+#: (application/geometry_check._proposal): there Opus reads the part and says what is open itself.
 #: Classes whose name says the two ends differ in size.
 _SIZE_CHANGES = ("reducer", "diffuser")
 #: Classes with exactly two openings, and with three or more.

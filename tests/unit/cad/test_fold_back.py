@@ -33,25 +33,13 @@ def test_a_fold_is_a_warning_on_the_stage_and_names_its_faces():
     """MESH-1: a readable solid is meshed, never stopped. The fold is still measured and named (the FEA engine reads
     it), and the stage warns of it beside the CAD check's own findings: the repair's inspection finds nothing in a
     knife edge (valid CAD), so the fold is said from our measure (fea_check._suspects)."""
-    from meshpipeline.application.fea_check import TRY_ANYWAY, blocker, fold_back_message, warnings
+    from meshpipeline.application.fea_check import TRY_ANYWAY, blocker, warnings
 
     facts = _facts(fx.wedge(0.2))
     assert blocker(facts) == ("", "", "")
-    said, _ = fold_back_message(facts)
-    assert "paper-thin fold" in said and "Face_" in said
     warned = warnings(facts)
     assert any("paper-thin fold" in w and "Face_" in w for w in warned) and warned[-1] == TRY_ANYWAY
-    assert fold_back_message(_facts(fx.wedge(20.0))) == ("", "")
-
-
-def test_no_mesh_built_is_said_as_that_never_as_bad_elements():
-    from meshpipeline.contracts.failure_cause import _fea_quality
-    from meshpipeline.engines.fea_driver import ladder_words
-
-    passes = [{"pass": 1, "built": False, "bad_surfaces": [34, 35]}, {"pass": 2, "built": False, "bad_surfaces": []}]
-    assert "built a mesh - the fill could not start" in ladder_words(passes, [{"lever": "LAD-fea-2"}])
-    what, nxt = _fea_quality({"fea": True, "built_none": True, "passes": 2})
-    assert "could not fill this part" in what and "degenerate" not in what and "sliver or fold" in nxt
+    assert not any("paper-thin fold" in w for w in warnings(_facts(fx.wedge(20.0))))
 
 
 # ------------------------------------------- on top of each other, measured (24 Oct, real assemblies) ----

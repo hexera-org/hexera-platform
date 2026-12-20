@@ -15,7 +15,6 @@ from meshpipeline.engines.base import (
     FlowSupport,
     InputContract,
     MeshCapability,
-    ParamSpec,
     RunPolicy,
     TurfRow,
 )
@@ -47,26 +46,6 @@ def _gates() -> tuple:
     return VMTK_GATES
 
 
-def _run_enricher():
-    from meshpipeline.engines.vmtk.vmtk_runner import run_enricher
-    return run_enricher
-
-
-def _authoring_tool():
-    from meshpipeline.engines.vmtk.authoring import AUTHORING_TOOL
-    return AUTHORING_TOOL
-
-
-def _authoring_validate():
-    from meshpipeline.engines.vmtk.authoring import validate
-    return validate
-
-
-def _recommend():
-    from meshpipeline.engines.vmtk.authoring import recommend
-    return recommend
-
-
 def _review_rubric():
     from meshpipeline.engines.vmtk.criteria import REVIEW_AXES
     return REVIEW_AXES
@@ -80,6 +59,13 @@ def _criteria():
 def _review_renderer():
     from meshpipeline.engines.vmtk.review_renderer import RENDERER
     return RENDERER
+
+
+def _run_driver():
+    # A TYPED VMTK IS THE AI MESH ENGINEER'S (engines/cfd_engineer: Opus builds with it through a part, looks and
+    # fixes, engineer/routes/vmtk_cfd)
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
 
 
 # vmtk ships the richest artifact set in the product - the lumen it was given, the centerlines
@@ -217,14 +203,6 @@ SPEC = EngineSpec(
             "stenoses, where a sparse surface triangle count may also need subdivision "
             "before meshing - so layer coverage may fall short where the lumen is narrowest.",
         ),
-        intake_params=(
-            ParamSpec(
-                key="wall_layers", values=("on", "off"), default="on",
-                ask="Should the mesh inflate NEAR-WALL boundary layers inside the lumen wall "
-                    "(needed whenever wall shear stress or the near-wall gradient matters), or "
-                    "is a plain tetrahedral fill enough?",
-            ),
-        ),
         # fills the INSIDE of a supplied closed surface -> a fluid volume mesh. Same physical
         # capability as the wrap-and-fill flow engines; the technique + output format differ.
         # INTERNAL only: vmtk tetrahedralizes the lumen ENCLOSED by the surface,
@@ -303,14 +281,11 @@ SPEC = EngineSpec(
             "submitted lumen rather than eyeballed, so a screenshot would add cost, not signal."
         ),
         _load_gates=_gates,
-        _load_run_enricher=lambda: _run_enricher(),
-        _load_authoring_tool=_authoring_tool,
-        _load_authoring_validate=_authoring_validate,
-        _load_recommend=_recommend,
         _load_review_rubric=_review_rubric,
         _load_criteria=_criteria,
         _load_viewer_surface=_viewer_surface,
         _load_review_renderer=_review_renderer,
+        _load_run_driver=_run_driver,
         render_artifacts=_RENDER_ARTIFACTS,
         inspection_targets=_INSPECTION_TARGETS,
         _load_target_obligations=lambda: _target_obligations,
@@ -344,7 +319,7 @@ SPEC = EngineSpec(
             # FACTUAL consumers of a VTK-native tet volume mesh - not a domain claim
             solvers=("OpenFOAM", "SimVascular/svSolver", "FEniCS/dolfinx", "SU2", "Elmer"),
         ),
-        # a tetrahedral lumen fill with optional near-wall layers (the wall_layers param)
+        # a tetrahedral lumen fill with near-wall layers (Opus sets them on its own build)
         delivered_mesh=DeliveredMesh(cells="tetrahedral", walls="body-fitted", prism_layers=True),
         run_policy=RunPolicy(
             required_files=("vmtk_spec.json",),
@@ -356,18 +331,13 @@ SPEC = EngineSpec(
             # and the Fluent aorta's fill was cut there and the run moved to snappy.
             run_timeout=lambda: min(3000, rtcfg.OPENFOAM_COMMAND_TIMEOUT * 3),
             watched=True,
-            timeout_hint=("A fill that makes no progress for the stall window is stuck, not slow: "
-                          "raise edge_length_factor (coarser cells relative to the radius) - but "
-                          "not past 0.16, the 12-cells-across floor a CFD mesh must keep - or use "
-                          "fewer boundary_layers, then run_mesh again."),
+            timeout_hint=("A fill that makes no progress for the stall window is stuck, not slow; "
+                          "the repair ladder's thinner and layer-free rungs come next."),
             ok_guidance="Valid tetrahedral mesh (no fatal defects) - call submit_mesh.",
             fail_label="vmtk pipeline failed",
-            fail_hint=("Adjust the strategy via configure_mesh (coarser edge_length_factor, fewer "
-                       "boundary_layers, or enable capping if the lumen has open profiles) and "
-                       "run_mesh again."),
+            fail_hint="No rung of the VMTK repair ladder produced a valid mesh.vtu.",
             submit_marker="mesh.vtu",
             submit_ok_key="volume_mesh",
-            submit_hint=("No volume mesh built yet. configure_mesh writes vmtk_spec.json, then call "
-                         "run_mesh; only submit once run_mesh reports a valid mesh.vtu."),
+            submit_hint="No mesh built yet: the AI mesh engineer's VMTK route runs the plan before submitting.",
         ),
 )

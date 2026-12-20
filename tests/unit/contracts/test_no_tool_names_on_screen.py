@@ -9,7 +9,6 @@ import pytest
 
 from meshpipeline.contracts import display_names as DN
 from meshpipeline.engines.registry import ENGINE_CATALOG, engine_label, engine_names
-from meshpipeline.pipeline import cfd_wrap as cw
 from meshpipeline.pipeline import engine_fallback as lad
 
 _TOOL = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(t) for t in DN.TOOL_NAMES) + r")(?![\w-])", re.I)
@@ -38,21 +37,19 @@ def test_every_switch_note_and_account_is_plain():
     fail = lad.Failure(kind="ENGINE", cause="engine_crashed", reason="it stopped before it finished the mesh")
     specs = {k: s for k, s in ENGINE_CATALOG.items() if s.implemented}
     for frm, to in itertools.permutations(sorted(specs), 2):
-        changes = lad._kind_changes(specs[frm], specs[to])
-        for text in (lad.switch_note(frm, to, fail), lad.switch_note(frm, to, fail, changes),
-                     cw.step_note(frm, to, "its first layer sat under much thinner cells")):
-            _clean(text)
-            assert text[:1].isupper(), text
+        text = lad.switch_note(frm, to, fail)
+        _clean(text)
+        assert text[:1].isupper(), text
         rec = {"attempts": [{"attempt": 1, "engine": frm, "reason": fail.reason},
                             {"attempt": 2, "engine": to, "kind": "passed"}],
-               "switches": [{"from": frm, "to": to, "reason": fail.reason, "changes": list(changes)}],
+               "switches": [{"from": frm, "to": to, "reason": fail.reason}],
                "delivered_by": to}
         for text in [*lad.attempts_account(rec), lad.delivered_note(rec)]:
             _clean(text)
 
 
 def test_the_next_attempts_levers_name_no_tool():
-    for row in (*lad.GATE_LEVERS.values(), lad.HARD_NON_ORTHO_LEVERS, lad.LAYER_STACK_RELATIVE_LEVER):
+    for row in (*lad.GATE_LEVERS.values(), lad.HARD_NON_ORTHO_LEVERS):
         for words in row.values():
             _clean(words)
 
@@ -96,7 +93,7 @@ def test_the_meshers_raw_output_never_reaches_a_screen():
     root = Path(__file__).resolve().parents[3]
     raw = re.compile(r"executor_?[oO]utput")
     where = [root / "src" / "meshpipeline" / "api", root / "src" / "meshpipeline" / "events",
-             root / "apps" / "console", root / "ui" / "js", root / "packages" / "hexera-api-client"]
+             root / "apps" / "console", root / "packages" / "hexera-api-client"]
     seen = [str(p.relative_to(root)) for d in where if d.exists() for p in d.rglob("*")
             if p.is_file() and p.suffix in {".py", ".ts", ".tsx", ".js", ".jsx", ".vue"}
             and "node_modules" not in p.parts and raw.search(p.read_text(errors="ignore"))]

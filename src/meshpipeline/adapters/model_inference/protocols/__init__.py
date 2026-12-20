@@ -91,23 +91,16 @@ def _registry() -> dict[str, WireProtocol]:
     # ChatCompletions for it - because it would "probably work" - would send a chat-shaped
     # request to an API whose request and response are different on every axis the product uses,
     # which fails later, more confusingly, and only after the tokens are paid for. Every shipped
-    # route now resolves to "openai", so this entry is the live path; chat serves the two
-    # providers a deployment can still point a role back at.
+    # route now resolves to "openai", so this entry is the live path; chat serves the
+    # provider a deployment can still point a role back at (DeepInfra).
     # `anthropic` speaks the third protocol the header above anticipated: the Messages API, through
     # the official SDK. Its module imports the SDK only when a call is made, so registering it
     # costs a deployment that never points a role at anthropic nothing.
-    return {"deepinfra": chat, "deepseek": chat, "openai": Responses(),
+    return {"deepinfra": chat, "openai": Responses(),
             "anthropic": AnthropicMessages()}
 
 
 _CACHE: dict[str, WireProtocol] | None = None
-
-
-def registered() -> list[str]:
-    global _CACHE
-    if _CACHE is None:
-        _CACHE = _registry()
-    return sorted(_CACHE)
 
 
 def protocol_for(provider: str) -> WireProtocol:

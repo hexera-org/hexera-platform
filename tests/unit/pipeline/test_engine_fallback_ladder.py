@@ -1,4 +1,10 @@
 # Responsibility: Verify the engine fallback ladder switches only when another engine delivers the approved mesh, and offers - never delivers - anything less.
+# KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7 and 9): the ladder, its offers and the word readers
+# below run only on a kept route's run. The states here are REAL kept 2D flow runs - the declaration a 2D intake
+# admits (a single 'empty' front/back patch; cfMesh from a body surface outside a body, gmsh from a fluid domain), and
+# the owner the run's own start records (opus_run.owner_of: "kept"), never a forged one. Every 3D flow run is Opus's,
+# so the snappyHexMesh / VMTK / hex-core rungs and the cfMesh <-> snappyHexMesh same-contract switch these tests once
+# pinned on 3D states are no run's (on Opus's run: tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import asyncio
@@ -8,43 +14,69 @@ import pytest
 
 import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
+from meshpipeline.application.final_result import GO_AGAIN
 from meshpipeline.engines.registry import engine_names, engines_producing_topology, get_spec
 from meshpipeline.pipeline import engine_fallback as lad
+from meshpipeline.pipeline import opus_run
 
-EXTERNAL = [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}]
+#: the one spanwise patch a true 2D OpenFOAM case is declared with (engines/base: missing_empty_patch_2d)
+EMPTY_2D = {"name": "frontAndBack", "type": "empty"}
+EXTERNAL = [{"name": "body", "type": "wall"}, {"name": "farfield", "type": "farfield"}, EMPTY_2D]
 INTERNAL = [{"name": "inlet", "type": "inlet"}, {"name": "outlet", "type": "outlet"},
-            {"name": "wall", "type": "wall"}]
+            {"name": "wall", "type": "wall"}, EMPTY_2D]
+
+
+def _kept(s: dict) -> dict:
+    """The owner the run's start records for this state (pipeline/engine_select via opus_run.owner_of) - read, never
+    set: a state Opus would own is no fixture of the kept ladder."""
+    assert "2D" in get_spec(str(s.get("engine"))).input_contract.dimensionalities, f"{s.get('engine')} meshes no 2D"
+    owner = opus_run.owner_of(s)
+    assert owner == opus_run.OWNER_KEPT, f"{s.get('engine')} {s.get('dimensionality')} is Opus's run, not a kept one"
+    return {**s, opus_run.RUN_OWNER: owner}
 
 
 def _external(**kw) -> dict:
+    """A kept 2D external flow on cfMesh, from the body's surface."""
     s = {"job_id": "j", "engine": "cfmesh", "engine_source": lad.SOURCE_SUGGESTED,
-         "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "3D",
+         "purpose": "external_cfd", "input_kind": "body-surface", "dimensionality": "2D",
          "intake_patches": [dict(p) for p in EXTERNAL], "engine_params": {},
-         "request_txt": "External flow around a wing at 40 m/s, standard mesh.",
+         "request_txt": "External flow around a wing section at 40 m/s, standard mesh.",
          "review_brief_txt": "", "retry_count": 1, "executor_success": False,
          "executor_failed_gate": "finalize", "builder_deadline_epoch": 0.0,
          "pipeline_deadline_epoch": 0.0, "engine_ladder": {}}
     s.update(kw)
-    return s
-
-
-#: The run already tried cfMesh (the other hex engine with layers, the same contract as snappy), so
-#: what is left to offer on snappy is fewer layers or a different kind of mesh.
-_CFMESH_TRIED = {"approved": "cfmesh", "source": lad.SOURCE_SUGGESTED,
-                 "attempts": [{"attempt": 1, "engine": "cfmesh", "kind": lad.ENGINE,
-                               "cause": "finalize"}],
-                 "switches": [{"attempt": 2, "from": "cfmesh", "to": "snappy"}]}
+    return _kept(s)
 
 
 def _fluid_domain(**kw) -> dict:
+    """A kept 2D internal flow on gmsh, from the fluid domain."""
     s = {"job_id": "j", "engine": "gmsh", "engine_source": lad.SOURCE_SUGGESTED,
-         "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+         "purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "2D",
          "intake_patches": [dict(p) for p in INTERNAL], "engine_params": {"element_order": "2"},
-         "request_txt": "Internal flow through a blade-row passage.", "review_brief_txt": "",
+         "request_txt": "Internal flow through a blade-row passage section.", "review_brief_txt": "",
          "retry_count": 1, "executor_success": False, "executor_failed_gate": "sicn_floor",
          "builder_deadline_epoch": 0.0, "pipeline_deadline_epoch": 0.0, "engine_ladder": {}}
     s.update(kw)
-    return s
+    return _kept(s)
+
+
+def test_the_fixtures_are_real_kept_2d_runs_their_engine_admits():
+    # what a 2D intake declares, admitted by the engine as declared, and recorded as the kept route's at the start
+    for st in (_external(), _fluid_domain(), _external(engine="gmsh", input_kind="fluid-domain")):
+        assert "2D" in get_spec(st["engine"]).input_contract.dimensionalities
+        assert not get_spec(st["engine"]).admit(lad._declared_evidence(st, st["engine"]))
+        assert not opus_run.owns(st)
+    # the same declaration in 3D is Opus's run, whatever the engine: no ladder walks there
+    for engine in ("cfmesh", "gmsh", "snappy", "vmtk", "bodyfit", "netgen"):
+        assert opus_run.owner_of({**_external(), "engine": engine, "dimensionality": "3D",
+                                  opus_run.RUN_OWNER: ""}) == opus_run.OWNER_OPUS
+
+
+def test_no_kept_2d_flow_run_has_another_rung():
+    # the ladder of each real kept 2D flow is its own engine alone: gmsh takes no body surface outside a body, cfMesh
+    # no fluid domain, and cfMesh builds no 'empty' boundary in internal flow - so a kept run stays on its engine
+    for st in (_external(), _fluid_domain(), _external(engine="gmsh", input_kind="fluid-domain")):
+        assert [r.engine for r in lad.ladder(st)] == [st["engine"]]
 
 
 @pytest.fixture
@@ -120,7 +152,7 @@ def test_a_cause_the_retry_policy_calls_hopeless_never_moves_the_run_unless_an_e
             assert f.kind == lad.NEVER or cause in lad._ONLY_ANOTHER_ENGINE_CHANGES, (
                 f"{cause} is hopeless to the retry policy but the ladder would switch on it")
     # the one the policy calls hopeless that another engine does change: a refused geometry
-    assert lad.classify({"engine": "vmtk", "executor_failure_cause": "geometry_rejected",
+    assert lad.classify({"engine": "gmsh", "executor_failure_cause": "geometry_rejected",
                          "executor_failed_gate": "geometry"}).kind == lad.ENGINE
     # a mismatch the builder names (retry_may_fix) is retryable, and still never an engine switch
     assert lad.classify({"engine": "gmsh", "executor_failed_gate": "patch_contract",
@@ -132,16 +164,16 @@ def test_a_cause_the_retry_policy_calls_hopeless_never_moves_the_run_unless_an_e
     over = {"cells_across": 6.0, "needed": 12, "cells": 4_000_000, "cell_limit": 8_000_000,
             "rebuild_cells": 16_000_000}
     assert not retry_can_help("under_resolved", over)
-    assert lad.classify({"engine": "snappy", "executor_failed_gate": "resolution_floor",
+    assert lad.classify({"engine": "cfmesh", "executor_failed_gate": "resolution_floor",
                          "executor_failure_cause": "under_resolved",
                          "executor_failure_facts": over}).kind == lad.FIXABLE
 
 
 def test_a_record_without_a_cause_reads_the_cause_the_executor_would_have_recorded():
     # the gate's declared cause for this engine, else the seam's - the executor's own resolver
-    assert lad.classify({"engine": "snappy", "executor_failed_gate": "patch_contract"}).kind \
+    assert lad.classify({"engine": "cfmesh", "executor_failed_gate": "patch_contract"}).kind \
         == lad.NEVER
-    assert lad.classify({"engine": "snappy", "executor_failed_gate": "finalize"}).cause \
+    assert lad.classify({"engine": "cfmesh", "executor_failed_gate": "finalize"}).cause \
         == "engine_crashed"
     assert lad.classify({"engine": "gmsh", "executor_failed_gate": "sicn_floor"}).cause \
         == "mesh_quality"
@@ -149,47 +181,11 @@ def test_a_record_without_a_cause_reads_the_cause_the_executor_would_have_record
     assert lad.classify({"engine": "cfmesh"}).kind == lad.ENGINE
 
 
-# the switch happens on the right failures
-
-#: A measured check that failed on cfMesh once already, with its levers tried on the retry.
-def _levers_tried(cause: str) -> dict:
-    return {"approved": "cfmesh", "source": lad.SOURCE_SUGGESTED,
-            "attempts": [{"attempt": 1, "engine": "cfmesh", "kind": lad.FIXABLE, "cause": cause}],
-            "switches": []}
-
-
-@pytest.mark.parametrize("gate,cause", [
-    ("finalize", "engine_crashed"), ("manifest_valid", "engine_crashed"),
-    ("quality_floor", "mesh_quality"), ("resolution_floor", "under_resolved"),
-    ("solvability", "not_solvable"), ("manifest_valid", "cell_budget"),
-    ("manifest_valid", "patch_not_captured")])
-def test_an_engine_that_cannot_mesh_the_shape_moves_to_the_same_contract_engine(quiet, gate,
-                                                                              cause, monkeypatch):
-    # no mesh at all moves at once; a measured check moves only once this engine's own levers
-    # were tried on a retry and it still failed (attempt 2 of the same failure here)
-    said, events = quiet
-    monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 2)
-    no_mesh = lad.classify(_external(executor_failed_gate=gate,
-                                     executor_failure_cause=cause)).kind == lad.ENGINE
-    st = (_external(executor_failed_gate=gate, executor_failure_cause=cause) if no_mesh else
-          _external(retry_count=2, executor_failed_gate=gate, executor_failure_cause=cause,
-                    engine_ladder=_levers_tried(cause)))
-    out = _node(st)
-    assert out["engine"] == "snappy", f"{gate} on cfMesh did not move the run to snappyHexMesh"
-    assert out["builder_mode"] == "initial", "the new engine did not get a fresh build"
-    assert out["builder_noop_count"] == 0
-    sw = out["engine_ladder"]["switches"]
-    assert sw == [sw[0]] and sw[0]["from"] == "cfmesh" and sw[0]["to"] == "snappy"
-    assert said and "trying a snapped cube mesh next" in said[0]
-    assert events[0]["source"] == "fallback" and events[0]["chosen"] == "snappy"
-    attempt = int(st["retry_count"]) + 1
-    assert events[0]["from"] == "cfmesh"
-    assert events[0]["op_id"] == f"engine-select:fallback:{attempt}"
-
+# the run stays on its engine on these failures
 
 @pytest.mark.parametrize("gate,cause", [
     # (a trial solve that did not converge is no longer here: no rules-made plan has a lever for it,
-    # so LAD-cfd-8 moves the run at once - tests/unit/pipeline/test_retry_bears_on_refusal.py)
+    # so LAD-cfd-8 moves the run at once)
     ("quality_floor", "mesh_quality"), ("resolution_floor", "under_resolved"),
     ("manifest_valid", "cell_budget"),
     ("manifest_valid", "patch_not_captured"), ("", "")])
@@ -237,10 +233,12 @@ def test_the_recorded_failure_cause_decides_when_it_is_present(quiet):
     # the executor's cause (contracts.failure_cause) outranks the coarse gate key
     out = _node(_external(executor_failed_gate="manifest_valid",
                           executor_failure_cause="engine_crashed"))
-    assert out["engine_ladder"]["switches"][0]["kind"] == lad.ENGINE
+    assert out["engine_ladder"]["attempts"][-1]["kind"] == lad.ENGINE
+    assert "engine" not in out and not out["engine_ladder"]["switches"]   # no other rung on a kept 2D run
     out = _node(_external(executor_failed_gate="manifest_valid",
                           executor_failure_cause="contract_mismatch"))
     assert "engine" not in out, "a contract mismatch - our own authoring - switched engines"
+    assert out["engine_ladder"]["attempts"][-1]["kind"] == lad.NEVER
 
 
 @pytest.mark.parametrize("gate,cause", [
@@ -263,78 +261,35 @@ def test_a_requirement_near_miss_is_never_a_reason_to_switch(quiet):
 
 # the switched engine keeps the approved contract
 
-def test_a_switch_changes_the_engine_and_nothing_the_user_approved(quiet):
-    before = _external()
-    out = _node(before)
-    # resolution_ladder is the ladder's own field (the new engine starts at its own plan: a switch
-    # spends no rung, LAD-cfd-2) - never one the approval owns
-    assert set(out) == {"engine", "engine_params", "builder_mode", "builder_noop_count",
-                        "classifier_result", "engine_ladder", "resolution_ladder"}, (
-        "the switch wrote a field the approval owns")
-    assert out["resolution_ladder"]["rung"] == 0 and out["resolution_ladder"]["switched"]
-    # the new engine's planner is told what happened, not the old gate's engine-specific advice
-    assert out["classifier_result"]["error_source"] == "engine_fallback"
-    assert "FIRST attempt on snapped cube mesh" in out["classifier_result"]["summary"]
-    # and the new engine admits the very same declaration, boundaries included
-    ev = lad._declared_evidence(before, out["engine"])
-    assert not get_spec(out["engine"]).admit(ev)
-    assert ev.patches == tuple(lad._declared_evidence(before, "cfmesh").patches)
-    assert out["engine_params"] == {}
-
-
-def test_an_engine_that_cannot_build_the_declared_boundaries_is_not_a_rung():
-    # a ground plane is built by snappy's box and by the CAD-fitted mesher's box floor (LAD-cfd-20: the body stands
-    # on the box's floor, a wall under the ground's declared name); cfMesh and gmsh refuse it at admission
-    grounded = _external(engine="snappy", intake_patches=[
-        {"name": "car", "type": "wall"}, {"name": "ground", "type": "wall"},
-        {"name": "farfield", "type": "farfield"}])
-    assert [r.engine for r in lad.ladder(grounded)] == ["snappy", "bodyfit"]
-    assert not {"cfmesh", "gmsh"} & {r.engine for r in lad.ladder(grounded)}
-
-
-def test_cfmesh_and_snappy_are_the_same_contract_both_ways_inside_a_passage():
-    # both deliver hex-dominant cells on a body-fitted wall with prism layers (measured: cfMesh's
-    # delivered ports and volumes match the CAD within 1%, its layers cover the wall)
-    up = {r.engine: r for r in lad.ladder(_external())}
-    assert up["snappy"].same_contract and not up["snappy"].changes
-    down = {r.engine: r for r in lad.ladder(_external(
-        engine="snappy", purpose="internal_cfd", intake_patches=[dict(p) for p in INTERNAL]))}
-    assert down["cfmesh"].same_contract and not down["cfmesh"].changes
-
-
 def test_an_engine_that_does_not_refine_the_wake_is_not_the_same_external_mesh():
-    # the approved snappyHexMesh plan of an external flow builds graded wake boxes on its own
-    # (DeliveredMesh.wake_refinement); an engine that declares none (gmsh) is an offer that says
-    # so - never a silent switch to a mesh with no wake. CFDREQ-28: cfMesh's external case now
-    # refines the wake from the same shared plan, so it is the same mesh
-    down = {r.engine: r for r in lad.ladder(_external(engine="snappy"))}
-    assert down["cfmesh"].same_contract
-    assert not any("wake" in c for c in down["cfmesh"].changes)
-    assert not down["gmsh"].same_contract
-    assert any("wake" in c for c in down["gmsh"].changes)
-    assert lad.REQ_WAKE in lad.plan_requirements(_external(engine="snappy"))
+    # the approved cfMesh plan of an external flow refines the wake from the shared wake plan (CFDREQ-28,
+    # DeliveredMesh.wake_refinement); an engine that declares none (gmsh) would be a change that says so - never the
+    # same mesh
+    reqs = lad.plan_requirements(_external())
+    assert lad.REQ_WAKE in reqs
+    assert lad.uncovered(get_spec("cfmesh"), reqs) == ()
+    assert lad.REQ_WAKE in lad.uncovered(get_spec("gmsh"), reqs)
+    assert any("wake" in c for c in lad._plan_changes(get_spec("gmsh"), lad.layer_request("", ""), reqs))
     # a brief that wants no wake refinement holds no engine to it
     assert lad.REQ_WAKE not in lad.plan_requirements(_external(
-        engine="snappy", request_txt="External flow, no wake refinement please."))
+        request_txt="External flow, no wake refinement please."))
 
 
 def test_asked_for_layers_make_an_engine_without_reliable_layers_a_change():
-    layered = _external(engine="snappy", request_txt="External aero, y+ ~1 with 8 prism layers.")
-    rungs = {r.engine: r for r in lad.ladder(layered)}
+    layered = _external(request_txt="External aero, y+ ~1 with 8 prism layers.")
+    asked = lad.layer_request(layered["request_txt"])
+    assert asked.requested
     # gmsh delivers tetrahedra with no prism layers; cfMesh extrudes layers over the whole wall
-    assert any("prism layers" in c for c in rungs["gmsh"].changes)
-    assert not any("prism layers" in c for c in rungs["cfmesh"].changes)
-    # ...while moving UP from cfMesh keeps them: snappy delivers layers
-    assert {r.engine: r for r in lad.ladder(_external(
-        request_txt="8 prism layers please"))}["snappy"].same_contract
+    approved = get_spec(layered["engine"])
+    assert any("prism layers" in c for c in lad._changes(approved, get_spec("gmsh"), asked))
+    assert not any("prism layers" in c for c in lad._changes(approved, get_spec("cfmesh"), asked))
 
 
 def test_a_tet_engine_is_never_the_same_contract_as_a_hex_one():
-    rungs = {r.engine: r for r in lad.ladder(_fluid_domain(engine="snappy",
-                                                             engine_params={}))}
-    for tet in ("vmtk", "gmsh"):
-        assert not rungs[tet].same_contract
-        assert any("tetrahedral cells" in c for c in rungs[tet].changes)
+    # the two engines of the 2D flow route deliver different kinds of cells and files: never the same contract
+    none = lad.layer_request("", "")
+    assert any("tetrahedral cells" in c for c in lad._changes(get_spec("cfmesh"), get_spec("gmsh"), none))
+    assert any("hex-dominant cells" in c for c in lad._changes(get_spec("gmsh"), get_spec("cfmesh"), none))
 
 
 # relaxing is offered, never silent
@@ -345,64 +300,53 @@ def test_a_relaxation_is_never_switched_to_on_its_own(quiet):
 
 
 def test_the_run_ends_with_an_offer_that_states_the_change():
+    # no other engine takes a kept 2D request as approved: the run ends with the out that works - what to change
     rec = lad.final_record(_fluid_domain(retry_count=2), succeeded=False, system_failure=False)
     offer = rec["offer"]
-    # the first hex engine on the ladder that takes a fluid domain: cfMesh (it declares a fluid
-    # solid for internal flow), then snappyHexMesh
-    assert offer["engine"] == "cfmesh" and offer["same_contract"] is False
-    assert any("OpenFOAM" in c for c in offer["changes"])
-    assert any("hex-dominant cells instead of tetrahedral" in c for c in offer["changes"])
-    assert 'Reply "use even-layer cube mesh"' in offer["text"]
-    assert "did not switch without asking" in offer["text"]
-
-
-def test_fewer_layers_is_offered_before_another_kind_of_engine():
-    # the mesh carries the layer-inversion signature: folded prism layers; the other hex engine
-    # (the same contract) was tried already, so the next rung is a different kind of mesh
-    st = _external(engine="snappy", retry_count=2, executor_failed_gate="quality_floor",
-                   engine_ladder=_CFMESH_TRIED,
-                   request_txt="External aero around a wing, 8 prism layers, y+ 1.",
-                   mesh_manifest={"quality": {"fatal": ["negative-volume cells"]}})
-    offer = lad.final_record(st, succeeded=False, system_failure=False)["offer"]
-    assert offer["kind"] == "fewer_layers"
-    assert offer["layers_from"] == 8 and offer["layers_to"] == 4
-    assert 'Reply "use 4 layers"' in offer["text"]
+    assert offer["kind"] == "change" and offer["engine"] == "" and offer["same_contract"] is False
+    assert offer["text"].startswith("The tetrahedral or shell mesh could not mesh this shape: its cells came out")
+    assert "No other engine takes this request as approved" in offer["text"]
+    assert offer["text"].endswith(GO_AGAIN) and "reply" not in offer
+    assert not rec["switches"]
 
 
 @pytest.mark.parametrize("gate,cause", [("quality_floor", "mesh_quality"),
                                         ("solvability", "not_solvable")])
 def test_fewer_layers_needs_evidence_that_the_layers_were_to_blame(gate, cause):
-    st = _external(engine="snappy", retry_count=2, executor_failed_gate=gate,
-                   executor_failure_cause=cause, engine_ladder=_CFMESH_TRIED,
-                   request_txt="External aero around a wing, 8 prism layers, y+ 1.",
+    st = _external(retry_count=2, executor_failed_gate=gate, executor_failure_cause=cause,
+                   request_txt="External aero around a wing section, 8 prism layers, y+ 1.",
                    mesh_manifest={"quality": {"fatal": [], "max_non_ortho": 71.0}})
     offer = lad.final_record(st, succeeded=False, system_failure=False)["offer"]
-    assert offer["kind"] == "engine", f"{gate} with no layer evidence offered fewer layers"
+    assert offer["kind"] != "fewer_layers", f"{gate} with no layer evidence offered fewer layers"
     # a check the executor recorded that names the layers is evidence too (#89's facts)
     named = lad.final_record({**st, "executor_failure_facts": {"checks": [
         {"key": "layer_coverage_pct", "measured": 12.0}]}}, succeeded=False,
         system_failure=False)["offer"]
     assert named["kind"] == "fewer_layers"
+    # and the layer-inversion signature (folded prism layers) is evidence on its own
+    folded = lad.final_record({**st, "mesh_manifest": {"quality": {"fatal": ["negative-volume cells"]}}},
+                              succeeded=False, system_failure=False)["offer"]
+    assert folded["kind"] == "fewer_layers" and (folded["layers_from"], folded["layers_to"]) == (8, 4)
+    assert "same mesh with 4 layers" in folded["text"] and "Reply" not in folded["text"]
 
 
-def test_fewer_layers_is_offered_for_a_review_only_when_the_review_faulted_layers():
-    base = {"engine": "snappy", "retry_count": 2, "executor_success": True,
+def test_a_review_fail_on_a_failed_run_makes_no_offer_and_never_blames_the_review():
+    # re-audit 5 pipeline D4: a review never fails a run (VER-5); a failed run that also had a review FAIL failed on its
+    # measured limits, and gets the offer it would have had with no review FAIL - none. Never "the review found ..."
+    base = {"retry_count": 2, "executor_success": True,
             "executor_failed_gate": "", "reviewer_verdict": "FAIL",
             "request_txt": "External aero, 8 prism layers."}
-    layers = lad.final_record(_external(**base, engine_ladder=_CFMESH_TRIED, reviewer_axis_findings=[
-        {"axis_key": "prism_layer_coverage", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert layers["kind"] == "fewer_layers"
-    domain = lad.final_record(_external(**base, reviewer_axis_findings=[
-        {"axis_key": "farfield_clearance", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert domain["kind"] == "engine", "fewer layers was offered for a review about the domain"
+    for axis in ("prism_layer_coverage", "farfield_clearance"):
+        st = _external(**base, reviewer_axis_findings=[{"axis_key": axis, "passed": False}])
+        assert lad.final_record(st, succeeded=False, system_failure=False)["offer"] is None, axis
+    no_review = _external(**{**base, "reviewer_verdict": ""})
+    assert lad.final_record(no_review, succeeded=False, system_failure=False)["offer"] is None
 
 
 def test_fewer_layers_is_not_offered_when_the_review_failed_more_than_the_layers():
     # job e0fa8ad0: prism coverage AND wake resolution failed, and the run offered fewer layers -
     # which cannot touch the wake
-    base = {"engine": "snappy", "retry_count": 3, "executor_success": True,
+    base = {"retry_count": 3, "executor_success": True,
             "executor_failed_gate": "", "reviewer_verdict": "FAIL",
             "request_txt": "Takeoff aero, 5 prism layers, wall functions."}
     offer = lad.final_record(_external(**base, reviewer_axis_findings=[
@@ -413,57 +357,15 @@ def test_fewer_layers_is_not_offered_when_the_review_failed_more_than_the_layers
     assert offer is None or offer["kind"] != "fewer_layers"
 
 
-def test_a_review_offer_names_the_review_never_a_mesher_that_could_not_finish():
-    base = {"engine": "snappy", "retry_count": 3, "executor_success": True,
-            "executor_failed_gate": "", "reviewer_verdict": "FAIL",
-            "request_txt": "Takeoff aero, 5 prism layers, wall functions."}
-    layers = lad.final_record(_external(**base, engine_ladder=_CFMESH_TRIED, reviewer_axis_findings=[
-        {"axis_key": "prism_layer_coverage", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert layers["kind"] == "fewer_layers" and layers["layers_to"] == 2
-    assert "could not finish" not in layers["text"]
-    assert layers["text"].startswith("The snapped cube mesh built the mesh and it passed every automatic "
-                                     "check, but the review found its 5 near-wall layers")
-    assert 'Reply "use 2 layers"' in layers["text"]
+def test_a_gate_failure_keeps_the_mesher_could_not_finish_wording():
     # a gate failure keeps the mesher-could-not-finish wording, which is true there
     gate = lad.final_record(_external(
-        engine="snappy", retry_count=2, executor_failed_gate="quality_floor",
-        engine_ladder=_CFMESH_TRIED,
-        request_txt="External aero around a wing, 8 prism layers, y+ 1.",
+        retry_count=2, executor_failed_gate="quality_floor",
+        request_txt="External aero around a wing section, 8 prism layers, y+ 1.",
         mesh_manifest={"quality": {"fatal": ["negative-volume cells"]}}),
         succeeded=False, system_failure=False)["offer"]
-    assert gate["text"].startswith("The snapped cube mesh could not finish this mesh with the 8")
-    # an engine offer after a review says the mesh was built and reviewed, not unmeshable
-    domain = lad.final_record(_external(**base, reviewer_axis_findings=[
-        {"axis_key": "farfield_clearance", "passed": False}]),
-        succeeded=False, system_failure=False)["offer"]
-    assert domain["kind"] == "engine"
-    assert domain["text"].startswith("The snapped cube mesh built a mesh that passed every automatic "
-                                     "check, but the review found it represents a different "
-                                     "problem than you asked for.")
-    assert "could not mesh this shape" not in domain["text"]
-
-
-def test_after_a_switch_the_offer_names_every_engine_that_failed():
-    st = _external(engine="snappy", retry_count=2, executor_failed_gate="finalize",
-                   engine_ladder={"approved": "cfmesh", "source": lad.SOURCE_SUGGESTED,
-                                  "attempts": [{"attempt": 1, "engine": "cfmesh",
-                                                "kind": lad.ENGINE, "cause": "finalize"}],
-                                  "switches": [{"attempt": 2, "from": "cfmesh",
-                                                "to": "snappy"}]})
-    offer = lad.final_record(st, succeeded=False, system_failure=False)["offer"]
-    # external: after cfMesh and snappy, the rung left is gmsh, which cuts a body out of a
-    # far-field box itself - offered with what changes, never switched to silently
-    assert offer["engine"] == "gmsh" and offer["same_contract"] is False
-    assert offer["text"].startswith("Neither the even-layer cube mesh nor the snapped cube mesh could mesh this shape")
-    assert any("Abaqus" in c for c in offer["changes"])
-    internal = _fluid_domain(engine="snappy", engine_params={}, retry_count=2,
-                             executor_failed_gate="finalize", input_kind="body-surface",
-                             engine_ladder={"approved": "cfmesh", "attempts": [
-                                 {"attempt": 1, "engine": "cfmesh", "kind": lad.ENGINE}]})
-    offer = lad.final_record(internal, succeeded=False, system_failure=False)["offer"]
-    assert offer["text"].startswith("Neither the even-layer cube mesh nor the snapped cube mesh could mesh this shape")
-    assert offer["engine"] == "vmtk" and offer["same_contract"] is False
+    assert gate["text"].startswith("The even-layer cube mesh could not finish this mesh with the 8")
+    assert "same mesh with 4 layers" in gate["text"] and "review" not in gate["text"]
 
 
 def test_no_offer_after_a_system_failure_or_a_success():
@@ -474,102 +376,24 @@ def test_no_offer_after_a_system_failure_or_a_success():
     assert rec["offer"] is None and rec["delivered_by"] == "cfmesh"
 
 
-def test_the_closing_message_carries_the_offer_and_the_switch():
+def test_the_closing_message_carries_the_offer():
     from meshpipeline.application import final_result as fr
 
     failed = fr.build_final_result(
         job_id="j", owner_id="o", status=fr.TerminalStatus.failed, engine="gmsh",
-        purpose="internal_cfd", dimensionality="3D", approved_snapshot_id="",
+        purpose="internal_cfd", dimensionality="2D", approved_snapshot_id="",
         executor_success=False, reviewer_verdict="", failed_gate="sicn_floor", api_failure="",
         attempts=2, attempts_max=3, required_ready=False, delivered_types=[],
         optional_warnings=[])
     rec = lad.final_record(_fluid_domain(retry_count=2), succeeded=False, system_failure=False)
     text = fr.render_message(fr.with_engine_ladder(failed, rec))
-    assert text.strip().endswith("if that works for you."), text
+    assert text.strip().endswith(rec["offer"]["text"]), text
     # the record survives the durable round trip
     again = fr.FinalResult.from_dict(fr.with_engine_ladder(failed, rec).to_dict())
     assert again.engine_ladder == rec
 
-    switched = _external(engine="snappy", retry_count=2, executor_success=True,
-                         executor_failed_gate="", reviewer_verdict="PASS",
-                         engine_ladder={"approved": "cfmesh", "switches": [
-                             {"attempt": 2, "from": "cfmesh", "to": "snappy",
-                              "reason": "it stopped before it finished the mesh"}],
-                             "attempts": [{"attempt": 1, "engine": "cfmesh", "kind": "engine"}]})
-    ok = fr.build_final_result(
-        job_id="j", owner_id="o", status=fr.TerminalStatus.succeeded, engine="snappy",
-        purpose="external_cfd", dimensionality="3D", approved_snapshot_id="",
-        executor_success=True, reviewer_verdict="PASS", failed_gate="", api_failure="",
-        attempts=2, attempts_max=3, required_ready=True, delivered_types=["mesh_bundle"],
-        optional_warnings=[])
-    rec = lad.final_record(switched, succeeded=True, system_failure=False)
-    text = fr.render_message(fr.with_engine_ladder(ok, rec))
-    assert "The first engine, the even-layer cube mesh, could not mesh this shape" in text
-    assert "built with a snapped cube mesh" in text
-
 
 # budgets are respected
-
-def test_with_only_one_retry_a_measured_failure_goes_to_the_untried_engine(quiet):
-    # MAX_BUILDER_RETRIES=1 (the default): a lever retry on cfMesh would spend the run's last
-    # regular attempt and leave snappy none at all, so the measured failure moves the run now -
-    # levers first only where there is room for them and a switch after them
-    out = _node(_external(executor_failed_gate="quality_floor"))
-    assert out["engine"] == "snappy"
-    assert out["engine_ladder"]["switches"][0]["why"] == (
-        "the shared attempts go to the untried engine")
-    assert _node(_external(executor_failed_gate="finalize"))["engine"] == "snappy"
-
-
-def test_an_internal_mesh_over_its_cell_budget_reaches_the_other_engine_on_the_default_budget(
-        quiet):
-    # e2e verify-round5 (2026-10-19): four branching vessels came out of cfMesh at 9-15 M cells
-    # on the 8 M budget. Its own passage caps hold the cells where they are, so the lever retry
-    # rendered the same case and the run ended on it; the round before, the same failure moved the
-    # run to snappyHexMesh, which delivered 4.5 M production-grade cells. With one regular retry
-    # the failure must still reach the other engine.
-    st = _external(purpose="internal_cfd", input_kind="fluid-domain",
-                   intake_patches=[dict(p) for p in INTERNAL],
-                   request_txt="Internal flow through a branching vessel, standard mesh.",
-                   executor_failed_gate="manifest_valid", executor_failure_cause="cell_budget")
-    assert lad.classify(st).kind == lad.FIXABLE
-    out = _node(st)
-    assert out["engine"] == "snappy", "a cell-budget failure on the last regular attempt stayed"
-    assert out["builder_mode"] == "initial"
-
-
-def test_levers_come_first_only_where_a_switch_still_fits_after_them(quiet, monkeypatch):
-    # MAX_BUILDER_RETRIES=2: attempt 1's measured failure leaves two regular attempts - one for
-    # cfMesh's own levers, one for snappy - so it stays; attempt 2's leaves one, so it moves
-    monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 2)
-    first = _node(_external(executor_failed_gate="manifest_valid",
-                            executor_failure_cause="cell_budget"))
-    assert "engine" not in first
-    # the lever retry changed nothing and started no mesher (an identical case is refused before
-    # the run): its levers are not counted as tried, and the switch still comes on the last one
-    second = _node(_external(retry_count=2, executor_failed_gate="manifest_valid",
-                             executor_failure_cause="cell_budget",
-                             executor_failure_facts={"meshers_started": 0},
-                             engine_ladder=first["engine_ladder"]))
-    assert second["engine"] == "snappy"
-
-
-def test_with_attempts_to_spare_a_fixable_failure_is_retried_here_first(quiet, monkeypatch):
-    monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 3)
-    out = _node(_external(executor_failed_gate="quality_floor"))
-    assert "engine" not in out, "a fixable failure left the engine while attempts were spare"
-    # ...until the same failure repeats on it
-    again = _external(retry_count=2, executor_failed_gate="quality_floor",
-                      engine_ladder=out["engine_ladder"])
-    out2 = _node(again)
-    assert out2["engine"] == "snappy"
-    assert out2["engine_ladder"]["switches"][0]["why"] == "the same failure repeated here"
-
-
-def test_a_structural_failure_switches_at_once_even_with_attempts_to_spare(quiet, monkeypatch):
-    monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 3)
-    assert _node(_external(executor_failed_gate="finalize"))["engine"] == "snappy"
-
 
 def test_no_switch_without_a_regular_attempt_left(quiet):
     # the reviewer-feedback bonus attempt belongs to the engine that built the mesh
@@ -579,12 +403,12 @@ def test_no_switch_without_a_regular_attempt_left(quiet):
 
 
 @pytest.mark.parametrize("left_s", [None, 10.0, 600.0, 99_999.0])
-def test_the_switch_is_the_same_whatever_the_time_left(quiet, left_s):
+def test_the_decision_is_the_same_whatever_the_time_left(quiet, left_s):
     # docs/RULES.md TIME-1 (SW-13 retired): "too little time left for the new engine" used to keep
     # the run where it was, so a busy machine took a different engine. The time left is no input.
     deadline = 0.0 if left_s is None else time.time() + left_s
     out = _node(_external(builder_deadline_epoch=deadline, pipeline_deadline_epoch=deadline))
-    assert out.get("engine") == _node(_external()).get("engine") == "snappy"
+    assert out.get("engine") == _node(_external()).get("engine")
     state = _external(builder_deadline_epoch=deadline)
     rec = lad.with_attempt(state, lad.classify(state))
     for now in (0.0, time.time(), time.time() + 1e6):
@@ -596,13 +420,11 @@ def test_a_switch_spends_the_runs_own_attempt_counter(quiet):
     assert "retry_count" not in out, "the ladder bought itself an extra attempt"
 
 
-def test_an_engine_whose_input_admission_measures_the_geometry_is_never_switched_to(
-        quiet, monkeypatch):
-    # geometry admission runs once, before the first build; a mid-run switch would skip it
-    real = lad._measures_its_input
-    assert real("vmtk") and not real("snappy") and not real("cfmesh")
-    monkeypatch.setattr(lad, "_measures_its_input", lambda e: e == "snappy")
-    assert "engine" not in _node(_external())
+def test_an_engine_whose_input_admission_measures_the_geometry_is_never_switched_to():
+    # geometry admission runs once, before the first build; a mid-run switch would skip it - so an engine whose
+    # input contract measures the geometry is never a rung a run moves to (the kept routes' engines measure nothing)
+    assert lad._measures_its_input("vmtk")
+    assert not lad._measures_its_input("gmsh") and not lad._measures_its_input("cfmesh")
 
 
 def test_the_kill_switch_keeps_every_run_on_its_engine(quiet, monkeypatch):
@@ -613,15 +435,16 @@ def test_the_kill_switch_keeps_every_run_on_its_engine(quiet, monkeypatch):
 # a pinned engine is not switched without asking
 
 def test_a_user_named_engine_is_never_switched(quiet):
-    out = _node(_external(engine_source=lad.SOURCE_USER))
+    out = _node(_external(engine_source="user_direct"))
     assert "engine" not in out
-    offer = lad.final_record(_external(engine_source=lad.SOURCE_USER, retry_count=2),
+    assert not lad.may_switch_on_its_own(_external(engine_source="user_direct"))
+    offer = lad.final_record(_external(engine_source="user_direct", retry_count=2),
                              succeeded=False, system_failure=False)["offer"]
-    assert offer["engine"] == "snappy" and offer["same_contract"] is True
-    assert "You chose an even-layer cube mesh, so I did not switch" in offer["text"]
+    assert offer["kind"] == "change" and offer["engine"] == ""
+    assert offer["text"].endswith(GO_AGAIN) and "reply" not in offer
 
 
-@pytest.mark.parametrize("source", ["", "unknown", lad.SOURCE_USER])
+@pytest.mark.parametrize("source", ["", "unknown", "user_direct"])
 def test_an_engine_of_unknown_provenance_reads_as_the_users(quiet, source):
     assert "engine" not in _node(_external(engine_source=source))
 
@@ -632,10 +455,6 @@ def test_a_dispute_keeps_its_engine_and_offers_nothing(quiet):
     assert [r.engine for r in lad.ladder(st)] == ["cfmesh"]
     assert lad.final_record({**st, "retry_count": 2}, succeeded=False,
                             system_failure=False)["offer"] is None
-
-
-def test_an_engine_the_system_resolved_may_be_switched(quiet):
-    assert _node(_external(engine_source=lad.SOURCE_SYSTEM))["engine"] == "snappy"
 
 
 # who chose the engine
@@ -689,19 +508,17 @@ def test_provenance_reaches_the_run_with_data_collection_off():
 
 
 def test_an_admission_refusal_is_not_recorded_as_a_build():
-    st = _fluid_domain(engine="vmtk", engine_params={"wall_layers": "on"},
-                       retry_count=bcfg.MAX_BUILDER_RETRIES + 1, executor_failed_gate="geometry",
-                       geometry_unsuitable_reason="[GEOMETRY_UNSUITABLE] the surface self-"
-                                                  "intersects")
+    st = _fluid_domain(retry_count=bcfg.MAX_BUILDER_RETRIES + 1, executor_failed_gate="geometry",
+                       geometry_unsuitable_reason="[GEOMETRY_UNSUITABLE] the surface self-intersects")
     rec = lad.final_record(st, succeeded=False, system_failure=False)
-    assert rec["attempts"] == [{"attempt": 0, "engine": "vmtk", "kind": lad.ENGINE,
+    assert rec["attempts"] == [{"attempt": 0, "engine": "gmsh", "kind": lad.ENGINE,
                                 "cause": "geometry_rejected",
                                 "reason": "it cannot take this geometry as it is",
                                 "stop": "refused_by_design",
                                 "refused_before_building": True}]
-    # and the refusal still ends with an out: another engine, differences stated (cfMesh: first
-    # on the ladder, and it takes a fluid domain)
-    assert rec["offer"]["engine"] == "cfmesh" and rec["offer"]["same_contract"] is False
+    # and the refusal still ends with an out: what to change, said plainly
+    assert rec["offer"]["kind"] == "change"
+    assert "it cannot take this geometry as it is" in rec["offer"]["text"]
 
 
 def test_the_run_seeds_provenance_after_the_pin_and_the_dispute():
@@ -777,26 +594,6 @@ def test_a_switch_reaches_the_training_trajectory_with_its_reason():
         "chosen": "cfmesh", "source": "user"}
 
 
-def test_a_layer_failure_on_one_hex_engine_offers_the_other_first_inside_a_passage():
-    # cfMesh extrudes its layers over the whole wall: when snappy's layers fail the review and
-    # cfMesh was not tried, the same mesh from cfMesh is the first offer, before fewer layers
-    st = _external(engine="snappy", retry_count=2, executor_success=True, executor_failed_gate="",
-                   purpose="internal_cfd", intake_patches=[dict(p) for p in INTERNAL],
-                   reviewer_verdict="FAIL", request_txt="Duct flow, 8 prism layers.",
-                   reviewer_axis_findings=[{"axis_key": "prism_layer_coverage", "passed": False}])
-    offer = lad.final_record(st, succeeded=False, system_failure=False)["offer"]
-    assert offer["kind"] == "engine" and offer["engine"] == "cfmesh" and offer["same_contract"]
-    # outside a body too, since cfMesh refines the external wake as the approved snappyHexMesh
-    # plan does (CFDREQ-28): the same mesh from cfMesh is the first offer, before fewer layers
-    ext = lad.final_record(_external(engine="snappy", retry_count=2, executor_success=True,
-                                     executor_failed_gate="", reviewer_verdict="FAIL",
-                                     request_txt="External aero, 8 prism layers.",
-                                     reviewer_axis_findings=[{"axis_key": "prism_layer_coverage",
-                                                              "passed": False}]),
-                           succeeded=False, system_failure=False)["offer"]
-    assert ext["kind"] == "engine" and ext["engine"] == "cfmesh" and ext["same_contract"]
-
-
 # a broken mesh moves on (e2e sweep 2026-10-17: cfMesh broke 7 of 8 DrivAer cars)
 
 _BROKEN = {"executor_failure_cause": "mesh_quality",
@@ -812,35 +609,20 @@ def test_a_broken_mesh_is_the_engines_own_failing_and_says_what_broke():
                                   executor_failure_facts={})).kind == lad.FIXABLE
 
 
-def test_a_broken_mesh_moves_to_the_next_engine_even_with_attempts_to_spare(quiet, monkeypatch):
+def test_a_broken_mesh_stays_on_a_kept_run_and_the_offer_says_what_broke(quiet, monkeypatch):
+    # no other engine takes a kept 2D request: a broken mesh ends on its engine, said plainly - whoever chose it
     monkeypatch.setattr(bcfg, "MAX_BUILDER_RETRIES", 3)
-    out = _node(_external(**_BROKEN))
-    assert out["engine"] == "snappy", "a broken mesh was given to the same engine again"
-    switch = out["engine_ladder"]["switches"][0]
-    assert switch["why"] == "this engine's mesh of this shape came out broken"
-    said, _ = quiet
-    assert any("negative-volume cells" in s and "trying a snapped cube mesh" in s for s in said), said
+    for source in (lad.SOURCE_SUGGESTED, "user_direct"):
+        st = _external(engine_source=source, **_BROKEN)
+        assert "engine" not in _node(st)
+        assert lad.moves_on_from_broken_mesh({**st, "retry_count": 0}) == ""
+        offer = lad.final_record({**st, "retry_count": 2}, succeeded=False,
+                                 system_failure=False)["offer"]
+        assert "broken" in offer["text"] and "negative-volume cells" in offer["text"]
 
 
-def test_a_broken_mesh_on_a_user_named_engine_stays_and_is_offered_the_other(quiet):
-    st = _external(engine_source=lad.SOURCE_USER, **_BROKEN)
-    assert "engine" not in _node(st)
-    offer = lad.final_record({**st, "retry_count": 2}, succeeded=False,
-                             system_failure=False)["offer"]
-    assert offer["engine"] == "snappy" and "broken" in offer["text"]
-
-
-def test_the_builder_is_told_before_the_attempt_where_a_broken_mesh_moves_the_run(quiet):
-    fresh = _external(retry_count=0, executor_failed_gate="", executor_success=False)
-    assert lad.moves_on_from_broken_mesh(fresh) == "snappy"
-    assert lad.moves_on_from_broken_mesh({**fresh, "engine_source": lad.SOURCE_USER}) == ""
-    # the last regular attempt has nowhere to move to inside this run
-    last = _external(retry_count=bcfg.MAX_BUILDER_RETRIES + 1)
-    assert lad.moves_on_from_broken_mesh(last) == ""
-
-
-def test_a_told_step_aside_is_said_as_one_and_the_ladder_moves_on_as_before(quiet):
-    # LAD-cfd-31: the hex core's wrap refused in its own words - logged and said as a step aside, never as a crash
+def test_a_told_step_aside_is_said_as_one_and_recorded_as_before(quiet):
+    # LAD-cfd-31: an engine that refused in its own words - logged and said as a step aside, never as a crash
     facts = {"stepped_aside": True, "reason": "the wrap could not be made (the wrap did not finish within 30 minutes)",
              "meshers_started": 1}
     told = _external(executor_failed_gate="finalize", executor_failure_cause="engine_crashed",
@@ -852,4 +634,5 @@ def test_a_told_step_aside_is_said_as_one_and_the_ladder_moves_on_as_before(quie
     assert f.kind == lad.classify(plain).kind
     a, b = _node(told), _node(plain)
     assert a.get("engine") == b.get("engine")
-    assert a["engine_ladder"]["switches"][0]["kind"] == b["engine_ladder"]["switches"][0]["kind"]
+    assert a["engine_ladder"]["attempts"][-1]["kind"] == b["engine_ladder"]["attempts"][-1]["kind"]
+    assert a["engine_ladder"]["attempts"][-1]["reason"] == f.reason

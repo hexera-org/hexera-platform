@@ -3,7 +3,7 @@
 // Boundaries: DOM for the list only. It holds no state: what is shown and ticked comes in, and a click goes out through
 //             onShow(number) / onTick(number, on). Colour is on the status word and the bar only.
 import { esc } from "../../core/format.js";
-import { ageWords, engineShort, statusRole } from "../frame/format.js";
+import { ageWords, engineShort, statusRole, statusWord } from "../frame/format.js";
 
 const STEPS = 5;
 
@@ -42,7 +42,7 @@ function rowHtml(b, o) {
     + ` aria-current="${shown ? "true" : "false"}" title="${esc(whoWords(b))}">`
     + `<span class="bl-tick" role="checkbox" tabindex="0" aria-checked="${on}" aria-label="Tick #${n}" data-tick="${n}"></span>`
     + `<span class="bl-n">#${n}</span>`
-    + `<span class="bl-word" data-role="${statusRole(b.status)}">${esc(b.status_words || b.status || "")}</span>`
+    + `<span class="bl-word" data-role="${statusRole(b.status)}">${esc(statusWord(b.status, b.status_words))}</span>`
     + barHtml(b, w)
     + `<span class="bl-tag">${ver ? `<span class="bl-ver">${esc(ver)}</span>` : ""}</span>`
     + `<span class="bl-age">${esc(b.status === "building" ? ageWords(b.started_at, o.now) : ageWords(b.ended_at || b.started_at, o.now))}</span>`

@@ -231,7 +231,13 @@ def _drive(reviewer, monkeypatch, tmp_path):
         "geometry_source": _GEOMETRY_SOURCE,
         "request_txt": "mesh the fluid domain", "review_brief_txt": "check it",
         "user_id": "u", "executor_success": True,
+        # the older reviewer judges only a kept route's run - a 2D flow, read as kept by the real gate (never a forged
+        # owner): on Opus's run (a typed gmsh 3D flow too) a mesh Opus did not build is recorded as not reviewed
+        # (tests/unit/pipeline/test_older_routes_pipeline_runtime)
+        "dimensionality": "2D",
     }
+    from meshpipeline.pipeline import opus_run
+    assert opus_run.owner_of(state) == opus_run.OWNER_KEPT
     return asyncio.run(visual.node_reviewer(state))
 
 

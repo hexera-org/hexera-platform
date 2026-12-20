@@ -48,10 +48,10 @@ def test_an_unpriced_model_still_reports_zero_and_warns(caplog):
 
 def test_cost_arithmetic_is_unchanged():
     from meshpipeline.adapters.inference_telemetry.pricing import estimate_cost
-    # deepseek:deepseek-v4-pro = (0.435, 0.87, 0.003625) per 1M
-    got = estimate_cost("deepseek", "deepseek-v4-pro",
+    # deepinfra:zai-org/GLM-5.2 = (0.93, 3.00, 0.18) per 1M
+    got = estimate_cost("deepinfra", "zai-org/GLM-5.2",
                         input_tokens=1_000_000, output_tokens=1_000_000, cached_input_tokens=0)
-    assert got == pytest.approx(0.435 + 0.87)
+    assert got == pytest.approx(0.93 + 3.00)
 
 
 # overrides reach only their own key
@@ -62,12 +62,12 @@ def test_an_override_applies_to_exactly_its_provider_and_model(price, monkeypatc
                        "deepinfra:zai-org/GLM-5.2=1.0,2.0,0.5")
     assert pricing.price_for("deepinfra", "zai-org/GLM-5.2") == (1.0, 2.0, 0.5)
     # a different model on the same provider keeps its built-in price
-    assert pricing.price_for("deepseek", "deepseek-v4-pro") == (0.435, 0.87, 0.003625)
+    assert pricing.price_for("deepinfra", "zai-org/GLM-4.7-Flash") == (0.06, 0.40, 0.01)
 
 
 def test_several_overrides_parse_independently(price):
-    got = price("deepinfra:a=1,2,3;deepseek:b=4,5,6")
-    assert got == {"deepinfra:a": (1.0, 2.0, 3.0), "deepseek:b": (4.0, 5.0, 6.0)}
+    got = price("deepinfra:a=1,2,3;openai:b=4,5,6")
+    assert got == {"deepinfra:a": (1.0, 2.0, 3.0), "openai:b": (4.0, 5.0, 6.0)}
 
 
 def test_an_empty_setting_is_no_overrides(price):

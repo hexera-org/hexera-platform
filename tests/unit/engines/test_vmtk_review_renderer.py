@@ -16,7 +16,6 @@ from meshpipeline.engines.vmtk.review_renderer import VmtkReviewSession
 from meshpipeline.engines.vmtk.review_targets import (
     VmtkLayerTarget,
     VmtkOpeningTarget,
-    audit_cross_artifacts,
     discover_branch_targets,
     discover_surface_targets,
     resolve_target,
@@ -75,12 +74,11 @@ class VmtkFakeBackend:
     def close(self): self.closed += 1
 
 
-def _session(tmp_path, *, submitted_loops=3):
+def _session(tmp_path):
     be = VmtkFakeBackend(tmp_path)
     openings, layers = discover_surface_targets(be.patch_names())
     branches = discover_branch_targets(POLYLINES)
-    audit = audit_cross_artifacts(openings, submitted_loops, branches)
-    s = VmtkReviewSession(be, (*openings, *layers, *branches), audit,
+    s = VmtkReviewSession(be, (*openings, *layers, *branches),
                           required=False, purpose="check the lumen anatomy survived")
     return s, be
 
@@ -145,25 +143,6 @@ def test_a_unique_name_resolves_but_a_shared_name_is_ambiguous():
            VmtkLayerTarget("layer_region:x", "x", "x", True))
     tgt, err = resolve_target(dup, "x")
     assert tgt is None and "distinct targets" in err
-
-
-# cross-artifact audit
-def test_matching_caps_and_open_profiles_raise_no_mismatch():
-    openings, _ = discover_surface_targets(PATCHES)      # 3 caps
-    au = audit_cross_artifacts(openings, 3, ())
-    assert au.mismatches == () and au.delivered_openings == 3
-
-
-def test_a_lost_opening_is_flagged_against_the_submitted_lumen():
-    openings, _ = discover_surface_targets(PATCHES)      # 3 caps delivered
-    au = audit_cross_artifacts(openings, 4, ())          # lumen had 4 open profiles
-    assert au.mismatches and "lost" in au.mismatches[0]
-
-
-def test_an_absent_lumen_is_unknown_not_a_mismatch():
-    openings, _ = discover_surface_targets(PATCHES)
-    au = audit_cross_artifacts(openings, -1, ())
-    assert au.mismatches == () and au.submitted_open_loops == -1
 
 
 # session capabilities + coverage
@@ -237,11 +216,6 @@ def test_opening_evidence_is_a_real_image(tmp_path):
     assert len(ev) == 1 and ev[0].image_ref and ev[0].covers_target == ""
 
 
-def test_the_session_carries_its_cross_artifact_audit(tmp_path):
-    s, _ = _session(tmp_path, submitted_loops=4)         # 3 caps vs 4 profiles
-    assert s.scene_audit().mismatches, "a lost opening must be visible on the session's audit"
-
-
 def test_commands_after_close_fail(tmp_path):
     s, be = _session(tmp_path)
     s.close()
@@ -271,13 +245,10 @@ def test_open_returns_a_real_vmtk_session_not_a_placeholder(monkeypatch, tmp_pat
     # centerlines present -> branches discovered; loaders are patched to avoid needing real files
     monkeypatch.setattr("meshpipeline.sandbox.polyline_source.load_polylines",
                         lambda p: POLYLINES, raising=True)
-    monkeypatch.setattr("meshpipeline.sandbox.polyline_source.count_boundary_loops",
-                        lambda p: 3, raising=True)
 
     surf = tmp_path / "mesh.msh"
     cl = tmp_path / "centerlines.vtp"
-    lum = tmp_path / "lumen.vtp"
-    for f in (surf, cl, lum):
+    for f in (surf, cl):
         f.write_bytes(b"x")
     ctx = RenderContext(workspace=str(tmp_path), save_dir=str(tmp_path),
                         manifest={"mesh_paths": {"surface": str(surf)}})
@@ -285,12 +256,11 @@ def test_open_returns_a_real_vmtk_session_not_a_placeholder(monkeypatch, tmp_pat
         "mesh_paths.surface": ResolvedArtifact("mesh_paths.surface", surf, ArtifactFormat.GMSH_MSH),
         "mesh_paths.centerlines": ResolvedArtifact("mesh_paths.centerlines", cl,
                                                    ArtifactFormat.VTK_VTP),
-        "mesh_paths.lumen": ResolvedArtifact("mesh_paths.lumen", lum, ArtifactFormat.VTK_VTP),
     }
     session = VmtkReviewRenderer().open(ctx, arts)
     assert type(session).__name__ == "VmtkReviewSession"
     caps = session.capabilities()
     kinds = {t.kind for t in caps.targets}
     assert TargetKind.OPENING in kinds and TargetKind.BRANCH in kinds
-    assert session.scene_audit().branch_count == 3   # all three polylines become branch targets
+    assert sum(t.kind is TargetKind.BRANCH for t in caps.targets) == 3   # all three polylines become branch targets
     assert VR  # module imported

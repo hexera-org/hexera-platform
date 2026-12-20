@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import proposer as P
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair import proposer as P
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 from meshpipeline.contracts.model_inference import (
     ModelRoundResult,
     ProposeReply,
@@ -229,7 +229,7 @@ def test_run_stage_refuses_a_parameter_the_stage_does_not_read_and_targets_it_ig
 
 
 def test_the_stage_catalogue_is_generated_from_the_stages_own_defaults():
-    from meshpipeline.cad.repair_v4.stages import DEFAULTS
+    from meshpipeline.cad.repair.stages import DEFAULTS
     text = P.system_prompt(stage_names=("faces", "shells"))
     for name in ("faces", "shells"):
         assert f"  {name}: " + json.dumps(DEFAULTS[name], sort_keys=True, separators=(",", ":")) in text
@@ -239,7 +239,7 @@ def test_what_clean_means_is_written_from_the_checkers_constants(monkeypatch):
     """The prompt's definition of clean is generated from the checker's own constants, so it cannot drift: every
     hard code is listed with a description, every soft code is said NOT to fail, and the numeric limits are the
     checker's. Changing a constant changes the prompt."""
-    from meshpipeline.cad.repair_v4.verdict import mesh_child, valid
+    from meshpipeline.cad.repair.verdict import mesh_child, valid
 
     assert set(P.HARD_CODE_TEXT) == set(valid.HARD_CODES)
     text = P.system_prompt(stage_names=())
@@ -498,7 +498,7 @@ def test_the_system_prompt_states_the_contract():
 def test_every_registered_op_is_explained_in_the_catalogue_not_just_named():
     """A schema gives parameter names and bounds, not the action: the model must be told what each op DOES.
     A new op without a summary fails here instead of reaching the model as a bare name."""
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     # every op the model is OFFERED is explained; v5 class-menu ops and `NOT_OFFERED` are never shown to it
     offered = set(P.offered_ops())
@@ -509,7 +509,7 @@ def test_every_registered_op_is_explained_in_the_catalogue_not_just_named():
     for name in sorted(offered):
         assert f"- {name}: {P.OP_SUMMARIES[name]}" in text, name
     # the checker's SOFT codes must not be presented to the model as failing "valid"
-    from meshpipeline.cad.repair_v4.verdict.valid import SOFT_CODES
+    from meshpipeline.cad.repair.verdict.valid import SOFT_CODES
     valid_para = text.split("1. Valid:")[1].split("2. Meshable:")[0].lower()
     assert "do not fail" in valid_para and {"small_edge", "small_face", "large_tolerance", "orientation_unchecked"} == set(SOFT_CODES)
     assert "small-edge or small-face errors" not in valid_para

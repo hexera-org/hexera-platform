@@ -12,7 +12,6 @@ TOKEN_TTL_S = 900  # 15 minutes - long enough for gather→submit→confirm, sho
 #                    preview cannot authorize a much-later submission.
 
 SELECTED = "selected"          # a single-engine preview of the user's chosen engine
-RECOMMENDATION = "recommendation"  # read-only multi-engine exploration - never authorizes a submit
 
 
 def canonical_payload(engine, purpose, input_kind, dimensionality, patches, engine_params) -> dict:
@@ -196,22 +195,6 @@ def approved_intent_fingerprint(**kw) -> str:
 
 
 
-def verify_approved_intent(stored_canonical: dict, stored_fingerprint: str) -> bool:
-    v = (stored_canonical or {}).get("schema_version")
-    if v != APPROVED_INTENT_SCHEMA_VERSION:
-        return False
-    return fingerprint(stored_canonical) == stored_fingerprint
-
-
-def execution_fidelity_for(stored_canonical: dict) -> str:
-    from meshpipeline.pipeline.enums import DEFAULT_MESH_FIDELITY, canonical_mesh_fidelity
-    c = stored_canonical or {}
-    eff = c.get("effective_mesh_fidelity")
-    if eff:
-        return (canonical_mesh_fidelity(eff) or DEFAULT_MESH_FIDELITY).value
-    return DEFAULT_MESH_FIDELITY.value
-
-
 def revision_of(messages) -> str:
     users = [str(m.get("content", "")) for m in (messages or [])
              if isinstance(m, dict) and m.get("role") == "user"]
@@ -266,17 +249,6 @@ def verify_for_submit(pending: dict | None, token: str, *, session_id: str, owne
         return False, ("the submission differs from what was previewed - re-run "
                        "preview_selected_admission on the EXACT payload you are submitting "
                        "(patches included)")
-    return _selection_binding(pending, selection)
-
-
-def verify_for_confirm(pending: dict | None, token: str, *,
-                       selection: dict | None) -> tuple[bool, str]:
-    if not pending or not token:
-        return False, "no approved snapshot to confirm - submit the requirements first"
-    if pending.get("token") != token:
-        return False, "that snapshot is stale (the requirements changed) - re-confirm the current one"
-    if pending.get("verdict") != "supported" or pending.get("mode") != SELECTED:
-        return False, "the current snapshot is not an admissible, submitted selection"
     return _selection_binding(pending, selection)
 
 

@@ -7,7 +7,7 @@ from collections.abc import Iterator
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict.cache import reset_default_verdict_cache
+from meshpipeline.cad.repair.verdict.cache import reset_default_verdict_cache
 
 
 @pytest.fixture(autouse=True)

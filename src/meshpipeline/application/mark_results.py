@@ -5,9 +5,9 @@
 
 {"ordinal": n, "where": {"center_m", "radius_m", "faces": [labels]},
  "asked": {"kind", "size_mm", "metric", "words"},
- "status": "done" | "partly" | "not_done", "said": plain words,
+ "status": "done" | "partly" | "not_done" | "unconfirmed", "said": plain words,
  "measured": [{"what", "before", "after", "unit"}], "why_not": plain words when not done,
- "try": what the user can try when not (fully) done, "elsewhere": {"said", "moved", "measured", "elements"} - what the
+ "try": what the user can try when not (fully) done (never on Opus's run: Opus says what to try itself), "elsewhere": {"said", "moved", "measured", "elements"} - what the
  run measured away from the marks (VER-mark23), only when it measured it}
 
 VER-mark24: each sentence once, as a sentence (capital, full stop); the reason only when the line does not hold it.
@@ -23,7 +23,9 @@ from collections.abc import Mapping
 from typing import Any
 
 RULE = "VER-mark12"
-STATUSES = ("done", "partly", "not_done")
+#: "unconfirmed": ON OPUS'S RUN, a mark (or words) no structured row of Opus's speaks of - not claimed done, nor
+#: claimed not made (final_result.marks_not_made_words counts only "not_done" and "partly"); Opus's report says
+UNCONFIRMED = "unconfirmed"
 #: the lead every result line for an ask the user made starts with ("You asked for finer elements on your part: ...")
 ASKED_LEAD = "you asked for"
 
@@ -56,18 +58,22 @@ def _words_row(state: Mapping, lines: list[str]) -> list[dict]:
     words = [w for w in words if w]
     if not words:
         return []
-    said = [ln for ln in lines if ln.strip().lower().startswith(ASKED_LEAD)]
+    # (on Opus's run the result's lines are never read back for a status: only its own rows, engines/fea_engineer
+    # .tell_change, say what was done)
+    said = [] if _opus_run(state) else [ln for ln in lines if ln.strip().lower().startswith(ASKED_LEAD)]
     row: dict[str, Any] = {"ordinal": 0, "where": {"whole": True, "faces": []},
                            "asked": {"kind": "words", "words": "; ".join(words)}, "measured": []}
     told = _told(state)
     if told:
         # VER-any4: what the words set in the model, each with its own status (next best is "partly", never "done")
         row.update(_from_told(told, said))
+    elif _opus_run(state):
+        row.update(status=UNCONFIRMED, said="", why_not=OPUS_UNMEASURED)
     elif said:
         row.update(status="done", said=" ".join(said))
     else:
         row.update(status="not_done", said="", why_not="Nothing in this run acted on these words.")
-    return [_tidy(row)]
+    return [_tidy(row, opus=_opus_run(state))]
 
 
 def _told(state: Mapping, words: str = "") -> list[dict]:
@@ -116,7 +122,7 @@ UNMEASURED = ("The size the last mesh had there could not be measured against th
 def _unconfirmed(row: dict, *, local: bool = False) -> None:
     """VER-mark36: a mark asked finer or coarser is "done" only with a measured change the way it asked - its size
     measured before and after, moved by mark_measure.CHANGED_SHARE or more that way. Done without one is "partly",
-    with the honest sentence. A change made on the delivered mesh itself (`local`, engines/fea_local_rework) is judged
+    with the honest sentence. A change made on the delivered mesh itself (`local`) is judged
     by its own measures there. In place."""
     kind = str((row.get("asked") or {}).get("kind") or "")
     if local or row.get("status") != "done" or kind not in ("finer", "coarser"):
@@ -137,6 +143,20 @@ def _unconfirmed(row: dict, *, local: bool = False) -> None:
     row["why_not"] = UNMEASURED
 
 
+def _opus_run(state: Mapping) -> bool:
+    """The run is Opus's (pipeline/opus_run.owns, the one run check, read from the payload): every CFD run and every
+    FEA solid, a failed or refused one included - so our own result sentences are never read back for a status on it.
+    Never raises (owns does not)."""
+    from meshpipeline.pipeline.opus_run import owns
+    return owns(state or {})
+
+
+#: ON OPUS'S RUN, a mark (or words) its own rows say nothing of: its result's sentences are never read back for a
+#: status (reviewer_render 15). Not claimed done, nor claimed not made (UNCONFIRMED), and why
+OPUS_UNMEASURED = "Nothing measured in this run confirms this change; Opus's report says what it did."
+
+
+# (the older routes only - a shell, shell + solid: their own measured sentences read back, mark_measure.change_words)
 _CHANGED_LINE = re.compile(r"the last mesh had about ([\d.]+) mm there; this one has about ([\d.]+) mm", re.I)
 _KEPT_LINE = re.compile(r":\s*(?:not changed|it moved the other way)\b", re.I)
 
@@ -179,7 +199,7 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
         marks = _marks(state or {})
         lines = [str(x) for x in (remarks if remarks is not None else (state or {}).get("notes_remarks") or [])]
         if not marks:
-            return _with_elsewhere(state or {}, _words_row(state or {}, lines))
+            return _words_row(state or {}, lines)
         from meshpipeline.engines.mark_rework import read_results
         ws = str((state or {}).get("openfoam_workspace") or "")
         done = read_results(ws) if ws else []
@@ -203,7 +223,7 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
                                  "not_done" if all(s == "not_done" for s in st) else "partly")
                 row["said"] = _once([str(r.get("said") or "") for r in mine])
                 row["measured"] = [x for r in mine for x in r.get("measured") or ()]
-                # VER-mark24: a mark changed on the delivered mesh (engines/fea_local_rework) says why it was made only
+                # VER-mark24: a mark changed on the delivered mesh says why it was made only
                 # in part too, and what to try in its own words
                 why = [str(r.get("why") or "") for r in mine if r.get("why") and (
                     r.get("status") == "not_done" or (r.get("status") == "partly" and r.get("local")))]
@@ -216,6 +236,12 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
             elif row["asked"]["kind"] == "words" and _told(state or {}, str(n.get("text") or "")):
                 # VER-any4: a mark whose words were read into the model: what each thing they set became
                 row.update(_from_told(_told(state or {}, str(n.get("text") or "")), []), measured=[])
+            elif _opus_run(state or {}):
+                # OPUS'S RUN: a mark is judged by Opus's structured rows only (engines/fea_engineer.tell_change, the
+                # checker's verdict with the numbers measured before and after) - never by our own sentence read back.
+                # With none, the mark is "unconfirmed": neither claimed done nor claimed not made (Opus's CFD runs
+                # write no structured rows yet: wave2_known 9)
+                row.update(status=UNCONFIRMED, said="", measured=[], why_not=OPUS_UNMEASURED)
             else:
                 # VER-mark36: a line is this mark's only when its faces are this mark's alone (two marks on faces of
                 # the same name cannot be told apart by a line), and it is "done" only when it says a measured change
@@ -229,8 +255,8 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
             # VER-any6: what the model understood at the mark said first; words it could map to nothing said so
             from meshpipeline.application.mark_intent import with_understood
             with_understood(row, m.get("ask") if isinstance(m.get("ask"), Mapping) else None)
-            out.append(_tidy(row))
-        return _with_elsewhere(state or {}, out)
+            out.append(_tidy(row, opus=_opus_run(state or {})))
+        return out
     except Exception:  # noqa: BLE001 - best effort (NOTE-3)
         return []
 
@@ -238,17 +264,18 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
 # ----------------------------------------------------------------------------------------- the words ----
 #: VER-mark24: a "Not done" row's one plain reason when no step said why
 NOT_ACTED = "Nothing in this run acted on this mark."
-#: VER-mark24: what the user can try after a "Not done" or "Partly done", by what the mark asked
+#: VER-mark24: what can still work after a "Not done" or "Partly done", by what the mark asked, said as a plain fact
+#: about what a mark does (wave 6: no line tells the user to type or say something; the way on is a mark and its card)
 #: (finer, coarser, even: said with an example size worked out from the size measured there - try_words; these are the
-#: tips when nothing was measured)
-TRY = {"finer": "You can try typing a size in mm here.",
-       "size": 'You can try a different size here, or mark a smaller spot.',
-       "coarser": "You can try typing a size in mm for this face.",
-       "quality": 'You can try "finer here": smaller elements there usually have better shapes.',
-       "layers": "You can try saying how many layers or how thin the first one should be, in mm.",
-       "even": "You can try a size in mm here, or mark a larger area so the size has room to blend.",
-       "smooth": "You can try marking a larger area, so the size has more room to change gently.",
-       "words": "You can try saying it again with a size or a place, or mark the spot on the part."}
+#: facts when nothing was measured)
+TRY = {"finer": "A mark that names a size in mm sets the size there directly.",
+       "size": "A different size, or a smaller marked spot, can come closer.",
+       "coarser": "A mark that names a size in mm sets the size on this face directly.",
+       "quality": "Smaller elements there usually have better shapes.",
+       "layers": "A mark that names the number of layers, or the first layer's thickness in mm, sets them directly.",
+       "even": "A size in mm here, or a larger marked area, gives the size room to blend.",
+       "smooth": "A larger marked area gives the size more room to change gently.",
+       "words": "A mark on the part whose words name a size or a place can be acted on."}
 
 
 #: VER-mark24: the size a "try" example suggests, from the size measured there now - twice it for coarser, half it for
@@ -277,10 +304,10 @@ def try_words(kind: str, row: Mapping) -> str:
     from meshpipeline.engines.mark_measure import _g
     mm = _g(now * TRY_STEP[kind])
     if kind == "coarser":
-        return f'You can try typing a size here, for example "{mm} mm on this face".'
+        return f"A mark that names a larger size, for example {mm} mm on this face, sets it directly."
     if kind == "finer":
-        return f'You can try typing a size here, for example "{mm} mm here".'
-    return f'You can try a size here, for example "{mm} mm here", or mark a larger area so the size has room to blend.'
+        return f"A mark that names a smaller size, for example {mm} mm here, sets it directly."
+    return f"A size here, for example {mm} mm, or a larger marked area, gives the size room to blend."
 
 
 def _sentence(s: str) -> str:
@@ -320,9 +347,10 @@ def _once(parts: list[str]) -> str:
     return " ".join(seen)
 
 
-def _tidy(row: dict) -> dict:
+def _tidy(row: dict, *, opus: bool = False) -> dict:
     """VER-mark24: a row says each thing once - the reason only when the line does not already hold it - and a row
-    that is not done says what the user can try."""
+    that is not done says what the user can try. Not on Opus's run (`opus`): no fixed tip is put on its rows - Opus
+    says in the chat what can be tried."""
     said = _sentence(row.get("said") or "") if "said" in row else ""
     why = _sentence(row.get("why_not") or "")
     if why and said and (why.rstrip(".").lower() in said.lower() or said.rstrip(".").lower() in why.lower()):
@@ -333,7 +361,7 @@ def _tidy(row: dict) -> dict:
         row["said"] = said
     if why:
         row["why_not"] = why
-    if row.get("status") in ("not_done", "partly"):
+    if row.get("status") in ("not_done", "partly") and not opus:
         kind = str((row.get("asked") or {}).get("kind") or "words")
         row["try"] = row.get("try") or try_words(kind, row)
     else:
@@ -341,18 +369,4 @@ def _tidy(row: dict) -> dict:
     return row
 
 
-def _with_elsewhere(state: Mapping, out: list[dict]) -> list[dict]:
-    """VER-mark23: every row carries what the run measured AWAY from the marks (engines/mark_measure.elsewhere), when it
-    measured it; nothing is said of elsewhere unmeasured."""
-    if not out:
-        return out
-    from meshpipeline.engines.mark_measure import read_elsewhere
-    ew = read_elsewhere(str(state.get("openfoam_workspace") or ""))
-    if ew:
-        for r in out:
-            r["elsewhere"] = {"said": ew["said"], "moved": bool(ew.get("moved")), "measured": bool(ew.get("measured")),
-                              "elements": ew.get("elements")}
-    return out
-
-
-__all__ = ["RULE", "STATUSES", "rows"]
+__all__ = ["RULE", "UNCONFIRMED", "rows"]

@@ -1,6 +1,6 @@
-# Responsibility: The FEA builder's judgement calls, made by the AI and held by the rules: ask the builder model once per part which measured features matter for this analysis and the user's words (per-zone priority, small features kept or set aside, an element budget the user named, a joint suggestion, plain words), and on a failed pass which allowed lever to pull; turn each answer into exact sizes inside the rules' minimums; fall back to the rules' own plan whenever the answer is missing or wrong.
+# Responsibility: The FEA builder's judgement calls, made by the AI and held by the rules: ask the builder model once per part which measured features matter for this analysis and the user's words (per-zone priority, small features kept or set aside, an element budget the user named, a joint suggestion, plain words); turn each answer into exact sizes inside the rules' minimums; fall back to the rules' own plan whenever the answer is missing or wrong.
 # Boundaries: the model only ever picks from declared choices on ids it was shown - it writes no mesher command and no size. Every size comes from the rules here; every minimum (through-wall, per quarter-turn, the corner cap, the limits) is re-applied after its choices. A model that is off, slow, wrong or down never fails a run: the plan is the rules' own, with a note.
-# Collaborates with: engines/fea_driver.py (asks once per part, applies the decision to every plan, asks for a lever after a failed pass), engines/fea_plan.py (the zones and their rules), engines/fea_ladder.py (lever_options), contracts/model_inference (the builder route; contracts/decision_cache keys and replays every round), contracts/decision_record (source ai-lever).
+# Collaborates with: engines/fea_driver.py (asks once per part, applies the decision to every plan), engines/fea_plan.py (the zones and their rules), contracts/model_inference (the builder route; contracts/decision_cache keys and replays every round).
 """AI GOVERNS, RULES GUARANTEE (design section 15, Areen 24 Oct).
 
 The AI is shown the part as measured and the user's words, and answers with ONE `fea_decision`
@@ -29,7 +29,7 @@ The rules turn it into sizes (AI-fea-n, docs/RULES.md):
   AI-fea-6  no answer, a wrong answer or a busy AI: the decision saved for this same question, else the
             rules' own plan, said in one line (and in the why record).
   AI-fea-7  a joint suggestion is shown for the user to confirm, never applied.
-  AI-fea-8  after a failed pass the AI may pick one lever from the ones the ladder allows there.
+  AI-fea-8  retired (R1, 20 Dec): the rules' pass ladder is gone; solids are Opus's.
   AI-fea-12 a count through the wall the notes ask for ONE place is set there by the AI's choice (AI-fea-11) and
             then not on the whole mesh; nothing placed: the whole mesh, the nearest, and said.
   AI-fea-11 an edge band (a wall that thins towards an edge) and a thin run are each ONE row the AI decides:
@@ -46,16 +46,11 @@ from collections.abc import Mapping
 
 from meshpipeline.contracts.event_stream import StaleExecutionPublish
 from meshpipeline.engines import fea_plan as P
-from meshpipeline.settings.env import optional_env
 
 logger = logging.getLogger(__name__)
 
-#: FEA_AI=off: the rules' own plan, no model asked (AI-fea-6).
-FEA_AI: bool = (optional_env("FEA_AI", "on") or "on").strip().lower() not in ("off", "false", "0", "no")
 
-STEP = "fea_ai"
 TOOL_DECISION = "fea_decision"
-TOOL_LEVER = "fea_lever"
 #: how long the one decision may take before the rules' own plan goes ahead (AI-fea-6)
 TIMEOUT_S = 240.0
 #: the most zones shown to the model (the finest first); the rest stay standard
@@ -149,10 +144,6 @@ sizes and keep every minimum, whatever you choose.
   were not given.
 Reasons are short and concrete (what the user said, or what the analysis needs)."""
 
-LEVER_SYSTEM = """You are the FEA meshing engineer. A meshing pass failed. Pick the ONE next lever from the options given,
-by its id, calling fea_lever once. Each option says what it changes. Prefer the one most likely to give a valid mesh for
-the failure described; the first option is the fixed rules' default."""
-
 
 def decision_tool(with_notes: bool = False, with_bands: bool = False) -> dict:
     """The decision tool; `with_notes` (the user left notes) adds the optional one-line remark on
@@ -201,14 +192,6 @@ def _decision_tool(reason: dict) -> dict:
                 "target_max": {"type": "integer"},
                 "words": {"type": "array", "items": {"type": "string"}},
             }}}}
-
-
-def lever_tool(ids: list[str]) -> dict:
-    return {"type": "function", "function": {
-        "name": TOOL_LEVER, "description": "The next lever, from the options given.",
-        "parameters": {"type": "object", "additionalProperties": False, "required": ["lever", "reason"],
-                       "properties": {"lever": {"type": "string", "enum": list(ids)},
-                                      "reason": {"type": "string"}}}}}
 
 
 #: AI-fea-11: a band is shown as ONE row - a whole edge (kind edge_band) or a whole thin run (kind thin_run), never
@@ -672,10 +655,6 @@ def apply_zones(zone_list: list[dict], decision: Mapping | None, record: Mapping
     return out, applied
 
 
-#: the rule a control asked with a place is set by (a count at the place, never the whole mesh)
-RULE_PLACED = "AI-fea-12"
-
-
 def placed_controls(applied: list[dict] | None, asked: Mapping | None) -> dict[str, str]:
     """AI-fea-12: the controls the AI's choices already applied AT THE PLACE the user named, key -> what was built,
     in plain words - so the plan seam (engines/control_appliers.apply) does not also set them on the whole mesh.
@@ -711,10 +690,6 @@ def without_refines(ai: Mapping) -> dict:
     d["zones"] = {i: z for i, z in (d.get("zones") or {}).items() if z.get("priority") != "refine"}
     d["features"] = {i: f for i, f in (d.get("features") or {}).items() if f.get("action") != "keep"}
     return {**ai, "decision": d, "refines_dropped": dropped}
-
-
-#: AI-fea-10 (docs/RULES.md): a change on a delivered mesh keeps the AI's choices that mesh was built with (`carried`)
-CARRIED_RULE = "AI-fea-10"
 
 
 def carried(ai: Mapping, previous: Mapping | None, *, zone_ids: set[str] | None = None,
@@ -790,7 +765,7 @@ def words(ai: Mapping | None, plan: Mapping | None = None) -> list[str]:
     held = [a for a in ai.get("applied") or [] if a.get("settled_by")]
     if held:
         # PLAN-fea-36: the places the notes ask finer with no number are the rules' to size
-        out.append(f"{len(held)} refinement(s) Opus asked for where your notes ask finer were not applied: the "
+        out.append(f"{len(held)} refinement(s) the AI step asked for where your notes ask finer were not applied: the "
                    "rules size those places (said in the line about them).")
     if ai.get("refines_dropped"):
         out.append(f"The {len(ai['refines_dropped'])} refinement(s) asked for would take the mesh over its element "
@@ -891,7 +866,7 @@ def _key(messages: list[dict], tool: dict) -> str:
 
 
 async def decide(record: Mapping, state: Mapping, zone_list: list[dict], *, diag_m: float, limit: int,
-                 job_id: str = "", run=None, enabled: bool | None = None, wait_s: float = TIMEOUT_S,
+                 job_id: str = "", run=None, wait_s: float = TIMEOUT_S,
                  kept: str | None = None, told: dict | None = None) -> dict:
     """The `ai` section for this part: the checked decision ("used"), or why the rules' own plan
     goes ahead ("off", "no_time", "failed", "invalid") - never an exception (AI-fea-6). `wait_s`:
@@ -899,8 +874,6 @@ async def decide(record: Mapping, state: Mapping, zone_list: list[dict], *, diag
     `kept`: the answer the AI gave when the plan step costed these same words (NOTE-26, application/plan_cost) -
     checked against THIS part's brief by the same rules and used when it holds, so the count told before the run is
     the run's own; no model is asked then. `told`: receives {"args": the answer as given} when one is used."""
-    if not (FEA_AI if enabled is None else enabled):
-        return section(None, [], status="off", note="")
     b = brief(record, state, zone_list, diag_m=diag_m, limit=limit)
     msgs = messages_for(b)
     tool = decision_tool(with_notes="user_notes" in b, with_bands=BANDS_KEY in b)
@@ -967,47 +940,6 @@ async def decide(record: Mapping, state: Mapping, zone_list: list[dict], *, diag
     return section(decision, [], status="used", key=key, problems=problems)
 
 
-async def choose_lever(options: list[dict], facts: Mapping, *, ai: Mapping | None, state: Mapping,
-                       job_id: str = "", run=None, wait_s: float = TIMEOUT_S) -> tuple[dict | None, dict]:
-    """AI-fea-8: (the lever to pull, the record of the choice) - the rules' first option when there is
-    one choice only, the AI is not in use, or its answer is not one of the options."""
-    if not options:
-        return None, {}
-    default = options[0]
-    if len(options) == 1 or not ai or ai.get("status") != "used" or wait_s < MIN_WAIT_S:
-        return default, {}
-    ids = [o["lever"] for o in options]
-    shown = {"failure": {k: facts.get(k) for k in ("pass", "built", "valid", "min_sicn", "cells", "bad_surfaces", "rc")},
-             "options": [{"id": o["lever"], "what": o.get("words")} for o in options],
-             "analysis": (ai.get("decision") or {}).get("analysis")}
-    msgs = [{"role": "system", "content": LEVER_SYSTEM},
-            {"role": "user", "content": json.dumps(shown, sort_keys=True, separators=(",", ":"), default=str)}]
-    tool = lever_tool(ids)
-    user_id = str((state or {}).get("user_id") or "")
-    try:
-        rr = await _ask(msgs, tool, job_id=job_id, user_id=user_id, wait_s=wait_s)
-    except StaleExecutionPublish:
-        raise
-    except Exception as exc:  # noqa: BLE001 - AI-fea-6
-        rr = _saved(msgs, tool, job_id=job_id, user_id=user_id)
-        if rr is None:
-            return default, {"status": "failed", "note": type(exc).__name__, "picked": default["lever"],
-                             "source": "rules (nothing saved)"}
-    if getattr(rr, "failure_marker", ""):
-        rr = _saved(msgs, tool, job_id=job_id, user_id=user_id) or rr
-    _account(run, rr)
-    try:
-        raw = json.loads(_args_of(rr, TOOL_LEVER) or "")
-        pick = str(raw.get("lever") or "")
-        reason = str(raw.get("reason") or "")[:300]
-    except (ValueError, AttributeError):
-        pick, reason = "", ""
-    chosen = next((o for o in options if o["lever"] == pick), None)
-    if chosen is None:
-        return default, {"status": "invalid", "note": f"{pick!r} is not an option", "picked": default["lever"]}
-    return chosen, {"status": "used", "picked": pick, "reason": reason, "options": ids}
-
-
-__all__ = ["placed_controls", "ANALYSES", "FEA_AI", "KEEP_MIN", "REFINE_FLOOR", "SETTLED_FACT", "SETTLED_KEY", "SET_ASIDE_MAX", "apply_zones", "brief",
-           "refines", "without_refines", "choose_lever", "decide", "decision_tool", "decisions", "lever_tool", "messages_for",
+__all__ = ["placed_controls", "ANALYSES", "KEEP_MIN", "REFINE_FLOOR", "SETTLED_FACT", "SETTLED_KEY", "SET_ASIDE_MAX", "apply_zones", "brief",
+           "refines", "without_refines", "decide", "decision_tool", "decisions", "messages_for",
            "section", "validate", "words"]

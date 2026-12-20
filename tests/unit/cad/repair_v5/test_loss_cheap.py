@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from meshpipeline.cad.repair_v4 import loss
-from meshpipeline.cad.repair_v4.loss_kernel import SAME_REL, same_body
-from meshpipeline.cad.repair_v5 import tess_kernel as K
+from meshpipeline.cad.repair import loss
+from meshpipeline.cad.repair import tess_kernel as K
+from meshpipeline.cad.repair.loss_kernel import SAME_REL, same_body
 
 
 def _sig(vol=1000.0, box=(0.0, 0.0, 0.0, 10.0, 10.0, 10.0), counts=(6, 12, 8)):

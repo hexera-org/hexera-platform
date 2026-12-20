@@ -78,7 +78,7 @@ def test_the_rules_reading_waits_for_the_click():
 # NOTE-49: a size no machine can mesh
 def test_a_size_no_machine_can_mesh_is_one_not_possible_row():
     why = R.not_meshable(0.001, block_facts(), LIMIT)
-    assert why.startswith("not possible: about ") and "the finest we can do here is 0.36 mm" in why
+    assert why.startswith("not possible: about ") and "the finest this part allows is 0.36 mm" in why
     assert R.not_meshable(0.3, block_facts(), LIMIT) == ""            # past the machine, within reach: the user's
     assert R.not_meshable(2.0, block_facts(), LIMIT) == ""
 
@@ -92,7 +92,7 @@ def test_the_whole_mesh_keeps_the_size_it_had():
     b2 = next(r for r in out["brief"] if r["id"] == "B2")
     assert b2["status"] == "not_possible" and b2["set"] == [] and b2["why"].startswith("not possible")
     got = PR.turn_outcome({"text": "make it 0.001 mm everywhere"}, out)
-    assert [g["status"] for g in got] == [PR.NOT_PLACED] and "the finest we can do here is" in got[0]["words"]
+    assert [g["status"] for g in got] == [PR.NOT_PLACED] and "the finest this part allows is" in got[0]["words"]
     assert PR.turn_outcome({"text": "use 2 mm on the whole part"}, out)[0]["status"] == PR.SET
 
 

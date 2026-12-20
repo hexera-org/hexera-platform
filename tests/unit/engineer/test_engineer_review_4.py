@@ -20,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import Recorded
 from tests.unit.engineer.test_engineer_review_3 import (
     SID,
     _a_record,
@@ -31,8 +32,6 @@ from tests.unit.engineer.test_engineer_review_3 import (
     _wired,
     gmsh_needed,
 )
-
-from meshpipeline.engineer.ports import Recorded
 
 
 class _NoAtomic(_Store):
@@ -274,7 +273,8 @@ def test_the_reply_poll_says_waiting_until_the_runs_follow_up_is_settled(tmp_pat
     store = _Store()
     monkeypatch.setattr(REC, "_store", lambda s=None: store)
     row = {"key": "k1", "status": "thinking", "job_id": "00000000-0000-0000-0000-00000000000a"}
-    monkeypatch.setattr(EC, "owed", lambda sid: dict(row))
+    # (the message's own reply slot: a newer message never owns this one's poll - 20 Dec)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: dict(row) if key == row["key"] else None)
     job = SimpleNamespace(status=JobStatus.running, updated_at=datetime.now(UTC))
 
     @asynccontextmanager
@@ -303,7 +303,7 @@ def test_the_reply_poll_says_waiting_until_the_runs_follow_up_is_settled(tmp_pat
     job.updated_at = datetime.now(UTC) - timedelta(minutes=20)
     assert ask() is None                                         # an end that never said: the wait ends anyway
     row.update(key="k2")
-    assert ask() is None                                         # a newer message owns the poll
+    assert ask() is None                                         # another message's slot is not this one's
 
 
 def test_a_message_the_store_refuses_is_said_at_once(tmp_path, monkeypatch):
@@ -316,8 +316,9 @@ def test_a_message_the_store_refuses_is_said_at_once(tmp_path, monkeypatch):
     monkeypatch.setattr(rtcfg, "JOBS_DIR", str(tmp_path / "jobs"))
     monkeypatch.setattr(REC, "_store", lambda s=None: plain)
     written = []
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, r: written.append(r))
-    monkeypatch.setattr(EC, "owed", lambda *a, **k: {})
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, r: written.append(r))
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, r: None)
+    monkeypatch.setattr(EC, "slot", lambda *a, **k: {})
 
     async def talk(here, **k):
         return "Noted: it goes into the next version.", "", _note("one more thing", "m9"), False

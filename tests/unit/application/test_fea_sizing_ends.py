@@ -31,7 +31,7 @@ def test_a_sizing_past_its_deadline_is_stopped_by_its_clock_in_plain_words():
     assert got["x"] == 1
     view = FC.plan_view(got)
     assert view["state"] == "not_sized"
-    assert view["words"].startswith("Sizing the mesh did not finish in 30 minutes: the run sizes it")
+    assert view["words"].startswith("Sizing the mesh did not finish in 30 minutes: the run sizes the mesh itself")
 
 
 def test_a_sizing_whose_naming_ended_without_storing_it_is_its_worker_gone():

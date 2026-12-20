@@ -3,6 +3,7 @@
 # of lib.sh's resolve_ai_models under bash; nothing in the cloud is touched.
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -47,10 +48,14 @@ def test_the_workflow_names_each_roles_variable_for_personal_environments_and_sh
 
 def test_the_worker_fleet_and_startup_carry_every_role_setting():
     assert FLEET.index("resolve_ai_models") < FLEET.index('("intake-provider=')
-    for name in _settings() + ["DEEPSEEK_MODEL", "REVIEWER_MODEL"]:
+    for name in _settings():
         key = name.lower().replace("_", "-")
         assert f'WORKER_METADATA+=("{key}=${{{name}}}")' in FLEET, f"create-worker-fleet.sh never writes `{key}`"
         assert f'"{key}:{name}"' in STARTUP, f"startup.sh never turns `{key}` into {name}"
+    # the job record reads each role's model from its route: no provider-named copy is carried
+    for retired in ("DEEPSEEK_MODEL", "REVIEWER_MODEL", "DEEPSEEK_API_KEY"):
+        for text in (FLEET, STARTUP, LIB):
+            assert not re.search(rf"(?<![A-Z_]){retired}\b", text), retired
 
 
 def test_the_api_is_given_every_stated_role_setting_and_may_drop_an_unstated_one():
@@ -62,6 +67,8 @@ def test_the_api_is_given_every_stated_role_setting_and_may_drop_an_unstated_one
     assert at < API.index("live_env_names=")
     # API_EXTRA_ENV (API only) may not state one of them a second time
     assert at < API.index('also states as an AI model setting')
+    # the retired names a live revision may still carry are dropped, not a reason to stop the rollout
+    assert "OPT_IN_DROPPABLE+=(DEEPSEEK_API_KEY DEEPSEEK_MODEL REVIEWER_MODEL)" in API[at:API.index("live_env_names=")]
 
 
 def _resolve(env: dict[str, str]) -> tuple[int, dict[str, str], str]:
@@ -94,8 +101,8 @@ def test_one_variable_moves_every_role_and_a_per_role_one_wins():
     # the builder stated its own model, so its route is left to it (provider unstated = shipped)
     assert out["BUILDER_MODEL"] == "gpt-5.6-terra" and "BUILDER_PROVIDER" not in out
     assert out["PLANNER_EFFORT"] == "xhigh"
-    # the job record names the models actually used
-    assert out["DEEPSEEK_MODEL"] == "claude-opus-5-5" and out["REVIEWER_MODEL"] == "claude-opus-5-5"
+    # no provider-named copy of a role's model is made: the job record reads the routes
+    assert "DEEPSEEK_MODEL" not in out and "REVIEWER_MODEL" not in out
 
 
 def test_a_malformed_all_models_value_stops_the_deploy():

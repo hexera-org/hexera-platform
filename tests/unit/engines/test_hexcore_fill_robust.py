@@ -9,7 +9,6 @@ import re
 from pathlib import Path
 
 import numpy as np
-import pytest
 
 from meshpipeline.engines.bodyfit import bodyfit_mesh as BM
 from meshpipeline.engines.bodyfit import enclosed_air as EA
@@ -149,8 +148,6 @@ def test_floor_contact_never_touches_a_wrapped_wall(tmp_path, monkeypatch):
 
 # ------------------------------------------------------------------ LAD-cfd-tmp62: pieces on the ground ----------------
 def test_pieces_on_the_ground_each_get_their_band():
-    assert HB.FLOOR_BANDS is True
-
     def sq(x0, y0, s):
         return np.array([[x0, y0], [x0 + s, y0], [x0 + s, y0 + s], [x0, y0 + s]], float)
     # two join rims on the floor, each round its own piece's contact
@@ -240,34 +237,23 @@ def test_on_a_wrapped_wall_the_opening_width_is_the_wraps_sealed_width():
     assert EA.rooms(_hollow(True), wall_mm=6.0, opening_mm=6.0)["rooms"] == 0
 
 
-def test_a_last_rung_with_no_layers_is_a_spare_kept_for_the_ladder(tmp_path):
-    # LAD-cfd-tmp66: no wall layers (or under half the asked) is a spare with its own class, kept in its folder
+def test_a_last_rung_with_no_layers_is_a_spare_with_its_own_class_and_true_words():
+    # LAD-cfd-tmp66: no wall layers (or under half the asked) is a spare with its own class; no copy is kept for a
+    # ladder that is gone, and its words never say another mesher was tried
     assert LR.is_spare(5, 0) and LR.is_spare(5, 2) and LR.is_spare(0, 0)
     assert not LR.is_spare(5, 3) and not LR.is_spare(4, 2)
-    mesh = tmp_path / "constant" / "polyMesh"
-    mesh.mkdir(parents=True)
-    for name in ("points", "faces", "owner", "neighbour", "boundary"):
-        (mesh / name).write_text(name)
-    rec = {"pick": {"route": "T1"}}
-    out = LR.keep_spare(tmp_path, rec, layers_asked=5, layers_built=0, words="plain tetrahedra, no wall layers.")
+    out = LR.spare_entry({"pick": {"route": "T1"}}, layers_asked=5, layers_built=0,
+                         words="plain tetrahedra, no wall layers.")
     assert out["spare"] is True and out["outcome_class"] == LR.SPARE_CLASS and out["outcome_class"] != "ok"
     assert out["route"] == "T1" and out["reason"] and out["rule"] == LR.RULE_SPARE
-    kept = tmp_path / LR.SPARE_DIR / "constant" / "polyMesh"
-    assert sorted(p.name for p in kept.iterdir()) == ["boundary", "faces", "neighbour", "owner", "points"]
-    assert json.loads((tmp_path / LR.SPARE_DIR / LR.SPARE_FILE).read_text())["spare"] is True
-    assert "spare" in out["words"] and "plain tetrahedra" in out["words"]
+    assert "plain tetrahedra" in out["words"] and "another mesher" not in out["words"].lower()
+    assert not hasattr(LR, "SPARE_DIR") and not hasattr(LR, "keep_spare")
 
 
-def test_a_last_rung_with_its_layers_is_a_normal_delivery(tmp_path):
-    out = LR.keep_spare(tmp_path, {"pick": {"route": "T"}}, layers_asked=4, layers_built=3, words="x")
+def test_a_last_rung_with_its_layers_is_a_normal_delivery():
+    out = LR.spare_entry({"pick": {"route": "T"}}, layers_asked=4, layers_built=3, words="x")
     assert out == {"rule": LR.RULE_SPARE, "spare": False}
-    assert not (tmp_path / LR.SPARE_DIR).exists()
-
-
-def test_a_spare_that_cannot_be_copied_stays_in_place_and_says_so(tmp_path):
-    out = LR.keep_spare(tmp_path, {}, layers_asked=3, layers_built=0, words="")
-    assert out["spare"] is True and out["dir"] is None and "constant/polyMesh" in out["kept_why"]
-    assert out["reason"] == LR.SPARE_CLASS
+    assert LR.spare_entry({}, layers_asked=3, layers_built=0, words="")["reason"] == LR.SPARE_CLASS
 
 
 def _row_of_cubes(pm: Path, n: int = 3) -> None:
@@ -377,49 +363,17 @@ def test_the_cube_cutting_has_no_planned_stop(tmp_path, monkeypatch):
         raise subprocess.TimeoutExpired("castellation", 5)
     monkeypatch.setattr(HB, "_castellate", slow)
     monkeypatch.setattr(HB, "_write_case", lambda *a, **k: None)     # the case files are not this test
-    from meshpipeline.engines.bodyfit import hexcore as HX
-    # OFF (5 Dec: no time limit ends a step that is still making progress): a stop of the castellation (its progress
-    # watch, the memory guard) goes up to the caller, which takes the next planned step
-    assert HX.CAST_CAP_ON is False
+    # 5 Dec: no time limit ends a step that is still making progress - a stop of the castellation (its progress
+    # watch, the memory guard) goes up to the caller, which takes the next planned step (INT-tmp48: build_core reads
+    # no clock)
     with pytest.raises(subprocess.TimeoutExpired):
         HB.build_core(tmp_path, spec, foam=lambda *a, **k: 0, bashrc="")
-    # INT-tmp48: build_core reads no clock, so the switch cannot arm a planned stop either
-    monkeypatch.setattr(HX, "CAST_CAP_ON", True)
-    with pytest.raises(subprocess.TimeoutExpired):
-        HB.build_core(tmp_path, spec, foam=lambda *a, **k: 0, bashrc="")
-
-
-def time_now() -> float:
-    import time
-    return time.monotonic()
-
-
-def test_a_fill_step_runs_with_no_clock_and_is_stopped_only_when_stuck(tmp_path):
-    # LAD-cfd-tmp69: a step that keeps printing runs past its window; a silent one is stopped with the watch's sentence
-    from meshpipeline.engines.bodyfit import fill_watch as FW
-    log = tmp_path / "log.step"
-    busy = FW.run(["bash", "-c", "for i in 1 2 3 4 5 6; do echo step $i; sleep 1; done"], "fill", log=log,
-                  window_s=3.0, poll_s=0.5)
-    assert busy.returncode == 0 and "step 6" in log.read_text()
-    import pytest
-    with pytest.raises(FW.WatchStopped) as got:
-        FW.run(["bash", "-c", "echo start; sleep 60"], "fill", log=tmp_path / "log.quiet", window_s=2.0, poll_s=0.5)
-    assert got.value.stalled and got.value.watch.fired and str(got.value)
-    assert FW.kind_of_stage("P") == "plan" and FW.kind_of_stage("B") == "layers" and FW.kind_of_stage("surface") is None
-    assert FW.kind_of_command("mpirun -np 4 snappyHexMesh -parallel") == "fill"
 
 
 def test_no_route_is_skipped_or_cut_short_for_time():
     # LAD-cfd-tmp69: the last rung's reserve is recorded only; no "too little time left" skip
     from meshpipeline.engines.bodyfit import runner as RN
-    assert LR.RESERVE_OFF is True and not hasattr(RN, "B_MIN_SECONDS")       # (INT-tmp48 took the floor out)
-
-
-def test_each_watched_step_notes_its_longest_quiet(tmp_path):
-    from meshpipeline.engines.bodyfit import fill_watch as FW
-    FW.run(["bash", "-c", "echo a; sleep 2; echo b"], "fill", log=tmp_path / "log.q", window_s=30.0, poll_s=0.5)
-    rows = [json.loads(x) for x in (tmp_path / FW.QUIET_FILE).read_text().splitlines()]
-    assert len(rows) == 1 and rows[0]["kind"] == "fill" and 0.5 <= rows[0]["longest_quiet_s"] <= 3.5
+    assert not hasattr(RN, "B_MIN_SECONDS")       # (INT-tmp48 took the floor out; LAD-cfd-tmp69: no reserve held)
 
 
 def test_no_run_ends_without_a_reason():
@@ -616,7 +570,7 @@ def test_the_fold_mend_runs_before_the_core_and_is_said_with_the_mesh(tmp_path):
 
 def test_the_fold_finder_agrees_with_the_wall_stages_gate():
     # LAD-cfd-tmp76 and WALL-tmp37 count by the same definitions: one sliver and one flat fold, found once by each
-    folds = pytest.importorskip("meshpipeline.cad.alpha_wrap.folds")
+    from meshpipeline.cad.alpha_wrap import folds
     from meshpipeline.engines.bodyfit import wall_spot_mend as WM
     V1, T1 = _sliver_patch()
     V2 = np.array([[0, 0, 0], [1, 0, 0], [0.5, 1, 0], [0.5, 0.9, 0.001]], float) + [10.0, 0.0, 0.0]

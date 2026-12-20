@@ -6,7 +6,6 @@ from meshpipeline.contracts.model_routing import Capability
 from meshpipeline.settings.env import ConfigurationError, optional_env
 from meshpipeline.settings.routes import route_from_catalogue
 
-RULE = "AILOOP-11"
 MODES = ("off", "on")
 
 

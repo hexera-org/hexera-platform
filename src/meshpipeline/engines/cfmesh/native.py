@@ -61,10 +61,11 @@ PASSAGE_REFINE_CELLS = 2_000_000
 #: INS-29: the words a run whose opening landed in a dropped region fails with: the same plan run again
 #: drops it again, so the ladder does not repeat it (pipeline/engine_fallback)
 PORT_REGION_DROPPED = "an opening landed in a piece of its passage the mesher dropped"
-#: what the user can change when it happens (product bar: no refusal without a way out)
+#: the fact behind it, for the engineer who built the case (engineer/routes/foam_cfd, Opus's route only): Opus says
+#: the way on, never these words (no promise of a typed reply)
 PORT_REGION_WAY_OUT = ("That opening most likely reaches the rest of its passage only through a gap narrower than "
-                       "the cells there: widen or close that gap in the CAD, or ask for a smaller cell size near "
-                       "that opening in the notes.")
+                       "the cells there: a smaller cell size near that opening, or that gap widened or closed in the "
+                       "CAD, keeps it.")
 PASSAGE_PORTS_RULE = "INS-29"
 #: INS-35: a passage that lost an opening still brings the openings it kept into the mesh, and the refusal names
 #: the passages the run never meshed
@@ -332,9 +333,13 @@ def _rescued(ws: Path, q: dict, *, bashrc: str, timing: dict, t0: float, timeout
     when the mesh is not near its validity edge. The rescue runs inside the run's own cap, less
     what the steps after it need, so the run still returns inside the time it was given."""
     from meshpipeline.engines.cfd_requirements import non_ortho_limit
+    from meshpipeline.engines.cfmesh.cfmesh_runner import quality_limit
     from meshpipeline.engines.cfmesh.rescue import near_edge, rescue
-    limit = non_ortho_limit(ws)          # CFDREQ-5: a tighter non-orthogonality the user asked for, else None
-    if not near_edge(q, limit):
+    # the edge: the limit Opus set on its build (QUALITY_LIMIT_FILE); else, on the kept 2D route, a tighter
+    # non-orthogonality asked for in the notes (CFDREQ-5); else the engine's own
+    opus_limit = quality_limit(ws)
+    limit = opus_limit if opus_limit is not None else non_ortho_limit(ws)
+    if not near_edge(q, limit, opus=opus_limit is not None):
         return q
     t = time.monotonic()
     deadline = t0 + float(timeout) - (2.0 * float(timing.get("checkMesh_s") or 0.0)
@@ -349,7 +354,7 @@ def _rescued(ws: Path, q: dict, *, bashrc: str, timing: dict, t0: float, timeout
         # TIME-28: each rescue step also runs under its cfMesh budget, and a stop with nothing valid hands the run on
         out = rescue(ws, q, bashrc=bashrc, deadline=deadline, mesher_seconds=mesher_s,
                      check_seconds=float(timing.get("checkMesh_s") or 0.0), is_2d=is_2d, limit=limit,
-                     fidelity=_fidelity_of(bashrc, flow), budgeted=True)
+                     opus_limit=opus_limit is not None, fidelity=_fidelity_of(bashrc, flow), budgeted=True)
     except Exception:  # noqa: BLE001 - a second chance must never lose the first mesh
         logger.warning("cfMesh rescue errored; the mesh as built stands", exc_info=True)
         return q
@@ -370,11 +375,12 @@ def run_cartesian_mesh(workspace, *, context=None, bashrc: str = _DEFAULT_BASHRC
 PASSAGE_RESCUE_RULE = "INS-31"
 
 
-def rescue_passage(sub: Path, *, bashrc: str, deadline: float) -> dict | None:
+def rescue_passage(sub: Path, *, bashrc: str, deadline: float, limit: float | None = None) -> dict | None:
     """A further passage's own mesh in `sub`, measured with checkMesh and, when it is at its validity edge, given the
     cfMesh rescue (engines/cfmesh/rescue: the best measured candidate is left in `sub`, every opening kept, INS-30)
     before mergeMeshes takes it. Returns the quality record kept (None when it could not be measured: the passage is
-    merged as built, as before). `deadline`: the monotonic end of the passages' own guard."""
+    merged as built, as before). `deadline`: the monotonic end of the passages' own guard. `limit`: the
+    non-orthogonality Opus set on the build (cfmesh_runner.quality_limit), the edge in place of the engine's own."""
     from meshpipeline.engines.cfmesh.foam_exec import check_mesh
     from meshpipeline.engines.cfmesh.rescue import near_edge, rescue
     try:
@@ -383,16 +389,17 @@ def rescue_passage(sub: Path, *, bashrc: str, deadline: float) -> dict | None:
         logger.warning("cfMesh: %s - the passage mesh in %s could not be measured", PASSAGE_RESCUE_RULE, sub,
                        exc_info=True)
         return None
-    if not q or not near_edge(q):
+    opus = limit is not None
+    if not q or not near_edge(q, limit, opus=opus):
         return q
     logger.warning("cfMesh: %s - the passage mesh in %s is at its validity edge (%s): rescued before the merge",
-                   PASSAGE_RESCUE_RULE, sub.name, near_edge(q))
+                   PASSAGE_RESCUE_RULE, sub.name, near_edge(q, limit, opus=opus))
     try:
         # TIME-14: a guard trip in here stops this passage's rescue only - the passage is merged as built and the
         # attempt goes on to finish (and have judged) its own mesh
         # TIME-15: a passage (always an internal flow) that misses most of its own surface is merged as built
         return rescue(sub, q, bashrc=bashrc, deadline=deadline, mesher_seconds=0.0, step_only=True,
-                      fidelity=_fidelity_of(bashrc, "internal"))
+                      limit=limit, opus_limit=opus, fidelity=_fidelity_of(bashrc, "internal"))
     except Exception:  # noqa: BLE001 - the rescue keeps the best mesh so far in place; the passage is merged with it
         logger.warning("cfMesh: %s - the passage rescue in %s failed", PASSAGE_RESCUE_RULE, sub.name, exc_info=True)
         return q
@@ -456,6 +463,8 @@ def mesh_passages(ws: Path, *, bashrc: str = _DEFAULT_BASHRC, timeout: float = 1
         return 1, False, f"[CFMESH] the passages record could not be read: {exc}"
     deadline = time.monotonic() + float(timeout)
     angle = float(spec.get("feature_angle", 30.0))
+    from meshpipeline.engines.cfmesh.cfmesh_runner import quality_limit
+    _opus_limit = quality_limit(ws)         # the edge each passage's rescue judges by: Opus's limit, else ours
     port_lists = [list(p or []) for p in (spec.get("ports") or [])]
     # INS-29: the first passage's openings are on the case's own mesh before anything is merged in: one that
     # landed in a dropped region fails the run here, before the further passages, the rescue and the exports
@@ -483,13 +492,8 @@ def mesh_passages(ws: Path, *, bashrc: str = _DEFAULT_BASHRC, timeout: float = 1
                                    stall_s=STALL_WINDOW_S).returncode
 
         try:
-            from meshpipeline.cad.surface_wrap import WRAP_REQUEST_FILE
-            if (ws / WRAP_REQUEST_FILE).exists():
-                # LAD-cfd-10: a wrapped skin is meshed with no feature edges but its patch borders
-                surface = "geom.stl"
-            else:
-                surface = "geom.fms" if _run(f"surfaceFeatureEdges -angle {angle:g} geom.stl geom.fms", sub,
-                                             "surfaceFeatureEdges.log") == 0 and (sub / "geom.fms").exists() else "geom.stl"
+            surface = "geom.fms" if _run(f"surfaceFeatureEdges -angle {angle:g} geom.stl geom.fms", sub,
+                                         "surfaceFeatureEdges.log") == 0 and (sub / "geom.fms").exists() else "geom.stl"
             md = sub / "system" / "meshDict"
             md.write_text(_SURFACE_FILE.sub(f'surfaceFile "{surface}";', md.read_text(), count=1))
             mine = port_lists[k - 1] if len(port_lists) >= k else []
@@ -524,7 +528,8 @@ def mesh_passages(ws: Path, *, bashrc: str = _DEFAULT_BASHRC, timeout: float = 1
             # INS-31: the passage's own mesh is measured and, at its validity edge, given the engine's own second
             # chances BEFORE it is merged - merged, its bad cells are the whole mesh's (abc 99768: passage 2 carried
             # the 171-degree, negative-volume cells the merged mesh's rescue then could not clear)
-            _note_passage_trip(ws, k, rescue_passage(sub, bashrc=bashrc, deadline=deadline))
+            _note_passage_trip(ws, k, rescue_passage(sub, bashrc=bashrc, deadline=deadline,
+                                                     limit=_opus_limit))
             if _run(f"mergeMeshes -overwrite . {shlex.quote(str(rel))}", ws, f"mergeMeshes_p{k}.log") != 0:
                 tail = "\n".join((ws / f"mergeMeshes_p{k}.log").read_text(errors="replace").splitlines()[-LOG_TAIL_LINES:])
                 return 1, False, f"[CFMESH] passage {k} could not be merged into the mesh:\n{tail}"
@@ -592,15 +597,20 @@ TOLD_KEY = "told"
 
 
 def _with_told(ws: Path, q: dict, plan_cells: int | None) -> dict:
-    """The quality record with the lines the user reads beside the mesh: its cells against the plan's outside the band
-    (PLAN-cfd-11, both numbers), a sharp-edge step that did not run (LAD-cfd-33), cfMesh's own warnings (LAD-cfd-34)
-    and a step stopped by its budget whose valid mesh was kept (TIME-28). Never silent, never a tool's name."""
+    """The quality record with the lines the user reads beside the mesh: the count drive when it rescaled the sizes and
+    its cells against the plan's outside the band (PLAN-cfd-11, both numbers), a sharp-edge step that did not run
+    (LAD-cfd-33), cfMesh's own warnings (LAD-cfd-34), the near-edge rescue when it ran (LAD-cfd-15) and a step stopped
+    by its budget whose valid mesh was kept (TIME-28). Never silent, never a tool's name. The engineer's builds read
+    these lines too (engineer/routes/foam_cfd), so nothing the mesher did by itself inside a build goes untold."""
     from meshpipeline.engines.cfmesh import budgets as B
     from meshpipeline.engines.cfmesh import count_drive as CD
     from meshpipeline.engines.cfmesh import features as F
     lines = [str(x) for x in (q.get(TOLD_KEY) or []) if str(x).strip()]
     cells = q.get("cells")
     want, typed = CD.goal(ws, plan_cells)
+    driven = CD.driven_line(B.read_record(ws).get("count_drive"), typed=typed)
+    if driven:
+        lines.append(driven)
     if want and isinstance(cells, (int, float)) and not isinstance(cells, bool) and cells > 0:
         rec = {"built": int(cells), "planned": int(want), "typed": typed, "band": CD.band(), "rule": CD.COUNT_RULE,
                "driven": B.read_record(ws).get("count_drive") or None}
@@ -623,7 +633,22 @@ def _with_told(ws: Path, q: dict, plan_cells: int | None) -> dict:
     if bt and r.get("guard_kept") and bt.get("words"):
         w = str(bt["words"])
         lines.append(f"{w[0].upper()}{w[1:]}, so it was stopped; the mesh checked valid before it is kept.")
+    elif r.get("trigger"):
+        lines.append(rescue_line(r))
     return {**q, TOLD_KEY: list(dict.fromkeys(lines))} if lines else q
+
+
+def rescue_line(record: dict) -> str:
+    """LAD-cfd-15's rescue, told in plain words (no tool's name): what set it off and which mesh was kept."""
+    tried = [str(s.get("step")) for s in record.get("tried") or [] if isinstance(s, dict) and not s.get("skipped")]
+    head = f"The first mesh was at its quality limit ({record.get('trigger')})"
+    if record.get("skipped"):
+        return f"{head}; it was not reworked: {record['skipped']}."
+    kept = str(record.get("kept") or "as built")
+    if kept == "as built":
+        return (f"{head}; the mesher's own second tries ({', then '.join(tried) or 'none'}) measured no better, so the "
+                "mesh as built is kept.")
+    return f"{head}; the mesher's own second tries ran ({', then '.join(tried)}) and the {kept} mesh is kept."
 
 
 def _budget_trip(step: str, budget_s: float, cells: int | None) -> dict:

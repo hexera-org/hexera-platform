@@ -5,10 +5,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-# rc the runners return when this guard refuses a case - a deterministic SAFE failure, never a mesh
-# result and never native success (adapters/runners map it to a rejection; no subprocess is run).
-FOAM_GUARD_REJECT_RC = -2
-
 # Files OpenFOAM does NOT dictionary-parse: geometry + mesh DATA (often binary). Scanning these for
 # text directives is meaningless and failing closed on their (legitimate) binary content would break
 # every real case, so they are skipped. The `#include` vector lives only in DICTIONARIES.

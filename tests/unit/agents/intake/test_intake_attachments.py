@@ -42,7 +42,7 @@ def test_without_vision_the_model_is_told_it_cannot_see_and_that_the_user_is_tol
     assert calls == [] and isinstance(out[1]["content"], str)
     assert "bore.png" in out[1]["content"] and "cannot see pictures" in out[1]["content"]
     assert A.NO_VISION_LINE not in out[1]["content"]          # said by the application, not asked of the model
-    assert A.NO_VISION_LINE == "I could not look at the picture here; it is kept with your notes."
+    assert A.NO_VISION_LINE == "The picture could not be looked at here; it is kept with your notes."
     assert A._shows_a_picture(out) is False
 
 

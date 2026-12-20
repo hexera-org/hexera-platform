@@ -1,6 +1,6 @@
 # Responsibility: The viewer measures in a real browser: the size-type Colour by rows, the size ramp and its key,
 #                 range by dragging the key, bands, the Surface menu, regions, a range Opus set, the orbit hint.
-# Boundaries: the shipped modules under ui/js/workspace/measures; B1's registry and viewer are stood in for
+# Boundaries: the shipped modules under apps/console/public/static/js/workspace/measures; B1's registry and viewer are stood in for
 #             (test_ws_measures_kit), with the mesh drawn for real.
 from __future__ import annotations
 
@@ -40,7 +40,10 @@ def _apply(live, key):
 
 def _last_colours(live):
     return live.evaluate("""(async () => {
-      const { distinctColours } = await import('/static/js/workspace/measures/ramp.js');
+      // distinct rgb triples in the colour buffer
+      const distinctColours = (rgb) => { const seen = new Set();
+        for (let i = 0; i + 2 < rgb.length; i += 3) seen.add((rgb[i] << 16) | (rgb[i + 1] << 8) | rgb[i + 2]);
+        return seen.size; };
       const c = window.__vcalls.colours[window.__vcalls.colours.length - 1];
       return c ? {n: c.length / 3, distinct: distinctColours(c), first: [c[0], c[1], c[2]]} : null;
     })()""")

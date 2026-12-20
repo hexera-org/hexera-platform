@@ -43,14 +43,18 @@ FIELDS: dict[str, tuple[str, str, str | None]] = {
     "seconds": ("Build time", "s", None),
 }
 
-#: HEXERA'S OWN LIMITS, given to Opus as facts (it decides which apply) and used as a build's list only while the
-#: part has none: (field, op, limit, which routes, where the number comes from)
-DEFAULT_LIMITS: tuple[tuple[str, str, float, str, str], ...] = (
-    ("cells", "<=", 20_000_000, "cfd",
-     "a flow mesh is built up to 20 M cells without asking the user (Areen's ceiling, 2026-10)"),
-)
+def default_limits() -> tuple[tuple[str, str, float, str, str], ...]:
+    """HEXERA'S OWN LIMITS, given to Opus as facts (it decides which apply) and used as a build's list only while the
+    part has none: (field, op, limit, which routes, where the number comes from). The cell ceiling is the setting's
+    (settings/policy.CELL_BUILD_WITHOUT_ASKING, read each time), never a copy of it."""
+    import meshpipeline.settings.policy as polcfg
+    most = int(polcfg.CELL_BUILD_WITHOUT_ASKING)
+    return (("cells", "<=", most, "cfd",
+             f"a flow mesh is built up to {most:,} cells without asking the user (CELL_BUILD_WITHOUT_ASKING)"),)
 
-#: the engines whose builds are flow meshes (the rest are FEA or shell)
+
+#: the engines whose builds are FEA or shell meshes, by name prefix (the rest are flow meshes) - unless the build
+#: itself is a flow build (route_of `flow`: a typed gmsh CFD run records engine "gmsh")
 FEA_ENGINES = ("gmsh", "fea", "shell", "netgen_fea", "tetwild")
 
 
@@ -64,25 +68,37 @@ def _get(obj: Any, key: str, default: Any = None) -> Any:
     return getattr(obj, key, default)
 
 
-def route_of(engine: str | None) -> str:
+def route_of(engine: str | None, *, flow: bool = False) -> str:
+    """The build's route: "cfd" for a flow build (`flow`: the build's own record says it is one, whatever its engine -
+    a typed gmsh CFD build records engine "gmsh"), else by the engine's name ("" with no engine)."""
     e = str(engine or "").lower()
     if not e:
         return ""
+    if flow:
+        return "cfd"
     return "fea" if any(e.startswith(f) for f in FEA_ENGINES) else "cfd"
 
 
-def defaults_for(engine: str | None) -> list[dict]:
-    """Hexera's own limits that apply to a build of this engine, as check specs."""
-    r = route_of(engine)
+def is_flow_build(build: Any) -> bool:
+    """The build is a flow mesh by its own record: the ledger lists the "Boundary layers" step on a flow build only
+    (build_ledger_record.steps_of, whose `flow` is the run's purpose - build_ledger_db), built or not."""
+    from meshpipeline.application.build_ledger_record import STEP_NAMES
+    layers = dict(STEP_NAMES)["layers"]
+    return any(str(_get(st, "name") or "") == layers for st in _get(build, "steps") or ())
+
+
+def defaults_for(engine: str | None, *, flow: bool = False) -> list[dict]:
+    """Hexera's own limits that apply to a build of this engine (a flow build: `flow`), as check specs."""
+    r = route_of(engine, flow=flow)
     return [{"name": FIELDS.get(f, (f,))[0], "field": f, "op": op, "limit": lim,
              "measure": FIELDS.get(f, (None, None, None))[2]}
-            for f, op, lim, routes, _why in DEFAULT_LIMITS if r and r in routes.split(",")]
+            for f, op, lim, routes, _why in default_limits() if r and r in routes.split(",")]
 
 
 def default_facts() -> list[dict]:
     """Hexera's own limits in words, for Opus (it decides which apply)."""
     return [{"field": f, "op": op, "limit": lim, "routes": routes, "why": why}
-            for f, op, lim, routes, why in DEFAULT_LIMITS]
+            for f, op, lim, routes, why in default_limits()]
 
 
 def _passes(value: float, op: str, limit: float) -> bool:
@@ -117,10 +133,6 @@ def evaluate(specs: Iterable[Mapping], facts: Mapping | None) -> list[dict]:
                     "limit": lim, "value": val, "result": result,
                     "measure": s.get("measure") if s.get("measure") is not None else FIELDS.get(field, (0, 0, None))[2]})
     return out
-
-
-def fails(checks: Iterable[Mapping]) -> int:
-    return sum(1 for c in checks if c.get("result") == "failed")
 
 
 def clean_specs(raw: Any, known: Iterable[str] = ()) -> tuple[list[dict], list[str]]:
@@ -160,7 +172,7 @@ def _as_checks(rows: list[dict]) -> list:
         return rows
 
 
-def specs_for(session_id: str, engine: str | None) -> list[dict]:
+def specs_for(session_id: str, engine: str | None, *, flow: bool = False) -> list[dict]:
     """The part's own list (Opus's set_checks), else Hexera's defaults for the build's route."""
     from meshpipeline.application import build_ledger as L
     try:
@@ -168,7 +180,7 @@ def specs_for(session_id: str, engine: str | None) -> list[dict]:
     except Exception:  # noqa: BLE001 - no list read is no list
         logger.warning("part checks not read - session=%s", session_id, exc_info=True)
         own = []
-    return own if own else defaults_for(engine)
+    return own if own else defaults_for(engine, flow=flow)
 
 
 #: the name a study's own limit carries as a check (application/study_workers.check_study_build, package 04)
@@ -204,7 +216,7 @@ def check_build(session_id: str, number: int) -> list[dict] | None:
         if b is None:
             return None
         facts = _get(b, "facts") or {}
-        rows = evaluate(specs_for(session_id, _get(b, "engine")), facts)
+        rows = evaluate(specs_for(session_id, _get(b, "engine"), flow=is_flow_build(b)), facts)
         rows += evaluate(_study_specs(b, rows), facts)
         L.set_checks(session_id, int(number), _as_checks(rows))
         return rows
@@ -228,5 +240,5 @@ def recheck_part(session_id: str) -> int:
     return n
 
 
-__all__ = ["DEFAULT_LIMITS", "FIELDS", "OPS", "STUDY_LIMIT", "check_build", "clean_specs", "default_facts", "defaults_for",
-           "evaluate", "fails", "recheck_part", "route_of", "specs_for"]
+__all__ = ["FIELDS", "OPS", "STUDY_LIMIT", "check_build", "clean_specs", "default_facts", "default_limits", "defaults_for",
+           "evaluate", "is_flow_build", "recheck_part", "route_of", "specs_for"]

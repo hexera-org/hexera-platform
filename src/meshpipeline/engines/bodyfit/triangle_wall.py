@@ -43,8 +43,6 @@ RULE_PASSAGES = "INT-tmp2"
 RULE_POCKETS = "INT-tmp3"
 #: INT-tmp4: a mouth the inside wrap sealed off into a thin pocket nested in the passage is told and left out with it
 RULE_SEALED = "INT-tmp4"
-#: INT-tmp3: what the user can do about an opening told for opening into a pocket
-POCKET_WAY_OUT = "mark it as not an opening on the picture, or move it onto the passage, then run again"
 #: the angle past which the re-mesh keeps an edge of a drawn surface as an edge (PLAN-cfd-10, as LAD-cfd-tmp15)
 RIDGE_DEG = 30.0
 #: where each meshed passage's own wall is written (one folder per passage, fluid_boundary.stl in each)
@@ -128,7 +126,8 @@ def stranded_told(plan, intake_patches: list) -> dict[str, str]:
     """INT-tmp3: {opening: the sentence told} for the confirmed openings that open into a closed pocket (or a lid on
     nothing) of a triangle wall, when a passage meshed still holds an inlet and an outlet - the flow is meshed and
     those openings are told and left out, not the run refused. {} when the plan is refused for another reason (too
-    many passages) or no meshed passage carries the flow, so the shared words stand."""
+    many passages) or no meshed passage carries the flow, so the shared words stand. The sentence is the facts only
+    (the opening, what it opens into): the run is Opus's, which reads it with the build and says the way on."""
     from meshpipeline.cad.fluid_passages import MAX_PASSAGES
     if not plan.stranded or len(plan.meshed) > MAX_PASSAGES:
         return {}
@@ -136,7 +135,7 @@ def stranded_told(plan, intake_patches: list) -> dict[str, str]:
     flows = any({"inlet", "outlet"} <= {kind.get(n, "") for n in p.ports} for p in plan.meshed)
     if not flows:
         return {}
-    return {str(n): f"{n}: {why}, so it was not meshed: {POCKET_WAY_OUT}" for n, why in sorted(plan.stranded.items())}
+    return {str(n): f"{n}: {why}, so it was not meshed." for n, why in sorted(plan.stranded.items())}
 
 
 def _record_told(ws: Path, told: dict[str, str]) -> None:
@@ -184,7 +183,7 @@ def nested_pockets(group: dict[str, list], wall: str, kinds: dict[str, str]) -> 
         if n != wall and on.any() and drop[on].all():
             share = 100.0 * sum(abs(vol[p]) for p in set(piece[on].tolist())) / abs(vol[main])
             told[n] = (f"{n}: its mouth is closed off from the passage behind it (it opens into a thin closed pocket "
-                       f"{share:.2g}% the size of the passage), so it was not meshed: {POCKET_WAY_OUT}")
+                       f"{share:.2g}% the size of the passage), so it was not meshed.")
     left = {kinds.get(n, "") for k, n in enumerate(names) if n != wall and n not in told and (~drop[patch == k]).any()}
     if not {"inlet", "outlet"} <= left:
         return group, {}
@@ -270,6 +269,6 @@ def split_passages(ws: Path, rec: dict, intake_patches: list) -> dict:
     return {"rec": out, "spaces": spaces, "told": told, "volume_m3": vol}
 
 
-__all__ = ["CHECKED_PASSAGES_DIR", "POCKET_WAY_OUT", "RIDGE_DEG", "RULE_PASSAGES", "RULE_POCKETS", "RULE_SEALED",
+__all__ = ["CHECKED_PASSAGES_DIR", "RIDGE_DEG", "RULE_PASSAGES", "RULE_POCKETS", "RULE_SEALED",
            "RULE_TRIANGLE_FILE", "SPACE_WALLS_DIR", "nested_pockets", "point_inside", "split_passages", "stranded_told",
            "staged_fluid"]

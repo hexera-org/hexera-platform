@@ -155,16 +155,13 @@ def test_the_inside_wraps_ring_seed_and_outline_keep_off_the_hub(fan):
     assert all(0.7 * annulus < a < 1.05 * annulus for a in mouths.values()), mouths
 
 
-def test_a_fluid_point_in_the_metal_stops_with_the_click_back_to_the_openings(fan):
-    from meshpipeline.contracts import one_click as OC
+def test_a_fluid_point_in_the_metal_stops_in_one_plain_sentence(fan):
     from meshpipeline.engines.bodyfit import internal as I
     ws, state, rec = fan
     at = I.seed_in_metal(ws, {**rec, "interior_point": [0.0, 0.0, 0.005]}, state)
     assert at == pytest.approx([0.0, 0.0, 5.0])
     # a fluid domain is the fluid itself: never judged
     assert I.seed_in_metal(ws, {**rec, "interior_point": [0.0, 0.0, 0.005]}, {"input_kind": "fluid-domain"}) is None
-    way = OC.way_of(I.STOP_WAYS["seed_in_metal"])
-    assert way is not None and way["choices"][0]["send"] == OC.REMARK_SEND
     assert I.SEED_METAL_WORDS.count(".") == 1 and "metal" in I.SEED_METAL_WORDS
 
 

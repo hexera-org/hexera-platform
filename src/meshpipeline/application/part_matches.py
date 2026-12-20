@@ -1,6 +1,6 @@
-# Responsibility: The parts checklist before approval (NOTE-4): the user's words about particular parts ("3-4 mm on the frame rail") tied to the parts of the uploaded model while the user can still see and fix it - the geometry check's parts (table and pictures, measured where the labelled surface exists), a worker step that asks the vision model once per notes, the rows the request card shows, the part the user picks to fix a row, and the corrected reading handed to the run.
+# Responsibility: The parts checklist before approval (NOTE-4): the user's words about particular parts ("3-4 mm on the frame rail") tied to the parts of the uploaded model while the user can still see and fix it - the geometry check's parts (table and pictures, measured where the labelled surface exists), a worker step that asks the vision model once per notes, the rows the request card shows, and the reading handed to the run.
 # Boundaries: reads and writes the check's own objects only (sessions/<id>/geometry_check/...); the model call runs on the geometry worker through contracts/geometry_check (never on a request), and cad/part_words checks every entry. Nothing here ever fails a check, a brief or a run: what cannot be read applies nothing.
-# Collaborates with: application/geometry_check.py (measures the parts, fea_measurements), application/intake_brief.py (the rows on the card), api/v1/geometry.py (the poll and the pick), application/pipeline_run.py (the reading in the run's state), engines/fea_driver.py and engines/snappy/drivers.py (use it), adapters/pipeline_execution/celery.py (the worker task).
+# Collaborates with: application/geometry_check.py (measures the parts, fea_measurements), application/intake_brief.py (the rows on the card), api/v1/geometry.py (the poll), application/pipeline_run.py (the reading in the run's state), engines/fea_driver.py and engines/snappy/drivers.py (use it), adapters/pipeline_execution/celery.py (the worker task).
 """THE PARTS CHECKLIST, BEFORE APPROVAL (NOTE-5).
 
 1. The geometry check measures an assembly (or a multi-body flow model) and keeps its parts: the facts table
@@ -9,9 +9,7 @@
 2. The card is drawn (`view`, off the event loop): the notes and the table are hashed; a reading of that key is
    shown, else one is queued (`enqueue_reading`) and the card says "Reading your notes…" until it lands.
 3. The worker reads it (`run_reading`): cad/part_words.ask on the stored table and pictures; stored with its key.
-4. The user may fix a row (`pick`): the parts they pick for one phrase, kept with the key, checked by the same
-   rules (cad/part_words.picked).
-5. The run takes the reading as the user left it (`for_run`) when its key is still the notes'.
+4. The run takes the reading (`for_run`) when its key is still the notes'.
 
 ON THE FLOW (CFD) ROUTE the notes are read before approval whatever the model is (NOTES-CFD-1): a single part, or
 parts the notes never name, still gets Finalize notes. The worker then reads the notes as the run's CFD reader
@@ -34,11 +32,10 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-RULE = "NOTE-5"
-
 #: where the parts live in the check's FEA measurement record (facts[cad.fea_measure.FACT_KEY])
 PARTS_KEY = "part_words"
-#: the stored reading and the user's picks, beside the check
+#: the stored reading beside the check; PICKS: a row's picks kept before the pick route went (wave 6) - never read or
+#: written now, named only so the privacy erasure deletes what an older session kept
 MATCHES = "part_matches.json"
 PICKS = "part_picks.json"
 #: the pictures, in the check's folder (fixed names, so the privacy sweep knows them)
@@ -247,8 +244,22 @@ def before_run(session: Any, *, owner_id: str = "") -> str:
     return "read" if got and got.get("status") == "reading" else "go"
 
 
+def opus_reads(session: Any) -> bool:
+    """A PART OPUS OWNS (application/engineer_chat.owns, the one check; clean-out 20 Dec): Opus reads every word the
+    user says, so this checklist's reader never reads its notes, no count is read from them (fea_driver.typed_count)
+    and no cost of them is asked of the worker - view / finalize / before_run answer None, count_now / count_owed
+    None. A shell, a 2D part, an ECXML thermal model or a drawing keeps the checklist. Never raises."""
+    try:
+        from meshpipeline.application import engineer_chat as EC
+        return bool(EC.owns(session))
+    except Exception:  # noqa: BLE001 - unknown owner: Opus's part, no word reading (wave 5 decision 2)
+        return True
+
+
 def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None = None) -> dict | None:
     from meshpipeline.application.geometry_check import read_check
+    if opus_reads(session):
+        return None
     sid = str(getattr(session, "id", "") or "")
     notes = notes_of(getattr(session, "user_notes", None), getattr(session, "request_txt", None))
     if not sid or not notes.strip():
@@ -279,7 +290,7 @@ def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None 
             stored, current = _read(sid, MATCHES), True
     if current and stored is not None and stored.get("status") == "done":
         own = getattr(session, "user_notes", None)
-        got = with_notes(with_faces(rows_of(with_picks(sid, stored, seen["table"], notes), seen, sid), own), own) or {
+        got = with_notes(with_faces(rows_of(section_of(stored), seen, sid), own), own) or {
             "status": "done", "rows": [], "unsure": []}
         got = with_counts(got, own, flow=seen.get("route") == ROUTE_CFD) or got
         got = with_cost(got, stored.get("cost"))
@@ -313,7 +324,7 @@ def _view(session: Any, *, owner_id: str, start: bool, standard: Mapping | None 
     out: dict[str, Any] = {"status": status}
     last = stored if stored is not None and stored.get("status") == "done" else (stored or {}).get("previous")
     if isinstance(last, dict) and last.get("status") == "done":
-        old = with_notes(with_faces(rows_of(with_picks(sid, last, seen["table"], notes), seen, sid),
+        old = with_notes(with_faces(rows_of(section_of(last), seen, sid),
                                     getattr(session, "user_notes", None)), getattr(session, "user_notes", None))
         if old:
             old = with_counts(old, getattr(session, "user_notes", None), flow=seen.get("route") == ROUTE_CFD) or old
@@ -350,7 +361,7 @@ def notes_lines(stored: Mapping | None, *, notes: str = "", facts: Mapping | Non
 #: CHAT-new1: how one ask of the notes' reader will be met, as the reply and the tray say it
 ASK_SET, ASK_NOT_HERE, ASK_NO_SETTING, ASK_DROPPED = "set", "not_here", "no_setting", "dropped"
 #: why words no setting of ours matches are not applied, and what the mesh does instead (the next best)
-NO_SETTING_WHY = "no mesh setting of ours matches it, so the mesh is built without it"
+NO_SETTING_WHY = "no mesh setting matches it, so the mesh is built without it"
 _QUOTED_SPAN = re.compile(r"[\"“]([^\"”]+)[\"”]")
 
 
@@ -494,14 +505,9 @@ def read_notes(state: Mapping, session_id: str) -> dict:
         return MR.section("failed", note=MR.UNREAD_WORDS)
 
 
-def with_picks(session_id: str, stored: Mapping, table: list[dict], notes: str) -> dict:
-    """The stored reading with the user's picks for the same key applied (checked again)."""
-    from meshpipeline.cad import part_words as PW
-    reading = dict(stored.get("section") or {})
-    picks = _read(session_id, PICKS)
-    if reading.get("status") == "used" and picks and picks.get("key") == stored.get("key") and picks.get("picks"):
-        reading = PW.picked(reading, picks["picks"], table, notes)
-    return reading
+def section_of(stored: Mapping) -> dict:
+    """The stored reading's own section (what the reader made of the notes)."""
+    return dict(stored.get("section") or {})
 
 
 def with_faces(got: dict | None, user_notes) -> dict | None:
@@ -558,10 +564,6 @@ def with_notes(got: dict | None, user_notes) -> dict | None:
         return {**r, "note": hit} if hit else dict(r)
     return {**got, "rows": [stamp(r) for r in got.get("rows") or []],
             "unsure": [stamp(u) for u in got.get("unsure") or []]}
-
-
-#: NOTE-24: an element or cell count typed at the plan step is a row of the checklist
-COUNT_RULE = "NOTE-24"
 
 
 def with_counts(got: dict | None, user_notes, *, flow: bool) -> dict | None:
@@ -792,9 +794,8 @@ def rows_of(reading: Mapping, seen: Mapping, session_id: str) -> dict | None:
     # the part each area is inside: a click on an area picks its part unless the row is about areas
     if inside:
         out["inside"] = {f: p for f, p in inside.items() if p}
-    # THE CARD'S VIEWS (render/part_pictures CARD_VIEWS): served through the API (GET .../check/parts/<name>.png)
-    # so the console can read the id picture under the cursor; the first view always, the second only when the
-    # first hides a part
+    # THE CARD'S VIEWS (render/part_pictures CARD_VIEWS): the first view always, the second only when the first
+    # hides a part
     stored = {p.get("name") for p in seen.get("pictures") or []}
     views = [{k: v[k] for k in ("name", "w", "h", "tags", "hidden", "rings") if k in v} for v in seen.get("views") or []
              if v.get("name") in stored and f"{v.get('name')}_ids" in stored]
@@ -812,17 +813,6 @@ def readable(name: str) -> str:
     NOTE-52)."""
     from meshpipeline.contracts.body_names import readable as _readable
     return _readable(name)
-
-
-def card_picture(session_id: str, name: str) -> bytes | None:
-    """The bytes of one of the card's pictures (CARD_PICTURES), or None. Never raises."""
-    if name not in CARD_PICTURES:
-        return None
-    from meshpipeline.contracts.object_storage import get_object_store
-    try:
-        return get_object_store().get_bytes(object_key=_key(f"{PICTURE_DIR}/{name}.png", session_id))
-    except Exception:  # noqa: BLE001 - absent: the rows alone
-        return None
 
 
 def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner_id: str = "",
@@ -853,13 +843,13 @@ def enqueue_reading(session_id: str, key: str, user_notes, request_txt, *, owner
 # #
 
 def _route_ask(route: str) -> tuple[str, str, bool]:
-    """(the user-notes consumer, the mesh's purpose, whether the AI step is on) for the route."""
+    """(the user-notes consumer, the mesh's purpose, whether the AI step is on: always, FEA_AI went on 20 Dec) for the
+    route."""
     if route == ROUTE_CFD:
         from meshpipeline.engines.snappy import part_levels as PL
         return PL.CONSUMER, PL.PURPOSE, True
     from meshpipeline.engines import fea_part_sizes as PS
-    from meshpipeline.engines.fea_ai import FEA_AI
-    return PS.CONSUMER, PS.PURPOSE, bool(FEA_AI)
+    return PS.CONSUMER, PS.PURPOSE, True
 
 
 def read_fea_notes(state: Mapping, session_id: str) -> tuple[dict, dict] | None:
@@ -869,10 +859,8 @@ def read_fea_notes(state: Mapping, session_id: str) -> tuple[dict, dict] | None:
     None when they could not be read (the cost is then not said). Never raises."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import meshing_standard as MS
-    from meshpipeline.engines.fea_ai import FEA_AI
     try:
-        read, base = asyncio.run(MS.decide_and_base(state, route="fea", job_id=f"notes-{session_id}",
-                                                    enabled=FEA_AI))
+        read, base = asyncio.run(MS.decide_and_base(state, route="fea", job_id=f"notes-{session_id}"))
         return FD.requirements_section(read, state), FD.requirements_section(base, state)
     except Exception as exc:  # noqa: BLE001 - no cost said; the run reads the notes itself
         logger.warning("part matches: the notes were not read for the cost (%s) - session=%s", type(exc).__name__,
@@ -948,8 +936,16 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
                         pictures.append(dest)
                     except Exception as exc:  # noqa: BLE001 - one picture fewer
                         logger.info("part matches: picture %s not read (%s)", p.get("name"), type(exc).__name__)
-                section = asyncio.run(PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer=consumer,
-                                             purpose=purpose, job_id=f"parts-{session_id}"))
+                # the flow route's parts are read here and only here (the run's own per-part reading went with
+                # PLAN-cfd-4), so the read names its consumer itself
+                job = f"parts-{session_id}"
+                if route == ROUTE_CFD:
+                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer="snappy_part_levels",
+                                   purpose=purpose, job_id=job)
+                else:
+                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer=consumer,
+                                   purpose=purpose, job_id=job)
+                section = asyncio.run(asked)
                 section["pictures"] = [p["object_key"] for p in seen.get("pictures") or []]
         except Exception as exc:  # noqa: BLE001 - nothing read; the run asks again
             logger.warning("part matches: the reading failed (%s) - session=%s", type(exc).__name__, session_id)
@@ -1063,11 +1059,18 @@ def waits_for_sizing(stored: Mapping | None, session_id: str) -> str:
 def cost_when_sized(session_id: str) -> bool:
     """CHAT-N8: THE SIZING LANDED - a reading of the notes kept while the stage was still sizing the part is read
     again now (the same notes, the same owner and standard), so its cost follows within seconds, not at the user's
-    next message. True when it was queued. Never raises."""
+    next message. True when it was queued. On a part Opus owns now (the OPUS_STAGE marker, as read_owed reads it: a
+    reading made while the part was on an older route, then the part became Opus's) nothing is read again: Opus reads
+    the user's words itself (clean-out wave 4 intake R1). Never raises."""
     try:
         stored = _read(session_id, MATCHES) or {}
         later = stored.get(COST_AFTER_SIZING)
         if stored.get("status") != "done" or stored.get("cost") or not isinstance(later, Mapping):
+            return False
+        from meshpipeline.application.geometry_check import read_opus_stage
+        if read_opus_stage(session_id) is not None:
+            logger.info("part matches: the notes are not read again after the sizing - the part is Opus's now - "
+                        "session=%s", session_id)
             return False
         from meshpipeline.application import plan_cost
         if not plan_cost.stage_sized(session_id):
@@ -1143,12 +1146,18 @@ def read_kept(session: Any, *, owner_id: str = "", standard: Mapping | None = No
 def read_owed(session_id: str) -> bool:
     """CHAT-N13: THE PART IS MEASURED - notes kept while it was still measured (read_kept) are read now, with the same
     owner and standard, once. Called where the check lands (geometry_check._land_named). True when a reading was
-    queued. Never raises."""
+    queued. On a part Opus owns now (the OPUS_STAGE marker, kept in step with engineer_chat.owns: this runs on a
+    worker with no session row, so opus_reads on a stand-in could not see it) the owed reading is dropped, never
+    run: Opus reads the user's words itself (clean-out intake R2, 20 Dec). Never raises."""
     try:
         owed = _read(session_id, OWED)
         if not owed or not owed.get("user_notes"):
             return False
-        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.application.geometry_check import read_check, read_opus_stage
+        if read_opus_stage(session_id) is not None:
+            _write(session_id, OWED, {})
+            logger.info("part matches: the kept notes are not read - the part is Opus's now - session=%s", session_id)
+            return False
         if parts_seen(read_check(session_id)) is None:
             return False                            # not measured yet: kept for the landing that measures it
         _write(session_id, OWED, {})
@@ -1170,51 +1179,29 @@ def read_owed(session_id: str) -> bool:
 
 
 # #
-# 4. the user's pick, 5. the run
+# 4. the run
 # #
 
-def pick(session: Any, phrase: int, parts: list[str]) -> dict | None:
-    """Keep the parts the user picked for one phrase (for the reading of the notes as they stand), and answer
-    with the card's rows. None when there is no reading to fix. Ids not in the table are dropped."""
-    from meshpipeline.application.geometry_check import read_check
-    sid = str(session.id)
-    seen = parts_seen(read_check(sid))
-    stored = _read(sid, MATCHES)
-    if seen is None or stored is None or stored.get("status") != "done":
-        return None
-    notes = notes_of(getattr(session, "user_notes", None), getattr(session, "request_txt", None))
-    key = key_of(notes, seen["table"])
-    if stored.get("key") != key:
-        return None
-    ids = {str(r["id"]) for r in seen["table"]}
-    picks = _read(sid, PICKS) or {}
-    kept = dict(picks.get("picks") or {}) if picks.get("key") == key else {}
-    kept[str(int(phrase))] = [str(p) for p in parts if str(p) in ids]
-    _write(sid, PICKS, {"key": key, "picks": kept, "at": time.time()})
-    return with_faces(rows_of(with_picks(sid, stored, seen["table"], notes), seen, sid),
-                      getattr(session, "user_notes", None))
-
-
-def notes_for_run(session_id: str, user_notes, request_txt) -> dict | None:
-    """NOTES-CFD-1: the CFD reader's reading of the notes made before approval (run_reading's "notes"), when it is
-    of the notes as they stand; None otherwise. No model call - what the card already read. Never raises."""
+def opus_run(state: Mapping | None) -> bool:
+    """A RUN OPUS OWNS (pipeline/opus_run.owns, the run's one check): read on the run's state as the stage settled it -
+    without a model spec, whose own record may predate Opus owning the part. False for no state. Never raises."""
+    if not isinstance(state, Mapping):
+        return False
     try:
-        from meshpipeline.application.geometry_check import read_check
-        stored = _read(session_id, MATCHES)
-        if stored is None or stored.get("status") != "done" or not isinstance(stored.get("notes"), Mapping):
-            return None
-        seen = parts_seen(read_check(session_id)) or NOTES_ONLY
-        if stored.get("key") != key_of(notes_of(user_notes, request_txt), seen["table"]):
-            return None
-        return dict(stored["notes"])
-    except Exception as exc:  # noqa: BLE001 - the run reads the notes itself
-        logger.warning("part matches: the notes reading was not handed to the run (%s)", type(exc).__name__)
-        return None
+        from meshpipeline.pipeline import opus_run as OR
+        return bool(OR.owns({k: v for k, v in state.items() if k != "model_spec"}))
+    except Exception:  # noqa: BLE001 - unknown owner: Opus's run, no older reading steers it (wave 5 decision 2)
+        return True
 
 
-def for_run(session_id: str, user_notes, request_txt) -> dict | None:
+def for_run(session_id: str, user_notes, request_txt, *, state: Mapping | None = None) -> dict | None:
     """The reading the user saw before approving, with their picks, for the run's state (cad/part_words.from_stored
-    takes it); None when there is none for the notes as they stand. Never raises."""
+    takes it); None when there is none for the notes as they stand, and on a run Opus owns (`state`, opus_run): a
+    reading kept while the part was on an older route (a shell later settled as a solid) never steers Opus's run -
+    Opus read every word itself (application R17). Never raises."""
+    if opus_run(state):
+        logger.info("part matches: Opus's run - no reading of the notes handed to it - session=%s", session_id)
+        return None
     try:
         from meshpipeline.application.geometry_check import read_check
         seen = parts_seen(read_check(session_id))
@@ -1224,7 +1211,7 @@ def for_run(session_id: str, user_notes, request_txt) -> dict | None:
         notes = notes_of(user_notes, request_txt)
         if stored.get("key") != key_of(notes, seen["table"]):
             return None
-        reading = with_picks(session_id, stored, seen["table"], notes)
+        reading = section_of(stored)
         if reading.get("status") != "used":
             return None
         args = str((stored.get("cost") or {}).get("ai_args") or "")
@@ -1244,8 +1231,11 @@ def count_now(session: Any) -> dict | None:
     """NOTE-61: the count the run would plan with the notes as they stand - the cost of their current reading ("after",
     the run's own "Estimated before meshing", NOTE-26) - else, while it is not costed, the count the notes state in
     code (fea_driver.typed_count: the count the run aims at). {"elements", "at_least", ..., "source": "cost" | "asked",
-    "mode"} or None when the notes set no count and no cost has landed. Never raises."""
+    "mode"} or None when the notes set no count and no cost has landed, and on a part Opus owns (opus_reads). Never
+    raises."""
     try:
+        if opus_reads(session):
+            return None
         from meshpipeline.application.geometry_check import read_check
         sid = str(getattr(session, "id", "") or "")
         own = getattr(session, "user_notes", None)
@@ -1269,8 +1259,11 @@ def count_now(session: Any) -> dict | None:
 
 def count_owed(session: Any) -> dict | None:
     """NOTE-26: the cost of the reading of the notes as they stand, when it has landed and its line is not said yet:
-    {"key", "cost"}; None otherwise (still costing, nothing to say, said, or the notes changed). Never raises."""
+    {"key", "cost"}; None otherwise (still costing, nothing to say, said, the notes changed, or a part Opus owns:
+    opus_reads). Never raises."""
     try:
+        if opus_reads(session):
+            return None
         from meshpipeline.application.geometry_check import read_check
         sid = str(getattr(session, "id", "") or "")
         seen = parts_seen(read_check(sid))
@@ -1294,6 +1287,6 @@ def count_said(session_id: str, key: str) -> None:
 
 
 __all__ = ["CARD_PICTURES", "CARD_VIEWS", "MODEL", "NOTES_ONLY", "before_run", "finalize", "flow_route", "notes_lines",
-           "read_notes", "card_picture", "model_bytes", "readable", "MATCHES", "PARTS_KEY", "PICKS", "PICTURE_NAMES", "ROUTE_CFD", "ROUTE_FEA", "copy_parts",
-           "enqueue_reading", "for_run", "key_of", "cost_when_sized", "waits_for_sizing", "COST_AFTER_SIZING", "OWED", "kept_notes_due", "read_kept", "read_owed", "notes_of", "parts_seen", "parts_words", "pick", "picture_keys",
-           "rows_of", "run_reading", "size_words", "store_parts", "view", "with_faces", "with_picks"]
+           "read_notes", "model_bytes", "readable", "MATCHES", "PARTS_KEY", "PICKS", "PICTURE_NAMES", "ROUTE_CFD", "ROUTE_FEA", "copy_parts",
+           "enqueue_reading", "for_run", "key_of", "cost_when_sized", "waits_for_sizing", "COST_AFTER_SIZING", "OWED", "kept_notes_due", "read_kept", "read_owed", "notes_of", "parts_seen", "parts_words", "picture_keys",
+           "rows_of", "run_reading", "size_words", "store_parts", "section_of", "view", "with_faces"]

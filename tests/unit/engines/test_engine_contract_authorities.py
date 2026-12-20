@@ -114,6 +114,10 @@ def test_6b_criteria_rows_carry_their_bar_and_gating_flag(engine):
 def test_7_driver_and_tool_authorities_are_this_engines_own(engine):
     spec = get_spec(engine)
     names = set(spec.tool_names)
+    if engine == "bodyfit":
+        # the hex core is the engineer's only (engines/cfd_engineer): no builder loop, so no builder tool
+        assert not names and not spec.authoring_tool, "the hex core declares builder tools again"
+        return
     assert names, f"{engine} declares no tools"
     if spec.authoring_tool:
         assert "configure_mesh" in names, (
@@ -259,14 +263,9 @@ def test_a_criterion_refuses_to_judge_a_non_finite_measurement():
 
 
 def test_the_engine_spec_validates_its_own_declared_parameters():
-    from meshpipeline.engines.registry import validate_engine_params
-
     for engine in EXPECTED_ENGINES:
         spec = get_spec(engine)
-        assert spec.param_problems({}) == validate_engine_params(engine, {}), (
-            f"{engine}: the by-name entry point disagrees with the spec's own check")
         bogus = {"definitely_not_a_param": "x"}
-        assert spec.param_problems(bogus) == validate_engine_params(engine, bogus)
         assert any("unknown param" in p for p in spec.param_problems(bogus))
 
 

@@ -8,7 +8,7 @@ import pytest
 from tests._scan import scanned
 from tests.product_modes import set_modes
 
-from meshpipeline.trace.sink import PublicTraceSink, project_all
+from meshpipeline.trace.sink import PublicTraceSink
 
 ROOT = Path(__file__).parent.parent.parent.parent
 APP = ROOT / "src" / "meshpipeline"
@@ -70,16 +70,13 @@ def test_a_session_written_raw_is_reprojected_when_the_server_restarts_safe(raw,
     stored = sink.session_events()
 
     set_modes(monkeypatch, disclosure="safe")
-    out = project_all(stored)
+    # what api/v1/ws runs on the way out
+    from meshpipeline.trace.policy import project
+
+    out = [p for e in stored if (p := project(e["payload"])) is not None]
     assert all(e.get("content") is None for e in out if e["type"] == "reasoning")
     assert all(e.get("tool_name") is None for e in out if e["type"] == "tool_call")
     assert "submit_requirements" not in json.dumps(out)
-
-
-def test_project_all_ignores_anything_that_is_not_a_public_event():
-    assert project_all(None) == []
-    assert project_all([{"type": "agent_run", "payload": {"secret": 1}}]) == []
-    assert project_all(["not a dict", {}]) == []
 
 
 def test_a_trace_failure_cannot_fail_the_turn():
@@ -150,9 +147,19 @@ def test_a_failed_review_names_its_typed_axes_in_readable_words():
 
 
 def test_a_review_that_could_not_conclude_implies_no_verdict():
+    import asyncio
+
     from meshpipeline.contracts import rationale as R
-    s = _Sink()
-    R.reviewer_evidence_incomplete(s)
+
+    class _Execution:
+        def __init__(self):
+            self.events = []
+
+        async def arationale(self, conclusion, because):
+            self.events.append({"conclusion": conclusion, "because": because})
+
+    s = _Execution()
+    asyncio.run(R.areviewer_evidence_incomplete(s))
     said = s.events[-1]
     assert "no verdict" in said["conclusion"].lower()
     for forbidden in ("PASS", "FAIL", "passed", "failed the"):

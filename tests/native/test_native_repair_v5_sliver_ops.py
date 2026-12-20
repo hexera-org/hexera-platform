@@ -11,8 +11,8 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import quality as Q  # noqa: E402
-from meshpipeline.cad.repair_v4.ops.shells import _entities  # noqa: E402
+from meshpipeline.cad.repair.ops import quality as Q  # noqa: E402
+from meshpipeline.cad.repair.ops.shells import _entities  # noqa: E402
 
 #: the short edge / narrow side of the pentagon prism (mm)
 SHORT = 0.007
@@ -63,7 +63,7 @@ def _index(shape: Any, kind: str, pick: Any) -> int:
 
 
 def _length(edge: Any) -> float:
-    from meshpipeline.cad.repair_v5.quality_kernel import _length as length
+    from meshpipeline.cad.repair.quality_kernel import _length as length
 
     return float(length(edge))
 
@@ -84,7 +84,7 @@ def _call(fn: Any, shape: Any, tmp_path: Path, kind: str, index: int, params: di
     answer = fn(payload)
     if "declined" in answer:
         return answer, None
-    from meshpipeline.cad.repair_v4.ws_kernel import read_brep
+    from meshpipeline.cad.repair.ws_kernel import read_brep
 
     return answer, read_brep(payload["out_path"])
 
@@ -213,7 +213,7 @@ def test_a_blend_wider_than_the_bound_is_not_taken() -> None:
     from OCP.TopoDS import TopoDS
     from OCP.TopTools import TopTools_IndexedMapOfShape
 
-    from meshpipeline.cad.repair_v5.quality_kernel import _ancestors
+    from meshpipeline.cad.repair.quality_kernel import _ancestors
 
     shape = _rounded_block()
     fmap, emap = TopTools_IndexedMapOfShape(), TopTools_IndexedMapOfShape()

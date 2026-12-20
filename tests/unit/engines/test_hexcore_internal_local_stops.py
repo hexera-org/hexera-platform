@@ -145,7 +145,7 @@ def test_the_staging_holds_no_clock():
     for gone in ("plan_staging_clock", "fluid_guard_s", "plan_clock_s", "FLUID_GUARD_S", "FLUID_GUARD_FOLLOWED_S",
                  "FLUID_BUDGET_SHARE", "STAGING_BUDGET_SHARE"):
         assert not hasattr(I, gone), gone
-    assert not hasattr(S, "clocked") and I.RULE_STAGING_CLOCK == "INT-tmp21" and I.FLUID_KIND == "cad_surface"
+    assert not hasattr(S, "clocked") and I.FLUID_KIND == "cad_surface"
 
 
 def test_a_stalled_cad_kernel_build_gives_way_in_the_watchs_words(tmp_path, monkeypatch):

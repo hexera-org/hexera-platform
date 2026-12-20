@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-UI = REPO / "ui"
+UI = REPO / "apps" / "console" / "public" / "static"
 SRC = REPO / "src" / "meshpipeline"
 
 
@@ -131,7 +131,9 @@ def test_a_retryable_verdict_names_the_chat_not_a_button_that_is_not_there(categ
         schema_version=fr.FINAL_RESULT_SCHEMA_VERSION, job_id="j", owner_id="o",
         status=fr.TerminalStatus.failed, failure_category=category, attempts=3, attempts_max=3)
     text = fr.render_message(result)
-    assert "run it again" in text and "this chat" in text
+    # api R3: the chat takes what to change and the card's Proceed starts the run - never a typed "run it again"
+    assert fr.GO_AGAIN in text and "this chat" in text and "Proceed" in text
+    assert "run it again" not in text
     assert "try running the job again" not in text
 
 
@@ -149,7 +151,8 @@ def test_a_verdict_that_needs_a_change_says_where_to_make_it():
 def test_a_launch_failure_says_how_to_go_again():
     approval = (SRC / "agents" / "intake" / "approval.py").read_text()
     assert "please try again." not in approval, "the launch failure still names nothing"
-    assert 'say \\"run it again\\" in this chat' in approval
+    # (R9: never "say run it again" - a typed go starts nothing; the card's Proceed is the way to go again)
+    assert "run it again" not in approval and "press Proceed on the card to try again." in approval
 
 
 def test_no_surface_still_says_a_finished_session_is_already_running():

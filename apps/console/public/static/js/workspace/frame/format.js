@@ -35,9 +35,30 @@ export function countWords(n) {
   return Math.round(v).toLocaleString("en-US");
 }
 
+/* THE BUILD STATUSES (contracts/workspace.BuildStatus), each with its word and colour role - the one table the build
+   list, the build header, the pipeline view, the study rows and the frame's live rows read. "not_reviewed": a mesh
+   delivered that no review passed (application/build_ledger_record.status_of) - never "Passed", never a tick.
+   "concerns": a mesh delivered with a check or the review left open, or an ask missed - never "Passed with notes". */
+export const BUILD_STATUS = {
+  passed: ["Passed", "ok"],
+  notes: ["Passed with notes", "warn"],
+  concerns: ["Delivered with concerns", "warn"],
+  not_reviewed: ["Not reviewed", "warn"],
+  not_delivered: ["Not delivered", "bad"],
+  building: ["Building", "busy"],
+  stopped: ["Stopped", "idle"],
+};
+/** The statuses a build has a mesh in (its outputs can be read). */
+export const WITH_MESH = new Set(["passed", "notes", "concerns", "not_reviewed"]);
+
 /** The colour role of a build status: the only places status colour is used are the word and the bar. */
 export function statusRole(status) {
-  return { passed: "ok", notes: "warn", not_delivered: "bad", building: "busy", stopped: "idle" }[status] || "idle";
+  return (BUILD_STATUS[status] || [])[1] || "idle";
+}
+
+/** A build status's word: the server's own (`status_words`) when it sent one, else the table's. */
+export function statusWord(status, said = "") {
+  return String(said || "") || (BUILD_STATUS[status] || [])[0] || String(status || "");
 }
 
 const ENGINE_SHORT = { hexcore: "hex core", bodyfit: "hex core", gmsh: "tets", gmsh_fea: "tets", ftetwild: "tets",

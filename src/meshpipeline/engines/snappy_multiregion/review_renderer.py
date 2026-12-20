@@ -20,10 +20,6 @@ from meshpipeline.sandbox.render_adapter import (
 
 class SnappyMultiregionReviewRenderer:
 
-    def required_artifacts(self):
-        from meshpipeline.engines.snappy_multiregion._shared import _RENDER_ARTIFACTS
-        return _RENDER_ARTIFACTS
-
     def open(self, context: RenderContext,
              artifacts: Mapping[str, ResolvedArtifact]) -> ReviewRenderSession:
         backend, inputs, regions = build_backend(context, artifacts)

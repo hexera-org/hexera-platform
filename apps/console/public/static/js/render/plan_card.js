@@ -22,22 +22,14 @@ export function cardChecks(b = {}) {
 
 const mm = (v) => `${Number(Number(v).toPrecision(3))} mm`;
 
-/* AN FEA SOLID'S ELEMENTS from its order, when the plan does not name them: the solid routes mesh tetrahedra */
-const TET_ORDER = { 1: "Tetrahedra, 4-node (first order)", 2: "Tetrahedra, 10-node (second order)" };
-
 /** The mesh rows of the plan card: [[label, value]] - the elements, the base size, the finest size and the planned
  *  count, each only when the brief carries it. The plan comes from the server with the card (`b.mesh_plan`:
- *  {elements, base_size_mm, base_size_why, finest_size_mm, planned, noun}); an FEA solid's elements are read from its
- *  element order when the plan does not say them. */
+ *  {elements, base_size_mm, base_size_why, finest_size_mm, planned, noun}). The elements are only what the plan names:
+ *  none is made up from the element order (a "hex mesh" plan once read "Tetrahedra, 10-node", application/model_spec). */
 export function planRows(b = {}) {
   const p = (b && b.mesh_plan) || {};
   const out = [];
-  // THE AI MESH ENGINEER'S PLAN (an FEA solid, addendum 1): its own words, as targets - no estimate of ours beside it
-  if (p.engineer) return p.plan ? [["Plan", String(p.plan)]] : [];
-  const order = Number((b.engine_params || {}).element_order);
-  const solidFea = b.purpose === "structural" && !b.mesh_as;
-  const elements = p.elements || (solidFea && TET_ORDER[order]) || "";
-  if (elements) out.push(["Elements", String(elements)]);
+  if (p.elements) out.push(["Elements", String(p.elements)]);
   if (Number(p.base_size_mm) > 0)
     out.push(["Base size", mm(p.base_size_mm) + (p.base_size_why ? `: ${p.base_size_why}` : "")]);
   if (Number(p.finest_size_mm) > 0) out.push(["Finest size", mm(p.finest_size_mm)]);

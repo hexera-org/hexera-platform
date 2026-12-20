@@ -59,11 +59,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "configure_mesh":  "Setting the meshing strategy",
-    "run_mesh":        "Generating the mesh",
-    "submit_mesh":     "Submitting the mesh",
-}
 
 def submit_flag_responses_property(flags: tuple) -> dict:
     return {
@@ -474,20 +469,19 @@ RULE_KEEP_VALID = "LAD-cfd-3"
 
 
 def _never_lose_a_valid_mesh(workspace, out: dict) -> dict:
-    """G5: THE AI LOOP NEVER OVERWRITES A VALID MESH WITH NOTHING. Each valid run's mesh is kept aside (the snapped
-    driver's own keep, engines/snappy/drivers._keep_sound_mesh); a later run of the attempt that comes out broken, stops
-    or builds nothing puts it back, says so, and - when the run's clock stopped that later run - the stop no longer
+    """G5: THE AI LOOP NEVER OVERWRITES A VALID MESH WITH NOTHING. Each valid run's mesh is kept aside
+    (engines/snappy/sound_keep); a later run of the attempt that comes out broken, stops or builds nothing puts it back, says so, and - when the run's clock stopped that later run - the stop no longer
     stands over it: the valid mesh is judged and delivered. Never raises."""
     from pathlib import Path as _P
     try:
-        from meshpipeline.engines.snappy import drivers as _D
+        from meshpipeline.engines.snappy import sound_keep as _K
         ws = _P(workspace)
         if out.get("success"):
-            _D._keep_sound_mesh(ws)
+            _K.keep_sound_mesh(ws)
             return out
-        if not _D._sound_kept(ws) or not _D._restore_sound_mesh(ws):
+        if not _K.sound_kept(ws) or not _K.restore_sound_mesh(ws):
             return out
-        _D._keep_sound_mesh(ws)                      # kept again, for the next run of the attempt
+        _K.keep_sound_mesh(ws)                       # kept again, for the next run of the attempt
         from meshpipeline.engines.preflight import clear_refusal, read_refusal
         r = read_refusal(ws)
         if r is not None and (r.facts or {}).get("run_clock_share"):
@@ -728,28 +722,9 @@ def _run_and_judge(ctx: BuilderToolContext, prepared: PreparedMeshRun) -> dict:
                              f"coarser by about {max(1.0, float(_o.get('ratio') or 1.0) / 0.9) ** 0.5:.2f}x "
                              "(or drop refinements), then configure and run_mesh again."),
                 "log_tail": res.get("log_tail", "")}
-    if res.get("layers_not_converging"):
-        # VMTK's layers would not untangle and the plan asks for them: the run moves on to the next
-        # engine (engines/vmtk/vmtk_runner LAYERS_MOVE_ON) - never this engine's layer-free fill
-        from meshpipeline.contracts.failure_cause import FailureCause
-        from meshpipeline.engines.preflight import PreflightRefusal
-        _l = dict(res["layers_not_converging"])
-        _words = str(_l.get("words") or
-                     f"VMTK layers kept re-tangling ({int(_l.get('retangled') or 0)} rounds) - next engine")
-        logger.warning("run_mesh: %s (%s)", _words, _l.get("next_engine"))
-        PreflightRefusal(
-            gate="finalize", cause=FailureCause.ENGINE_CRASHED.value,
-            builder_text=f"[VMTK_LAYERS_NOT_CONVERGING] {_words}",
-            facts={"layers_not_converging": True, "retangled": int(_l.get("retangled") or 0),
-                   "meshers_started": 1}).write(workspace)
-        return {"success": False, "layers_not_converging": _l, HANDS_OFF: True,
-                "guidance": (f"Not meshed: {_words}. Do NOT run_mesh again and do NOT reconfigure - "
-                             "end your turn now; the run moves on to the next engine, which builds the "
-                             "layers the plan asks for."),
-                "log_tail": res.get("log_tail", "")}
     if res.get("untangle_not_converging"):
         # TIME-20: cartesianMesh stopped on its own counts - its untangling was not converging. The same plan
-        # tangles the same way, so the run moves on to the next engine (as VMTK's layers above)
+        # tangles the same way, so the run moves on to the next engine
         from meshpipeline.contracts.failure_cause import FailureCause
         from meshpipeline.engines.preflight import PreflightRefusal
         _u = dict(res["untangle_not_converging"])

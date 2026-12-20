@@ -57,8 +57,6 @@ NOT_WRONG_PROBLEM = "none"
 #: refinement and writes the approved boundaries; layers and the domain exist only where the
 #: engine and the workflow have them (builder_levers).
 LEVERS: tuple[str, ...] = ("domain", "refinement", "layers", "boundaries")
-#: What a finding names when it asks for no change.
-NO_LEVER = "none"
 
 #: A quote shorter than this cannot identify a requirement ("mesh", "the wake").
 MIN_QUOTE_CHARS = 10
@@ -352,7 +350,7 @@ def blocking_findings(axis_findings) -> list[dict]:
             and str(f.get("blocking") or "") in WRONG_PROBLEM]
 
 
-__all__ = ["review_passes", "SETTLED_AXES", "settle", "settled_by_measurement", "FEA_NEVER_FAILED", "LEVERS", "MIN_QUOTE_CHARS", "NOT_WRONG_PROBLEM", "NO_LEVER", "WRONG_PROBLEM",
+__all__ = ["review_passes", "SETTLED_AXES", "settle", "settled_by_measurement", "FEA_NEVER_FAILED", "LEVERS", "MIN_QUOTE_CHARS", "NOT_WRONG_PROBLEM", "WRONG_PROBLEM",
            "Judgement", "blocking_findings", "brief_quote_found", "fea_valid",
            "builder_levers", "judge", "judge_all", "measured_veto", "measurements_from"]
 

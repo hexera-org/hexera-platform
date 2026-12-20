@@ -42,7 +42,7 @@ def test_the_model_names_the_stickers_and_the_code_keeps_the_positions():
     vision = {"part": "pipe elbow", "flow": "internal", "input_kind": "body-surface", "confidence": 0.9,
               "openings": [{"id": 2, "name": "inlet", "role": "inlet", "confidence": 0.9},
                            {"id": 1, "name": "outlet", "role": "outlet", "confidence": 0.9}]}
-    p = gc._merge(_facts(), vision)
+    p = gc._proposal(_facts(), vision)
     by_id = {o["id"]: o for o in p["openings"]}
     assert by_id[2]["role"] == "inlet" and by_id[2]["centroid_mm"] == [1197.1, 867.2, 0.0]
     assert by_id[1]["role"] == "outlet" and by_id[1]["diameter_mm"] == 466.2
@@ -52,7 +52,7 @@ def test_the_model_names_the_stickers_and_the_code_keeps_the_positions():
 def test_a_sticker_the_model_invents_is_ignored():
     vision = {"part": "x", "flow": "internal", "input_kind": "body-surface", "confidence": 0.5,
               "openings": [{"id": 9, "name": "ghost", "role": "inlet", "confidence": 1.0}]}
-    p = gc._merge(_facts(), vision)
+    p = gc._proposal(_facts(), vision)
     assert [o["id"] for o in p["openings"]] == [1, 2]
     assert [o["name"] for o in p["openings"]] == ["inlet", "outlet"]
 
@@ -60,16 +60,16 @@ def test_a_sticker_the_model_invents_is_ignored():
 def test_the_kind_follows_the_model_only_when_it_is_clearly_surer():
     facts = _facts()
     unsure = {"part": "x", "flow": "external", "input_kind": "solid-body", "confidence": 0.3, "openings": []}
-    assert gc._merge(facts, unsure)["input_kind"] == "body-surface"      # the code was surer (0.9)
+    assert gc._proposal(facts, unsure)["input_kind"] == "body-surface"      # the code was surer (0.9)
     sure = dict(unsure, confidence=0.95)
-    assert gc._merge(facts, sure)["input_kind"] == "body-surface"        # 0.95 is not 0.15 above 0.9
+    assert gc._proposal(facts, sure)["input_kind"] == "body-surface"        # 0.95 is not 0.15 above 0.9
     facts["confidence"]["input_kind"] = 0.7
-    p = gc._merge(facts, sure)
+    p = gc._proposal(facts, sure)
     assert (p["input_kind"], p["flow"]) == ("solid-body", "external")
 
 
 def test_without_the_model_the_codes_names_stand_and_the_user_is_told():
-    p = gc._merge(_facts(), {"error": "TimeoutError"})
+    p = gc._proposal(_facts(), {"error": "TimeoutError"})
     assert [o["name"] for o in p["openings"]] == ["inlet", "outlet"]
     assert p["vision_available"] is False
     assert any("unavailable" in n for n in p["notes"])
@@ -604,7 +604,6 @@ def test_a_naming_that_gave_up_waiting_for_the_scout_holds_again_only_once_the_p
 
 
 def test_the_worker_tasks_take_the_limits_the_time_box_reads():
-    pytest.importorskip("celery")
     from meshpipeline.adapters.pipeline_execution import celery as tasks
 
     def limits(task):

@@ -1,6 +1,6 @@
 # Responsibility: Turn the math markup a model writes into the plain engineering text a person reads.
 # Owns: the LaTeX-to-Unicode tables, the superscript and subscript alphabets, and what is never touched.
-# Boundaries: pure text in, text out - no I/O, no imports beyond `re`; ui/js/core/engineering_text.js
+# Boundaries: pure text in, text out - no I/O, no imports beyond `re`; apps/console/public/static/js/core/engineering_text.js
 # mirrors every rule here, and tests/fixtures/engineering_text_cases.json holds both to the same cases.
 """Engineering text for people.
 

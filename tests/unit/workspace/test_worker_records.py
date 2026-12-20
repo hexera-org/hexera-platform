@@ -287,10 +287,9 @@ gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gms
 def test_a_real_worker_turn_keeps_its_tries_numbers_spots_and_every_picture(tmp_path, store, registry_snapshot,
                                                                             monkeypatch):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, decide, derived
+    from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply
 
     from meshpipeline.application import study_service as SS
-    from meshpipeline.engineer.ports import Recorded, reply
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     from meshpipeline.engineer.session import EngineerSession
     registry_snapshot.load_all()
@@ -335,10 +334,9 @@ def test_a_real_worker_turn_keeps_its_tries_numbers_spots_and_every_picture(tmp_
 def test_a_worker_that_goes_straight_to_report_is_asked_once_for_its_lead_report(tmp_path, store, registry_snapshot,
                                                                                 monkeypatch):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, decide, derived
+    from tests.unit.engineer.recorded import Recorded, checker_passes, decide, derived, reply
 
     from meshpipeline.application import study_service as SS
-    from meshpipeline.engineer.ports import Recorded, reply
     from meshpipeline.engineer.routes.gmsh_fea import GmshFea
     from meshpipeline.engineer.session import EngineerSession
     registry_snapshot.load_all()
@@ -355,10 +353,11 @@ def test_a_worker_that_goes_straight_to_report_is_asked_once_for_its_lead_report
         reply(("look_bad_elements", {"build": "latest", "closeups": 2}), ("look_views", {"show": ["iso"]}),
               ("look_picture", {"show": "mesh"})),
         reply(decide("deliver")),
-        reply(("report", {"message": "Delivered b1."})),
+        reply(("report", {"message": "Delivered the mesh."})),
         reply(("report_to_lead", {"summary": "Built at 6 mm.", "found": ["the worst elements at the holes"],
                                   "fixed": [], "left": ["the holes' worst elements"], "pictures": ["L1"]})),
-    ], when_empty=reply(("report", {"message": "Delivered b1."})))
+        # (a report naming no build id: one with "b1" is sent back, then asked again on a thread of its own - R9)
+    ], when_empty=reply(("report", {"message": "Delivered the mesh."})))
     s = EngineerSession(tmp_path / "w", purpose="fea", routes={"gmsh": GmshFea(cad)}, engineer=eng,
                         checker=checker_passes(), role="worker",
                         brief={"study_id": "st_1", "build": 5, "round": 1, "session_id": "s1"})

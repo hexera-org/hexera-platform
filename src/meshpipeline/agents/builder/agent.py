@@ -17,56 +17,10 @@ logger = logging.getLogger(__name__)
 if TYPE_CHECKING:
     from meshpipeline.contracts.pipeline_state import PipelineState
 
-# Re-exported so `from meshpipeline.agents.builder.agent import ...` callers/tests keep working after
-# the split (context machinery → builder_context; tool defs → builder_tools).
 from meshpipeline.agents.builder import attempt as attempt_mod
 from meshpipeline.agents.builder import attempt_capture, invoke, no_progress, turn_patch
 from meshpipeline.agents.builder import budget as budget_mod
 from meshpipeline.agents.builder import noop as noop_mod
-from meshpipeline.agents.builder.context import (  # noqa: F401
-    _BUILDER_CONTEXT_WINDOW,
-    _CHECKPOINT_INJECT_THRESHOLD,
-    _CHECKPOINT_RECOVER_THRESHOLD,
-    _CHECKPOINT_REINJECTION_GAP,
-    _PER_MESSAGE_OVERHEAD_TOKENS,
-    _TOKENIZER_ENCODING_NAME,
-    _compress_tool_output,
-    _count_message_tokens,
-    _count_tokens,
-    _get_tokenizer,
-)
-from meshpipeline.agents.builder.driver_run import (
-    STOP_REVIEWED_CASE_REPEATS,
-    BuilderDriverRun,  # noqa: F401
-    review_caused_retry,
-)
-from meshpipeline.agents.builder.loop import _run_tool_loop  # noqa: F401
-from meshpipeline.agents.builder.messages import _build_initial_messages  # noqa: F401
-from meshpipeline.agents.builder.tools import (  # noqa: F401
-    _PROTECTED_PATHS,
-    TOOLS,
-    _active_tools,
-    _dispatch_tool,
-    _tool_geometry_report,
-    _tool_list_directory,
-    _tool_read_file,
-    _tool_run_mesh,
-    _tool_run_python,
-    _tool_submit_mesh,
-    _tool_web_search,
-    _tool_write_file,
-    get_spec_run_files,
-)
-
-# Workspace scaffolding + message construction live in their own modules;
-# re-exported so `from meshpipeline.agents.builder.agent import ...` callers/tests keep working.
-
-# The Builder write surface, its runtime guard and the single patch-construction path live in
-# `turn_patch`; re-exported below so existing importers keep working.
-_BUILDER_RETURN_KEYS = turn_patch.BUILDER_RETURN_KEYS
-_builder_return = turn_patch.builder_state
-_advisory_block = attempt_mod.advisory_block
-_authored_digest = noop_mod.authored_digest
 
 
 def _hold_for_handback(workspace, state) -> None:
@@ -88,44 +42,18 @@ def open_run_clock(workspace, state, engine: str) -> bool:
     """TIME-tmp1: on a flow run the run's one clock is started (at its first attempt) and this attempt's share kept
     beside its case (contracts/run_clock). True when the clock is already spent: no other attempt is started."""
     try:
-        from meshpipeline.pipeline import cfd_wrap
-        if cfd_wrap.flow_of_state(state) not in cfd_wrap.WRAP_FLOWS or state.get("user_dispute"):
+        from meshpipeline.engines.capability import flow_of
+        if flow_of(state.get("purpose", "")) not in ("external", "internal") or state.get("user_dispute"):
             return False
         from meshpipeline.contracts import run_clock
         from meshpipeline.engines.live_estimate import planned_live_count
         run_clock.set_planned_reader(planned_live_count)
-        if cfd_wrap.tried(state):
-            # THE GUARANTEE: a step of the last rung always runs - with its reserve, or past the bound when the ladder
-            # used it up - and its last step gets all the time it is given
-            rec = cfd_wrap.record(state)
-            steps = list(rec.get("steps") or [])
-            final = engine == cfd_wrap.DEGRADED_ENGINE or int(rec.get("step", 0)) >= len(steps) - 1
-            run_clock.open_attempt(workspace, engine=engine, last=True, final=final)
-            return False
         if run_clock.spent(run_clock.job_root(workspace)):
             return True
         run_clock.open_attempt(workspace, engine=engine)
     except Exception:  # noqa: BLE001 - a clock not started never stops an attempt
         logger.debug("builder: run clock not opened", exc_info=True)
     return False
-
-
-def attempt_guard_s(budget, state) -> int:
-    """TIME-24: the guard of this attempt's builder. On the wrap rung (LAD-cfd-5) each step brings its own time,
-    CFD_WRAP_TIME_S, and that is its guard - never the builder's 3,600 s per attempt (TIME-5), which stopped a
-    cfMesh step on a wrapped surface after one hour of the two the rung promises. Elsewhere, as before."""
-    try:
-        from meshpipeline.pipeline import cfd_wrap
-        if not cfd_wrap.tried(state):
-            return int(budget.attempt_timeout_s)
-        import meshpipeline.settings.policy as polcfg
-        guard = max(int(budget.attempt_timeout_s), min(int(polcfg.CFD_WRAP_TIME_S), int(budget.remaining_s)))
-        # LAD-cfd-29: a rung capped after a user-named engine stepped aside keeps to its cap, whatever else is left
-        left = cfd_wrap.cap_left_s(state)
-        return guard if left is None else max(1, min(guard, int(left)))
-    except Exception:  # noqa: BLE001 - a question about the guard never stops an attempt
-        logger.debug("builder: wrap guard not read", exc_info=True)
-        return int(budget.attempt_timeout_s)
 
 
 async def _held_to_handback(work, workspace, *, job_id: str) -> tuple:
@@ -254,9 +182,10 @@ async def node_builder(state: PipelineState) -> dict:
     authored_before = (noop_mod.authored_digest(attempt.workspace, attempt.engine)
                        if attempt.is_retry else "")
 
-    # BUILDER_MAX_TOTAL_ATTEMPTS is the TRUE ceiling (incl. the reviewer-feedback bonus), so the
-    # denominator is honest and constant across attempts - no "5 of 4", no goalpost that jumps
-    # partway through.
+    # BUILDER_MAX_TOTAL_ATTEMPTS is the TRUE ceiling on every route, Opus's included: the regular
+    # attempts (MAX_BUILDER_RETRIES + 1, opus_run.attempts_left) plus one more - a kept route's
+    # LAD-cfd-2 rung after a switch, or the job's one MESH-2 repair re-mesh (Opus's next build) - so
+    # the denominator is honest and constant across attempts: no "5 of 4", no goalpost that jumps.
     if not attempt.retry_count:
         from meshpipeline.pipeline.engine_select import open_choosing
         await open_choosing(state)
@@ -278,17 +207,15 @@ async def node_builder(state: PipelineState) -> dict:
         # THE ATTEMPT'S GUARD TRIPS (docs/RULES.md TIME-3, TIME-5): every guard clock that trips
         # while this attempt is built - a measurement in the driver, the attempt's own clock - is
         # written beside its case, where the executor reads it and ends the attempt as ours.
-        from meshpipeline.contracts.work_limits import TIME_HELD_ATTEMPT, TIME_JOB_GUARD, TIME_WRAP_STEP_GUARD
+        from meshpipeline.contracts.work_limits import TIME_HELD_ATTEMPT, TIME_JOB_GUARD
         from meshpipeline.engines import determinism as _det
         # ...and the workspace as the attempt found it, so a guard replay starts from there
         _det.mark_attempt_start(attempt.workspace)
-        # TIME-24: a wrap-rung step is guarded by the rung's own time, not the builder's hour
-        _rung_s = attempt_guard_s(budget, state)
+        _rung_s = int(budget.attempt_timeout_s)
         # TIME-27: with a kept mesh in hand, the whole attempt ends by the hand-back time
         from meshpipeline.contracts.native_time import within_handback
         _guard_s = within_handback(attempt.workspace, _rung_s)
-        _rule = (TIME_HELD_ATTEMPT if _guard_s < _rung_s
-                 else TIME_WRAP_STEP_GUARD if _rung_s != budget.attempt_timeout_s else TIME_JOB_GUARD)
+        _rule = TIME_HELD_ATTEMPT if _guard_s < _rung_s else TIME_JOB_GUARD
         # TIME-tmp1: and no longer than the attempt's share of the flow run's one clock (and a little more: the native
         # run, capped at the share, hands over first with its reason)
         from meshpipeline.contracts import run_clock as _clock
@@ -320,16 +247,19 @@ async def node_builder(state: PipelineState) -> dict:
         # An API failure routes to the failure sink; execution truth is the executor's to write.
         return _patch(retry_count=attempt.retry_count, api_failure=outcome.api_failure)
 
-    # A STOP: the retry a review rejection caused wrote exactly the case that review rejected, so
-    # the driver built nothing. No attempt is spent - the attempt counter and the workspace stay on
-    # the reviewed mesh, so the run ends on the verdict, findings and mesh that review actually
-    # judged, not on an empty workspace the executor would report as a mesher crash.
-    stopped = outcome.repeats_reviewed_case
-    verdict: noop_mod.NoopVerdict | None = None
-    if stopped:
-        logger.warning("Builder stop: retry %d would rebuild the mesh the review rejected - "
-                       "ending on that review - job_id=%s", attempt.retry_count, job_id)
-    elif _staging is not None:
+    if outcome.asked_user:
+        # OPUS ASKED THE USER A QUESTION before it built (invoke.STOP_ASKED_USER): its question is already said, so no
+        # closing note follows it; the stop reaches the graph, which ends the run waiting on the answer - never the
+        # executor, whose "nothing built" would read as a mesher failure
+        logger.info("Builder stop: the engineer asked the user a question - the run waits on the answer - "
+                    "job_id=%s", job_id)
+        attempt_capture.record_attempt(job_id, attempt=attempt, outcome=outcome)
+        return _patch(retry_count=attempt.retry_count, noop_count=state.get("builder_noop_count", 0),
+                      stop=outcome.driver_stop)
+
+    # (wave 5 B, reviewer D1: the "review's retry wrote the reviewed case again" stop is gone - since VER-5 no review
+    # sends a validated mesh back to the builder but a user's dispute, and a dispute asks for a new mesh)
+    if _staging is not None:
         # an ordinary turn that authored nothing - never a no-op of the builder's making
         verdict = noop_mod.NoopVerdict(
             repeated=False, consecutive=int(state.get("builder_noop_count", 0) or 0),
@@ -345,15 +275,7 @@ async def node_builder(state: PipelineState) -> dict:
             logger.warning("Builder retry no-op: authored mesh spec unchanged - hash=%s "
                            "consecutive_noops=%d - job_id=%s",
                            authored_before, verdict.consecutive, job_id)
-            if review_caused_retry(state):
-                # THE SAME STOP, for any engine: the retry a review asked for authored exactly the
-                # case that review saw. An engine without a pre-mesh check (the tool loop) has
-                # already re-run its mesher by now, but its mesh is the one already reviewed - the
-                # run ends on that review instead of validating and judging it again.
-                stopped, verdict = True, None
-                logger.warning("Builder stop: review retry %d authored the reviewed case again - "
-                               "ending on that review - job_id=%s", attempt.retry_count, job_id)
-        if verdict is not None and verdict.budget_exhausted:
+        if verdict.budget_exhausted:
             logger.error("Builder: %d consecutive no-ops - exhausting retry budget - job_id=%s",
                          verdict.consecutive, job_id)
         logger.info("Builder finished - job_id=%s mode=%s attempt=%d workspace=%s",
@@ -366,24 +288,18 @@ async def node_builder(state: PipelineState) -> dict:
     _steps = len(attempt.tool_calls)
     # THE DESIGN THIS ATTEMPT MESHED, for every engine (contracts/mesh_design): the engine's own
     # path says it as its mesher starts; this catches a path that never did.
-    if _staging is None and not stopped:
+    if _staging is None:
         from meshpipeline.engines.live_estimate import planned_live_count
         await mesh_design.apublish(_publish, job_id=job_id, workspace=attempt.workspace,
                                    planned=planned_live_count(attempt.engine, attempt.workspace),
                                    attempt=attempt.retry_count, unsaid_only=True)
     await _publish.anote(
-        _REVIEWED_CASE_REPEATS_NOTE if stopped
-        else _staging_note(attempt, _staging) if _staging is not None
+        _staging_note(attempt, _staging) if _staging is not None
         else _closing_note(attempt, _steps,
                            meshers_started(native_runs(attempt.workspace))),
-        op_id=f"{'review-repeat-stop' if stopped else 'built'}:{attempt.retry_count}")
+        op_id=f"built:{attempt.retry_count}")
 
     attempt_capture.record_attempt(job_id, attempt=attempt, outcome=outcome, noop=verdict)
-    if verdict is None:
-        return _patch(retry_count=int(state.get("retry_count", 0) or 0),
-                      noop_count=state.get("builder_noop_count", 0),
-                      workspace=str(state.get("openfoam_workspace") or ""),
-                      stop=STOP_REVIEWED_CASE_REPEATS)
     return _patch(retry_count=verdict.retry_count, noop_count=verdict.consecutive)
 
 
@@ -415,10 +331,3 @@ def _closing_note(attempt, steps: int, started: int | None) -> str:
     if started == 0:
         return "No mesh was built: the mesher was not started in this attempt"
     return "No mesh came out of this attempt"
-
-
-#: What the user reads when a review's retry would have rebuilt the mesh that review rejected.
-_REVIEWED_CASE_REPEATS_NOTE = (
-    "Stopping: the review asked for changes this rebuild cannot make - the revised plan writes "
-    "exactly the mesh the review just rejected. Building it again would only repeat that mesh, "
-    "so this run ends on that review.")

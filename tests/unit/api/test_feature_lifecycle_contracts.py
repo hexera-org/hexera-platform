@@ -51,7 +51,7 @@ def test_the_shipped_ui_accept_action_sends_no_flags():
     import pathlib
     import re
 
-    src = pathlib.Path("ui/js/viewer/dispute.js").read_text()
+    src = pathlib.Path("apps/console/public/static/js/viewer/dispute.js").read_text()
     accept = src[src.index("export function acceptMesh"):]
     call = re.search(r"disputeReview\([^)]*\)", accept)
     assert call, "acceptMesh no longer calls disputeReview"
@@ -62,15 +62,15 @@ def test_the_shipped_ui_cancel_control_asks_before_it_calls():
     import pathlib
     import re
 
-    src = pathlib.Path("ui/js/shell/cancel.js").read_text()
+    src = pathlib.Path("apps/console/public/static/js/shell/cancel.js").read_text()
     body = src[src.index("export function confirmCancel"):]
     # the confirm step: the call is wired to a button inside a modal, never made on entry
     assert "modal(" in body and 'querySelector("#c-go")' in body and "cancelJob(" in body
     assert body.index("modal(") < body.index("cancelJob("), "cancelJob runs before the confirm modal"
-    api = pathlib.Path("ui/js/api/endpoints.js").read_text()
+    api = pathlib.Path("apps/console/public/static/js/api/endpoints.js").read_text()
     assert re.search(r"/api/v1/simulation/\$\{jobId\}/cancel", api), "the UI does not know the cancel route"
     # the control only appears on a LIVE run: the entrypoint reveals it where it attaches the stream
-    main = pathlib.Path("ui/js/main.js").read_text()
+    main = pathlib.Path("apps/console/public/static/js/main.js").read_text()
     assert main.count("Stage.showCancel()") == 2, "the Cancel control is not revealed on both live paths"
     assert "isTerminalStatus(job.status)" in main
 
@@ -125,7 +125,6 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/api-keys"),             # the caller's own keys, minus the secret half
         ("POST", "/api/v1/api-keys"),            # mints a key; console session only
         ("DELETE", "/api/v1/api-keys/{key_id}"), # revokes a key; console session only
-        ("GET", "/api/v1/chat"),                 # the caller's own conversations, keyset paged
         ("GET", "/api/v1/chat/history/{session_id}"),
         ("POST", "/api/v1/chat/message"),
         ("GET", "/api/v1/chat/engineer/{session_id}/{key}"),  # the console polls the AI mesh engineer's reply
@@ -135,8 +134,6 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("GET", "/api/v1/chat/card/{session_id}"),
         ("POST", "/api/v1/chat/card/{session_id}/approve"),
         ("POST", "/api/v1/chat/card/{session_id}/repair"),      # its repair choice: direct, or repair first
-        ("POST", "/api/v1/chat/notes"),          # the console's notes box, kept word for word
-        ("DELETE", "/api/v1/chat/notes/{session_id}/{note_id}"),  # PLAN-fea-46: Undo of an offer pressed
         ("POST", "/api/v1/chat/attachments"),    # a picture or text file attached in either box (NOTE-16)
         ("GET", "/api/v1/chat/attachments/{session_id}/{attachment_id}"),  # owner only, never sniffed
         ("GET", "/api/v1/client-config"),
@@ -229,13 +226,7 @@ def test_the_served_routes_are_exactly_the_supported_set():
         ("POST", "/api/v1/geometry/{session_id}/check/confirm"),  # what the user confirmed on the picture
         ("GET", "/api/v1/geometry/{session_id}/check/skin"),      # the part's skin, for the 3D stage
         ("GET", "/api/v1/geometry/{session_id}/check/parts"),     # which parts the notes mean (the checklist)
-        ("POST", "/api/v1/geometry/{session_id}/check/parts"),    # the parts the user picked for one phrase
-        ("GET", "/api/v1/geometry/{session_id}/check/parts/{name}.png"),  # the checklist card's pictures
         ("GET", "/api/v1/geometry/{session_id}/check/parts/model"),  # the checklist's model, turned in 3D
-        ("POST", "/api/v1/geometry/{session_id}/check/parts/finalize"),  # Finalize notes: read the parts they name
-        ("GET", "/api/v1/geometry/{session_id}/check/model"),     # the "Your model" panel (NOTE-spec1)
-        ("POST", "/api/v1/geometry/{session_id}/check/model"),    # the user's edits on it (NOTE-spec3)
-        ("POST", "/api/v1/geometry/{session_id}/check/model/read"),  # the user's words read into it
         ("POST", "/api/v1/geometry/{session_id}/check/faces/at"),  # NOTE-17: the face under a click on the stage
         ("GET", "/api/v1/geometry/{session_id}/check/shell-surface"),  # SHSTAGE-4: the mid-surface over the part
         ("GET", "/api/v1/geometry/{session_id}/check/edge-health"),  # VIEW-1: the part's edges by class

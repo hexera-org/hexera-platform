@@ -169,29 +169,6 @@ def test_cfmesh_builds_the_resolved_fallback_too():
     assert _y_row(ask)["treatment"] == "resolved"
 
 
-def test_the_wall_level_is_chosen_with_the_wall_function_first_layer():
-    ask = _ask("20 m/s", 4.0)                                                # y+ 50: a first layer of about 2 mm
-    h = CR.y_plus_height(50.0, ask.req["physics"], length_m=4.0)[0]
-    base = 0.256                                                             # level 7: 2 mm cells, too fine for it
-    lv = CR.wall_function_level(ask, base, level=7, floor=3)
-    assert base / 2 ** lv >= h / CR.FIRST_CAP_REL and base / 2 ** (lv + 1) < h / CR.FIRST_CAP_REL
-    assert lv < 7 and "fits under them" in ask.wall_level_note
-    # never coarser than 100 cells along the body, nor than the sealing floor
-    assert CR.wall_function_level(_ask("20 m/s", 4.0), base, level=7, floor=7) == 7
-    short = _ask("20 m/s", 0.9)                                              # Re 1.2e6: 9 mm at most along it
-    assert base / 2 ** CR.wall_function_level(short, base, level=7, floor=0) <= 0.9 / CR.BODY_CELLS_ALONG
-    # a first layer that fits, a laminar body, a wall size of the user's: unchanged
-    assert CR.wall_function_level(_ask("20 m/s", 4.0), base, level=3, floor=0) == 3
-    assert CR.wall_function_level(_ask("10 m/s", 0.06), base, level=7, floor=0) == 7
-    mine = _ask("20 m/s", 4.0)
-    mine.wall_m = 0.002
-    assert CR.wall_function_level(mine, base, level=7, floor=0) == 7
-    # the row says it
-    out = CR.snappy_dict(ask, SHM, wall_cell_m=base / 2 ** lv)
-    assert _num(out, "firstLayerThickness") == pytest.approx(h, rel=1e-5)
-    assert "fits under them" in _y_row(ask)["built"] and _y_row(ask)["status"] == "applied"
-
-
 def test_cells_across_counts_layers_then_core_cells():
     assert CR.cells_across(0.1, 1.0, 5, 1.0, 0.25) == pytest.approx(2.5)
     assert CR.cells_across(0.1, 1.0, 2, 0.1, 0.5) == pytest.approx(5.0)
@@ -331,44 +308,11 @@ def _band_case():
     return ask, out, first
 
 
-def test_a_wall_function_ask_keeps_its_stack_over_tight_bands():
-    # CFDREQ-48 amended: the lab's wall-function parts had their first cell at the ask on 61-69% of the wall as
-    # planned, 0-28% with the stack relative - a wall function keeps the stack as planned
-    ask, out, first = _band_case()
-    assert CR.band_fit_off(ask)
-    assert CR.fit_stack_to_bands(ask, out, wall_cell_m=3.0 * first, bands=[(first, 0.30), (first / 2, 0.15)],
-                                 wall_area_m2=1.0) == out
-    assert CR.BAND_FIT_KEY not in _y_row(ask)
-
-
-def test_a_first_layer_the_band_cells_cannot_hold_is_written_on_each_face_s_own_cells(monkeypatch):
-    # (a resolved-wall ask: the band fit stands there)
-    monkeypatch.setattr(CR, "band_fit_off", lambda _a: False)
-    ask, out, first = _band_case()
-    wall = 3.0 * first
-    fit = CR.fit_stack_to_bands(ask, out, wall_cell_m=wall, bands=[(first, 0.30), (first / 2, 0.15)],
-                                wall_area_m2=1.0)
-    assert "relativeSizes true;" in fit and "plainWallCell" in fit
-    assert _num(fit, "firstLayerThickness") == pytest.approx(first / wall, rel=1e-5)
-    row = _y_row(ask)
-    assert row[CR.BAND_FIT_KEY]["share"] == pytest.approx(0.45) and row[CR.BAND_FIT_KEY]["rule"] == "CFDREQ-48"
-    assert "on the thin parts of your model the cells are smaller than the" in row["note"]
-    assert "the solver should use a wall treatment that works at any y+" in row["note"]
-
-
-@pytest.mark.parametrize("bands, area, plain", [([(1.0, 0.04)], 1.0, 3.0),   # under 5% of the wall in tight bands
-                                                ([(10.0, 0.5)], 1.0, 3.0),   # band cells that hold the layer
-                                                ([(0.5, 0.5)], 1.0, 0.8)])   # a layer the plain wall cannot hold
-def test_bands_that_hold_the_layer_or_are_a_sliver_leave_the_stack_in_metres(bands, area, plain):
-    ask, out, first = _band_case()
-    bands = [(c * first, a) for c, a in bands]
-    assert CR.fit_stack_to_bands(ask, out, wall_cell_m=plain * first, bands=bands, wall_area_m2=area) == out
-
-
 def _relative_case(tmp_path, monkeypatch):
-    monkeypatch.setattr(CR, "band_fit_off", lambda _a: False)
+    # CFDREQ-33's stack written relative to the plain wall cell (cfd_requirements._relative_stack)
     ask, out, first = _band_case()
-    fit = CR.fit_stack_to_bands(ask, out, wall_cell_m=3.0 * first, bands=[(first / 2, 0.6)], wall_area_m2=1.0)
+    fit = CR._relative_stack(ask, out, first, 3.0 * first, first, None)
+    assert "relativeSizes true;" in fit
     (tmp_path / "system").mkdir()
     (tmp_path / "system" / "snappyHexMeshDict").write_text(fit)
     return dict(_y_row(ask), first_m=first, y_plus_expected=30.0), first

@@ -13,7 +13,8 @@ pytest.importorskip("OCP.BRepPrimAPI")
 from tests import fea_fixtures as fx  # noqa: E402
 
 from meshpipeline.cad import fea_features as ff  # noqa: E402
-from meshpipeline.cad.fea_measure import measure_cad, measure_cad_file, measure_triangles  # noqa: E402
+from meshpipeline.cad.fea_measure import measure_cad, measure_triangles  # noqa: E402
+from meshpipeline.cad.scout import read_cad  # noqa: E402
 
 #: STATED TOLERANCES (relative, unless degrees):
 #: on CAD faces, radii are the surface's own numbers; the wall is ray-traced on a fine tessellation
@@ -142,7 +143,7 @@ def test_face_k_is_the_decks_face_k(tmp_path, build):
     must be that same face."""
     gmsh = pytest.importorskip("gmsh")
     upload = fx.write_step(build(), tmp_path / "part.step")
-    rec = measure_cad_file(upload, mm_per_unit=1.0)
+    rec = measure_cad(read_cad(upload), mm_per_unit=1.0)
     gmsh.initialize(interruptible=False)
     try:
         gmsh.option.setNumber("General.Terminal", 0)

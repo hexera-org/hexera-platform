@@ -37,7 +37,6 @@ from meshpipeline.settings.env import optional_env
 
 logger = logging.getLogger(__name__)
 
-CACHE_ENV = "HEXERA_SHELL_CACHE"
 #: the entries kept (the newest used); an entry is about the size of the part's mid-surface BRep
 KEEP_ENTRIES = 48
 RECORD_FILE = "shell.json"
@@ -57,12 +56,12 @@ REUSED_KEY = "reused"
 _CODE: list[str] = []
 
 
-#: CACHE_ENV set to this: no cache (nothing reused, nothing kept) - the unit tests' setting
+#: HEXERA_SHELL_CACHE set to this: no cache (nothing reused, nothing kept) - the unit tests' setting
 OFF = "off"
 
 
 def cache_dir() -> Path | None:
-    """The cache folder (CACHE_ENV, else ~/.cache/hexera/shell); None when the cache is off."""
+    """The cache folder (HEXERA_SHELL_CACHE, else ~/.cache/hexera/shell); None when the cache is off."""
     got = optional_env("HEXERA_SHELL_CACHE", "").strip()
     if got.lower() == OFF:
         return None

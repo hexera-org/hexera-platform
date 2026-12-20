@@ -3,7 +3,7 @@
 A study's worker Opus engineers run as the Celery task `worker.tasks.study_worker_turn` on the queue `study_workers`
 (`src/meshpipeline/adapters/pipeline_execution/celery_app.py`). On the GCP worker fleet the container
 `hexera-study-worker` in `deploy/gcp/worker/startup.sh` consumes it; a VM runs it only once its template is rolled,
-which is the next fleet deploy. The compose stack below is still not applied.
+which is the next fleet deploy. On the local compose stack the service `worker-study` consumes it.
 
 ## Why a queue of its own
 
@@ -19,10 +19,12 @@ which is the next fleet deploy. The compose stack below is still not applied.
   4-8 GiB for the public bracket; large parts need more. 16 at once needs 16 slots.
 - Hex core and CFD builds run on the mesh machine; the worker slot only waits on it.
 - Opus calls: the engineer (lead and workers) calls through the planner route, its checker through the visual
-  reviewer route. 16 workers at once need the concurrency budget of that quota domain raised to match, plus the
-  lead's calls: `MODEL_DOMAIN_BUDGETS` (`provider:account:model=N`) or the roles' `<ROLE>_CONCURRENCY_BUDGET`
-  (`src/meshpipeline/settings/inventory.py`). A personal environment reads both from its worker env object
-  (`gs://<deployment>-transfer-<project number>/worker.env`), not from the code defaults.
+  reviewer route. The shipped budget of that quota domain (256 for every role, `ROUTE_MATRIX` in
+  `src/meshpipeline/settings/inventory.py`) already covers 16 workers plus the lead's calls; set
+  `MODEL_DOMAIN_BUDGETS` (`provider:account:model=N`) or a role's `<ROLE>_CONCURRENCY_BUDGET` only to go below it,
+  and then leave room for `STUDY_POOL` + 1. The workers read both from their worker env object
+  (`gs://<deployment>-transfer-<project number>/worker.env`), which every fleet deploy writes afresh from
+  `.env.example`: a value stated by editing that object lasts only until the next fleet deploy.
 
 ## The container (in `startup.sh`)
 
@@ -37,14 +39,11 @@ its own `STUDY_WORKER_SLOTS`, default 4: four instances of the worker template g
 The autoscaler does not count the study queue. An idle simulation worker keeps its VM while the study container holds
 a turn (`runtime/celery_worker.py` `CeleryTap.neighbour_holding`), but nothing starts a VM for study demand alone.
 
-## Compose (local stack) - not applied
+## Compose (local stack)
 
-```yaml
-  worker-study:
-    extends: { service: worker }
-    command: celery -A meshpipeline.adapters.pipeline_execution.celery_app:celery_app worker
-             --queues study_workers --concurrency 4 --prefetch-multiplier 1 --hostname study@%h
-```
+`worker-study` in `docker-compose.yml`: the geometry worker's image, env and mounts, `--queues study_workers
+--concurrency 4 --prefetch-multiplier 1 --hostname study@%h`. Like every compose service but the simulation worker
+it holds no Google credential. `make dev-build`, `make rebuild` and `make logs-all` name it.
 
 ## The database
 

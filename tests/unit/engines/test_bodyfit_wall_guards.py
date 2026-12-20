@@ -133,17 +133,14 @@ def _fold_at_a_corner():
     return X, T
 
 
-def test_a_fold_round_one_corner_is_a_crossing(monkeypatch):
+def test_a_fold_round_one_corner_is_a_crossing():
     # LAD-cfd-tmp8: three triangles of a wrapped wall folded round one corner passed every wrap check and stopped
     # the fill on every route ("Two facets intersect"); the far edge of the odd triangle goes through the fan
     X, T = _fold_at_a_corner()
     got = BM.wall_crossings(X, T)
     from meshpipeline.engines.bodyfit import prism_layers as PL
     assert 6 in got and len(got) == 2 and np.array_equal(np.sort(got), np.sort(PL.crossing_triangles(X, T)))
-    monkeypatch.setattr(BM, "WALL_SHARED_CORNER", False)
-    assert len(BM.wall_crossings(X, T)) == 0                                          # the test as it was
     # the fan alone, and the fan with a triangle on its corner that leans away, cross nothing
-    monkeypatch.setattr(BM, "WALL_SHARED_CORNER", True)
     assert len(BM.wall_crossings(X, T[:6])) == 0
     X2 = X.copy()
     X2[7:] = [(0.3, 0.2, 0.2), (0.3, 0.4, 0.6)]

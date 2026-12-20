@@ -1,5 +1,6 @@
 # Responsibility: Verify on the FEA stage in a real browser that what reading the file says (RHINO-2: a Rhino model's
-# objects carried as their triangles or left out) is shown under the check, open, and follows in place when it lands.
+# objects carried as their triangles or left out) is part of the check's detail - behind the Check line's expander, one
+# line on the panel (chat flow, 20 Dec) - and follows in place when it lands.
 # Boundaries: the view is the server's shape (application/fea_check.fea_view's file_notes); only the network is stood in.
 from __future__ import annotations
 
@@ -28,19 +29,21 @@ def _check(notes: list[str]) -> dict:
 
 def _notes(live, sid: str) -> dict:
     return live.evaluate(f"""(() => {{
-      const box = document.querySelector('#gstage-{sid} .fea-file-notes');
-      return {{there: !!box, hidden: !box || box.hidden || box.offsetParent === null,
-               text: box ? box.innerText : ''}}; }})()""")
+      const c = document.querySelector('#gstage-{sid} .fea-clean'), more = c && c.querySelector('.fea-clean-more');
+      return {{expander: !!(c && c.querySelector('.fea-clean-btn')), hidden: !more || more.hidden,
+               line: c ? c.querySelector('.fea-clean-short').textContent : '', text: more ? more.textContent : ''}}; }})()""")
 
 
-def test_the_files_reading_is_said_under_the_check(live):
+def test_the_files_reading_is_said_behind_the_check_line(live):
     sid = "feafilenotes"
     _open(live, sid, _check([]))
     s = _notes(live, sid)
-    assert s["there"] and s["hidden"] and not s["text"].strip()
+    assert s["line"] == "Clean" and not s["expander"]              # a clean part, nothing more to say: no expander
     live.evaluate(f"window.__stages['{sid}'].update({json.dumps(_check([NOTE]))})")
-    live.wait_for(f"(document.querySelector('#gstage-{sid} .fea-file-notes') || {{}}).hidden === false",
-                  timeout=20, what="the reading's note to show")
+    live.wait_for(f"!!document.querySelector('#gstage-{sid} .fea-clean .fea-clean-btn')", timeout=20,
+                  what="the check line to get its expander")
     s = _notes(live, sid)
-    assert not s["hidden"] and NOTE in s["text"] and s["text"].startswith("Note")
+    assert s["line"] == "Clean" and s["hidden"] and NOTE in s["text"]   # still one line; the note behind it
+    live.evaluate(f"document.querySelector('#gstage-{sid} .fea-clean-btn').click()")
+    assert not _notes(live, sid)["hidden"]
     assert_clean(live, "an FEA stage with a note from reading the file")

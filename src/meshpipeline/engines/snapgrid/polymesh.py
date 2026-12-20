@@ -1,8 +1,8 @@
-# Responsibility: Write a Cartesian grid as an OpenFOAM polyMesh: points, faces, owner, neighbour, the named boundary patches and one cellZone per region.
-# Owns: the face ordering OpenFOAM requires (internal faces upper-triangular, boundary faces grouped by patch, normals out of the owner) and the binary and ASCII file forms.
+# Responsibility: The OpenFOAM polyMesh pieces of one tensor-grid block: its internal and side faces, the named boundary patches, the cellZones and the file headers.
+# Owns: the face ordering OpenFOAM requires (internal faces upper-triangular, normals out of the owner) and the binary and ASCII label and header forms.
 # Boundaries: writes what it is given; which cell belongs to which region and which face to which patch is the mesher's.
-# Collaborates with: engines/snapgrid/mesher.py (the caller), engines/snapgrid/native.py (splitMeshRegions and checkMesh read what this writes).
-"""A tensor grid as an OpenFOAM polyMesh.
+# Collaborates with: engines/snapgrid/boxmesh.py (writes the whole multi-block polyMesh with these pieces), engines/snapgrid/mesher.py.
+"""A tensor grid's OpenFOAM polyMesh pieces.
 
 Cells are numbered x fastest: c = i + nx (j + ny k); points likewise on the (nx+1, ny+1, nz+1)
 lattice. A cell's neighbours on +x, +y, +z are c+1, c+nx, c+nx*ny - always higher - so walking the
@@ -11,8 +11,8 @@ upper-triangular order OpenFOAM requires of internal faces, with no sort. Every 
 counter-clockwise seen from the side its normal points to: from the owner into the neighbour, and
 out of the domain on the boundary.
 
-Binary output (the default above a few thousand cells) is OpenFOAM's own: 32-bit labels, 64-bit
-scalars, faces as a faceCompactList. ASCII is kept for small grids and tests.
+Binary output is OpenFOAM's own: 32-bit labels, 64-bit scalars. ASCII is kept for small grids and
+tests.
 """
 from __future__ import annotations
 
@@ -21,12 +21,9 @@ from pathlib import Path
 
 import numpy as np
 
-#: Grids up to this many cells are written in ASCII unless binary is asked for.
-ASCII_MAX_CELLS = 20_000
 _ARCH = "LSB;label=32;scalar=64"
 #: The six domain sides, in the order their patch arrays are given: (axis, side 0=min/1=max).
 SIDES: tuple[tuple[int, int], ...] = ((0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1))
-SIDE_NAMES = ("xmin", "xmax", "ymin", "ymax", "zmin", "zmax")
 
 
 @dataclass(frozen=True)
@@ -66,15 +63,6 @@ def _write_labels(fh, values: np.ndarray, binary: bool) -> None:
         if len(values):
             fh.write(("\n".join(map(str, values.tolist())) + "\n").encode())
         fh.write(b")\n")
-
-
-def _points(lines) -> np.ndarray:
-    xs, ys, zs = lines
-    pts = np.empty((len(zs), len(ys), len(xs), 3), dtype="<f8")
-    pts[..., 0] = xs[None, None, :]
-    pts[..., 1] = ys[None, :, None]
-    pts[..., 2] = zs[:, None, None]
-    return pts.reshape(-1, 3)
 
 
 def internal_faces(shape_xyz) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -141,94 +129,6 @@ def side_faces(shape_xyz, axis: int, side: int) -> tuple[np.ndarray, np.ndarray]
     return owner, quads
 
 
-def write_polymesh(case: Path, lines, *, cell_zone: np.ndarray, zone_names: list[str],
-                   side_patches: list[np.ndarray], patches: list[Patch],
-                   binary: bool | None = None) -> dict:
-    """Write constant/polyMesh for the grid `lines` (x, y, z nodes). `cell_zone` holds, per cell
-    (x fastest), the index of its zone in `zone_names`; `side_patches[s]` holds, per boundary face
-    of side SIDES[s] (side_shape order), the index of its patch in `patches`. A patch with no face
-    is not written. Returns the counts."""
-    shape = (len(lines[0]) - 1, len(lines[1]) - 1, len(lines[2]) - 1)
-    n_cells = shape[0] * shape[1] * shape[2]
-    if binary is None:
-        binary = n_cells > ASCII_MAX_CELLS
-    mesh = Path(case) / "constant" / "polyMesh"
-    mesh.mkdir(parents=True, exist_ok=True)
-    points = _points(lines)
-
-    owner_i, neigh_i, quads_i = internal_faces(shape)
-    b_owner, b_quads, b_patch = [], [], []
-    for s, (axis, side) in enumerate(SIDES):
-        o, q = side_faces(shape, axis, side)
-        b_owner.append(o)
-        b_quads.append(q)
-        b_patch.append(np.asarray(side_patches[s], dtype=np.int64).ravel())
-    bo = np.concatenate(b_owner)
-    bq = np.concatenate(b_quads)
-    bp = np.concatenate(b_patch)
-    order = np.argsort(bp, kind="stable")
-    bo, bq, bp = bo[order], bq[order], bp[order]
-    n_internal = len(owner_i)
-    counts = np.bincount(bp, minlength=len(patches))
-    written: list[tuple[Patch, int, int]] = []
-    start = n_internal
-    for pid, patch in enumerate(patches):
-        if counts[pid]:
-            written.append((patch, int(counts[pid]), start))
-            start += int(counts[pid])
-    owner = np.concatenate([owner_i, bo])
-    quads = np.concatenate([quads_i, bq])
-    del owner_i, bo, bq
-    n_faces = len(owner)
-    note = (f"nPoints:{len(points)}  nCells:{n_cells}  nFaces:{n_faces}  "
-            f"nInternalFaces:{n_internal}")
-
-    with (mesh / "points").open("wb") as fh:
-        fh.write(_header("vectorField", "points", binary=binary).encode())
-        if binary:
-            fh.write(f"\n{len(points)}\n(".encode())
-            fh.write(np.ascontiguousarray(points, dtype="<f8").tobytes())
-            fh.write(b")\n")
-        else:
-            fh.write(f"\n{len(points)}\n(\n".encode())
-            fh.write("".join(f"({x:.17g} {y:.17g} {z:.17g})\n" for x, y, z in points).encode())
-            fh.write(b")\n")
-    with (mesh / "faces").open("wb") as fh:
-        if binary:
-            fh.write(_header("faceCompactList", "faces", binary=True).encode())
-            _write_labels(fh, np.arange(0, 4 * n_faces + 1, 4, dtype=np.int64), True)
-            _write_labels(fh, quads.ravel(), True)
-        else:
-            fh.write(_header("faceList", "faces", binary=False).encode())
-            fh.write(f"\n{n_faces}\n(\n".encode())
-            fh.write("".join(f"4({a} {b} {c} {d})\n" for a, b, c, d in quads.tolist()).encode())
-            fh.write(b")\n")
-    del quads
-    with (mesh / "owner").open("wb") as fh:
-        fh.write(_header("labelList", "owner", binary=binary, note=note).encode())
-        _write_labels(fh, owner, binary)
-    with (mesh / "neighbour").open("wb") as fh:
-        fh.write(_header("labelList", "neighbour", binary=binary, note=note).encode())
-        _write_labels(fh, neigh_i, binary)
-    _write_boundary(mesh / "boundary", written)
-    _write_cell_zones(mesh / "cellZones", cell_zone, zone_names, binary)
-    return {"cells": n_cells, "faces": n_faces, "internal_faces": n_internal,
-            "points": len(points), "binary": binary,
-            "patches": {p.name: n for p, n, _s in written},
-            "empty_patches": [p.name for pid, p in enumerate(patches) if not counts[pid]]}
-
-
-def _write_boundary(path: Path, written: list[tuple[Patch, int, int]]) -> None:
-    out = [_header("polyBoundaryMesh", "boundary", binary=False), f"{len(written)}", "("]
-    for patch, n, start in written:
-        out += [f"    {patch.name}", "    {", f"        type            {patch.type};"]
-        if patch.type == "wall":
-            out.append("        inGroups        List<word> 1(wall);")
-        out += [f"        nFaces          {n};", f"        startFace       {start};", "    }"]
-    out += [")", ""]
-    path.write_text("\n".join(out))
-
-
 def _write_cell_zones(path: Path, cell_zone: np.ndarray, names: list[str], binary: bool) -> None:
     flat = np.asarray(cell_zone).ravel()
     order = np.argsort(flat, kind="stable")
@@ -252,5 +152,4 @@ def _write_cell_zones(path: Path, cell_zone: np.ndarray, names: list[str], binar
         fh.write(b")\n")
 
 
-__all__ = ["ASCII_MAX_CELLS", "SIDES", "SIDE_NAMES", "Patch", "internal_faces", "side_faces",
-           "side_shape", "write_polymesh"]
+__all__ = ["SIDES", "Patch", "internal_faces", "side_faces", "side_shape"]

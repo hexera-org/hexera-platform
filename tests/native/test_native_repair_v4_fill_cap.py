@@ -21,12 +21,12 @@ from OCP.TopExp import TopExp  # noqa: E402
 from OCP.TopTools import TopTools_IndexedDataMapOfShapeListOfShape  # noqa: E402
 from tests.native._v4_flush_patch_part import write_flush_patch_box  # noqa: E402
 
-import meshpipeline.cad.repair_v4.ops  # noqa: E402,F401  (the ops register their kernel functions on import)
-from meshpipeline.cad.repair_v4 import limits, ws_kernel  # noqa: E402
-from meshpipeline.cad.repair_v4 import search as search_mod  # noqa: E402
-from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.assemble import default_members  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
+import meshpipeline.cad.repair.ops  # noqa: E402,F401  (the ops register their kernel functions on import)
+from meshpipeline.cad.repair import limits, ws_kernel  # noqa: E402
+from meshpipeline.cad.repair import search as search_mod  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined  # noqa: E402
+from meshpipeline.cad.repair.verdict.assemble import default_members  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 
 _HERE = Path(__file__).resolve()
 

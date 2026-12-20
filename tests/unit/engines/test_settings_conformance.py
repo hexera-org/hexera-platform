@@ -140,62 +140,6 @@ def _bodyfit(tmp_path: Path, case: T.Case | None, mode: str = "typed") -> tuple[
     return plan, rows, said
 
 
-#: what the hex core's plan must carry for each flow ask it has a lever for (the lab's planned stage)
-_FLOW_PLAN = {
-    "cfd.surface": ("wall_m", 0.002), "cfd.base": ("wall_m", 0.02), "cfd.min": ("min_m", 0.001),
-    "cfd.layers": ("layers", 8), "cfd.nolayers": ("layers", 0), "cfd.first": ("first_m", 0.0001),
-    "cfd.lgrowth": ("layer_growth", 1.2), "cfd.first_layers": ("first_m", 0.00005),
-}
-
-
-@pytest.mark.parametrize("cid", sorted(_FLOW_PLAN))
-def test_hex_core_plans_the_flow_ask(stand_in, tmp_path, cid):
-    plan, rows, _said = _bodyfit(tmp_path, T.BY_ID[cid])
-    key, want = _FLOW_PLAN[cid]
-    assert _close(plan.get(key), float(want) if isinstance(want, float) else want), (key, plan.get(key), rows)
-
-
-def test_hex_core_a_typed_layer_count_reaches_the_wrapped_run_as_typed(stand_in, tmp_path):
-    # WALL-tmp35: the wrapped run lowers layers only by count or the plan machine's memory - never a typed count
-    from meshpipeline.engines.bodyfit import plan as P
-    for cid, typed in (("cfd.layers", True), ("cfd.first", False), (None, False)):
-        ws = tmp_path / str(cid)
-        ws.mkdir()
-        plan, _rows, _said = _bodyfit(ws, T.BY_ID[cid] if cid else None)
-        assert plan["layers_typed"] is typed and P.read_spec(ws).get("layers_typed") is typed, cid
-
-
-def test_far_field_cap_holds(stand_in, tmp_path):
-    plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.farfield"])
-    assert plan["far_m"] <= 0.1 * 1.0001
-
-
-def test_hex_core_y_plus_built_is_told_applied(stand_in, tmp_path):
-    plan, rows, said = _bodyfit(tmp_path, T.BY_ID["cfd.yplus"])
-    assert plan.get("first_m") and "not possible as asked" not in said, said
-    assert plan["layer_treatment"] == "functions" and [r["status"] for r in rows.values()] == ["applied"], rows
-
-
-def test_hex_core_total_layer_thickness(stand_in, tmp_path):
-    plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.ltotal"])
-    g, n, f = float(plan["layer_growth"]), int(plan["layers"]), float(plan["first_m"])
-    total = f * (g ** n - 1) / (g - 1) if g > 1 else f * n
-    assert abs(total - 0.001) <= 0.05 * 0.001, total
-    assert [r["status"] for r in _rows.values()] == ["applied"], _rows
-
-
-def test_hex_core_volume_growth(stand_in, tmp_path):
-    plan, rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.growth"])
-    assert _close(plan.get("growth_rate"), 0.2), plan.get("growth_rate")
-    assert [r["status"] for r in rows.values()] == ["applied"], rows
-
-
-def test_hex_core_wake_size(stand_in, tmp_path):
-    plan, rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.wake"])
-    assert _close(plan.get("wake_m"), 0.005), plan.get("wake_m")
-    assert [r["status"] for r in rows.values()] == ["applied"], rows
-
-
 # #
 # NOTHING ASKED: our defaults, and a saved standard written for another kind of mesh changes nothing
 # #
@@ -285,13 +229,12 @@ def _asked(cid: str, mode: str, mesh_as: str = "solid") -> dict | None:
     return MR.requirements_of(MS.merge(s, MR.section("none"), route="fea", here=mesh_as))
 
 
-@pytest.mark.parametrize("mode", ["typed", "saved"])
-@pytest.mark.parametrize("cid", ["solid.linear", "solid.combo"])
+@pytest.mark.parametrize(("cid", "mode"), [(c, m) for c in ("solid.linear", "solid.combo")
+                                            for m in ("typed", "saved") if m == "typed" or T.BY_ID[c].saved])
 def test_linear_tets_are_built_and_said_as_applied(cid, mode):
-    """FEAW-new1: linear typed or saved on a solid sets the plan's order to 1, and is said as applied."""
+    """FEAW-new1: linear typed or saved on a solid sets the plan's order to 1, and is said as applied (saved only on
+    the rows the team can save: a typed-only row has no saved case)."""
     from meshpipeline.engines import fea_plan as P
-    if mode == "saved" and not T.BY_ID[cid].saved:
-        pytest.skip("a typed-only row")
     plan = P.with_order({"element": {"family": "tetrahedra", "order": 2, "solid_only": True}}, _asked(cid, mode))
     assert plan["element"]["order"] == 1, plan
     lines = _plan_lines(cid, "solid", mode)
@@ -387,58 +330,6 @@ def test_limit_named_only_near_it(estimate, limit, named):
 # NOTHING ASKED ON AN INTERNAL FLOW: the rules size the mesh, the same every time; the model explains
 # #
 
-def test_internal_first_plan_numbers_are_the_rules():
-    from meshpipeline.engines.snappy import planner as PL
-    said = {"approach": "a bend", "cells_across_diameter": 32, "surface_level": 3, "feature_level": 4,
-            "n_layers": 5, "last_layer_rel": 0.25, "max_cells": 6_000_000, "quality": "strict", "focus": "the bend"}
-    got, aside = PL.rules_decide(said, flow_regime="internal", revision=False)
-    assert got == {"approach": "a bend", "focus": "the bend"}
-    assert set(aside) == set(PL.INTERNAL_RULE_KNOBS)
-    assert PL.rules_decide(said, flow_regime="internal", revision=True)[0] == said      # a revision may move them
-    assert PL.rules_decide(said, flow_regime="external", revision=False)[0] == said
-
-
-def test_internal_plan_is_the_same_whatever_the_model_picks(tmp_path, monkeypatch):
-    """Three plans of one part, the model answering differently each time: the plan the driver sizes from is one."""
-    from meshpipeline.contracts import execution_guard
-    from meshpipeline.contracts import model_inference as mi
-    from meshpipeline.engines.snappy import planner as PL
-    _box_stl(tmp_path / "input.stl", 0.4, 0.05, 0.05)
-    picks = iter([(24, 2, 3, 0.3), (32, 3, 5, 0.25), (40, 1, 6, 0.4)])
-
-    async def fake(messages, tools=None, tool_choice="none", job_id="", **_kw):
-        ca, lv, nl, rel = next(picks)
-        text = json.dumps({"approach": "straight duct", "cells_across_diameter": ca, "surface_level": lv,
-                           "feature_level": lv + 1, "n_layers": nl, "last_layer_rel": rel, "quality": "balanced",
-                           "max_cells": 3_000_000, "focus": "walls", "risks": "none"})
-        return SimpleNamespace(assistant_text=text, failure_marker="", input_tokens=0, output_tokens=0,
-                               tool_calls=(), content=text)
-
-    async def owner(_where):
-        return None
-    monkeypatch.setattr(mi, "call_planner_model", fake)
-    monkeypatch.setattr(PL.llm_router, "call_planner_model", fake)
-    monkeypatch.setattr(execution_guard, "assert_still_owner", owner)
-    monkeypatch.setattr(PL, "_log_plan_event", lambda *a, **k: None)
-    # the part's measured facts, as the staged surface gives them (the same three times)
-    from meshpipeline.cad import analysis, prepared_surface
-    monkeypatch.setattr(prepared_surface, "require_metre_surface", lambda *a, **k: object())
-    monkeypatch.setattr(analysis, "analyze_surface", lambda _s: {"diag": 0.41, "extent": [0.4, 0.05, 0.05],
-                                                                  "surface_area": 0.085, "min_feature": 0.05})
-    monkeypatch.setattr(analysis, "recommend_refinement", lambda *_a, **_k: {"surface_level": 2, "feature_level": 3})
-    plans = [asyncio.run(PL.plan_with_accounting(workspace=tmp_path, job_id="conform", request_txt="internal flow",
-                                                  flow_regime="internal")).plan for _ in range(3)]
-    assert plans[0] and plans[0] == plans[1] == plans[2], plans
-    assert not set(PL.INTERNAL_RULE_KNOBS) & set(plans[0])
-
-
-def test_internal_sizes_said_once_in_plain_words():
-    from meshpipeline.engines.snappy import drivers as D
-    words = D.internal_sizes_words(bore_D=0.05, cells_across=24, n_layers=3, last_rel=0.3, ruled=True)
-    assert words == ("Wall cells 2.08 mm: 24 across the 50 mm bore; 3 boundary layers, the last 0.3 of the wall cell "
-                     "thick - our rules for an internal flow.")
-    assert D._internal_by_rules(24, 2, 3, 0.3, None, 1) and not D._internal_by_rules(32, 2, 3, 0.3, None, 1)
-
 
 # ---------------------------------------------------------------- the shell's design as built (SHMESH-new1) ----
 def _grid_shell(nx: int = 10, ny: int = 10, h: float = 5.0, tri: bool = False, wall: float = 2.0):
@@ -492,33 +383,6 @@ def test_typed_triangles_are_three_node_in_every_file(tmp_path):
     assert "6-node S6 in the CalculiX file" in rows["elements"]["words"]
 
 
-# ---------------------------------------------------------------- the result's one line: elements and size (NOTE-new5) ----
-def test_result_says_the_element_and_the_size_the_verdict_uses(tmp_path):
-    import numpy as np
-
-    from meshpipeline.engines import fea_requirements as FR
-    from meshpipeline.engines import fea_results as FRS
-    from meshpipeline.engines import shell_delivery as SD
-
-    (tmp_path / "fea_plan.json").write_text(json.dumps({"zones": []}))
-    for order, words in ((2, "10-node tets"), (1, "4-node tets")):
-        (tmp_path / "quality.json").write_text(json.dumps({"cells": 10, "element_order": order,
-                                                           "fea": {"plan": True, "typical_size_mm": 2.52}}))
-        got = FRS.results(tmp_path)
-        assert got["element_words"] == words and got["typical_size_mm"] == 2.52, got
-    # the size the panel shows is the number the global-size row is judged on
-    m = {"min_edge": np.array([1.0, 2.0, 3.0]), "max_edge": np.array([2.0, 3.0, 4.0])}
-    assert FR.typical_size(None, mm_per_unit=1.0, measures=m) == 2.5
-    assert SD.element_words(100, 0) == "4-node quads"
-    assert SD.element_words(0, 10) == "3-node triangles"
-    assert SD.element_words(98, 2) == "4-node quads, 98% quads"
-    assert SD.element_words(9999, 1) == "4-node quads, 99% quads"        # never "100% quads" with a triangle in it
-    shell = _grid_shell()
-    flat = next(d for d in SD.design(shell, {}, None) if d["decided"] == "element size")["value"]
-    row = SR_report_global(shell, 5.0)
-    assert row["measured"] == flat, (row, flat)
-
-
 # ---------------------------------------------------------------- a typed Jacobian is the verdict's Jacobian (VER-new1) ----
 def test_a_typed_jacobian_is_judged_by_the_verdicts_own_figure():
     from meshpipeline.engines import shell_quality as SQ
@@ -529,14 +393,6 @@ def test_a_typed_jacobian_is_judged_by_the_verdicts_own_figure():
     lim = next(x for x in req["limits"] if x["measure"] == "jacobian")
     assert SR.figures_of(lim) == {"quad": SQ.JACOBIAN}
     assert SQ.JACOBIAN in {k for k, *_ in SQ.LIMITS}
-
-
-def SR_report_global(mesh, asked_mm: float) -> dict:  # noqa: N802 - reads as the shell report's global row
-    from meshpipeline.engines import shell_requirements as SR
-
-    req = {"rows": [{"id": "r1", "field": "global", "asked": f"{asked_mm:g} mm elements"}],
-           "sizes": {"global_mm": asked_mm}, "limits": []}
-    return SR._size_row(req["rows"][0], "global", mesh, {}, req)
 
 
 # ---------------------------------------------------------------- a typed longest edge is a hard cap (FEAREQ-new1..3) ----
@@ -568,34 +424,6 @@ def test_typed_max_is_handed_to_the_mesher_as_a_cap():
     # nothing typed: nothing capped, the same plan
     assert FR.capped(zones, 0.002, FR.plan_cap_m({})) == (zones, 0.002)
     assert FR.cap_set_m(None) is None and FR.cap_set_m({"sizes": {"global_mm": 2.0}}) is None
-
-
-def test_a_pass_over_the_cap_is_rebuilt_once_finer_and_ranked_after():
-    from meshpipeline.engines import fea_ladder as L
-    from meshpipeline.engines import fea_requirements as FR
-
-    sizes = FR.whole_sizes({}, _combo_req(), ["Part_1"], base_m=0.018)
-    e = sizes["Part_1"]
-    assert e["cap_mm"] == 3.0
-    # the cast bracket's real pass: the longest edge 3.23 mm over a 3 mm cap - every cap size cut by the overshoot
-    got = FR.refit_cap(sizes, 3.233)["Part_1"]
-    k = 3.0 / 3.233 * FR.CAP_REFIT_MARGIN
-    assert got["cap_m"] == pytest.approx(e["cap_m"] * k, rel=1e-5) and got["set_m"] <= got["cap_m"]
-    assert got["cap_mm"] == 3.0                                     # the words keep the number typed
-    assert FR.refit_cap(sizes, 2.9) is None and FR.refit_cap({}, 3.5) is None and FR.refit_cap(sizes, None) is None
-    # the ladder reads the miss off the built mesh's own row ...
-    q = {"min_sicn": 0.3, "cells": 100, "requirements": {"rows": [
-        {"field": "max_edge", "met": False, "outside": 35, "worst": 3.233}]}}
-    f = L.pass_facts(1, 0, q, {"limit": {"elements": 1000}})
-    assert (f["over_cap"], f["longest_mm"]) == (35, 3.233)
-    ok = L.pass_facts(2, 0, {**q, "requirements": {"rows": [{"field": "max_edge", "met": True, "worst": 2.9}]}},
-                      {"limit": {"elements": 1000}})
-    assert "over_cap" not in ok
-    # ... and delivers the pass with no edge over the cap first, whatever its order
-    assert L.best_pass([f, ok]) == (2, "no edge over the longest asked")
-    # nothing typed: no new facts, the ranking as before
-    plain = L.pass_facts(1, 0, {"min_sicn": 0.3, "cells": 100}, {"limit": {"elements": 1000}})
-    assert "over_cap" not in plain and "longest_mm" not in plain
 
 
 def test_typed_max_said_flexible_is_a_target_not_a_cap():
@@ -716,24 +544,6 @@ def test_shell_size_on_narrow_flats_is_told_finer_than_asked_with_the_width():
     assert wide["met"] is False and not wide.get("finer_than_asked")
 
 
-def test_size_is_measured_away_from_the_refined_zones():
-    """A hole refined at 5 mm beside 10 mm elements far from it: the size is the 10 mm, read away from the hole."""
-    from meshpipeline.engines import fea_requirements as FR
-
-    near = [[(x + 5 * i, y, z) for x, y, z in [(0, 0, 0), (5, 0, 0), (2.5, 4.33, 0), (2.5, 1.44, 4.08)]]
-            for i in range(4)]
-    far = [[(1000 + x + 10 * i, y, z) for x, y, z in REG] for i in range(3)]
-    mesh = _tets(near + far, faces={1: np.array([[1, 2, 3]])})
-    plan = {"base_size_m": 0.010, "growth": 1.3,
-            "zones": [{"id": "H1", "kind": "hole", "faces": ["Face_1"], "size_m": 0.005, "reach_m": 0.001}]}
-    assert FR.typical_size(mesh, plan=plan) == pytest.approx(10.0, rel=1e-6)
-    assert FR.typical_size(mesh) == pytest.approx(5.0, rel=1e-3)               # over every element: the hole's
-    away = FR.away_from_refined(mesh, plan)
-    assert away.tolist() == [False] * 4 + [True] * 3
-    # under a quarter away (a thin-walled part, every wall refined): every element, as before
-    assert FR.typical_size(_tets(near + far[:1], faces={1: np.array([[1, 2, 3]])}), plan=plan) == pytest.approx(5.0, rel=1e-3)
-
-
 def test_cap_beats_the_size_and_is_said_with_both_numbers():
     from meshpipeline.engines import fea_requirements as FR
 
@@ -810,7 +620,6 @@ def test_count_met_band(built, asked, what, met):
 ])
 def test_count_tolerance_from_the_users_words(quote, band):
     assert MR.count_tolerance("solid", quote) == pytest.approx(band) == MR.count_tolerance("shell", quote)
-    assert MR.COUNT_TOLERANCE == MR.COUNT_BAND
 
 
 def test_exactly_is_held_tight_on_the_result():
@@ -818,13 +627,6 @@ def test_exactly_is_held_tight_on_the_result():
            "rows": [{"id": "r1", "field": "cells:target", "quote": "exactly 500k elements"}]}
     assert MR.elements_row("cells:target", req, 520_000, "solid")["met"] is False
     assert MR.elements_row("cells:target", req, 505_000, "solid")["met"] is True
-
-
-def test_fea_re_aims_a_missed_cap():
-    from meshpipeline.engines import fea_driver as FD
-    plan = {"target": {"asked": 100_000, "mode": "at_most"}, "estimate": {"elements": 95_000}}
-    assert FD.reaim_factor(plan, {"cells": 105_000, "valid": True}) is not None      # 5% over a cap: missed
-    assert FD.reaim_factor(plan, {"cells": 99_000, "valid": True}) is None
 
 
 def test_count_row_says_not_met_with_the_number_and_why():
@@ -964,64 +766,11 @@ def test_hex_core_internal_count_short_is_said():
     assert "your wall cell size" in kept.get("count_why", "")
 
 
-def test_aim_wall_reaches_the_count_and_stops_at_the_floor():
-    from meshpipeline.engines.bodyfit import plan as P
-
-    def est(h: float) -> int:
-        return int(1000.0 / h ** 2.5)
-    h, e, words, why = P.aim_wall(wall_m=1.0, target=100_000, estimate=est)
-    assert MR.count_met(e, 100_000) and h < 1.0 and "times finer" in words and why == ""
-    h, e, _w, why = P.aim_wall(wall_m=1.0, target=100_000, estimate=est, h_min=0.5)
-    assert h == pytest.approx(0.5) and "smallest cell allowed" in why
-    assert P.aim_wall(wall_m=1.0, target=500, estimate=est)[:2] == (1.0, 1000)       # over the count: fit_budget's
-
-
-@pytest.mark.parametrize("cid", ["cfd.count", "cfd.count_layers"])
-def test_hex_core_external_plans_the_count(stand_in, tmp_path, cid):
-    case = T.BY_ID[cid]
-    plan, rows, _said = _bodyfit(tmp_path, case)
-    asked = float(case.records[0][1])
-    assert MR.count_met(int(plan["estimated_cells"]), asked), (plan["estimated_cells"], asked)
-    row = next(r for r in rows.values() if "estimate" in r)
-    assert row["estimate"] == int(plan["estimated_cells"])
-
-
 def test_hex_core_external_cap_holds(stand_in, tmp_path):
     plan, _rows, _said = _bodyfit(tmp_path, T.BY_ID["cfd.max"])
     assert int(plan["estimated_cells"]) <= 1_000_000
 
 
-def test_snappy_internal_cells_across_sized_to_the_count(tmp_path):
-    import math
-
-    from meshpipeline.engines.snappy import drivers as SD
-    r, length = 0.048, 1.0
-    n = 200
-    area = np.full(n, 2 * math.pi * r * length / n)
-    field = (None, np.full(n, r), area)
-    t = {"bbox_min": [-r, -r, 0.0], "bbox_max": [r, r, length]}
-    rules = SD.INTERNAL_CELLS_ACROSS
-    got = {}
-    for target in (200_000, 3_000_000):
-        a = _ask_with_target(target)
-        got[target] = SD.count_cells_across(a, bore_D=2 * r, cells_across=rules, n_layers=5, field=field,
-                                            wall_stl=tmp_path / "none.stl", t=t)
-        planned = next(v["estimate"] for v in a.rows.values() if "estimate" in v)
-        assert MR.count_met(planned, target), (planned, target, got)
-    assert got[200_000] < rules < got[3_000_000], got
-    # no count typed: the rules' cells across, untouched
-    assert SD.count_cells_across(_ask_with_target(None), bore_D=2 * r, cells_across=rules, n_layers=5, field=field,
-                                 wall_stl=tmp_path / "none.stl", t=t) == rules
-
-
-def _ask_with_target(target):
-    from meshpipeline.engines import cfd_requirements as CR
-    counts = [{"what": "target", "value": target, "quote": f"about {target} cells"}] if target else []
-    req, _d, _n = MR.check(json.dumps(T.reading(counts=counts, applies_to={"whole": ["any"], "lines": []})),
-                           _notes(f"about {target} cells"), "flow")
-    a = CR.Ask(req, "snappy")
-    a.budget(4_000_000)                    # the driver's _ask_budget decides the count row first
-    return a
 # ---------------------------------------------------------------- the CFD wall, as built (CFDREQ-new11..15) ----
 def _layered_polymesh(pm: Path, *, first: float, growth: float = 1.2, n: int = 5, core: float = 1e-3,
                       cells: int = 4, width: float = 1e-3, core_cells: int = 3, jitter: float = 0.0) -> None:
@@ -1136,15 +885,10 @@ def test_typed_first_layer_from_the_mesher_s_own_measure():
 
 def test_layer_count_row_says_where_measured_once_and_the_jump():
     """A2: '5 boundary layers: met - counted on the built mesh, ... 100% of the wall', the plan's count not again;
-    5 layers from 0.05 mm under 3.3 mm cells: the jump said with its numbers and the layers that close it."""
+    the jump into the core the plan said is carried into the row."""
     from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines.bodyfit import plan as P
-    jump = P.jump_words(5e-5, 1.2, 5, 3.3e-3)
-    # LAD-cfd-tmp5: the jump the result measures (the cell just above the last layer, by its height), foreseen
-    assert "about 0.104 mm high and the cells just above it about 1.65 mm" in jump, jump
-    assert "a jump of about 16 times its height" in jump, jump
-    assert "about 14 layers growing 1.2 would close it" in jump
-    assert P.jump_words(5e-4, 1.2, 5, 3.3e-3) == ""                           # reaches the core: nothing said
+    jump = ("the last layer is about 0.104 mm high and the cells just above it about 1.65 mm, a jump of about 16 "
+            "times its height")
     got = CR._layers_row(_first_req(), {"layer_coverage_pct": 100.0, "layers_requested": 5, "layers_mean": 5.0},
                          "5 prism layers on the body", {"jump": jump})
     assert got["met"] is True and got["delivered"].startswith("counted on the built mesh, the layers stand on 100%")
@@ -1152,16 +896,6 @@ def test_layer_count_row_says_where_measured_once_and_the_jump():
     line = MR.line({**got, "asked": "5 boundary layers"})
     # the count said once: a bare 5, not the 5 that ends a size such as 1.65
     assert len(re.findall(r"(?<![\d.])5 ", line)) == 1 and "a jump of about 16 times" in line, line
-
-
-def test_hex_core_plan_says_the_jump_where_the_count_is_set():
-    from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines.bodyfit import plan as P
-    ask = CR.Ask(_first_req(), "bodyfit")
-    lay = P.layer_plan(ask, 3.3e-3, 0.05, "the inlet's hydraulic diameter", cap_rel=0.44)
-    assert lay["layers"] == 5 and lay["first_m"] == pytest.approx(5e-5)
-    row = ask.rows["r1"]
-    assert row["status"] == "applied" and "a jump of about 16 times" in row["built"] and row["jump"], row
 
 
 _WATER_PIPE = ("Internal flow through the pipe, confirmed by the user on the geometry stage. "
@@ -1177,30 +911,6 @@ def _with_pipe_conditions(case_id: str) -> dict:
     sec = MR.section("used", requirements=req, dropped=dropped, not_applied=na)
     return CR.with_conditions(sec, {"request_txt": _WATER_PIPE, "intake_patches": _PIPE_PORTS,
                                     "purpose": "internal_cfd"})
-
-
-def test_typed_first_layer_in_another_regime_is_said_and_built_as_that(tmp_path):
-    """A3: 0.05 mm in water at 1 m/s through a 50 mm pipe is y+ about 3 - a resolved wall, not the wall functions the
-    conditions state: said plainly with the number, the plan's treatment and the result's are the resolved wall."""
-    from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines import verdict_limits as VL
-    from meshpipeline.engines.bodyfit import plan as P
-    ask = CR.Ask(MR.requirements_of(_with_pipe_conditions("cfd.first_layers")), "bodyfit")
-    assert ask.stated == "functions"
-    lay = P.layer_plan(ask, 3.3e-3, 0.05, "the inlet's hydraulic diameter", cap_rel=0.44)
-    assert ask.regime["treatment"] == "resolved" and 2.0 <= ask.regime["y_plus"] <= 3.0, ask.regime
-    assert lay["treatment"] == "resolved" and lay["first_m"] == pytest.approx(5e-5)
-    ask.write(tmp_path)
-    fid = ask.rid("layers:first_height")
-    words = ("your 0.05 mm first layer gives a y+ estimate of about 3: that suits a resolved-wall (low-Re) model, not wall "
-             "functions; set your solver's wall treatment to match")
-    assert words in ask.rows[fid]["built"] and ask.rows[fid]["regime"] == "resolved", ask.rows[fid]
-    assert any(words in ln for ln in ask.lines())
-    q = {"layer_first_layer_m": 5e-5, "layer_first_layer_p10_m": 5e-5, "layer_first_layer_p90_m": 5e-5,
-         "layer_first_layer_area_pct": 100.0}
-    row = CR._typed_first_row(tmp_path, ask.req, q, ask.rows[fid], ask.rows[fid]["built"])
-    assert row["met"] is True and words in row["delivered"] and row["treatment"] == "resolved", row
-    assert VL.wall_treatment({"requirements": {"rows": [{"field": "layers:first_height", **row}]}}) == "resolved"
 
 
 def test_typed_y_plus_in_another_regime_is_said_at_the_plan():
@@ -1235,19 +945,6 @@ def test_wrap_cut_layers_are_the_nearest_never_met():
     assert fewer["met"] is None and "5 layers of the 8 asked" in fewer["delivered"], fewer
 
 
-def test_hex_core_plan_says_a_wrap_may_cut_the_count():
-    """B: the plan step knows the file will be wrapped (an STL in external flow) and says so where the count is set."""
-    from meshpipeline.engines import cfd_requirements as CR
-    from meshpipeline.engines.bodyfit import plan as P
-    req = {"rows": [{"id": "r1", "field": "layers:count", "asked": "8 boundary layers"}], "layers": {"count": 8}}
-    ask = CR.Ask(req, "bodyfit")
-    P.layer_plan(ask, 0.01, 1.0, "the body's length", wrapped=True)
-    assert P.WRAP_LAYERS_WORDS in ask.rows["r1"]["built"]
-    plain = CR.Ask(req, "bodyfit")
-    P.layer_plan(plain, 0.01, 1.0, "the body's length")
-    assert P.WRAP_LAYERS_WORDS not in plain.rows["r1"]["built"]
-
-
 def test_nearest_row_has_one_status():
     """C: a y+ row the plan built as the nearest there is, with nothing to judge it by, reads "Nearest there is" -
     never "applied (a setting) - not possible as asked"."""
@@ -1262,7 +959,7 @@ def test_nearest_row_has_one_status():
 
 def test_assumed_conditions_are_never_called_accepted():
     """D: silence is not acceptance - the conditions row says the conditions are ours (assumed, our default), with the
-    fluid and speed. (One wording with the s07/s09 fix: "From the flow conditions we assumed", the row `proposed`.)"""
+    fluid and speed. (One wording with the s07/s09 fix: "From the default flow conditions", the row `proposed`.)"""
     from meshpipeline.engines import cfd_requirements as CR
     sec = CR.with_conditions(MR.section("none"), {"request_txt": _WATER_PIPE, "intake_patches": _PIPE_PORTS,
                                                   "purpose": "internal_cfd"})
@@ -1270,4 +967,4 @@ def test_assumed_conditions_are_never_called_accepted():
     assert f"(wall functions, y+ 30-300, {FC.DEFAULT_WORDS})" in row["asked"], row["asked"]
     assert row["asked"].endswith("for water at 20 °C at 1 m/s") and row["proposed"] is True, row
     assert "accepted" not in " ".join(MR.words(sec))
-    assert MR.words(sec)[0].startswith("From the flow conditions we assumed:"), MR.words(sec)[0]
+    assert MR.words(sec)[0].startswith("From the default flow conditions (none were given):"), MR.words(sec)[0]

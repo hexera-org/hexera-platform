@@ -66,16 +66,6 @@ if _MISSING:  # pragma: no cover - an import-time guard, not a runtime path
         "provider failure would reach the user as an unclassified outage.")
 
 
-def marker_reason(role: str, category: FailureCategory) -> str:
-    try:
-        _prefix, vocab = _ROLE_VOCAB[role]
-    except KeyError:
-        raise KeyError(
-            f"no api_failure vocabulary for role {role!r}; roles that emit markers: "
-            f"{sorted(_ROLE_VOCAB)}") from None
-    return vocab[category]
-
-
 def marker_for(role: str, category: FailureCategory) -> str:
     try:
         prefix, vocab = _ROLE_VOCAB[role]
@@ -84,7 +74,3 @@ def marker_for(role: str, category: FailureCategory) -> str:
             f"role {role!r} does not emit api_failure markers; roles that do: "
             f"{sorted(_ROLE_VOCAB)}") from None
     return f"<<API_FAILURE:{prefix}_{vocab[category]}>>"
-
-
-def emits_markers(role: str) -> bool:
-    return role in _ROLE_VOCAB

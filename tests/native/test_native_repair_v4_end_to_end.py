@@ -28,11 +28,11 @@ pytest.importorskip("OCP.STEPControl", reason="the CAD kernel is a native-tier d
 
 from tests.native._v4_flush_patch_part import write_flush_patch_box  # noqa: E402
 
-import meshpipeline.cad.repair_v4 as v4  # noqa: E402
-from meshpipeline.cad.repair_v4 import search as search_mod  # noqa: E402
-from meshpipeline.cad.repair_v4.measurement import file_unmeasured  # noqa: E402  - the ONE rule, not restated
-from meshpipeline.cad.repair_v4.verdict.assemble import default_members  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
+import meshpipeline.cad.repair.search_entry as v4  # noqa: E402
+from meshpipeline.cad.repair import search as search_mod  # noqa: E402
+from meshpipeline.cad.repair.measurement import file_unmeasured  # noqa: E402  - the ONE rule, not restated
+from meshpipeline.cad.repair.verdict.assemble import default_members  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 
 ARMS = ("input_only", "staged", "search_det", "search_ai")
 ROUTE = "openai:gpt-6-astra"
@@ -119,7 +119,7 @@ class Wire:
 def wire(monkeypatch: pytest.MonkeyPatch) -> Any:
     from meshpipeline.adapters._shared.resilience import reset_breakers
     from meshpipeline.adapters.model_inference import providers
-    from meshpipeline.cad.repair_v4 import model_route
+    from meshpipeline.cad.repair import model_route
     from meshpipeline.contracts import inference_telemetry, model_capacity
     from meshpipeline.contracts import model_inference as mi
 
@@ -138,7 +138,7 @@ def wire(monkeypatch: pytest.MonkeyPatch) -> Any:
 
 
 def _counting_ledger(tmp_path: Path) -> tuple[Any, list[tuple]]:
-    from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
+    from meshpipeline.cad.repair.model_ledger import WaveLedger
 
     ledger = WaveLedger.for_test(cap_usd=5.0, path=tmp_path / "ledger.jsonl")
     admits: list[tuple] = []
@@ -244,7 +244,7 @@ def test_repair_v4_produces_a_step_a_verdict_and_a_measured_answer(
 def test_repair_v4_sizes_the_mesh_from_the_part_not_from_a_constant(
         defect_step: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, wire: Wire) -> None:
     """22a's `H_MM = 1.0` vs `search.h_mm_for(pool, ws)` (`1000 * fea_plan.base_size(diag/1000)`)."""
-    from meshpipeline.cad.repair_v4.workspace import Workspace
+    from meshpipeline.cad.repair.workspace import Workspace
 
     run = _drive_repair_v4("search_det", defect_step, tmp_path, monkeypatch)
     assert run.error is None, f"search_det PRODUCED NOTHING: {run.error}"
@@ -358,7 +358,7 @@ def test_repair_v4_is_callable_from_a_script_without_a_main_guard(defect_step: s
     # candidate a verdict, and "measured nothing" is reported as checker infrastructure - the same SearchUnavailable
     # the spawn exposure raises, so a too-short wall would hide whether the exposure is fixed. 120 s delivers on jig.
     script.write_text(
-        "import time\nimport meshpipeline.cad.repair_v4 as v4\n"
+        "import time\nimport meshpipeline.cad.repair.search_entry as v4\n"
         f"r = v4.repair_v4({defect_step!r}, {str(tmp_path / 'ng_out.step')!r},"
         " budget=v4.Budget(wall_s=120, ops=2, model_calls=0, model_usd=0.0), deadline_s=time.monotonic() + 240)\n"
         "print('DONE', r.delivered)\n")

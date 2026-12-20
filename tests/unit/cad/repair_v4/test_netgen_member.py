@@ -13,12 +13,12 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import mesh_child, netgen_member, panel
-from meshpipeline.cad.repair_v4.verdict.cache import panel_config_hash
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd
-from meshpipeline.cad.repair_v4.verdict.netgen_member import NETGEN_PIN, NetgenOCC
-from meshpipeline.cad.repair_v4.verdict.panel import INFRASTRUCTURE_KIND, inconclusive_tally, run_panel
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict import mesh_child, netgen_member, panel
+from meshpipeline.cad.repair.verdict.cache import panel_config_hash
+from meshpipeline.cad.repair.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd
+from meshpipeline.cad.repair.verdict.netgen_member import NETGEN_PIN, NetgenOCC
+from meshpipeline.cad.repair.verdict.panel import INFRASTRUCTURE_KIND, inconclusive_tally, run_panel
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 @pytest.fixture(autouse=True)
@@ -60,30 +60,30 @@ def _run(*answers: CallResult | dict, timeout_s: float = 100.0):
 # ---- the full tier holds a non-gmsh mesher ---------------------------------------------------------
 
 
-def test_the_full_tier_contains_a_non_gmsh_member_and_the_cheap_tier_does_not() -> None:
-    from meshpipeline.cad.repair_v4.verdict import assemble
+def test_the_full_tier_contains_a_non_gmsh_member_and_the_cheap_tier_does_not(monkeypatch) -> None:
+    from meshpipeline.cad.repair.verdict import assemble
+    from meshpipeline.cad.repair.verdict.product_member import ProductFEA
 
-    # By module, not by count: a fourth gmsh profile must not be able to stand in for Netgen.
-    full = assemble.default_members("full")
-    non_gmsh = [m for m in full if "gmsh" not in type(m).__module__.rsplit(".", 1)[-1]]
+    # Product mode: final verdicts run ProductFEA + GmshProd; search tiers run GmshProd;
+    # NetgenOCC lives in diagnostic_members() when CRS_PANEL_DIAGNOSTICS=1.
+    monkeypatch.setenv("CRS_PANEL_DIAGNOSTICS", "1")
+    final = assemble.final_members()
+    assert [type(m) for m in final] == [ProductFEA, GmshProd]
+    assert [type(m) for m in assemble.default_members("cheap")] == [GmshProd]
+    diag = assemble.diagnostic_members()
+    non_gmsh = [m for m in diag if "gmsh" not in type(m).__module__.rsplit(".", 1)[-1]]
     assert [type(m) for m in non_gmsh] == [NetgenOCC]
-    assert {type(m).__module__ for m in full} >= {
-        "meshpipeline.cad.repair_v4.verdict.gmsh_members",
-        "meshpipeline.cad.repair_v4.verdict.netgen_member",
-    }
-    assert [type(m) for m in full] == [GmshProd, GmshDefault, GmshAlt, NetgenOCC]
-    assert [type(m) for m in assemble.default_members("cheap")] == [GmshDefault, GmshProd]
     # every member carries a config, so the cache can key the whole panel
-    hash_a = panel_config_hash(full, 300.0, {"gmsh": "1"})
-    assert len({json.dumps(m.config, sort_keys=True) for m in full}) == len(full) == 4
-    assert hash_a == panel_config_hash(assemble.default_members("full"), 300.0, {"gmsh": "1"})
+    hash_a = panel_config_hash(final, 300.0, {"gmsh": "1"})
+    assert len({json.dumps(m.config, sort_keys=True) for m in final}) == len(final) == 2
+    assert hash_a == panel_config_hash(assemble.final_members(), 300.0, {"gmsh": "1"})
 
 
 # ---- the argv reaches Netgen --------------------------------------------------------------------------
 
 
 def _capture_argv(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
-    from meshpipeline.cad.repair_v4.verdict import netgen_member as nm
+    from meshpipeline.cad.repair.verdict import netgen_member as nm
 
     seen: list[list[str]] = []
 
@@ -104,7 +104,7 @@ def test_the_size_divisor_and_glue_are_passed_to_netgen_not_merely_declared(monk
 
 
 def test_turning_glue_off_and_resizing_reach_netgen_too(monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4.verdict import netgen_member as nm
+    from meshpipeline.cad.repair.verdict import netgen_member as nm
 
     monkeypatch.setattr(nm, "GLUE_TOUCHING_SOLIDS", False)
     monkeypatch.setattr(nm, "MAXH_DIVISOR", 25.0)
@@ -134,7 +134,7 @@ def test_the_four_members_have_distinct_configs_and_hash_distinctly() -> None:
 
 @pytest.mark.parametrize("field", ["versions", "glue", "min_sicn", "sizing"])
 def test_changing_any_netgen_setting_changes_the_panel_hash(monkeypatch: pytest.MonkeyPatch, field: str) -> None:
-    from meshpipeline.cad.repair_v4.verdict import netgen_member as nm
+    from meshpipeline.cad.repair.verdict import netgen_member as nm
 
     versions = {"gmsh": "1", "netgen": "absent", "ocp": "1"}
     before = panel_config_hash([NetgenOCC()], 300.0, versions)
@@ -150,7 +150,7 @@ def test_changing_any_netgen_setting_changes_the_panel_hash(monkeypatch: pytest.
 
 def test_netgen_config_is_stable_across_processes() -> None:
     code = (
-        "import json;from meshpipeline.cad.repair_v4.verdict.netgen_member import NetgenOCC;"
+        "import json;from meshpipeline.cad.repair.verdict.netgen_member import NetgenOCC;"
         "print(json.dumps(NetgenOCC().config, sort_keys=True))"
     )
     outs = [

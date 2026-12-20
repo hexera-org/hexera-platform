@@ -31,11 +31,11 @@ from OCP.TopExp import TopExp  # noqa: E402
 from OCP.TopoDS import TopoDS, TopoDS_Shell  # noqa: E402
 from OCP.TopTools import TopTools_IndexedMapOfShape  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import ops, stages, ws_kernel  # noqa: E402
-from meshpipeline.cad.repair_v4.ops import OpFailed  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.assemble import cheap_verdict  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace, apply_history  # noqa: E402
+from meshpipeline.cad.repair import ops, stages, ws_kernel  # noqa: E402
+from meshpipeline.cad.repair.ops import OpFailed  # noqa: E402
+from meshpipeline.cad.repair.verdict.assemble import cheap_verdict  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace, apply_history  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -299,7 +299,7 @@ class _DeleteAFaceDeclared(_DeleteAFace):
 
 def test_declared_removal_reaches_layer_three(pool: WorkerPool, tmp_path: Path,
                                              monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4.verdict.faithful import check_faithful
+    from meshpipeline.cad.repair.verdict.faithful import check_faithful
 
     ws = Workspace.from_brep(pool, _clean_part(tmp_path / "clean.brep"))
     new, _ = _DeleteAFaceDeclared().apply(pool, ws, [], {}, timeout_s=60)

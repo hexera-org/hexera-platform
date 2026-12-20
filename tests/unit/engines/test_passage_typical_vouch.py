@@ -39,7 +39,6 @@ def test_a_reading_off_the_metal_or_the_outer_skin_stays_refused():
     assert not P.typical_passage_vouched({"p05": 0.0043, "median": 0.0043}, ports)
     # a narrow tail at the field's clip floor is a failed read, not a passage
     assert not P.typical_passage_vouched({"p05": 1e-6, "median": 0.07}, ports)
-    assert P.TYPICAL_VOUCH_RULE == "CFDREQ-39"
 
 
 def test_the_fluid_boundary_test_is_unchanged():

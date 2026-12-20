@@ -95,13 +95,13 @@ SHIM = r'''
 import json, sys
 sys.path.insert(0, sys.argv[1])
 import run_arm as ra
-from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
 markers = sys.argv[2]
 ra.make_marker_store = lambda bucket: (FileMarkerStore(markers), f"gcs/{bucket}")
 ra.check_marker_binding = lambda m, backend, bucket: None   # the probe record is the bucket's; here a directory
 ra.make_cache = lambda uri: None                            # the fake runner never judges
-import meshpipeline.cad.repair_v4.worker_pool as wp          # nor meshes: no kernel worker on a laptop
+import meshpipeline.cad.repair.worker_pool as wp          # nor meshes: no kernel worker on a laptop
 
 class _NoKernel:
     def __init__(self, *a, **k): pass
@@ -127,7 +127,7 @@ def _sha(i: int) -> str:
 
 
 def test_the_whole_chain_runs_on_three_files_and_relaunches_a_failed_shard(tmp_path: Path) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     root = tmp_path / "bucket"
     entries = [pool_mod.PoolEntry(f"abc/part{i}.step", "abc_fail", _sha(i), "u", None, "lic") for i in range(3)]

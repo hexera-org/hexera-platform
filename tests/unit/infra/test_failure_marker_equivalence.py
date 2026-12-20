@@ -3,11 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.adapters.model_inference.failure_markers import (
-    emits_markers,
-    marker_for,
-    marker_reason,
-)
+from meshpipeline.adapters.model_inference.failure_markers import marker_for
 from meshpipeline.contracts.model_routing import FailureCategory
 from meshpipeline.errors import FailureClass, classify_api_failure, user_message_for
 
@@ -42,6 +38,11 @@ MATRIX: list[tuple[str, FailureCategory, str, FailureClass]] = [
 ]
 
 
+def _reason(marker: str, role: str) -> str:
+    prefix = {"planner": "builder", "visual_reviewer": "reviewer"}.get(role, role)
+    return marker.removeprefix(f"<<API_FAILURE:{prefix}_").removesuffix(">>")
+
+
 @pytest.mark.parametrize("role,category,marker,fc", MATRIX,
                          ids=[f"{r}-{c.value}" for r, c, _m, _fc in MATRIX])
 def test_each_role_and_category_keeps_its_marker_taxonomy_and_user_message(
@@ -54,14 +55,14 @@ def test_each_role_and_category_keeps_its_marker_taxonomy_and_user_message(
 def test_the_mapping_is_exhaustive_over_every_internal_category():
     for role in ("builder", "planner", "visual_reviewer", "intake"):
         for category in FailureCategory:
-            reason = marker_reason(role, category)
+            reason = _reason(marker_for(role, category), role)
             assert reason, f"{role}/{category.value} has no marker reason"
 
 
 def test_the_marker_vocabulary_stays_closed():
     established = {"circuit_open", "empty_response", "timeout", "rate_limit", "connection",
                    "server_error", "transient", "non_transient", "unavailable"}
-    emitted = {marker_reason(role, c)
+    emitted = {_reason(marker_for(role, c), role)
                for role in ("builder", "visual_reviewer", "intake")
                for c in FailureCategory}
     assert emitted <= established, f"new marker reasons introduced: {emitted - established}"
@@ -94,7 +95,6 @@ def test_no_provider_specific_terminology_reaches_the_marker_vocabulary():
 
 
 def test_the_summarizer_emits_no_marker_and_says_so():
-    assert not emits_markers("summarizer")
     with pytest.raises(KeyError, match="does not emit api_failure markers"):
         marker_for("summarizer", FailureCategory.TIMEOUT)
 

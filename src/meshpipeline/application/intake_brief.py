@@ -6,6 +6,8 @@ import logging
 import re
 from typing import Any, Final
 
+from meshpipeline.contracts import flow_conditions as FC
+
 logger = logging.getLogger(__name__)
 
 # The check vocabulary. Closed on purpose: a check is a statement the
@@ -14,17 +16,6 @@ PASS: Final = "pass"        # noqa: S105 - a check verdict, not a credential
 FAIL: Final = "fail"
 UNKNOWN: Final = "unknown"          # not evaluable from what was finalized
 STATUSES: Final[frozenset[str]] = frozenset({PASS, FAIL, UNKNOWN})
-
-# Session attributes that are authorization or accountability internals. Named
-# here so the exclusion is a declaration, not an accident of which fields the
-# builder below happens to read.
-NEVER_EXPOSED: Final[tuple[str, ...]] = (
-    "intake_gate",          # admission preview token + confirmed engine selection
-    "llm_metadata",         # per-call provider accounting
-    "messages",             # the conversation log; the UI already has its own turns
-    "owner_id",
-    "intake_events",        # canonical accountability records
-)
 
 
 def _clean(value: Any) -> Any:
@@ -237,7 +228,7 @@ def repair_plan_rows(*, auto_accept: bool = False) -> list[dict[str, str]]:
     """THE REPAIR PLAN a "Repair CAD only" card shows in place of a mesh plan: what we check, what
     we may change, when a change waits for the customer, and what they get. Plain words only (the
     beta UX spec's language rule): no op, class or engine names."""
-    from meshpipeline.cad.repair_v4.limits import AUTO_ACCEPT_MM
+    from meshpipeline.cad.repair.limits import AUTO_ACCEPT_MM
     review = ("Repairs are applied without asking - you chose to accept them automatically."
               if auto_accept else
               f"Changes over {AUTO_ACCEPT_MM:g} mm wait for your approval before we apply them.")
@@ -283,15 +274,12 @@ def _shell_numbers(facts: Any, stage_plan: dict | None) -> dict[str, Any]:
         out: dict[str, Any] = {"planned": int(facts["elements"])}
         if _mm(facts.get("base_mm")):
             out["base_size_mm"] = _mm(facts.get("base_mm"))
-            out["base_size_why"] = "from you" if set(facts.get("from_you") or ()) & {"count", "sizes"} else "our default"
+            out["base_size_why"] = "from you" if set(facts.get("from_you") or ()) & {"count", "sizes"} else FC.DEFAULT_WORDS
         return out
     held = (stage_plan or {}).get("shell") if isinstance(stage_plan, dict) else None
     if isinstance(held, dict) and int(held.get("elements") or 0) > 0:
         return {"planned": int(held["elements"])}
     return {}
-
-
-RULE_WHOLE_ASK = "NOTE-spec27"
 
 
 def _whole_ask_mm(part_matches: dict | None) -> float | None:
@@ -306,7 +294,7 @@ def _whole_ask_mm(part_matches: dict | None) -> float | None:
 def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict | None = None, *,
                  triangles: bool = False, costing: bool = False) -> dict | None:
     """NOTE-xx: THE PLAN CARD'S MESH ROWS before Proceed - {"elements" (plain words), "base_size_mm", "base_size_why"
-    ("from you" when the user's count or sizes set it, else "our default"), "finest_size_mm", "planned" (the count),
+    ("from you" when the user's count or sizes set it, else "the default", contracts/flow_conditions.DEFAULT_WORDS), "finest_size_mm", "planned" (the count),
     "noun" ("elements" / "shell elements" / "cells")}, each only when the product holds it; None when it holds none.
     An FEA solid: the plan the user's typed asks cost (application/plan_cost.plan_facts, kept with the checklist's
     reading as `part_matches["cost"]["after"]["plan"]`) - so it changes with every typed ask - else the stage's own
@@ -348,7 +336,7 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
         out["elements"] = _TET_WORDS[order]
         out["base_size_mm"] = _mm(facts.get("base_mm"))
         mine = set(facts.get("from_you") or ())
-        out["base_size_why"] = "from you" if mine & {"count", "sizes"} else "our default"
+        out["base_size_why"] = "from you" if mine & {"count", "sizes"} else FC.DEFAULT_WORDS
         fine = [v for v in (_mm(facts.get("finest_mm")), *(_mm(e) for e in facts.get("edges_mm") or ())) if v]
         if fine:
             out["finest_size_mm"] = min(fine)
@@ -369,7 +357,7 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
             out["elements"] = _TET_WORDS[held]
         if _mm(stage_plan.get("coarsest_mm")):
             out["base_size_mm"] = _mm(stage_plan.get("coarsest_mm"))
-            out["base_size_why"] = "our default"
+            out["base_size_why"] = FC.DEFAULT_WORDS
         if _mm(stage_plan.get("finest_mm")):
             out["finest_size_mm"] = _mm(stage_plan.get("finest_mm"))
         if int(stage_plan.get("planned") or 0):
@@ -415,7 +403,6 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
 #: card said "Base size 11.5 mm: our default ... about 360k" for the 23 s between "5 mm nominal element size" and Proceed
 #: (dev, 11 Dec, K01) - numbers the typed size had already replaced, shown as the plan. Until the cost lands the base
 #: row says it is being updated, and no count is shown
-RULE_COSTING = "NOTE-50"
 UPDATING = " - updating for what you typed"
 
 

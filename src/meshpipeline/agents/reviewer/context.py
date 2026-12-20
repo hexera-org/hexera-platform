@@ -88,102 +88,6 @@ def patches_line(patch_names: list[str], renderable: list[str] | None) -> str:
             "boundary")
 
 
-def wake_refinement_line(wake: dict) -> str:
-    """The wake refinement the mesher was ASKED for (engines/wake_region.py), in the reviewer's
-    terms: where the graded boxes run and how fine their cells are - or why there are none. A
-    review that judged the wake from a slice framed on the body saw only its first lengths."""
-    tiers = [t for t in (wake.get("tiers") or []) if isinstance(t, dict)]
-    if not wake.get("enabled") or not tiers:
-        why = str(wake.get("reason") or "").strip()
-        return ("Wake refinement: NONE was authored" + (f" - {why}" if why else "")
-                + ". Behind the body the cells grade back to the background mesh.")
-
-    def _len(m: object) -> str:
-        try:
-            v = float(m)  # type: ignore[arg-type]
-        except (TypeError, ValueError):
-            return "?"
-        return f"{v * 1000:.3g} mm" if v < 1.0 else f"{v:.3g} m"
-    reach = tiers[-1].get("reach_wake_lengths")
-    line = (f"Wake refinement (AUTHORED - what the mesher was asked to build, not a measurement): "
-            f"{len(tiers)} graded box{'es' if len(tiers) > 1 else ''} behind the body along "
-            f"{wake.get('sign', '+')}{wake.get('axis', 'x')}, reaching {reach} wake lengths "
-            f"(wake length {_len(wake.get('wake_length_m'))}) past its trailing extent, cells "
-            + " / ".join(_len(t.get("cell_m")) for t in tiers)
-            + " from the body outwards. The centre slices frame only the first lengths of it; "
-              "judge wake resolution against this and the brief.")
-    cut = [str(c) for c in (wake.get("reduced") or [])]
-    if cut:
-        line += " To fit the cell budget it was " + ", then ".join(cut) + "."
-    return line
-
-
-def layer_policy_line(pol: dict) -> str:
-    """The thin-feature layer policy, stated as what was actually AUTHORED.
-
-    The old line said every policy "DELIBERATELY reduced" the thin and razor areas. That is false
-    for a uniform policy, which asks every face for the full count (the class split could not be
-    staged on the surface - the half-CRM is one: one `aircraft` patch with five layers asked of
-    all of it), and for a whole-wall escalation it hid that the well-proportioned surface was cut
-    too.
-    A reviewer told of a reduction it could not find in the numbers judged the layer axis against
-    a policy that did not exist."""
-    classes = {c: v for c, v in (pol.get("classes") or {}).items() if isinstance(v, dict)}
-    try:
-        req = int(pol.get("requested_layers") or 0)
-    except (TypeError, ValueError):
-        req = 0
-
-    def _n(c: str) -> int:
-        try:
-            return int(classes.get(c, {}).get("n_layers") or 0)
-        except (TypeError, ValueError):
-            return 0
-
-    def _pct(c: str) -> float:
-        try:
-            return round(float(classes.get(c, {}).get("area_frac") or 0) * 100, 1)
-        except (TypeError, ValueError):
-            return 0.0
-
-    cls = "; ".join(f"{c}: {_n(c)} layers over {_pct(c)}% of the wall area" for c in classes)
-    head = (f"Local layer policy (thin-feature classifier, mode {pol.get('mode')}, escalation "
-            f"stage {pol.get('escalation_stage', 0)}): ")
-    sharp = round(_pct("thin") + _pct("razor"), 1)
-    dominant = next(iter((pol.get("region_patches") or {}).values()), "")
-    if "repair" in classes:
-        rep = classes["repair"]
-        return ("Local layer repair (measured): an earlier pass's prism layers folded into invalid "
-                f"cells at {rep.get('points', 'some')} spot(s) on the wall, so this pass leaves the "
-                f"layers out within {round(float(rep.get('radius_m') or 0) * 1e3, 1)} mm of them - "
-                f"{_pct('repair')}% of the wall area, with no layers there by design. Every other "
-                f"face was asked for the full {req} layers; coverage missing outside that "
-                "repaired area is a real finding.")
-    if pol.get("mode") == "global" and dominant in classes and req and _n(dominant) < req:
-        return (head + f"almost the whole wall is locally thin or razor-sharp ({cls}), so the "
-                f"WHOLE wall carries the {dominant} count of {_n(dominant)} layers instead of the "
-                f"requested {req}. That is a reported engineering trade, not a silent collapse; "
-                f"judge the coverage against the counts actually authored here.")
-    if "normal" in classes and req and _n("normal") < req:
-        return (head + f"the requested {req} layers were lowered on the WHOLE wall, not only at "
-                f"thin features, after full stacks folded on an earlier pass - {cls}. That is a "
-                f"reported engineering trade, not a silent collapse; judge the coverage against "
-                f"the counts actually authored here.")
-    if not req or not any(_n(c) < req for c in ("thin", "razor") if c in classes):
-        return (head + f"every face was asked for the full {req} layers - no class carries fewer "
-                f"in this run ({cls}). {sharp}% of the wall is locally thin or razor-sharp; there "
-                f"the layer controls let a stack thin out instead of folding, and the mesher sheds "
-                f"layers on such features by design. So coverage missing on those features is the "
-                f"expected outcome, not a silent collapse - but nothing was deliberately removed, "
-                f"so do not credit a reduction this policy did not make.")
-    return (head + f"the requested {req} layers were kept on well-proportioned surface and "
-            f"DELIBERATELY reduced where the geometry is locally thin or razor-sharp - {cls}. "
-            f"Judge the layer axis AGAINST this declared policy: an area classified thin/razor "
-            f"carrying its reduced count is a reported engineering trade (folding full-height "
-            f"prisms there inverts cells), not a silent collapse. Coverage missing OUTSIDE the "
-            f"declared thin/razor fraction is still a real finding.")
-
-
 def build_review_prompt(
     *,
     manifest: dict,
@@ -331,16 +235,6 @@ def build_review_prompt(
     _cf = _cad_facts(manifest)
     if _cf:
         _meta.append(_cf)
-    _pca = _q.get("passage_cells_across")
-    if _pca is not None:
-        _meta.append(
-            f"Passage resolution: {_pca} cells across the local passage diameter - MEASURED from "
-            f"the mesh (twice the median lumen radius over the median interior cell size). This is "
-            f"the AUTHORITATIVE figure for whether the core flow is resolved: industry RANS "
-            f"practice on internal flow is 20-40 across; 12-20 is coarse but usable for a first "
-            f"pass; below 12 is under our floor: a concern to state with this number, never a "
-            f"reason to call the mesh the wrong problem - the delivery already carries the note "
-            f"(docs/RULES.md LAD-cfd-3).")
     _lcov = _q.get("layer_coverage_pct")
     if _lcov is not None and _q.get("layer_coverage_basis") == "first_cell":
         # CFDREQ-52: a wall-function ask is judged on the first cell, not the layer count
@@ -395,12 +289,6 @@ def build_review_prompt(
             f"layers could NOT be measured ({_q.get('layer_census_note') or 'no reason recorded'}). "
             f"No figure exists for the prism-layer axis: judge it only from a near-wall inspection, "
             f"and say that the count is unmeasured.")
-    _lpol = _q.get("layer_policy")
-    if isinstance(_lpol, dict) and _lpol.get("classes"):
-        _meta.append(layer_policy_line(_lpol))
-    _wake = _q.get("wake_refinement")
-    if isinstance(_wake, dict):
-        _meta.append(wake_refinement_line(_wake))
     mesh_meta = "  " + "\n  ".join(_meta)
 
     _gb = (manifest.get("geometry", {}) or {}).get("body_box")

@@ -18,8 +18,8 @@ from tests.unit.cad.repair_v4.test_search_wiring import (  # noqa: F401  (world 
     world,
 )
 
-from meshpipeline.cad.repair_v4.search import Budget, open_site_count, scaled_patience
-from meshpipeline.cad.repair_v4.types import Site
+from meshpipeline.cad.repair.search import Budget, open_site_count, scaled_patience
+from meshpipeline.cad.repair.types import Site
 
 CLEAN_Q = 50
 

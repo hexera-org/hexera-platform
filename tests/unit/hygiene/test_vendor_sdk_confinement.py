@@ -49,23 +49,20 @@ VENDOR_ALLOWLIST: dict[str, set[str]] = {
         # a NEUTRAL FailureCategory. That translation is the reason nothing above the adapter
         # needs the SDK's exception types to decide whether a failure may fail over.
         "adapters/model_inference/providers.py",
-        "adapters/model_inference/openai_api.py",
+        # (openai_api.py is not here: it gets its client from tracing.get_async_openai, never the SDK)
     },
-    # Google Cloud: the object store + the Cloud Run mesh/pipeline adapters, and the one
-    # adapter that verifies a Google Identity Platform ID token.
+    # Google Cloud: the Cloud Run mesh adapters, and the one adapter that verifies a Google
+    # Identity Platform ID token.
     "google": {
         "adapters/firebase_token/identity_platform.py",
-        "adapters/object_storage/gcs.py",
         "adapters/mesh_execution/cloud_run_client.py",
         "adapters/mesh_execution/gcs_exchange.py",
-        "adapters/pipeline_execution/cloud_run.py",
     },
     "minio": {"adapters/object_storage/minio.py"},
-    # Celery is the pipeline-execution transport + the worker entrypoint that runs it.
+    # Celery is the pipeline-execution transport + the worker entrypoint that runs it. The task modules (celery.py,
+    # maintenance_tasks.py) are not here: they reach Celery only through celery_app.
     "celery": {
         "adapters/pipeline_execution/celery_app.py",
-        "adapters/pipeline_execution/celery.py",
-        "adapters/pipeline_execution/maintenance_tasks.py",
         "runtime/celery_worker.py",
     },
     # HTTP clients belong to the adapters that call a remote API.

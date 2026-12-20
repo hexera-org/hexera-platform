@@ -53,13 +53,6 @@ def _gmsh_start(name: str):
     return gmsh
 
 
-#: PLAN-hex4, A MESH AFTER A FAILED ONE IS A REAL MESH (11 Dec). gmsh left by a failed mesh (a "PLC Error" on the
-#: real plate's bricks-and-tetrahedra mesh) stays busy: the next meshes in the same process came back with NO
-#: elements and no error, so the body's last mesh - tetrahedra whole - was empty and the build delivered an empty
-#: body. Now gmsh is closed after a failure (the next start opens it afresh); the tetrahedra are made again once
-#: when none came back, and no element at all is an error, never an empty body; and a bricks-and-tetrahedra mesh
-#: with no element or a volume more than MIXED_VOLUME_TOL off the CAD's is not kept (tetrahedra whole, said).
-RULE_REAL = "PLAN-hex4"
 MIXED_VOLUME_TOL = 0.03
 
 
@@ -602,9 +595,6 @@ def _cap_level(gmsh, f: int, origin, d) -> float:
     return float((np.asarray(gmsh.model.occ.getCenterOfMass(2, f), float) - origin) @ d)
 
 
-RULE_LEVELS = "PLAN-hex10"
-#: PLAN-hex12: gmsh's triangle paver (Frontal-Delaunay) for the faces that carry no brick
-RULE_TRIANGLES = "PLAN-hex12"
 TRIANGLE_PAVER = 6
 
 

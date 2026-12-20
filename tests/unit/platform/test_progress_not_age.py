@@ -67,17 +67,6 @@ def test_an_extension_never_moves_the_deadline_back():
     assert pb.effective_deadline(d + 1) == d + 1          # another run's deadline is untouched
 
 
-def test_the_engine_ladder_reads_the_moved_pipeline_deadline_but_not_the_builders():
-    from meshpipeline.pipeline.engine_fallback import remaining_seconds
-
-    now = time.time()
-    pipe = now - 10
-    pb.extend(pipe, now + 900)
-    assert remaining_seconds({"pipeline_deadline_epoch": pipe}, now=now) == pytest.approx(900, abs=1)
-    assert remaining_seconds({"pipeline_deadline_epoch": pipe, "builder_deadline_epoch": now + 60},
-                             now=now) == pytest.approx(60, abs=1)
-
-
 # THE HEARTBEAT
 
 class _Result:
@@ -322,9 +311,9 @@ def test_the_beacon_pulses_while_the_runner_lives_and_says_when_the_output_last_
 def test_the_local_watchdog_notes_the_meshers_progress(tmp_path):
     import sys
 
-    from meshpipeline.sandbox.safe_exec import run_watched
+    from meshpipeline.sandbox.safe_exec import run_guarded
 
-    w = run_watched([sys.executable, "-c", "import time\nfor i in range(3):\n print(i, flush=True); time.sleep(0.3)"],
-                    log_path=tmp_path / "m.log", hard_timeout=30, stall_s=20, poll_s=0.1)
-    assert w.stopped == "ok"
+    w = run_guarded([sys.executable, "-c", "import time\nfor i in range(3):\n print(i, flush=True); time.sleep(0.3)"],
+                    capture_output=True, text=True, timeout=30, stall_s=20)
+    assert w.returncode == 0
     assert progress_clock.seconds_since() is not None and progress_clock.seconds_since() < 5

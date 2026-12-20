@@ -14,7 +14,7 @@ CFDREQ-61  CELLS ACROSS THE LOCAL PASSAGE, PER CAD FACE. At every wall point of 
            The mesher sizes every point by the growth law (SizeLaw): the smallest, over the wall points near it, of
            that point's size grown by (SIZE_GROWTH - 1) of the distance to it, never over the ceiling - the wall
            point by point and the fill the same way, so a narrow passage's fine size reaches only as far as its
-           growth carries it (face_size, one size per CAD face, is kept for the record only). Over SOFT_BUDGET the cells across are lowered toward CELLS_ACROSS_MIN; only past the cell limit
+           growth carries it. Over the budget (the cell limit) the cells across are lowered toward CELLS_ACROSS_MIN; only past the cell limit
            is everything coarsened below it, and said. The user's sizes win: a wall or mesh size typed is every
            face's size, a smallest and a largest cell clamp the sizes.
 INT-tmp44  A CLEARANCE IS NOT THE PASSAGE. Gaps narrower than a twentieth of the main passage (the passage half the
@@ -48,12 +48,9 @@ FLOOR_DIVISIONS = 40.0
 #: the share of the wall (by area, %) under which the resolution gate does not judge (engines/passage: the 5th
 #: percentile of the boundary points)
 GATE_PERCENTILE = 5.0
-FACE_PERCENTILE = 10.0
-FACE_MEDIAN_SHARE = 0.35
-SOFT_BUDGET = 4_000_000
 #: INT-tmp26, THE CELLS AN INTERNAL PLAN IS BUILT TO (the owner, 30 Nov: no fixed 8 M; the part decides, up to 20 M
 #: without asking). The internal hex core plan is held to the same aim as the external one (plan.cell_aim: settings
-#: CELL_BUILD_WITHOUT_ASKING, held to the largest machine), or the user's count; SOFT_BUDGET no longer squeezes it -
+#: CELL_BUILD_WITHOUT_ASKING, held to the largest machine), or the engineer's count; no smaller budget squeezes it -
 #: the budget and the limit are the same line, so a plan under it keeps the cells across it was asked for. Past it the
 #: plan is held and the run says what the part needs and what to type (engines/cell_need, RUN-18).
 #: The estimate counted (layers + 1) prisms-and-a-tetrahedron per wall triangle on top of the volume's tetrahedra (the
@@ -66,7 +63,6 @@ RULE_CEILING = "INT-tmp26"
 #: second, measured at 16 CPUs on the board (078 5.71 M in 949 s, 066 4.28 M in 1,036 s: 4,100-6,000) - the slower one
 #: taken. A FIXED rate: the ladder's counted times are said with it (ladder_clock.planned_seconds); the plan's cells are
 #: never held to a time (no cells-for-time: sizes never come from a measured second).
-RULE_PLAN_TIME = "INT-tmp11"
 FIRST_MESH_CELLS_PER_S = 4000.0
 RATE_CPUS = 16
 
@@ -97,7 +93,6 @@ TRI_AREA_PER_H2 = 0.433
 #: cell came out at 0.61-0.71 of the plan on all four wall-function parts of the lab (4 Dec: rect bend, reducer, bend
 #: reducer, exhaust; the exhaust's y+ 35 planned was about 23 built, in the buffer layer). The first layer's cap and the
 #: stack's top are now this share of the wall cell (with the local plan's 0.9 margin), so the y+ said is the y+ built.
-RULE_TOP_FIT = "CFDREQ-915"
 TOP_FIT_REL = 0.9 * 0.45 * math.sqrt(TRI_AREA_PER_H2)
 #: CFDREQ-61: away from the wall each cell is at most this much bigger than the one before it (the stack's own
 #: growth, CFDREQ-55): the fill grows from the wall's size to the region's. Before it the fill took the wall's size
@@ -134,19 +129,6 @@ def point_areas(pts, faces) -> np.ndarray:
     for k in range(3):
         np.add.at(out, faces[:, k], a / 3.0)
     return out
-
-
-def estimate_cells(volume_m3: float, wall_area_m2: float, h_typ: float, layers: int) -> int:
-    h = max(float(h_typ), 1e-12)
-    return int(TETS_PER_H3 * float(volume_m3) / h ** 3 + max(0, int(layers)) * float(wall_area_m2) / (TRI_AREA_PER_H2 * h * h))
-
-
-def face_size(sizes) -> float:
-    """CFDREQ-61: one CAD face's size from the point sizes nearest it."""
-    s = np.asarray(sizes, float)
-    if not len(s):
-        return 0.0
-    return float(max(np.percentile(s, FACE_PERCENTILE), FACE_MEDIAN_SHARE * np.median(s)))
 
 
 def wall_triangles(areas, sizes) -> float:
@@ -197,7 +179,6 @@ def volume_cells(volume_m3: float, areas, sizes, radius, h_max: float, growth: f
 #: rate): the tee planned 84,560 cells and built 261,598 (3.1x), the reducer 82,580 and 154,216 (lab, 3 Dec). Now the
 #: wall's area is the fluid solid's (internal.solid_wall_area), and each sharp edge of the staged wall adds its bands'
 #: triangles, each with its prisms and FILL_PER_FINE_TRIANGLE tetrahedra over it (the external plan's count).
-RULE_ESTIMATE = "PLAN-cfd-907"
 FILL_PER_FINE_TRIANGLE = 4.0
 
 
@@ -398,12 +379,12 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
     under the wall cells). `extra`: (points, radius) of wall the plan's points do not reach (CFDREQ-911) - sized by the
     same rule at the end ("extra_sizes"), never counted in the estimate (the wall area already is).
 
-    CFDREQ-new4: `target` - the user's "about N" cells (cfd_requirements.Ask.count_aim) - is aimed at both ways: a plan
+    CFDREQ-new4: `target` - the engineer's "about N" cells (its command, engines/bodyfit/internal) - is aimed at both ways: a plan
     of fewer cells is made finer, every size by one factor, until its estimate is N (aim_finer); one of more is held to
     N by the budget hold below (`soft_budget` is their count). The plan's `count_why` says why it stops short when it
     must (the passages' 12 cells across, a size the user typed).
 
-    THE BUDGET IS HELD (as the external plan holds it): over the budget (`soft_budget`, the product's 4 M or the
+    THE BUDGET IS HELD (as the external plan holds it): over the budget (`soft_budget`, the cell limit when none is given, or the
     user's count; never past `cell_limit`) the smallest wall cells are made coarser first - the floor raised, at most
     to the size of the smallest SMALL_SHARE of the wall and never past CELLS_ACROSS_MIN across the passage the
     resolution gate judges (only the crevices and side passages it sets aside);
@@ -471,7 +452,7 @@ def make_sizes(*, points, faces, radius, port_diameters: list[float], volume_m3:
 
     h = sizes(across)
     est = est_of(h)
-    soft = min(int(cell_limit), SOFT_BUDGET if soft_budget is None else int(soft_budget))
+    soft = int(cell_limit) if soft_budget is None else min(int(cell_limit), int(soft_budget))
     clear_rec: dict | None = None
     if clear is not None:
         # INT-tmp44: a clearance under the gap the inside wrap sealed is closed over; the rest are refined only while the
@@ -651,57 +632,6 @@ def uncovered(points, solid_points) -> np.ndarray:
     return np.flatnonzero(d > UNCOVERED_SPACINGS * max(spacing, 1e-12))
 
 
-#: CFDREQ-909 (placeholder id): a wall-function wall the passage has no room for is resolved, and said so
-RULE_SWITCH = "CFDREQ-909"
-
-
-def wall_switch_words(ask, lay: dict) -> str:
-    """CFDREQ-909, THE SWITCH TO A RESOLVED WALL IS SAID. Wall functions accepted (the proposal, not typed: a typed ask
-    keeps its own row), and the plan resolved the wall because a y+ 30 first cell does not fit under the wall cells
-    the passage needs (CFDREQ-13 wall_fit; the cells across already came down as far as the bore allows, CFDREQ-18):
-    the plain sentence for the plan, the run box and the result - the y+ quoted is the built first layer's (at its
-    top), so the treatment, the y+ and the layer agree. "" when there was no such switch (lab, 3 Dec: the 32 mm tee's
-    plan said "y+ about 50, wall functions" over a first layer of 0.018 mm)."""
-    if ask is None or getattr(ask, "treatment", None) != "functions" or str(lay.get("treatment")) != "resolved":
-        return ""
-    if getattr(ask, "fallback", None) is not None:
-        return ""                        # resolved for the flow's own reason (laminar, CFDREQ-17): said on its row
-    from meshpipeline.engines import cfd_requirements as CR
-    if CR.wall_functions_typed(ask):
-        return ""
-    first = float(lay.get("first_m") or 0.0)
-    visc = float((getattr(ask, "how", None) or {}).get("visc_m") or 0.0)
-    top = first / visc if visc > 0 and first > 0 else 0.0
-    yp = f", y+ estimate of about {round(top):g}" if top >= 0.75 else (f", y+ estimate of about {top:.1f}" if top > 0 else "")
-    return ("The passage is too narrow for wall-function cells; the wall is resolved instead (first layer "
-            f"{first * 1e3:.3g} mm high{yp}): use a low-Re wall treatment in your solver.")
-
-
-def thin_first_words(ask, lay: dict, wall_m: float) -> str:
-    """CFDREQ-915's one exception, SAID: accepted wall functions whose first layer the builder's flat-top rule will
-    lower (the plan keeps them rather than resolve the wall, which cost the exhaust 2.8 times the cells and worse cells):
-    the first cell it builds and its y+ (at the cell's centre, as the plan quotes it). "" when nothing is lowered."""
-    if ask is None or str(lay.get("treatment")) != "functions":
-        return ""
-    first, n, g = float(lay.get("first_m") or 0.0), int(lay.get("layers") or 1), float(lay.get("growth") or 1.2)
-    top = first * g ** (n - 1)
-    bound = TOP_FIT_REL / 0.9 * float(wall_m)                # the builder's own bound, without the plan's margin
-    if first <= 0 or top <= bound:
-        return ""
-    built = first * bound / top
-    visc = float((getattr(ask, "how", None) or {}).get("visc_m") or 0.0)
-    y = built / (2.0 * visc) if visc > 0 else 0.0
-    under = " - under 30, where wall functions do not model the wall" if 0 < y < 30 else ""
-    yp = f" (y+ estimate of about {round(y):g}{under})" if y > 0 else ""
-    return (f"the {wall_m * 1e3:.3g} mm wall cells hold a first layer of only about {built * 1e3:.3g} mm, so that is "
-            f"the first cell built{yp}; {THIN_FIRST_WAY_OUT}")
-
-
-#: CFDREQ-915: the way out the plan's words end with - and all the result's y+ row adds to its measured first layer
-#: (the plan's own estimate of the first cell is not said again beside the one measured)
-THIN_FIRST_WAY_OUT = "say 'resolved wall' to have a y+ estimate of about 1 instead"
-
-
 def plan_words(plan: dict) -> str:
     # LAD-cfd-tmp3: an internal plan promises no cube core, so it is not called one (INT-tmp22, switched on, adds cubes
     # only where the passages have room - INT-tmp23 - and the delivered mesh is named by its own census)
@@ -711,13 +641,9 @@ def plan_words(plan: dict) -> str:
          f"{int(plan['estimated_cells']):,} cells")
     if plan.get("size_notes"):
         s += "; " + "; ".join(plan["size_notes"])
-    if plan.get("wall_switch_words"):
-        s += ". " + str(plan["wall_switch_words"])
-    if plan.get("thin_first_words"):
-        s += "; " + str(plan["thin_first_words"])
     return s
 
 
 __all__ = ["CELLS_ACROSS", "CLEARANCE_CELLS", "RULE_CLEARANCE", "RULE_LAYERS", "RULE_SIZE", "SIZE_FILE", "SIZE_GROWTH", "SizeLaw", "area_percentile",
-           "estimate_cells", "law_at_wall", "volume_cells", "wall_neighbours",
-           "face_size", "hydraulic_diameter", "make_sizes", "plan_words", "read_hold", "read_sizes", "write_sizes"]
+           "law_at_wall", "volume_cells", "wall_neighbours",
+           "hydraulic_diameter", "make_sizes", "plan_words", "read_hold", "read_sizes", "write_sizes"]

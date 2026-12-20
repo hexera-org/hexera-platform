@@ -83,7 +83,7 @@ def test_three_downloads_openfoam_first_and_the_converted_ones_say_they_are_unte
     assert [k for k, _f, _l in CE.EXPORT_ARTIFACTS] == ["export_openfoam_case", "export_fluent", "export_ensight"]
     labels = {k: lab for k, _f, lab in CE.EXPORT_ARTIFACTS}
     assert labels["export_openfoam_case"] == "OpenFOAM case (.zip)"
-    # the result screen shows the part after " - " as an "untested" tag (ui/js/viewer/result_panel.fileLabel)
+    # the result screen shows the part after " - " as an "untested" tag (apps/console/public/static/js/viewer/result_panel.fileLabel)
     assert labels["export_fluent"] == "Ansys Fluent mesh (.msh) - not yet tested in the real solver"
     assert labels["export_ensight"].startswith("EnSight case (.case) - not yet tested")
     from meshpipeline.engines.bucket_files import FLOW_EXPORTS

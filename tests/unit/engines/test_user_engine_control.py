@@ -180,11 +180,6 @@ async def test_dispute_pin_beats_user_engine(monkeypatch, tmp_path):
 async def test_engine_select_never_calls_a_model(monkeypatch, tmp_path):
 
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
-    import meshpipeline.adapters.model_inference.router as r
-
-    async def _boom(*a, **k):
-        raise AssertionError("engine resolution must never call a model")
-    monkeypatch.setattr(r, "call_classifier_model", _boom, raising=False)
     from meshpipeline.pipeline import engine_select as es
     out = await es.node_engine_select({"engine": "cfmesh", "job_id": "t"})
     assert out == {}                               # pin untouched, no model call

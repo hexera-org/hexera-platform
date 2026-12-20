@@ -67,13 +67,3 @@ def occ_scale_transform(prepared: PreparedCoordinates):
     trsf.SetScaleFactor(_factor(prepared))
     return trsf
 
-
-def scale_polydata_file(src: Path, dest: Path, prepared: PreparedCoordinates) -> Path:
-    import pyvista as pv
-
-    factor = prepared.to_metres
-    mesh = pv.read(str(src))
-    if factor != 1.0:
-        mesh.points = mesh.points * factor
-    mesh.save(str(dest))
-    return Path(dest)

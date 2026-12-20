@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import uuid
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
@@ -36,134 +35,19 @@ def test_the_rule_id_is_cited():
 
 # the prompt
 
-def test_the_prompt_carries_the_message_and_the_facts_and_is_composed_from_its_registry():
-    msgs = PR.messages_for(NOTE, _done([ROW]), note_id="n2", last_reply="Here's the plan.")
-    system, user = msgs[0]["content"], msgs[1]["content"]
-    names = [b[0] for b in PR.PLAN_REPLY_PROMPT_BLOCKS]
-    assert names[:3] == ["voice", "facts_only", "guess_and_picture"] and names[-2:] == ["examples", "language"]
-    assert "count" in names                                                     # NOTE-24
-    assert system == PR.compose_system() and all(purpose and callable(b) for _, purpose, b in PR.PLAN_REPLY_PROMPT_BLOCKS)
-    assert "first person" in system and "Never use a number that is not in the facts" in system
-    body = json.loads(user.split("\n", 1)[1])
-    f = body["facts"]
-    assert f["message"]["words"] == NOTE["text"] and f["message"]["faces_picked"] == ["Face 32 · round Ø6 mm"]
-    assert f["applied"] == [{"what": "1 mm elements", "where": "Face 32 (round Ø6 mm)",
-                             "place": "they clicked it on the model"}]
-    assert f["plain_version_that_is_exactly_right"] == "I've set 1 mm elements on Face 32 (round Ø6 mm)."
-    assert body["your_last_reply"] == "Here's the plan."
-
-
 def test_the_facts_say_a_guess_a_place_not_found_and_a_number_only_in_a_picture():
     note = {**GUESSED_NOTE, "attachments": [{"id": "a1", "kind": "image", "mime": "image/png"}]}
     unsure = {"note": "n3", "quote": "1 mm on the lip", "words": "1 mm on the lip", "size": "1 mm"}
     f = PR.facts(note, _done([GUESSED], [unsure]), note_id="n3")
-    assert "guess" in f["applied"][0]["place"] and "click it on the model" in f["applied"][0]["place"]
+    assert "guess" in f["applied"][0]["place"] and "a click on the model moves it" in f["applied"][0]["place"]
     assert f["could_not_place"] == ["1 mm on the lip"]
-    assert f["message"]["pictures"] == 1 and "do not read pictures" in f["picture"] and "number" not in f["picture"]
+    assert f["message"]["pictures"] == 1 and "pictures are not read" in f["picture"] and "number" not in f["picture"]
     assert PR.facts(GUESSED_NOTE, _done([GUESSED]), note_id="n3")["picture"] == ""      # no picture, no line
 
 
-# the guard
-
-GOOD = [
-    (NOTE, _done([ROW]), "n2", "All right, 1 mm on Face 32 (round Ø6 mm)."),
-    (NOTE, _done([ROW]), "n2", "Face 32 gets 1 mm elements."),
-    (GUESSED_NOTE, _done([GUESSED]), "n3", "Finer mesh at the fillet. That place is my guess, so click the "
-                                           "model if you meant somewhere else."),
-    ({"text": "make it look nice", "source": "chat", "turn": 5}, _done(), "",
-     # NOTE-25 / CHAT-new2: said as what is true - it sets nothing - never "kept in mind"
-     "Looking nice isn't a setting I can change, so nothing on the plan changes."),
-    ({"text": "D'accord, 1 mm ici", "faces": [FACE32], "source": "chat", "turn": 6},
-     _done([{**ROW, "quote": "1 mm ici"}]), "n2", "D'accord, 1 mm sur Face 32 (round Ø6 mm)."),
-]
-
-
-@pytest.mark.parametrize("note,view,nid,reply", GOOD)
-def test_the_guard_passes_a_good_reply(note, view, nid, reply):
-    assert PR.check(reply, PR.facts(note, view, note_id=nid)) == "", reply
-
-
-BAD = [
-    ("a number not in the facts", NOTE, _done([ROW]), "n2", "All right, 2 mm on Face 32 (round Ø6 mm)."),
-    ("no place named", NOTE, _done([ROW]), "n2", "All right, 1 mm it is."),
-    ("claims something was applied", {"text": "make it look nice", "source": "chat", "turn": 5}, _done(), "",
-     "Done, I've set that for you."),
-    ("too long", NOTE, _done([ROW]), "n2", "All right, 1 mm on Face 32 (round Ø6 mm). " + "And so on. " * 40),
-    # CHAT-new2: filler and the empty promise
-    ("filler", NOTE, _done([ROW]), "n2", "Noted, 1 mm on Face 32 (round Ø6 mm)."),
-    ("filler", NOTE, _done([ROW]), "n2", "Sounds good. Face 32 gets 1 mm elements."),
-    ("empty promise", NOTE, _done([ROW]), "n2", "1 mm on Face 32 (round Ø6 mm), and I'll keep the rest in mind."),
-    ("a rule id", NOTE, _done([ROW]), "n2", "Per NOTE-18, 1 mm on Face 32 (round Ø6 mm)."),
-    ("an exclamation", NOTE, _done([ROW]), "n2", "Certainly! 1 mm on Face 32 (round Ø6 mm)."),
-]
-
-
-@pytest.mark.parametrize("kind,note,view,nid,reply", BAD, ids=[b[0] for b in BAD])
-def test_the_guard_refuses_each_bad_kind_and_the_plain_sentence_is_said(kind, note, view, nid, reply):
-    assert PR.check(reply, PR.facts(note, view, note_id=nid)) != "", kind
-    got = asyncio.run(_write_with(reply, note, view, nid))
-    assert got == (PT.reply_for(note, view, note_id=nid), PR.SOURCE_FALLBACK), kind
-
-
-def test_the_same_opener_as_the_last_reply_is_not_refused_and_the_prompt_bans_filler_openers():
-    f = PR.facts(NOTE, _done([ROW]), note_id="n2")
-    assert PR.check("All right, 1 mm on Face 32.", f, last_reply="All right, finer mesh at the fillet.") == ""
-    system = PR.compose_system()
-    assert "not with filler" in system and "'Noted'" in system and "'I'll keep that in mind'" in system
-
-
-def _stub(monkeypatch, answer=None, *, raises=None, sleep=0.0):
-    seen = {}
-
-    async def _model(messages, *, job_id, user_id):
-        seen["messages"] = messages
-        if sleep:
-            await asyncio.sleep(sleep)
-        if raises:
-            raise raises
-        return answer
-    monkeypatch.setattr(PR, "_ask", _model)
-    return seen
-
-
-def _write_with(reply, note, view, nid):
-    async def run():
-        orig = PR._ask
-
-        async def _model(messages, *, job_id, user_id):
-            return reply
-        PR._ask = _model
-        try:
-            return await PR.write(note, view, note_id=nid)
-        finally:
-            PR._ask = orig
-    return run()
-
-
-def test_a_good_model_reply_is_said_and_its_source_kept(monkeypatch):
-    seen = _stub(monkeypatch, "All right, 1 mm on Face 32 (round Ø6 mm).")
-    got = asyncio.run(PR.write(NOTE, _done([ROW]), note_id="n2"))
-    assert got == ("All right, 1 mm on Face 32 (round Ø6 mm).", PR.SOURCE_MODEL)
-    assert seen["messages"][0]["content"] == PR.compose_system()
-
-
-def test_a_failing_model_gives_the_plain_sentence(monkeypatch):
-    _stub(monkeypatch, raises=RuntimeError("provider down"))
-    assert asyncio.run(PR.write(NOTE, _done([ROW]), note_id="n2")) == (
-        "I've set 1 mm elements on Face 32 (round Ø6 mm).", PR.SOURCE_FALLBACK)
-
-
-def test_a_slow_model_gives_the_plain_sentence(monkeypatch):
-    _stub(monkeypatch, "All right, 1 mm on Face 32 (round Ø6 mm).", sleep=0.5)
-    assert asyncio.run(PR.write(NOTE, _done([ROW]), note_id="n2", timeout_s=0.05)) == (
-        "I've set 1 mm elements on Face 32 (round Ø6 mm).", PR.SOURCE_FALLBACK)
-    assert PR.TIMEOUT_S <= 6.0
-
-
-def test_a_reading_still_going_or_failed_is_said_plainly_with_no_model(monkeypatch):
-    _stub(monkeypatch, raises=AssertionError("the model must not be asked"))
-    assert asyncio.run(PR.write(NOTE, {"status": "reading"})) == (PT.STILL_READING, PR.SOURCE_FIXED)
-    assert asyncio.run(PR.write(NOTE, {**_done(), "failed": True})) == (PT.READ_FAILED, PR.SOURCE_FIXED)
+def test_the_prompt_bans_filler_openers():
+    system = "".join(build() for _name, _purpose, build in PR.PLAN_REPLY_PROMPT_BLOCKS)
+    assert "not with filler" in system and "'Noted'" in system and "'kept in mind'" in system
 
 
 # rows are this message's by the note's own id
@@ -172,7 +56,7 @@ def test_a_row_is_matched_by_its_note_id_even_when_its_quote_is_reworded():
     note = {"text": "can you do a 1 mm mesh sizing in here?", "faces": [FACE32]}
     reworded = {**ROW, "quote": "1 mm mesh sizing here"}       # not word for word in the message
     other = {**ROW, "note": "n1", "quote": "can you do a 1 mm mesh sizing in here?"}   # another note's row
-    assert PT.reply_for(note, _done([reworded, other]), note_id="n2") == "I've set 1 mm elements on Face 32 (round Ø6 mm)."
+    assert PT.reply_for(note, _done([reworded, other]), note_id="n2") == "Done: set 1 mm elements on Face 32 (round Ø6 mm)."
     assert PT.mine(note, _done([other]), note_id="n2") == ([], [])
 
 
@@ -208,12 +92,13 @@ def test_the_reply_owed_is_written_once_and_kept(monkeypatch):
     async def _db():
         yield AsyncMock()
 
-    async def _w(note, view, **kw):
-        assert kw["note_id"] == "n1" and kw["last_reply"] == "Here's the plan."
+    async def _w(session, note, view, **kw):
+        assert kw["note_id"] == "n1" and kw["owner_id"] == "alice" and session is s
         return "Sounds good, 1 mm on Face 32 (round Ø6 mm).", PR.SOURCE_MODEL
+    monkeypatch.setattr(PR, "requirement_said", _w)
     view = _done([{**ROW, "note": "n1"}])
-    first = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db, write_fn=_w))
-    again = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db, write_fn=_w))
+    first = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db))
+    again = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db))
     assert first == "Sounds good, 1 mm on Face 32 (round Ø6 mm)." and again == ""
     assert repo.append_message.await_count == 1
 

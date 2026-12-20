@@ -2,7 +2,7 @@
 #   its build and numbers; a click shows that build (Viewer + "About #N"); Add plot keeps both plots after a reload;
 #   expand, duplicate and close work; the empty, error and histogram states say plain words; the plot card opens the
 #   window.
-# Boundaries: the package's own modules (ui/js/workspace/plot/) in the console page, with the workspace api and the
+# Boundaries: the package's own modules (apps/console/public/static/js/workspace/plot/) in the console page, with the workspace api and the
 #   frame stood in for by recorders; the data is the chart test's fixed set.
 from __future__ import annotations
 

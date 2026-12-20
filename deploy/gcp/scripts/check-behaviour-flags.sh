@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Responsibility: NODE-5 (clean-out, 18 Dec 2026) - no hidden off-switch. Every behaviour flag that changes what a user
 # gets (deploy/gcp/behaviour_flags.txt) carries a stated value on this deploy, on EVERY environment: a slug, shared dev
-# and prod. An empty value states nothing: the environment keeps whatever its saved worker.env or a hand edit last
-# left, and runs then say "X is off here" with nobody having chosen it (dev-areen, 18 Dec: CAD repair was off because
+# and prod. An empty value states nothing: the environment keeps the default its worker.env (.env.example, written
+# on every fleet deploy) or the API's last revision carries, and runs then say "X is off here" with nobody having chosen it (dev-areen, 18 Dec: CAD repair was off because
 # no deploy input set it).
 # Boundaries: reads the job's environment only; calls no cloud.
 #

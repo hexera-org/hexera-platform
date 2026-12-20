@@ -136,7 +136,7 @@ def test_the_problem_reaches_the_verdict_first_and_never_as_a_pass(tmp_path) -> 
                                     {"openings": ["outlet"], "volume_m3": 1e-6}]}
     out = RS.check(ws, {"input_kind": "body-surface"}, rec, fluid)
     assert out["words"].startswith("The fluid meshed is 2 separate pieces")
-    assert out["choices"] == [RS.REMARK_CHOICE]
+    assert "choices" not in out and "way_forward" not in out         # wave 5 (cfd R1): Opus tells it, no fixed click
     assert json.loads((ws / REGION_FILE).read_text())["problems"][0]["code"] == "not_joined"
     q = region_problems(ws)
     assert q["region_not_inside"] == ["not_joined"]
@@ -144,14 +144,10 @@ def test_the_problem_reaches_the_verdict_first_and_never_as_a_pass(tmp_path) -> 
     first = inputs["limits"][0]
     assert first["key"] == "region_is_inside" and first["rule"] == "INT-tmp41"
     assert VL.words(first).startswith("The fluid meshed is 2 separate pieces")
-    assert first["choices"][0]["label"] == "Mark the openings again"
+    assert not first.get("choices")
     assert dr.verdict(inputs) == (dr.OUTCOME_CONCERNS, dr.VER_CONCERNS)
-    # INT-tmp45: the way forward rides on the mesh's quality record, and the delivered run offers it (optional)
-    assert q["region_way"] == RS.REGION_WAY
-    from meshpipeline.pipeline.engine_fallback import improvement_offer
-    offer = improvement_offer({"engine": "bodyfit", "mesh_manifest": {"quality": q}})
-    assert offer is not None and offer["optional"] is True and offer["reply"] == "mark the openings again"
-    assert offer["text"] == RS.REGION_WAY["words"]
+    # no fixed way forward rides on the quality record, so the delivered run offers no code-made click
+    assert "region_way" not in q and "region_choices" not in q
     # a region with no problem writes no row
     RS.check(ws, {}, {"openings": {}, "roles": ROLES, "stls": {}}, {"ok": True})
     assert region_problems(ws) == {}

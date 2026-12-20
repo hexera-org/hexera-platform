@@ -121,7 +121,6 @@ def test_every_row_past_a_limit_is_listed_with_its_count_and_goes_to_its_element
     said = _counts(live, job)
     assert said["line"].replace(" under ", " past ").replace(" over ", " past ") == said["row"] == words(n) and said["hint"].startswith(said["row"]), said
     assert sum(said["areas"]) == n, said
-    of = row["past_of"]
     assert on["words"] == "", on                    # (the card says the count; the words are a pressed bar's)
     # RESULT-6: framed whole, clear of the card and of every edge, on this narrow canvas too
     _clear_of_card(live, job)
@@ -414,7 +413,7 @@ def test_check_against_a_solver_on_a_hex_result_counts_and_jumps_over_every_elem
     # the checks met are said as met, in one line - none hidden
     met = [r for r in on["rows"] if not r["key"]]
     if not past:
-        assert [r["title"] for r in met] == [f"Every {nas['name']} check we measure is met ({len(nas['checks'])})"], on
+        assert [r["title"] for r in met] == [f"Every {nas['name']} check measured here is met ({len(nas['checks'])})"], on
     else:
         assert len(past) == len(nas["checks"]) or (met and met[-1]["title"].startswith("The other ")), on
     assert_clean(live, f"check against {solver} on a hex-route result ({case})")

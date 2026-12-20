@@ -138,7 +138,7 @@ def test_fea_clean_line_reads_the_repairs_verdict_not_the_old_suspects():
              FACT_KEY: {"suspects": [{"kind": "self_overlap", "body": 1, "faces": ["Face_1"]}]}}
     clean, _ = FC.clean_words(facts)
     assert clean is False
-    assert FC.clean_line(facts, clean, "", ["x"]) == "2 problems - we'll still try"
+    assert FC.clean_line(facts, clean, "", ["x"]) == "2 problems: meshing goes ahead"
     clean_facts = {ICC.FACT_KEY: ICC.view({"status": "clean", "defects": []}),
                    FACT_KEY: {"suspects": [{"kind": "self_overlap", "body": 1, "faces": ["Face_1"]}]}}
     assert FC.clean_line(clean_facts, True, "", []) == "Clean"

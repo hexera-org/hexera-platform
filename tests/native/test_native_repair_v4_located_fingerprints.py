@@ -16,13 +16,13 @@ pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier d
 gmsh = pytest.importorskip("gmsh")
 
 from meshpipeline.cad.repair.identity import quantum_for  # noqa: E402
-from meshpipeline.cad.repair_v4.sites import find_sites  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict import mesh_child  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.panel import Located, MemberResult  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.sites import find_sites  # noqa: E402
+from meshpipeline.cad.repair.verdict import mesh_child  # noqa: E402
+from meshpipeline.cad.repair.verdict.assemble import Verdict  # noqa: E402
+from meshpipeline.cad.repair.verdict.panel import Located, MemberResult  # noqa: E402
+from meshpipeline.cad.repair.verdict.valid import ValidReport  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 
 @pytest.fixture
@@ -98,8 +98,8 @@ def test_a_located_gmsh_failure_gets_a_defeature_of_exactly_the_face_it_named(po
     """D16, end to end on the real kernel: gmsh names the hole's cylinder surfaces (OCCT splits it in two) with an `other` failure, which
     is an `invalid` site, a kind the D14 rule left out. The site carries that face as `mesher_faces`, the det sweep
     proposes removing exactly those faces (source `located`) ahead of every other defeature row, and the op removes it."""
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
-    from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
+    from meshpipeline.cad.repair.ops import REGISTRY
+    from meshpipeline.cad.repair.search import DetGenerator, SearchState
 
     step = _part(tmp_path)
     read = pool.call("read_step_xcaf", {"path": step, "brep_out": str(tmp_path / "in.brep")}, timeout_s=300)
@@ -159,7 +159,7 @@ def test_every_surface_box_names_a_live_face_at_prods_scale_and_the_mm_members(p
     """D17: gmsh pads getBoundingBox by 1e-7 MODEL units; gmsh_prod imports in metres, where that is 1e-4 mm, about a
     fingerprint cell. `_located` now takes it off before the scale divide: every surface of the part names a live
     face at prod's scale, and the millimetre members (gmsh_default, gmsh_alt) still match as they did."""
-    from meshpipeline.cad.repair_v4.sites import _near_fingerprints
+    from meshpipeline.cad.repair.sites import _near_fingerprints
 
     step = _part(tmp_path)
     read = pool.call("read_step_xcaf", {"path": step, "brep_out": str(tmp_path / "in.brep")}, timeout_s=300)

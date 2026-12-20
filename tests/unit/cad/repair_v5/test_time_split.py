@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4 import limits
-from meshpipeline.cad.repair_v5 import loop
+from meshpipeline.cad.repair import limits, loop
 
 
 def test_the_split_is_data_in_limits_and_the_loop_reads_it() -> None:

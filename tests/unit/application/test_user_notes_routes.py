@@ -14,47 +14,6 @@ SPEC = ("Assembly of 6 solids, mm.\n"
 NOTES = un.clean([un.make(SPEC, source=un.SOURCE_CHAT, turn=2)])
 
 
-# CFD: the snappy planner reads them, and its one-line remark reaches the result
-
-def test_cfd_the_snappy_plan_is_shown_the_notes_and_its_remark_is_kept(tmp_path, monkeypatch):
-    import meshpipeline.cad.analysis as analysis
-    import meshpipeline.cad.prepared_surface as prepared
-    import meshpipeline.contracts.execution_guard as guard
-    from meshpipeline.contracts import model_inference as llm
-    from meshpipeline.contracts.model_inference import ModelRoundResult
-    from meshpipeline.engines.snappy import planner
-
-    (tmp_path / "input.stl").write_text("solid x\nendsolid x\n")
-    un.write_file(tmp_path, NOTES)
-    monkeypatch.setattr(prepared, "require_metre_surface", lambda *a, **k: None)
-    monkeypatch.setattr(analysis, "analyze_surface", lambda s: {
-        "diag": 1.0, "extent": [1, 1, 1], "surface_area": 1.0, "min_feature": 0.01})
-    monkeypatch.setattr(analysis, "recommend_refinement", lambda a, **k: {
-        "surface_level": 3, "feature_level": 4})
-
-    async def _owner(*a, **k):
-        return None
-    monkeypatch.setattr(guard, "assert_still_owner", _owner)
-    seen: dict = {}
-
-    async def _plan(messages, **kw):
-        seen["user"] = messages[-1]["content"]
-        return ModelRoundResult(assistant_text=json.dumps(
-            {"approach": "body-fitted", "n_layers": 10, "max_cells": 2_000_000,
-             "notes_remark": "refined the four bolt holes; the vent holes stay (not removed)"}),
-            finish_reason="stop")
-    monkeypatch.setattr(llm, "call_planner_model", _plan)
-    out = asyncio.run(planner.plan_with_accounting(workspace=tmp_path, job_id="j", request_txt="r"))
-    assert SPEC in seen["user"] and "GUIDANCE" in seen["user"]
-    assert out.plan and "notes_remark" not in out.plan
-    assert un.read_remarks(tmp_path) == [
-        "refined the four bolt holes; the vent holes stay (not removed)"]
-
-
-def test_cfd_a_run_without_notes_shows_the_planner_exactly_what_it_did(tmp_path):
-    assert un.workspace_block(tmp_path, consumer="snappy_planner") == ""
-
-
 # FEA: the judgement calls are shown them; a run without notes asks the question it always did
 
 def _record():
@@ -174,6 +133,25 @@ def test_the_notes_line_never_vanishes_when_the_run_moved_to_another_engine(tmp_
     un.record_remark(tmp_path, "refined the merge region", by="snappy_planner")
     assert _notes_remarks(state) == ["refined the merge region"]
     assert _notes_remarks({"openfoam_workspace": str(tmp_path)}) == [], "no notes, no line"
+
+
+def test_on_an_opus_cfd_run_the_older_steps_notes_line_is_not_said(tmp_path):
+    """Wave 6 F1 (application R7), proved: an Opus CFD run with typed notes reaches the no-remark branch (cfd_engineer
+    leaves no remark), and it said "From your notes: they went to every attempt of this run (...)" - the older rule
+    steps' account of the notes. On Opus's run Opus reads them and says in the chat what it did, so no such line; a
+    step's own remark still shows, and a kept 2D CFD run keeps the line."""
+    from meshpipeline.application.pipeline_run import _notes_remarks
+    ladder = {"attempts": [{"attempt": 1, "engine": "cfmesh", "kind": "engine"},
+                           {"attempt": 2, "engine": "snappy", "kind": "passed"}]}
+    opus = {"user_notes": NOTES, "openfoam_workspace": str(tmp_path), "engine": "snappy", "purpose": "internal_cfd",
+            "dimensionality": "3D", "engine_ladder": ladder}
+    assert _notes_remarks(opus) == []
+    assert _notes_remarks({**opus, "run_owner": "opus"}) == []
+    kept = {**opus, "dimensionality": "2D"}
+    (line,) = _notes_remarks(kept)
+    assert line.startswith("they went to every attempt of this run")
+    un.record_remark(tmp_path, "refined the merge region", by="cfd_requirements_plan")
+    assert _notes_remarks(opus) == ["refined the merge region"]
 
 
 def test_the_why_record_and_run_stamp_name_the_notes(tmp_path):

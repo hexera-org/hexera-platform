@@ -13,8 +13,8 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "devtools/validation/v4_eval"))
 import oracle_face_grid as g  # noqa: E402
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY, validate_call  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY, validate_call  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 FACES = ["F1", "F2", "F3", "F4"]
 

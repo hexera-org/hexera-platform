@@ -153,7 +153,7 @@ def need_words(cells: float) -> str:
 
 
 def typed_example(cells: float) -> str:
-    """The count to type for `cells`, rounded up to a whole million."""
+    """`cells` in millions, rounded up to a whole million (the run that builds it fully)."""
     m = float(cells) / 1e6
     return f"{int(math.ceil(m))} million"
 
@@ -161,16 +161,16 @@ def typed_example(cells: float) -> str:
 def over_words(need: float, built: float, *, theirs: bool, short: str) -> str:
     """RUN-18, past the size built without asking (or the user's own count): what the part needs and roughly how
     long, what this run was built to, what is short (`short`: e.g. "the thin parts (down to 1.4 mm) got about 1.2
-    cells across, not the 2 we aim for"), and what to type. The product's rule: the next best, and told."""
+    cells across, not the 2 the rule asks for"), and the way on. The product's rule: the next best, and told."""
     by_time = held_by_time(built)
     lim = (f"{millions(built)} cells, {TIME_WORDS}" if by_time else
            f"the {millions(built)} cells you set" if theirs else
-           f"{millions(built)} cells, the size we build without asking")
+           f"{millions(built)} cells, the size built without asking")
     out = (f"A good mesh of this part needs about {millions(need)} cells ({time_words(need)}). This run was built to "
            f"{lim}")
     out += f": {short}." if short else "."
     if not by_time:
-        out += f" To build it fully, type a cell count in your notes, for example {typed_example(need)}."
+        out += f" Building it fully takes a run of about {typed_example(need)} cells."
     return out
 
 
@@ -206,8 +206,8 @@ def write_need(workspace, *, base_cells: float, thin, limit: float, theirs: bool
     if held:
         thin_m = thin.thinnest_m()
         short = (f"the thin parts (down to about {thin_m * 1e3:.3g} mm thick) got "
-                 f"{across_words(thin.across_at_thinnest() or 0.0)} the thinnest, not the {CELLS_ACROSS:.0f} we aim "
-                 "for" if thin_m is not None else "")
+                 f"{across_words(thin.across_at_thinnest() or 0.0)} the thinnest, not the {CELLS_ACROSS:.0f} the "
+                 "rule asks for" if thin_m is not None else "")
         words = over_words(need, float(limit), theirs=theirs, short=short)
         live = words
     else:

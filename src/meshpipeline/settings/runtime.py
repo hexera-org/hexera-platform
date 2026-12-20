@@ -55,11 +55,12 @@ DATA_ROOT = _resolve_path("DATA_ROOT", optional_env("DATA_ROOT", _declared("DATA
 JOBS_DIR = _resolve_path("JOBS_DIR", optional_env("JOBS_DIR", _declared("JOBS_DIR")))
 CORPUS_DIR: str = str(_resolve_path(
     "CORPUS_DIR", optional_env("CORPUS_DIR", _declared("CORPUS_DIR"))))
-# ./ui, not /srv/ui. The container's WORKDIR is /srv and the image copies the client to /srv/ui,
-# so the relative form resolves to exactly the same directory there - while on a host checkout it
-# finds the repository's ui/ instead of a path that does not exist. The old absolute default was
-# the container layout stated as a universal one, and it silently disabled the entire browser UI
-# for anyone running the API outside a container.
+# Relative, not absolute. The container's WORKDIR is /srv and the image copies the client (the
+# console's own static tree, apps/console/public/static) to the same path under /srv, so the
+# relative form resolves to exactly the same directory there - while on a host checkout it finds the
+# repository's copy instead of a path that does not exist. An absolute default would be the
+# container layout stated as a universal one, and it silently disabled the entire browser UI for
+# anyone running the API outside a container.
 STATIC_DIR: str = str(_resolve_path("STATIC_DIR", optional_env("STATIC_DIR", _declared("STATIC_DIR"))))
 
 # mesh toolchain locations / limits

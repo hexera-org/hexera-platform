@@ -157,7 +157,7 @@ def open_markers(spec: str) -> tuple[Any, str]:
     non-GCS deployments) or `localdir[-<mode>][@<ms>]:<dir>` (a directory, for the probe's own tests; `@<ms>` adds that many
     milliseconds of latency to every create, so two local processes can genuinely overlap - see the module docstring)."""
     from meshpipeline.adapters.mesh_execution.gcs_exchange import bind_gcs_buckets
-    from meshpipeline.cad.repair_v4.model_ledger import GcsObjectStore, ObjectMarkerStore
+    from meshpipeline.cad.repair.model_ledger import GcsObjectStore, ObjectMarkerStore
 
     bind_gcs_buckets()
     if spec.startswith("gcs:") and len(spec) > 4:

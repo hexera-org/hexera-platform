@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import logging
-from types import ModuleType
 from typing import Final, Literal
 
 from langgraph.graph import END, START, StateGraph
@@ -17,9 +16,8 @@ from meshpipeline.agents.reviewer.visual import node_reviewer
 from meshpipeline.cad.repair.contracts import RepairGoal
 from meshpipeline.contracts.failure_cause import retry_can_help
 from meshpipeline.contracts.pipeline_state import PipelineState
-from meshpipeline.pipeline import cfd_wrap as _wrap
+from meshpipeline.pipeline import opus_run
 from meshpipeline.pipeline import repair_handback as _handback_mod
-from meshpipeline.pipeline.cfd_wrap import node_cfd_wrap
 from meshpipeline.pipeline.classifier import node_classifier
 from meshpipeline.pipeline.engine_fallback import another_engine_takes_over, node_engine_fallback
 from meshpipeline.pipeline.engine_select import node_engine_select
@@ -213,12 +211,7 @@ async def node_review_retry(state: PipelineState) -> dict:
 
 def route_after_builder(
     state: PipelineState,
-) -> Literal["node_executor", "node_failure_handler", "node_infra_retry", "node_cfd_wrap", "__end__"]:
-    if state.get("builder_stop") and _wrap.wanted(state):
-        # THE RUN'S TIME RAN OUT before a mesh: the wrap rung brings its own (LAD-cfd-5)
-        logger.warning("route_after_builder: the run's time ran out with no mesh → node_cfd_wrap "
-                       "(LAD-cfd-5) - job_id=%s", state.get("job_id"))
-        return "node_cfd_wrap"
+) -> Literal["node_executor", "node_failure_handler", "node_infra_retry", "__end__"]:
     if state.get("builder_stop"):
         # The builder built nothing on purpose: another attempt provably cannot change the outcome
         # (a review's retry wrote exactly the case that review rejected). The verdict already
@@ -244,7 +237,8 @@ def route_after_builder(
 def route_after_engine_select(
     state: PipelineState,
 ) -> Literal["node_repair_inspect", "node_reviewer", "node_geometry_admission"]:
-    if state.get("user_dispute") and not state.get("reviewer_verdict"):
+    if state.get("user_dispute") and not state.get("reviewer_verdict") and not opus_run.owns(state):
+        # (a kept route's second look only: on Opus's parts the send-back is an Opus turn, never the old reviewer)
         logger.info("route_after_engine_select: dispute run → re-review delivered mesh first "
                     "- job_id=%s", state.get("job_id"))
         return "node_reviewer"
@@ -306,35 +300,23 @@ def route_after_geometry_admission(
 
 def _sound_or_end(
     state: PipelineState,
-) -> Literal["node_deliver_sound", "node_cfd_wrap", "__end__"]:
-    """THE RUN ENDS ON A FAILED ATTEMPT: when an earlier attempt built a sound mesh, that mesh is
-    delivered instead of the failure (LAD-cfd-3, node_deliver_sound) - a retry that came out broken
-    never throws an earlier sound mesh away. With none, a flow run whose engines all failed on the
-    surface as drawn meshes a wrapped copy of it once (LAD-cfd-5, node_cfd_wrap). Otherwise the
-    run ends as it always did."""
+) -> Literal["node_deliver_sound", "__end__"]:
+    """A KEPT ROUTE'S RUN ENDS ON A FAILED ATTEMPT (shell, shell + solid, 2D, multi-region): when an earlier attempt
+    built a sound mesh, that mesh is delivered instead of the failure (LAD-cfd-3, node_deliver_sound) - a retry that
+    came out broken never throws an earlier sound mesh away. Otherwise the run ends as it always did. Never on Opus's
+    runs (route_after_executor hands those back to Opus)."""
     from meshpipeline.engines import resolution_policy as _rp
     if not state.get("user_dispute") and _rp.deliverable_sound(state) is not None:
         logger.warning("route_after_executor: the last attempt failed, and an earlier attempt "
                        "built a sound mesh → node_deliver_sound (LAD-cfd-3) - job_id=%s",
                        state.get("job_id"))
         return "node_deliver_sound"
-    from meshpipeline.pipeline.engine_fallback import refused_as_wrong_region
-    if refused_as_wrong_region(state):
-        # LAD-cfd-8 applied to the region: a wrapped copy of the same staging meshes the same wrong region
-        logger.warning("route_after_executor: the mesh filled another region than the fluid - no wrap rung on "
-                       "the same staging (LAD-cfd-8) → END - job_id=%s", state.get("job_id"))
-        return _END
-    if _wrap.wanted(state):
-        logger.warning("route_after_executor: every engine failed on the surface as drawn, and "
-                       "no attempt built a sound mesh → node_cfd_wrap (LAD-cfd-5) - job_id=%s",
-                       state.get("job_id"))
-        return "node_cfd_wrap"
     return _END
 
 
 def route_after_handback(
     state: PipelineState,
-) -> Literal["node_geometry_admission", "node_deliver_sound", "node_cfd_wrap", "__end__"]:
+) -> Literal["node_geometry_admission", "node_deliver_sound", "node_engineer_refused", "__end__"]:
     """After the ONE handback: the re-mesh, or the end the mesher already wrote.
 
     A handback that COMMITTED a repair promoted new geometry, so the run goes back through the
@@ -342,7 +324,9 @@ def route_after_handback(
     mesh. A handback that committed nothing changed no bytes, so re-meshing would run the same
     mesh again for the same answer: the run ends exactly where `route_after_executor` would have
     ended it, with the handback's own record attached (`_sound_or_end`, so an earlier sound mesh
-    is still delivered).
+    is still delivered). On Opus's run the re-mesh is Opus's next build, which its own session reviews; with nothing
+    committed, the mesher's refusal goes to Opus while it has attempts left (R3: Opus is told what the mesher refused
+    and decides), else Opus's own end stands.
     """
     record = state.get("repair_handback") or {}
     if record.get("committed"):
@@ -351,35 +335,112 @@ def route_after_handback(
         return "node_geometry_admission"
     logger.warning("route_after_handback: the scoped repair committed nothing (%s) -> the mesher's "
                    "own refusal stands - job_id=%s", record.get("outcome"), state.get("job_id"))
+    if opus_run.owns(state):
+        if opus_run.builds(state) and opus_run.attempts_left(state):
+            logger.warning("route_after_handback: nothing committed on Opus's run -> the refusal goes back to Opus "
+                           "with what it measured - job_id=%s", state.get("job_id"))
+            return "node_engineer_refused"
+        return _opus_end(state)
     return _sound_or_end(state)
 
 
-def engineer_delivered(state: PipelineState) -> bool:
-    """The AI mesh engineer built and reviewed this mesh (FEA solid): its own review is the only one, so no ladder
-    retry, no other review and no rebuild follows (ai_mesh_engineer addendum 1, sections 2 and 6)."""
-    ws = state.get("openfoam_workspace") or ""
-    if not ws:
-        return False
-    from meshpipeline.engines.cfd_engineer import is_engineer_cfd
-    from meshpipeline.engines.fea_engineer import is_engineer_workspace
-    return is_engineer_workspace(ws) or is_engineer_cfd(ws)
+async def node_engine_select_owned(state: PipelineState) -> dict:
+    """The graph's engine-select node: the engine (pipeline/engine_select.node_engine_select), and - R11 / lead
+    decision 3 - whose run this is, decided ONCE here on the engine the run starts on and recorded
+    (pipeline/opus_run.RUN_OWNER). Every later route reads the record (opus_run.owns), moved only by a recorded mid-run
+    hand-off."""
+    out = await node_engine_select(state)
+    return {**out, opus_run.RUN_OWNER: opus_run.owner_of({**state, **out})}
+
+
+def _opus_kept_mesh(state: PipelineState) -> bool:
+    """An earlier attempt of this run left a valid mesh Opus delivered (and so reviewed) that a check refused (kept
+    with the refusal as its concern, executor LAD-cfd-8): the run ends on that mesh with the concern said, never on
+    nothing (one bad spot never ends a run) - not another engine's mesh, never the ladder's."""
+    from meshpipeline.engines import resolution_policy as _rp
+    best = _rp.deliverable_sound(state)
+    return bool(best and best.get("workspace") and opus_run.builds({"openfoam_workspace": best.get("workspace")}))
+
+
+def _opus_end(state: PipelineState) -> Literal["node_deliver_sound", "__end__"]:
+    """Opus's run ends: on Opus's earlier mesh a check refused when there is one (_opus_kept_mesh), else on Opus's
+    own result."""
+    if not state.get("user_dispute") and _opus_kept_mesh(state):
+        logger.warning("route_after_executor: Opus's last attempt did not deliver; its earlier mesh a check refused is "
+                       "delivered with the concern said - job_id=%s", state.get("job_id"))
+        return "node_deliver_sound"
+    logger.warning("route_after_executor: Opus's run ends on its own result (%s) - no ladder, no other engine "
+                   "- job_id=%s", state.get("executor_failed_gate") or "no mesh", state.get("job_id"))
+    return _END
+
+
+def _opus_after_failure(
+    state: PipelineState,
+) -> Literal["node_guard_replay", "node_repair_handback", "node_engineer_refused", "node_deliver_sound", "__end__"]:
+    """OPUS'S RUN DID NOT END ON A PASSED MESH: it goes back to Opus, never to the rule ladder, another engine or an
+    earlier attempt's mesh. A guard clock's stop (an infrastructure stop) replays the same attempt once, so Opus runs
+    again; a mesher refusal at faces a check flagged gets its one scoped repair, and the re-mesh is Opus's next build; a
+    check that refused the mesh Opus delivered hands the refusal, as measured, to Opus's next turn while attempts are
+    left (node_engineer_refused) - Opus fixes it, or delivers its best mesh and says plainly what the check found. A
+    run where Opus built nothing ended on Opus's own words (engines/fea_engineer.drive_with), and ends there - on
+    Opus's earlier mesh a check refused, when the run holds one (_opus_end)."""
+    job_id = state.get("job_id")
+    if guard_trip_of(state):
+        from meshpipeline.contracts import run_clock as _clock
+        if guard_trip_of(state).get("rule") != _clock.RULE and _after_guard_trip(state) == "replay":
+            return "node_guard_replay"
+        logger.warning("route_after_executor: a guard clock stopped Opus's attempt and no replay is left (ran out of "
+                       "time) - job_id=%s", job_id)
+        return _opus_end(state)
+    _handback, _why = _handback_mod.wanted(state)
+    if _handback:
+        logger.warning("route_after_executor: Opus's mesh failed at the faces a check flagged (MESH-2) -> "
+                       "node_repair_handback, once; the re-mesh is Opus's - job_id=%s", job_id)
+        return "node_repair_handback"
+    if opus_run.builds(state) and opus_run.attempts_left(state):
+        logger.warning("route_after_executor: %s refused the mesh Opus delivered → back to Opus with what it "
+                       "measured - job_id=%s", state.get("executor_failed_gate"), job_id)
+        return "node_engineer_refused"
+    return _opus_end(state)
+
+
+async def node_engineer_refused(state: PipelineState) -> dict:
+    """A CHECK AFTER THE BUILD REFUSED OPUS'S MESH: the refusal, as measured, goes on state for Opus's next turn
+    (pipeline/opus_run.handback_words, read by engines/fea_engineer.drive_with). Opus writes the words the user reads;
+    this node says nothing itself."""
+    rec = opus_run.refusal_of(state)
+    logger.warning("node_engineer_refused: %s refused Opus's mesh on attempt %s - handed back to Opus - job_id=%s",
+                   rec.get("gate"), rec.get("attempt"), state.get("job_id"))
+    try:
+        from meshpipeline.contracts import decision_record as dr
+        dr.cite(str(state.get("job_id") or ""), stage="engineer_handback", decided="refusal handed back",
+                value=rec.get("gate"), rule="NODE-1", inputs={"attempt": rec.get("attempt")},
+                words="a check refused the mesh Opus delivered: Opus is told what it measured and decides")
+    except Exception:  # noqa: BLE001 - a record never changes a route
+        logger.debug("node_engineer_refused: why record not kept", exc_info=True)
+    return {opus_run.REFUSAL_KEY: rec}
 
 
 def route_after_executor(
     state: PipelineState,
 ) -> Literal["node_reviewer", "node_classifier", "node_guard_replay", "node_deliver_sound",
-             "node_cfd_wrap", "node_repair_handback",
+             "node_repair_handback", "node_engineer_refused",
              "__end__"]:
     success            = state.get("executor_success", False)
     retry_count        = state.get("retry_count", 0)
     solvability_failed = state.get("solvability_failed", False)
 
-    if success and engineer_delivered(state):
+    if success and (opus_run.builds(state) or opus_run.owns(state)):
         # ONE AI: the engineer's mesh goes to the review step only to have the engineer's own verdict recorded
-        # (agents/reviewer/visual.node_reviewer says nothing and judges nothing on it), then the run ends
-        logger.info("route_after_executor: the AI mesh engineer delivered → its own review stands - job_id=%s",
-                    state.get("job_id"))
+        # (agents/reviewer/visual.node_reviewer says nothing and judges nothing on it), then the run ends. A mesh on
+        # Opus's run that Opus did not build (a typed engine with no Opus route yet) is recorded as not reviewed there
+        # - never as Opus's review, never by the older reviewer (lead decision 1)
+        logger.info("route_after_executor: %s - job_id=%s",
+                    "the AI mesh engineer delivered → its own review stands" if opus_run.builds(state) else
+                    "a mesh on Opus's run that Opus did not build → recorded as not reviewed", state.get("job_id"))
         return "node_reviewer"
+    if opus_run.owns(state):
+        return _opus_after_failure(state)
 
     if success:
         from meshpipeline.engines import resolution_policy as _rp
@@ -433,22 +494,6 @@ def route_after_executor(
                 len(caveats), state.get("job_id"))
         return "node_reviewer"
 
-    # THE PART IS CLOSED BETWEEN ITS OPENINGS (INS-54): the inside wrap found no way from the inlet to an outlet, or
-    # separate spaces - a fact about the part, not a mesher's failure: no other engine and no wrap rung can change
-    # it, and a one-sided mesh would be a wrong mesh. The run ends on the wrap's own words.
-    _facts = state.get("executor_failure_facts")
-    if isinstance(_facts, dict) and _facts.get("part_closed"):
-        from meshpipeline.engines import resolution_policy as _rp
-        if not state.get("user_dispute") and _rp.deliverable_sound(state) is not None:
-            # LAD-cfd-3: a sound mesh an earlier attempt built is still delivered - the closed part is said beside it,
-            # never a reason to throw that mesh away (no wrap rung: the wrap is what found the part closed)
-            logger.warning("route_after_executor: the inside wrap found the part closed, and an earlier attempt "
-                           "built a sound mesh → node_deliver_sound (LAD-cfd-3) - job_id=%s", state.get("job_id"))
-            return "node_deliver_sound"
-        logger.warning("route_after_executor: the inside wrap found the part closed between its openings (%s) → END "
-                       "on its words - job_id=%s", _facts.get("part_closed_rule"), state.get("job_id"))
-        return "__end__"
-
     # A GUARD CLOCK STOPPED THE ATTEMPT (docs/RULES.md TIME-3): an infrastructure stop, never a
     # result about the shape. It never reaches the classifier or the fallback ladder - no lever, no
     # coarser plan, no other engine. The same attempt is replayed once; a second trip ends the run
@@ -463,20 +508,10 @@ def route_after_executor(
                            "sound mesh → node_deliver_sound (%s) - job_id=%s", _rp.ENGINE_BETTER_OF_TWO,
                            state.get("job_id"))
             return "node_deliver_sound"
-        if _wrap.tried(state) and _wrap.next_step(state) and not state.get("user_dispute"):
-            # THE LAST RUNG STILL GETS ITS TURN (TIME-25): a wrap step its guard stopped hands the same wrapped
-            # surface to the rung's next engine, with that engine's own time - replaying the step would spend the
-            # same time on the same work (abc 00136432: cfMesh's wrap step ran out of time twice, snappyHexMesh
-            # never got the skin, and the run ended with no mesh)
-            from meshpipeline.contracts.work_limits import TIME_WRAP_TRIP_MOVES_ON
-            logger.warning("route_after_executor: a guard clock stopped the wrap step on %s → the rung's next "
-                           "engine (%s) - job_id=%s", state.get("engine"), TIME_WRAP_TRIP_MOVES_ON,
-                           state.get("job_id"))
-            return "node_cfd_wrap"
         from meshpipeline.contracts import run_clock as _clock
         if guard_trip_of(state).get("rule") == _clock.RULE:
             # TIME-tmp1: the run's one clock stopped it - replaying the same work would spend time the run no longer
-            # has; the run ends on what it holds (an earlier sound mesh, or the wrap rung while time is left)
+            # has; the run ends on what it holds (an earlier sound mesh)
             logger.warning("route_after_executor: the run's clock stopped the attempt (%s) → no replay - job_id=%s",
                            _clock.RULE, state.get("job_id"))
             return _sound_or_end(state)
@@ -510,19 +545,6 @@ def route_after_executor(
         logger.info("route_after_executor: no mesher handback (%s) - job_id=%s", _why,
                     state.get("job_id"))
 
-    if _wrap.tried(state):
-        # THE WRAP RUNG IS THE LAST (LAD-cfd-5): a failure on the wrapped surface moves to the
-        # rung's next engine on the same skin; with none left the run ends - on an earlier sound
-        # mesh when there is one, else on the failure
-        from meshpipeline.pipeline.engine_fallback import refused_as_wrong_region
-        if _wrap.next_step(state) and not refused_as_wrong_region(state):
-            logger.warning("route_after_executor: the wrapped surface did not mesh on %s → the "
-                           "rung's next engine - job_id=%s", state.get("engine"), state.get("job_id"))
-            return "node_cfd_wrap"
-        logger.warning("route_after_executor: the wrapped surface did not mesh on any engine → END "
-                       "- job_id=%s", state.get("job_id"))
-        return _sound_or_end(state)
-
     # RETRY ONLY WHAT A RETRY CAN FIX. Some failures are decided by inputs the next attempt
     # receives unchanged: a case authored from the approval disagrees with it (the next attempt
     # writes the same case), or the geometry was refused (the same file comes back). Job ac1daa3e
@@ -550,7 +572,7 @@ def route_after_executor(
     # delivered with the refusal said, unless an earlier one is better - is delivered, never rebuilt
     from meshpipeline.pipeline.engine_fallback import refusal_without_lever, refused_as_wrong_region
     if refused_as_wrong_region(state) and not state.get("user_dispute"):
-        # ...and a mesh of another region than the fluid is the staging's: no retry, no engine, no wrap
+        # ...and a mesh of another region than the fluid is the staging's: no retry, no other engine
         logger.warning("route_after_executor: the refusal is the staging's (the mesh filled another region than "
                        "the fluid, or its openings were bound to other faces than the ones confirmed) - every "
                        "engine stages it the same way, so no other runs; the sound mesh, if any, is delivered with "
@@ -594,17 +616,14 @@ def route_after_executor(
 #: TIME-tmp2: no unchanged replay while another engine can take the run (route_after_executor)
 RULE_NO_UNCHANGED_REPLAY = "TIME-tmp2"
 
-#: WORD-tmp11: the live line a mesh delivered with concerns ends on - the result's own headline, word for word
-#: (application/final_result.concerns_headline / problems_headline, LOCAL-tmp117, where that branch has landed; this
-#: module's copy of the same sentence until then)
+#: WORD-tmp11: the live line a mesh delivered with concerns ends on
 DELIVERED_WITH_CONCERNS = "Delivered with concerns"
 _MORE_LISTED = "; and {n} more, listed with the result"
 
 
-def _own_concerns_headline(concerns) -> str:
-    """The result's concerns headline, word for word (final_result.concerns_headline): "Delivered with concerns:
-    <first concern, its trailing full stop dropped>; and N more, listed with the result"; "Delivered with concerns"
-    when none is worded."""
+def concerns_headline(concerns) -> str:
+    """The concerns headline: "Delivered with concerns: <first concern, its trailing full stop dropped>; and N more,
+    listed with the result"; "Delivered with concerns" when none is worded."""
     items = [str(c).strip() for c in concerns or [] if str(c).strip()]
     first = " ".join(items[0].split()).rstrip(" .") if items else ""
     more = len(items) - 1
@@ -612,40 +631,29 @@ def _own_concerns_headline(concerns) -> str:
             + (_MORE_LISTED.format(n=more) if first and more > 0 else ""))
 
 
-def concerns_headline(concerns) -> str:
-    """The result's own concerns headline (final_result.concerns_headline) when it is there, else the same words."""
-    from meshpipeline.application import final_result as _fr
-    shared = getattr(_fr, "concerns_headline", None)
-    if shared is None:
-        return _own_concerns_headline(concerns)
-    return str(shared(list(concerns or [])))
-
-
 def delivery_headline(best) -> str:
-    """WORD-tmp11: the delivery headline of a sound mesh delivered with what a check found on it - the result's own
-    sentence, its first point taken the way the result takes it (final_result.review_concerns_of: problems to fix
-    first, then the check that did not pass, then the reviewer's points, then missed limits) - never "The mesh did not
-    pass its checks" over a delivered mesh (the hull of 4 Dec ended its live lines on that, then was delivered). '' when
-    it carries no concern."""
+    """WORD-tmp11: the delivery headline of a sound mesh delivered with what a check found on it, its points taken the
+    way the result takes them (final_result.review_concerns_of) - never "The mesh did not pass its checks" over a
+    delivered mesh. '' when it carries no concern."""
+    from meshpipeline.application import final_result as _fr
     best = best if isinstance(best, dict) else {}
-    _fr: ModuleType | None
-    try:
-        from meshpipeline.application import final_result as _fr_mod
-        _fr = _fr_mod
-    except Exception:  # noqa: BLE001 - the words fall back to the check's own
-        _fr = None
-    problems: list = getattr(_fr, "problems_to_fix_of", lambda _r: [])(best) if _fr is not None else []
-    if problems and _fr is not None and hasattr(_fr, "problems_headline"):
-        return _fr.problems_headline([str(problems[0].get("label") or "").strip()], len(problems))
-    if _fr is not None:
-        concerns = _fr.review_concerns_of(best)
-    else:
-        from meshpipeline.pipeline.engine_fallback import GATE_CONCERN
-        concerns = [str(c.get("words") or "") for c in best.get("requirement_caveats") or ()
-                    if isinstance(c, dict) and c.get("kind") == GATE_CONCERN]
+    concerns = _fr.review_concerns_of(best)
     if not [c for c in concerns if str(c).strip()] and not best.get("refused"):
         return ""
     return concerns_headline(concerns)
+
+
+def opus_earlier_mesh_line(state: PipelineState, best) -> str:
+    """Why Opus's run ends on an earlier mesh (pipeline R3): Opus's last attempt did not deliver, so its earlier mesh
+    is delivered, and the check that did not pass on it - said as that, never as a rule's "another try would not have
+    changed that" (Opus did try again)."""
+    from meshpipeline.pipeline import engine_fallback as _lad
+    best = best if isinstance(best, dict) else {}
+    line = (f"Opus's last attempt (attempt {state.get('retry_count')}) did not deliver a mesh, so the run delivers "
+            f"Opus's earlier mesh from attempt {best.get('attempt')}")
+    if best.get("refused"):
+        line += f"; {_lad.check_words(str(best.get('refused')))} did not pass on that mesh"
+    return line
 
 
 async def node_deliver_sound(state: PipelineState) -> dict:
@@ -677,11 +685,16 @@ async def node_deliver_sound(state: PipelineState) -> dict:
         "refused": str(best.get("refused") or ""),
         "refused_rule": _lad.LAD_RETRY_BEARS if best.get("refused") else "",
         "short_of": [str(c.get("kind")) for c in best.get("requirement_caveats") or []]}
+    _opus = opus_run.owns(state) and not _last_sound
+    if _opus:
+        # pipeline R3: ON OPUS'S RUN Opus did try again - never "another try with the same settings would not have
+        # changed that": its last attempt did not deliver, and this is its earlier mesh, with what the check found
+        ladder["delivered_from"]["why"] = opus_earlier_mesh_line(state, best)
     _same = _rp.attempt_choice(state) if _last_sound else None
     if _same is not None:
         # LAD-cfd-3 amended (rulebook 139): one engine's earlier mesh delivered over the last - why, in one plain line
         ladder["delivered_from"].update(why=_same["line"], choice_rule=_same["rule"])
-    _choice = _rp.engine_choice(state)
+    _choice = _rp.engine_choice(state) if not _opus else None
     if _choice is not None:
         # CFDREQ-28: the mesh of the other engine that was not chosen, and why, in one plain line
         _why = str(ladder["delivered_from"].get("why") or "")
@@ -699,12 +712,9 @@ async def node_deliver_sound(state: PipelineState) -> dict:
                        "the last attempt failed; the best sound mesh of the run is delivered"))
     except Exception:  # noqa: BLE001 - a record never changes the delivery
         logger.debug("node_deliver_sound: why record not kept", exc_info=True)
-    # CFDREQ-33 (engines/snapped_keep): a kept snapped mesh never rides in a delivered workspace
-    from meshpipeline.engines.snapped_keep import drop as _drop_snapped
-    if best.get("workspace") and _drop_snapped(str(best.get("workspace"))):
-        logger.info("node_deliver_sound: the kept snapped mesh of attempt %s is removed before delivery - job_id=%s",
-                    best.get("attempt"), state.get("job_id"))
     _said = delivery_headline(best)
+    if _opus:
+        _said = f"{opus_earlier_mesh_line(state, best)}." + (f" {_said}" if _said else "")
     if _said:
         try:
             from meshpipeline.application.execution_publisher import execution_publisher
@@ -744,10 +754,16 @@ def limits_end_the_review(state: PipelineState) -> bool:
 def route_after_reviewer(
     state: PipelineState,
 ) -> Literal["__end__", "node_classifier", "node_failure_handler", "node_review_retry"]:
-    if state.get("executor_success") is True and engineer_delivered(state):
-        # the engineer's own review was the review: nothing is rebuilt or reviewed again, whatever else is set
-        logger.info("route_after_reviewer: the AI mesh engineer's own review stands → END - job_id=%s",
-                    state.get("job_id"))
+    if opus_run.owns(state) or (state.get("executor_success") is True and opus_run.builds(state)):
+        # the engineer's own review was the review: nothing is rebuilt or reviewed again, whatever else is set. Said
+        # as that only when Opus built and looked at this mesh (reviewer_render R3): a mesh Opus did not build, or a
+        # safety mesh it never looked at, is said as not reviewed
+        reviewed_by_opus = (state.get("executor_success") is True and opus_run.builds(state)
+                            and not state.get("review_not_done"))
+        logger.info("route_after_reviewer: %s → END - job_id=%s",
+                    "the AI mesh engineer's own review stands" if reviewed_by_opus else
+                    "Opus's run, this mesh not reviewed by Opus (said with the delivery)" if state.get("executor_success")
+                    else "Opus's run ends on its own result", state.get("job_id"))
         return _END
     if limits_end_the_review(state):
         # THE REVIEW ONLY ADDS NOTES, AND A REVIEW THAT DID NOT CONCLUDE ADDS NONE (VER-5). No rerun
@@ -868,7 +884,7 @@ def build_graph(checkpointer):
     # (the ONE shared instrumentation point - nodes stay uninstrumented). See _traced for the
     # fault-isolation contract.
     b.add_node("node_intake",          _fenced("node_intake", node_intake))
-    b.add_node("node_engine_select",   _fenced("node_engine_select", node_engine_select))
+    b.add_node("node_engine_select",   _fenced("node_engine_select", node_engine_select_owned))
     b.add_node("node_repair_inspect",   _fenced("node_repair_inspect", node_repair_inspect))
     b.add_node("node_repair_attempt",   _fenced("node_repair_attempt", node_repair_attempt))
     b.add_node("node_repair_handback",  _fenced("node_repair_handback", node_repair_handback))
@@ -884,7 +900,7 @@ def build_graph(checkpointer):
     b.add_node("node_review_retry",    _fenced("node_review_retry", node_review_retry))
     b.add_node("node_guard_replay",    _fenced("node_guard_replay", node_guard_replay))
     b.add_node("node_deliver_sound",   _fenced("node_deliver_sound", node_deliver_sound))
-    b.add_node("node_cfd_wrap",        _fenced("node_cfd_wrap", node_cfd_wrap))
+    b.add_node("node_engineer_refused", _fenced("node_engineer_refused", node_engineer_refused))
 
     b.add_edge(START, "node_intake")
     b.add_conditional_edges(
@@ -928,7 +944,7 @@ def build_graph(checkpointer):
         "node_builder",
         route_after_builder,
         {"node_executor": "node_executor", "node_failure_handler": "node_failure_handler",
-         "node_infra_retry": "node_infra_retry", "node_cfd_wrap": "node_cfd_wrap", END: END},
+         "node_infra_retry": "node_infra_retry", END: END},
     )
     b.add_edge("node_infra_retry", "node_builder")
     b.add_conditional_edges(
@@ -939,8 +955,8 @@ def build_graph(checkpointer):
             "node_classifier":    "node_classifier",
             "node_guard_replay":  "node_guard_replay",
             "node_deliver_sound": "node_deliver_sound",
-            "node_cfd_wrap":      "node_cfd_wrap",
             "node_repair_handback": "node_repair_handback",
+            "node_engineer_refused": "node_engineer_refused",
             END:                  END,
         },
     )
@@ -950,12 +966,12 @@ def build_graph(checkpointer):
         "node_repair_handback",
         route_after_handback,
         {"node_geometry_admission": "node_geometry_admission",
-         "node_deliver_sound": "node_deliver_sound", "node_cfd_wrap": "node_cfd_wrap", END: END},
+         "node_deliver_sound": "node_deliver_sound", "node_engineer_refused": "node_engineer_refused", END: END},
     )
     # A GUARD-CLOCK REPLAY runs the same attempt again (docs/RULES.md TIME-3)
     b.add_edge("node_guard_replay", "node_builder")
-    # THE CFD LADDER'S LAST RUNG (LAD-cfd-5): one more attempt, on a wrapped copy of the surface
-    b.add_edge("node_cfd_wrap", "node_builder")
+    # A CHECK REFUSED OPUS'S MESH: Opus's next turn reads what it measured
+    b.add_edge("node_engineer_refused", "node_builder")
     # THE NEWEST SOUND MESH, when the last attempt failed (LAD-cfd-3): reviewed and delivered as a
     # caveated delivery candidate is
     b.add_edge("node_deliver_sound", "node_reviewer")

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from tests import fea_section_readback as SRB
 
 from meshpipeline.engines import fea_section as FS
 
@@ -44,7 +45,7 @@ def _block(n: int = 6, size: float = 10.0):
 def test_the_file_reads_back_as_written_with_every_face_knowing_its_neighbour():
     pts, tets, patches = _block(4)
     vals = {"aspect_ratio": np.linspace(1, 3, len(tets)), "scaled_jacobian": np.full(len(tets), 0.7)}
-    v = FS.unpack(FS.pack(pts, tets, patches, vals))
+    v = SRB.unpack(FS.pack(pts, tets, patches, vals))
     assert v["header"]["n_tets"] == len(tets) and v["patches"] == [n for n, _p in patches]
     assert np.allclose(v["points"][v["tets"]], pts[tets])                 # the same elements, corners compacted
     assert np.allclose(v["values"]["aspect_ratio"], vals["aspect_ratio"])
@@ -62,17 +63,17 @@ def test_a_second_order_mesh_is_packed_by_its_corners():
     pts, tets, patches = _block(3)
     mid = np.concatenate([pts, pts[tets[:, :2]].mean(axis=1)])            # stand-in midside nodes, past the corners
     t10 = np.concatenate([tets, len(pts) + np.repeat(np.arange(len(tets))[:, None], 6, axis=1)], axis=1)
-    v = FS.unpack(FS.pack(mid, [t10], patches))
+    v = SRB.unpack(FS.pack(mid, [t10], patches))
     assert v["header"]["n_points"] == len(pts)                            # the midside nodes are left out
 
 
 def test_the_cut_keeps_whole_elements_and_its_faces_move_with_the_plane():
     pts, tets, patches = _block(6)
-    v = FS.unpack(FS.pack(pts, tets, patches))
+    v = SRB.unpack(FS.pack(pts, tets, patches))
     P, T, N = v["points"].astype(np.float64), v["tets"].astype(np.int64), v["nbr"]
-    a = FS.crinkle(P, T, N, 0, 5.2)
-    b = FS.crinkle(P, T, N, 0, 2.9)
-    c = FS.crinkle(P, T, N, 0, 5.2, flip=True)
+    a = SRB.crinkle(P, T, N, 0, 5.2)
+    b = SRB.crinkle(P, T, N, 0, 2.9)
+    c = SRB.crinkle(P, T, N, 0, 5.2, flip=True)
     # the plane's own faces are element faces lying within one element of it (10/6 mm), on the kept side's rim
     cen = P[T[a["cut"][:, 0]][:, list(range(4))]].mean(axis=1)[:, 0]
     assert len(a["cut"]) > 0 and np.all(np.abs(cen - 5.2) < 10 / 6)
@@ -123,11 +124,11 @@ def test_a_gmsh_solid_ships_its_inside_with_the_heatmaps_own_figures(tmp_path):
     # (each element's size rides along for "Colour by size", live run 3: it has no limit, so it is no metric)
     assert fields and set(kept["values"]) == set(fields["metrics"]) | {"size"}
     assert FS.write(tmp_path, mesh, kept["values"])
-    v = FS.unpack((tmp_path / FS.SECTION_FILE).read_bytes())
+    v = SRB.unpack((tmp_path / FS.SECTION_FILE).read_bytes())
     n = sum(len(b) for b in mesh["tets"])
     assert v["header"]["n_tets"] == n and set(v["values"]) == set(fields["metrics"]) | {"size"}
     assert np.allclose(v["values"]["scaled_jacobian"], kept["values"]["scaled_jacobian"])
     # a box's six faces are its patches, and every skin face is on one of them
     assert len(v["patches"]) == 6 and not (v["nbr"] == -1).any()
-    cut = FS.crinkle(v["points"].astype(float), v["tets"].astype(np.int64), v["nbr"], 0, 10.0)
+    cut = SRB.crinkle(v["points"].astype(float), v["tets"].astype(np.int64), v["nbr"], 0, 10.0)
     assert len(cut["cut"]) > 20

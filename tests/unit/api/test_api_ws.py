@@ -530,7 +530,7 @@ def test_a_reaped_job_closes_with_the_lost_worker_sentence(monkeypatch):
         assert frame["type"] == "closing"
         assert "Job already" not in frame["text"]
         assert "worker" in frame["text"] and "lost" in frame["text"]
-        assert "run it again" in frame["text"]
+        assert "this chat" in frame["text"]
 
 
 def test_a_failed_job_without_a_record_never_closes_with_a_shrug(monkeypatch):
@@ -541,4 +541,17 @@ def test_a_failed_job_without_a_record_never_closes_with_a_shrug(monkeypatch):
         frame = json.loads(ws.receive_text())
         assert frame["type"] == "closing"
         assert frame["text"] != "Job already failed."
-        assert "marked failed" in frame["text"] and "run it again" in frame["text"]
+        assert "marked failed" in frame["text"]
+        # api R3: the way on is the card's Proceed, never a typed "run it again" (nothing acts on those words)
+        assert "Proceed" in frame["text"] and "run it again" not in frame["text"]
+
+
+def test_a_cancelled_job_without_a_record_says_the_card_starts_the_next_run(monkeypatch):
+    _wire(monkeypatch, job=SimpleNamespace(owner_id="user-1", status=JobStatus.cancelled,
+                                           final_result=None))
+    client = TestClient(_app)
+    with client.websocket_connect(f"/api/v1/ws/{_VALID_JOB_ID}/stream") as ws:
+        frame = json.loads(ws.receive_text())
+        assert frame["type"] == "closing"
+        assert "Cancelled by you." in frame["text"]
+        assert "Proceed" in frame["text"] and "run it again" not in frame["text"]

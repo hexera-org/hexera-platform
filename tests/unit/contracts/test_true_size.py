@@ -81,7 +81,7 @@ def test_a_run_reading_an_inch_file_as_millimetres_is_read_in_inches_and_says_so
     assert geo.interpretation.unit == "in" and geo.interpretation.scale_to_metres == 0.0254
     assert geo.interpretation.evidence == ts.CORRECTED
     assert said.startswith("Your part was confirmed at 384 x 443 x 23 mm, but its file read in mm makes it "
-                           "15 x 17 x 0.902 mm; I read the file in inches")
+                           "15 x 17 x 0.902 mm; the file is read in inches")
 
 
 def test_a_run_at_the_confirmed_size_is_left_as_it_is(monkeypatch):
@@ -124,17 +124,19 @@ def test_the_delivered_wall_off_by_a_unit_factor_is_refused_with_both_sizes(monk
              "geometry": {"interpretation": {"unit": "mm", "scale_to_metres": 0.001}}}
     v = g.check(state, tmp_path, _manifest([x / 25.4 for x in CONFIRMED]))
     assert v.wrong
-    # never a dead end: the unit that fits is named, with how to run it again
+    # never a dead end: the unit that fits is named - a plain notice, no first person and no phrase to type (lead
+    # decision 2); the next step is the cause's own (failure_cause.GO_AGAIN)
     assert g.reason(v, state) == (
         "Your part was confirmed at 384 x 443 x 23 mm, but the mesh came out 15 x 17 x 0.902 mm, 25.4 times "
-        "smaller - a unit mix-up, so I did not deliver it. Read in inches, the file is your part's size: say \"the "
-        "file is in inches\" and run it again, and it is built at that size.")
-    assert json.loads((tmp_path / g.FILE).read_text())["reason"] == g.reason(v, state)
-    # no unit fits (a factor of 12 from metres): check the unit on the part check, then run it again
+        "smaller - a unit mix-up, so it was not delivered. Read in inches, the file is your part's size.")
+    # the record carries no unread "reason" entry (pipeline_runtime D1): said() readers take the verdict and words
+    assert "reason" not in json.loads((tmp_path / g.FILE).read_text())
+    # no unit fits (a factor of 12 from metres): the unit on the part check is what sets the size
     v12 = g.check(state, tmp_path, _manifest([x * 12 for x in CONFIRMED]))
-    assert g.reason(v12, state).endswith("Check the unit beside the size on the part check, then run it again.")
+    assert g.reason(v12, state).endswith("The unit beside the size on the part check sets the size that gets meshed.")
     vx = g.check(state, tmp_path, _manifest([x * 5 for x in CONFIRMED]))
-    assert vx.status == "mismatch" and g.reason(vx, state).endswith("then run it again.")
+    assert vx.status == "mismatch" and g.reason(vx, state).endswith(
+        "The size on the part check is the size that gets meshed.")
 
 
 def test_the_delivered_wall_at_the_part_size_is_said_beside_the_delivery(monkeypatch, tmp_path):
@@ -218,4 +220,4 @@ def test_a_run_the_check_corrected_before_meshing_never_reaches_the_refusal(monk
     v = g.check(state, tmp_path, _manifest(staged))
     assert v.status == "match" and not v.wrong
     assert g.said(tmp_path)["words"].endswith(
-        "I read the file in inches so the mesh is built at the size confirmed on the check.")
+        "The file was read in inches so the mesh is built at the size confirmed on the check.")

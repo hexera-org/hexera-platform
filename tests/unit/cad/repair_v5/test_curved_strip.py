@@ -8,10 +8,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import quality as QL
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import quality as QL
+from meshpipeline.cad.repair.local_verify import Defect
 
 H = 8.0
 REV = {("F", 56): "F56", ("F", 57): "F57", ("F", 19): "F19", ("F", 26): "F26", ("F", 44): "F44"}

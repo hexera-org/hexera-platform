@@ -1,4 +1,4 @@
-// Responsibility: Plug the study screens into the workspace (loaded by ui/js/workspace/plugins.js).
+// Responsibility: Plug the study screens into the workspace (loaded by apps/console/public/static/js/workspace/plugins.js).
 // Boundaries: composition only: the registry and the workspace API in, installStudies does the rest.
 import * as registry from "../registry.js";
 import * as api from "../../api/workspace.js";

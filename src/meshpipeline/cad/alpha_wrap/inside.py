@@ -79,8 +79,6 @@ RIM_BAND = (0.25, 1.6)
 #: a skin face is a lid's when it lies on the lid's plane (within max(3 offsets, 3% of the half-size)) inside the
 #: disc and faces along its normal within this angle
 LID_FACE_DEG = 20.0
-#: a lid border point within this many alphas of the wall's section at the lid plane is put on it (the patch's edge)
-RIM_SNAP_ALPHAS = 0.5
 #: the projection back onto the part reaches this many offsets (the outside wrap's own: farther pulled the lid's
 #: corner points onto the wall and the patches came out half their size in the smoke)
 REACH_OFFSETS = 3.0
@@ -96,7 +94,6 @@ LOST_AREA_SHARE = 0.002
 #: a part face is one of the fluid's inside faces when its centre lies within this many offsets of the raw skin
 WET_OFFSETS = 3.0
 
-BIN_ARGS = ("--seeds",)
 #: a hole marked not an opening is closed only when at least this many of its PLANE_RAYS get out of the part (a mouth
 #: on its outside has about half of them)
 CLOSED_MIN_RAYS_OUT = PLANE_RAYS // 4

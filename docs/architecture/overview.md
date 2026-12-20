@@ -80,12 +80,12 @@ The console opens no database, no Redis and no object store. Everything it knows
 for. That is what lets it scale to zero, stay off the VPC, and deploy on its own schedule — and it
 is why a console change can never require a migration.
 
-**Accounts are env-backed today.** `CONSOLE_AUTH_USERS` carries email addresses and scrypt password
-hashes, delivered as a Secret Manager reference. It is a launch expedient, not an account system:
-there is no signup, no reset, no lockout, and no organisation boundary. Replacing it with database
-accounts is the next piece of work, and the tenant columns it will scope on
-(`Principal.organization_id`, `api_keys.organization_id`) are already carried and deliberately
-unused.
+**Accounts live in Identity Platform and the API's own tables.** Identity Platform holds the
+credential (email, password hash, verification, reset); the API holds the account (`organizations`,
+`users`, `memberships`, `credit_ledger`), provisioned by `POST /auth/session` from the verified ID
+token. Signup is on unless `CONSOLE_SIGNUP_ENABLED` turns it off. The old env-backed
+`CONSOLE_AUTH_USERS` list is gone from the code: see
+[identity-platform.md](../deployment/identity-platform.md).
 
 ## Three tiers (this is what keeps it sane)
 1. **Generic spine** (built once): the graph, the builder agent loop, the reviewer's
@@ -221,7 +221,7 @@ release component beside `app` and `mesh`, promoted by digest like the other two
 | dir | role |
 |---|---|
 | `contracts/` | the PORTS the product depends on: neutral protocols + types, importing nothing above themselves: `event_stream`, `mesh_execution`, `model_inference`, `object_storage`, `pipeline_execution`, `search`, `delivery_guard`, `rate_limit`, `dead_letter`, `mesh_timing`, `training_export`, `pipeline_state`, `review_outcome` |
-| `adapters/` | the IMPLEMENTATIONS, one directory per capability: `event_stream/redis`, `mesh_execution/{local,cloud_run_client,gcs_exchange}`, `model_inference/{deepseek,deepinfra,router,messages}`, `object_storage/{minio,factory}`, `pipeline_execution/{celery,celery_app,deferred,maintenance_tasks}`, `search/{searxng,tavily,factory}`, plus `delivery_guard/`, `rate_limit/`, `dead_letter/`, `mesh_timing/` and `_shared/{redis_client,resilience}` |
+| `adapters/` | the IMPLEMENTATIONS, one directory per capability: `event_stream/redis`, `mesh_execution/{local,cloud_run_client,gcs_exchange}`, `model_inference/{anthropic_api,openai_api,deepinfra,router,messages}`, `object_storage/{minio,factory}`, `pipeline_execution/{celery,celery_app,deferred,maintenance_tasks}`, `search/{searxng,tavily,factory}`, plus `delivery_guard/`, `rate_limit/`, `dead_letter/`, `mesh_timing/` and `_shared/{redis_client,resilience}` |
 | `runtime/` | the ONLY composition root: `composition` (settings → concrete adapter) + the thin process entrypoints `api_server`, `celery_worker`, `mesh_runner`, `run_job`, `migrate`, `metrics_server`, `startup`, `logging`, `observability/` |
 
 Product code above the contracts never imports an adapter and never selects a provider;
@@ -320,6 +320,7 @@ Tests: `tests/unit/application/test_policy_versions.py`,
 | **worker** | Celery worker running the pipeline | the LangGraph graph executes here |
 | **worker-geometry** | the geometry check: draws an upload and names its openings | the same image on its own `geometry_checks` queue, so an upload is drawn while a mesh runs rather than after it |
 | **worker-talk** | the engineer's chat: one turn per message | the same image on its own `engineer_talk` queue, 128 turns at once as threads of one process, so a message waits neither for another chat nor behind an upload's check |
+| **worker-study** | a study's worker engineers: one turn per study build | the same image on its own `study_workers` queue, four slots, so a study's builds never sit in front of a chat turn or an upload's check |
 | **worker-utility** | maintenance work (retention, reconciliation) | separate so a long mesh never blocks it |
 | **beat** | scheduled maintenance triggers | |
 | **postgres** | durable job, session, artifact and capture state | also the LangGraph checkpointer |

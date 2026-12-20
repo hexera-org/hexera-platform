@@ -36,25 +36,18 @@ def test_only_a_model_mostly_of_loose_surfaces_counts():
     assert LS.mostly_loose({}) is None and LS.mostly_loose(None) is None
 
 
-def test_hex_core_says_it_wraps_the_surfaces_first(supported, monkeypatch):
-    monkeypatch.setattr(LS, "wrap_on", lambda: True)
+def test_hex_core_says_it_wraps_the_surfaces_first(supported):
     row = _engine_row(_brief("bodyfit"))
     assert row["status"] == "pass"
     assert "wraps the loose surfaces into one closed wall first, then meshes the flow around" in row["label"]
     assert "can mesh this part" not in row["label"]
 
 
-def test_with_the_wrap_off_the_card_says_what_happens_instead(supported, monkeypatch):
-    monkeypatch.setattr(LS, "wrap_on", lambda: False)
-    row = _engine_row(_brief("bodyfit"))
-    assert "the wrap is off here" in row["label"] and "standard mesher meshes the surfaces as drawn" in row["label"]
-
-
-def test_another_flow_engine_meshes_them_as_drawn_and_wraps_only_when_that_fails(supported, monkeypatch):
-    monkeypatch.setattr(LS, "wrap_on", lambda: True)
+def test_another_flow_engine_meshes_them_as_drawn_and_promises_no_wrap(supported):
+    # the CFD ladder's wrap rung is gone: no other engine's line promises a wrap when the surfaces stop it
     row = _engine_row(_brief("snappy"))
-    assert "meshes the flow around the loose surfaces as drawn" in row["label"] and "wrapped into one closed" in \
-        row["label"]
+    assert "meshes the flow around the loose surfaces as drawn" in row["label"]
+    assert "gaps between them can stop it" in row["label"] and "wrapped" not in row["label"]
 
 
 def test_a_solid_model_or_internal_flow_keeps_the_card_as_it_was(supported):
@@ -83,7 +76,6 @@ def test_the_brief_reads_the_count_from_the_part_check(monkeypatch):
 
 
 def test_the_chat_gets_the_cards_words(monkeypatch):
-    monkeypatch.setattr(LS, "wrap_on", lambda: True)
     fact = LS.chat_count_fact({"loose_faces": YACHT})
     assert fact["the_model_is"] == LS.input_words(LS.mostly_loose({"loose_faces": YACHT}))
     how = fact["how_it_is_meshed_for_flow_around_it"]

@@ -23,7 +23,7 @@ from OCP.TopExp import TopExp  # noqa: E402
 from OCP.TopoDS import TopoDS_Compound, TopoDS_Shape  # noqa: E402
 from OCP.TopTools import TopTools_IndexedMapOfShape  # noqa: E402
 
-from meshpipeline.cad.repair_v4.ops.split import split_in_bodies  # noqa: E402
+from meshpipeline.cad.repair.ops.split import split_in_bodies  # noqa: E402
 
 
 def _map(shape, kind) -> list:

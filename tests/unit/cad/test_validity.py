@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from meshpipeline.cad.crossings import find_crossings
-from meshpipeline.cad.validity import check_file, check_triangles
+from meshpipeline.cad.validity import check_cad_file, check_surface_file, check_triangles
 
 
 def _icosphere(level: int = 3, centre=(0.0, 0.0, 0.0), radius: float = 1.0):
@@ -169,7 +169,7 @@ def test_brep_rules():
     assert opened.reasons[0].places[0]["at"]
 
 
-def test_check_file_reads_step_and_stl(tmp_path):
+def test_the_entry_points_read_step_and_stl(tmp_path):
     from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 
     from meshpipeline.cad.ingest.surface import write_binary_stl
@@ -178,21 +178,21 @@ def test_check_file_reads_step_and_stl(tmp_path):
     w.Transfer(_box(), STEPControl_AsIs)
     step = tmp_path / "box.step"
     w.Write(str(step))
-    r = check_file(step)
+    r = check_cad_file(step)
     assert r.kind == "brep" and r.clean, r.as_dict()
     p, f = _icosphere()
     stl = tmp_path / "ball.stl"
     write_binary_stl(stl, p[f])
-    r = check_file(stl)
+    r = check_surface_file(stl, "stl")
     assert r.kind == "triangles" and r.clean
     write_binary_stl(stl, p[f[3:]])
-    assert "open_boundary" in _codes(check_file(stl))
+    assert "open_boundary" in _codes(check_surface_file(stl, "stl"))
 
 
 def test_an_unreadable_file_is_a_reason_not_a_crash(tmp_path):
     bad = tmp_path / "broken.stl"
     bad.write_bytes(b"solid x\nendsolid x\n")
-    r = check_file(bad)
+    r = check_surface_file(bad, "stl")
     assert not r.clean and _codes(r) & {"unreadable", "empty"}
 
 

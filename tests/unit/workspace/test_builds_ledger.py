@@ -27,6 +27,8 @@ def _job(n: int, *, sid: str, payload: dict | None = None, cells: int | None = 1
     if status in ("succeeded", "failed"):
         fr = {"schema_version": 5, "status": status, "engine": "gmsh",
               **({"mesh_size": {"cells": cells}} if cells else {}),
+              # (a delivered mesh's record carries its review verdict: one with none reads "not reviewed")
+              **({"reviewer_verdict": "passed"} if status == "succeeded" else {}),
               **({"failure_detail": "The volume could not be filled."} if status == "failed" else {})}
     return SimpleNamespace(id=uuid.UUID(int=n), owner_id="u1", organization_id=None, status=status,
                            created_at=T0 + timedelta(hours=n), started_at=T0 + timedelta(hours=n),
@@ -121,7 +123,6 @@ async def test_a_later_build_takes_the_next_number_and_numbers_are_never_reused(
     repo.jobs = [jobs[0], jobs[2], _job(4, sid=str(sid))]
     rows = await DB.sync(_Db(), sid, repo=repo)
     assert [r.number for r in rows] == [1, 2, 3, 4] and rows[-1].job_id == uuid.UUID(int=4)
-    assert R.number_new([1, 2, 5], 2) == [6, 7]
 
 
 async def test_a_study_point_takes_the_number_reserved_for_its_job(part):

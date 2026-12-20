@@ -18,6 +18,7 @@ from tests._geometry_support import (
     source_ref,
     source_row,
 )
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.intake.admission_token as at
 import meshpipeline.agents.intake.agent as intake
@@ -46,6 +47,23 @@ _SUBMIT = {"domain": "duct internal", "request_txt": _R, "review_brief_txt": _B,
            "dimensionality": "3D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
            "mesh_engine": "gmsh", "mesh_fidelity": "standard", "engine_source": "user_direct",
            "engine_params": {"element_order": "2"}, "patches": _PATCHES}
+# A whole intake turn runs only on a kept route's part (every 3D flow is Opus's from the upload): the submit turns below
+# are the kept 2D flow route's (Opus read a 2D case and handed it on, kept_part.opus_off_2d), with the part's upload.
+_PATCHES_2D = [*_PATCHES, {"name": "frontAndBack", "type": "empty"}]
+_DECL_2D = {**_DECL, "dimensionality": "2D", "patches": _PATCHES_2D}
+_SUBMIT_2D = {**_SUBMIT, "dimensionality": "2D", "patches": _PATCHES_2D}
+
+
+def _kept_2d_state(gate: dict) -> dict:
+    """The submit turn's state on the kept 2D flow route: the upload as a run's state carries it, Opus's set_route
+    (two_d, opus off) on the user's message, and the real ownership check (agent._opus_part) says not Opus's."""
+    from meshpipeline.pipeline.geometry_state import geometry_ref
+    state = {"job_id": "j", "session_id": "s", "user_id": "u", "geometry": {"ref": kept_part.upload_ref()},
+             "messages": kept_part.opus_off_2d([{"role": "assistant", "content": un.QUESTION},
+                                                {"role": "user", "content": "go on"}], "internal_cfd"),
+             "intake_gate": gate}
+    assert not intake._opus_part(state, geometry_ref(state)), "the fixture is a part Opus owns"
+    return state
 
 
 # the confirmation grammar
@@ -116,16 +134,15 @@ def _approval(selection=None, msg_count=1, owner="u", session="s", **over):
     return rec, selection
 
 
-def _ok(rec, selection, msg_count=2, owner="u", session="s"):
-    return ap.verify(rec, owner_id=owner, session_id=session, selection=selection,
-                     user_msg_count=msg_count)
+def _ok(rec, selection, owner="u", session="s"):
+    return ap.verify(rec, owner_id=owner, session_id=session, selection=selection)
 
 
-def test_a_live_approval_verifies_on_exactly_the_next_message():
+def test_a_live_approval_verifies_whatever_was_typed_since():
+    """The card's Proceed is the only consent (wave 2): what the user typed since the plan was shown never refuses it
+    - a typed change withdraws the plan by itself (invalidate), and a typed yes never presses it."""
     rec, sel = _approval(msg_count=1)
-    assert _ok(rec, sel, msg_count=2)[0] is True     # the expected confirmation message
-    assert _ok(rec, sel, msg_count=3)[0] is False    # the user said something else since
-    assert _ok(rec, sel, msg_count=1)[0] is False
+    assert _ok(rec, sel)[0] is True                               # (verify takes no message count at all)
 
 
 def test_every_other_invalidation_clause():
@@ -139,7 +156,7 @@ def test_every_other_invalidation_clause():
     assert _ok(rec, _sel())[0] is False                           # selection REPLACED
     assert _ok(rec, es.propose("gmsh", session_id="s", owner_id="u", revision="r1",
                                user_msg_count=1))[0] is False     # only proposed
-    assert ap.verify(None, owner_id="u", session_id="s", selection=sel, user_msg_count=2)[0] is False
+    assert ap.verify(None, owner_id="u", session_id="s", selection=sel)[0] is False
 
 
 def test_snapshot_a_cannot_be_dispatched_by_a_confirmation_meant_for_b():
@@ -196,17 +213,14 @@ def test_a_supported_submit_persists_a_pending_snapshot_bound_to_everything():
     sel = es.select_from_structured_input(
         "gmsh", session_id="s", owner_id="u",
         revision=at.revision_of([{"role": "user", "content": "go on"}]))
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "assistant", "content": un.QUESTION},
-                          {"role": "user", "content": "go on"}],
-             "intake_gate": {"selection": sel, "admission": None}}
+    state = _kept_2d_state({"selection": sel, "admission": None})
 
     def _submit_with_token():
         tok = json.loads(_SEEN[-1]["content"])["preview_token"]
-        return _resp([_tc("submit_requirements", json.dumps({**_SUBMIT, "preview_token": tok}))])
+        return _resp([_tc("submit_requirements", json.dumps({**_SUBMIT_2D, "preview_token": tok}))])
 
     out = _run(state, [
-        _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL}))]),
+        _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL_2D}))]),
         _submit_with_token, _resp(content="unreached")])
 
     snap = out["intake_gate"]["approval"]
@@ -220,7 +234,7 @@ def test_a_supported_submit_persists_a_pending_snapshot_bound_to_everything():
     assert snap["summary"] == out["messages"][-1]["content"]
     assert snap["summary"].endswith(ap.PROCEED_ASK)   # the ask; the brief states them
     # the stored payload is the exact submission - what the builder will consume
-    assert ap.builder_payload(snap)["patches"] == _PATCHES
+    assert ap.builder_payload(snap)["patches"] == _PATCHES_2D
     assert ap.builder_payload(snap)["request_txt"] == _R
 
 
@@ -228,17 +242,14 @@ def _submit_turn(gate_approval=None):
     sel = es.select_from_structured_input(
         "gmsh", session_id="s", owner_id="u",
         revision=at.revision_of([{"role": "user", "content": "go on"}]))
-    state = {"job_id": "j", "session_id": "s", "user_id": "u",
-             "messages": [{"role": "assistant", "content": un.QUESTION},
-                          {"role": "user", "content": "go on"}],
-             "intake_gate": {"selection": sel, "admission": None, "approval": gate_approval}}
+    state = _kept_2d_state({"selection": sel, "admission": None, "approval": gate_approval})
 
     def _submit_with_token():
         tok = json.loads(_SEEN[-1]["content"])["preview_token"]
-        return _resp([_tc("submit_requirements", json.dumps({**_SUBMIT, "preview_token": tok}))])
+        return _resp([_tc("submit_requirements", json.dumps({**_SUBMIT_2D, "preview_token": tok}))])
 
     return _run(state, [
-        _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL}))]),
+        _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL_2D}))]),
         _submit_with_token, _resp(content="unreached")])
 
 
@@ -279,10 +290,16 @@ async def _never(*_a, **_k):
     raise AssertionError("a typed message reached the approval authority")
 
 
-def _route(user_message, approval, selection):
+def _route(user_message, approval, selection, *, owned: bool = False):
+    """One typed turn at the plan step through the chat route. By default on a real kept route - an FEA shell (the
+    stage settled shell), which Opus does not mesh - so the intake's own plan-step reading runs as it does in the
+    product (reaudit R7: it used to patch engineer_chat.cfd_path False on a through-flow STEP part, which is Opus's).
+    owned=True leaves the through-flow STEP part as it is: Opus's."""
     sid = uuid.UUID("bbbbcccc-2222-4222-b222-bbbbbbbbbbbb")
     msgs = [{"role": "user", "content": "earlier"}]
     session = _session_with(approval, selection, msgs)
+    if not owned:
+        session.purpose, session.input_kind, session.domain = "structural", "solid", None
     repo = MagicMock()
     repo.get_internal = AsyncMock(return_value=session)
     repo.get_for_owner = AsyncMock(return_value=session)
@@ -308,9 +325,11 @@ def _route(user_message, approval, selection):
           patch("meshpipeline.agents.intake.agent.node_intake", _fake_intake),
           patch.object(ap, "confirm_pending_approval", _never),
           patch("meshpipeline.application.pipeline_run.dispatch", _never),
-          # the intake's own approval flow, as it runs off Opus's route (an ECXML thermal model, an FEA shell or a
-          # part with named roles): every CFD session from CAD or a triangle file is Opus's (engineer_chat.cfd_path)
-          patch("meshpipeline.application.engineer_chat.cfd_path", lambda _s: False)):
+          # (the stage's settled choice: a shell on the kept route; Opus's solid is never this)
+          patch("meshpipeline.application.shell_check.confirmed_choice",
+                lambda *_a, **_k: ("solid" if owned else "shell", "")),
+          patch("meshpipeline.application.shell_check.stage_choice",
+                lambda *_a, **_k: "solid" if owned else "shell")):
         body = SimpleNamespace(session_id=sid, content=user_message)
         resp = asyncio.run(chat_mod.chat_message(body, owner_id="alice"))
     return resp, calls, repo
@@ -326,6 +345,27 @@ def test_a_yes_in_words_starts_nothing_keeps_the_plan_and_points_at_proceed(said
     assert resp.done is False and resp.job_id is None and calls["intake"] == 0, said
     assert resp.reply == msg.PRESS_PROCEED and resp.awaiting_confirmation is True
     assert repo.set_intake_gate.call_args_list[-1][0][2]["approval"]["status"] == ap.AWAITING
+
+
+@pytest.mark.parametrize("said", ["yes, proceed", "maybe", "change the engine to gmsh"])
+def test_on_opus_part_a_typed_turn_at_the_plan_step_is_opus_to_answer(said, monkeypatch):
+    """R7's owned twin: the same plan step on the through-flow STEP part goes to Opus, and no word rule of the intake
+    reads it: the approval authority, the intake node and a dispatch never run, and the plan stands."""
+    from meshpipeline.agents.intake import message as msg
+    from meshpipeline.application import engineer_chat as EC
+    seen: list = []
+    real = msg._to_engineer
+    monkeypatch.setattr(msg, "_to_engineer", lambda rev: seen.append(rev) or real(rev))
+    rec, sel = _approval(msg_count=1)
+    session = _session_with(rec, sel, [])
+    assert EC.owns(session) and EC.applies(session)
+    try:
+        _, calls, repo = _route(said, rec, sel, owned=True)
+    except Exception:   # noqa: BLE001 - what Opus's own turn does after the hand-off is not under test here
+        calls, repo = {"intake": 0}, None
+    assert seen and calls["intake"] == 0, said
+    for c in (repo.set_intake_gate.call_args_list if repo else []):
+        assert c[0][2]["approval"]["status"] == ap.AWAITING            # the plan is never withdrawn by words
 
 
 def test_an_ambiguous_reply_asks_once_and_dispatches_nothing():
@@ -351,8 +391,7 @@ def test_after_a_clarification_the_users_next_clear_answer_still_dispatches():
     deferred = ap.defer(rec)
     assert deferred["expected_confirmation_msg_count"] == 3      # moved with the question
     assert ap.is_live(deferred) and deferred["status"] == ap.AWAITING
-    assert _ok(deferred, sel, msg_count=3)[0] is True            # the answer after the hedge
-    assert _ok(deferred, sel, msg_count=2)[0] is False
+    assert _ok(deferred, sel)[0] is True            # the press after the hedge
     assert ap.defer(deferred)["deferred_count"] == 2             # hedging again defers again
 
 
@@ -487,18 +526,11 @@ def test_a_summary_shown_by_a_nudged_turn_dispatches_on_the_users_real_yes():
     assert resp.ok and resp.job_id
 
 
-def test_a_stale_or_replaced_snapshot_refuses_to_dispatch():
+def test_a_replaced_snapshot_refuses_to_dispatch():
     rec, sel = _approval(msg_count=1, owner="alice", session=_SID)
-    # the user has said something else since the summary was shown
-    resp, payload, made = _dispatch_once(
-        {"selection": sel, "admission": None, "approval": rec},
-        msgs=[{"role": "user", "content": "a"}, {"role": "user", "content": "b"},
-              {"role": "user", "content": "yes"}])
-    assert made == [] and payload is None
-    assert "did not start anything" in resp.message
-
-    # and a snapshot whose selection was replaced
+    # (what the user typed since the plan was shown no longer refuses the press: the card's Proceed is the consent)
+    # a snapshot whose selection was replaced
     resp2, payload2, made2 = _dispatch_once(
         {"selection": _sel(owner="alice", session=_SID), "admission": None, "approval": rec})
     assert made2 == [] and payload2 is None
-    assert "did not start anything" in resp2.message
+    assert resp2.message.startswith("Nothing started:") and "Press Proceed on the card" in resp2.message

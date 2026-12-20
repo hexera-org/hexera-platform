@@ -52,10 +52,10 @@ ASK_LINE = "To start the mesh, press Proceed on the card."
 #: ...as it was asked before 18 Dec, when a yes in words started it: kept conversations still hold it
 ASKED_BEFORE = "Start the mesh now?"
 #: the answer to a "wait"
-HOLD_LINE = "OK, I won't start yet. Tell me when you're ready, or add anything else you want first."
+HOLD_LINE = "OK, not started yet. Press Proceed on the card when you're ready."
 #: the answer to "OK" to the flow conditions the plan assumed (CFDREQ-37): the plan line stands just above it, so it is
 #: never said a second time (owner, 2026-12-01: the same line twice "reads badly")
-KEPT_LINE = "OK, I'll keep those. Press Proceed when you're ready."
+KEPT_LINE = "OK, those are kept. Press Proceed when you're ready."
 
 #: words that carry nothing in a go ("all right, I'm good to mesh", "ok great, let's go")
 _FILLER = frozenset({
@@ -409,18 +409,16 @@ def asked_last(messages: Iterable[Mapping]) -> bool:
 #: the reading did not land in time: the card follows it
 STILL_READING = "Still reading that one. The list on the card will show it in a moment."
 #: not read now (the part still measured, or nothing to read it): the yes reads it first (NOTE-5)
-READ_BEFORE_RUN = "Kept. I'll read it before the mesh starts."
-#: NOTE-25: words the checklist takes nothing from are kept for the run and said to be kept, never turned away
-KEPT_RULE = "NOTE-25"
-#: CHAT-new2: what words that set nothing do, said as it is - never "I'll keep that in mind" (an empty promise the run
-#: box then contradicted one line later: "Not applied: ... no mesh setting of ours matches it yet", 3 Dec)
-CHAT_TRUE_RULE = "CHAT-new2"
+READ_BEFORE_RUN = "Kept. It is read before the mesh starts."
+# NOTE-25: words the checklist takes nothing from are kept for the run and said to be kept, never turned away.
+# CHAT-new2: what words that set nothing do, said as it is - never "I'll keep that in mind" (an empty promise the run
+# box then contradicted one line later: "Not applied: ... no mesh setting of ours matches it yet", 3 Dec)
 #: NOTE-25 / CHAT-new2: the fallback when the checklist took nothing from a statement of context ("the part is cast
 #: aluminium"): it sets nothing, and that is said
 NOT_READ = "That doesn't set anything on the mesh, so nothing on the plan changes."
 #: ... when the words asked something of the mesh no setting of ours matches ("make it a good quality mesh please"):
 #: their own words, whole, and that nothing changes for them
-NOT_READ_MESH = "No mesh setting of ours matches that, so nothing on the plan changes for it."
+NOT_READ_MESH = "No mesh setting matches that, so nothing on the plan changes for it."
 #: words that ask something of the mesh itself, beside the requirement words ("a nice mesh", "make the mesh good")
 _OF_THE_MESH = re.compile(r"\bmesh\w*\b", re.I)
 
@@ -450,16 +448,16 @@ def geometry_edit(text: str) -> bool:
     """NOTE-25: the words ask for a change to the part itself (removing or filling its features), which no mesh makes."""
     return bool(_GEOMETRY_EDIT.search(str(text or "")))
 #: a picture with no words: what the product does with it (NOTE-16)
-PICTURE_ONLY = ("I've kept the picture. I don't read pictures myself, so tell me what you want there, for example "
-                "\"1 mm here\", or click the spot on the model.")
+PICTURE_ONLY = ("The picture is kept. Pictures are not read here, so nothing is set from it; a size goes on the spot "
+                "clicked on the model.")
 #: a picture with words: kept and shown, never read itself - the place comes from the words or a click (NOTE-16)
-PICTURE_NOTE = ("I've kept the picture with your note, but I don't read pictures myself, so the place comes from "
-                "your words or a face you click.")
+PICTURE_NOTE = ("The picture is kept with your note. Pictures are not read here, so the place comes from your "
+                "words or a face you click.")
 #: no checklist on this model before the run: kept, read when the mesh is built (said by `kept_line`) - the result
 #: tells each ask back, applied or not (NOTE-12), so this is no empty promise
 NO_CHECKLIST = "It's read when the run starts, and the result says whether this mesher could apply it."
 #: after the flow reader's own lines: on a flow mesh what is applied depends on the mesher
-CONFIRM_ON_RESULT = "I'll confirm on the result whether this mesher could apply it."
+CONFIRM_ON_RESULT = "The result says whether this mesher could apply it."
 #: what a requirement plainly holds, said back when it is kept for the run: "0.5 mm", "y+ of 1", "3 layers"
 _PLAIN_BITS = re.compile(
     r"\by\s*\+\s*(?:of|=|:|at|around|about|below|under)?\s*(?:about\s*|around\s*|~\s*)?\d+(?:[.,]\d+)?|"
@@ -468,8 +466,8 @@ _PLAIN_BITS = re.compile(
 
 
 def kept_line(text: str, faces: Iterable[Mapping] = ()) -> str:
-    """A requirement kept for the run where nothing reads it before (no checklist on this route), said in the first
-    person with the size and the face plainly in the message - never as applied, never as unreadable."""
+    """A requirement kept for the run where nothing reads it before (no checklist on this route), said as a plain
+    notice with the size and the face plainly in the message - never as applied, never as unreadable."""
     bits: list[str] = []
     for m in _PLAIN_BITS.finditer(str(text or "")):
         bit = " ".join(m.group(0).split())
@@ -478,14 +476,12 @@ def kept_line(text: str, faces: Iterable[Mapping] = ()) -> str:
     picked = [f for f in faces or () if isinstance(f, Mapping)]
     what = _and(bits) if bits else "that"
     where = f" on {face_words(picked)}" if picked else ""
-    return f"I've kept {what}{where} for the mesh. {NO_CHECKLIST}"
+    return f"Kept {what}{where} for the mesh. {NO_CHECKLIST}"
 
 
 # #
 # NOTE-24: an element or cell count typed at the plan step is a checklist row
 # #
-#: a count typed at the plan step ("keep it under 1.5 million elements") is a row of the checklist, read in code
-COUNT_RULE = "NOTE-24"
 #: the number of a count and its multiplier as typed ("1.5 million", "800k", "500,000", "2M")
 _C_NUM = r"(?P<num>\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?P<mult>k|thousand|m|mil|mill?ion|millions|mio|b|bn|billion)?"
 _C_NOUN = r"(?P<noun>elements?|cells?|tets?|tetrahedra|hexes|hexahedra)"
@@ -512,8 +508,6 @@ _C_REPLACED = re.compile(r"\b(?:instead of|rather than|from|not)\s+$", re.I)
 _C_AFTER_BOUND = {"ceiling": re.compile(r"^\s*(?:max(?:imum)?|at most|tops|or (?:less|fewer)|at the most)\b", re.I),
                   "floor": re.compile(r"^\s*(?:min(?:imum)?|at least|or more)\b", re.I)}
 _C_RANGE_AFTER = re.compile(r"^\s*(?:-|–|to)\s*\d", re.I)
-#: the bound in the reply's words: "under", "at least", "about"
-_C_SAID = {"ceiling": "under", "floor": "at least", "target": "about"}
 _C_CARD = {"ceiling": "at most", "floor": "at least", "target": "about"}
 
 
@@ -591,12 +585,12 @@ def count_rows(note: Mapping, *, flow: bool, note_id: str = "") -> list[dict]:
 
 
 def count_line(row: Mapping, *, total: bool = False) -> str:
-    """NOTE-24: the plain sentence for a count row: "I'll keep it under 1.5 million elements."; `total` (something
+    """NOTE-24: the plain sentence for a count row: "The mesh stays under 1.5 million elements."; `total` (something
     else was set in the same message: NOTE-xx, the count is the budget for all of it) says "in total"."""
     c = row.get("count") or {}
     said = f"{c.get('typed')} {c.get('noun') or 'elements'}" + (" in total" if total else "")
-    return {"ceiling": f"I'll keep it under {said}.", "floor": f"I'll make it at least {said}.",
-            "target": f"I'll aim for about {said}."}.get(str(c.get("what")), f"I'll aim for about {said}.")
+    return {"ceiling": f"The mesh stays under {said}.", "floor": f"The mesh gets at least {said}.",
+            "target": f"The mesh aims for about {said}."}.get(str(c.get("what")), f"The mesh aims for about {said}.")
 
 
 def count_clash(view: Mapping | None, rows: Iterable[Mapping]) -> str:
@@ -625,16 +619,6 @@ def count_words(n: float | None) -> str:
         m = n / 1_000_000.0
         return f"about {m:.1f} million" if m < 10 else f"about {m:.0f} million"
     return f"about {float(f'{max(n, 1):.2g}'):,.0f}"
-
-
-def minutes_words(m: float | None) -> str:
-    """A run's time in plain words: "8 minutes", "2.5 hours"."""
-    m = max(1, int(m or 0))
-    return f"{m} minute{'s' if m != 1 else ''}" if m < 90 else f"{m / 60.0:.1f} hours"
-
-
-def usual_minutes(side: Mapping) -> int:
-    return int(side.get("usual_minutes") or side.get("minutes") or 0)
 
 
 def cost_mine(view: Mapping | None, rows) -> dict | None:
@@ -768,7 +752,7 @@ def _count_cost_line(cost: Mapping, *, asked_typed: str = "") -> str:
 
 
 #: a guessed place
-CLICK_IF_ELSEWHERE ="That's my guess from your words; click it on the model if you meant another spot."
+CLICK_IF_ELSEWHERE = "That place is a guess from your words; click it on the model if you meant another spot."
 #: the most rows said in one reply
 MAX_SAID = 3
 
@@ -806,7 +790,7 @@ def _cap(text: str) -> str:
 
 
 def _done_what(row: Mapping) -> str:
-    """What a row sets, said in the first person: "set 1 mm elements", "set a finer mesh", "noted “...”"."""
+    """What a row sets, after "Done: ": "set 1 mm elements", "set a finer mesh", "noted “...”"."""
     size = str(row.get("size") or "")
     if size == "finer":
         return "set a finer mesh"
@@ -867,8 +851,8 @@ def which_one_line(u: Mapping) -> str:
     if not isinstance(n, int) or isinstance(n, bool) or n < 2:
         return ""
     noun = str(u.get("noun") or "place")
-    return (f"There are {n} {plural(noun)} on this part and I can't tell which one you mean, so I haven't set it "
-            f"anywhere yet. Click it on the model and send that again.")
+    return (f"There are {n} {plural(noun)} on this part and the words don't say which one, so it isn't set "
+            f"anywhere yet. A click on the one meant on the model places it.")
 
 
 def none_line(u: Mapping) -> str:
@@ -878,13 +862,8 @@ def none_line(u: Mapping) -> str:
     if not noun:
         return ""
     found = str(u.get("found") or "").strip()
-    return (f"I couldn't find any {plural(noun)} on this part" + (f" (it has {found})" if found else "")
-            + ", so I haven't set that anywhere. Click the face you mean and send that again.")
-
-
-def none_found(note: Mapping, view: Mapping | None, *, note_id: str = "") -> bool:
-    """NOTE-23: this message has a phrase naming a kind of place the part has none of - `none_line` is its fallback."""
-    return view is not None and any(none_line(u) for u in mine(note, view, note_id=note_id)[1])
+    return (f"This part has no {plural(noun)}" + (f" (it has {found})" if found else "")
+            + ", so that isn't set anywhere. A click on the face meant places it.")
 
 
 # #
@@ -948,7 +927,7 @@ def after_turn(waiting: Mapping | None, *, text: str, faces: bool) -> tuple[str,
 
 
 #: the reading failed (the model step did not answer): the note stays, and the run reads it again
-READ_FAILED = "I couldn't read that one just now. It's kept, and it will be read again when the mesh starts."
+READ_FAILED = "That one could not be read just now. It's kept, and it will be read again when the mesh starts."
 
 
 def pictures_of(note: Mapping) -> list[Mapping]:
@@ -974,8 +953,7 @@ def mine(note: Mapping, view: Mapping | None, *, note_id: str = "") -> tuple[lis
     return rows, unsure
 
 
-#: CHAT-new1: the reply says EVERY ask in the message - each one the reader holds, with how it will be met
-ASKS_RULE = "CHAT-new1"
+# CHAT-new1: the reply says EVERY ask in the message - each one the reader holds, with how it will be met
 _ASK_SET = "set"
 
 
@@ -1001,11 +979,11 @@ def ask_said(a: Mapping) -> str:
     how = str(a.get("how") or "")
     what = " ".join(str(a.get("what") or "").split())
     if how == "dropped":
-        return f"I can't use part of that: {a.get('why') or what}."
+        return f"Part of that can't be used: {a.get('why') or what}."
     why = str(a.get("why") or "")
     if how == "not_here":
         return f"“{what}” isn't used on this mesh: {why}."
-    return f"I can't set “{what}”: {why}."
+    return f"“{what}” can't be set: {why}."
 
 
 def fixed_reply(note: Mapping, view: Mapping | None) -> str:
@@ -1034,7 +1012,7 @@ def reply_for(note: Mapping, view: Mapping | None, *, note_id: str = "") -> str:
     pictures = pictures_of(note)
     if not said:
         if faces:
-            return f"Got {face_words(faces)}. What do you want there? For example \"1 mm here\"."
+            return f"Got {face_words(faces)}. Nothing is set there yet."
         return PICTURE_ONLY
     if view is None:
         return kept_line(text, faces) + (f" {PICTURE_NOTE}" if pictures else "")
@@ -1059,7 +1037,7 @@ def reply_for(note: Mapping, view: Mapping | None, *, note_id: str = "") -> str:
         guessed = guessed or guess
     done += [f"set {' '.join(str(a['what']).split())}" for a in asks if a.get("how") == _ASK_SET]
     if done:
-        out.append(f"I've {_and(done)}.")
+        out.append(f"Done: {_and(done)}.")
     if len(rows) > MAX_SAID:
         out.append(f"There are {len(rows) - MAX_SAID} more in the list.")
     if guessed:
@@ -1074,7 +1052,7 @@ def reply_for(note: Mapping, view: Mapping | None, *, note_id: str = "") -> str:
     # (NOTE-26: what it does to the mesh is its own line after this one - plan_reply.count_owed)
     for u in unsure[:MAX_SAID]:
         what = str(u.get("words") or u.get("quote") or "").strip()
-        out.append(which_one_line(u) or none_line(u) or f"I couldn't tell where “{what}” is. Click it on the model and send it again.")
+        out.append(which_one_line(u) or none_line(u) or f"Where “{what}” is isn't clear, so it isn't set. A click on the model places it.")
     flow = [_cap(x) for x in _lines_mine(view.get("lines") or (), said, asks=view.get("asks"))][:MAX_SAID]
     if flow:
         # the flow reader's own lines the asks do not say already (the engine the words name, ...)
@@ -1184,9 +1162,9 @@ def lines_mine(view: Mapping | None, text: str) -> list[str]:
                                          asks=(view or {}).get("asks"))][:MAX_SAID]
 
 
-__all__ = ["ASKS_RULE", "CHAT_TRUE_RULE", "ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "NOTE", "QUESTION",
+__all__ = ["ask_said", "asks_mine", "ASK", "ASKED_BEFORE", "ASK_LINE", "BOTH", "CLICK_RULE", "GO", "HOLD", "HOLD_LINE", "INTAKE", "KEPT_LINE", "NOTE", "QUESTION",
            "QUESTION_RULE", "RULE", "WAITING", "about_the_mesh", "after_turn", "points_only", "waiting_ask",
-           "answers_another_question", "asked_last", "asks", "COUNT_RULE", "count_asks", "count_clash",
-           "count_line", "count_rows", "exact_go", "KEPT_RULE", "asks_of_the_mesh", "geometry_edit", "kept_reply", "took_nothing", "face_words", "fixed_reply", "lines_mine",
-           "mesh_question", "mine", "never_go", "none_found", "none_line", "pictures_of", "plain_face_rows", "plan_change", "plural", "reading",
+           "answers_another_question", "asked_last", "asks", "count_asks", "count_clash",
+           "count_line", "count_rows", "exact_go", "asks_of_the_mesh", "geometry_edit", "kept_reply", "took_nothing", "face_words", "fixed_reply", "lines_mine",
+           "mesh_question", "mine", "never_go", "none_line", "pictures_of", "plain_face_rows", "plan_change", "plural", "reading",
            "reply_for", "requirement_content", "row_place", "row_what", "which_one_line"]

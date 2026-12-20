@@ -51,7 +51,10 @@ def _sizes() -> dict:
 
 
 def _check(plan_state: str = "sized") -> dict:
-    return {"status": "ready", "named": True, "skin": True, "route": "fea", "pictures": [], "proposal": {
+    # `opus` false: a kept route's FEA stage (a shell part) - planned sizes, offers and the "Your model" rows are served
+    # only where no Opus path owns the part (api/v1/geometry _opus_reads); test_geometry_stage_offers, _rows and
+    # _live_order use this check too
+    return {"status": "ready", "named": True, "skin": True, "route": "fea", "pictures": [], "opus": False, "proposal": {
         "part": "block", "input_kind": "solid-body", "size_mm": [200.0, 100.0, 100.0], "unit": "mm",
         "unit_basis": "file", "notes": [], "openings": [], "faces": [], "holes": []},
         "fea": {"question": "Is this your part and are the units right?", "bodies": 1, "clean": True,

@@ -1,5 +1,5 @@
 # Responsibility: Own the intake's standard questionnaire - the fixed steps of each route, in order, their fixed words and buttons, which of them comes next, and the plan the application submits itself - so the order of a chat is the application's, never the model's mood.
-# Owns: the step ids, the reading of a conversation back into steps, the CFD flow-conditions question and the flow-kind question, the reading of their answers, the FEA and CFD plans built from what the user confirmed, and the line an off-script answer returns to.
+# Owns: (the step ids and the tests' reading of a conversation back into steps are tests/unit/agents/intake/flow_steps.py) the CFD flow-conditions question and the flow-kind question, the reading of their answers, the FEA and CFD plans built from what the user confirmed, and the line an off-script answer returns to.
 # Boundaries: pure over the conversation, except ScriptedPlanTurn, which only ever calls the intake executor's own tools (every gate - selection, admission token, validation, approval - still applies), and geometry_flow_facts, which reads the stored geometry check once its naming has landed. It stores nothing.
 # Collaborates with: agents/intake/agent.py (runs the turn), agents/intake/message.py (asks the application's own questions), application/purpose_map.py (the purpose and analysis questions), agents/intake/approval.py (the plan line).
 """THE STANDARD QUESTIONNAIRE.
@@ -50,27 +50,7 @@ from typing import Any
 from meshpipeline.application import flow_kind as _fk
 from meshpipeline.contracts import flow_conditions as _FC
 
-#: THE STEP IDS - what a test reads a conversation as, whatever prose the model wrote.
-PURPOSE = "purpose"
-PURPOSE_CLARIFY = "purpose_clarify"
-FLOW_KIND = "flow_kind"
-STAGE = "stage"
-CONFIRMED = "confirmed"
-ANALYSIS = "analysis"
-FLOW_QUESTION = "flow_conditions"
-PLAN = "plan"
-READING = "reading_notes"
-STARTED = "started"
-UNIT = "unit"
-#: the model's own words: a brief answer to an off-script message
-ANSWER = "answer"
-
 ROUTE_FEA, ROUTE_CFD = "fea", "cfd"
-#: The standard sequence of each route (FEA; CFD external and internal share one shape).
-STANDARD: dict[str, tuple[str, ...]] = {
-    ROUTE_FEA: (PURPOSE, STAGE, CONFIRMED, ANALYSIS, PLAN, STARTED),
-    ROUTE_CFD: (PURPOSE, STAGE, CONFIRMED, PLAN, FLOW_QUESTION, STARTED),
-}
 
 _DIGIT = re.compile(r"\d")
 _SIZE = re.compile(r"Part size: (\d+) x (\d+) x (\d+) mm")
@@ -87,14 +67,19 @@ def _found(rx: re.Pattern, text: Any) -> re.Match | None:
 
 #: THE FLOW-CONDITIONS QUESTION's two leads (one per flow kind) - fixed; only the proposal in it
 #: follows a fluid or speed the user already named. It comes under the plan, which is built on it.
-EXTERNAL_LEAD = "For the flow around it, I've assumed"
-INTERNAL_LEAD = "For the flow through it, I've assumed"
+#: A plain notice, never the first person or "tell me what to change" (wave-6 G, intake D5): its two buttons
+#: (CONDITIONS_CHOICES) are the way on.
+EXTERNAL_LEAD = "For the flow around it, the plan assumes"
+INTERNAL_LEAD = "For the flow through it, the plan assumes"
 #: CHAT-new6: the leads once the user named the fluid or the speed - what they typed is never said as assumed
-EXTERNAL_TAKEN = "For the flow around it, I'm using"
-INTERNAL_TAKEN = "For the flow through it, I'm using"
-_PROPOSAL = " {fluid} at {speed}{inlet}, with {wall} - OK, or tell me what to change."
-#: the leads while the question came before the plan (rulebook 121 and earlier): a stored conversation still reads
-EARLIER_LEADS = ("What flows around it, and how fast?", "What flows through it, and how fast?")
+EXTERNAL_TAKEN = "For the flow around it, the plan uses"
+INTERNAL_TAKEN = "For the flow through it, the plan uses"
+_PROPOSAL = " {fluid} at {speed}{inlet}, with {wall}."
+#: the leads while the question came before the plan (rulebook 121 and earlier), and in the first person (before
+#: 20 Dec): a stored conversation still reads
+EARLIER_LEADS = ("What flows around it, and how fast?", "What flows through it, and how fast?",
+                 "For the flow around it, I've assumed", "For the flow through it, I've assumed",
+                 "For the flow around it, I'm using", "For the flow through it, I'm using")
 _LEADS = (EXTERNAL_LEAD, INTERNAL_LEAD, EXTERNAL_TAKEN, INTERNAL_TAKEN, *EARLIER_LEADS)
 #: the wall treatments' words and the plan's conditions sentence are contracts/flow_conditions' (CFDREQ-8): the run
 #: reads the same sentence back, so what the plan says is what the mesh uses
@@ -156,10 +141,8 @@ def _upload_greeting() -> str:
 
 
 def is_upload_greeting(text: Any) -> bool:
-    """The upload's greeting - today's, or the question an older session opened with."""
-    from meshpipeline.api.v1.upload import EARLIER_UPLOAD_ACKNOWLEDGEMENTS
-    t = str(text or "").strip()
-    return t == _upload_greeting() or t in EARLIER_UPLOAD_ACKNOWLEDGEMENTS
+    """The upload's greeting (said only on an upload no Opus path owns: api/v1/upload.upload_greeting)."""
+    return str(text or "").strip() == _upload_greeting()
 
 
 def plan_line(messages: Iterable[Any] = (), payload: Any = None) -> str:
@@ -175,62 +158,6 @@ def plan_line(messages: Iterable[Any] = (), payload: Any = None) -> str:
 def _ends_with(text: Any, line: str) -> bool:
     t = str(text or "").strip()
     return bool(line) and (t == line or t.endswith("\n\n" + line))
-
-
-#: said until 18 Dec 2026 to a yes typed before the notes were read; chats kept from then still hold it
-READING_FIRST_SAID = "Reading your last requirement first; the run starts as soon as it's read."
-
-
-def step_of(text: Any) -> tuple[str, ...]:
-    """The step(s) one assistant message is: one id, or (ANSWER, step) for a brief answer the
-    application closed with a step's own words. Any other message is the model's answer."""
-    from meshpipeline.application import purpose_map as pm
-    from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
-    from meshpipeline.application.geometry_hold import DRAWING_MARK
-
-    t = str(text or "").strip()
-    if not t:
-        return ()
-    if is_upload_greeting(t):
-        return (PURPOSE,)
-    if t.startswith(DRAWING_MARK):
-        return (STAGE,)
-    if t.startswith(CONFIRMED_MARK):
-        return (CONFIRMED,)
-    if t == READING_FIRST_SAID:
-        return (READING,)
-    from meshpipeline.agents.intake import plan_talk as PT
-    from meshpipeline.agents.intake.message import PRESS_PROCEED
-    if t in (PT.ASK_LINE, PT.ASKED_BEFORE, PT.HOLD_LINE, PT.KEPT_LINE, PRESS_PROCEED):
-        # NOTE-18: the one go question is the plan step asking again, in fewer words; "not starting yet" is too, and
-        # so is "I'll keep those" (the OK to the conditions the plan assumed, CFDREQ-37), and the one line a go typed
-        # in words gets: the card's Proceed starts it (CHAT-card1)
-        return (PLAN,)
-    if is_conditions_question(t):
-        return (FLOW_QUESTION,) if any(t.startswith(lead) for lead in _LEADS) \
-            else (ANSWER, FLOW_QUESTION)
-    lines = [(q, PURPOSE_CLARIFY) for q in pm.QUESTIONS.values()]
-    from meshpipeline.agents.intake.approval import REPAIR_PROCEED_ASK
-    lines += [(q, FLOW_KIND) for q in FLOW_KIND_ASKED]
-    lines += [(pm.ANALYSIS_QUESTION, ANALYSIS), (plan_line(), PLAN),
-              (REPAIR_PROCEED_ASK, PLAN)]
-    for line, step in lines:
-        if t == line:
-            return (step,)
-        if _ends_with(t, line):
-            head = t[: -len(line)].strip()
-            # the plan's own lead lines (what changed, a coming-soon note) are part of the step
-            return (step,) if step == PLAN and _plan_lead(head) else (ANSWER, step)
-    return (ANSWER,)
-
-
-def _plan_lead(head: str) -> bool:
-    from meshpipeline.agents.intake import approval as ap
-    from meshpipeline.application import purpose_map as pm
-
-    h = head.strip()
-    return (not h or h.startswith("Changed from the ") or h.startswith(ap.NOTHING_CHANGED)
-            or any(h == pm.coming_soon_note(k) for k in pm.ANALYSIS_KEYS if pm.coming_soon_note(k)))
 
 
 def latest_declaration(messages) -> str:
@@ -254,31 +181,6 @@ def route_of(messages: Iterable[Any]) -> str:
     return ROUTE_FEA if pm.reading_for(msgs).route == pm.ROUTE_FEA else ROUTE_CFD
 
 
-def read_messages(messages: Iterable[Any]) -> list[tuple[dict, tuple[str, ...]]]:
-    """Each message with the step(s) it is: () for a user's."""
-    out: list[tuple[dict, tuple[str, ...]]] = []
-    said = ""
-    for m in messages or ():
-        if not isinstance(m, dict):
-            continue
-        if m.get("role") != "assistant":
-            said = str(m.get("content") or "") if m.get("role") == "user" else said
-            out.append((m, ()))
-            continue
-        got = step_of(m.get("content"))
-        if got == (ANSWER, PLAN) and not asks_something(said) and "?" not in str(m.get("content") or ""):
-            # CFDREQ-37: the conditions said back before the plan line, after words that asked nothing, are the
-            # plan step's own lead (agents/intake/conditions_reply) - never an answer to a question
-            got = (PLAN,)
-        out.append((m, got))
-    return out
-
-
-def steps(messages: Iterable[Any]) -> list[str]:
-    """The conversation read back as steps, in order - the assistant's messages only."""
-    return [s for _m, got in read_messages(messages) for s in got]
-
-
 # ---------------------------------------------------------------------------- the user's words ----
 
 def _stage_continue() -> str:
@@ -289,13 +191,6 @@ def _stage_continue() -> str:
 def _analysis_buttons() -> set[str]:
     from meshpipeline.application import purpose_map as pm
     return {str(c.get("send") or "").strip() for c in pm.choices_for(pm.ANALYSIS_QUESTION)}
-
-
-def _purpose_buttons() -> set[str]:
-    from meshpipeline.application import purpose_map as pm
-    # (the buttons are no longer drawn - render first, 10 Dec - but a conversation that pressed one still reads it as
-    # the press it was, never as words that name an analysis)
-    return {send for _l, send in pm.DOMAIN_CHOICES + pm.THERMAL_CHOICES}
 
 
 def _step_buttons() -> set[str]:
@@ -327,7 +222,7 @@ def analysis_said(messages: Iterable[Any]) -> str:
     ("what is the difference between modal and static?")."""
     from meshpipeline.application import purpose_map as pm
 
-    skip = _purpose_buttons() | _step_buttons() | {_stage_continue()}
+    skip = _step_buttons() | {_stage_continue()}
     picked = ""
     for content in _users(messages):
         if content in skip or asks_something(content):
@@ -335,9 +230,7 @@ def analysis_said(messages: Iterable[Any]) -> str:
         got = pm.analysis_of(content)
         if got and (not picked or plain_step_answer(content) or pm.named_analysis(content).analysis):
             picked = got
-    if not picked and (analysis_defaulted(messages) or _fea_confirmed(messages)):
-        # NOTE-xx: a go typed at the open question takes the usual analysis - kept here, so the plan, the submission
-        # and the words all carry the same one (a reply once claimed "static stress" and asked the question again).
+    if not picked and _fea_confirmed(messages):
         # RENDER FIRST (Areen, 10 Dec): the analysis is never asked - a part confirmed for FEA with no analysis in the
         # user's words is static stress, said on the plan, and their own words change it at any time
         picked = DEFAULT_ANALYSIS
@@ -349,35 +242,8 @@ def _fea_confirmed(messages: Iterable[Any]) -> bool:
     return fea_declared([dict(m) for m in messages or () if isinstance(m, Mapping)])
 
 
-#: NOTE-xx: the analysis a go typed at "What will you analyze?" takes - the one the submission falls back to
+#: the analysis a part confirmed for FEA takes when the user's words name none - the one the submission falls back to
 DEFAULT_ANALYSIS = "static"
-#: ...and what such a go is: the Proceed button's word, a go, a yes, "the default" - nothing else in the message
-_GO_ANSWER = re.compile(r"^\s*(?:proceed|go|go on|go ahead|continue|carry on|next|ok|okay|yes|yep|sure|fine|default|"
-                        r"(?:use )?(?:the )?defaults?|whatever|any|skip|you (?:choose|pick|decide))\s*[.!]*\s*$", re.I)
-
-
-def analysis_defaulted(messages: Iterable[Any]) -> bool:
-    """NOTE-xx: whether the user answered the open FEA analysis question with a go and nothing else ("Proceed",
-    "go", "ok", "default") and named no analysis since: the usual analysis (DEFAULT_ANALYSIS) is taken and said,
-    never asked again. A Proceed before the question was asked (the stage's own) is not an answer to it. Pure."""
-    from meshpipeline.application import purpose_map as pm
-
-    asked = False
-    took = False
-    for m in messages or ():
-        if not isinstance(m, Mapping):
-            continue
-        text = str(m.get("content") or "").strip()
-        if m.get("role") == "assistant" and text.endswith(pm.ANALYSIS_QUESTION):
-            asked = True
-        elif m.get("role") == "user" and asked:
-            if pm.analysis_of(text) and not asks_something(text):
-                return False
-            if _GO_ANSWER.match(text) or text == _stage_continue():
-                took = True
-    return took
-
-
 #: Words that say something specific about the mesh or the simulation - a message carrying one is
 #: kept as the user's note when the application submits the plan itself.
 _SPECIFIC = re.compile(
@@ -420,7 +286,7 @@ def flow_kind_of(messages: Iterable[Any]) -> str:
 def _condition_words(messages) -> list[str]:
     """The user's messages that can carry conditions: never a button the application offered for
     another step, the stage's own turn, or a question."""
-    skip = _purpose_buttons() | _analysis_buttons() | {_stage_continue()} | {s for _l, s in FLOW_KIND_CHOICES}
+    skip = _analysis_buttons() | {_stage_continue()} | {s for _l, s in FLOW_KIND_CHOICES}
     return [t for t in _users(messages) if t not in skip and not asks_something(t)]
 
 
@@ -526,10 +392,15 @@ def asked_after_plan(messages: Iterable[Any], at: int) -> bool:
 
 def conditions_ask_after_plan(messages: Iterable[Any]) -> bool:
     """CFDREQ-37 (rulebook 122): the conditions question follows this plan - a CFD part was confirmed, the question
-    was never asked, and the words do not already settle the conditions (a fluid and its speed named)."""
+    was never asked, and the words do not already settle the conditions (a fluid and its speed named). Never on a 2D
+    case (wave-6 G, intake D4): the stage writes the same "the fluid flows through/around it" declaration for it, but
+    the questionnaire owns no 2D turn (`owned`) - the intake's own model sets the 2D case up and proposes its
+    conditions itself - so this fixed 3D question would be a second voice asking the same thing."""
+    from meshpipeline.application import purpose_map as pm
+
     msgs = [m for m in messages or () if isinstance(m, dict)]
     # "Repair CAD only" meshes nothing: no flow conditions are ever asked for it
-    return (cfd_declared(msgs) and not repair_only(msgs) and not conditions_asked(msgs)
+    return (cfd_declared(msgs) and not repair_only(msgs) and not pm.two_d_set(msgs) and not conditions_asked(msgs)
             and not conditions_answered(msgs))
 
 
@@ -596,7 +467,7 @@ def geometry_flow_facts(session_id: str) -> dict:
 def _flow_words(messages) -> list[str]:
     """The user's messages that can state a flow: never another step's button, the stage's own turn, or a
     question (the flow-kind question's own buttons are statements)."""
-    skip = _purpose_buttons() | _analysis_buttons() | {_stage_continue()} | {s for _l, s in CONDITIONS_CHOICES}
+    skip = _analysis_buttons() | {_stage_continue()} | {s for _l, s in CONDITIONS_CHOICES}
     mine = {s for _l, s in FLOW_KIND_CHOICES}
     return [t for t in _users(messages) if t in mine or (t not in skip and not asks_something(t))]
 
@@ -713,11 +584,15 @@ def plan_due(messages: Iterable[Any], *, approval_live: bool) -> bool:
 
 def owned(messages: Iterable[Any]) -> bool:
     """Whether the conversation is on a step the questionnaire owns: a part confirmed for FEA or for a
-    flow through or around it, or the purpose question still open before any route."""
+    flow through or around it, or the purpose question still open before any route - never a 2D case."""
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import fea_declared
 
     msgs = [m for m in messages or () if isinstance(m, dict)]
+    if pm.two_d_set(msgs):
+        # A 2D CASE OPUS HANDED OVER (set_route two_d, wave 4 decision 4): the questionnaire's plans are 3D, so the
+        # intake's own model sets the 2D case up (its dimensionality 2D, the 2D engines) - never a scripted 3D plan
+        return False
     if latest_declaration(msgs):
         return fea_declared(msgs) or cfd_declared(msgs)
     return not pm.reading_for(msgs).settled
@@ -725,10 +600,9 @@ def owned(messages: Iterable[Any]) -> bool:
 
 def return_line(messages: Iterable[Any], *, approval_live: bool, silent: bool = False) -> str:
     """The fixed words an off-script answer closes with, so the chat returns to the step it left:
-    the plan's when a plan stands; the analysis question while an FEA part's analysis is open; the
-    flow-conditions question while a CFD part's conditions are open; the purpose question while no
-    route is settled. "" when nothing is open. (`silent`: the model said nothing - the same line.)"""
-    from meshpipeline.application import purpose_map as pm
+    the plan's when a plan stands; the flow-conditions question while a CFD part's conditions are open.
+    "" when nothing is open - an FEA part's analysis never is (analysis_said: static unless the words
+    say another). (`silent`: the model said nothing - the same line.)"""
     from meshpipeline.application.geometry_confirmation import fea_declared
 
     msgs = [m for m in messages or () if isinstance(m, dict)]
@@ -737,7 +611,7 @@ def return_line(messages: Iterable[Any], *, approval_live: bool, silent: bool = 
     if repair_only(msgs):
         return ""               # a repair-only part has no analysis or flow question open
     if fea_declared(msgs):
-        return "" if analysis_said(msgs) else pm.ANALYSIS_QUESTION
+        return ""
     if cfd_declared(msgs):
         return "" if conditions_answered(msgs) else conditions_question(msgs)
     # RENDER FIRST (Areen, 10 Dec): no route yet is no question - the part is on screen and the user says what they
@@ -781,7 +655,7 @@ def fea_part_words(messages) -> dict:
 
 
 def _quotes(messages) -> list[str]:
-    skip = _purpose_buttons() | _analysis_buttons() | _step_buttons() | {_stage_continue()}
+    skip = _analysis_buttons() | _step_buttons() | {_stage_continue()}
     return [t for t in _users(messages) if t not in skip and _found(_SPECIFIC, t) is not None
             and not _found(_OK, t)]
 
@@ -994,8 +868,6 @@ def route_question(text: Any) -> bool:
                                       *FLOW_KIND_ASKED))
 
 
-#: the rule an answer to a route question is kept as a note by
-ROUTE_ASKS_RULE = "NOTE-29"
 #: NOTE-29: element-kind words a route answer may carry beside the ones the mesh reader knows
 _ORDER_WORDS = re.compile(r"\b(?:quadratic|linear|(?:first|second)[- ]order|\d+[- ]node)\b", re.I)
 
@@ -1080,12 +952,8 @@ def turn_mode(messages, *, approval_live: bool, plan_was_shown: bool) -> str:
       reads the change first, and the application submits if it did not (MODE_READ_THEN_PLAN);
     - the user asked something: the model answers in words only, with no tool that changes anything,
       and the plan follows when it is due (MODE_ANSWER_THEN_PLAN) or the open step's own words close
-      the answer (MODE_ANSWER);
-    - an FEA part's analysis is still open and the words did not give it: the model answers in words
-      and the analysis question follows (MODE_ANSWER).
+      the answer (MODE_ANSWER).
     Anything else is the model's turn as it always was (MODE_FREE)."""
-    from meshpipeline.application.geometry_confirmation import fea_declared
-
     msgs = [m for m in messages or () if isinstance(m, dict)]
     if not owned(msgs):
         return MODE_FREE
@@ -1101,8 +969,6 @@ def turn_mode(messages, *, approval_live: bool, plan_was_shown: bool) -> str:
             # (flow conditions alone - "make it 50 m/s" - are read in code: the application redoes the plan, CFDREQ-37)
             return MODE_READ_THEN_PLAN
         return MODE_PLAN
-    if fea_declared(msgs) and not analysis_said(msgs) and not approval_live:
-        return MODE_ANSWER
     return MODE_FREE
 
 
@@ -1223,11 +1089,6 @@ class ScriptedPlanTurn:
                                 tool_choice=tool_choice)
 
 
-def _live(approval) -> bool:
-    from meshpipeline.agents.intake import approval as ap
-    return ap.is_live(approval)
-
-
 def _display(kind: str, key: str) -> str:
     from meshpipeline.agents.intake import vocabulary as _vocab
     return _vocab.to_display(getattr(_vocab, kind), key)
@@ -1238,11 +1099,11 @@ def _vocab_display(engine_or_key: str) -> str:
     return _vocab.to_display(_vocab.ENGINE, engine_or_key)
 
 
-__all__ = ["ANALYSIS", "ANSWER", "CONDITIONS_CHOICES", "CONFIRMED", "EXTERNAL_LEAD", "FLOW_KIND",
-           "FLOW_KIND_CHOICES", "FLOW_KIND_QUESTION", "FLOW_QUESTION", "INTERNAL_LEAD", "MODE_ANSWER",
+__all__ = ["CONDITIONS_CHOICES", "EXTERNAL_LEAD",
+           "FLOW_KIND_CHOICES", "FLOW_KIND_QUESTION", "INTERNAL_LEAD", "MODE_ANSWER",
            "EXTERNAL_TAKEN", "INTERNAL_TAKEN",
-           "MODE_ANSWER_THEN_PLAN", "MODE_FREE", "MODE_PLAN", "MODE_READ_THEN_PLAN", "PLAN", "PURPOSE",
-           "PURPOSE_CLARIFY", "READING", "ROUTE_CFD", "ROUTE_FEA", "STAGE", "STANDARD", "STARTED", "UNIT",
+           "MODE_ANSWER_THEN_PLAN", "MODE_FREE", "MODE_PLAN", "MODE_READ_THEN_PLAN",
+           "ROUTE_CFD", "ROUTE_FEA",
            "ScriptedPlanTurn", "analysis_said", "asks_something", "cfd_case", "cfd_declared", "cfd_plan_due",
            "cfd_submission", "closed_with", "conditions_answered", "conditions_due", "conditions_question",
            "EARLIER_LEADS", "asked_after_plan", "conditions_ask_after_plan", "conditions_asked",
@@ -1251,5 +1112,5 @@ __all__ = ["ANALYSIS", "ANSWER", "CONDITIONS_CHOICES", "CONFIRMED", "EXTERNAL_LE
            "fea_part_words", "fea_plan_due", "fea_submission", "flow_conditions", "flow_kind_of",
            "flow_kind_question_due", "geometry_flow_facts", "geometry_flow_kind", "is_conditions_question",
            "latest_declaration", "latest_user", "owned", "plain_step_answer", "plan_due", "plan_line",
-           "read_messages", "return_line", "route_of", "stage_flow", "stated_flow_kind", "step_choices", "step_of",
-           "steps", "turn_mode"]
+           "return_line", "route_of", "stage_flow", "stated_flow_kind", "step_choices",
+           "turn_mode"]

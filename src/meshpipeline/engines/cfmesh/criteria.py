@@ -22,7 +22,6 @@ from meshpipeline.engines.review_types import Criterion, ReviewAxis
 # Verified citations (curated by hand; see module docstring). The two OpenFOAM-wide ones live
 # with the criteria that cite them, in `engines/openfoam_criteria.py`.
 _CFMESH_HOME      = "https://cfmesh.com/cfmesh/"
-_GMSH_DOC         = "https://gmsh.info/doc/texinfo/gmsh.html"
 
 
 CRITERIA_ROWS: tuple[Criterion, ...] = (

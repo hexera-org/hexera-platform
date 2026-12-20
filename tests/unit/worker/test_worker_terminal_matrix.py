@@ -229,7 +229,7 @@ async def test_redelivery_over_cap_dead_letters_without_running_graph(monkeypatc
     record = FinalResult.from_dict(rec.repo.row.final_result)
     assert record.failure_category == "worker_lost" and record.job_id == JOB_ID
     msg = render_message(record)
-    assert "worker running this job was lost" in msg and "run it again" in msg
+    assert "worker running this job was lost" in msg and "Proceed on its card" in msg and "run it again" not in msg
     # and the closing said on the stream is the same account
     closing = [e["text"] for e in rec.published if e["type"] == "closing"]
     assert closing and "worker running this job was lost" in closing[-1]

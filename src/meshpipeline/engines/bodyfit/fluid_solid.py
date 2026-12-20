@@ -16,8 +16,8 @@ INS-50  A part's fluid is the closed volume OpenCASCADE's MakerVolume makes from
         is kept only when every declared opening's cap is a face of it, it is one connected fluid, it holds
         the staging's interior point, OpenCASCADE calls it valid, and its volume is within VOLUME_BAND of the
         staged fluid boundary's.
-INS-51  Where it cannot be built the CAD-fitted mesher steps aside in plain words and the standard meshers run:
-        the reasons are the WORDS keys below.
+INS-51  Where it cannot be built the CAD-fitted mesher steps aside in plain words, told to the AI mesh engineer
+        (nothing else meshes after it): the reasons are the WORDS keys below.
 INS-52  A cap on an opening whose rim is not flat (a saddle mouth, a slot through a curved wall) is a filling
         surface on the part's own loop round the opening, kept only when it meets the part nowhere but along that
         loop (it does not cut into the passage), it stays within CAP_BULGE of the rim's plane, and - once the fluid
@@ -45,7 +45,6 @@ import numpy as np
 
 RULE_SOLID = "INS-50"
 RULE_ASIDE = "INS-51"
-RULE_CAP = "INS-52"
 RULE_FILL = "INS-53"
 #: INS-52: where a cap meets the part, every point within this share of the opening's size of its own loop...
 CAP_CUT_TOL = 0.03
@@ -129,16 +128,14 @@ def why_words(code: str, **kw) -> str:
     return why
 
 
-#: INS-51: the step-aside's lead and its close when the standard meshers run next
+#: INS-51: the step-aside's lead. It closes on its reason alone: no other mesher runs after the hex core (the
+#: standard-mesher ladder it once promised went on 20 Dec), so nothing else is promised.
 ASIDE_LEAD = "Hex core stepped aside: "
-ASIDE_TAIL = "The standard mesher builds this mesh instead."
-#: INT-tmp7: ...and its close when the user named the hex core (nothing else runs)
-PINNED_TAIL = "Settle what it says, then run again, or pick another mesher."
 
 
 def aside_words(code: str, **kw) -> str:
-    """INS-51: the step-aside sentence the user reads (the standard meshers run instead)."""
-    return f"{ASIDE_LEAD}{why_words(code, **kw)}. {ASIDE_TAIL}"
+    """INS-51: the step-aside sentence (its reason alone; the AI mesh engineer reads it with the stop)."""
+    return f"{ASIDE_LEAD}{why_words(code, **kw)}."
 
 
 # ------------------------------------------------------------------------------------------- pure helpers ----
@@ -777,7 +774,6 @@ def _build(job: dict, out: Path, rec: dict) -> None:
 #: both to the first and found "no CAD face for the opening" outlet_2 - the run ended at its first step. A face more
 #: than one lid takes goes to the opening whose own area it matches best (by ratio), and an opening left with no
 #: face takes back, from one holding several, the face that matches it best.
-RULE_ONE_CLAIM = "INT-tmp34"
 
 
 def face_owners(face_areas: list[float], claims: list[list[str]], port_area: dict[str, float]) -> list[str]:
@@ -918,7 +914,7 @@ def leak_offer(gap_mm: float | None, user_mm: float) -> tuple[str, float | None]
     if gap_mm is None or not math.isfinite(gap_mm):
         return "; it is too wide to seal as a leak - is one of your openings missing?", None
     if user_mm and user_mm >= gap_mm:
-        return (f"; your leak size ({user_mm:.3g} mm) closes it for the standard mesher, but this mesher fits the CAD "
+        return (f"; your leak size ({user_mm:.3g} mm) is wider than this gap, but this mesher fits the CAD "
                 "faces and cannot close a gap in them"), None
     size = nice_up(1.25 * gap_mm)
     return f"; set the leak size on the picture to {size:g} mm to seal it", size
@@ -1302,7 +1298,6 @@ def _area(face) -> float:
 #: face's edges must lie on the staged lid: within LID_REACH of the opening's size of the lid's triangles (with no
 #: triangles staged: of its plane, and within half its size of its centre). The face's centre still lies on the lid's
 #: plane (a ring's centre is in its hole, so it is not asked to lie on the triangles).
-RULE_ON_LID = "INT-tmp49"
 LID_REACH = 0.05
 #: points read along each edge of a face for its rim (on the CAD kernel's side and on gmsh's, internal_mesh)
 RIM_SAMPLES = 33

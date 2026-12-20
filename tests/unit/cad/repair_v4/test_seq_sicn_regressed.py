@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from meshpipeline.cad.repair_v4.seq import sicn_regressed
+from meshpipeline.cad.repair.seq import sicn_regressed
 
 
 def _v(**members: tuple[float | None, str | None]) -> SimpleNamespace:

@@ -561,16 +561,6 @@ def layer_lines(tapers: list, axis: np.ndarray) -> list[float]:
     return sorted({round(v, 9) for v in out})
 
 
-#: PLAN-hex28: A LAYER LINE NEARER THAN A QUARTER OF AN ELEMENT TO A CHAMFER'S LOWER EDGE IS THAT CHAMFER'S LINE.
-#: Tapered layers need a layer line on each chamfer's lower edge. When another level of the body lies just beside it
-#: (a countersink ending 1 mm under a 3 mm chamfer's lower edge), the two lines made a layer 1 mm thin across the
-#: whole body: fine at 4 mm elements, every one of its cells past the limit of five from 5 mm up (a plate with four
-#: countersinks and chamfered edges at 7 mm: 216 of 1,120 elements, longest edge over shortest 12.2 - and at 6 mm
-#: the tapered layers lost to the older way, which left 48 past a limit at the plate's corners). Now a chamfer's
-#: line nearer than LAYER_MERGE elements to a level the body already has makes no layer of its own: the layer line
-#: there is lifted onto the chamfer's lower edge at the outline, the rows within the chamfer's reach following
-#: (never as far as a face that line lies on - a countersink's floor stays where it is).
-RULE_MERGE = "PLAN-hex28"
 LAYER_MERGE = 0.25
 
 
@@ -844,15 +834,6 @@ def _spread(xyz: np.ndarray, feats: list, picks: list[np.ndarray], tol: float, h
     return extra
 
 
-#: PLAN-hex20: ONE SMOOTH MOVE FOR ALL THE NODES NEAR THE STEPS. `_spread` gives each node a share of the move of
-#: ONE step's nearest point, and stops at the first node that must stay: beside a 4 mm chamfer at 4 mm the top
-#: face's own nodes stop every row, and where two chamfers meet the corner's first inner node stays while its three
-#: neighbours rise (a face twisted 25 degrees, read on dev). Here every free node's move is solved at once: each of
-#: its three components is the weighted mean of its neighbours' (a Laplace solve), with the steps' nodes held at
-#: their own move, a node of the skin held in the direction of its face (it slides in the face, never off it), and
-#: nothing moving further than SPREAD_REACH from a step. An edge ALONG a component weighs SMOOTH_ALONG of one across
-#: it: squeezing a row costs little, shearing it costs a folded face.
-RULE_SMOOTH = "PLAN-hex20"
 SMOOTH_ALONG = 0.25
 SMOOTH_SKIN = 1.0
 _HEX_EDGES = ((0, 1), (1, 2), (2, 3), (3, 0), (4, 5), (5, 6), (6, 7), (7, 4), (0, 4), (1, 5), (2, 6), (3, 7))

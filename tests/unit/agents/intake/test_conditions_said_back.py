@@ -1,115 +1,20 @@
 """CFDREQ-37: the flow conditions the user typed are said back before the plan line - the values the plan really
-carries, in a sentence the model writes under a guard, with the code's own sentence when it cannot.
+carries, in a sentence the model writes under a guard, with the code's own sentence when it cannot - the pieces.
 
-On the live site a user typed "Air at 20 °C, 40 m/s, wall functions is fine." and got only "Here's the plan. ...",
-so they could not tell whether 40 m/s was taken."""
+(The chat side was the intake's on a 3D flow from a CAD or triangle upload: Opus's from the upload on, which settles
+and says the conditions in its own plan (lead decision 10, 20 Dec). Those chat tests went with it.)"""
 from __future__ import annotations
 
 from unittest.mock import AsyncMock
 
 import pytest
-from tests.unit.agents.intake.test_standard_questionnaire import EXTERNAL_DECL, INTERNAL_DECL, _run
+from tests.unit.agents.intake.test_standard_questionnaire import EXTERNAL_DECL
 
-import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import conditions_reply as CR
 from meshpipeline.agents.intake import flow
-from meshpipeline.agents.intake import plan_talk as PT
 from meshpipeline.contracts import flow_conditions as FC
 
-CAR = [("say", "external aero over this car"), ("stage", EXTERNAL_DECL)]
-ELBOW = [("say", "water flowing through this elbow"), ("stage", INTERNAL_DECL)]
 TYPED = "Air at 20 °C, 40 m/s, wall functions is fine."
-
-
-def _last(world) -> str:
-    return str(world.session.messages[-1]["content"])
-
-
-def _head(world) -> str:
-    text = _last(world)
-    assert text.endswith("\n\n" + ap.PROCEED_ASK), text
-    return text[: -len(ap.PROCEED_ASK)].strip()
-
-
-# ------------------------------------------------------------------------------- through the chat ----
-
-@pytest.mark.asyncio
-async def test_typed_conditions_are_said_back_with_the_values_the_plan_stored(monkeypatch):
-    world = await _run(monkeypatch, CAR + [("say", TYPED)])
-    got = FC.read(world.session.request_txt, world.session.intake_patches)
-    assert got["speed_words"] == "40 m/s" and got["fluid_words"] == "air at 20 °C" and got["wall"] == "functions"
-    # the stand-in model said nothing usable: the code's own sentence, then the plan line as before
-    assert _head(world) == "I'm using air at 20 °C, 40 m/s, with wall functions."
-    assert world.model.reply_calls == 1 and world.model.calls == 0
-    assert flow.steps(world.session.messages)[-1] == flow.PLAN
-
-
-@pytest.mark.asyncio
-async def test_the_models_sentence_is_said_when_it_holds_the_stored_values(monkeypatch):
-    ok = "Sure, air at 20 °C and 40 m/s with wall functions."
-    world = await _run(monkeypatch, CAR + [("say", TYPED)], said_back=ok)
-    assert _head(world) == ok
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("wrong", [
-    "I'm using air at 20 °C, 45 m/s, with wall functions.",        # a number the plan does not hold
-    "I'm using air at 20 °C, 40 km/h, with wall functions.",       # the speed in another unit
-    "I'm using water at 20 °C, 40 m/s, with wall functions.",      # another fluid
-    "I'm using air at 20 °C, 40 m/s, with a resolved wall.",       # the other wall treatment
-    "I'm using air at 20 °C, 40 m/s, with wall functions. Ready to go?",
-])
-async def test_a_wrong_model_sentence_is_refused_and_the_plain_one_said(monkeypatch, wrong):
-    world = await _run(monkeypatch, CAR + [("say", TYPED)], said_back=wrong)
-    assert _head(world) == "I'm using air at 20 °C, 40 m/s, with wall functions."
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("answer", ["OK", "ok", "sounds good"])
-async def test_an_ok_is_one_short_line_never_the_plan_line_again(monkeypatch, answer):
-    # owner, 2026-12-01: "Here's the plan ..." said before the question and again after OK "reads badly"
-    world = await _run(monkeypatch, CAR + [("say", answer)])
-    assert _last(world) == PT.KEPT_LINE and world.model.reply_calls == 0
-    said = [m["content"] for m in world.session.messages if m.get("role") == "assistant"]
-    assert sum(str(t).endswith(ap.PROCEED_ASK) for t in said) == 1, said
-    # still the plan step, one turn further on
-    assert flow.steps(world.session.messages)[-1] == flow.PLAN
-
-
-@pytest.mark.asyncio
-async def test_the_resolve_the_wall_button_is_said_back(monkeypatch):
-    world = await _run(monkeypatch, ELBOW + [("say", flow.CONDITIONS_CHOICES[1][1])])
-    assert _head(world) == "I'm using water at 20 °C, 1 m/s at the inlet, with a resolved wall (y⁺ ≈ 1)."
-
-
-@pytest.mark.asyncio
-async def test_a_number_that_could_not_be_read_is_told(monkeypatch):
-    world = await _run(monkeypatch, CAR + [("say", "air, 40, wall functions")])
-    # no unit: no speed was read, so the proposal's stands - and the reply says so instead of hiding it
-    assert "Fluid: air at 20 °C at 10 m/s" in world.session.request_txt
-    assert _head(world) == ("I'm using air at 20 °C, 10 m/s, with wall functions. I couldn't read “40” as a flow "
-                            "condition, so it isn't used.")
-
-
-@pytest.mark.asyncio
-async def test_a_temperature_the_mesh_is_not_sized_for_is_told(monkeypatch):
-    world = await _run(monkeypatch, CAR + [("say", "air at 35 °C, 25 m/s")])
-    assert _head(world) == ("I'm using air at 20 °C, 25 m/s, with wall functions. The mesh is sized for air at 20 °C, "
-                            "so the 35 °C you gave isn't used.")
-
-
-@pytest.mark.asyncio
-async def test_a_fluid_the_first_layer_cannot_be_sized_for_is_told(monkeypatch):
-    world = await _run(monkeypatch, ELBOW + [("say", "no, oil at 3 m/s")])
-    head = _head(world)
-    assert head.startswith("I'm using oil, 3 m/s at the inlet, with wall functions.")
-    assert "keep the mesher's own size, because we have no viscosity for oil" in head
-
-
-@pytest.mark.asyncio
-async def test_conditions_named_before_the_stage_are_said_back_with_the_first_plan(monkeypatch):
-    world = await _run(monkeypatch, [("say", "CFD of water through this elbow at 2 m/s"), ("stage", INTERNAL_DECL)])
-    assert _head(world) == "From what you said, I'm using water at 20 °C, 2 m/s at the inlet, with wall functions."
 
 
 @pytest.mark.asyncio
@@ -158,7 +63,7 @@ def test_the_plain_sentence_always_passes_its_own_guard():
 def test_words_that_named_nothing_are_said_as_an_ok():
     f = _facts("the usual please", speed="10 m/s", accepted="the fluid, its speed, the wall treatment")
     assert f["from_their_words"] == [] and f["not_taken"] == []
-    assert f["plain_version_that_is_exactly_right"] == "I took that as an OK to air at 20 °C, 10 m/s, with wall functions."
+    assert f["plain_version_that_is_exactly_right"] == "Taken as an OK to air at 20 °C, 10 m/s, with wall functions."
 
 
 def test_the_guard_refuses_a_plan_line_a_rule_id_and_an_exclamation():
@@ -173,7 +78,7 @@ def test_the_guard_refuses_a_plan_line_a_rule_id_and_an_exclamation():
 async def test_a_failed_model_gives_the_plain_sentence():
     f = _facts(TYPED)
     got = await CR.written(f, ask_fn=AsyncMock(side_effect=RuntimeError("down")))
-    assert got == {"text": "I'm using air at 20 °C, 40 m/s, with wall functions.", "source": CR.SOURCE_FALLBACK,
+    assert got == {"text": "Using air at 20 °C, 40 m/s, with wall functions.", "source": CR.SOURCE_FALLBACK,
                    "why": "no answer (RuntimeError)"}
 
 

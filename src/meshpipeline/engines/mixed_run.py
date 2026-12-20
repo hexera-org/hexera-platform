@@ -274,7 +274,7 @@ def region_plan(record: dict, surface, diag_m: float, requirements: dict | None 
         from meshpipeline.engines import fea_requirements as FR
 
         sizes = FR.whole_sizes(None, requirements, FR.part_ids(P.zones(record)), base_m=P.base_size(diag_m)) or None
-    return FD.choose_plan(record, surface, diag_m, levers=[], ceiling_s=FD.ceiling_for(None), sizes=sizes)
+    return FD.choose_plan(record, surface, diag_m, ceiling_s=FD.ceiling_for(None), sizes=sizes)
 
 
 def run(workspace: Path | str, step: Path | str, *, mm_per_unit: float, source: str = "",

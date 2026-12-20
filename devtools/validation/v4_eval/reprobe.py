@@ -418,7 +418,7 @@ class _WallClock:
 
 def default_engine_form() -> Callable[[Any, str], str]:
     """`repair_v4.search.engine_form`, imported late (the module loads the op library)."""
-    from meshpipeline.cad.repair_v4.search import engine_form
+    from meshpipeline.cad.repair.search import engine_form
 
     return engine_form
 
@@ -449,8 +449,8 @@ def reprobe(
     instead labelled a split with a verdict the arms never reproduce (Task 49: gmsh_alt 0.00417 on the original,
     0.0494 on the engine's form). `engine_form` defaults to `repair_v4.search.engine_form`; tests inject one.
     """
-    from meshpipeline.cad.repair_v4.verdict import cheap_verdict, verdict
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict import cheap_verdict, verdict
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     entries = list(entries)
     check_sources(entries)

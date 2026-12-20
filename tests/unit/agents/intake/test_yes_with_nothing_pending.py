@@ -1,5 +1,7 @@
 # Responsibility: Verify a bare yes ("Proceed", "yes", "go", "ok") with no plan awaiting it never reaches the model: a run that did not start is said so and its plan offered again, any other last plan is offered again as it stands, no plan is said plainly, and the questions before a plan keep their own yes; and that a run refused at dispatch is told at that moment with the plan offered again, never a 500.
 # Boundaries: pure over plain data and fake repositories; no database, no model.
+# The conversations are a kept route's (re-audit 3 tests ROUTE 8): this runs only when the word rules read the message
+# (message.accept: opus_reads ""), so the plan is a 2D flow's on Gmsh - on a part Opus owns a "yes" is Opus's to read.
 from __future__ import annotations
 
 import time
@@ -15,12 +17,12 @@ from meshpipeline.agents.intake import message as msg
 
 def _approval(status=ap.DISPATCHED, **extra):
     now = time.time()
-    return {"id": "a1", "status": status, "payload": {"mesh_engine": "snappy"}, "summary": ap.PROCEED_ASK,
+    return {"id": "a1", "status": status, "payload": {"mesh_engine": "gmsh"}, "summary": ap.PROCEED_ASK,
             "expires_at": now + 600, "created_at": now, "expected_confirmation_msg_count": 4,
             **({"job_id": str(uuid.uuid4()), "dispatched_at": now} if status == ap.DISPATCHED else {}), **extra}
 
 
-MESSAGES = [{"role": "user", "content": "internal CFD"}, {"role": "assistant", "content": ap.PROCEED_ASK},
+MESSAGES = [{"role": "user", "content": "2D internal CFD of this channel section"}, {"role": "assistant", "content": ap.PROCEED_ASK},
             {"role": "user", "content": "Proceed"}, {"role": "user", "content": "Proceed"}]
 
 
@@ -58,7 +60,7 @@ def test_what_is_not_a_bare_yes_with_nothing_pending_goes_on_as_before():
 
 def test_a_yes_to_a_plan_line_with_no_plan_behind_it_is_said_plainly():
     reply, again = msg.yes_with_nothing_pending("Proceed", {}, None, [{"role": "assistant", "content": ap.PROCEED_ASK}])
-    assert reply == "There is no plan to start yet. Tell me what you are meshing, and I'll show the plan." and again is None
+    assert reply == msg.NO_PLAN_REPLY and again is None
 
 
 class _Repo:

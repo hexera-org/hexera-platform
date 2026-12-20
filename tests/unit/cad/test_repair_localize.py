@@ -63,7 +63,7 @@ def test_redundancy_is_a_warning_because_it_does_not_stop_a_mesh():
 def test_every_mapped_code_is_one_triage_has_a_rule_for():
     # a localiser that emits a code triage cannot read makes triage abstain on a part we DID
     # diagnose, which is the worst of both: we know what is wrong and we advise nothing
-    from meshpipeline.cad.repair.triage import (
+    from meshpipeline.pipeline.repair_triage import (
         _CUSTOMER_MUST_ACT,
         _NEEDS_JUDGEMENT,
         _REPAIRABLE,
@@ -75,7 +75,7 @@ def test_every_mapped_code_is_one_triage_has_a_rule_for():
 
 
 def test_the_size_defects_triage_can_read_too():
-    from meshpipeline.cad.repair.triage import _NEEDS_JUDGEMENT, _REPAIRABLE
+    from meshpipeline.pipeline.repair_triage import _NEEDS_JUDGEMENT, _REPAIRABLE
 
     assert DefectCode.small_face.value in _NEEDS_JUDGEMENT | _REPAIRABLE
     assert DefectCode.small_edge.value in _NEEDS_JUDGEMENT | _REPAIRABLE

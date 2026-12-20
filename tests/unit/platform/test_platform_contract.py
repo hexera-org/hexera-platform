@@ -276,9 +276,10 @@ def test_the_mesh_job_refuses_another_exchange_contract_without_meshing():
 
 def test_the_invocation_carries_the_contract():
     from meshpipeline.runtime.mesh_invocation import from_environment
-    inv = from_environment({"INPUT_URI": "gs://b/i", "OUTPUT_URI": "gs://b/o", "HEXERA_MESH_CONTRACT": "7"})
+    inv = from_environment({"INPUT_URI": "gs://b/i", "OUTPUT_URI": "gs://b/o", "ENGINE": "gmsh",
+                            "HEXERA_MESH_CONTRACT": "7"})
     assert inv.contract == "7"
-    assert from_environment({"INPUT_URI": "gs://b/i", "OUTPUT_URI": "gs://b/o"}).contract == ""
+    assert from_environment({"INPUT_URI": "gs://b/i", "OUTPUT_URI": "gs://b/o", "ENGINE": "gmsh"}).contract == ""
 
 
 def test_both_routes_send_the_mesh_contract(monkeypatch):

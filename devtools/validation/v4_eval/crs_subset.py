@@ -59,7 +59,7 @@ def wave_cap_usd_of(n_files: int) -> float:
     (`model_ledger.wave_cap_usd`) in this checkout."""
     if str(REPO / "src") not in sys.path:
         sys.path.insert(0, str(REPO / "src"))
-    from meshpipeline.cad.repair_v4 import model_ledger
+    from meshpipeline.cad.repair import model_ledger
 
     return float(model_ledger.wave_cap_usd("normal", n_files))
 

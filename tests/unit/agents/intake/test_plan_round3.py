@@ -4,16 +4,17 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import consent as C
 from meshpipeline.agents.intake import plan_go as PG
 from meshpipeline.agents.intake import plan_reply as PR
 from meshpipeline.agents.intake import plan_talk as PT
+from meshpipeline.agents.intake import reply_writer as RW
 from meshpipeline.application import part_matches as PM
 
 PLAN_LINE = "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed."
@@ -185,84 +186,28 @@ PIC = [{"id": "a1", "kind": "image", "mime": "image/png"}]
 GUESS = ({"text": "in that big hole I want a refined mesh, see the picture", "attachments": PIC},
          _done([{"quote": "in that big hole I want a refined mesh, see the picture", "size": "finer",
                  "parts": ["Feature_2"], "parts_text": "the hole (22 mm across)"}]))
-WHOLE = ({"text": "keep skewness under 0.8"},
-         _done([{"quote": "keep skewness under 0.8", "words": "keep skewness under 0.8", "size": "",
-                 "parts": [], "parts_text": "the whole model"}]))
-NOTHING = ({"text": "make it look nice"}, _done())
-
-NATURAL = [
-    (ONE, "Sure, I've set 0.5 mm elements on Face 23."),
-    (ONE, "Yep, done. That face gets 0.5 mm elements."),
-    (SEVERAL, "Those 3 faces get 1 mm elements as well."),
-    (SEVERAL, "Okay, 1 mm on the three faces you picked too."),
-    (GUESS, "Okay, I'll go finer in that hole. I took it as the 22 mm one, so click it on the model if you meant "
-            "another spot. I keep the picture with your note, but I don't read pictures myself."),
-    (WHOLE, "Will do, I'll hold skewness under 0.8 across the whole mesh."),
-    # NOTE-25 / CHAT-new2: words that set nothing are said as setting nothing, like a person says it
-    (NOTHING, "That doesn't change anything on the mesh, so the plan stays as it is."),
-]
-
-
-@pytest.mark.parametrize("case,reply", NATURAL)
-def test_the_guard_lets_natural_first_person_replies_through(case, reply):
-    note, view = case
-    assert PR.check(reply, PR.facts(note, view)) == "", reply
-
-
-REFUSED = [
-    ("no place named", ONE, "Sure, done."),
-    ("a number not in the facts", ONE, "Sure, I've set 0.8 mm elements on Face 23."),
-    ("a guessed place not said as a guess", GUESS, "Okay, I'll go finer in the 22 mm hole."),
-    ("claims something was applied when nothing was", NOTHING, "Okay, I've set that for you."),
-    ("filler or an empty promise", NOTHING, "Got it. I'll keep that in mind when the mesh is planned."),
-    ("an exclamation, filler or emoji", ONE, "Sure! 0.5 mm on Face 23."),
-    ("too long", ONE, "Sure, I've set 0.5 mm elements on Face 23. " + "More words here. " * 30),
-]
-
-
-@pytest.mark.parametrize("why,case,reply", REFUSED, ids=[r[0] for r in REFUSED])
-def test_the_guard_still_refuses_what_is_not_safe_and_says_which_check(why, case, reply, caplog):
-    note, view = case
-    assert PR.check(reply, PR.facts(note, view)).startswith(why)
-
-    async def model(*_a, **_k):
-        return reply
-    with caplog.at_level(logging.INFO, logger=PR.__name__):
-        got = asyncio.run(_with_model(model, note, view))
-    assert got["source"] == PR.SOURCE_FALLBACK and got["why"].startswith(why) and got["raw"] == reply.strip()
-    assert f"refused by the check '{why}" in caplog.text
-
-
-async def _with_model(model, note, view):
-    orig = PR._ask
-    PR._ask = model
-    try:
-        return await PR.written(note, view)
-    finally:
-        PR._ask = orig
-
 
 def test_the_prompt_answers_the_person_with_examples_and_no_filler():
-    system = PR.compose_system()
-    assert "first person" in system and "Sure" in system and "never 'Noted', 'Got it'" in system
+    system = "".join(build() for _name, _purpose, build in PR.PLAN_REPLY_PROMPT_BLOCKS)
+    assert "never in the first person" in system and "Sure" in system and "never 'Noted', 'Got it'" in system
     assert system.count("They: '") >= 4                                   # few-shot examples in that voice
-    assert "'Yes, I've set 0.5 mm elements on Face 23.'" in system          # a question may get "Yes,"
+    assert "'Yes, Face 23 gets 0.5 mm elements.'" in system          # a question may get "Yes,"
     assert "the system's guess" not in system and "!" not in system.replace("No exclamation", "")
 
 
-def test_the_fallback_sentences_speak_in_the_first_person_and_the_picture_line_is_true():
-    assert PT.reply_for(*SEVERAL) == "I've set 1 mm elements on the 3 faces you picked."
+def test_the_fallback_sentences_are_plain_notices_and_the_picture_line_is_true():
+    assert PT.reply_for(*SEVERAL) == "Done: set 1 mm elements on the 3 faces you picked."
     got = PT.reply_for(*GUESS)
-    assert got.startswith("I've set a finer mesh at the hole (22 mm across).")
-    assert "my guess" in got and "system" not in got
-    assert got.endswith(PT.PICTURE_NOTE) and got.count("picture") == 2 and "number" not in got
+    assert got.startswith("Done: set a finer mesh at the hole (22 mm across).")
+    assert "a guess from your words" in got and "system" not in got
+    assert got.endswith(PT.PICTURE_NOTE) and got.lower().count("picture") == 2 and "number" not in got
     assert "picture" not in PT.reply_for(*ONE)                            # only when a picture came
 
 
 def test_the_facts_carry_a_picture_line_only_with_a_picture_and_say_a_question_was_asked():
     f = PR.facts(*ONE)
     assert f["picture"] == "" and f["message"]["is_a_question"] is True
-    assert "do not read pictures" in PR.facts(*GUESS)["picture"]
+    assert "pictures are not read" in PR.facts(*GUESS)["picture"]
 
 
 # item 3: speed
@@ -283,7 +228,7 @@ def test_the_short_way_takes_only_a_plain_size_on_picked_faces(text, faces, want
     assert (rows[0]["size"] if rows else None) == want, text
     if rows:
         assert rows[0]["faces"] == [{"id": f["id"], "label": f["label"]} for f in faces]
-        assert PT.reply_for({"text": text, "faces": faces}, _done(rows)).startswith(f"I've set {want} elements on")
+        assert PT.reply_for({"text": text, "faces": faces}, _done(rows)).startswith(f"Done: set {want} elements on")
 
 
 def test_a_face_and_a_size_is_answered_without_waiting_for_the_reading(monkeypatch):
@@ -317,7 +262,7 @@ def test_a_face_and_a_size_is_answered_without_waiting_for_the_reading(monkeypat
     t0 = time.monotonic()
     resp, calls, _ = _route("1 mm on these too", rec, sel)
     took = time.monotonic() - t0
-    assert resp.reply == "I've set 1 mm elements on the 3 faces you picked." and not resp.reply_later
+    assert resp.reply == "Done: set 1 mm elements on the 3 faces you picked." and not resp.reply_later
     assert took < 0.6, took                                # before: >= 1.0 s here (the whole wait), and no reply
     assert seen and seen[0]["rows"][0]["size"] == "1 mm"
 
@@ -363,10 +308,10 @@ def test_the_send_looks_for_the_landed_reading_four_times_a_second():
 WALL = {"id": "Face_1", "label": "Face 1 · round Ø40 mm"}
 NO_CHECKLIST_CASES = [
     ({"text": "can you make the cells 0.5 mm on this wall?", "faces": [WALL]},
-     "I've kept 0.5 mm on Face 1 (round Ø40 mm) for the mesh."),
-    ({"text": "y+ of 1 on the walls please"}, "I've kept y+ of 1 for the mesh."),
-    ({"text": "5 prism layers on the pipe wall"}, "I've kept 5 prism layers for the mesh."),
-    ({"text": "finer around the bend", "attachments": PIC}, "I've kept that for the mesh."),
+     "Kept 0.5 mm on Face 1 (round Ø40 mm) for the mesh."),
+    ({"text": "y+ of 1 on the walls please"}, "Kept y+ of 1 for the mesh."),
+    ({"text": "5 prism layers on the pipe wall"}, "Kept 5 prism layers for the mesh."),
+    ({"text": "finer around the bend", "attachments": PIC}, "Kept that for the mesh."),
 ]
 
 
@@ -377,11 +322,9 @@ def test_with_no_checklist_a_requirement_is_kept_never_unreadable(note, start, v
     got = PT.reply_for(note, view)
     assert got.startswith(start), got
     assert PT.NO_CHECKLIST in got and "couldn't" not in got and "applied" not in got.split(PT.NO_CHECKLIST)[0]
-    assert ("don't read pictures" in got) == bool(note.get("attachments"))
+    assert ("Pictures are not read" in got) == bool(note.get("attachments"))
     f = PR.facts(note, view)
     assert f["kept_for_the_run"] is True
-    assert PR.check("I couldn't read that as a mesh requirement.", f) == "a kept requirement not said as kept"
-    assert PR.check("I've kept that for the mesh. I'll read it when the mesh is built.", f) == ""
 
 
 def test_on_a_parts_checklist_nothing_taken_is_still_said_plainly():
@@ -402,14 +345,14 @@ def test_a_flow_session_whose_parts_view_is_none_answers_with_the_kept_line(monk
     monkeypatch.setattr(PM, "finalize", lambda s, owner_id="": None)       # GET .../check/parts says "none"
     monkeypatch.setattr(PM, "view", lambda s, owner_id="": None)
     monkeypatch.setattr(PR, "owed_note", lambda s: dict(note))
-    monkeypatch.setattr(PR, "_ask", _fails)                                 # the model down: the plain line
+    monkeypatch.setattr(RW, "_ask", _fails)                                 # the model down: the plain line
 
     async def _brief(*_a, **_k):
         return None
     monkeypatch.setattr(chat_mod, "_brief", _brief)
     rec, sel = _approval(msg_count=1)
     resp, calls, repo = _route("y+ of 1 on the walls please", rec, sel)
-    assert resp.reply == f"I've kept y+ of 1 for the mesh. {PT.NO_CHECKLIST}"
+    assert resp.reply == f"Kept y+ of 1 for the mesh. {PT.NO_CHECKLIST}"
     assert "couldn't read" not in resp.reply and calls == {"intake": 0}
     assert repo.append_message.await_args_list[-1][0][2:] == ("assistant", resp.reply)
 
@@ -423,7 +366,16 @@ def test_the_view_says_a_flow_route_and_no_parts(monkeypatch):
     monkeypatch.setattr(PM, "key_of", lambda notes, table: "k")
     monkeypatch.setattr(PM, "_read", lambda sid, name: store.get(name))
     monkeypatch.setattr(PM, "notes_lines", lambda stored, **_k: [])
-    session = SimpleNamespace(id="s1", user_notes=[{"text": "y+ of 1 on the walls please", "source": "chat",
-                                                    "turn": 1, "id": "n1"}], request_txt="", messages=[])
+    words = [{"role": "user", "content": "y+ of 1 on the walls please"}]
+    note = {"text": "y+ of 1 on the walls please", "source": "chat", "turn": 1, "id": "n1"}
+    # the flow the checklist still reads is the kept 2D route's (Opus's set_route read a 2D flow, opus_meshes false);
+    # a 3D flow from CAD is Opus's and the checklist reads none of its words (re-audit 5 tests R10)
+    session = kept_part.session(sid="s1", user_notes=[note], dimensionality="2D",
+                                messages=kept_part.opus_off_2d(words, "cfd"))
+    kept_part.assert_kept(session)
     got = PM.view(session)
     assert got["status"] == "done" and got["flow"] is True and got["notes_only"] is True
+    owned = kept_part.session(sid="s1", user_notes=[note], messages=words, purpose="internal_cfd",
+                              dimensionality="3D")
+    from meshpipeline.application import engineer_chat as EC
+    assert EC.owns(owned) and PM.view(owned) is None

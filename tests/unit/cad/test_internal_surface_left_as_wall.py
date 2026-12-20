@@ -57,35 +57,8 @@ def test_the_opening_left_as_wall_is_told_on_the_verdict_and_read_the_same_by_th
     assert [p["name"] for p in IS.bound_patches(tmp_path, _with_vent())] == ["feed", "exit", "pipe"]
 
 
-def test_without_the_problems_record_it_is_said_on_the_verdict(tmp_path, monkeypatch):
-    import builtins
-    real = builtins.__import__
-
-    def no_module(name, *a, **k):
-        if name == "meshpipeline.contracts" and a and a[2] and "problems_to_fix" in a[2]:
-            raise ImportError("no problems_to_fix")
-        return real(name, *a, **k)
-    monkeypatch.setattr(builtins, "__import__", no_module)
+def test_it_is_said_on_the_verdict(tmp_path):
     IS.write_left_as_wall(tmp_path, {"vent": IS.left_as_wall_words("vent", [0.15, 0.0, 0.0])})
-    assert IS.openings_as_problems(tmp_path) == []
-    assert "vent" in openings_not_meshed(tmp_path)
-
-
-def test_with_the_problems_record_it_is_a_problem_to_fix_said_once(tmp_path, monkeypatch):
-    import sys
-    import types
-
-    import meshpipeline.contracts as contracts
-    rows: list = []
-    fake = types.ModuleType("meshpipeline.contracts.problems_to_fix")
-    fake.add = lambda ws, words, label="", where="": rows.append((words, label, where))  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "meshpipeline.contracts.problems_to_fix", fake)
-    monkeypatch.setattr(contracts, "problems_to_fix", fake, raising=False)
-    said = IS.left_as_wall_words("vent", [0.15, 0.0, 0.0])
-    IS.write_left_as_wall(tmp_path, {"vent": said})
-    assert rows == [("O" + said[1:] + ".", "an opening was left as wall", "vent")]
-    assert IS.openings_as_problems(tmp_path) == ["vent"]
-    # the verdict still knows it was not meshed (never a missing opening) but does not say it a second time
     assert "vent" in openings_not_meshed(tmp_path)
 
 

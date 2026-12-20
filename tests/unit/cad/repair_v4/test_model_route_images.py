@@ -12,9 +12,9 @@ import pytest
 from tests.unit.cad.repair_v4.test_model_route import ASTRA, wire  # noqa: F401 - the fixture
 
 from meshpipeline.adapters.model_inference.messages import to_provider_messages
-from meshpipeline.cad.repair_v4 import model_route
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.model_route import (
+from meshpipeline.cad.repair import model_route
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.model_route import (
     LedgerRefused,
     ModelImage,
     image_part,

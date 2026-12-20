@@ -25,8 +25,9 @@ def _skin() -> dict:
 
 def _check() -> dict:
     # two openings on the box's short ends, as the scout would report them: metres for the
-    # scene, millimetres for the person
-    return {"status": "ready", "skin": True, "pictures": [], "proposal": {
+    # scene, millimetres for the person. `opus` false: the kept 2D flow route's stage (a route Opus does not mesh),
+    # whose panel still takes edits; Opus's part is pinned in test_older_routes_console (every input disabled)
+    return {"status": "ready", "skin": True, "pictures": [], "opus": False, "proposal": {
         "part": "test duct", "input_kind": "body-surface", "flow": "internal",
         "size_mm": [1000.0, 500.0, 500.0], "seed_point_mm": [500.0, 250.0, 250.0], "notes": [],
         "openings": [

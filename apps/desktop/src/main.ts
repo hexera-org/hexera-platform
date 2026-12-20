@@ -1,6 +1,6 @@
 import path from "node:path";
 
-import { app, BrowserWindow, session, shell } from "electron";
+import { app, BrowserWindow, Notification, screen, session, shell } from "electron";
 
 import {
   APP_USER_MODEL_ID,
@@ -14,17 +14,28 @@ import {
 } from "./config.ts";
 import { installApplicationMenu } from "./menu.ts";
 import {
+  desktopCssForPlatform,
+  detectCompletedTransitions,
+  formatRunTitle,
+  type OpsRun,
+} from "./ops.ts";
+import {
   MIN_WINDOW_HEIGHT,
   MIN_WINDOW_WIDTH,
+  defaultZoomFactorForDisplay,
   loadWindowState,
   saveWindowState,
 } from "./window-state.ts";
 
+const OPS_POLL_MS = 20_000;
 const consoleUrl = resolveConsoleUrl();
+const desktopCss = desktopCssForPlatform(process.platform);
 const stateFilePath = () => path.join(app.getPath("userData"), "window-state.json");
 
 let primaryWindow: BrowserWindow | null = null;
 let pendingDeepLink: string | null = null;
+let previousRuns: OpsRun[] = [];
+let pollTimer: NodeJS.Timeout | null = null;
 
 function openExternalSafely(url: string): void {
   if (isSafeExternalUrl(url)) {
@@ -32,8 +43,55 @@ function openExternalSafely(url: string): void {
   }
 }
 
+async function pollRunNotifications(): Promise<void> {
+  if (!Notification.isSupported()) {
+    return;
+  }
+  const appSession = session.fromPartition(SESSION_PARTITION);
+  try {
+    const res = await appSession.fetch(`${consoleUrl.origin}/api/v1/simulation?limit=20`, {
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      return;
+    }
+    const contentType = res.headers.get("content-type") ?? "";
+    if (!contentType.includes("application/json")) {
+      return;
+    }
+    const body = (await res.json()) as { items?: OpsRun[] };
+    const nextRuns = Array.isArray(body.items) ? body.items : [];
+    const transitions = detectCompletedTransitions(previousRuns, nextRuns);
+    previousRuns = nextRuns;
+
+    for (const { run, outcome } of transitions) {
+      const note = new Notification({
+        title: outcome === "succeeded" ? "Hexera run completed" : "Hexera run failed",
+        body: formatRunTitle(run),
+      });
+      note.on("click", () => {
+        const targetUrl = new URL(`/runs/${encodeURIComponent(run.id)}`, consoleUrl.origin).toString();
+        if (primaryWindow && !primaryWindow.isDestroyed()) {
+          if (primaryWindow.isMinimized()) {
+            primaryWindow.restore();
+          }
+          primaryWindow.focus();
+          void primaryWindow.loadURL(targetUrl);
+        } else {
+          createWindow(targetUrl);
+        }
+      });
+      note.show();
+    }
+  } catch {
+    // Ignore transient network errors while polling notifications.
+  }
+}
+
 function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow {
   const saved = loadWindowState(stateFilePath());
+  const isMac = process.platform === "darwin";
+  const isWin = process.platform === "win32";
 
   const win = new BrowserWindow({
     width: saved.width,
@@ -45,6 +103,21 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
     show: false,
     title: "Hexera",
     backgroundColor: WINDOW_BACKGROUND_COLOR,
+    ...(isMac
+      ? {
+          titleBarStyle: "hiddenInset" as const,
+          trafficLightPosition: { x: 16, y: 14 },
+        }
+      : isWin
+        ? {
+            titleBarStyle: "hidden" as const,
+            titleBarOverlay: {
+              color: WINDOW_BACKGROUND_COLOR,
+              symbolColor: "#e2e0d4",
+              height: 36,
+            },
+          }
+        : {}),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -63,10 +136,13 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
     win.show();
   });
 
-  // Keep the native title bar pinned to "Hexera" instead of adopting the web page's <title>.
   win.on("page-title-updated", (event) => {
     event.preventDefault();
   });
+
+  const display = screen.getDisplayMatching(win.getBounds());
+  const initialZoom = saved.zoomFactor ?? defaultZoomFactorForDisplay(display.workAreaSize.width);
+  let zoomApplied = false;
 
   const persistBounds = () => {
     if (win.isDestroyed()) {
@@ -79,6 +155,7 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
       x: bounds.x,
       y: bounds.y,
       isMaximized: win.isMaximized(),
+      zoomFactor: win.webContents.isDestroyed() ? initialZoom : win.webContents.getZoomFactor(),
     });
   };
 
@@ -89,7 +166,31 @@ function createWindow(initialUrl: string = consoleUrl.toString()): BrowserWindow
     }
   });
 
+  const injectDesktopPolish = () => {
+    if (win.isDestroyed() || win.webContents.isDestroyed()) {
+      return;
+    }
+    const current = win.webContents.getURL();
+    if (current.startsWith(consoleUrl.origin)) {
+      void win.webContents.insertCSS(desktopCss).catch(() => {});
+    }
+  };
+
+  win.webContents.on("dom-ready", () => {
+    if (!zoomApplied) {
+      zoomApplied = true;
+      win.webContents.setZoomFactor(initialZoom);
+    }
+    injectDesktopPolish();
+  });
+  win.webContents.on("did-navigate", injectDesktopPolish);
+  win.webContents.on("did-navigate-in-page", injectDesktopPolish);
+
   win.webContents.setWindowOpenHandler(({ url }) => {
+    if (isArtifactDownloadUrl(url)) {
+      win.webContents.downloadURL(url);
+      return { action: "deny" };
+    }
     if (isInAppNavigation(url, consoleUrl.origin)) {
       return { action: "allow" };
     }
@@ -188,6 +289,24 @@ if (!gotSingleInstanceLock) {
       callback(allowed);
     });
 
+    appSession.on("will-download", (_event, item) => {
+      item.once("done", (_doneEvent, state) => {
+        if (state === "completed" && Notification.isSupported()) {
+          const savePath = item.getSavePath();
+          const note = new Notification({
+            title: "Download complete",
+            body: item.getFilename(),
+          });
+          note.on("click", () => {
+            if (savePath) {
+              shell.showItemInFolder(savePath);
+            }
+          });
+          note.show();
+        }
+      });
+    });
+
     installApplicationMenu({ consoleUrl, createWindow: () => createWindow() });
 
     const argvDeepLink = process.argv.find((arg) => arg.startsWith("hexera://"));
@@ -198,11 +317,23 @@ if (!gotSingleInstanceLock) {
 
     createWindow(resolvedStartup);
 
+    void pollRunNotifications();
+    pollTimer = setInterval(() => {
+      void pollRunNotifications();
+    }, OPS_POLL_MS);
+
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         createWindow();
       }
     });
+  });
+
+  app.on("before-quit", () => {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
   });
 
   app.on("window-all-closed", () => {

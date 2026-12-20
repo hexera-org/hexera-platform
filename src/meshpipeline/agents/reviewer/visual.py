@@ -114,17 +114,98 @@ def _with_adjudicated_deviations(brief: str, caveats: list) -> str:
 #: engineer's - a pass, a floor it could not reach told in its own report.
 _ENGINEER_REVIEWED = {"reviewer_result": "PASS\n(Opus's own review)", "reviewer_verdict": "PASS",
                       "reviewer_feedback": "", "reviewer_rebuild_required": False}
+#: A DELIVERED MESH NO REVIEWER LOOKED AT (R9 / application R16, reviewer_render R3): a safety mesh Opus never looked
+#: at, or a mesh on Opus's run that Opus did not build (a typed engine with no Opus route yet: lead decision 1). No
+#: verdict is recorded - never PASS - and `review_not_done` carries the plain line the result says ("delivered, not
+#: reviewed", application/final_result.review_outcome_of).
+_NOT_REVIEWED = {"reviewer_verdict": "", "reviewer_rebuild_required": False}
+
+
+def not_built_by_opus_words(engine: str, refused: str = "") -> str:
+    """The plain line of a mesh on Opus's run that another mesher built and Opus did not review: which mesher, and
+    that nobody reviewed it (lead decision 1). `refused`: the check that refused the valid mesh it was delivered on
+    anyway (wave 6 decision 7, pipeline/executor) - then the line never says the automatic checks passed."""
+    try:
+        from meshpipeline.engines.registry import engine_label
+        name = engine_label(engine, start=True) or str(engine or "The mesher")
+    except Exception:  # noqa: BLE001 - the engine's key is said instead
+        name = str(engine or "The mesher")
+    checks = (f"The mesh is valid, but {refused} refused it - what it measured is said with the delivery"
+              if refused else "The automatic checks passed")
+    return (f"{name} built this mesh, as you asked, and Opus did not review it: Opus has no route for this mesher on "
+            f"this part yet. {checks}; nobody looked at the mesh itself.")
+
+
+def _refused_check(state) -> str:
+    """The check that refused the valid mesh delivered on Opus's run anyway (a GATE_CONCERN caveat the executor kept,
+    wave 6 decision 7), in the user's words - '' when no check refused it."""
+    from meshpipeline.pipeline.engine_fallback import GATE_CONCERN, check_words
+    for c in state.get("requirement_caveats") or ():
+        if isinstance(c, dict) and c.get("kind") == GATE_CONCERN and c.get("gate"):
+            return check_words(str(c["gate"]))
+    return ""
+
+
+def _mark_not_reviewed(root: str, words: str, job_id: str) -> None:
+    """THE DELIVERY'S OWN RECORD OF A MESH NOBODY REVIEWED (reviewer_render R2): the plain line is left in the
+    workspace, where the viewer payload picks it up for the Mesh report (render/mesh_report.NOT_REVIEWED_FILE), so the
+    downloadable report never reads as reviewed when the result screen says "delivered, not reviewed". Every review
+    starts by clearing it (empty words), so a later review that concludes never leaves a stale line behind."""
+    from meshpipeline.render.mesh_report import NOT_REVIEWED_FILE
+    if root in ("", ".") or not Path(root).is_dir():
+        return                          # (no workspace named: Path("") is the process's own folder, never written)
+    path = Path(root) / NOT_REVIEWED_FILE
+    try:
+        if words:
+            path.write_text(words, encoding="utf-8")
+        else:
+            path.unlink(missing_ok=True)
+    except OSError:
+        logger.warning("Reviewer: the not-reviewed mark was not %s - job_id=%s", "written" if words else "cleared",
+                       job_id, exc_info=True)
 
 
 async def node_reviewer(state: PipelineState) -> dict:
     job_id    = state.get("job_id", "unknown")
     workspace = Path(state.get("openfoam_workspace", ""))
-    from meshpipeline.engines.cfd_engineer import is_engineer_cfd
-    from meshpipeline.engines.fea_engineer import is_engineer_workspace
-    if state.get("executor_success") is True and str(workspace) not in ("", ".") \
-            and (is_engineer_workspace(workspace) or is_engineer_cfd(workspace)):
+    from meshpipeline.pipeline import opus_run
+    _mark_not_reviewed(str(state.get("openfoam_workspace") or ""), "", job_id)
+    if state.get("executor_success") is True and opus_run.builds(state):
         logger.info("Reviewer: the AI mesh engineer reviewed this mesh itself - no second review - job_id=%s", job_id)
+        from meshpipeline.engines.fea_engineer import unreviewed_said
+        unreviewed = unreviewed_said(workspace)
+        if unreviewed:
+            # (a safety mesh Opus never looked at goes out, said plainly - never recorded as Opus's review, and no
+            # verdict at all: R9 / application R16)
+            _mark_not_reviewed(str(state.get("openfoam_workspace") or ""), unreviewed, job_id)
+            return _reviewer_return(**_NOT_REVIEWED, reviewer_result=f"NOT REVIEWED\n(not reviewed: {unreviewed})",
+                                    reviewer_feedback=unreviewed, review_not_done=unreviewed,
+                                    reviewer_axis_findings=[], reviewer_tool_calls=[0])
         return _reviewer_return(**_ENGINEER_REVIEWED, reviewer_axis_findings=[], reviewer_tool_calls=[0])
+    if state.get("executor_success") is True and opus_run.owns(state):
+        # OPUS'S RUN, A MESH OPUS DID NOT BUILD (reviewer_render R3, lead decision 1): the older reviewer never judges
+        # a run Opus owns, and nothing records this as Opus's review - the user is told which mesher built it and that
+        # Opus did not review it
+        words = not_built_by_opus_words(str(state.get("engine") or ""), refused=_refused_check(state))
+        logger.warning("Reviewer: Opus's run, a mesh Opus did not build (%s) - not reviewed, said plainly - job_id=%s",
+                       state.get("engine"), job_id)
+        try:
+            await execution_publisher(job_id, agent="reviewer").anote(words, op_id="not-reviewed")
+        except StaleExecutionPublish:
+            raise
+        except Exception:  # noqa: BLE001 - the line rides with the delivery as well
+            logger.info("Reviewer: the not-reviewed line was not said live - job_id=%s", job_id, exc_info=True)
+        _mark_not_reviewed(str(state.get("openfoam_workspace") or ""), words, job_id)
+        return _reviewer_return(**_NOT_REVIEWED, reviewer_result=f"NOT REVIEWED\n(not reviewed: {words})",
+                                reviewer_feedback=words, review_not_done=words,
+                                reviewer_axis_findings=[], reviewer_tool_calls=[0])
+    if opus_run.owns(state):
+        # OPUS'S RUN WITH NO VALIDATED MESH (reviewer_render R1): node_deliver_sound found no sound mesh to move onto
+        # (a vanished mesh) and the run ends on Opus's own result (route_after_reviewer ends on owns). The older
+        # reviewer never judges a run Opus owns: nothing is published and nothing is recorded here.
+        logger.warning("Reviewer: Opus's run reached the review with no validated mesh - nothing to review, nothing "
+                       "said - job_id=%s", job_id)
+        return _reviewer_return()
     manifest  = _recover_manifest(state.get("mesh_manifest", {}), workspace, job_id)
 
     from meshpipeline.engines.registry import get_spec
@@ -209,7 +290,7 @@ async def node_reviewer(state: PipelineState) -> dict:
             manifest=manifest, retry_count=retry_count, rerun=rerun,
             marker="reviewer_evidence_missing",
             note="The mesh could not be verified because its execution was not validated. "
-                 "This is a problem on our side - please try again.",
+                 "This is a problem on our side.",
             chain="[EXECUTOR_SUCCESS_ABSENT] reviewer reached without validated execution")
 
     # AN FEA JOB (its saved purpose) is judged on the MEASURED FEA FACTS - named faces per solver
@@ -270,7 +351,7 @@ async def node_reviewer(state: PipelineState) -> dict:
         logger.error("Reviewer: malformed assurance plan - job_id=%s: %s", job_id, problems)
         return await _nonverdict(inputs, "reviewer_evidence_missing",
                            "The review could not run because the assurance plan was malformed. "
-                           "This is a problem on our side - please try again.",
+                           "This is a problem on our side.",
                            f"[PLAN_INVALID] {problems}")
 
  # engine-owned target obligations (from trusted job data, NOT discovery)
@@ -291,7 +372,7 @@ async def node_reviewer(state: PipelineState) -> dict:
                      missing, job_id)
         return await _nonverdict(inputs, "reviewer_evidence_missing",
                            "Required mesh-quality evidence was missing, so the mesh could not be "
-                           "verified. This is a problem on our side - please try again.",
+                           "verified. This is a problem on our side.",
                            f"[EVIDENCE_MISSING] deterministic evidence: {list(missing)}")
 
  # open the engine's own renderer; one interactive review
@@ -326,8 +407,7 @@ async def node_reviewer(state: PipelineState) -> dict:
                              absent, job_id)
                 return await _nonverdict(inputs, "reviewer_evidence_missing",
                                    "The mesh did not expose review targets this engine expects, so "
-                                   "it could not be verified. This is a problem on our side - please "
-                                   "try again.",
+                                   "it could not be verified. This is a problem on our side.",
                                    f"[EXPECTED_TARGET_MISSING] {absent}")
 
             system_prompt, review_context = build_review_prompt(
@@ -401,6 +481,8 @@ _REVIEWER_RETURN_KEYS = frozenset({
     # where the mesh is, and what it found. Append-only. It lets an identical mesh keep its review
     # instead of being judged twice, and lets the run deliver its best gate-passing mesh.
     "review_history",
+    # a delivered mesh no reviewer looked at: the plain line the result says (R9, reviewer_render R3)
+    "review_not_done",
 })
 
 
@@ -547,6 +629,7 @@ def _reuse_review(entry: dict, *, retry_count: int, workspace: Path, history: tu
     feedback = str(entry.get("feedback") or "")
     return _reviewer_return(
         reviewer_result=f"{verdict}\n(identical to the review of attempt {entry.get('attempt')})",
+        review_not_done="",
         reviewer_verdict=verdict,
         reviewer_feedback=feedback if verdict == "FAIL" else "",
         reviewer_axis_findings=findings,
@@ -610,6 +693,8 @@ async def _translate_outcome(inputs: VisualReviewInteractionInputs,
                 verdict, outcome.tool_calls, inputs.job_id)
     return _reviewer_return(
         agent_run_records=[outcome.run_record] if outcome.run_record else [],
+        # a review that concluded (a dispute's review run again after a non-verdict) clears the not-reviewed line
+        review_not_done="",
         reviewer_result=f"{verdict}\n{reasoning}",
         reviewer_verdict=verdict,
         reviewer_feedback=feedback,
@@ -695,8 +780,15 @@ async def _nonverdict(inputs: VisualReviewInteractionInputs | _EarlyRefusalInput
     # deterministic evidence, no renderable geometry, absent targets) still leaves the same
     # canonical record - that is the whole point of emitting on every exit.
     record = _pre_loop_record(inputs, marker)
+    # WAVE 5 B (reviewer R1, lead decision 3): A REVIEW THAT DID NOT CONCLUDE ON A VALIDATED MESH IS SAID AS NOT
+    # REVIEWED. Every non-verdict past the executor check judges a validated mesh, which the measured limits then
+    # deliver (VER-5): its note is the plain line the result says ("delivered, not reviewed", never "Verdict: passed";
+    # application/final_result.review_outcome_of). The early refusal judges no validated mesh: nothing to say there.
+    not_done = {} if isinstance(inputs, _EarlyRefusalInputs) else {"review_not_done": note}
+    if not_done:
+        _mark_not_reviewed(str(getattr(inputs, "workspace", "") or ""), note, inputs.job_id)
     return _reviewer_return(api_failure=marker,
-                            agent_run_records=[record] if record else [])
+                            agent_run_records=[record] if record else [], **not_done)
 
 
 def _pre_loop_record(inputs: VisualReviewInteractionInputs | _EarlyRefusalInputs,

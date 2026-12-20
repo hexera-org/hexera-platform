@@ -71,9 +71,13 @@ def test_the_gate_refuses_a_port_that_swept_in_the_wall(tmp_path):
 def test_the_gate_passes_sound_ports_and_judges_nothing_unmeasured(tmp_path):
     good = {"inlet": math.pi / 4 * 0.06859 ** 2 * 0.998, "outlet": math.pi / 4 * 0.05 ** 2 * 1.01}
     assert gate_port_areas(_ctx(tmp_path, good, PATCHES)) == (True, "")
-    assert gate_port_areas(_ctx(tmp_path, {}, PATCHES)) == (True, "")
+    # nothing measured, or no declared size to compare: a pass that is never listed as a passed check (decision 2)
+    from meshpipeline.engines.gates import was_judged
+    ok, fb = gate_port_areas(_ctx(tmp_path, {}, PATCHES))
+    assert ok and not was_judged(fb)
     located_only = [{"name": "inlet", "type": "inlet", "near_mm": [0, 0, 0]}]
-    assert gate_port_areas(_ctx(tmp_path, {"inlet": 99.0}, located_only)) == (True, "")
+    ok, fb = gate_port_areas(_ctx(tmp_path, {"inlet": 99.0}, located_only))
+    assert ok and not was_judged(fb)
 
 
 def test_areas_are_read_from_the_engines_quality_record():

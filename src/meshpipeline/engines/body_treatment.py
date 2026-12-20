@@ -28,7 +28,6 @@ from meshpipeline.contracts import model_spec as MS
 logger = logging.getLogger(__name__)
 
 RULE = "NOTE-spec4"
-FOLDER = "_bodies"
 #: what the result says, plainly
 KEPT_WORDS = "{names} kept as a 3D solid ({tets:,} 10-node tetrahedra) in the same model as the shells."
 HEX_NEXT_BEST = ("Hex was asked for {names}: it is meshed with 10-node tetrahedra instead - an all-hex mesh of a "
@@ -383,4 +382,4 @@ def _keep_outcome(ws: Path, rec: Mapping, told: list[str]) -> None:
         logger.info("bodies run: the outcome lines were not kept (%s)", type(exc).__name__)
 
 
-__all__ = ["FOLDER", "OUTCOME_FILE", "RULE", "apply_thickness", "plan", "run", "solids_of"]
+__all__ = ["OUTCOME_FILE", "RULE", "apply_thickness", "plan", "run", "solids_of"]

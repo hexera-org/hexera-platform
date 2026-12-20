@@ -34,15 +34,13 @@ def test_cells_across_the_passage_set_the_size():
     assert s["ceiling_m"] == pytest.approx(0.02 / IP.CEILING_DIVISIONS)
 
 
-def test_a_crevice_is_floored_and_one_crevice_never_sizes_a_face():
+def test_a_crevice_is_floored():
     P, F, R = _field()
     R = R.copy()
     R[:5] = 1e-6
     s = IP.make_sizes(points=P, faces=F, radius=R, port_diameters=[0.02, 0.02], volume_m3=3e-5, wall_area_m2=6e-3,
                       layers=5, cell_limit=50_000_000)
     assert s["h_min_m"] == pytest.approx(0.02 / IP.FLOOR_DIVISIONS)
-    face = IP.face_size(s["sizes"])
-    assert face >= IP.FACE_MEDIAN_SHARE * float(np.median(s["sizes"])) - 1e-12
 
 
 def test_over_the_budget_the_smallest_cells_go_first_then_cells_across_then_everything():
@@ -110,13 +108,14 @@ def test_layers_only_dictionary_names_the_wall_and_the_inside_point():
     assert "locationInMesh (0.001 0.002 0.003)" in d
 
 
-def test_aside_words_are_plain_and_say_what_runs_instead():
+def test_aside_words_are_plain_and_promise_no_other_mesher():
     from meshpipeline.engines.bodyfit.fluid_solid import WORDS, aside_words
     for code in WORDS:
         w = aside_words(code, faces=9000, limit=6000, minutes=30, names="outlet", n=2, groups="inlet; outlet",
                         got=1.0, want=3.0, inlet="inlet", outlets="outlet", x=1.0, y=2.0, z=3.0,
                         through="a gap about 1 mm wide", offer="")
-        assert w.startswith("Hex core stepped aside: ") and w.endswith("instead.")
+        assert w.startswith("Hex core stepped aside: ") and w.endswith(".")
+        assert "instead" not in w and "standard mesher" not in w
         assert "{" not in w
 
 

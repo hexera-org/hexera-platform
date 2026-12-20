@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import stages
+from meshpipeline.cad.repair import stages
 
 
 class RacingPool:

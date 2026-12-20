@@ -6,17 +6,22 @@ from __future__ import annotations
 
 import json
 
-from tests.unit.application.test_part_matches import SID, TABLE, world  # noqa: F401 - the fixture
+from tests.unit.agents.intake import kept_part
+from tests.unit.application.test_part_matches import SID, TABLE, kept_session, world  # noqa: F401 - the fixture
 
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import part_matches as PM
 
 
 def _flow_world(world, notes_sec: dict, text: str):  # noqa: F811
-    """The world as a flow (CFD) model whose notes were read: the CFD reader's section stored with the reading."""
+    """The world as a flow (CFD) model whose notes were read: the CFD reader's section stored with the reading. The
+    flow this checklist still serves is the kept 2D route's (Opus's set_route read a 2D flow, opus_meshes false): a 3D
+    flow is Opus's and the checklist reads none of its words (re-audit 5 tests R8)."""
     from meshpipeline.contracts import user_notes as UN
     check = {"status": "ready", "session_id": SID, "facts": {PM.PARTS_KEY: {"route": "cfd", "table": TABLE}}}
     world.store.objects[gc.check_object_key(SID, "scout.json")] = json.dumps(check).encode()
+    world.session = kept_session(messages=kept_part.opus_off_2d([{"role": "user", "content": text}], "cfd"),
+                                 dimensionality="2D")
     world.session.user_notes = UN.clean([UN.make(text, source=UN.SOURCE_CHAT, turn=1)])
     key = PM.key_of(PM.notes_of(world.session.user_notes, ""), TABLE)
     world.store.objects[gc.check_object_key(SID, PM.MATCHES)] = json.dumps(

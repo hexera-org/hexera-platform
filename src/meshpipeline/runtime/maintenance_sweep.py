@@ -12,9 +12,6 @@ from collections.abc import Callable
 from meshpipeline.application.maintenance import cleanup as _cleanup
 from meshpipeline.application.maintenance import reconcile as _reconcile
 
-_CLI_DOC = ("One-shot maintenance sweep: reap stalled jobs, purge expired uploads, reconcile "
-            "orphaned objects, finish account erasures, then exit.")
-
 #: WHAT THE HOSTED SCHEDULE RUNS, in order, each named by the Celery task it stands in for.
 #:
 #: celery_app.py declares these as a beat schedule, and the compose stack runs them that way: a
@@ -79,6 +76,8 @@ def bind_ports() -> None:
 def main(argv: list[str] | None = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
     log = logging.getLogger("meshpipeline.runtime.maintenance_sweep")
+    from meshpipeline.runtime.retired_names import warn as warn_retired
+    warn_retired("maintenance sweep")
     bind_ports()
 
     steps: dict[str, dict] = {}

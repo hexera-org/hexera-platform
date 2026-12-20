@@ -10,13 +10,13 @@ import types
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import assemble, mesh_child
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict, verdict
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import result_from_call
-from meshpipeline.cad.repair_v4.verdict.panel import INFRASTRUCTURE_KIND
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict import assemble, mesh_child
+from meshpipeline.cad.repair.verdict.assemble import Verdict, verdict
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.gmsh_members import result_from_call
+from meshpipeline.cad.repair.verdict.panel import INFRASTRUCTURE_KIND
+from meshpipeline.cad.repair.verdict.valid import ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 def _gmsh_with(qualities: list[float]) -> types.ModuleType:

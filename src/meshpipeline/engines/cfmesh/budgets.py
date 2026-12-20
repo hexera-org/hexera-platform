@@ -258,7 +258,7 @@ def memory_stop(cells: float | None, *, allowed_gib: float | None = None) -> dic
 
 
 __all__ = ["BUDGET_FACTOR", "BUDGET_FILE", "BUDGET_RULE", "EARLY_RULE", "FEATURES_BUDGET_S", "MESHER_FIXED_S",
-           "MESHER_RATE", "OPTIMISE_FIXED_S", "OPTIMISE_RATE", "POST_FIXED_S", "POST_RATE", "PROGRESS_RULE",
+           "MESHER_RATE", "OPTIMISE_FIXED_S", "OPTIMISE_RATE", "POST_FIXED_S", "POST_RATE",
            "STEP_FLOOR_S", "STEP_WORDS", "StepBudget", "cells_words", "engine", "features", "for_step", "memory_need_gib",
            "memory_stop", "mesher", "optimise", "planned_cells", "post", "read_record", "record", "remesh",
            "trip_words"]

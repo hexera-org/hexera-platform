@@ -1,6 +1,6 @@
 # Responsibility: The parts model the console's checklist turns in 3D: the measured surface the checklist pictures are drawn from, simplified to what a browser turns smoothly, with the part (or area inside a part) every triangle belongs to, smooth normals that break at sharp corners, the sharp edges and part outlines as lines, and where each separate piece of an area sits (so a tiny hole can be ringed).
 # Boundaries: numpy and scipy over arrays. No rendering, no storage, no model call; the caller stores the payload.
-# Collaborates with: render/part_pictures.py (the same part of each triangle the id pictures use), application/part_matches.py (stores and serves it), ui/js/viewer/parts_view.js (draws it).
+# Collaborates with: render/part_pictures.py (the same part of each triangle the id pictures use), application/part_matches.py (stores and serves it), apps/console/public/static/js/viewer/parts_view.js (draws it).
 from __future__ import annotations
 
 import base64

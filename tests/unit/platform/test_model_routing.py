@@ -11,7 +11,6 @@ from meshpipeline.adapters.model_capacity.local import LocalCapacityController
 from meshpipeline.adapters.model_inference.routing import RouteExhausted, Usage, execute
 from meshpipeline.contracts import model_capacity
 from meshpipeline.contracts.model_routing import (
-    FAILOVER_ELIGIBLE,
     Capability,
     FailureCategory,
     ModelRoute,
@@ -249,12 +248,6 @@ async def test_our_own_defects_never_reach_the_standby(category):
 def test_a_route_cannot_declare_a_non_transient_failure_as_failover_eligible():
     with pytest.raises(ValueError, match="configuration/application failures"):
         _route(allowed_failover=frozenset({FailureCategory.AUTH}))
-
-
-def test_the_eligible_and_never_sets_partition_the_vocabulary():
-    from meshpipeline.contracts.model_routing import NEVER_FAILOVER
-    assert FAILOVER_ELIGIBLE & NEVER_FAILOVER == frozenset()
-    assert FAILOVER_ELIGIBLE | NEVER_FAILOVER == set(FailureCategory)
 
 
 # circuit

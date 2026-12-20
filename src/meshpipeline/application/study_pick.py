@@ -10,8 +10,13 @@ from __future__ import annotations
 
 from typing import Any
 
-#: the build statuses that delivered a mesh (contract 8.2): only these can pass
-DELIVERED = ("passed", "notes")
+#: the build statuses that delivered a mesh (contract 8.2)
+DELIVERED = ("passed", "notes", "concerns", "not_reviewed")
+#: of those, the ones that can pass every check: a mesh delivered with concerns (a check or the review left open, an ask
+#: missed) or that nobody reviewed never passes - it is ranked with the builds that miss, its open point named
+PASSABLE = ("passed", "notes")
+#: the open point a delivered build that is not PASSABLE carries, as a failed check or a number not measured
+_OPEN = {"concerns": ("failed", "review"), "not_reviewed": ("not_measured", "review")}
 
 _OPS = {
     "<=": lambda v, lim: v <= lim,
@@ -60,7 +65,8 @@ def miss(value: Any, op: str, limit: Any) -> float:
 
 def judge(build: Any, limits: list[Any] | None = None) -> dict[str, Any]:
     """One build against its own checks and the study's limits: {build, status, passes, failed, not_measured, miss}.
-    `failed` and `not_measured` name the checks (the check's name, else the limit's field)."""
+    `failed` and `not_measured` name the checks (the check's name, else the limit's field); a build delivered with
+    concerns fails "review", and one nobody reviewed has "review" not measured - neither ever passes."""
     b = as_dict(build)
     facts = dict(b.get("facts") or {})
     failed: list[str] = []
@@ -96,8 +102,11 @@ def judge(build: Any, limits: list[Any] | None = None) -> dict[str, Any]:
             total += miss(facts[field], op, lim.get("value"))
     status = str(b.get("status") or "")
     delivered = status in DELIVERED
+    if status in _OPEN:
+        (failed if _OPEN[status][0] == "failed" else unmeasured).append(_OPEN[status][1])
+        total += 1.0
     return {"build": b.get("number"), "status": status, "delivered": delivered,
-            "passes": delivered and not failed and not unmeasured,
+            "passes": status in PASSABLE and not failed and not unmeasured,
             "failed": failed, "not_measured": unmeasured, "miss": round(total, 6)}
 
 
@@ -175,4 +184,4 @@ def best_by_aim(builds: list[Any], aim: Any, limits: list[Any] | None = None,
     return out
 
 
-__all__ = ["DELIVERED", "as_dict", "best_by_aim", "judge", "meets", "miss", "tie_order"]
+__all__ = ["DELIVERED", "PASSABLE", "as_dict", "best_by_aim", "judge", "meets", "miss", "tie_order"]

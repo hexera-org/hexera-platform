@@ -5,6 +5,9 @@
 # nothing; a change that cannot be sent is said and starts nothing; the chat's reply is kept alone with the run's id;
 # and a click on a shell's drawn mid-surface (Mid_k) resolves among that mid-face's CAD faces, not by distance.
 # Boundaries: stubbed model, stores and dispute path; the dispute path itself is tests/unit/api's and application's.
+# Every session here is a kept route's (re-audit 2 tests R6): a STEP upload whose stage settled a shell
+# (shell_check.stage_choice), so the real ownership check (engineer_chat.owns) gives the turn to the older intake. On an
+# FEA solid every after-delivery message is Opus's turn (test_older_routes_sendback_opus.py), never this path.
 from __future__ import annotations
 
 import asyncio
@@ -25,6 +28,26 @@ FACES = [{"id": "Face_31", "label": "Face 31 · flat 76 × 25 mm",
 VIEWER = {"engine": "gmsh", "surface": {"kind": "stl", "mesh_units": "m", "place_index": {
     "version": 1, "unit": "mm", "faces": {"Face_31": {"tris": 40, "edge_mm": [1.5, 1.85, 2.2]},
                                           "Face_7": {"tris": 20, "edge_mm": [0.9, 1.18, 1.3]}}}}}
+
+
+#: the part's upload, as the run's state carries it (pipeline/geometry_state.geometry_ref): a STEP file
+UPLOAD = {"source_id": "aaaa1111-2222-4333-8444-555555555555", "owner_id": "alice", "object_key": "uploads/panel.step",
+          "sha256": "0" * 64, "size_bytes": 1000, "original_filename": "panel.step", "suffix_hint": ".step"}
+
+
+@pytest.fixture(autouse=True)
+def _stage_settled_a_shell(monkeypatch):
+    from meshpipeline.application import shell_check
+    monkeypatch.setattr(shell_check, "stage_choice", lambda sid: "shell")
+
+
+def _shell_session(sid):
+    """The chat's session row: the shell panel's STEP upload, the run delivered."""
+    return SimpleNamespace(id=sid, owner_id="alice", job_id=None, purpose="structural", dimensionality="3D",
+                           intake_patches=[], intake_gate={}, request_txt="", user_notes=[],
+                           messages=[{"role": "user", "content": "FEA shell please, static stress"}],
+                           geometry_source=SimpleNamespace(**{"id" if k == "source_id" else k: v
+                                                              for k, v in UPLOAD.items()}))
 
 
 def _reader(viewer):
@@ -51,7 +74,8 @@ def _turn(monkeypatch, last_user: dict, rounds_out: list, *, reply_rounds):
              "intake_patches": [], "requested_mesh_fidelity": None, "intake_gate": {},
              "previous_run": {"job_id": "11111111-2222-4333-8444-555555555555", "status": "succeeded",
                               "cells": 18936, "purpose": "structural"},
-             "messages": [{"role": "user", "content": "FEA please, static stress"},
+             "geometry": {"ref": dict(UPLOAD)},
+             "messages": [{"role": "user", "content": "FEA shell please, static stress"},
                           {"role": "assistant", "content": "Your mesh is ready."}, last_user]}
     return asyncio.run(intake.node_intake(state))
 
@@ -118,8 +142,11 @@ def test_one_mark_per_picked_face_as_the_changes_box_sends_it():
     assert all(DisputeFlag(**f) for f in flags)
 
 
-def _route(monkeypatch, *, send_change):
-    """chat_message with its authority, intake node and stores stubbed: the node asks for the send-back."""
+def _route(monkeypatch, *, send_change, kept: list | None = None):
+    """chat_message with its authority, intake node and stores stubbed: the node asks for the send-back. The part is
+    one with no Opus path (a stage-settled shell: the real engineer_chat.owns says false), the only parts the older
+    intake's send-back still serves - on a part Opus owns every message is Opus's turn (api/v1/chat._opus_turn) and
+    this path is never reached. `kept`: what the route writes to the session, recorded."""
     import meshpipeline.agents.intake.agent as intake
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat as C
@@ -128,6 +155,28 @@ def _route(monkeypatch, *, send_change):
     async def picked(sid, faces, owner, org):
         return [dict(f) for f in FACES[:1]]
     monkeypatch.setattr(C, "_picked_faces", picked)
+
+    sid = uuid.uuid4()
+    row = _shell_session(sid)
+
+    class _Repo:
+        async def get_for_owner(self, db, session_id, owner_id, organization_id=""):
+            return row
+
+        async def append_message(self, db, session_id, role, content, extra=None):
+            (kept if kept is not None else []).append((role, content))
+
+    class _Db:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def commit(self):
+            return None
+    monkeypatch.setattr(C, "get_db", lambda: _Db())
+    monkeypatch.setattr("meshpipeline.persistence.repositories.session_repository.SessionRepository", lambda: _Repo())
 
     async def accept(inbound, **kw):
         return SimpleNamespace(status=None, write_reply="", answered=False, previous_run=None,
@@ -145,7 +194,6 @@ def _route(monkeypatch, *, send_change):
     monkeypatch.setattr(msg, "persist_turn", persist)
     monkeypatch.setattr(SIM, "send_change", send_change)
     from meshpipeline.api.schemas.chat import ChatMessageIn
-    sid = uuid.uuid4()
     return asyncio.run(C.chat_message(ChatMessageIn(session_id=sid, content="make it finer here",
                                                     faces=[{"id": "Face_31", "label": "Face 31"}]),
                                       owner_id="alice", organization_id="", plan="pro"))
@@ -172,7 +220,6 @@ def test_a_change_that_cannot_be_sent_is_said_and_starts_nothing(monkeypatch):
     from fastapi import HTTPException
 
     from meshpipeline.agents.intake import reply_writer as RW
-    from meshpipeline.api.v1 import chat as C
 
     async def send_change(*a, **k):
         raise HTTPException(409, "The file this mesh was made from is no longer kept.")
@@ -183,23 +230,7 @@ def test_a_change_that_cannot_be_sent_is_said_and_starts_nothing(monkeypatch):
         return {"text": "I couldn't start that: the file is gone.", "source": "model", "why": ""}
     monkeypatch.setattr(RW, "write", write)
     kept: list = []
-
-    class _Repo:
-        async def append_message(self, db, sid, role, content, extra=None):
-            kept.append((role, content))
-
-    class _Db:
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, *a):
-            return False
-
-        async def commit(self):
-            return None
-    monkeypatch.setattr(C, "get_db", lambda: _Db())
-    monkeypatch.setattr("meshpipeline.persistence.repositories.session_repository.SessionRepository", lambda: _Repo())
-    out = _route(monkeypatch, send_change=send_change)
+    out = _route(monkeypatch, send_change=send_change, kept=kept)
     assert out.job_id is None and out.change_of is None
     assert out.reply == "I couldn't start that: the file is gone."
     assert "no longer kept" in json.dumps(told["b"]) and kept == [("assistant", out.reply)]

@@ -53,7 +53,7 @@ def test_the_result_note_says_the_held_walls_once_from_the_mesh_measured():
     rows = {r["key"]: r for r in fea_limits({"fea": _fea(), "element_order": 2})}
     said = words(rows["through_wall_held"])
     assert said == ("Thin walls: your 2 mm was held, so the thinnest gets about 0.86 elements through (1.68 mm wall at "
-                    "Face_7); 57 walls get fewer than 2. Say \"2 elements through the thin walls\" to refine them."), said
+                    "Face_7); 57 walls get fewer than 2. A run asking for 2 elements through the thin walls refines them."), said
     assert "0.76" not in said and said.count("held") == 1 and "as you asked" not in said
     # the plan's figure stays on the check's own row, marked planned
     assert "0.76 planned, at the 2 mm you asked" in rows["through_wall_min"]["label"]
@@ -62,7 +62,7 @@ def test_the_result_note_says_the_held_walls_once_from_the_mesh_measured():
     old["rules"]["through_wall"] = {k: v for k, v in old["rules"]["through_wall"].items() if k not in ("least", "fewer")}
     said = P.held_walls_built_words(_held(), through_wall_built(old))
     assert said.startswith("your 2 mm was held, so the thinnest gets about 0.86 elements through (1.68 mm wall at "
-                           "Face_7). Say"), said
+                           "Face_7). A run asking for"), said
     # nothing measured: the plan's words, marked planned
     assert P.held_walls_built_words(_held(), {}).startswith("Planned before the run: 2 mm held on the thin walls")
 

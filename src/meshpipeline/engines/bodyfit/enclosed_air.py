@@ -15,8 +15,6 @@ from pathlib import Path
 import numpy as np
 
 RULE = "LAD-cfd-tmp63"
-#: the switch (on)
-ENABLED = True
 #: openings narrower than this many wall cells do not carry the flow into a room behind them (a few cells across an
 #: opening do not resolve flow through it). Probed on the CAD at the run's wall cell (lab, 5 Dec): a hollow blade with
 #: holes in its tip 8 rooms (4 cm3) at 2 cells, 11 (30 cm3) at 3; a hollow truck body 0 at 2, 1 (4 cm3) at 3; three

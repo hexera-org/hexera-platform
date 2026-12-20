@@ -748,13 +748,13 @@ def user_line(rec: dict, *, to_mm: float = 1.0) -> str:
     box = " x ".join(n(v) for v in r.enclosure_size)
     if r.kind.startswith("solid") or r.kind == "sheets_closed":
         line = (f"Your file was read as the air around the part, not the part itself: the part is {body} mm, the air "
-                f"box round it {box} mm. I mesh the part with a far field of my own.")
+                f"box round it {box} mm. The part is meshed with a far field of its own, not that box.")
     else:
         k = len(r.roles("reference"))
         line = (f"Your file holds the part ({body} mm) and {k} large flat sheet{'s' if k != 1 else ''} ({box} mm) "
-                "that are not part of it; I left the sheets out.")
+                "that are not part of it; the sheets were left out.")
     if rec.get("mirrored"):
-        line += " The part was cut in half on a flat face; I mirrored it to make the whole part."
+        line += " The part was cut in half on a flat face; it was mirrored to make the whole part."
     return line
 
 

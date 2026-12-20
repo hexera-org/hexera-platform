@@ -66,8 +66,8 @@ SURFACE_LINE = "This file is a surface, not a solid. It is meshed as a shell"
 #: with no thickness given: what the stage says before the run, and what the result says after it
 NO_THICKNESS_YET = ('No thickness given yet. Add it to your notes (for example "1.2 mm thick"), or set it later in '
                     "the solver file.")
-NO_THICKNESS = ('No thickness was given, so none is set in the files: add it to your notes (for example "1.2 mm '
-                'thick") and run again, or set it on the property line in the file.')
+NO_THICKNESS = ('No thickness was given, so none is set in the files: set it on the property line in the file, or '
+                'give one (for example "1.2 mm thick") with the next run.')
 
 
 def _mm(v: float) -> str:
@@ -126,7 +126,7 @@ def words(rec: dict) -> str:
         said.append("Your notes also name " + ", ".join(_mm(v) for v in s["others_mm"]) + ": one thickness is used for "
                     "the whole file; change a part's on its own property line.")
     if s.get("unread"):
-        said.append(f"{str(s['unread'])[:1].upper()}{str(s['unread'])[1:]} was not read as a thickness: say it in mm.")
+        said.append(f"{str(s['unread'])[:1].upper()}{str(s['unread'])[1:]} was not read as a thickness: only a thickness in mm is read.")
     if s.get("thick_for_mm"):
         said.append(f"At {_mm(s['thickness_mm'])} the sheet is thick for its size ({s['thick_for_mm']:.3g} mm): a "
                     "shell is less exact for it.")
@@ -536,7 +536,6 @@ def sizing_wall(size_mm: float) -> float:
 #: close" by one share (cad/surface_model.CLOSED_HOLD_SHARE), one sewing unit (MESH-1e) and one face test (MESH-1d);
 #: should the two still disagree - the solid route made no solid and sent the file here, and here its faces close -
 #: the part is not handed back: with a shell asked for, its faces are meshed as the part's skin, and the user is told
-BETWEEN_ROUTES_RULE = "SURF-19"
 BETWEEN_ROUTES_WHY = ("its faces close, but no solid could be made of them, and a shell was asked for: the faces are "
                       "meshed as the part's skin")
 
@@ -547,7 +546,6 @@ BETWEEN_ROUTES_WHY = ("its faces close, but no solid could be made of them, and 
 #: a sheet's volume, the mid-faces of the paired skins are meshed as a surface (SURF-20b: sewn, cleaned and closed
 #: as any surface). The thickness is the measured distance between the two sides, unless the user gave one.
 TWO_SKINS = True
-TWO_SKINS_RULE = "SURF-20"
 ROUTE_SOLID, ROUTE_MIDS = "sewn into a solid", "mid-faces of the pairs"
 #: the solid file SURF-20a writes into the workspace (the shell run reads it)
 SKINS_SOLID = "two_skins_solid.brep"

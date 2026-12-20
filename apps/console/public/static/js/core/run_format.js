@@ -17,7 +17,7 @@ export const BUILD_STEPS = [
 export const BUILD_KEYS = BUILD_STEPS.map((s) => s.key);
 
 /* WHICH STEP A MESHER'S WORK IS, by the narration kind its stage carries (contracts/narration.STAGES). "plan" and
- * "say" are not steps: a plan line inside the build is a new attempt (see isNewTry) or the step running on. */
+ * "say" are not steps: a plan line inside the build is a new attempt or the step running on. */
 export const KIND_STEP = { machine: "ready", read: "surface", measure: "surface", refine: "surface",
                            fill: "volume", layer: "layers", check: "improve", export: "improve" };
 
@@ -29,15 +29,6 @@ export function stepTitle(key, noun = "elements") {
   const s = BUILD_STEPS.find((x) => x.key === key);
   return s ? s.title.replace("{noun}", noun === "cells" ? "cells" : "elements") : "";
 }
-
-/** THE NEW-ATTEMPT SIGNAL inside one build: a narrate step counted in attempts (contracts/narration.atry) - its text is
- *  the plain reason and what happens next, its `n` which attempt starts. */
-export function isNewTry(ev) {
-  return !!ev && ev.type !== "attempt" && String(ev.unit || "") === "attempts" && Number(ev.n) >= 2;
-}
-
-/** A PASS MENDED IN PLACE (contracts/narration.amended): a build line in this unit, said under the attempt's steps. */
-export function isMended(ev) { return !!ev && String(ev.unit || "") === "mended"; }
 
 /** The heading of an attempt: "Attempt 2 of 3", or "Attempt 2" when the run does not know how many it may make. */
 export function attemptHeading(k, of) {
@@ -181,10 +172,23 @@ export function engineFacts(engine) {
   return out;
 }
 
-/** THE REVIEW SECTION'S VERDICT, in three words at most: Passed, Passed with notes, or Not delivered. */
+/** NOTHING IS SHOWN AS REVIEWED WHEN IT WAS NOT: the API's review outcomes (application/final_result
+ *  review_outcome_of) of a delivered mesh no review passed - "review_inconclusive" (the review did not finish),
+ *  "delivered_not_reviewed" (nobody reviewed it: a safety mesh, a mesh another mesher built on Opus's run), and NO
+ *  outcome at all (review_outcome_of None on a delivered mesh: no verdict was given, so none is shown - wave 5, console
+ *  R2). Asked only of a delivered mesh. The one test the review row, the run box's mark, the verdict word and the
+ *  result screen share. */
+export function notReviewed(outcome) {
+  const o = String(outcome || "");
+  return !o || o === "review_inconclusive" || o === "delivered_not_reviewed";
+}
+
+/** THE REVIEW SECTION'S VERDICT, in three words at most: Passed, Passed with notes, Not reviewed, or Not delivered. */
 export function verdictWords(data) {
   const d = data || {};
   if (!d.pass) return d.cancelled ? "Cancelled" : "Not delivered";
   const o = String(d.reviewOutcome || "");
-  return o && o !== "passed" ? "Passed with notes" : "Passed";
+  // a mesh delivered with no review that passed it (or with no outcome at all) is never "Passed"
+  if (notReviewed(o)) return "Not reviewed";
+  return o !== "passed" ? "Passed with notes" : "Passed";
 }

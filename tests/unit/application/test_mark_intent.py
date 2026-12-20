@@ -130,7 +130,7 @@ def test_words_mapped_to_nothing_say_so_with_what_to_say_instead():
     assert ask["kind"] == "words" and ask["cannot"]
     row = MI.with_understood({"status": "done", "said": ""}, ask)
     assert row["status"] == "not_done" and MI.CANNOT in row["said"] and "paint this area red" in row["said"]
-    assert row["try"] == MI.SAY_INSTEAD
+    assert row["try"] == MI.MARK_CAN and "say" not in MI.MARK_CAN.lower() and '"' not in MI.MARK_CAN
     look = MI.fold(_notes(), {"1": {"asks": [], "look": True, "understood": "They doubt it."}})[1]["mark"]["ask"]
     assert look["kind"] == "look"
 
@@ -143,7 +143,7 @@ def test_the_marks_reading_is_kept_with_the_change_and_read_once(monkeypatch):
     monkeypatch.setattr(SPEC, "_facts", lambda sid: {"bodies": [], "neighbours": []})
     spec_ask = _model({"rows": [], "question": ""})
     mark_ask = _model(ANSWER)
-    kw = {"job_id": "run-2", "use_model": True, "ask_fn": spec_ask, "mark_route": "solid", "mark_ask_fn": mark_ask}
+    kw = {"job_id": "run-2", "ask_fn": spec_ask, "mark_route": "solid", "mark_ask_fn": mark_ask}
     first = CS.at_run_start("s1", _notes(), **kw)
     again = CS.at_run_start("s1", _notes(), **kw)
     assert len(mark_ask.calls) == 1 and first["marks"] == again["marks"] and first["marks"]["by"] == "model"
@@ -184,28 +184,3 @@ def test_even_where_the_size_already_matches_is_better_shapes(monkeypatch):
     assert ask["kind"] == "quality" and ask["intent"] == "even"
 
 
-def test_even_smooth_and_quality_are_made_on_the_delivered_solid_mesh():
-    from meshpipeline.engines import fea_local_rework as FLR
-    asks = [MA.read(EVEN), MA.read(SMOOTH), MA.read(METRICS)]
-    assert FLR.always_local(asks)
-    assert FLR.will_be_local(purpose="structural", asks=asks, words=f"{EVEN} {SMOOTH}")
-    assert not FLR.always_local([MA.read("finer here")])
-    local = FLR.local_asks({"user_notes": _notes()})
-    assert [a["kind"] for a in local] == ["even", "smooth", "quality"]
-
-
-def test_the_quality_row_says_what_was_tried_when_nothing_better_was_made():
-    from meshpipeline.engines import fea_local_rework as FLR
-
-    class _RT:
-        @staticmethod
-        def _sj(mesh, rows):
-            import numpy as np
-            return np.array([0.34])
-    row = {"ordinal": 1, "kind": "quality", "said": "better shapes were not made: x; tried: re-laid at the same size "
-                                                    "with better shapes, at the size round it (2.1 mm), with smoother "
-                                                    "sizes through it"}
-    import numpy as np
-    out = FLR._kept_row(_RT, None, {"kind": "quality"}, {"core": type("C", (), {"elements": {0}})()}, row)
-    assert out["status"] == "not_done" and "0.34" in out["said"] and "Tried: re-laid at the same size" in out["said"]
-    assert "at the size round it (2.1 mm)" in out["said"] and np is not None

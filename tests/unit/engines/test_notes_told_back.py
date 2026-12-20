@@ -30,7 +30,7 @@ def test_asks_that_are_no_mesh_setting_are_told_with_what_to_do_instead():
     sec = _sec(AROUND, other=[{"quote": q, "kind": "not_mesh"} for q in quotes])
     said = [w for w in MR.words(sec) if w.startswith(MR.NOT_MESH_LEAD)]
     assert len(said) == 5
-    assert "every file we write is in metres" in said[0]
+    assert "every file is written in metres" in said[0]
     assert "node and element numbers start at 1" in said[1]
     assert "deleting one file on request is not offered yet" in said[2]
     assert "a time limit is not a setting yet" in said[3]
@@ -43,8 +43,8 @@ def test_the_floors_catch_what_the_model_left_in_no_field():
     # before NOTE-12 neither line was told: "cells" was no mesh word, and nothing around the mesh had a floor
     sec = _sec("Keep the wake cells nice and uniform.\nExport CGNS.", route="flow")
     words = MR.words(sec)
-    assert 'Not applied: "Keep the wake cells nice and uniform" - no mesh setting of ours matches it yet.' in words
-    assert any(w.startswith('Not a mesh setting: "Export CGNS"') and "we do not write that format yet" in w
+    assert 'Not applied: "Keep the wake cells nice and uniform" - no mesh setting matches it.' in words
+    assert any(w.startswith('Not a mesh setting: "Export CGNS"') and "that format is not written yet" in w
                for w in words)
 
 

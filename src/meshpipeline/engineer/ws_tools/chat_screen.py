@@ -190,7 +190,7 @@ def build_card(build: dict[str, Any], rows: list[str]) -> tuple[dict[str, Any], 
     words = str(build.get("status_words") or status.replace("_", " ").capitalize())
     card = {"kind": "build", "ref": int(build["number"]), "title": f"Build #{build['number']} · {words}",
             "rows": shown, "more": len([k for k in measured if k not in used]),
-            "buttons": (["open_outputs", "show_in_viewer"] if status in ("passed", "notes")
+            "buttons": (["open_outputs", "show_in_viewer"] if status in ("passed", "notes", "concerns", "not_reviewed")
                         else ["show_in_viewer"] if status in ("not_delivered", "stopped") and build.get("job_id")
                         else [])}
     return card, missing
@@ -229,8 +229,9 @@ SHOW_CARD = _tool(
     "layer_cover_pct, ...) or seconds, engine, fails. Code fills every value from the record; a row the record does "
     "not hold is left out and said back to you. 4-6 rows that answer the user's question.",
     {"kind": {"type": "string", "enum": ["build", "step"]}, "ref": {"type": "integer", "description": "build number"},
-     "step": {"type": "string"}, "rows": {"type": "array", "items": {"type": "string"}}},
-    ["kind", "ref", "rows"])
+     "step": {"type": "string", "description": "kind step: the step's name as the build's steps list it"},
+     "rows": {"type": "array", "items": {"type": "string"}}},
+    ["kind", "ref", "rows"], {"kind": "build", "ref": 5, "rows": ["cells", "worst_shape", "seconds", "engine"]})
 
 SHOW = _tool(
     "show",
@@ -239,9 +240,10 @@ SHOW = _tool(
     "your reply what you are showing.",
     {"window": {"type": "string", "enum": list(WINDOWS)}, "builds": {"type": "array", "items": {"type": "integer"}},
      "colour_by": {"type": "string"}, "range": {"type": "array", "items": {"type": "number"}},
-     "parts": {"type": "array", "items": {"type": "string"}}, "camera": {"type": "string"},
+     "parts": {"type": "array", "items": {"type": "string"}},
+     "camera": {"type": "string", "description": "front, back, left, right, top, bottom, iso, iso_back"},
      "step": {"type": "string"}},
-    ["window"])
+    ["window"], {"window": "viewer", "builds": [5], "colour_by": "scaled_jacobian", "range": [0, 0.3]})
 
 PLOT = _tool(
     "plot",
@@ -257,7 +259,7 @@ PLOT = _tool(
     {"kind": {"type": "string", "enum": list(PLOT_KINDS)}, "x": {"type": "string"}, "y": {"type": "string"},
      "measure": {"type": "string"}, "colour_by": {"type": "string"}, "lines_by": {"type": "string"},
      "builds": {"type": "array", "items": {"type": "integer"}}, "checks": {"type": "boolean"}},
-    ["kind"])
+    ["kind"], {"kind": "histogram", "measure": "scaled_jacobian", "builds": [5, 7]})
 
 
 def _ints(v: Any) -> list[int]:

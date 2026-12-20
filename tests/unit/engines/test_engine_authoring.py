@@ -29,9 +29,11 @@ def test_diagnostic_serialises_to_the_shared_shape():
 
 # each engine EXPOSES a palette + validator through its spec
 def test_flow_engines_expose_an_authoring_tool_named_configure_mesh():
-    for name in ("cfmesh", "snappy"):
-        tool = get_spec(name).authoring_tool
-        assert tool and tool["function"]["name"] == "configure_mesh", name
+    tool = get_spec("cfmesh").authoring_tool
+    assert tool and tool["function"]["name"] == "configure_mesh"
+    # snappyHexMesh is 3D only and every 3D build is the engineer's route (engineer/routes/foam_cfd): no palette
+    assert get_spec("snappy").authoring_tool is None
+    assert get_spec("snappy").validate_authoring({"wall_cell": 0.05}) == []
 
 
 def test_gmsh_exposes_no_authoring_tool():
@@ -50,24 +52,11 @@ def test_valid_cfmesh_strategy_has_no_diagnostics():
     assert get_spec("cfmesh").validate_authoring(strat) == []
 
 
-def test_valid_snappy_strategy_has_no_diagnostics():
-    strat = {"domain_margin": {"up": 6, "down": 6, "side": 5, "vert": 5},
-             "n_layers": 5, "last_layer_rel": 0.35, "quality": "strict",
-             "surface_level": [2, 4], "feature_level": 4, "max_cells": 8_000_000}
-    assert get_spec("snappy").validate_authoring(strat) == []
-
-
 # cross-engine knobs are REJECTED (not silently dropped)
 def test_cfmesh_rejects_a_snappy_knob_and_names_the_redirect():
     diags = get_spec("cfmesh").validate_authoring({"surface_level": [2, 4]})
     assert [d for d in diags if d.severity == "error" and d.path == "surface_level"]
     assert any("snappy" in d.message for d in diags)
-
-
-def test_snappy_rejects_a_cfmesh_knob_and_names_the_redirect():
-    diags = get_spec("snappy").validate_authoring({"wall_cell": 0.05})
-    assert [d for d in diags if d.severity == "error" and d.path == "wall_cell"]
-    assert any("cfMesh" in d.message for d in diags)
 
 
 def test_unknown_key_is_rejected():
@@ -81,10 +70,6 @@ def test_out_of_range_values_are_flagged():
                for d in get_spec("cfmesh").validate_authoring({"n_layers": -1}))
     assert any(d.path == "thickness_ratio"
                for d in get_spec("cfmesh").validate_authoring({"thickness_ratio": 0.5}))
-    assert any(d.path == "surface_level[1]"
-               for d in get_spec("snappy").validate_authoring({"surface_level": [4, 2]}))
-    assert any(d.path == "quality"
-               for d in get_spec("snappy").validate_authoring({"quality": "insane"}))
 
 
 # the builder composes the palette per engine, holds NO vocabulary
@@ -95,7 +80,7 @@ def test_active_tools_injects_the_selected_engines_palette():
         return {t["function"]["name"] for t in _active_tools(engine)}
 
     assert "configure_mesh" in _names("cfmesh")
-    assert "configure_mesh" in _names("snappy")
+    assert "configure_mesh" not in _names("snappy")          # the engineer's route builds every snappy case
     # gmsh authors via write_file - no configure_mesh palette
     assert "configure_mesh" not in _names("gmsh")
 
@@ -117,7 +102,7 @@ def test_bad_strategy_is_rejected_before_render():
     # the Diagnostic payload BEFORE any render is attempted.
     import tempfile
 
-    from meshpipeline.agents.builder.tools import _tool_configure_mesh
+    from meshpipeline.agents.builder.tools.meshing import configure_mesh as _tool_configure_mesh
     ws = Path(tempfile.mkdtemp())
     (ws / "input.stl").write_text("solid x\nendsolid x\n")
     out = _tool_configure_mesh(_ctx(ws, engine="cfmesh"), {"surface_level": [2, 4]})

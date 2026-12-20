@@ -59,14 +59,13 @@ def _drive(policy, script):
     return result, len(asked)
 
 
-_LAYERS = {"success": False, HANDS_OFF: True,
-           "layers_not_converging": {"retangled": 0, "next_engine": "snappy",
-                                     "words": "VMTK layer needed untangling - next engine (snappy)"},
-           "guidance": "Not meshed: ... end your turn now; the run moves on to the next engine"}
+_UNTANGLE = {"success": False, HANDS_OFF: True,
+             "untangle_not_converging": {"words": "cfMesh was not untangling the mesh"},
+             "guidance": "Not meshed: ... end your turn now; the run moves on to the next engine"}
 
 
 def test_a_hand_off_ends_the_loop_with_that_call():
-    policy = _policy({"run_mesh": _LAYERS})
+    policy = _policy({"run_mesh": _UNTANGLE})
     result, rounds = _drive(policy, [_round(_tc("configure_mesh")), _round(_tc("run_mesh"), _tc("list_files"))])
     assert result.exit is LoopExit.policy_abort
     assert result.payload is None
@@ -91,7 +90,7 @@ def test_plain_text_after_a_hand_off_is_never_nudged_to_submit():
 
 
 def test_execute_marks_the_outcome_as_ending_the_loop():
-    policy = _policy({"run_mesh": _LAYERS})
+    policy = _policy({"run_mesh": _UNTANGLE})
     out = asyncio.run(policy.execute(ToolInvocation(round_index=1, call_index=1, tool="run_mesh", parsed={})))
     assert out.ends_loop and not out.terminal
 
@@ -102,6 +101,6 @@ def test_every_hand_off_verdict_in_run_mesh_carries_the_key():
 
     from meshpipeline.agents.builder.tools import meshing
     src = inspect.getsource(meshing)
-    # the import + four hand-offs (case contract, over size, layers not converging, broken mesh).
+    # the import + four hand-offs (case contract, over size, untangle not converging, broken mesh).
     # A run its guard clock stopped is not a hand-off: the attempt is run again (TIME-3, #259)
     assert src.count("HANDS_OFF") >= 5

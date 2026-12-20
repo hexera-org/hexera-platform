@@ -1,7 +1,7 @@
 # Responsibility: Build the snap grid of a placed model: grid lines on every plane the model states, graded cells between them, every cell painted with the part that owns it.
-# Owns: the per-axis size field (local refinement, growth limit, cell budget), the grid lines, the cell-to-part paint and the air's connected spaces.
+# Owns: the per-axis size field (local refinement, growth limit, cell budget), the grid lines and the cell-to-part paint of one grid (engines/snapgrid/blocks.py paints block by block with it).
 # Boundaries: pure numpy on a Placement; it writes no file and runs no mesher. Which part wins an overlap is the placement's paint order, never decided here.
-# Collaborates with: cad/ingest/ecxml_place.py (the placement), engines/snapgrid/polymesh.py (writes the grid), engines/snapgrid/mesher.py (drives both).
+# Collaborates with: cad/ingest/ecxml_place.py (the placement), engines/snapgrid/blocks.py (paints each block), engines/snapgrid/mesher.py (drives both; the air's connected spaces are its own).
 """The Cartesian snap grid (Flotherm's "grid snapped to objects").
 
 1. Every plane the model states becomes a grid line: each part's faces, each vent's outline,
@@ -17,8 +17,8 @@
 3. Each cell is painted with the part whose material holds its centre, parts in paint order
    (lowest precedence first, cad/ingest/ecxml_place._paint_order). Boxes are exact; a cylinder
    or a round vent is staircased (its volume error is reported, never hidden).
-4. The cells no part owns are the air, split into its connected spaces (a sealed enclosure keeps
-   its own air).
+4. The cells no part owns are the air (engines/snapgrid/mesher.py splits it into its connected
+   spaces: a sealed enclosure keeps its own air).
 
 A tensor grid refines along one axis across the whole domain: a 50 um layer adds a few planes of
 cells through the whole model, not a 50 um cube everywhere (an octree's cost). That is the trade
@@ -221,66 +221,6 @@ def _graded(L: float, C: float, A: float, B: float, m: float) -> np.ndarray:
 
 
 # ------------------------------------------------------------------------------ the grid ------
-def _axes(placement: Placement, plan: GridPlan) -> list[_Axis]:
-    """Each axis's planes and size sources: part thicknesses, cylinders, round vents."""
-    noise = placement.tol.noise
-    dom = placement.domain
-    axes = []
-    for i in range(3):
-        planes = cluster(placement.planes[i], noise)
-        planes[0], planes[-1] = dom.lo[i], dom.hi[i]
-        planes = planes[(planes >= dom.lo[i]) & (planes <= dom.hi[i])]
-        axes.append(_Axis(planes=planes, covers=[]))
-
-    def at(i: int, v: float) -> int:
-        a = axes[i].planes
-        k = int(np.searchsorted(a, v))
-        best = min((c for c in (k - 1, k) if 0 <= c < len(a)), key=lambda c: abs(a[c] - v))
-        return best
-
-    def need(i: int, lo: float, hi: float, cells: int) -> None:
-        lo, hi = max(lo, dom.lo[i]), min(hi, dom.hi[i])
-        if hi - lo <= noise:
-            return
-        a, b = at(i, lo), at(i, hi)
-        if b > a:
-            axes[i].covers.append((a, b, (hi - lo) / cells))
-
-    for p in placement.parts:
-        if p.dropped:
-            continue
-        cyl_axis = None
-        if p.kind == "solidCylinder":
-            from meshpipeline.cad.ingest.ecxml import axis_of_plane
-            cyl_axis = axis_of_plane(p.objects[0].plane)
-        for b in _material(p):
-            for i in range(3):
-                cells = plan.cylinder_cells if (cyl_axis is not None and i != cyl_axis) else \
-                    plan.min_cells_across
-                need(i, b.lo[i], b.hi[i], cells)
-        for kind, cut, axis in p.cutters:
-            if kind == "round":
-                for i in range(3):
-                    if i != axis:
-                        need(i, cut.lo[i], cut.hi[i], plan.cylinder_cells)
-    return axes
-
-
-def lines_for(placement: Placement, plan: GridPlan, H: float) -> list[np.ndarray]:
-    axes = _axes(placement, plan)
-    m = math.log(plan.growth)
-    out = []
-    for ax in axes:
-        nodes = _place_axis(ax, H, m)
-        if len(nodes) - 1 > MAX_LINES_PER_AXIS:
-            raise ValueError(f"the grid would need {len(nodes) - 1:,} cells along one axis, more "
-                             f"than the {MAX_LINES_PER_AXIS:,} any plan allows")
-        out.append(nodes)
-    return out
-
-
-def _count(lines) -> int:
-    return (len(lines[0]) - 1) * (len(lines[1]) - 1) * (len(lines[2]) - 1)
 
 
 class OverBudget(ValueError):
@@ -289,55 +229,6 @@ class OverBudget(ValueError):
     def __init__(self, message: str, needed: int) -> None:
         super().__init__(message)
         self.needed = needed
-
-
-def build_grid(placement: Placement, plan: GridPlan) -> Grid:
-    """The grid for this placement within the plan's budget. The background size is set from
-    `background_cells`; when that is over budget it grows (binary search), then the growth limit
-    relaxes to 2, then parts get one cell through their thickness instead of `min_cells_across`,
-    then cylinders fewer cells. Every relaxing is reported. A model that needs more than the budget
-    with one cell through every part raises OverBudget with the count it needs - a layer is never
-    merged away to fit."""
-    problems = plan.problems()
-    if problems:
-        raise ValueError("; ".join(problems))
-    dom = placement.domain
-    longest = max(dom.hi[i] - dom.lo[i] for i in range(3))
-    relaxed: list[str] = []
-    H0 = longest / plan.background_cells
-    candidates = relaxations(plan)
-    needed = 0
-    for k, cand in enumerate(candidates):
-        lines = lines_for(placement, cand, H0)
-        if _count(lines) <= plan.max_cells:
-            if k:
-                relaxed += _relaxed_words(plan, cand)
-            return Grid(lines=lines, plan=cand, relaxed=relaxed, background=H0)
-        coarsest = lines_for(placement, cand, longest)
-        needed = _count(coarsest)
-        if needed > plan.max_cells:
-            continue
-        lo_h, hi_h = H0, longest
-        best = coarsest
-        for _ in range(40):
-            mid = math.sqrt(lo_h * hi_h)
-            trial = lines_for(placement, cand, mid)
-            if _count(trial) <= plan.max_cells:
-                hi_h, best = mid, trial
-            else:
-                lo_h = mid
-            if hi_h / lo_h < 1.01:
-                break
-        relaxed.append(f"the cell budget ({plan.max_cells:,}) set the background cell size to "
-                       f"{hi_h * 1e3:.4g} mm instead of {H0 * 1e3:.4g} mm")
-        if k:
-            relaxed += _relaxed_words(plan, cand)
-        return Grid(lines=best, plan=cand, relaxed=relaxed, background=hi_h)
-    raise OverBudget(
-        f"this model needs at least {needed:,} cells to keep one cell through every part (its "
-        f"thinnest part and narrowest gap set the grid planes), more than the budget of "
-        f"{plan.max_cells:,}. Raise the cell budget to at least {needed:,}; no layer is merged "
-        "away to fit.", needed)
 
 
 # ------------------------------------------------------------------------------ memory -------
@@ -580,19 +471,8 @@ def plane_tolerance(placement: Placement) -> float:
     return max(PLANE_RUN * placement.tol.noise, 1e-12 * placement.size)
 
 
-def paint(placement: Placement, grid: Grid) -> np.ndarray:
-    """The part index owning each cell (z, y, x order; AIR where no part does)."""
-    tol = plane_tolerance(placement)
-    zone = np.full((grid.shape[2], grid.shape[1], grid.shape[0]), AIR, dtype=np.int32)
-    for k in placement.paint:
-        p = placement.parts[k]
-        if not p.dropped:
-            paint_part(zone, grid, p, k, tol)
-    return zone
-
 def _span(subs, d: int) -> slice:
     return slice(min(s_[d].start for s_ in subs), max(s_[d].stop for s_ in subs))
-
 
 
 def paint_part(zone: np.ndarray, grid: Grid, p, k: int, tol: float) -> None:
@@ -676,47 +556,9 @@ def _cut_slice(grid: Grid, cut: _Box, axis: int, tol: float, within) -> tuple | 
     return tuple(idx)
 
 
-def air_spaces(zone: np.ndarray, volumes: np.ndarray | None = None) -> tuple[np.ndarray, int]:
-    """The air split into its connected spaces (face neighbours), largest first: labels 0..n-1 on
-    air cells, -1 elsewhere."""
-    from scipy import ndimage
-
-    labels, n = ndimage.label(zone == AIR)
-    if n == 0:
-        return np.full(zone.shape, -1, dtype=np.int32), 0
-    flat = labels.ravel()
-    weights = volumes.ravel() if volumes is not None else None
-    size = np.bincount(flat, weights=weights, minlength=n + 1)[1:]
-    order = np.argsort(-size, kind="stable")
-    remap = np.full(n + 1, -1, dtype=np.int32)
-    remap[order + 1] = np.arange(n, dtype=np.int32)
-    return remap[labels], n
-
-
 def cell_volumes(grid: Grid) -> np.ndarray:
     dx, dy, dz = (grid.widths(i) for i in range(3))
     return dz[:, None, None] * dy[None, :, None] * dx[None, None, :]
 
 
-def stats(grid: Grid) -> dict:
-    """Plain numbers about the grid: cells, sizes, the largest neighbour ratio and aspect."""
-    out: dict = {"cells": grid.n_cells, "shape_xyz": list(grid.shape),
-                 "background_cell_m": grid.background}
-    worst_ratio = 1.0
-    for i, a in enumerate("xyz"):
-        w = grid.widths(i)
-        ratio = float(np.max(np.maximum(w[1:] / w[:-1], w[:-1] / w[1:]))) if len(w) > 1 else 1.0
-        worst_ratio = max(worst_ratio, ratio)
-        out[f"{a}_cells"] = len(w)
-        out[f"{a}_min_m"] = float(w.min())
-        out[f"{a}_max_m"] = float(w.max())
-        out[f"{a}_max_neighbour_ratio"] = ratio
-    out["max_neighbour_ratio"] = worst_ratio
-    wmin = [float(grid.widths(i).min()) for i in range(3)]
-    wmax = [float(grid.widths(i).max()) for i in range(3)]
-    out["max_aspect_ratio_bound"] = max(wmax) / min(wmin)
-    return out
-
-
-__all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "air_spaces", "build_grid", "cell_volumes",
-           "cluster", "lines_for", "paint", "stats"]
+__all__ = ["AIR", "Grid", "GridPlan", "OverBudget", "cell_volumes", "cluster", "paint_part"]

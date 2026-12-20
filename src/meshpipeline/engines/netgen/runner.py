@@ -17,9 +17,6 @@ from meshpipeline.cad.cad_tessellate import tessellate_to_stl as _cad_tessellate
 # THE ENGINE'S DECLARED NAMESPACE (as in engines/cfmesh/cfmesh_runner.py): the finalize resolves
 # these by name off the engine it is handed, so each import below is used at run time.
 from meshpipeline.cad.stl_io import inspect_stl, read_stl_solids  # noqa: F401
-from meshpipeline.engines.domain_extent_gate import (  # noqa: F401  (engine-adapter seam)
-    extent_gate_for_request as check_domain_extents,
-)
 from meshpipeline.engines.manifest import write_manifest  # noqa: F401
 from meshpipeline.engines.netgen.finalize import finalize  # noqa: F401  (engine-adapter seam)
 from meshpipeline.engines.netgen.foam_exec import (  # noqa: F401

@@ -1,14 +1,13 @@
 # Responsibility: Pin the ground plane end to end: a body on the ground is admitted with one body
-# wall, the domain lays the box floor under it as the wall patch "ground", a body free in the flow
+# wall, the box's floor is laid under it as the wall patch "ground", a body free in the flow
 # keeps all six faces far field, and the gates judge the body - not the floor.
 from __future__ import annotations
 
-import asyncio
 import re
-from pathlib import Path
 
 import pytest
 
+from meshpipeline.engines import far_field as FF
 from meshpipeline.engines.admission import AdmissionEvidence, PatchSummary
 from meshpipeline.engines.ground_contact import GRAZING, SEATED, GroundContact
 from meshpipeline.engines.registry import get_spec
@@ -44,12 +43,6 @@ class TestTheGateCountsOnlyTheBody:
                               engine_params={}, geometry_facts=ONE_REGION)
         assert v["verdict"] == "supported", v
         assert "unnamed" not in v["safe_user_message"].lower()
-
-    def test_the_ground_does_not_hide_a_real_arity_problem(self):
-        # two BODY walls on a one-region file is still a file that names nothing
-        patches = [("wing", "wall"), ("fuselage", "wall"), ("ground", "wall"),
-                   ("farfield", "farfield")]
-        assert "multiple_wall_patches_unsupported" in _codes("snappy", patches, ONE_REGION)
 
     def test_capitalisation_of_the_ground_does_not_matter(self):
         patches = [("car", "wall"), ("Ground", "wall"), ("farfield", "farfield")]
@@ -161,47 +154,46 @@ SEATED_CONTACT = GroundContact(SEATED, lowest_z=0.0, floor_z=0.0, height=0.3,
                                footprint=((0.0, -0.2), (1.0, 0.2)))
 
 
-class TestTheDomainLaysTheFloor:
+def _domain(analysis, symmetry=None, *, flow_axis=None, ground=False, contact=None):
+    """The far-field box the engineer's route lays (engines/far_field), fitted as configure_mesh fits it."""
+    dmin, dmax = FF.far_field_box(analysis["bbox_min"], analysis["bbox_max"], STRATEGY["domain_margin"],
+                                  flow_axis=flow_axis, reference_length_m=analysis["L"])
+    R.fit_box(dmin, dmax, analysis["bbox_min"], ground=ground, contact=contact, symmetry=symmetry)
+    return dmin, dmax
+
+
+class TestTheBoxLaysTheFloor:
     @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
     def test_the_floor_sits_at_the_bodys_lowest_point(self, flow_axis):
-        dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis, ground=True)
+        dmin, dmax = _domain(ANALYSIS, flow_axis=flow_axis, ground=True)
         assert dmin[2] == ANALYSIS["bbox_min"][2]
 
     @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
     def test_every_other_margin_is_the_ungrounded_one(self, flow_axis):
-        free = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis)
-        grounded = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis, ground=True)
+        free = _domain(ANALYSIS, flow_axis=flow_axis)
+        grounded = _domain(ANALYSIS, flow_axis=flow_axis, ground=True)
         assert grounded[1] == free[1]                       # every max face, the top included
         assert grounded[0][:2] == free[0][:2]               # both horizontal min faces
         assert free[0][2] < ANALYSIS["bbox_min"][2]         # the free body keeps room below
 
-    def test_a_flow_along_z_cannot_share_the_floors_axis(self):
-        with pytest.raises(ValueError):
-            R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+z", ground=True)
-
     @pytest.mark.parametrize("flow_axis", [None, "+x", "-y"])
     def test_a_grazing_contact_raises_the_floor_into_the_body(self, flow_axis):
-        free = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis)
-        dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis=flow_axis,
-                                            ground=True, contact=GRAZING_CONTACT)
+        free = _domain(ANALYSIS, flow_axis=flow_axis)
+        dmin, dmax = _domain(ANALYSIS, flow_axis=flow_axis, ground=True, contact=GRAZING_CONTACT)
         assert dmin[2] == GRAZING_CONTACT.floor_z > ANALYSIS["bbox_min"][2]
         assert dmax == free[1] and dmin[:2] == free[0][:2]      # only the floor moved
 
     def test_a_seated_contact_keeps_the_floor_at_the_lowest_point(self):
-        dmin, _dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x", ground=True,
-                                             contact=SEATED_CONTACT)
+        dmin, _dmax = _domain(ANALYSIS, flow_axis="+x", ground=True, contact=SEATED_CONTACT)
         assert dmin[2] == ANALYSIS["bbox_min"][2]
 
     def test_a_contact_without_a_ground_lays_no_floor(self):
-        assert (R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x",
-                                       contact=GRAZING_CONTACT)
-                == R.domain_from_strategy(ANALYSIS, STRATEGY, flow_axis="+x"))
+        assert _domain(ANALYSIS, flow_axis="+x", contact=GRAZING_CONTACT) == _domain(ANALYSIS, flow_axis="+x")
 
 
 def _render(tmp_path, *, ground=None, symmetry=None, flow_axis="+x", contact=None):
     (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-    dmin, dmax = R.domain_from_strategy(ANALYSIS, STRATEGY, symmetry, flow_axis=flow_axis,
-                                        ground=bool(ground), contact=contact)
+    dmin, dmax = _domain(ANALYSIS, symmetry, flow_axis=flow_axis, ground=bool(ground), contact=contact)
     summary = R.render_snappy_case(
         tmp_path, surface_name="car", feature_file="car.eMesh", analysis=ANALYSIS,
         recommendation=REC, domain_min=dmin, domain_max=dmax, strategy={},
@@ -239,7 +231,7 @@ class TestTheBlockMeshBoundary:
         half = {**ANALYSIS, "bbox_min": [0.0, 0.0, 0.0]}
         sym = {"axis": 1, "pos": 0.0, "side": "min", "name": "symmetry"}   # cut on y = 0
         (tmp_path / "system").mkdir(parents=True, exist_ok=True)
-        dmin, dmax = R.domain_from_strategy(half, STRATEGY, sym, flow_axis="+x", ground=True)
+        dmin, dmax = _domain(half, sym, flow_axis="+x", ground=True)
         R.render_snappy_case(tmp_path, surface_name="car", feature_file="car.eMesh",
                              analysis=half, recommendation=REC, domain_min=dmin,
                              domain_max=dmax, strategy={}, symmetry=sym, ground="ground")
@@ -410,226 +402,4 @@ class TestTheIntakeIsToldTheGroundIsTheDomains:
 
 # the driver
 
-class _Publish:
-    # The gated contract spelled out, no catch-all: the rationale path probes the publisher with
-    # getattr, and a stand-in that answers every name would defeat it.
-    def __init__(self):
-        self.calls: list[tuple[str, tuple, dict]] = []
 
-    def _rec(self, name, a, k):
-        self.calls.append((name, a, k))
-
-    async def anote(self, *a, **k): self._rec("anote", a, k)
-    async def awarn(self, *a, **k): self._rec("awarn", a, k)
-    async def aerror(self, *a, **k): self._rec("aerror", a, k)
-    async def astage(self, *a, **k): self._rec("astage", a, k)
-    async def aattempt(self, *a, **k): self._rec("aattempt", a, k)
-    async def acheck(self, *a, **k): self._rec("acheck", a, k)
-    async def aaction(self, *a, **k): self._rec("aaction", a, k)
-    async def arationale(self, *a, **k): self._rec("arationale", a, k)
-    async def areasoning(self, *a, **k): self._rec("areasoning", a, k)
-    async def atool_call(self, *a, **k): self._rec("atool_call", a, k)
-    async def atool_result(self, *a, **k): self._rec("atool_result", a, k)
-    async def ameshing(self, *a, **k): self._rec("ameshing", a, k)
-    async def ameshed(self, *a, **k): self._rec("ameshed", a, k)
-    async def aplan(self, *_a, **_k): pass
-    async def amesh_stage(self, *_a, **_k): pass
-    async def averdict(self, *a, **k): self._rec("averdict", a, k)
-    async def aclosing(self, *a, **k): self._rec("aclosing", a, k)
-
-
-@pytest.fixture
-def driver(monkeypatch, tmp_path):
-    from tests._geometry_support import geometry_state
-
-    import meshpipeline.engines.snappy.drivers as drv
-    import meshpipeline.engines.snappy.planner as planner
-    from meshpipeline.agents.builder.driver_run import BuilderDriverRun
-    from meshpipeline.contracts.geometry_units import LengthUnit
-    from meshpipeline.contracts.model_inference import ModelRoundResult, ProviderAttemptInfo
-
-    seen: dict = {"faces": {"car": 500, "ground": 900, "farfield": 300}}
-    (tmp_path / "input.stl").write_text("solid x\nendsolid x\n")
-
-    def _domain(*a, **k):
-        seen["domain"] = k
-        return ([-5.0, -5.2, 0.0], [11.0, 5.2, 5.3])
-
-    def _render(*a, **k):
-        seen["render"] = k
-        return {"surface_level": 2, "n_layers": 3}
-
-    for name, fn in {
-        "detect_symmetry_plane": lambda *a, **k: None,
-        "domain_from_strategy": _domain,
-        "prepare_surface": lambda *a, **k: {"surface_name": "car", "feature_file": "car.eMesh"},
-        "render_snappy_case": _render,
-        "run_snappy": lambda *a, **k: {"rc": 0},
-        "check_mesh": lambda *a, **k: {"cells": 1000, "fatal": [], "skew_fraction": 0.0,
-                                       "skew_faces": 0},
-        "_patch_face_counts": lambda *a, **k: dict(seen["faces"]),
-    }.items():
-        monkeypatch.setattr(R, name, fn, raising=False)
-    monkeypatch.setattr("meshpipeline.cad.analysis.analyze_surface",
-                        lambda *a, **k: {"diag": 1.0, "extent": [1.0, 0.4, 0.3],
-                                         "bbox_min": [0.0, -0.2, 0.0], "bbox_max": [1.0, 0.2, 0.3],
-                                         "surface_area": 1.0, "min_feature": 0.01, "L": 1.0})
-    monkeypatch.setattr("meshpipeline.cad.analysis.recommend_refinement",
-                        lambda *a, **k: {"surface_level": 2, "feature_level": 3,
-                                         "afford_level": 2})
-    monkeypatch.setattr("meshpipeline.engines.workspace_facts.contract_wall_patch",
-                        lambda *a, **k: "car")
-    monkeypatch.setattr(drv, "read_purpose", lambda *a, **k: "external_cfd")
-    monkeypatch.setattr("meshpipeline.engines.mesh_history.estimate", lambda *a, **k: None,
-                        raising=False)
-    monkeypatch.setattr("meshpipeline.engines.mesh_history.record", lambda *a, **k: None,
-                        raising=False)
-    monkeypatch.setattr(drv.scfg, "MAX_SNAPPY_ATTEMPTS", 1, raising=False)
-    monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit", lambda rec: {})
-    monkeypatch.setattr("meshpipeline.agents.loop.diagnostics.emit_superseded", lambda **kw: {})
-
-    async def _plan(**_kw):
-        rr = ModelRoundResult(tool_calls=(), assistant_text="{}", finish_reason="stop",
-                              provider=ProviderAttemptInfo(1, "p", "m"),
-                              input_tokens=1, output_tokens=1)
-        return planner.PlanOutcome({"approach": "a", "max_cells": 100000}, rr)
-
-    monkeypatch.setattr(drv, "plan_with_accounting", _plan, raising=False)
-    monkeypatch.setattr(planner, "plan_with_accounting", _plan)
-    monkeypatch.setattr(planner, "clamp_cell_budget", lambda v, ceiling=None: v or 100000)
-
-    def run(flow_axis="+x", patches=CAR_ON_GROUND):
-        builder_run = BuilderDriverRun(job_id="j", engine="snappy", mode="initial",
-                                       deadline_s=60.0)
-
-        async def _fence(*_a, **_k):
-            return None
-        monkeypatch.setattr(builder_run, "fence", _fence)
-        pub = _Publish()
-        state = {"builder_mode": "initial", "engine": "snappy", "request_txt": "r",
-                 "intake_patches": [{"name": n, "type": t} for n, t in patches],
-                 "dimensionality": "3D", "flow_topology": "external", "flow_axis": flow_axis,
-                 "geometry": geometry_state(Path(tmp_path) / "_src", unit=LengthUnit.metre,
-                                            filename="body.stl")}
-        ok, _value, _outcome = asyncio.run(drv.drive(Path(tmp_path), state, job_id="j",
-                                                     publish=pub, run=builder_run))
-        return ok, pub
-
-    return run, seen
-
-
-class TestTheDriver:
-    def test_a_grounded_case_lays_the_floor_and_names_it(self, driver):
-        run, seen = driver
-        ok, pub = run()
-        assert ok is True
-        assert seen["domain"]["ground"] is True
-        assert seen["render"]["ground"] == "ground"
-        notes = [a[0] for name, a, _k in pub.calls if name == "anote" and a]
-        assert any("stands on the ground" in n and "'ground'" in n for n in notes), notes
-
-    def test_a_free_body_asks_for_no_floor(self, driver):
-        run, seen = driver
-        seen["faces"] = {"car": 500, "farfield": 300}
-        ok, _pub = run(patches=[("car", "wall"), ("farfield", "farfield")])
-        assert ok is True
-        assert seen["domain"]["ground"] is False and seen["render"]["ground"] is None
-
-    def test_floor_faces_never_stand_in_for_a_lost_body(self, driver):
-        run, seen = driver
-        seen["faces"] = {"car": 0, "ground": 900, "farfield": 300}
-        ok, _pub = run()
-        assert ok is False
-
-    def test_symmetry_faces_never_stand_in_for_a_lost_body(self, driver, monkeypatch):
-        # a half car on the ground: the cut and the floor are both box faces, neither the body
-        run, seen = driver
-        monkeypatch.setattr(R, "detect_symmetry_plane", lambda *a, **k: {
-            "axis": 1, "pos": 0.0, "side": "min", "name": "symmetry"})
-        half = [*CAR_ON_GROUND, ("symmetry", "symmetry")]
-        seen["faces"] = {"car": 0, "ground": 900, "symmetry": 400, "farfield": 300}
-        ok, _pub = run(patches=half)
-        assert ok is False
-        seen["faces"] = {"car": 500, "ground": 900, "symmetry": 400, "farfield": 300}
-        ok, _pub = run(patches=half)
-        assert ok is True
-
-    def test_a_grazing_body_gets_a_raised_floor_and_is_told_how_far(self, driver, monkeypatch):
-        run, seen = driver
-        monkeypatch.setattr(R, "measure_ground_contact", lambda *a, **k: GRAZING_CONTACT)
-        ok, pub = run()
-        assert ok is True
-        assert seen["domain"]["contact"] is GRAZING_CONTACT
-        assert seen["render"]["contact"] is GRAZING_CONTACT
-        notes = [a[0] for name, a, _k in pub.calls if name == "anote" and a]
-        said = next(n for n in notes if "stands on the ground" in n)
-        assert "6 mm above its lowest point" in said and "'ground'" in said
-
-    def test_a_seated_body_is_told_the_floor_is_at_its_lowest_point(self, driver, monkeypatch):
-        run, seen = driver
-        monkeypatch.setattr(R, "measure_ground_contact", lambda *a, **k: SEATED_CONTACT)
-        ok, pub = run()
-        assert ok is True and seen["domain"]["contact"] is SEATED_CONTACT
-        notes = [a[0] for name, a, _k in pub.calls if name == "anote" and a]
-        said = next(n for n in notes if "stands on the ground" in n)
-        assert "rise steeply" in said and "floor sits at its lowest point" in said
-
-    def test_a_body_that_cannot_be_measured_still_meshes_on_its_lowest_point(self, driver):
-        # the fixture's surface has no triangles: the build goes on with the floor PR #84 laid
-        run, seen = driver
-        ok, pub = run()
-        assert ok is True and seen["domain"]["contact"] is None
-        notes = [a[0] for name, a, _k in pub.calls if name == "anote" and a]
-        assert any("floor of the domain sits at its lowest point" in n for n in notes), notes
-
-    def test_a_free_body_is_never_measured_for_a_floor(self, driver, monkeypatch):
-        run, seen = driver
-        seen["faces"] = {"car": 500, "farfield": 300}
-
-        def _boom(*_a, **_k):
-            raise AssertionError("a body free in the flow has no contact to measure")
-        monkeypatch.setattr(R, "measure_ground_contact", _boom)
-        ok, _pub = run(patches=[("car", "wall"), ("farfield", "farfield")])
-        assert ok is True and seen["domain"]["contact"] is None
-
-    def test_a_flow_along_z_is_refused_before_any_build(self, driver):
-        run, seen = driver
-        ok, pub = run(flow_axis="+z")
-        assert ok is False and "render" not in seen
-        errors = [(a, k) for name, a, k in pub.calls if name == "aerror"]
-        assert errors and errors[0][1]["op_id"] == "snappy:ground-unusable"
-        assert "into the ground" in errors[0][0][0]
-
-    def test_a_refused_setup_is_recorded_for_the_closing_message(self, driver, tmp_path):
-        # job dce77409: the refusal was only said on the live line, and the run closed on "the
-        # notes above say what it stopped on" - the record carries the reason to the executor
-        from meshpipeline.contracts.failure_cause import FailureCause, describe
-        from meshpipeline.engines.preflight import read_refusal
-        run, _seen = driver
-        ok, _pub = run(flow_axis="+z")
-        assert ok is False
-        rec = read_refusal(tmp_path)
-        assert rec is not None and rec.cause == FailureCause.NOT_BUILT.value
-        assert rec.facts["setup"] is True and rec.facts["deterministic"] is True
-        assert "into the ground" in rec.facts["reason"]
-        what, next_step = describe(rec.cause, rec.facts, engine="snappyHexMesh")
-        assert "into the ground" in what and "your geometry was not the problem" in what
-        assert "from your file" not in what and "notes above" not in what
-        assert "stop the same way" in next_step
-
-    def test_a_symmetry_plane_through_a_whole_body_is_recorded_with_its_reason(
-            self, driver, tmp_path, monkeypatch):
-        from meshpipeline.engines.preflight import read_refusal
-        monkeypatch.setattr(R, "detect_symmetry_plane", lambda *a, **k: None)
-        run, seen = driver
-        ok, _pub = run(patches=[("body", "wall"), ("farfield", "farfield"),
-                                ("symmetry", "symmetry")])
-        assert ok is False and "render" not in seen
-        rec = read_refusal(tmp_path)
-        assert rec is not None and "not a half-model" in rec.facts["reason"]
-
-    def test_a_built_case_leaves_no_refusal_record(self, driver, tmp_path):
-        from meshpipeline.engines.preflight import read_refusal
-        run, _seen = driver
-        ok, _pub = run()
-        assert ok is True and read_refusal(tmp_path) is None

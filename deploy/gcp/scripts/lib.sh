@@ -87,9 +87,8 @@ AI_MODEL_ROLES=(INTAKE CHAT BUILDER VISUAL_REVIEWER SEARCH_SUMMARIZER PLANNER SH
 
 # resolve_ai_models - fill the role settings from AI_MODEL_ALL ("provider/model", e.g.
 # anthropic/claude-opus-5-5) for every role that states neither its provider nor its model, so a
-# per-role variable always wins. Then carry the two capture-provenance names (DEEPSEEK_MODEL is
-# intake's model, REVIEWER_MODEL the visual reviewer's) so a moved role is not recorded under the
-# shipped model. Nothing stated: nothing changes and the shipped routes stand.
+# per-role variable always wins. The job record reads each role's model from its route, so a moved role is
+# recorded under the model it used. Nothing stated: nothing changes and the shipped routes stand.
 resolve_ai_models() {
   local all="${AI_MODEL_ALL:-}" role pv mv
   if [ -n "${all}" ]; then
@@ -110,8 +109,6 @@ resolve_ai_models() {
       fi
     done
   fi
-  if [ -n "${INTAKE_MODEL:-}" ]; then DEEPSEEK_MODEL="${INTAKE_MODEL}"; export DEEPSEEK_MODEL; fi
-  if [ -n "${VISUAL_REVIEWER_MODEL:-}" ]; then REVIEWER_MODEL="${VISUAL_REVIEWER_MODEL}"; export REVIEWER_MODEL; fi
   return 0
 }
 

@@ -216,11 +216,6 @@ class JobRepository:
             update(SimulationJob).where(SimulationJob.id == job_id)
             .values(final_result=final_result))
 
-    async def get_final_result(self, db: AsyncSession, job_id: uuid.UUID) -> dict | None:
-        result = await db.execute(
-            select(SimulationJob.final_result).where(SimulationJob.id == job_id))
-        return result.scalar_one_or_none()
-
     async def mark_launched(self, db: AsyncSession, job_id: uuid.UUID, backend: str) -> None:
         # THE ACCEPTANCE RECORD. `pipeline_dispatch_state` has always documented a `submitted`
         # state and `pipeline_backend`/`pipeline_submitted_at` have always documented what accepted

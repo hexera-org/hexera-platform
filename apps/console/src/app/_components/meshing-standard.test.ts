@@ -62,11 +62,12 @@ function render(
 // ------------------------------------------------------------------ the words ------------------------------------
 test("the page says whose standard it is and which runs it is used on, in one line each", () => {
   assert.equal(SCOPE, "One standard for your whole team, shared by everyone in this organisation.");
-  // the routes that read it: the FEA route (solid and shell) and the flow route, each line for its own kind
+  // the routes that read it, said as they are: the shell routes; Opus's solid and CFD do not read it yet
   assert.equal(
     APPLIES,
-    "Used on solid, shell and CFD runs. A line written for one kind of mesh, like a shell size, counts only for " +
-      "that kind. What you write in a run's notes wins for that run.",
+    "Used on shell and shell + solid runs. Solid and CFD meshes are planned by Opus, which does not read this " +
+      "standard yet: say a rule in the chat for those. A line written for one kind of mesh, like a shell size, " +
+      "counts only for that kind. What you write in a run's notes wins for that run.",
   );
   assert.match(EMPTY_HINT, /^No standard saved yet\. /);
   assert.match(EMPTY_HINT, /for example "Global mesh size 10 mm"/);
@@ -115,7 +116,8 @@ test("a read standard shows the box, the line, Save and Clear, and every line ex
   assert.match(html, /<span class="label">Your meshing standard<\/span>/);
   assert.match(html, /<textarea[^>]*name="text"[^>]*>Global Mesh Size = 10 mm/);
   assert.match(html, /maxLength="8000"/);
-  assert.match(html, /Used on solid, shell and CFD runs\./);
+  assert.match(html, /Used on shell and shell \+ solid runs\./);
+  assert.doesNotMatch(html, /Used on solid/, "never said to apply where nothing reads it");
   assert.match(html, /What you write in a run&#x27;s notes wins for that run\./);
   assert.doesNotMatch(html, /placeholder=/, "no example text inside the box");
   assert.doesNotMatch(html, /No standard saved yet/, "a saved standard is not called empty");

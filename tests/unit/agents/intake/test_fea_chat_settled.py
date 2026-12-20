@@ -127,7 +127,10 @@ def _turn(model):
 
     # A MESSAGE THE MODEL MUST READ (a question): after the stage's plain Proceed the application
     # submits the FEA plan itself and no model runs (agents/intake/flow, test_standard_questionnaire)
-    messages = [{"role": "user", "content": "This is for FEA, static stress."},
+    from meshpipeline.application import purpose_map as pm
+    # (Opus read the first message on the upload and handed the shell over: set_route with opus_meshes false)
+    messages = [*pm.with_route_set([{"role": "user", "content": "This is for FEA, static stress, a shell mesh."}],
+                                   "fea", opus=False),
                 {"role": "assistant", "content": FEA_DECLARATION},
                 {"role": "user", "content": "Will every face be kept for my solver?"}]
     ref = {"source_id": "s1", "owner_id": "u", "object_key": "k", "sha256": "a" * 64, "size_bytes": 10,
@@ -137,8 +140,12 @@ def _turn(model):
 
     async def _measured(state, msgs):
         return None
+    from meshpipeline.application import shell_check
+    # (the kept FEA shell route: the stage settled the part as a shell. On an FEA solid the turn is Opus's, and the
+    # chat never runs this intake turn - engineer_chat.owns, the real check, nothing patched over it)
     with patch.object(llm_router, "call_intake_model", model), \
             patch.object(intake, "_measured_recommendation", _measured), \
+            patch.object(shell_check, "stage_choice", lambda sid: "shell"), \
             patch.object(gc, "read_check", lambda sid: {}):
         return asyncio.run(intake.node_intake(state))
 

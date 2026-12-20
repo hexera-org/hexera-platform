@@ -22,6 +22,7 @@ def test_a_hex_core_build_case_carries_no_reading_of_the_users_words(tmp_path):
     (ws / "request.txt").write_text("12 layers please, 30 lengths downstream, take your time")
     (ws / "mesh_requirements.json").write_text(json.dumps({"rows": [{"id": "R1", "field": "layers:count"}]}))
     (ws / "cfd_requirements_plan.json").write_text("{}")
+    (ws / "user_notes.txt").write_text("wait however long it takes")
     (ws / "far_field_request.json").write_text(json.dumps({"requested_extents": {"downstream": 30},
                                                            "reference_length_m": 1.0}))
     (ws / "input.step").write_text("cad")

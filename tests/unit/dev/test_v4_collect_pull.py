@@ -488,7 +488,7 @@ def test_the_excluded_stratum_names_every_file_and_counts_it_as_nothing() -> Non
 
 
 def test_a_shard_run_at_todays_constants_reports_them_because_it_ran_them() -> None:
-    from meshpipeline.cad.repair_v4.limits import CHECKER_CALL_TIMEOUT_S
+    from meshpipeline.cad.repair.limits import CHECKER_CALL_TIMEOUT_S
 
     ran = {"prov": {"file_timeout_s": evalspec.DEFAULT_FILE_TIMEOUT_S,
                     "check_valid_timeout_s": CHECKER_CALL_TIMEOUT_S}}

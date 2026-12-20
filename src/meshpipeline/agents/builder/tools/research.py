@@ -9,11 +9,6 @@ from pathlib import Path
 
 import meshpipeline.settings.policy as polcfg
 
-#: THE staged surface every engine analyses. A DERIVED workspace artefact - written upstream by the
-#: engine's own tessellator - not the source geometry and not an identity. It carries no unit,
-#: which is precisely why a tool that measures it must also hold the interpretation.
-STAGED_SURFACE = "input.stl"
-
 logger = logging.getLogger(__name__)
 
 
@@ -72,10 +67,6 @@ SCHEMAS: list[dict] = [
     },
 ]
 
-ACTIONS: dict[str, str] = {
-    "run_python":      "Computing sizes",
-    "web_search":      "Looking up guidance",
-}
 
 def web_search(query: str, job_id: str = "") -> dict:
     # Runs inside asyncio.to_thread (off the main loop), so a fresh event loop

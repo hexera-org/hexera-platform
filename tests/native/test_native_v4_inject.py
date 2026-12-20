@@ -341,7 +341,7 @@ def test_face_delete(cases, fixable_src):
 @pytest.mark.parametrize("seed", range(6))
 def test_face_delete_only_deletes_a_face_the_op_could_fill(fixable_src, tmp_path, seed):
     """The injector and `fill_loop` read ONE cap (limits.MAX_FILL_SPAN_RATIO). Measured on the file, not the label."""
-    from meshpipeline.cad.repair_v4 import limits
+    from meshpipeline.cad.repair import limits
 
     case = inj.inject(fixable_src, "face_delete", seed, tmp_path)
     measured = _free_loop_ratio(case.path)
@@ -352,9 +352,9 @@ def test_face_delete_only_deletes_a_face_the_op_could_fill(fixable_src, tmp_path
 
 
 def test_the_injector_and_the_faithful_layer_share_one_fill_threshold():
-    from meshpipeline.cad.repair_v4 import limits
-    from meshpipeline.cad.repair_v4.ops import faces
-    from meshpipeline.cad.repair_v4.verdict import faithful_kernel
+    from meshpipeline.cad.repair import limits
+    from meshpipeline.cad.repair.ops import faces
+    from meshpipeline.cad.repair.verdict import faithful_kernel
 
     assert inj.limits is limits                                          # read through the module, never copied
     assert not hasattr(faces, "MAX_FILL_SPAN_RATIO")                    # B12: the op no longer caps a fill
@@ -364,7 +364,7 @@ def test_the_injector_and_the_faithful_layer_share_one_fill_threshold():
 
 def test_the_injector_follows_the_shared_cap_when_it_moves(fixable_src, tmp_path, monkeypatch):
     """Drift proof: move the ONE constant and the injector moves with it. A second typed 5% in inject.py would not."""
-    from meshpipeline.cad.repair_v4 import limits
+    from meshpipeline.cad.repair import limits
 
     with monkeypatch.context() as m:
         m.setattr(limits, "MAX_FILL_SPAN_RATIO", 0.001)                  # nothing is small any more
@@ -382,10 +382,10 @@ SEEDS = range(1, 13)
 
 def _op_verdict(path: Path, tmp_path: Path) -> tuple[bool, str]:
     """Run the real `fill_loop` kernel function on the FILE, with the free edges as the search would target them."""
-    import meshpipeline.cad.repair_v4.ops  # noqa: F401  (registers the ops; ws_kernel imported alone is circular)
+    import meshpipeline.cad.repair.ops  # noqa: F401  (registers the ops; ws_kernel imported alone is circular)
+    from meshpipeline.cad.repair import ws_kernel
     from meshpipeline.cad.repair.identity import quantum_for
-    from meshpipeline.cad.repair_v4 import ws_kernel
-    from meshpipeline.cad.repair_v4.ops import faces as face_ops
+    from meshpipeline.cad.repair.ops import faces as face_ops
 
     read = STEPControl_Reader()
     assert read.ReadFile(str(path)) == IFSelect_RetDone
@@ -459,7 +459,7 @@ def test_face_delete_refuses_a_part_that_has_no_small_face(tmp_path):
 
 
 def test_face_delete_large_is_the_labelled_declined_stratum(fixable_src, tmp_path):
-    from meshpipeline.cad.repair_v4 import limits
+    from meshpipeline.cad.repair import limits
 
     case = inj.inject(fixable_src, "face_delete_large", SEED, tmp_path)
     assert case.label["kind"] == "face_delete_large" and case.label["status"] == "declined_stratum"

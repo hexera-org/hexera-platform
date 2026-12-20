@@ -22,7 +22,6 @@ logger = logging.getLogger(__name__)
 
 #: The gate every change to these checks passes: zero stops on the known-good files
 #: (devtools/quality/broken_cad_gate.py).
-GATE_RULE = "MESH-3"
 #: A solid with more faces than this is not given the second (Boolean) check: the suspect stays a note.
 MAX_CONFIRM_FACES = 4000
 #: THE BOOLEAN CHECK RUNS ON EVERY CORE (1 Nov): it was the whole of the geometry check's slowest step - an

@@ -1,18 +1,10 @@
 # Responsibility: Verify the thin-feature probe measures known fixture geometry truthfully.
-# Boundaries: measurement only - what the snappy engine DOES with a classification is
-# tests/unit/engines/test_thin_layer_policy.py's subject.
+# Boundaries: measurement only - what an engine does with the reading is tested beside the engine.
 from __future__ import annotations
 
 import numpy as np
 
-from meshpipeline.cad.thin_features import (
-    CLASS_NORMAL,
-    CLASS_RAZOR,
-    CLASS_THIN,
-    class_area_fractions,
-    classify_faces,
-    measure_from_triangles,
-)
+from meshpipeline.cad.thin_features import measure_from_triangles
 
 # -- procedural fixtures: geometry whose thickness is KNOWN by construction -------------------
 
@@ -95,51 +87,4 @@ def test_degenerate_input_degrades_to_unmeasured_never_raises():
     z = [([0, 0, 0], [0, 0, 0], [0, 0, 0])]  # zero-area only
     f2 = measure_from_triangles(z)
     assert not f2.measured
-    labels = classify_faces(f2, thin_below_m=1.0, razor_below_m=0.5)
-    assert (labels == CLASS_NORMAL).all(), "unmeasured means NO thin features, never a guess"
-
-
-# -- classification against known thresholds --------------------------------------------------
-
-
-def test_razor_plate_classifies_razor_wall_to_wall():
-    f = measure_from_triangles(razor_plate(t=1e-4))
-    labels = classify_faces(f, thin_below_m=0.02, razor_below_m=0.01)
-    fr = class_area_fractions(labels, f.area_m2)
-    assert fr["razor"] == 1.0 and fr["normal"] == 0.0
-
-
-def test_wedge_partitions_razor_then_thin_then_normal_along_the_gradient():
-    tris = wedge()
-    f = measure_from_triangles(tris)
-    labels = classify_faces(f, thin_below_m=0.02, razor_below_m=0.005)
-    fr = class_area_fractions(labels, f.area_m2)
-    assert fr["razor"] > 0.0 and fr["thin"] > 0.0 and fr["normal"] > 0.5
-    x = np.asarray(tris, dtype=float).mean(axis=1)[:, 0]
-    assert x[labels == CLASS_RAZOR].max() < x[labels == CLASS_NORMAL].min(), (
-        "the razor band must sit at the sharp end, the normal class at the thick end")
-    assert x[labels == CLASS_THIN].mean() < x[labels == CLASS_NORMAL].mean()
-
-
-def test_chunky_box_classifies_wholly_normal():
-    f = measure_from_triangles(chunky_box())
-    labels = classify_faces(f, thin_below_m=0.02, razor_below_m=0.005)
-    assert class_area_fractions(labels, f.area_m2) == {"normal": 1.0, "thin": 0.0, "razor": 0.0}
-
-
-def test_sharp_extension_pulls_the_wedge_band_into_razor():
-    # a face that is SHARP and within the extension factor of the razor bar fails like the
-    # edge it walks into, so it must be classed with it
-    f = measure_from_triangles(wedge())
-    strict = classify_faces(f, thin_below_m=0.02, razor_below_m=0.005, sharp_razor_factor=1.0)
-    extended = classify_faces(f, thin_below_m=0.02, razor_below_m=0.005, sharp_razor_factor=3.0)
-    a_strict = float(f.area_m2[strict == CLASS_RAZOR].sum())
-    a_ext = float(f.area_m2[extended == CLASS_RAZOR].sum())
-    assert a_ext > a_strict
-
-
-def test_area_fractions_are_a_partition():
-    f = measure_from_triangles(wedge())
-    labels = classify_faces(f, thin_below_m=0.02, razor_below_m=0.005)
-    fr = class_area_fractions(labels, f.area_m2)
-    assert abs(sum(fr.values()) - 1.0) < 1e-9
+    assert not np.isfinite(f2.thickness_m).any(), "unmeasured means NO thin features, never a guess"

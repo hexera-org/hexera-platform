@@ -1,8 +1,8 @@
 # Responsibility: OPUS'S VERSION, FAMILY AND GCI TOOLS (workspace package 06, spec F11, F15, 6.6, 6.7): the version card,
-#   the mesh-family card and the fixes inside a running family, the GCI from the user's own solver numbers, and the hooks
-#   that save a family's set and offer the winner's version when a study ends.
-# Owns: the tool specs and handlers propose_version, propose_family, fix_family, compute_gci; the study_ended and
-#   turn_end hooks; the lead's prompt text about versions and families.
+#   the mesh-family card and the fixes inside a running family, the GCI from the user's own solver numbers, and the hook
+#   that saves a family's set when it ends (a study's winner is offered by Opus itself, with propose_version).
+# Owns: the tool specs and handlers propose_version, propose_family, fix_family, compute_gci; the study_ended hook; the
+#   lead's prompt text about versions and families.
 # Boundaries: Opus chooses every name, number, note, bundle, ratio and what stays fixed; these handlers check and carry
 #   out through application/version_service.py and application/gci.py. No tool here saves a version or starts a family:
 #   only the card's Proceed does (application/card_press.py). A handler reads only session.session_id and session.role.
@@ -15,11 +15,12 @@ import logging
 import threading
 from typing import Any
 
-from meshpipeline.application import build_commands as BC
 from meshpipeline.application import gci as G
 from meshpipeline.application import version_service as VS
+from meshpipeline.engineer import tools as TL
 from meshpipeline.engineer import ws_registry as R
 from meshpipeline.engineer.tools import _tool
+from meshpipeline.engineer.ws_tools import _commands as CMD
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +42,9 @@ PROPOSE_VERSION = _tool(
                                "report, settings, pictures), or 'all'"},
      "key_numbers": {"type": "array", "items": {"type": "string"},
                      "description": "fact keys whose measured values the card shows, e.g. ['cells', 'worst_shape']"}},
-    ["name", "build", "number", "bundle"])
+    ["name", "build", "number", "bundle"],
+    {"name": "Wing", "build": 14, "number": "1.2", "note": "finer at the trailing edge", "bundle": ["all"],
+     "key_numbers": ["cells", "worst_shape"]})
 
 PROPOSE_FAMILY = _tool(
     "propose_family",
@@ -60,20 +63,25 @@ PROPOSE_FAMILY = _tool(
     "words. When the builds are done you are woken with the real counts, each level's bad spots and its fix.",
     {"base_build": {"type": "integer", "description": "only when a delivered build is to be one of the three"},
      "ratio": {"type": "number", "description": "refinement ratio per direction, e.g. 1.3"},
-     "commands": {"type": "array", "items": BC.ITEM,
-                  "description": "the full commands of the base_as member: on a fresh part your plan's own, with its "
-                                 "size; with base_build, that build's, as look_build shows them"},
-     "cells": {"type": "integer", "description": "on a fresh part: about how many cells the base_as member will have"},
+     "commands": {"type": "array", "items": TL.COMMAND,
+                  "description": "the full commands of the base_as member, each flat with op a plain string: on a "
+                                 "fresh part your plan's own, with its size; with base_build, that build's settings "
+                                 "as look_record lists them (look_plan: the commands set now), copied as they are"},
+     "cells": {"type": "integer", "description": "about how many cells the base_as member will have (on a fresh "
+                                                 "part; with base_build its real count is used)"},
      "keep": {"type": "array", "items": {"type": "string"},
               "description": "what stays fixed, as fact keys (e.g. 'first_layer_mm') or short words"},
-     "count": {"type": "integer", "description": "3"},
+     "count": {"type": "integer", "enum": [3], "description": "always 3"},
      "base_as": {"type": "string", "enum": list(VS.ROLES),
                  "description": "which member the commands (or the base build) are (default medium)"},
      "shell": {"type": "boolean", "description": "true for a shell mesh: the ratio then counts in 2D"},
      "name": {"type": "string", "description": "the part's name for the set, e.g. 'Wing'"},
      "as_set_said": {"type": "string", "description": "ONLY when the user asked for untouched, build-once meshes: "
                      "their own words from this message. Left out, every level is looked at and fixed"}},
-    ["ratio", "commands"])
+    ["ratio", "commands"],
+    {"ratio": 1.3, "commands": [{"op": "size", "where": ["all"], "size_mm": 2.5},
+                                {"op": "size", "where": ["F12"], "size_mm": 0.8}, {"op": "growth", "rate": 1.3}],
+     "cells": 200000, "base_as": "medium", "name": "Bracket"})
 
 FIX_FAMILY = _tool(
     "fix_family",
@@ -83,15 +91,19 @@ FIX_FAMILY = _tool(
     "approved (the builds the card said), so it needs no new card. Never ask the user to start over.",
     {"study": {"type": "string", "description": "the family's study id; left out, this part's open family"},
      "roles": {"type": "array", "items": {"type": "string", "enum": list(VS.ROLES)}},
-     "fix": {"type": "array", "items": BC.ITEM,
+     "fix": {"type": "array", "items": TL.COMMAND,
              "description": "your own commands for bad spots no level's fix cleared, written in the medium mesh's "
                             "sizes: they join the shared fix and every level gets them scaled"},
-     "remove": {"type": "array", "items": {"type": "object"},
+     "remove": {"type": "array", "items": {"type": "object", "required": ["op"], "properties": {
+                    "op": {"type": "string", "enum": list(TL.COMMAND_OPS), "description": "a plain string"},
+                    "where": TL.COMMAND["properties"]["where"]}},
                 "description": "settings to take out of the shared fix, each named as the shared fix lists it: its op "
                                "and places (e.g. {\"op\": \"size\", \"where\": [\"F3\"]}); every rebuilt level "
                                "drops it and no level's fix brings it back. Name the levels to rebuild in roles"},
      "why": {"type": "string", "description": "one line the user reads on the round"}},
-    ["roles", "why"])
+    ["roles", "why"],
+    {"roles": ["coarse", "fine"], "fix": [{"op": "size", "where": ["E7"], "size_mm": 0.4}],
+     "why": "the medium level's fix at E7 goes on the other two"})
 
 EXTEND_FAMILY = _tool(
     "extend_family",
@@ -106,17 +118,19 @@ EXTEND_FAMILY = _tool(
          "size_mm": {"type": "number", "description": "the size the user asked for, in mm"},
          "scale": {"type": "number", "description": "every size of the base mesh x this, when no size was given"},
          "role": {"type": "string", "description": "its short name on the card, e.g. 'extra fine'"}}},
-         "description": "one per mesh to add"}},
-    ["members"])
+         "description": "one per mesh to add: size_mm or scale"}},
+    ["members"], {"members": [{"size_mm": 1.8, "role": "extra fine"}]})
 
 COMPUTE_GCI = _tool(
     "compute_gci",
     "Grid convergence index (Celik et al. 2008) from the user's OWN solver numbers, one per mesh of a family (e.g. "
     "lift 812, 826, 831). Gives the observed order, the extrapolated value and the GCI of the fine and medium meshes. "
     "Hexera never makes the solver numbers. Give h (each mesh's cell size, from the family table) or the cell counts.",
-    {"values": _NUMS, "h": _NUMS, "cells": _NUMS,
-     "dims": {"type": "integer", "description": "3 for a volume mesh (default), 2 for a shell or 2D mesh"}},
-    ["values"])
+    {"values": {**_NUMS, "description": "the user's solver results, one per mesh"},
+     "h": {**_NUMS, "description": "each mesh's cell size, in the order of values"},
+     "cells": {**_NUMS, "description": "or each mesh's cell count, in the order of values"},
+     "dims": {"type": "integer", "enum": [2, 3], "description": "3 for a volume mesh (default), 2 for a shell or 2D mesh"}},
+    ["values"], {"values": [812, 826, 831], "cells": [210000, 460000, 1010000], "dims": 3})
 
 R.prompt(
     "Versions. A version is a build saved under a name and number to hand off (its mesh files, report, settings and "
@@ -171,9 +185,12 @@ async def propose_family(session: Any, args: dict) -> dict:
         refused = untouched_refused(session, untouched)
         if refused:
             return _refused(refused)
+    commands, bad = CMD.read(args.get("commands"), "commands")
+    if bad:
+        return _refused(bad)
     try:
         got = await VS.propose_family(session.session_id, base_build=int(args.get("base_build") or 0) or None,
-                                      ratio=float(args.get("ratio") or 0), commands=args.get("commands") or [],
+                                      ratio=float(args.get("ratio") or 0), commands=commands,
                                       keep=args.get("keep") or [], count=int(args.get("count") or 3),
                                       base_as=str(args.get("base_as") or "medium"), name=args.get("name"),
                                       cells=args.get("cells"), shell=bool(args.get("shell")),
@@ -211,10 +228,13 @@ async def extend_family(session: Any, args: dict) -> dict:
 async def fix_family(session: Any, args: dict) -> dict:
     from meshpipeline.application import study_lead as LEAD
     sid = str(session.session_id)
+    fix, bad = CMD.read(args.get("fix"), "fix")
+    if bad:
+        return _refused(bad)
     try:
         study = await asyncio.to_thread(LEAD.current_study, sid, args.get("study") or None, kind="family")
         test_notes: list[str] = []
-        briefs, roles = await VS.family_fix_briefs(sid, study["id"], args.get("roles") or [], args.get("fix") or [],
+        briefs, roles = await VS.family_fix_briefs(sid, study["id"], args.get("roles") or [], fix,
                                                    notes=test_notes, remove=args.get("remove") or [])
         got = await asyncio.to_thread(LEAD.start_round, session, study, briefs, str(args.get("why") or ""))
         await VS.family_fix_started(sid, study["id"], roles, got["builds"])
@@ -274,39 +294,17 @@ def _run(coro: Any, what: str) -> threading.Thread | None:
     return th
 
 
-async def _send(cards: list[tuple[str, dict]]) -> None:
-    from meshpipeline.application import card_rule as CR
-    for sid, card in cards:
-        if card.get("kind") != "version" or "proceed" not in (card.get("buttons") or ()):
-            R.emit_card(sid, card)
-        elif CR.waiting(sid):
-            # (the user's own plan waits on the card: an offer nobody asked for never takes its place)
-            logger.info("versions: the winner's offer was not put up, a card waits - session=%s", sid)
-        else:
-            _card_up(sid, "version", str(card.get("ref")), card)
-
-
 async def _study_ended(study_id: str) -> None:
-    await _send(await VS.study_ended(str(study_id)))
-
-
-async def _turn_end(session_id: str) -> None:
-    await _send(await VS.flush_offers(str(session_id)))
+    # (a family's table card only: a study's winner is Opus's to offer with propose_version, never a code-made card -
+    # lead decision 4, application R6)
+    for sid, card in await VS.study_ended(str(study_id)):
+        R.emit_card(sid, card)
 
 
 @R.hook("study_ended")
 def on_study_ended(study_id: str) -> threading.Thread | None:
-    """A family saves its set and shows its table; another study's winner is offered as a version."""
+    """A family saves its set and shows its table."""
     return _run(_study_ended(study_id), f"the study_ended hook (study {study_id})")
 
 
-@R.hook("turn_end")
-async def on_turn_end(session: Any, outcome: Any = None) -> None:
-    """A study-end offer waiting for the lead's turn to end becomes a card, unless the lead proposed one itself. Awaited
-    by the session (run_hooks_async)."""
-    if getattr(session, "role", "lead") != "lead":
-        return
-    await _logged(_turn_end(str(session.session_id)), "the turn_end hook")
-
-
-__all__ = ["compute_gci", "extend_family", "fix_family", "on_study_ended", "on_turn_end", "propose_family", "propose_version"]
+__all__ = ["compute_gci", "extend_family", "fix_family", "on_study_ended", "propose_family", "propose_version"]

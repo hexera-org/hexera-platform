@@ -20,7 +20,6 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 import meshpipeline.agents.intake.message as msg
-import meshpipeline.settings.geometry_check as gcfg
 from meshpipeline.api.v1 import geometry as route
 from meshpipeline.application import geometry_check as gc
 from meshpipeline.application import geometry_hold as gh
@@ -103,7 +102,7 @@ def test_an_assembly_is_a_kind_the_form_offers_and_the_confirm_accepts():
     literal = next(a for a in typing.get_args(annotation) if typing.get_origin(a) is typing.Literal)
     assert set(typing.get_args(literal)) == set(kinds)
     # and so does the console's form, in both copies the parity rule keeps identical
-    for copy in ("ui/js/render/geometry_form.js", "apps/console/public/static/js/render/geometry_form.js"):
+    for copy in ("apps/console/public/static/js/render/geometry_form.js",):
         js = (REPO / copy).read_text(encoding="utf-8")
         kind_block = re.search(r"export const KIND = \[(.*?)\];", js, re.S).group(1)
         assert re.findall(r'\["([a-z-]+)",', kind_block) == kinds, copy
@@ -232,7 +231,7 @@ async def test_metres_named_in_the_chat_changes_nothing_on_a_converted_ecxml_mod
                               session_repo=repo)
     assert recorded == [] and not repo.bind_geometry_interpretation.await_count
     reply = fixed.value.reply()
-    assert reply.startswith("This file's unit is fixed, so I changed nothing: an ECXML model states every length")
+    assert reply.startswith("This file's unit is fixed, so nothing changed: an ECXML model states every length")
     assert "the part is 180 mm long" in reply
 
     # through the message authority: the reply is the application's, the unit stays millimetres
@@ -299,7 +298,6 @@ def test_the_declaration_says_the_unit_is_settled_when_the_conversion_fixed_it()
 # ------------------------------------------------- the routes, end to end of the form -----
 @pytest.fixture
 def served(monkeypatch, ecxml_source):
-    monkeypatch.setattr(gcfg, "GEOMETRY_CHECK_ENABLED", True)
     session = SimpleNamespace(id=SID, job_id=None, geometry_source_id=uuid.uuid4(),
                               geometry_interpretation_id=uuid.uuid4(), messages=[], intake_gate={},
                               input_kind=None, intake_patches=None)

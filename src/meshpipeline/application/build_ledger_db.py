@@ -360,12 +360,6 @@ class DbLedger:
             await db.flush()
             return number
 
-    async def aattach_job(self, session_id: str, number: int, job_id: str) -> None:
-        async with self._db() as db:
-            row = await self._row(db, session_id, number)
-            row.job_id = uuid.UUID(str(job_id))
-            await db.flush()
-
     async def afinish_build(self, session_id: str, number: int, **fields: Any) -> None:
         unknown = set(fields) - _FINISH
         if unknown:
@@ -431,14 +425,8 @@ class DbLedger:
     def reserve_build(self, session_id: str, **kw: Any) -> int:
         return _LOOP.run(self.areserve_build(session_id, **kw))
 
-    def attach_job(self, session_id: str, number: int, job_id: str) -> None:
-        _LOOP.run(self.aattach_job(session_id, number, job_id))
-
     def finish_build(self, session_id: str, number: int, **fields: Any) -> None:
         _LOOP.run(self.afinish_build(session_id, number, **fields))
-
-    def add_facts(self, session_id: str, number: int, facts: dict) -> None:
-        _LOOP.run(self.aadd_facts(session_id, number, facts))
 
     def set_checks(self, session_id: str, number: int, checks: Sequence[Any]) -> None:
         _LOOP.run(self.aset_checks(session_id, number, checks))

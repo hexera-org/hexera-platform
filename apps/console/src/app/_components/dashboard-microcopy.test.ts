@@ -9,7 +9,9 @@ function dashboardSource(relativePath: string): string {
 test("the runs list keeps the pitch and leaves the money to billing", () => {
   const source = dashboardSource("runs/page.tsx");
 
-  assert.match(source, /Upload a part, answer a few questions/);
+  // the chat with the mesh engineer, never a questionnaire
+  assert.match(source, /Upload a part, tell the mesh engineer what it is for/);
+  assert.doesNotMatch(source, /answer a few questions|questionnaire/);
   assert.doesNotMatch(source, /metric-card/);
 });
 

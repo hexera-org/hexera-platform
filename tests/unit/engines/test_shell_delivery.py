@@ -233,10 +233,18 @@ def test_the_shell_follows_the_users_count(tmp_path):
 
 
 def test_a_shell_that_cannot_be_made_falls_through_to_the_solid(tmp_path, monkeypatch):
-    """A said shell on a block: no shell, so the solid ladder runs (said by the shell run's words)."""
+    """A said shell on a block: no shell, so the part is meshed as a solid - by Opus (R1, 20 Dec: the rules solid
+    ladder is gone), said by the shell run's words."""
+    from meshpipeline.engines import fea_engineer as FE
+    handed: list = []
+
+    async def opus(ws, state, **_k):
+        handed.append(dict(state))
+        return True, "", None
+    monkeypatch.setattr(FE, "drive", opus)
     ws = _stage(sf.chunky_block(), tmp_path / "block")
-    _ok, _marker, calls = _drive(ws, monkeypatch, {"purpose": "structural", "fea_mesh_as": "shell"})
-    assert calls, "the solid mesher ran"
+    _ok, _marker, _calls = _drive(ws, monkeypatch, {"purpose": "structural", "fea_mesh_as": "shell"})
+    assert handed and handed[0]["fea_mesh_as"] == "solid", "the solid went to Opus"
     assert shell_run.read(ws)["made"] is False
     assert not SD.is_shell_workspace(ws)
     assert shell_run.read(ws)["words"].endswith("A solid mesh is delivered instead.")

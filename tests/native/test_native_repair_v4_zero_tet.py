@@ -14,9 +14,9 @@ from OCP.gp import gp_Pln
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import result_from_call
-from meshpipeline.cad.repair_v4.verdict.mesh_kernel import mesh_gmsh
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict.gmsh_members import result_from_call
+from meshpipeline.cad.repair.verdict.mesh_kernel import mesh_gmsh
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 @pytest.fixture(scope="module")

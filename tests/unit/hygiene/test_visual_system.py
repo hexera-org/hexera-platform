@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 REPO = Path(__file__).parents[3]
-CSS = REPO / "ui" / "css"
+CSS = REPO / "apps" / "console" / "public" / "static" / "css"
 CONSOLE_SRC = REPO / "apps" / "console" / "src"
 LEGACY_STYLES = CONSOLE_SRC / "app" / "_components" / "legacy-styles.tsx"
 DASHBOARD_PAGES = CONSOLE_SRC / "app" / "(dashboard)"
@@ -104,7 +104,7 @@ def test_the_dashboard_shell_defines_the_classes_its_pages_consume():
 
 
 def test_main_js_accepts_a_server_injected_job_as_well_as_the_query_string():
-    main = (REPO / "ui" / "js" / "main.js").read_text()
+    main = (REPO / "apps" / "console" / "public" / "static" / "js" / "main.js").read_text()
     assert "__HEXERA_BOOT_JOB__" in main
     assert "__HEXERA_ROUTED__" in main
     # ui/index.html sets neither and must keep working exactly as it does today.

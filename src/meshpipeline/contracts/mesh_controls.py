@@ -103,9 +103,8 @@ CONTROLS: dict[str, Control] = {c.key: c for c in (
             prompt="CFD: cells ACROSS a passage, bore or gap",
             examples=("30 cells across the pipe", "at least 10 cells across the gap"), routes=("flow",), stage="mesh",
             lanes={"snappy": "meshpipeline.engines.control_appliers.snappy_cells_across",
-                   "vmtk": "meshpipeline.engines.control_appliers.vmtk_cells_across",
                    "cfmesh": "meshpipeline.engines.control_appliers.cfmesh_cells_across",
-                   **dict.fromkeys(("gmsh_flow", "snappy_multiregion", "snapgrid", "netgen", "bodyfit"), _NOT_SNAPPY),
+                   **dict.fromkeys(("gmsh_flow", "snappy_multiregion", "snapgrid", "vmtk", "netgen", "bodyfit"), _NOT_SNAPPY),
                    "fea_solid": NotHere("a solid has no flow passage"), "shell": NotHere("a shell has no flow passage")},
             verify="setting", rule=RULE, asked="{value} cells across the passage",
             subject=("pipe", "pipes", "bore", "bores", "passage", "passages", "duct", "ducts", "channel", "channels",
@@ -133,13 +132,16 @@ CONTROLS: dict[str, Control] = {c.key: c for c in (
             routes=("fea", "flow"), stage="mesh", where=("part", "face", "hole", "fillet", "flange", "wall", "bend"),
             lanes={"fea_solid": Legacy("engines/fea_part_sizes and engines/fea_plan.user_sized (PLAN-fea-29, 32, 36)"),
                    "shell": "meshpipeline.engines.control_appliers.shell_place_sizes",
-                   "snappy": Legacy("engines/cfd_requirements.snappy_levels, snappy_wake, snappy_port_levels"),
+                   "snappy": Legacy("engineer/routes/foam_cfd.SnappyCfd.strategy (tells it has no setting for one named "
+                                     "place)"),
                    "cfmesh": Legacy("engines/cfd_requirements.cfmesh_local"),
                    "snappy_multiregion": Legacy("engines/cfd_requirements.multiregion_sizes"),
                    "gmsh_flow": Legacy("engines/cfd_requirements.gmsh_sizes (tells it has no such setting)"),
-                   "vmtk": Legacy("engines/cfd_requirements.vmtk_spec (tells it has no such setting)"),
+                   "vmtk": NotHere("this mesher sizes cells from the local vessel radius; it has no setting for one "
+                                   "named place"),
                    "snapgrid": Legacy("engines/cfd_requirements.snapgrid_plan (tells it has no such setting)"),
-                   "netgen": Legacy("engines/cfd_requirements.netgen_inputs (tells it has no such setting)"),
+                   "netgen": NotHere("this mesher sizes every wall point from the local passage; it has no setting "
+                                     "for one named place"),
                    "bodyfit": Legacy("engines/bodyfit/driver.plan_case (tells it has no such setting)")},
             verify="meshpipeline.engines.shell_places.told", rule="SHMESH-52", asked="a size in one named place"),
 )}
@@ -148,11 +150,6 @@ CONTROLS: dict[str, Control] = {c.key: c for c in (
 def read_by_reader() -> list[Control]:
     """The controls the reader's generic `controls` output carries (the rest have a field of their own)."""
     return [c for c in CONTROLS.values() if not c.field]
-
-
-def by_field(name: str) -> Control | None:
-    """The control an existing reader field is (growth, ...), or None."""
-    return next((c for c in CONTROLS.values() if c.field == name), None)
 
 
 def prompt_lines() -> str:
@@ -197,4 +194,4 @@ def lane_of(lane: str, key: str) -> str | NotHere | Legacy | None:
 
 
 __all__ = ["CONTROLS", "KINDS", "LANES", "RULE", "STAGES", "WHERE", "WHOLE_MESH", "Control", "Legacy", "NotHere",
-           "asked_words", "by_field", "lane_of", "place_of", "prompt_lines", "read_by_reader"]
+           "asked_words", "lane_of", "place_of", "prompt_lines", "read_by_reader"]

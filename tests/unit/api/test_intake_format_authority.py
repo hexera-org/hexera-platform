@@ -15,7 +15,7 @@ from meshpipeline.contracts.intake_formats import (
     staged_name_for,
 )
 
-UI = Path(__file__).resolve().parents[3] / "ui"
+UI = Path(__file__).resolve().parents[3] / "apps" / "console" / "public" / "static"
 SRC = Path(__file__).resolve().parents[3] / "src" / "meshpipeline"
 
 

@@ -112,7 +112,6 @@ def test_the_facts_hold_the_plans_numbers_and_each_requirements_size():
     assert "x0.5" in bore["size_there"]
     plain = f["plain_version_that_is_exactly_right"]
     assert "4.1 mm" in plain and "0.62 mm" in plain and PT.NOT_READ not in plain
-    assert PR.check_answer(plain, f) == ""
 
 
 def test_with_no_planned_numbers_the_answer_says_what_is_not_known_and_when():
@@ -120,43 +119,6 @@ def test_with_no_planned_numbers_the_answer_says_what_is_not_known_and_when():
     assert f["plan"] == {} and f["not_known_yet"] == [FC.SIZES_AT_RUN]
     assert "when the mesh is built" in FC.SIZES_AT_RUN and "once the run starts" in FC.SIZES_AT_RUN
     assert "mm" not in f["plain_version_that_is_exactly_right"].split("Your requirements")[0]
-
-
-@pytest.mark.parametrize("reply,why", [
-    ("Roughly 3 mm over most of the part.", "a number not in the facts"),             # 3 is in no fact
-    ("About 2.05 mm on the 6 faces you picked.", "a number not in the facts"),        # worked out: 4.1 x 0.5
-    ("It'll be about a million elements.", "a number not in the facts"),
-    ("Roughly 4.1 mm, and about 900,000 elements.", "a number not in the facts"),
-    ("Great question! Roughly 4.1 mm.", "an exclamation, filler or emoji"),
-    ("Roughly 4.1 mm (NOTE-20).", "a rule id"),
-])
-def test_the_guard_refuses_a_figure_the_facts_do_not_hold(reply, why):
-    assert PR.check_answer(reply, PR.question_facts(ASKED, _done(ROWS), PLAN)).startswith(why), reply
-
-
-def test_the_guard_passes_an_answer_from_the_facts_and_refuses_a_count_when_none_is_held():
-    f = PR.question_facts(ASKED, _done(ROWS), PLAN)
-    ok = ("Roughly 4.1 mm over most of the part, down to 0.62 mm at the fillets. On the 6 faces you picked it'll "
-          "be about half that, and the same in the bore.")
-    assert PR.check_answer(ok, f) == ""
-    none = PR.question_facts(ASKED, _done(ROWS), NOT_YET)
-    assert PR.check_answer("Roughly 4.1 mm over most of the part.", none).startswith("a number not in the facts")
-    assert PR.check_answer("About 412,000 elements.", none).startswith("a number not in the facts")
-    assert PR.check_answer("I've set 2 mm elements everywhere.", PR.question_facts("how fine will it be", _done(),
-                                                                               NOT_YET)) != ""
-
-
-def test_a_refused_answer_gives_the_plain_one_and_a_good_one_is_said():
-    bad, _ = _answers("Roughly 3 mm over most of the part.")
-    got = asyncio.run(PR.answered(ASKED, _done(ROWS), PLAN, ask_fn=bad))
-    assert got["source"] == PR.SOURCE_FALLBACK and got["why"].startswith("a number not in the facts")
-    assert "4.1 mm" in got["text"] and PT.NOT_READ not in got["text"]
-    good, calls = _answers("Roughly 4.1 mm over most of the part; the 6 faces you picked get about half that.")
-    got = asyncio.run(PR.answered(ASKED, _done(ROWS), PLAN, ask_fn=good))
-    assert got["source"] == PR.SOURCE_MODEL
-    assert calls[0][0]["content"] == PR.compose_answer_system()
-    assert [b[0] for b in PR.PLAN_ANSWER_PROMPT_BLOCKS] and all(p and callable(b) for _, p, b in
-                                                                PR.PLAN_ANSWER_PROMPT_BLOCKS)
 
 
 # the planned numbers, where the product already holds them
@@ -168,7 +130,6 @@ def test_the_planned_sizes_are_the_checks_own_and_absent_ones_say_when(monkeypat
         {"kind": "part", "size_m": 0.002}, {"kind": "part", "size_m": 0.0081},
         {"kind": "fillet", "size_m": 0.00062}, {"kind": "wall", "size_m": 0.0009}]}}
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: plans)
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: "")
     got = FC.planned_sizes("s1", sized)
     assert got["known"] and got["coarsest_mm"] == 4.1 and got["parts_mm"] == [2.0, 8.1]
     assert got["finest_mm"] == 0.62 and got["finest_where"] == "the fillets"
@@ -189,7 +150,10 @@ def test_a_kept_message_that_asks_and_set_nothing_is_answered_as_a_question(monk
     from meshpipeline.agents.intake import approval as ap
     monkeypatch.setattr(ap, "is_live", lambda a: bool(a))
     monkeypatch.setattr(FC, "planned_sizes", lambda sid: PLAN)
-    monkeypatch.setattr(PR, "_ask", _answers("Roughly 3 mm.")[0])            # refused: the plain answer is said
+
+    async def _plain(session, *, plain, **_k):                                   # the writer refused: the plain answer
+        return {"text": plain, "source": PR.SOURCE_FALLBACK, "why": "refused"}
+    monkeypatch.setattr(PR, "say", _plain)
     text = "what's the element size going to be, with these requirements"
     msgs = [{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": text}]
     notes = [{"text": text, "source": "chat", "turn": 1}]
@@ -205,7 +169,8 @@ def test_a_kept_message_that_asks_and_set_nothing_is_answered_as_a_question(monk
 
     async def _w(*_a, **_k):
         raise AssertionError("a question is not answered as a requirement")
-    said = asyncio.run(PR.answer_owed(s, _done(), owner_id="alice", session_repo=repo, db_factory=_db, write_fn=_w))
+    monkeypatch.setattr(PR, "requirement_said", _w)
+    said = asyncio.run(PR.answer_owed(s, _done(), owner_id="alice", session_repo=repo, db_factory=_db))
     assert said and PT.NOT_READ not in said and "4.1 mm" in said
 
 

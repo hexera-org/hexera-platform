@@ -115,11 +115,11 @@ def one(entry: dict, inputs: str, out: str, *, op_timeout: float = OP_TIMEOUT_S,
     sys.path.insert(0, str(HERE))
     import arms
 
+    from meshpipeline.cad.repair import search as S
     from meshpipeline.cad.repair.identity import run_grid
-    from meshpipeline.cad.repair_v4 import search as S
-    from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined, OpFailed
-    from meshpipeline.cad.repair_v4.stages import STAGES, diagonal_mm
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined, OpFailed
+    from meshpipeline.cad.repair.stages import STAGES, diagonal_mm
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     sha = entry["sha256"]
     src = str(Path(inputs) / sha / Path(entry["name"]).name)
@@ -135,7 +135,7 @@ def one(entry: dict, inputs: str, out: str, *, op_timeout: float = OP_TIMEOUT_S,
 
     workers = max(1, int(os.environ.get("ORACLE_WORKERS", "1")))       # D24: candidates evaluated at once per file
     max_depth = max(1, int(os.environ.get("ORACLE_DEPTH", "2")))        # D24: how many ops deep
-    from meshpipeline.cad.repair_v4.verdict.assemble import full_panel_threads
+    from meshpipeline.cad.repair.verdict.assemble import full_panel_threads
 
     panel = full_panel_threads()   # the SAME default the verdict meshes its full panels with (v5 step 4: parallel)
     row["workers"], row["max_depth"] = workers, max_depth

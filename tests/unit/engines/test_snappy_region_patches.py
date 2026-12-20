@@ -5,11 +5,9 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-import pytest
-
 from meshpipeline.cad.analysis import analyze_surface, recommend_refinement
-from meshpipeline.cad.cad_tessellate import tessellate_regions_to_stl
 from meshpipeline.cad.prepared_surface import PreparedSurface, SurfaceRepresentation
+from meshpipeline.cad.stl_io import write_stl_solids
 from meshpipeline.contracts.coordinate_state import (
     OCC_OUTPUT_UNIT,
     CoordinateOrigin,
@@ -22,11 +20,18 @@ from meshpipeline.contracts.geometry_units import (
 )
 from meshpipeline.engines.snappy import snappy_runner as R
 
-REPO = Path(__file__).resolve().parents[3]
-NAMED = REPO / "BETA" / "cht_concentric_pipe.step"
+#: a closed unit cube's 12 triangles, outward-wound: its bottom and top in one named solid, its sides in another
+_C = [(0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0),
+      (0.0, 0.0, 1.0), (1.0, 0.0, 1.0), (1.0, 1.0, 1.0), (0.0, 1.0, 1.0)]
+_ENDS = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7)]
+_SIDES = [(0, 1, 5), (0, 5, 4), (1, 2, 6), (1, 6, 5), (2, 3, 7), (2, 7, 6), (3, 0, 4), (3, 4, 7)]
 
-pytestmark = pytest.mark.skipif(not NAMED.is_file(),
-                                reason="licensed CAD fixture is local-only")
+
+def _write_two_regions(path: Path) -> list[str]:
+    solids = {"fluid": [tuple(_C[i] for i in t) for t in _ENDS],
+              "wall": [tuple(_C[i] for i in t) for t in _SIDES]}
+    write_stl_solids(path, solids)
+    return list(solids)
 
 
 def _prepared() -> PreparedCoordinates:
@@ -47,8 +52,7 @@ def _workspace() -> Path:
 
 def _dict_for(regions) -> str:
     ws = _workspace()
-    surface = tessellate_regions_to_stl(NAMED, ws / "input.stl", prepared=_prepared())
-    assert surface, "the fixture must carry regions for this test to mean anything"
+    _write_two_regions(ws / "input.stl")
     R.prepare_surface(ws, geometry_file="input.stl", wall_patch="body",
                       domain_min=[-1] * 3, domain_max=[1] * 3)
     surf = PreparedSurface(path=ws / "constant" / "triSurface" / "body.stl", source_id="s",
@@ -63,8 +67,9 @@ def _dict_for(regions) -> str:
 
 def test_prepare_surface_reports_the_regions_the_surface_carries():
     ws = _workspace()
-    tessellate_regions_to_stl(NAMED, ws / "input.stl", prepared=_prepared())
-    out = R.prepare_surface(ws, geometry_file="input.stl", wall_patch="body",
+    names = _write_two_regions(ws / "input.stl")
+    # the user declared both walls (declared_boundary.stage_regions): each named part stays its own patch
+    out = R.prepare_surface(ws, geometry_file="input.stl", wall_patch="body", body_walls=names,
                             domain_min=[-1] * 3, domain_max=[1] * 3)
     assert len(out["surface_regions"]) >= 2, out
     written = (ws / "constant" / "triSurface" / "body.stl").read_text()

@@ -27,28 +27,22 @@ def _calls(r):
     return [(c.name, json.loads(c.arguments)) for c in r.tool_calls]
 
 
-def test_cfmesh_asks_for_the_layers_the_request_names_then_runs_and_submits():
+def test_cfmesh_leaves_the_engine_its_standard_whatever_the_words_then_runs_and_submits():
+    # no word reader picks a layer count (clean-out, 20 Dec): the engine's own standard stands
     b = rb.RulesBuilder("cfmesh", {"request_txt": "internal flow, 5 prism layers"})
-    assert _calls(b.next_round(_conv())) == [("configure_mesh", {"n_layers": 5})]
+    assert _calls(b.next_round(_conv())) == [("configure_mesh", {})]
     assert _calls(b.next_round(_conv(("configure_mesh", {"success": True})))) == [("run_mesh", {})]
     assert _calls(b.next_round(_conv(("configure_mesh", {"success": True}),
                                      ("run_mesh", {"success": False})))) == [("submit_mesh", {})]
     done = b.next_round(_conv(("configure_mesh", {}), ("run_mesh", {}), ("submit_mesh", {"success": True})))
     assert not done.tool_calls and "rules plan" in done.assistant_text
+    assert rb.configure_args("cfmesh", None) == {} and not hasattr(rb, "requested_layers")
 
 
-def test_cfmesh_with_no_layer_count_leaves_the_engine_its_standard():
-    b = rb.RulesBuilder("cfmesh", {"request_txt": "mesh this duct"})
-    assert _calls(b.next_round(_conv())) == [("configure_mesh", {})]
-
-
-def test_vmtk_leaves_staged_ports_to_the_engine_else_seeds_from_the_open_profiles():
-    b = rb.RulesBuilder("vmtk", {})
-    assert _calls(b.next_round(_conv())) == [("geometry_report", {})]
-    staged = _conv(("geometry_report", {"staged_ports": [{"name": "in"}]}))
-    assert _calls(b.next_round(staged)) == [("configure_mesh", {})]
-    profiles = _conv(("geometry_report", {"open_profiles": [{"index": 0}, {"index": 1}, {"index": 2}]}))
-    assert _calls(b.next_round(profiles)) == [("configure_mesh", {"source_ids": [0], "target_ids": [1, 2]})]
+def test_vmtk_and_netgen_have_no_rules_plan_opus_builds_them():
+    assert not rb.covers("vmtk") and not rb.covers("netgen")
+    r = rb.RulesBuilder("vmtk", {}).next_round(_conv(("geometry_report", {"staged_ports": [{"name": "in"}]})))
+    assert not r.tool_calls and "no rules plan" in r.assistant_text
 
 
 def test_gmsh_writes_the_rules_spec_with_no_groups_so_the_engine_binds_the_ports():
@@ -56,7 +50,8 @@ def test_gmsh_writes_the_rules_spec_with_no_groups_so_the_engine_binds_the_ports
     r = b.next_round(_conv(("geometry_report", {"surfaces": []})))
     (name, args), = _calls(r)
     assert name == "write_file" and args["path"] == "gmsh_spec.json"
-    assert json.loads(args["content"])["groups"] == []
+    spec = json.loads(args["content"])
+    assert spec["groups"] == [] and "size" not in spec           # the engine's own size from the part stands
 
 
 def test_multiregion_sends_the_reports_suggested_regions_or_stops():
@@ -176,3 +171,18 @@ def test_a_run_mesh_that_did_not_hand_on_still_gets_the_rules_plan(tmp_path, mon
 
     _, seen = _run(tmp_path, monkeypatch, _failed)
     assert seen == ["ai", "rules"]
+
+
+def test_a_dispute_rebuild_by_the_rules_plan_declares_every_flag_so_submit_mesh_takes_it():
+    # wave 5 B (PROGRESS K4): an empty submit on a dispute rebuild was refused for missing flag responses - a dead end
+    # on the kept route. The plan declares each flag, honestly: no change aimed at it, not claimed addressed.
+    from meshpipeline.contracts import human_flags as HF
+    dispute = {"mode": "rebuild", "flags": [{"note": "the wing root"}, {"note": "the fuselage"}]}
+    b = rb.RulesBuilder("cfmesh", {"user_dispute": dispute})
+    (name, args), = _calls(b.next_round(_conv(("configure_mesh", {}), ("run_mesh", {}))))
+    assert name == "submit_mesh"
+    responses, problems = HF.parse_flag_responses(args["flag_responses"], user_dispute=dispute)
+    assert problems == () and [r.ordinal for r in responses] == [1, 2]
+    assert not any(r.believed_addressed for r in responses)
+    # an ordinary attempt submits with no arguments, as before
+    assert rb.RulesBuilder("cfmesh", {}).submit_args() == {}

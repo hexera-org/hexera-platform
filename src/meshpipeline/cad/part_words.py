@@ -419,9 +419,9 @@ def _check(arguments: str, table: list[dict], notes: str,
                                     and str(r.get("kind") or "") in HOLE_KINDS])
                 why = (f"{why} - " if why else "") + f"taken as the holes a bolt would use: {chosen}"
             elif holes:
-                why = (f"{why} - " if why else "") + "tied to the part's holes as our own hole finding found them"
+                why = (f"{why} - " if why else "") + "tied to the part's holes as the part's own hole finding found them"
             else:
-                why = (f"{why} - " if why else "") + "tied to the part's flanges as our own finding found them"
+                why = (f"{why} - " if why else "") + "tied to the part's flanges as the part's own finding found them"
         bodies = [str(i) for i, r in rows.items() if not r.get("feature")]
         if ((conf is None or conf < MIN_CONFIDENCE) and len(bodies) == 1
                 and [str(p) for p in e.get("parts") or []] == bodies and not e.get("everything_else")):
@@ -847,30 +847,6 @@ def _phrases_of(arguments: str) -> list[dict]:
     return [e for e in got if isinstance(e, dict)] if isinstance(got, list) else []
 
 
-def picked(ps: Mapping, picks: Mapping[str, list[str]], table: list[dict], notes: str) -> dict:
-    """The reading `ps` with the parts the user picked on the stage (`picks`: phrase index -> part ids), checked
-    again by the same rules: a picked phrase is the user's own (sure), its quote and numbers still the notes', its
-    sizes still sane for each part. A pick of no parts drops the phrase. Pure; never raises."""
-    phrases = [dict(e) for e in ps.get("phrases") or []]
-    if not phrases or not picks:
-        return dict(ps)
-    for k, ids in picks.items():
-        try:
-            i = int(k)
-        except (TypeError, ValueError):
-            continue
-        if 0 <= i < len(phrases):
-            # no parts picked: the phrase is back to "which parts?" (unsure), never lost
-            phrases[i].update(parts=[str(p) for p in ids or []], everything_else=False,
-                              confidence=1.0 if ids else 0.0, why="picked by you" if ids else "no part picked")
-    args = json.dumps({"phrases": phrases, "words": ps.get("words") or []})
-    unsure: list[dict] = []
-    entries, dropped, words = check(args, table, notes, unsure)
-    out = dict(ps)
-    out.update(entries=entries, dropped=dropped, words=words, phrases=phrases, unsure=unsure, picked=True)
-    return out
-
-
 def from_stored(stored: Mapping | None, table: list[dict]) -> dict | None:
     """A reading made before approval (the stage's checklist, maybe corrected by the user), for this run's own parts
     table: every entry kept only on the parts this run has; None when nothing usable was stored."""
@@ -1161,7 +1137,6 @@ async def decide(ws: Path, record: Mapping, surface, state: Mapping, *, consumer
 
 
 #: VER-9 for typed words: "finer there" written on a delivered mesh is against what that mesh had there
-CHANGE_RULE = "NOTE-54"
 
 
 def with_change_of(got: dict, state: Mapping | None) -> dict:
@@ -1284,4 +1259,4 @@ def decisions(ps: Mapping | None, stage: str = "notes") -> list[dict]:
 
 __all__ = ["ASKS", "as_run", "MIN_CONFIDENCE", "PART_FINEST", "PICTURES_DIR", "RULE", "SYSTEM", "TOOL", "UNREAD_WORDS", "UNITS_MM",
            "ask", "check", "check_record", "decide", "decisions", "draw", "from_stored", "messages_for", "notes_text",
-           "part_table", "per_part", "picked", "section", "size_tool", "wanted", "with_picks", "words"]
+           "part_table", "per_part", "section", "size_tool", "wanted", "with_picks", "words"]

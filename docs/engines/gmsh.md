@@ -82,12 +82,9 @@ solver a pass / warnings / fail line by that solver's own published element chec
 
 ## Textbook accuracy (FEA build step 7)
 
-`tests/unit/engines/test_fea_textbook.py` meshes six classic parts with the real FEA driver and
-solves them in CalculiX on the deck's own named faces: plate with a hole (Kt), cantilever (tip
-stiffness), Lame cylinder (bore hoop stress), U-grooved bar (Kt), cantilever modes and an Euler
-column. Each is held to its closed-form answer (3% on stress, 1% on stiffness, frequency and
-buckling load). CI's "FEA accuracy (CalculiX)" lane installs Ubuntu's `calculix-ccx` and runs it on
-every change, on the mesh the rules recommend (there is no detail level).
+The solid textbook suite (`tests/unit/engines/test_fea_textbook.py`) is retired with the rules solid
+path (R1, 20 Dec 2026): every solid is meshed by Opus (`engines/fea_engineer`). CI's "FEA accuracy
+(CalculiX)" lane still solves the shell, surface and mixed textbook cases.
 
 ## Authoring controls
 

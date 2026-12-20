@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import Any
 
-from meshpipeline.cad.repair_v4.verdict import assemble as A
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
+from meshpipeline.cad.repair.verdict import assemble as A
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.valid import ValidReport
 
 
 class _Member:

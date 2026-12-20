@@ -4,7 +4,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import types
 
 import pytest
@@ -13,6 +12,7 @@ import meshpipeline.agents.builder.settings as bcfg
 import meshpipeline.settings.policy as polcfg
 from meshpipeline.pipeline import engine_fallback as lad
 
+# the shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
 
 @pytest.fixture(autouse=True)
 def _ladder_on(monkeypatch):
@@ -20,19 +20,8 @@ def _ladder_on(monkeypatch):
     monkeypatch.setattr(polcfg, "ENGINE_FALLBACK_ENABLED", True)
 
 
-def _sound_ws(tmp_path, name="attempt_1"):
-    ws = tmp_path / name
-    ws.mkdir()
-    (ws / "mesh_manifest.json").write_text(json.dumps(
-        {"mesh_mode": "snappy", "cell_count": 3_000_000, "quality": {"fatal": []}}))
-    return str(ws)
-
-
-# the four shared checks: each refusal of a valid mesh is a concern it is delivered with, on every engine
-
 @pytest.mark.parametrize("engine", ["snappy", "cfmesh", "bodyfit", "gmsh"])
 @pytest.mark.parametrize("gate, quality, facts", [
-    ("wall_function_layer", {}, {"under_jump_pct": 40.0}),
     ("layer_stack", {}, {"coverage_pct": 12.0, "layers": 5}),
     ("cad_fidelity", {"cad_fidelity": {"surface": {"cad_to_mesh": {"cad_missed_share": 0.2}}}}, {}),
     ("cad_fidelity", {"cad_fidelity": {"surface": {"cad_to_mesh": {"cad_missed_share": 0.8}}}}, {}),
@@ -99,39 +88,7 @@ def test_an_attempt_stopped_at_its_share_never_says_mesh_built(tmp_path):
     assert _closing_note(attempt, 0, 1) == "No mesh came out of this attempt"
 
 
-def test_the_share_stop_is_said_to_the_minute_it_ran():
-    from meshpipeline.engines.snappy.drivers import _shortfall
-    said = _shortfall("", "", timed_out=True, minutes=37, repeat=False, by_clock=True)
-    assert "37 min" in said and "next engine" not in said
-
-
 # the routes
-
-def test_a_closed_part_still_delivers_an_earlier_valid_mesh(tmp_path):
-    from meshpipeline.pipeline.graph import route_after_executor
-    s = {"job_id": "j", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "internal_cfd",
-         "retry_count": 2, "executor_success": False, "executor_failed_gate": "finalize",
-         "executor_failure_cause": "engine_crashed", "executor_failure_facts": {"part_closed": True},
-         "engine_ladder": {}, "intake_patches": [],
-         "sound_attempts": [{"attempt": 1, "workspace": _sound_ws(tmp_path), "engine": "snappy",
-                             "requirement_caveats": []}]}
-    assert route_after_executor(s) == "node_deliver_sound"
-    s["sound_attempts"] = []
-    assert route_after_executor(s) == "__end__"
-
-
-def test_a_guard_trip_hands_over_instead_of_an_unchanged_replay(monkeypatch):
-    from meshpipeline.pipeline import graph as G
-    s = {"job_id": "j", "engine": "snappy", "engine_source": lad.SOURCE_SUGGESTED, "purpose": "external_cfd",
-         "retry_count": 1, "executor_success": False, "executor_failed_gate": "finalize",
-         "executor_failure_cause": "engine_timed_out", "engine_ladder": {}, "intake_patches": [],
-         "executor_failure_facts": {"guard_trip": {"where": "snappy", "rule": "TIME-3", "guard_s": 2000.0}}}
-    monkeypatch.setattr(G, "guard_trip_of", lambda st: {"where": "snappy", "rule": "TIME-3", "guard_s": 2000.0})
-    monkeypatch.setattr(G, "another_engine_takes_over", lambda st: True)
-    assert G.route_after_executor(s) == "node_classifier"
-    monkeypatch.setattr(G, "another_engine_takes_over", lambda st: False)
-    assert G.route_after_executor(s) != "node_classifier"
-
 
 def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
     from meshpipeline.pipeline import geometry_admission as GA
@@ -140,16 +97,26 @@ def test_an_engine_we_chose_hands_over_when_admission_refuses_it(monkeypatch):
     async def _pub(job_id, level, text):
         said.append((level, text))
     monkeypatch.setattr(GA, "_publish", _pub)
-    monkeypatch.setattr(lad, "able_engines", lambda state, exclude=(), **_kw: ["snappy"])
+    monkeypatch.setattr(lad, "able_engines", lambda state, exclude=(), **_kw: ["cfmesh"])
     refusal = types.SimpleNamespace(code=GA.FORM_REFUSED, phase="declared", message="This engine cannot take it.")
 
-    def _refuse(source):
+    def _refuse(source, **over):
         state = {"job_id": "j", "engine": "gmsh", "engine_source": source, "purpose": "external_cfd",
-                 "retry_count": 1, "input_kind": "body-surface"}
+                 "retry_count": 1, "input_kind": "body-surface", **over}
         return asyncio.run(GA._refuse(state, "j", "gmsh", [refusal], analysis=None))
-    out = _refuse(lad.SOURCE_SUGGESTED)
-    assert out["retry_count"] == 1 and not said            # the ladder moves on by itself; its switch note says so
-    out = _refuse(lad.SOURCE_USER)
+    # a kept route's run (a 2D flow - the real gate reads it as kept, never a forged owner): the ladder moves on by
+    # itself to an engine that takes it (handed in here: no second engine takes a real kept 2D request); its switch
+    # note says so
+    from meshpipeline.pipeline import opus_run
+    assert not opus_run.owns({"purpose": "external_cfd", "engine": "gmsh", "dimensionality": "2D"})
+    out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="2D")
+    assert out["retry_count"] == 1 and not said
+    # on Opus's run (the same request in 3D) no ladder moves it, so the refusal is never silent (a typed gmsh has no
+    # Opus route: said plainly)
+    out = _refuse(lad.SOURCE_SUGGESTED, dimensionality="3D")
+    assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said
+    said.clear()
+    out = _refuse("user_direct", dimensionality="2D")
     assert out["retry_count"] == bcfg.MAX_BUILDER_RETRIES + 1 and said   # ENG-6: the user's own engine is asked
 
 

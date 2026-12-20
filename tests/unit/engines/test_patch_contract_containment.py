@@ -26,7 +26,7 @@ def test_the_executor_flags_a_multiregion_patch_contract_failure_as_contract_fai
     import inspect
 
     import meshpipeline.pipeline.executor as ex
-    src = inspect.getsource(ex.node_executor)
+    src = inspect.getsource(ex._judge)  # (node_executor puts a recorded hand-off on state, then judges)
     assert 'contract_failed = (_gate_key == "patch_contract")' in src
     # the multiregion gate is keyed 'patch_contract', so this flag fires for it too
     from meshpipeline.engines.registry import get_spec

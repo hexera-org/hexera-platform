@@ -274,13 +274,5 @@ def load_all() -> None:
             logger.warning("ws_registry: %s did not load; its tools and hooks are left out", full, exc_info=True)
 
 
-def clear() -> None:
-    """Forget everything registered (tests only)."""
-    _tools.clear()
-    _prompts.clear()
-    _hooks.clear()
-    _loaded.clear()
-
-
-__all__ = ["HOOKS", "LISTS", "ROLES", "Registered", "allowed", "call", "clear", "emit_card", "emit_view", "hook",
+__all__ = ["HOOKS", "LISTS", "ROLES", "Registered", "allowed", "call", "emit_card", "emit_view", "hook",
            "load_all", "prompt", "prompt_text", "registered", "run_hooks", "run_hooks_async", "tool", "tools"]

@@ -4,6 +4,11 @@
 # triangle file) is a solid with a one-sentence reason. The shell check runs in a child process on small synthetic
 # parts (a T-joint: all shell; a plate with a 30 mm boss: mixed; a block: solid).
 # Boundaries: an in-memory object store; the real extraction (cad/midsurface) on parts that take under a second.
+# Every word reader here is a kept route's (re-audit 3 tests R11): the shell check reads the user's words only on a part
+# no Opus path owns (owned=False, as the caller's engineer_chat.owns reads it); on Opus's part view_for and
+# start_if_asked read none (the twins below). A shell asked in a note after Proceed on a triangle file (the old
+# TRIANGLES_WHY story) reached no real run and went (R12): a structural 3D part the stage left a solid is Opus's run
+# (application/pipeline_run.mesh_as_for_run reads no note there), and a settled shell reads no note.
 from __future__ import annotations
 
 import base64
@@ -208,9 +213,11 @@ def test_the_worker_runs_it_in_a_child_process_and_stores_it(parts, store, monke
     assert status["status"] == "ready" and status["summary"]["bodies"] == [{"body": "Part_1", "verdict": "shell"}]
     for name in (sc.RECORD_FILE, sc.SURFACE_FILE, sc.OVERLAY_FILE):
         assert f"sessions/{SID}/geometry_check/{name}" in store.objects
-    assert sc.view_for(SID, CAD) is None                                  # nothing said: no shell view
-    shelled = sc.view_for(SID, CAD, [{"role": "user", "content": "shell mesh"}])
+    assert sc.view_for(SID, CAD, owned=False) is None                     # nothing said: no shell view
+    shelled = sc.view_for(SID, CAD, [{"role": "user", "content": "shell mesh"}], owned=False)
     assert shelled["mesh_as"] == "shell" and shelled["overlay"]
+    # on Opus's part the same words draw nothing: shell or solid is Opus's call
+    assert sc.view_for(SID, CAD, [{"role": "user", "content": "shell mesh"}], owned=True) is None
 
 
 def test_a_check_that_cannot_run_is_unavailable_and_the_shell_is_still_meshed(store, monkeypatch):
@@ -219,7 +226,7 @@ def test_a_check_that_cannot_run_is_unavailable_and_the_shell_is_still_meshed(st
     monkeypatch.setattr(sc, "_cad_of", _boom)
     store.objects[f"sessions/{SID}/geometry_check/scout.json"] = json.dumps({"status": "ready", "facts": CAD}).encode()
     assert sc.run_shell_check(session_id=SID) == {"status": "unavailable"}
-    view = sc.view_for(SID, CAD, [{"role": "user", "content": "shell mesh"}])
+    view = sc.view_for(SID, CAD, [{"role": "user", "content": "shell mesh"}], owned=False)
     assert view["state"] == "unavailable" and view["mesh_as"] == "shell"
     assert view["reason"].startswith("The mid-surface could not be drawn here (the part could not be read for it")
 
@@ -251,214 +258,44 @@ def test_the_check_starts_only_when_a_shell_was_asked_for(store):
     seam.set_shell_check_enqueuer(lambda **kw: got.append(kw) or True)
     named = {**CAD, "mesh_as_words": {"value": "", "by": "", "why": "no mesh-as words"}}
     try:
-        assert not sc.start_if_asked(SID, "alice", facts=named, messages=[{"role": "user", "content": "FEA"}])
+        assert not sc.start_if_asked(SID, "alice", facts=named, messages=[{"role": "user", "content": "FEA"}],
+                                    owned=False)
         assert got == [] and sc.read_status(SID) is None
         # before the naming: the naming itself starts it
-        assert not sc.start_if_asked(SID, "alice", facts=CAD, messages=[{"role": "user", "content": "shell"}])
+        assert not sc.start_if_asked(SID, "alice", facts=CAD, messages=[{"role": "user", "content": "shell"}],
+                                    owned=False)
         later = [{"role": "user", "content": "FEA"}, {"role": "user", "content": "mesh it as a shell please"}]
-        assert sc.start_if_asked(SID, "alice", facts=named, messages=later)
+        # on Opus's part the same words start nothing: they are Opus's to read
+        assert not sc.start_if_asked(SID, "alice", facts=named, messages=later, owned=True) and got == []
+        assert sc.start_if_asked(SID, "alice", facts=named, messages=later, owned=False)
         assert len(got) == 1 and sc.read_status(SID)["status"] == sc.MEASURING
         # once
-        assert not sc.start_if_asked(SID, "alice", facts=named, messages=later) and len(got) == 1
+        assert not sc.start_if_asked(SID, "alice", facts=named, messages=later, owned=False) and len(got) == 1
     finally:
         seam.set_shell_check_enqueuer(None)
 
 
-def test_the_naming_starts_the_check_for_a_said_shell_or_any_fea_part(store):
-    """The FEA naming's call site: shell_check.start behind wants_shell - or, the BACKGROUND MID-SURFACE (8 Dec), for
-    every FEA part (BACKGROUND_ON_FEA), unseen unless a shell is said (view_for) and stopped if it goes solid."""
-    import inspect
-
-    from meshpipeline.application import geometry_check as gc
-
-    src = inspect.getsource(gc)
-    i = src.index("shell_check.start(session_id, owner_id")
-    assert "if shell_check.wants_shell(facts) or shell_check.BACKGROUND_ON_FEA:" in src[i - 200:i]
-    assert sc.BACKGROUND_ON_FEA
-    assert sc.view_for(SID, {}, []) is None                # (nothing on the stage for a part no shell was said for)
+def test_the_background_check_is_unseen_on_the_stage(store):
+    """The BACKGROUND MID-SURFACE (8 Dec) is unseen unless a shell is said (view_for). Which namings
+    start it - a part the older FEA route answers, never Opus's - is tested on the naming itself
+    (test_older_routes_fea_sizing)."""
+    assert sc.view_for(SID, {}, [], owned=False) is None   # (nothing on the stage for a part no shell was said for)
 
 
 def test_the_confirmed_choice_is_read_into_the_run(store):
-    assert sc.confirmed_mesh_as(SID) == "solid"
+    assert sc.confirmed_choice(SID)[0] == "solid"
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "shell"}).encode()
-    assert sc.confirmed_mesh_as(SID) == "shell"
+    assert sc.confirmed_choice(SID)[0] == "shell"
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "mixed"}).encode()
-    assert sc.confirmed_mesh_as(SID) == "mixed"
+    assert sc.confirmed_choice(SID)[0] == "mixed"
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "beam"}).encode()
-    assert sc.confirmed_mesh_as(SID) == "solid"
-    assert sc.confirmed_mesh_as("") == "solid"
+    assert sc.confirmed_choice(SID)[0] == "solid"
+    assert sc.confirmed_choice("")[0] == "solid"
     # a shell asked for in a request-card note after Proceed is a shell...
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps({"fea_mesh_as": "solid"}).encode()
-    assert sc.confirmed_mesh_as(SID, [{"text": "mesh it as a shell"}]) == "shell"
-    assert sc.confirmed_mesh_as(SID, [{"text": "40k elements"}]) == "solid"
+    assert sc.confirmed_choice(SID, [{"text": "mesh it as a shell"}])[0] == "shell"
+    assert sc.confirmed_choice(SID, [{"text": "40k elements"}])[0] == "solid"
     # ...unless the stage already found the shell asked for could not be made
     store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps(
         {"fea_mesh_as": "solid", "fea_mesh_as_picked": "shell (words)"}).encode()
-    assert sc.confirmed_mesh_as(SID, [{"text": "mesh it as a shell"}]) == "solid"
-
-
-def _tiny_stl(path: Path) -> Path:
-    """A closed tetrahedron as an ASCII STL: a triangle file, no faces to find a mid-surface on."""
-    v = [(0, 0, 0), (10, 0, 0), (0, 10, 0), (0, 0, 10)]
-    tris = [(0, 2, 1), (0, 1, 3), (0, 3, 2), (1, 2, 3)]
-    rows = ["solid tiny"]
-    for a, b, c in tris:
-        rows += ["facet normal 0 0 0", "outer loop", *(f"vertex {x} {y} {z}" for x, y, z in (v[a], v[b], v[c])),
-                 "endloop", "endfacet"]
-    path.write_text("\n".join([*rows, "endsolid tiny", ""]))
-    return path
-
-
-def _stl_facts(tmp_path: Path) -> dict:
-    """The upload's facts as the geometry check reads a triangle file (cad/regions), as stored in scout.json."""
-    from meshpipeline.cad.regions import regions_of
-
-    facts = regions_of(_tiny_stl(tmp_path / "part.stl")).as_facts()
-    assert facts["source_format"] == "stl"
-    return {**facts, "validity": {"kind": "triangles"}}
-
-
-def _proceeded_solid(store, facts: dict | None) -> None:
-    """Proceed pressed with nothing shell-related picked on the stage (a solid, no shell asked)."""
-    store.objects[f"sessions/{SID}/geometry_check/confirmed.json"] = json.dumps(
-        {"fea_mesh_as": "solid", "fea_mesh_as_picked": ""}).encode()
-    if facts is not None:
-        store.objects[f"sessions/{SID}/geometry_check/scout.json"] = json.dumps(
-            {"status": "ready", "facts": facts}).encode()
-
-
-def test_a_shell_asked_in_a_note_after_proceed_on_a_triangle_file_is_a_solid_and_said(store, tmp_path):
-    """The note-after-Proceed path on an STL: the triangles check is taken before the run, so the part never goes to
-    the shell run (which has no faces to work on) - it is a solid, with the stage's own sentence for the result."""
-    _proceeded_solid(store, _stl_facts(tmp_path))
-    note = [{"text": "mesh it as a shell"}]
-    assert sc.confirmed_choice(SID, note) == ("solid", sc.TRIANGLES_WHY)
-    assert sc.confirmed_mesh_as(SID, note) == "solid"
-    # no shell asked: nothing to say
-    assert sc.confirmed_choice(SID, [{"text": "40k elements"}]) == ("solid", "")
-    assert sc.confirmed_choice(SID) == ("solid", "")
-    # a CAD file asked the same way is still a shell, as before
-    _proceeded_solid(store, CAD)
-    assert sc.confirmed_choice(SID, note) == ("shell", "")
-    # facts that cannot be read: the note's shell stands, as before (the shell run says what it could not make)
-    store.objects.pop(f"sessions/{SID}/geometry_check/scout.json")
-    assert sc.confirmed_choice(SID, note) == ("shell", "")
-
-
-def test_the_triangles_sentence_reaches_the_result_words(store, tmp_path, monkeypatch):
-    """The sentence settled before the run is said where the run's result words go: the FEA driver keeps it as a
-    remark (the mesh design's notes row reads it), and the result's "From your notes" lines carry it - once - even
-    when no driver kept it."""
-    from meshpipeline.application.pipeline_run import _notes_remarks
-    from meshpipeline.contracts.user_notes import read_remarks
-    from meshpipeline.engines import fea_driver as FD
-
-    _proceeded_solid(store, _stl_facts(tmp_path))
-    notes = [{"text": "please mesh it as a shell"}]
-    mesh_as, why = sc.confirmed_choice(SID, notes)
-    state = {"fea_mesh_as": mesh_as, "fea_mesh_as_why": why, "user_notes": notes}
-    assert FD.mesh_as_of(state) == "solid"
-    # whichever driver ran, the result says it
-    ws = tmp_path / "ws"
-    ws.mkdir()
-    final = {**state, "openfoam_workspace": str(ws)}
-    assert sc.TRIANGLES_WHY in _notes_remarks(final)
-    # the FEA driver keeps it as a remark and cites it, and the result says it once
-    cited: list = []
-    monkeypatch.setattr(FD, "_cite", lambda job_id, entries: cited.extend(entries))
-    assert FD.tell_mesh_as(ws, state, job_id="j") == sc.TRIANGLES_WHY
-    assert read_remarks(ws) == [sc.TRIANGLES_WHY]
-    assert cited and cited[0]["words"] == sc.TRIANGLES_WHY
-    assert _notes_remarks(final).count(sc.TRIANGLES_WHY) == 1
-    # the result message the user reads carries it
-    from meshpipeline.application import final_result as fr
-    base = fr.build_final_result(
-        job_id="j", owner_id="u", status=fr.TerminalStatus.succeeded, engine="gmsh",
-        purpose="fea_solid", dimensionality="3D", approved_snapshot_id="", executor_success=True,
-        reviewer_verdict="PASS", failed_gate="", api_failure="", attempts=1, attempts_max=3,
-        required_ready=True, delivered_types=["mesh"], optional_warnings=[])
-    assert sc.TRIANGLES_WHY in fr.render_message(fr.with_notes_remarks(base, _notes_remarks(final)))
-    # nothing to say: nothing kept
-    other = tmp_path / "ws2"
-    other.mkdir()
-    assert FD.tell_mesh_as(other, {"fea_mesh_as": "solid"}, job_id="j") == ""
-    assert read_remarks(other) == []
-
-
-@pytest.mark.parametrize("settled,row", [("shell", "Shell (mid-surface, plate elements)"),
-                                         ("mixed", "Shell + solid (thin walls shell, thick regions solid)"),
-                                         ("solid", None)])
-def test_the_request_card_says_a_shell_or_shell_and_solid(settled, row):
-    """SHSTAGE-5 on the request card: the settled choice read back from the declaration's own head; a solid (the
-    default) adds no row."""
-    from types import SimpleNamespace
-
-    from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
-    from meshpipeline.application.intake_brief import build_brief
-
-    said = sc.declaration_words({"mesh_as": settled, "why": "Because."})
-    session = SimpleNamespace(request_txt="Modal analysis of this hopper.", purpose="structural", mesh_engine="gmsh",
-                              messages=[{"role": "user", "content": "Modal analysis of this hopper."},
-                                        {"role": "assistant", "content": f"{CONFIRMED_MARK} a solid part. {said}"}],
-                              user_notes=[], intake_submitted=False)
-    brief = build_brief(session)
-    assert brief.get("mesh_as") == row
-    assert sc.card_mesh_as("") == "" and sc.card_mesh_as("Meshed as: a solid.") == ""
-
-
-@pytest.mark.parametrize("settled,words", [
-    ("shell", "Shell: linear plates (4-node quads, a few 3-node triangles)"),
-    ("mixed", "Thin walls: linear plates (4-node quads, a few 3-node triangles); thick regions and the solid mesh "
-              "made beside it: element order 2"),
-    ("solid", None)])
-def test_the_request_cards_engine_settings_are_true_to_a_shell(settled, words):
-    """A shell run's plates are linear (CQUAD4 / S4 / SHELL181): the card never says "element order: 2" as if they
-    were quadratic - and no solid is made beside a shell (SHSTAGE-7), so no order is said for it. A solid run keeps
-    the settings as they are."""
-    from types import SimpleNamespace
-
-    from meshpipeline.application.geometry_confirmation import CONFIRMED_MARK
-    from meshpipeline.application.intake_brief import build_brief
-
-    said = sc.declaration_words({"mesh_as": settled, "why": "Because."})
-    session = SimpleNamespace(request_txt="Static analysis, as a shell.", purpose="structural", mesh_engine="gmsh",
-                              engine_params={"element_order": "2"},
-                              messages=[{"role": "user", "content": "Static analysis, as a shell."},
-                                        {"role": "assistant", "content": f"{CONFIRMED_MARK} a solid part. {said}"}],
-                              user_notes=[], intake_submitted=False)
-    brief = build_brief(session)
-    assert brief.get("engine_params_label") == words
-    assert brief["engine_params"] == {"element_order": "2"}       # the settings themselves are unchanged
-    assert sc.card_engine_settings(sc.CARD_LABELS["shell"], {"element_order": 2, "optimize": "netgen"}) == (
-        f"{sc.SHELL_ELEMENTS}; optimize: netgen")
-    assert sc.card_engine_settings(sc.CARD_LABELS["shell"], {}) == sc.SHELL_ELEMENTS
-
-
-def test_two_small_faces_far_apart_are_a_length_not_a_wall_thickness():
-    """A bar's two end caps pair across its length (255 mm apart, 25 mm wide): that is not a wall, so no
-    "255 mm thick" is said for the region that stays solid."""
-    from meshpipeline.application.shell_check import _is_wall
-    assert _is_wall({"thickness_mm": 5.0, "width_mm": 80.0})
-    assert not _is_wall({"thickness_mm": 255.0, "width_mm": 25.0})
-    assert _is_wall({"thickness_mm": 30.0})          # no width measured: a wall, as before
-    assert not _is_wall({"width_mm": 25.0})
-
-
-def test_walls_short_for_their_thickness_are_shelled_with_one_line_of_advice():
-    """SHELL-23: a gusset 7.6 walls across is a shell because the user asked; the stage's one muted line says it is
-    short, in the unit the stage shows; a thin part says nothing."""
-    row = {"body": "Part_6", "sheet": "S3", "thickness_mm": 12.7, "span_mm": 96.52, "width_mm": 80.0, "span_walls": 7.6,
-           "width_walls": 6.3}
-    record = {"bodies": [{"body": "Part_6", "verdict": "shell", "area_mm2": 100.0, "shell_area_share": 1.0}],
-              "checks": {"connected": True}, "complete": True, "short_walls": [row]}
-    summary = sc.summarise(record)
-    assert summary["short_walls"] == [row]
-    view = sc.shell_view(_ready(summary), CAD, SHELL)
-    assert view["mesh_as"] == "shell" and view["label"] == sc.SHELL_LABEL
-    assert view["reason"] == ("Part_6: 12.7 mm thick over 96.5 mm, 7.6 times its thickness. Shell theory is less exact under 10 times "
-              "(about 2% off on a free plate this short, more where it bends from a joint).")
-    assert sc.settle(view)["mesh_as"] == "shell"                       # advice, never a refusal
-    # the unit corrected since the check (read as mm, in fact inches): the same wall, said in the unit shown
-    inches = sc.shell_view(_ready(summary, scale=0.001), {**CAD, "scale_to_m": 0.0254}, SHELL)
-    assert inches["reason"].startswith("Part_6: 323 mm thick over 2450 mm, 7.6 times its thickness.")
-    assert sc.shell_view(_ready(sc.summarise({**record, "short_walls": []})), CAD, SHELL)["reason"] == ""
+    assert sc.confirmed_choice(SID, [{"text": "mesh it as a shell"}])[0] == "solid"

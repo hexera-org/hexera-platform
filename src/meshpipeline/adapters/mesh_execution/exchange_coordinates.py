@@ -13,12 +13,9 @@ from meshpipeline.artifact_keys import input_key, output_key, result_key
 #: traversal segment arriving from a caller would leave the operation's namespace.
 _OPERATION_KEY = re.compile(r"\A[0-9a-f]{64}\Z")
 
-#: The exchange identifier IS the operation key. Not a truncation of it: two operations whose
-#: keys share a prefix would share a namespace, and the historical 12-character identifier was
-#: random precisely because it carried no identity to collide on. No installed consumer imposes a
-#: length - `runtime/mesh_invocation` reads whole URIs and `result_key_beside` derives from the
-#: output key's directory - so the full digest travels unchanged.
-EXCHANGE_ID_FORMAT = "the operation key verbatim: 64 lowercase hex characters"
+# The exchange identifier IS the operation key (64 lowercase hex characters), never a truncation of it: two
+# operations whose keys share a prefix would share a namespace. No installed consumer imposes a length, so the full
+# digest travels unchanged.
 
 
 class InvalidOperationKey(ValueError):

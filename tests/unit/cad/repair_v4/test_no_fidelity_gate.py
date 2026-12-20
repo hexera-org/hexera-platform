@@ -10,12 +10,12 @@ from typing import Any
 import pytest
 from tests.unit.cad.repair_v4 import test_search_wiring as W
 
-from meshpipeline.cad.repair_v4 import search
-from meshpipeline.cad.repair_v4.ops import REGISTRY, validate_call
-from meshpipeline.cad.repair_v4.verdict.assemble import Verdict, score
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair import search
+from meshpipeline.cad.repair.ops import REGISTRY, validate_call
+from meshpipeline.cad.repair.verdict.assemble import Verdict, score
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.valid import ValidReport
+from meshpipeline.cad.repair.workspace import Workspace
 
 
 class MovedWorld(W.World):

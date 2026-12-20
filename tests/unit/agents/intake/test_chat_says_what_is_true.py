@@ -18,10 +18,6 @@ from meshpipeline.engines import mesh_requirements as MR
 S10 = "around 500k cells, 5 boundary layers, first layer 0.05 mm"
 
 
-def test_the_rule_ids_are_cited():
-    assert PT.ASKS_RULE == "CHAT-new1" and PT.CHAT_TRUE_RULE == "CHAT-new2" and M.READ_FIRST_RULE == "CHAT-new5"
-
-
 def _flow_view(text):
     notes = UN.clean([UN.make(text, source=UN.SOURCE_CHAT, turn=3)])
     rows = [{"field": "layers:wall", "asked": "5 boundary layers", "quote": "5 boundary layers", "from": "notes"},
@@ -43,9 +39,6 @@ def test_three_asks_in_one_message_are_all_said_in_the_one_reply():
     assert "in mind" not in got
     f = PR.facts(notes[0], view, note_id=nid)
     assert [a["what"] for a in f["asks_in_this_message"]] == ["5 boundary layers", "first layer 0.05 mm"]
-    assert PR.check(got, f) == ""
-    # the guard refuses the reply that named only the count
-    assert PR.check("I'll aim for about 500k cells.", f).startswith("an ask left out")
 
 
 def test_an_ask_this_mesh_cannot_take_is_said_at_once_with_why_never_promised():
@@ -55,12 +48,7 @@ def test_an_ask_this_mesh_cannot_take_is_said_at_once_with_why_never_promised():
     sec = MR.section("used", requirements=MR.empty(), not_applied=["two rows of elements around every hole"])
     view = {"status": "done", "rows": [], "unsure": [], "lines": [], "asks": PM.reader_asks(sec, route="fea")}
     got = PT.reply_for({"text": text}, view)
-    assert got.startswith("I can't set “two rows of elements around every hole”: no mesh setting of ours matches")
-    f = PR.facts({"text": text}, view)
-    assert PR.check("Noted. I'll keep two rows around every hole in mind.", f).startswith("filler")
-    assert PR.check("I'll put two rows of elements around every hole.", f).startswith(
-        "an ask that is not applied, not said as such")
-    assert PR.check("I can't put two rows of elements around every hole: no setting of ours does that.", f) == ""
+    assert got.startswith("“two rows of elements around every hole” can't be set: no mesh setting matches")
 
 
 def test_a_layer_ask_on_a_solid_mesh_is_said_not_used_here():
@@ -95,7 +83,7 @@ def test_the_tray_lines_hold_every_ask_in_the_users_whole_words():
 
 def test_the_waiting_line_promises_nothing_it_does_not_do():
     """3 Dec (S06-02): "Picture ready - answer in the chat and I'll name what I see", and nothing was named."""
-    assert GP.WAITING_PICTURE == "Your part is ready - click on it or tell me what you need"
+    assert GP.WAITING_PICTURE == "Your part is ready - click on it, or say in the chat what you need"
     assert "I'll name" not in GP.WAITING_PICTURE and "answer" not in GP.WAITING_PICTURE
 
 
@@ -151,7 +139,7 @@ def test_the_change_and_unit_lines_carry_no_filler():
     from meshpipeline.contracts.geometry_units import LengthUnit
     assert UC.noted(LengthUnit.metre) == "The file is in metres."
     plain = CR.plain_reply(CR.ChangeFacts(kind=CR.KIND_CHANGE, words="make it nicer"))
-    assert not plain.startswith(("Noted", "Got it")) and "kept that as a requirement" in plain
+    assert not plain.startswith(("Noted", "Got it")) and "kept as a requirement" in plain
 
 
 def test_the_hex_core_layer_words_round_the_growth(monkeypatch):

@@ -218,10 +218,13 @@ def test_with_the_rows_shown_sizes_waits_for_the_notes_and_says_sizes_from_befor
     assert_clean(live, "the Sizes view waiting with the rows shown")
 
 
-def test_with_the_rows_shown_thickness_and_the_offer_line_show_on_the_part_and_give_it_back(live):
-    from test_geometry_stage_offers import _with_offers
+def test_with_the_rows_shown_thickness_and_a_features_row_show_on_the_part_and_give_it_back(live):
     from test_geometry_stage_thickness import _thickness
-    _open(live, _clean(), [_sizes()], check=_with_offers(_check()), thickness=_thickness())
+    check = _check()
+    check["fea"]["measure"]["hot_spots"] = [
+        {"id": f"H{i}", "type": "fillet", "shape": "fillet", "radius_mm": 1.0, "at_mm": at, "faces": [face]}
+        for i, (face, at) in enumerate((("Face_1", [100.0, 50.0, 100.0]), ("Face_3", [100.0, 0.0, 50.0])), 1)]
+    _open(live, _clean(), [_sizes()], check=check, thickness=_thickness())
     _rows(live, settle=False)
     live.wait_for(f"window._vdbg['gstage:{SESSION}'].thickness()", timeout=20, what="the Thickness view")
     st = _state(live)
@@ -237,12 +240,12 @@ def test_with_the_rows_shown_thickness_and_the_offer_line_show_on_the_part_and_g
     live.wait_for(f"!window._vdbg['gstage:{SESSION}'].thickness().on", timeout=10, what="Thickness off")
     assert _state(live)["parts"], "the parts model is back"
 
-    # the offer's line pointed at: its faces lit on the part, the parts model aside until the pointer leaves
-    offer = f"document.querySelector('#gstage-{SESSION} .fea-offer')"
-    live.evaluate(f"{offer}.dispatchEvent(new PointerEvent('pointerover', {{bubbles: true}}))")
+    # a Features row opened (chat flow, 20 Dec): its faces lit on the part, the parts model aside until it is closed
+    row = f"""document.querySelector('#gstage-{SESSION} .fea-spot-group[data-type="fillet"] .fea-grp-btn')"""
+    live.evaluate(f"{row}.click()")
     assert _h(live, "lit()") == ["Face_1", "Face_3"] and not _state(live)["parts"]
-    _shot(live, "v2fix_rows_offer_hover.png")
-    live.evaluate(f"{offer}.dispatchEvent(new PointerEvent('pointerout', {{bubbles: true}}))")
+    _shot(live, "v2fix_rows_feature_open.png")
+    live.evaluate(f"{row}.click()")
     assert _h(live, "lit()") == [] and _state(live)["parts"]
 
     # never on out of sight: the viewer hidden turns Thickness off
@@ -254,4 +257,4 @@ def test_with_the_rows_shown_thickness_and_the_offer_line_show_on_the_part_and_g
     live.evaluate(f"document.getElementById('gstage-{SESSION}').hidden = false")
     back = _state(live)
     assert back["thickness"] == {"onTop": True, "pressed": False} and back["parts"] and back["legends"] == [], back
-    assert_clean(live, "Thickness and the offer with the rows shown")
+    assert_clean(live, "Thickness and a Features row with the rows shown")

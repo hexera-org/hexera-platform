@@ -707,7 +707,6 @@ def test_a_mesh_that_misses_most_of_the_cad_is_not_rescued(tmp_path):
     surface not reached. A rescue moves points on the same cells; it cannot bring that surface back. Checked first, it
     is not run, and the attempt ends with the CAD check's own words, standing over the mesh."""
     from meshpipeline.application.final_result import _cause_account
-    from meshpipeline.engines.gates import cause_of, facts_of
     from meshpipeline.engines.preflight import read_refusal
     from meshpipeline.pipeline.executor import refusal_stands_over_mesh
     ws, calls = _ws(tmp_path), []
@@ -720,8 +719,8 @@ def test_a_mesh_that_misses_most_of_the_cad_is_not_rescued(tmp_path):
     ref = RS.fidelity_first_refusal(first)
     assert refusal_stands_over_mesh(ref)
     ref.write(ws)
-    fb = read_refusal(ws).as_feedback()
-    _, what, _ = _cause_account("cad_fidelity", cause_of(fb), facts_of(fb), "cfmesh")
+    fb = read_refusal(ws)
+    _, what, _ = _cause_account("cad_fidelity", fb.cause, fb.facts, "cfmesh")
     assert what.startswith("The mesh was not delivered: the mesh does not follow your CAD: About 55.0%")
 
 

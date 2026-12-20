@@ -4,7 +4,7 @@ call."""
 
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
+from meshpipeline.cad.repair.model_ledger import WaveLedger
 
 
 def _call(ledger: WaveLedger, est: float, cost: float) -> bool:

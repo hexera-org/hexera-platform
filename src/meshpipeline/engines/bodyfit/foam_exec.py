@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 
 import meshpipeline.settings.runtime as rtcfg
-from meshpipeline.engines.checkmesh_validity import CHECKMESH_FATAL, fatal_defects
+from meshpipeline.engines.checkmesh_validity import fatal_defects
 
 logger = logging.getLogger(__name__)
 
@@ -51,8 +51,6 @@ _CM = {
     # worst value is not representative. Absent pattern ⇒ zero skewed faces.
     "skew_faces": re.compile(r"(\d+)\s+highly skew faces"),
 }
-# checkMesh's validity failures: ONE reading for every OpenFOAM engine (engines/checkmesh_validity)
-_FATAL = CHECKMESH_FATAL
 #: INT-tmp48: checkMesh's watch - no healthy log of it was measured, so the longest measured window (progress_watch
 #: "mesher"), said as the mesh check
 CHECK_KIND = "mesher"

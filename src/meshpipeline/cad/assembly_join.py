@@ -57,7 +57,7 @@ TOTAL_S = 1800.0
 #: OpenCASCADE's Precision::Confusion (the fuse's own floor on the fuzzy distance)
 _CONFUSION = 1e-7
 
-FUSED, TIED = "fused", "tied"
+FUSED = "fused"
 
 
 def budget_s(faces: int) -> float:

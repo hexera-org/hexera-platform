@@ -41,17 +41,7 @@ logger = logging.getLogger(__name__)
 #                          shipped as the mesh_bundle artifact.
 # Enforcement points, in code: (1) pipeline.executor + run_gates; (2) agents.
 # reviewer / reviewer_metric via llm_router.call_reviewer_with_tools; (3) the
-# delivery gate guarded by executor_success. This constant is the WRITTEN source
-# of truth those points implement; it is not a second implementation.
-VALIDATED_STANDARD = (
-    "A mesh is validated & ready iff: (1) executor_success - every applicable "
-    "validation axis (integrity, quality, solvability, conformance) passed; AND "
-    "(2) the reviewer's accepted findings derived PASS (same submit_findings "
-    "protocol for every engine; modality is engine-declared and justified); AND "
-    "(3) the engine's declared deliverable was produced and shipped. The bar is "
-    "identical across engines; only the CONCRETE check per axis, the applicable "
-    "quality metrics, and the review modality vary by mesh type."
-)
+# delivery gate guarded by executor_success.
 
 
 class ValidationAxis(str, Enum):
@@ -140,7 +130,6 @@ class DownstreamTarget:
 #: How closely a mesh's wall follows the body, weakest first. A body-fitted wall delivers
 #: everything a staircased one does and more, never the other way round.
 WALL_FITS: tuple[str, ...] = ("staircased", "body-fitted")
-CELL_KINDS: tuple[str, ...] = ("hex-dominant", "tetrahedral")
 
 
 @dataclass(frozen=True)
@@ -154,7 +143,7 @@ class DeliveredMesh:
     .plan_requirements). Anything less is offered to the user, never delivered silently. Declared
     here with the rest of the engine's capability, never inferred from its name."""
 
-    cells: str            # one of CELL_KINDS - what fills the volume
+    cells: str            # "hex-dominant" or "tetrahedral" - what fills the volume
     walls: str            # one of WALL_FITS - how the cells meet the body
     prism_layers: bool    # can deliver the near-wall prism layers a brief asks for, reliably
     #: THE WORD A USER HEARS FOR ONE OF THEM, on the live line and nowhere else ("1.22M of about
@@ -339,121 +328,30 @@ def _crossing_words(report: object) -> str:
     return where
 
 
-def _region_source(evidence) -> str:
-    return str((evidence.surface_analysis or {}).get("region_source") or "")
-
-
-def _region_staged(spec, evidence) -> bool:
-    # Whether this engine's staging KEEPS the regions the file distinguishes. A region the staged
-    # surface no longer carries is a region the mesher never sees: snappyHexMesh and cfMesh mesh a
-    # CAD file as one flattened surface, so the parts a STEP assembly names reach them as one body.
-    # An unstated source (a caller that supplied a bare count) is taken as kept, as before.
-    source = _region_source(evidence)
-    return not source or source in spec.keeps_regions_from
-
-
-def _region_count(evidence, spec=None) -> int | None:
-    facts = evidence.surface_analysis or {}
-    if "region_count" not in facts:
-        return None
-    if spec is not None and not _region_staged(spec, evidence):
-        return min(1, int(facts["region_count"]))
-    return int(facts["region_count"])
-
-
-def _region_names(evidence) -> list[str]:
-    return [str(n) for n in ((evidence.surface_analysis or {}).get("region_names") or [])]
-
-
-def _unmatched_walls(evidence, walls: list[str]) -> list[str]:
-    # Declared wall patches with no region of that name in the geometry. Names are what the mesher
-    # writes the patches as, so a count alone proves nothing: six regions called a..f cannot become
-    # "fuselage" and "wing" however many of them there are. Compared as the mesher will write them -
-    # mesh-safe and case-blind - because a declared name is made mesh-safe where it enters ("Wing
-    # Left" is declared as Wing_Left) and a CAD exporter's capitalisation is not a difference the
-    # user meant; the engines stage each region under the declared spelling it matched.
-    from meshpipeline.contracts.patch_names import same_patch_name
-    available = _region_names(evidence)
-    if not available:
-        return []
-    return [w for w in walls if not any(same_patch_name(w, n) for n in available)]
-
-
-def _unassigned_regions(evidence, walls: list[str]) -> list[str]:
-    # The file's named parts that no declared wall matches. On an engine whose staging writes every
-    # part as a wall patch, such a part becomes a patch nobody approved - and nothing but the user
-    # can say which wall it belongs to.
-    from meshpipeline.contracts.patch_names import same_patch_name
-    return [n for n in _region_names(evidence)
-            if not any(same_patch_name(w, n) for w in walls)]
-
-
 def _wall_limit(spec, evidence) -> int | None:
     return spec.boundary_limits_for(topology_of(evidence.purpose or "")).get("wall")
 
 
-def _supplies_fewer_regions(spec, evidence, walls: list[str]) -> bool:
-    # THREE questions, and a refusal needs only one answered no: can this engine deliver several
-    # named wall patches at all (for this flow topology), does THIS geometry distinguish enough
-    # parts in a form the engine's staging keeps, and are the parts it distinguishes the ones the
-    # user asked for? An engine that can do it is never blocked on a file that carries the regions -
-    # and no engine can name a part the file does not contain.
+def _more_walls_than_it_delivers(spec, evidence, walls: list[str]) -> bool:
+    # TWO questions from the engine's own declaration, and a refusal needs only one answered no: can
+    # this engine deliver several named wall patches at all, and how many walls does its case writer
+    # build for this flow topology? (No geometry fact is read here: nothing measures the regions a file
+    # names before admission - wave 6 J removed the region-count rules nothing fed.)
     if not spec.supports_multiple_wall_patches:
         return True
     limit = _wall_limit(spec, evidence)
-    if limit is not None and len(walls) > limit:
-        return True
-    count = _region_count(evidence, spec)
-    # Unknown says nothing: a caller that supplied no geometry facts is not asserting there are
-    # none, and refusing on silence would block a request that may be perfectly deliverable.
-    if count is None:
-        return False
-    if count < len(walls) or _unmatched_walls(evidence, walls):
-        return True
-    # ...and, where every staged part becomes a wall, is every part one of the declared walls?
-    return bool(spec.parts_become_walls and _region_staged(spec, evidence)
-                and _unassigned_regions(evidence, walls))
+    return limit is not None and len(walls) > limit
 
 
 def _wall_patch_cause(spec, evidence, walls: list[str]) -> str:
-    # WHOSE limit this is. Separate named patches need an engine this system can drive region-wise
-    # AND a geometry that distinguishes the regions. Reporting the engine when the file carries one
-    # unnamed body tells a user their setup is unsupported when what they have is a CAD export that
-    # named nothing - a different problem, with a different fix, that they own.
+    # WHOSE limit this is, in the engine's own words.
     if not spec.supports_multiple_wall_patches:
         return (f"{spec.name} delivers one wall patch for the body. "
                 + (spec.single_wall_patch_reason + " " if spec.single_wall_patch_reason else ""))
     limit = _wall_limit(spec, evidence)
-    if limit is not None and len(walls) > limit:
-        return (f"{spec.name} delivers {limit} wall patch{'es' if limit != 1 else ''} in "
-                f"{topology_of(evidence.purpose or '')} flow - everything that is not an opening "
-                "is one wall. ")
-    if not _region_staged(spec, evidence) and (_region_count(evidence) or 0) > 1:
-        return (f"Your CAD file names its parts ({', '.join(_region_names(evidence)[:8])}), but "
-                f"{spec.name} meshes a CAD file as one surface, so the parts reach it as one "
-                "body. An STL export whose parts are separate named solids keeps them apart. ")
-    count = _region_count(evidence)
-    if count is not None and count <= 1:
-        return ("Your geometry is one region with no component names, so nothing downstream can "
-                f"tell the parts apart - {spec.name} itself can keep named regions separate when "
-                "the file distinguishes them. ")
-    offered = ", ".join(_region_names(evidence)[:8])
-    if count is not None and count < len(walls):
-        return (f"Your geometry distinguishes {count} regions ({offered}), fewer than the "
-                f"{len(walls)} wall patches you declared. ")
-    missing = _unmatched_walls(evidence, walls)
-    unassigned = _unassigned_regions(evidence, walls) if spec.parts_become_walls else []
-    if not missing and unassigned:
-        return (f"Your geometry names its parts {offered}; the walls you declared cover "
-                f"{len(_region_names(evidence)) - len(unassigned)} of them, so "
-                f"{', '.join(unassigned)} would become a patch nobody approved. Add a wall patch "
-                "for each of those parts too, if they are meant to be kept apart. ")
-    # A count that fits but names that do not: the mesher writes each patch under its REGION's
-    # name, so a part the file never names cannot come back under a name the user chose. Saying
-    # which names the file does offer is the actionable half - they rename their declaration to
-    # match the CAD, or fix the export.
-    return (f"Your geometry names its parts {offered}, which does not include "
-            f"{', '.join(missing)}. Patches are written under the names the file carries. ")
+    return (f"{spec.name} delivers {limit} wall patch{'es' if limit != 1 else ''} in "
+            f"{topology_of(evidence.purpose or '')} flow - everything that is not an opening "
+            "is one wall. ")
 
 
 @dataclass(frozen=True)
@@ -498,7 +396,7 @@ class EngineSpec:
     # actual request - the retired RAG/playbook system is not coming back).
     intake_advisories: tuple[str, ...] = ()
     # Declared intake parameters (consumers: intake mechanical validation,
-    # worker resolve_engine_params, engine resolution via engines_allowing).
+    # worker resolve_engine_params).
     intake_params: tuple = ()
     # (Region-contract vocabulary moved OFF the engine - it is owned by the
     #  user-declared Purpose now; see engines.purposes. Engines are physical tools.)
@@ -689,10 +587,6 @@ class EngineSpec:
     # implementation - the gate chain, the solvability solve, the extent gate.
     validation_coverage: tuple = ()
 
-    @property
-    def validation_axes(self) -> set:
-        return {c.axis for c in self.validation_coverage}
-
     # INPUT CONTRACT - the geometry this engine can CONSUME (the mirror of
     # validation_coverage). Enforced up front: the dimensionality axis at intake
     # (agents.intake.validation), the measured thinness axis at the builder's first
@@ -735,27 +629,17 @@ class EngineSpec:
     #: path to it cannot supply named regions, and naming the wrong one sends a user to revise a
     #: requirement that was fine.
     single_wall_patch_reason: str = ""
-    #: Whether this bundle's staging writes EVERY named part of the input surface as a wall patch
-    #: (declared_boundary.stage_regions: snappy, cfMesh). With several walls declared, a part none
-    #: of them matches would become a patch nobody approved, so admission asks about it. An engine
-    #: that assigns surfaces to groups itself (gmsh) leaves such parts to its default group.
-    parts_become_walls: bool = False
     #: Whether this engine writes the input file's OWN boundary patches, under the names the file
     #: gives them (snapgrid: an ECXML model's domain sides). Each one's ROLE may be set; renaming
     #: one, merging several or dropping one cannot be delivered, so admission refuses it before
     #: anything is built (dev-areen set_top_box job 4b173bf0 merged four sides into
     #: "closed_walls", was approved, and failed the patch contract after meshing).
     patch_names_from_source: bool = False
-    #: Which kinds of region structure this bundle's STAGING keeps apart (cad/regions.py's
-    #: region_source: "assembly" and "roots" for a CAD file's named parts, "stl-solids" for an STL's
-    #: named solids). A region the staged surface no longer carries is one the mesher never sees, so
-    #: the wall-arity rule counts it as merged. Every source by default.
-    keeps_regions_from: tuple[str, ...] = ("assembly", "roots", "stl-solids")
     #: The UPLOADED FORMATS this engine reads itself (contracts/intake_formats keys), not through
     #: the canonical STEP/STL every other engine reads. Empty = any accepted format (the canonical
     #: form is what it meshes). Non-empty = only these: the snap-grid mesher reads the ECXML
     #: thermal model's own boxes and cylinders, so a STEP or an STL gives it nothing to place.
-    #: Admission refuses another format from the upload's facts (cad/regions.py source_format).
+    #: Admission refuses another format from the upload's facts (their source_format).
     reads_source_formats: tuple[str, ...] = ()
     #: THE BOUNDARIES THIS BUNDLE'S CASE WRITER CAN BUILD, per flow topology: role -> the most
     #: patches of that role it delivers (0 = none). A role the purpose allows but this engine's path
@@ -960,15 +844,15 @@ class EngineSpec:
                 fix_hint=f"drop '{_ground}' (body free in the flow) or use an engine that builds "
                          "a ground plane"))
 
-        # WALL-PATCH ARITY this setup can produce - the engine and the geometry together. A patch
-        # the pair cannot deliver comes back with zero faces, and the patch contract rejects it
-        # AFTER a full build; catching it here, from declared metadata, fails in seconds instead.
-        # (An IMPOSSIBILITY of the declared combination, not a quality or feasibility judgement -
-        # exactly what admission is for.) The ground plane is not counted: the domain makes it,
-        # so a one-region car with car + ground + farfield asks the geometry for ONE wall.
+        # WALL-PATCH ARITY this engine can produce, from its own declaration. A patch it cannot
+        # deliver comes back with zero faces, and the patch contract rejects it AFTER a full build;
+        # catching it here, from declared metadata, fails in seconds instead. (An IMPOSSIBILITY of
+        # the declared combination, not a quality or feasibility judgement - exactly what admission
+        # is for.) The ground plane is not counted: the domain makes it, so car + ground + farfield
+        # asks for ONE body wall.
         _walls = [p.name for p in evidence.patches if p.type == "wall"
                   and not (_ground and is_ground(p.name, p.type))]
-        if len(_walls) > 1 and _supplies_fewer_regions(self, evidence, _walls):
+        if len(_walls) > 1 and _more_walls_than_it_delivers(self, evidence, _walls):
             out.append(Rejection(
                 code="multiple_wall_patches_unsupported", phase="declared", field="patches",
                 actual=_walls,
@@ -995,8 +879,8 @@ class EngineSpec:
                     code="patch_names_fixed_by_source", phase="declared", field="patches",
                     actual=declared, expected=own,
                     message=(f"This mesher keeps the file's {len(own)} {word} as separate patches "
-                             f"({', '.join(own)}). I can set each one's role (inlet, outlet or "
-                             "wall); merging or renaming them isn't possible with it."),
+                             f"({', '.join(own)}). Each one's role (inlet, outlet or wall) can be "
+                             "set; merging or renaming them isn't possible with it."),
                     fix_hint=(f"keep the file's {word} ({', '.join(own)}) under their own names "
                               "and set each one's role")))
 

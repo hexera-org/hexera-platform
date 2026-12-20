@@ -318,7 +318,6 @@ def join(shell: ShellMesh, solid: SolidPart, cut_faces: list, *, part: str,
 #: (NOTE-spec4) that sits on a plate - a block on a base plate - meets no shell EDGE (the plate's shell is its
 #: mid-surface, half its wall below the block), so SHLINK-4 found nothing and the block was delivered floating,
 #: unsaid (H02, 11 Dec). Each of its skin nodes on a shell's face now rides on the shell under it.
-RULE_FACE_JOIN = "NOTE-39"
 #: a skin node is on a shell's face when its height over the mid-surface is half the wall within this share of the
 #: half wall, plus FACE_GAP_MM for the CAD's own rounding
 FACE_SHARE = 0.1
@@ -617,5 +616,5 @@ def write_all(workspace: Path | str, mm: MixedMesh, *, units: str = "m", source:
             "ansys": write_cdb(ws / f"{stem}.cdb", mm, units=units, source=source)}
 
 
-__all__ = ["Link", "MixedMesh", "OVERLAP_GROUP", "RULE_FACE_JOIN", "SolidPart", "boundary_triangles", "face_join",
+__all__ = ["Link", "MixedMesh", "OVERLAP_GROUP", "SolidPart", "boundary_triangles", "face_join",
            "join", "read_solid_deck", "ties_by_body", "write_all", "write_bdf", "write_cdb", "write_inp"]

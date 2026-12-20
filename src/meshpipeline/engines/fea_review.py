@@ -24,10 +24,6 @@ from typing import Any
 #: The saved purpose of an FEA job (engines/purposes.py, application/purpose_map's FEA route).
 FEA_PURPOSE = "structural"
 
-#: Each solver file and its element, in the download's order (engines/fea_writers.SOLVERS).
-SOLVER_FILES = (("CalculiX / Abaqus", "mesh.inp", "C3D10"),
-                ("Nastran", "mesh.bdf", "CTETRA (10-node)"),
-                ("Ansys MAPDL", "mesh.cdb", "SOLID187"))
 
 #: Why the viewer shows one group while the files name every face - said to the reviewer so a
 #: single preview group is never read as a missing decomposition.
@@ -212,8 +208,7 @@ def facts(workspace) -> dict:
         "resolution_short": list(fea.get("resolution_short") or []),
         "limit": fea.get("limit"),
         "set_aside": {"elements": aside.get("elements"), "cusp": aside.get("cusp_elements"),
-                      "micro": aside.get("micro_elements"),
-                      "ftetwild_slivers": _m(aside.get("ftetwild_slivers")).get("elements")},
+                      "micro": aside.get("micro_elements")},
         "straightened": q.get("fea_straightened"),
         # PLAN-fea-6 measured: how smoothly the size changes between neighbours (engines/fea_grading.py)
         "size_jump": dict(_m(q.get("fea_size_jump"))) or None,
@@ -260,11 +255,6 @@ def _n(v) -> str:
     return "not measured" if v is None else (f"{v:,}" if isinstance(v, int) else str(v))
 
 
-#: NOTE-spec29 (dev, 11 Dec, job 5b31b186: 7,775 bricks): the model route is delivered the way a shell run is, and the
-#: reviewer was told "This is a SHELL mesh the user asked for: plate elements on the part's mid-surface". It wrote "the
-#: delivered formulation is reported as shell mid-surfaces rather than the requested solid mesh" and "identifies only
-#: Model_Part_1_solid in the viewer, not per-CAD-face Face_k groups" - shown to the user as reviewer notes.
-RULE_MODEL_FACTS = "NOTE-spec29"
 _SOLID_FIGURES = (("scaled_jacobian_brick", "worst scaled Jacobian of a hexahedron"), ("scaled_jacobian", "worst scaled "
                   "Jacobian"), ("max_angle_quad", "largest corner angle of a face, degrees"),
                   ("min_angle_quad", "smallest corner angle of a face, degrees"), ("aspect", "worst aspect ratio"),
@@ -442,4 +432,4 @@ def facts_text(workspace) -> str:
     return "\n".join(lines)
 
 
-__all__ = ["face_accounting", "faces_short", "faces_words", "FEA_PURPOSE", "assembly_checklist", "ONE_PREVIEW_GROUP", "SOLVER_FILES", "facts", "facts_text", "shell_facts_text", "is_fea", "measured_valid"]
+__all__ = ["face_accounting", "faces_short", "faces_words", "FEA_PURPOSE", "assembly_checklist", "ONE_PREVIEW_GROUP", "facts", "facts_text", "shell_facts_text", "is_fea", "measured_valid"]

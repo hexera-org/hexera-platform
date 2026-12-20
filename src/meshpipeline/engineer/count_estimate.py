@@ -11,7 +11,14 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from meshpipeline.engineer.gmsh_sizes import AUTO_FLOOR_SHARE, DEFAULT_GROWTH, POINTS_PER_CIRCLE, THROUGH_THICKNESS
+from meshpipeline.engineer.gmsh_sizes import (
+    AUTO_FLOOR_SHARE,
+    AUTO_SKIP_SHARE,
+    DEFAULT_GROWTH,
+    POINTS_PER_CIRCLE,
+    THROUGH_THICKNESS,
+    unset_base_mm,
+)
 
 #: tetrahedra per (size)^3 of volume a Delaunay mesh at that size makes (a regular tetrahedron of edge h fills
 #: h^3 / (6 sqrt 2); a real mesh's are less regular): the scale with no build of this part measured yet
@@ -86,7 +93,7 @@ def density(facts: dict[str, Any], controls: list[dict[str, Any]]) -> float:
     a = growth - 1.0
     # (the part's diagonal: a part with no size of its own is sized a tenth of it, as gmsh_sizes falls back to)
     diag = _f(facts.get("diag_mm")) or 1.7 * sum(_f(p.get("volume_mm3")) for p in parts) ** (1 / 3)
-    base = {str(p.get("id")): diag / 10 for p in parts}
+    base = {str(p.get("id")): unset_base_mm(diag) for p in parts}
     for c in controls:                              # (later commands on the same part win, as gmsh_sizes reads them)
         if c.get("op") != "size" or not _f(c.get("size_mm")):
             continue
@@ -123,7 +130,7 @@ def density(facts: dict[str, Any], controls: list[dict[str, Any]]) -> float:
         if _f(f.get("thickness_mm")):
             want.append(_f(f["thickness_mm"]) / through)
         big = under([str(x) for x in f.get("parts") or []])
-        if want and max(min(want), big * AUTO_FLOOR_SHARE) < big * 0.95:
+        if want and max(min(want), big * AUTO_FLOOR_SHARE) < big * AUTO_SKIP_SHARE:
             finer(fid, max(min(want), big * AUTO_FLOOR_SHARE), a)
     edge_size: dict[str, float] = {}
     for c in controls:

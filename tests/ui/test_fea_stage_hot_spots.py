@@ -1,7 +1,7 @@
 # Responsibility: Verify an FEA part's stage shows EVERY hot spot its measurement found: a part with
 # hundreds of them (Areen's F1 car had 208) has a mark on the part for each and a line for each in the
-# panel, in one "Hot spots" section that is always shown, grouped by type (each type its own line with
-# its count and range, opening on a click); clicking a mark opens the folds its line sits in and lights
+# panel, in the one "Features" section (chat flow, 20 Dec), grouped by kind - fillets, holes, sharp inside corners,
+# notches - each kind its own row with its count and range, opening on a click; clicking a mark opens the folds its line sits in and lights
 # it. THE MARKS ARE QUIET: small flat marks of a fixed size on screen, shown only while their lines show
 # in the panel (or a line is pointed at), merged into one mark with a count where they would overlap -
 # which splits as the user zooms in - and what a mark is shows beside it only when pointed at or chosen.
@@ -75,11 +75,11 @@ def test_every_hot_spot_of_a_busy_part_has_a_mark_and_a_line(live):
     s = _state(live, sid)
     assert s["marks"] == 208                                  # every one marked
     assert s["rows"] == 208 and not s["unsent"]               # and every one listed
-    assert s["groups"] == [["sharp_corner", 174], ["notch", 1], ["fillet", 29], ["hole", 4]]
-    # ONE SECTION, ALWAYS SHOWN: its header says how many and that they are refined automatically; each type
+    assert s["groups"] == [["fillet", 29], ["hole", 4], ["sharp_corner", 174], ["notch", 1]]
+    # ONE SECTION, ALWAYS SHOWN: "Features", nothing more in its header (no "refined automatically"); each type
     # is its own line with its range, and only those folds are closed - no line of the 208 shows until opened
-    assert s["head"] == ["Hot spots", "208", "refined automatically"] and s["secOpen"] and s["shown"] == 0
-    assert s["sums"] == ["90°, capped", "radius 2 mm", "radius 2 mm", "radius 2 mm"]
+    assert s["head"] == ["Features"] and s["secOpen"] and s["shown"] == 0
+    assert s["sums"] == ["r 2 mm", "r 2 mm", "90°", "r 2 mm"]            # no "capped" footnote on the corners
     assert s["wall"].startswith("10 mm")                       # the thinnest wall is a key fact, outside the fold
     # a mark clicked on the part opens the folds its line sits in, and lights it
     hidden = live.evaluate(f"""(() => {{
@@ -95,7 +95,7 @@ def test_every_hot_spot_of_a_busy_part_has_a_mark_and_a_line(live):
     grp = f"""document.querySelector('#gstage-{sid} .fea-spot-group[data-type="sharp_corner"] .fea-grp-btn').click()"""
     live.evaluate(grp)
     s = _state(live, sid)
-    assert s["shown"] == 174 + 29 and s["open"] == ["sharp_corner", "fillet"]
+    assert s["shown"] == 174 + 29 and s["open"] == ["fillet", "sharp_corner"]
     live.evaluate(grp)
     assert _state(live, sid)["shown"] == 29
     assert_clean(live, "an FEA stage with 208 hot spots")
@@ -128,19 +128,19 @@ def test_a_part_with_a_few_hot_spots_says_what_a_mark_is_only_when_pointed_at(li
     assert_clean(live, "an FEA stage with 5 hot spots")
 
 
-def test_holes_of_every_shape_are_one_line_and_a_shell_says_what_it_refines(live):
-    """s06 (3 Dec): an L bracket's 2 round holes and 3 slots read "Notches and grooves 6" and "Holes 2", and the
-    header said "refined automatically" on a shell made at the user's 3 mm everywhere. A hole is any loop
-    through the wall: one "Holes" line counting each shape; the header says what the shell route does."""
+def test_holes_of_every_shape_are_one_line(live):
+    """s06 (3 Dec): an L bracket's 2 round holes and 3 slots read "Notches and grooves 6" and "Holes 2". A hole is
+    any loop through the wall: one "Holes" line counting each shape. What the mesh does at them is the chat's to
+    say: the section's header says nothing of it (chat flow, 20 Dec)."""
     sid = "feaslots"
     spots = _spots((("hole", "hole", 2), ("hole", "slot", 3), ("fillet", "fillet", 1)))
     check = _fea_check(spots)
     check["fea"]["measure"]["refine_words"] = "your 3 mm size is used everywhere"
     _open(live, sid, _skin(_tube(R_OUT, R_IN)), check)
     s = _state(live, sid)
-    assert s["groups"] == [["hole", 5], ["fillet", 1]]
-    assert s["sums"] == ["2 round, 3 slots · radius 2 mm", "radius 2 mm"]
-    assert s["head"] == ["Hot spots", "6", "your 3 mm size is used everywhere"]
+    assert s["groups"] == [["fillet", 1], ["hole", 5]]
+    assert s["sums"] == ["r 2 mm", "2 round, 3 slots · r 2 mm"]
+    assert s["head"] == ["Features"]
     live.evaluate(f"""document.querySelector('#gstage-{sid} .fea-spot-group[data-type="hole"] .fea-grp-btn').click()""")
     line = live.evaluate(f"""document.querySelector('#gstage-{sid} .fea-spot-row[data-spot="H3"]').textContent""")
     assert " ".join(line.split()) == "H3slot · r 2 mm"

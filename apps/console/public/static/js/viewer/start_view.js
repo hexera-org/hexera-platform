@@ -57,7 +57,7 @@ export function startAsks(why = "") {
   box.querySelector(".stv-now").textContent = "";
   box.querySelector(".stv-err").textContent = why;
   const cc = $("cc");
-  if (cc && !cc.children.length) cc.insertAdjacentHTML("beforeend", emptyAsksHtml({}));
+  if (cc && !cc.children.length) cc.insertAdjacentHTML("beforeend", emptyAsksHtml());
 }
 
 /* The server's own list of what it opens: one short line, the whole list one click under it. Nothing is said until the

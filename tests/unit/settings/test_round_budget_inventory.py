@@ -1,6 +1,8 @@
 # Responsibility: Verify every agent round budget is inventoried with its owning module's default, and never required.
 from __future__ import annotations
 
+import re
+
 import pytest
 
 import meshpipeline.agents.builder.settings as bcfg
@@ -89,7 +91,7 @@ def test_no_startup_config_injects_a_retired_setting(retired):
     for rel, text in _startup_configs().items():
         for n, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
-            if retired in stripped and not stripped.startswith("#"):
+            if re.search(rf"(?<![A-Z0-9_]){retired}(?![A-Z0-9_])", stripped) and not stripped.startswith("#"):
                 offenders.append(f"{rel}:{n}: {stripped}")
     assert not offenders, (
         f"{retired} is retired but still injected by startup config:\n  "

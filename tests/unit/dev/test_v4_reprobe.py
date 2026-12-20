@@ -12,10 +12,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict.cache import DirStore, VerdictCache
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable, Finding, ValidReport
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict.cache import DirStore, VerdictCache
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable, Finding, ValidReport
 
 V4 = Path(__file__).resolve().parents[3] / "devtools/validation/v4_eval"
 sys.path.insert(0, str(V4))
@@ -754,7 +754,7 @@ def _run_arm_drop_f360(tmp_path, monkeypatch, extra_args=()):
         raise RuntimeError("stop")
 
     monkeypatch.setattr(rp, "probe_pool", fake_probe)
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.worker_pool.WorkerPool", lambda n: type("P", (), {"close": lambda s: None})())
+    monkeypatch.setattr("meshpipeline.cad.repair.worker_pool.WorkerPool", lambda n: type("P", (), {"close": lambda s: None})())
     prov: dict = {}
     args = run_arm.build_parser().parse_args(["--pool", str(pool_json), "--inputs", "/i", *extra_args])
     with pytest.raises(RuntimeError, match="stop"):
@@ -985,7 +985,7 @@ def test_a_file_the_engine_cannot_read_is_excluded_not_judged(layers) -> None:
 def test_the_default_form_is_the_engines() -> None:
     import inspect
 
-    from meshpipeline.cad.repair_v4 import search
+    from meshpipeline.cad.repair import search
 
     assert inspect.signature(rp.reprobe).parameters["engine_form"].default is None
     assert rp.default_engine_form() is search.engine_form
@@ -994,7 +994,7 @@ def test_the_default_form_is_the_engines() -> None:
 def test_a_reprobe_verdict_that_finished_past_its_file_wall_is_excluded_not_a_row(monkeypatch, tmp_path) -> None:
     import signal
 
-    import meshpipeline.cad.repair_v4.verdict as verdict_pkg
+    import meshpipeline.cad.repair.verdict as verdict_pkg
 
     def slow_but_fine(pool, step, original, **kw):
         signal.setitimer(signal.ITIMER_REAL, 0)  # the alarm is lost

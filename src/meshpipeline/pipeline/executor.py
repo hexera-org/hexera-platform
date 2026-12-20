@@ -199,14 +199,26 @@ def _past_run_share(workspace) -> bool:
     return stepped_aside_here(workspace)
 
 
-def _engineer_built(workspace) -> bool:
-    """The AI mesh engineer built and chose the mesh in this workspace (CFD hex core or FEA solid)."""
-    from meshpipeline.engines.cfd_engineer import is_engineer_cfd
-    from meshpipeline.engines.fea_engineer import is_engineer_workspace
+def passed_line(state, *, owned: bool, engineer_kept: bool) -> str:
+    """The run box's line for a mesh the checks passed. "Reviewed" is said only when the delivery carries Opus's
+    review (lead decision 2, pipeline R1): a mesh Opus built but never looked at (a safety mesh:
+    engines/fea_engineer.unreviewed_said) is said as not reviewed. Never raises: a mark that cannot be read is never
+    said as reviewed."""
+    from meshpipeline.pipeline import opus_run
+    if engineer_kept:
+        return "The mesh is valid - the check it missed is said with the delivery"
+    if not owned:
+        return "Every check passed - sending the mesh for review"
+    if not opus_run.builds(state):
+        return "Every check passed"
+    from meshpipeline.engines.fea_engineer import unreviewed_said
     try:
-        return bool(is_engineer_cfd(workspace) or is_engineer_workspace(workspace))
-    except Exception:       # a record that cannot be read is not the engineer's
-        return False
+        unreviewed = unreviewed_said(str(state.get("openfoam_workspace") or ""))
+    except Exception:  # noqa: BLE001 - unknown is never said as reviewed
+        logger.info("Executor: the review mark was not read - said as not reviewed", exc_info=True)
+        unreviewed = "This mesh was not reviewed."
+    return f"Every check passed - {unreviewed}" if unreviewed else \
+        "Every check passed - Opus already reviewed this mesh as it built it"
 
 
 def refusal_stands_over_mesh(refusal) -> bool:
@@ -219,17 +231,11 @@ def refusal_stands_over_mesh(refusal) -> bool:
         # TIME-tmp1: the mesher was stopped at its share of the run's clock - what it left on disk is no mesh
         return True
     if facts.get("launch_failed"):
-        # the mesher never started (engines/snappy/drivers._stop_on_launch_failure): whatever is on disk is no mesh
+        # the mesher never started (`launch_failed`, engines/snappy/native): whatever is on disk is no mesh
         return True
     # TIME-28: a cfMesh step stopped by its budget after the mesh was built, with nothing valid in hand - handed on
     return bool(facts.get("after_build") and (facts.get("port_region_dropped") or facts.get("fidelity_first")
                                               or facts.get("step_budget")))
-
-
-#: ENG-tmp4: a sound mesh refused by one check stays deliverable when the checks after it refuse it only on refusals a
-#: sound mesh is delivered on (engine_fallback.DELIVERABLE_GATES) - each said beside it. On 4 Dec a production-grade
-#: 4.89 M-cell mesh refused for its wall-function layer was dropped this way, and the run went on to a wrap.
-RULE_KEPT_WITH_ALL = "ENG-tmp4"
 
 
 def rest_deliverable(gates: tuple, ctx, quality) -> tuple[bool, str, object, list[dict]]:
@@ -373,9 +379,21 @@ def _no_mesh_cause(state, workspace, cause: str, facts: dict) -> tuple[str, dict
 
 
 async def node_executor(state: PipelineState) -> dict:
+    """Judge the attempt the builder left. A mid-run hand-off the attempt's driver recorded (a shell run handed to Opus
+    as a solid, or a solid Opus handed to the shell route: pipeline/opus_run.handoff_patch, lead decision 3) goes on
+    the run's state first, so this judgement and every route after it read the run as the route it went to."""
+    from meshpipeline.pipeline import opus_run
+    handed = opus_run.handoff_patch(state)
+    out = await _judge({**state, **handed} if handed else state)
+    return {**handed, **out} if handed else out
+
+
+async def _judge(state: PipelineState) -> dict:
     job_id         = state.get("job_id", "unknown")
     workspace      = state.get("openfoam_workspace", "")
     _domain        = state.get("domain", "")
+    from meshpipeline.pipeline import opus_run as _opus
+    _owned         = _opus.owns(state)
 
     # FENCE - before native output is validated and gate results are ACCEPTED as this run's
     # evidence. A fenced worker's mesh must never satisfy the current generation's gates.
@@ -547,7 +565,7 @@ async def node_executor(state: PipelineState) -> dict:
         # semantics (gate crash = SystemFailure, never a mesh rejection) live in
         # run_gates, written once.
         from meshpipeline.cad.fluid_passages import openings_not_meshed
-        from meshpipeline.engines.gates import GateCtx, facts_of, run_gates
+        from meshpipeline.engines.gates import GateCtx, facts_of, run_gates, was_judged
         from meshpipeline.engines.registry import get_spec
         # INS-40: the openings the staging left unmeshed (a cavity no inlet opens into) were told before meshing;
         # the gates hold the mesh to the openings it was built for, and the verdict tells the rest (VER-13)
@@ -567,6 +585,8 @@ async def node_executor(state: PipelineState) -> dict:
             if str(state.get("purpose") or "").strip() == "structural" else set()
 
         _gate_results: list[tuple[str, bool]] = []
+        # a gate that passed having measured nothing (engines/gates.not_judged) is never listed as a passed check
+        _unjudged: set[str] = set()
         # THE NOTE GATES that said no (engines/resolution_policy.NOTE_GATES, declared
         # blocking=False): their feedback, kept in _noted to become the sound mesh's notes below
 
@@ -575,6 +595,8 @@ async def node_executor(state: PipelineState) -> dict:
             # in `except Exception`, which would swallow a lost claim, so publication happens
             # below where the refusal can propagate. The order is the gate order either way.
             _gate_results.append((key, ok))
+            if ok and not was_judged(_fb):
+                _unjudged.add(key)
             if not ok and _rp.is_note_gate(key):
                 _noted.append((key, _fb))
             # THE REVIEW'S COUNT (owner, 6 Dec: one caption format): "Running the checks · 6 of 11", said from the
@@ -607,7 +629,7 @@ async def node_executor(state: PipelineState) -> dict:
                 # A NOTE, NOT A FAILED CHECK (LAD-cfd-3/4): never shown as a failed check - the
                 # run's result says it in full, and the router reads it
                 continue
-            if _ok and _key in _unlisted:
+            if _ok and (_key in _unlisted or _key in _unjudged):
                 continue
             if not _ok and not _gates_ok and _key == _gate_key:
                 # THE REFUSING GATE IS SAID ONCE, below, with what it measured: it was said here AND there,
@@ -700,12 +722,6 @@ async def node_executor(state: PipelineState) -> dict:
             # of the wall ...") - so the review row says the number, not only what the check proves
             await _pub.acheck(_proves.get(_gate_key, _gate_key), ok=False,
                               detail=str((_refused_deliverable or {}).get("words") or ""))
-        # CFDREQ-33 (engines/snapped_keep): the attempt's choice is made - its kept snapped mesh stays only for the
-        # relative retry that adds the layers to it
-        from meshpipeline.engines.snapped_keep import settle as _settle_snapped
-        _settle_snapped(workspace, refused_gate=None if _gates_ok else _gate_key,
-                        facts=failure_facts if not _gates_ok and isinstance(failure_facts, dict) else None)
-
         if executor_success:
             # WHAT THE MEASUREMENT SAYS, on the run's live line: the executor's own record of the
             # mesh (the manifest's quality, or quality.json beside an FEA mesh), in plain words
@@ -752,14 +768,7 @@ async def node_executor(state: PipelineState) -> dict:
                         _lim = next((float(r["limit"]) for r in _fea_rows(_q)
                                      if r.get("key") == "fea_min_scaled_jacobian"
                                      and isinstance(r.get("limit"), (int, float))), None)
-                    _fq = _q
-                    if not isinstance(_q.get("wrap"), dict):
-                        # WRAP-told: a mesh built on the rung's wrap is noted in the run box like an engine's own wrap
-                        from meshpipeline.pipeline import cfd_wrap as _CW
-                        _rung = _CW.fact_record(_CW.delivered(state))
-                        if _rung:
-                            _fq = {**_q, "wrap": _rung}
-                    _facts = _N.quality_facts(_fq, worst_limit=_lim)
+                    _facts = _N.quality_facts(_q, worst_limit=_lim)
                     if _facts:
                         await _receipt(_N.QUALITY_TITLE, _facts, op_id=f"quality-facts:{_manifest_stamp(workspace)}")
                 except _ESE2:
@@ -826,12 +835,14 @@ async def node_executor(state: PipelineState) -> dict:
                             "Executor: domain-extent gate REJECTED mesh (%s) - job_id=%s - %s",
                             _v.status, job_id, _v.detail[:160])
                         _domain_check_failed = True
-                else:
+                elif not _owned:
                     try:
                         # LEGACY prose path (pre-v5 approvals): the engine seam parses the
                         # request text; strict blocking, unchanged. Applicability is decided
                         # by the CASE/ARTIFACT - it no-ops unless the request declares
-                        # far-field extents AND the manifest records a domain box.
+                        # far-field extents AND the manifest records a domain box. Never on
+                        # Opus's run (R7): no regex reads the user's words there - Opus read
+                        # them, and set its far field from them
                         _ext = get_engine(state.get("engine", "")).check_domain_extents(
                             state.get("request_txt", ""), mesh_manifest)
                         if _ext is not None and not _ext[0]:
@@ -869,11 +880,15 @@ async def node_executor(state: PipelineState) -> dict:
                     executor_success = False
                     failed_gate = "true_size"
                     failure_cause = SEAM_CAUSES["true_size"].value
-                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _tsg.reason(_tsv, state)}
+                    # ON OPUS'S RUN the refusal goes back to Opus as measured (graph.node_engineer_refused) and Opus
+                    # writes the words; a kept route keeps the check's own sentence
+                    from meshpipeline.pipeline import opus_run as _opus_run
+                    _said = _tsv.words() if _opus_run.owns(state) else _tsg.reason(_tsv, state)
+                    failure_facts = {"true_size": _tsv.as_dict(), "reason": _said}
                     contract_failed = True
-                    executor_output += f"\n[TRUE_SIZE] {_tsg.reason(_tsv, state)}"
+                    executor_output += f"\n[TRUE_SIZE] {_said}"
                     logger.warning("Executor: true-size check REJECTED mesh (%s) - job_id=%s - %s", _tsv.status,
-                                   job_id, _tsg.reason(_tsv, state))
+                                   job_id, _said)
                 if _tsv.wrong or _tsv.status == "match":
                     # ONE publication site for the size check, said whichever way it went (unmeasured: not said)
                     await _pub.acheck("The mesh is the size of your part", ok=not _tsv.wrong)
@@ -965,14 +980,35 @@ async def node_executor(state: PipelineState) -> dict:
     # gates only validity: engines/cfd_engineer.final_check); a gate here that refuses that valid mesh on one of our
     # bars says its concern beside it, and the mesh is delivered as the engineer's - never handed to the ladder, which
     # would switch the run away from the engineer's mesh to another engine's.
+    # R4 (clean-out, 20 Dec): ON OPUS'S RUN, WHILE OPUS HAS ATTEMPTS LEFT, THE REFUSAL GOES BACK TO OPUS as measured
+    # (graph.node_engineer_refused): Opus fixes what the check found, or delivers its best mesh and says plainly what it
+    # found. The refused mesh stays kept (LAD-cfd-8, below), so the run still ends on it when Opus's next attempt does
+    # not deliver (graph._opus_end). Only with no attempt left is the mesh delivered here with the concern said.
+    # Wave 5 B (pipeline R1): ON OPUS'S RUN A CHECK'S CONCERN KEEPS ITS MEASURED WORDS ONLY - its fixed `way_on` ("ask
+    # for finer cells in your notes", "check the opening on the geometry stage and run again") names steps of the older
+    # routes; the user's next words go to Opus, which says the way on itself (fea_engineer.NEXT_STEP, its card).
+    _drop = ("also", "way_on") if _owned else ("also",)
+
+    def _said(c: dict) -> dict:
+        return {k: v for k, v in c.items() if k not in _drop}
+
     _engineer_kept = False
-    if not executor_success and _refused_deliverable is not None and workspace and _engineer_built(workspace):
+    _to_opus = _owned and _opus.attempts_left(state)
+    # Wave 6 decision 7: A TYPED ENGINE OPUS HAS NO ROUTE FOR, ON OPUS'S RUN (gmsh CFD). Opus did not build the mesh and
+    # cannot take the refusal back (no Opus route drives this engine), and Opus's end delivers only a mesh Opus built
+    # (graph._opus_kept_mesh) - so a valid mesh a non-validity check refused was lost at `__end__` after one attempt.
+    # The never-fatal rail instead: it is delivered here with the refusal said, and recorded as not reviewed with the
+    # mesher named (agents/reviewer/visual.not_built_by_opus_words).
+    _typed_no_route = _owned and not _opus.builds(state) and not _opus.drives(state)
+    if (not executor_success and _refused_deliverable is not None
+            and (_opus.builds(state) and not _to_opus or _typed_no_route)):
         requirement_caveats = [*requirement_caveats, *[
-            {k: v for k, v in c.items() if k != "also"}
+            _said(c)
             for c in (_refused_deliverable, *(_refused_deliverable.get("also") or ()))
             if isinstance(c, dict) and (c.get("gate") != "cad_fidelity" or c.get("last_resort"))]]
-        logger.warning("Executor: the engineer's mesh is valid; %s refused it on our bar, so it is delivered with "
-                       "that said (NODE-1, one verdict per mesh) - job_id=%s", failed_gate, job_id)
+        logger.warning("Executor: the %s mesh is valid; %s refused it on one bar, so it is delivered with that said "
+                       "(NODE-1, one verdict per mesh) - job_id=%s",
+                       "typed engine's (no Opus route)" if _typed_no_route else "engineer's", failed_gate, job_id)
         executor_success, failed_gate, _refused_deliverable, _engineer_kept = True, "", None, True
 
     # A SOUND MESH SHORT OF ONE OF OUR OWN BARS (engines/resolution_policy): every blocking gate
@@ -1018,9 +1054,9 @@ async def node_executor(state: PipelineState) -> dict:
         _concern_caveats = [*requirement_caveats,
                             *([] if _refused_deliverable.get("gate") == "cad_fidelity"
                               and not _refused_deliverable.get("last_resort")
-                              else [{k: v for k, v in _refused_deliverable.items() if k != "also"}]),
+                              else [_said(_refused_deliverable)]),
                             # ENG-tmp4: each later check's own concern, said beside it
-                            *[dict(c) for c in _refused_deliverable.get("also") or ()
+                            *[_said(c) for c in _refused_deliverable.get("also") or ()
                               if isinstance(c, dict) and (c.get("gate") != "cad_fidelity" or c.get("last_resort"))]]
         _last = next((str(c.get("last_resort")) for c in [_refused_deliverable, *(_refused_deliverable.get("also") or ())]
                       if isinstance(c, dict) and c.get("last_resort")), "")
@@ -1043,8 +1079,10 @@ async def node_executor(state: PipelineState) -> dict:
     )
     if executor_success:
         # rule 6: when a check said no above (the engineer's mesh kept, NODE-1), the line never says every check passed
-        await _pub.anote("The mesh is valid - the check it missed is said with the delivery" if _engineer_kept else
-                         "Every check passed - sending the mesh for review", op_id=f"outcome:{_n}")
+        # R10: on Opus's run nothing reviews after the checks - Opus looked at its mesh as it built it. Lead decision 2
+        # (pipeline R1): "reviewed" is said only when the delivery carries Opus's review - a safety mesh Opus never
+        # looked at (fea_engineer.unreviewed_said) is said as not reviewed, never as Opus's review
+        await _pub.anote(passed_line(state, owned=_owned, engineer_kept=_engineer_kept), op_id=f"outcome:{_n}")
     else:
         # The executor does NOT announce a rebuild - whether one happens is the ROUTER's
         # call (route_after_executor), not the executor's, and predicting it here printed
@@ -1056,7 +1094,7 @@ async def node_executor(state: PipelineState) -> dict:
         if _refusal is None and _refused_deliverable is None:
             # WORD-tmp10: (no mesh, no checks: nothing is said about checks that never ran) - and a sound mesh kept
             # deliverable (LAD-cfd-8) is never put under "did not pass": its check row already said what it found, and
-            # when it is the one delivered the run says so in its delivery headline (graph.node_deliver_sound)
+            # when it is the one delivered the run says so in its delivery headline (graph.node_deliver_sound, kept routes)
             await _pub.anote("The mesh did not pass its checks", op_id=f"outcome:{_n}")
 
     _attempt_log = ""

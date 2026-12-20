@@ -78,11 +78,11 @@ def test_a_stalled_build_comes_back_failed_with_the_reason(tmp_path, monkeypatch
 
 def test_no_turn_or_build_has_a_time_limit():
     from meshpipeline.engineer import session as S
-    from meshpipeline.engineer.routes import gmsh_cfd, gmsh_fea
+    from meshpipeline.engineer.routes import gmsh_fea, hexcore
     caps = {f.name for f in dataclasses.fields(S.Caps)}
     assert not caps & {"time_budget_s", "build_budget_s"} and "stall_s" in caps
     # the counts stay: rebuilds, review send-backs, rounds
     assert {"rebuilds", "checker_sendbacks", "rounds"} <= caps
     assert S.Caps().stall_s == B.STALL_S == 20 * 60.0
-    for route in (gmsh_fea.GmshFea, gmsh_cfd.GmshCfd):
+    for route in (gmsh_fea.GmshFea, hexcore.HexCore):
         assert "budget_s" not in inspect.signature(route.build).parameters

@@ -32,6 +32,7 @@ DECLARED_RUNTIME_SURFACE: dict[str, str] = {
     "export_volume_vtk":           "cfmesh/finalize.py - the sliceable volume",
     "review_surface_is_body_only": "cfmesh/finalize.py - declares the manifest completion rule",
     "name":                        "builder tools + manifest mesh_mode",
+    "external_defaults":           "engineer/routes/foam_cfd.py - the defaults Opus is shown before the plan",
 }
 
 #: Capability BY DECLARATION: `finalize.py` asks `hasattr`/`getattr` and changes behaviour on the

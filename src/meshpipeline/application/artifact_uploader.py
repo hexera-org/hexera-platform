@@ -44,10 +44,6 @@ class RequiredArtifactDeliveryError(RuntimeError):
         super().__init__(message)
         self.orphans = list(orphans or [])
 
-    @property
-    def orphaned_objects(self) -> list[str]:
-        return [o.object_key for o in self.orphans]
-
 
 class ArtifactDeliveryConflict(RequiredArtifactDeliveryError):
     pass
@@ -99,10 +95,6 @@ class ArtifactDeliveryReport:
     #: row, and the reconciler - which adopts an object a ready row owns and deletes one nobody
     #: owns - is told about each of them.
     stored: list[OrphanObject] = field(default_factory=list)
-
-    @property
-    def orphaned_objects(self) -> list[str]:
-        return [o.object_key for o in self.orphans]
 
     def required_all_delivered(self) -> bool:
         _done = {d["type"] for d in self.delivered}
@@ -837,7 +829,8 @@ async def deliver_succeeded_run(session_factory, *, job_id: str, owner_id: str, 
         pass
     # The terminal verdict is application-rendered by the caller (delivery_failed category); no
     # message is set here so a single renderer owns the closing.
-    publish(job_id).error("Your mesh was built and reviewed, but we could not store it for "
+    # (never "and reviewed": this line is said on every route, a mesh nobody reviewed included - lead decision 2)
+    publish(job_id).error("Your mesh was built, but we could not store it for "
                           "download - this is our fault, not your geometry's. Nothing has "
                           "been delivered.", op_id="delivery-failed")
     return RunDelivery([], False, reason, upload_exc)

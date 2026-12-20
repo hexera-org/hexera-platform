@@ -3,6 +3,8 @@
 // Boundaries: pure functions of their arguments (and the clock passed in); no DOM, no network. Every number said here
 //             is one the record carries: nothing is estimated, rounded to a new meaning or filled in.
 
+import { BUILD_STATUS } from "../frame/format.js";
+
 const UNIT_TAIL = { _mm: "mm", _pct: "%", _s: "s", _deg: "°" };
 
 /** A field's label and unit from the part's `/fields` list, else read from its key ("base_size_mm" -> "Base size",
@@ -88,27 +90,6 @@ export function aimWords(aim, fields) {
   return way ? `${label}, ${way}` : label;
 }
 
-/** "about 40 min", "about 1 h 10 min" from seconds. */
-export function durationWords(seconds) {
-  const t = Math.round(Number(seconds) || 0);
-  if (!(t > 0)) return "";
-  if (t < 60) return `${t} s`;
-  const m = Math.round(t / 60);
-  if (m < 60) return `${m} min`;
-  const h = Math.floor(m / 60), r = m % 60;
-  return r ? `${h} h ${r} min` : `${h} h`;
-}
-
-/** "12 builds · about 40 min (8 at once)" */
-export function budgetWords(study) {
-  const b = (study && study.budget) || {}, e = (study && study.estimate) || {};
-  const parts = [];
-  if (Number(b.builds) > 0) parts.push(`${b.builds} build${b.builds === 1 ? "" : "s"}`);
-  const d = durationWords(e.seconds);
-  if (d) parts.push(`about ${d}${Number(e.at_once) > 0 ? ` (${e.at_once} at once)` : ""}`);
-  return parts.join(" · ");
-}
-
 /** "11 of 24 builds used" */
 export function usedWords(study) {
   const b = (study && study.budget) || {};
@@ -130,13 +111,7 @@ export function ageWords(iso, now = Date.now()) {
 
 /** A build status word and its colour role (the only coloured thing on a row). */
 export function statusWords(status) {
-  return {
-    passed: ["Passed", "ok"],
-    notes: ["Passed with notes", "warn"],
-    not_delivered: ["Not delivered", "bad"],
-    stopped: ["Stopped", "idle"],
-    building: ["Building", "busy"],
-  }[status] || ["", "idle"];
+  return BUILD_STATUS[status] || ["", "idle"];
 }
 
 /** A study status in one word. */
@@ -153,7 +128,3 @@ export function fieldMap(list) {
   const arr = Array.isArray(list) ? list : (list && Array.isArray(list.fields) ? list.fields : []);
   return new Map(arr.filter((f) => f && f.key).map((f) => [f.key, f]));
 }
-
-/** Respect the reader's motion setting. */
-export const reducedMotion = () =>
-  typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;

@@ -218,7 +218,7 @@ def test_triage_recommends_repairing_a_hole_it_can_point_at(tmp_path):
     from tests.cad_fixtures import write_open_shell_step
 
     from meshpipeline.cad.repair.brep import inspect_brep_file
-    from meshpipeline.cad.repair.triage import ROUTE_CONSERVATIVE_REPAIR, recommend
+    from meshpipeline.pipeline.repair_triage import ROUTE_CONSERVATIVE_REPAIR, recommend
 
     report = inspect_brep_file(write_open_shell_step(tmp_path / "holed.step"))
     advice = recommend(repair_status="repairable", report=report.to_dict(),

@@ -8,10 +8,10 @@ import json
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import reply
 
 from meshpipeline.contracts import chat_push, live_reply
 from meshpipeline.engineer.live import LiveReply, thinking_lines
-from meshpipeline.engineer.ports import reply
 
 
 class _Clock:
@@ -141,9 +141,7 @@ def _gmsh():
 
 def test_a_talk_turn_streams_its_thinking_and_reply_and_keeps_its_phases(tmp_path, _gmsh):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, session
-
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded, checker_passes, session
 
     final = "Yes: 4 mm everywhere is a sound start for this part."
 
@@ -173,9 +171,7 @@ def test_a_talk_turn_streams_its_thinking_and_reply_and_keeps_its_phases(tmp_pat
 
 def test_a_reply_sent_back_for_a_number_is_marked_corrected_and_only_the_checked_one_is_kept(tmp_path, _gmsh):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, session
-
-    from meshpipeline.engineer.ports import Recorded
+    from tests.unit.engineer.recorded import Recorded, checker_passes, session
 
     wrong = "Expect exactly 31,337 elements at 4 mm."
     right = "4 mm everywhere is a sound start; the count comes with the first build."
@@ -207,8 +203,10 @@ def test_the_chat_marks_a_corrected_reply_in_its_row_and_the_page_reads_it(tmp_p
     rows, lives = [], []
     monkeypatch.setattr(REC, "restore", lambda sid, here: None)
     monkeypatch.setattr(REC, "save", lambda here, sid: None)
-    monkeypatch.setattr(EC, "_write_owed", lambda sid, row: rows.append(dict(row)))
-    monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k1"})
+    monkeypatch.setattr(EC, "_write_slot", lambda sid, key, row: rows.append(dict(row)) if row["status"] != "thinking"
+                        else None)
+    monkeypatch.setattr(EC, "_write_json", lambda sid, name, row: None)
+    monkeypatch.setattr(EC, "slot", lambda sid, key: {"key": "k1"})
     monkeypatch.setattr(chat_push, "publish", lambda *a, **k: None)
     monkeypatch.setattr(chat_push, "publish_live", lambda sid, key, p: lives.append((key, p)))
 

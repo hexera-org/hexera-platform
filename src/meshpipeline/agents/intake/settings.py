@@ -27,24 +27,16 @@ INTAKE_MIN_P: float       = float(optional_env("INTAKE_MIN_P",       "0.05"))
 # a reason, so an eleven-point brief needs more than INTAKE_MAX_TOKENS: at 2048 the answer was cut off mid-JSON and the
 # whole reading was lost (live test 2026-12-09, 3 of 6 briefs). An answer that is still cut off is read again in halves.
 INTAKE_BRIEF_MAX_TOKENS: int = int(optional_env("INTAKE_BRIEF_MAX_TOKENS", "12000"))
-# run the LLM intake greeting synchronously inside the upload request. False → a static
-# greeting returns immediately and intake runs on the first chat message.
-INTAKE_GREETING_ON_UPLOAD: bool = optional_env("INTAKE_GREETING_ON_UPLOAD", "true").lower() == "true"
 
 # the intake ROUTE
-# The MODEL IDENTITY of these roles used to live in settings/providers.py as DEEPSEEK_MODEL - a
-# provider-named setting the APPLICATION layer read directly to record capture provenance. That
-# made "which model does intake use?" a question about a vendor rather than about the role, and
-# it is why removing a provider reached into application code. The model belongs to the role now.
+# The model belongs to the role: capture provenance reads INTAKE_ROUTE, never a provider-named setting.
 # INTAKE is safety-critical: it preserves exact user identifiers, submits a validated tool
 # schema, and must never invent a value or change the user's chosen engine. It is deliberately
 # primary-only - automatic substitution here risks correctness, not merely latency. Its calls
 # are interactive, so the timeout is short.
 INTAKE_ROUTE = route_from_catalogue(
     "intake",
-    # The operator-facing circuit name, deliberately naming the ROLE and not its vendor. It
-    # was `deepseek` until intake left DeepSeek, at which point an open circuit would have
-    # pointed an incident at a vendor this deployment no longer calls.
+    # The operator-facing circuit name, deliberately naming the ROLE and not its vendor.
     circuit_group="intake",
     capabilities={Capability.TOOLS, Capability.REASONING_CONTROL},
 )

@@ -107,7 +107,7 @@ def chosen_ruler(bbox_min, bbox_max, flow_axis: str | None, ff: Mapping | None) 
     if is_flat_across(bbox_min, bbox_max, flow_axis):
         return across, True, (f"the body's largest extent across the flow ({across * 1000:,.0f} mm), not its "
                               f"{along * 1000:,.0f} mm along it ({RULE_FLAT})")
-    return ref, False, "the body's length along the flow (our default)"
+    return ref, False, "the body's length along the flow (the default)"
 
 
 def margins_from(strategy_margin: Mapping | None, requested_extents: Mapping | None,
@@ -154,8 +154,8 @@ def ruler_of(bbox_min, bbox_max, flow_axis: str | None, reference_length_m: floa
     return max(float(bbox_max[k]) - float(bbox_min[k]) for k in range(3)) or 1.0
 
 
-#: the rule the side and vertical margins' axes are set by (side_and_vertical)
 RULE_AXES = "LAD-cfd-913"
+#: LAD-cfd-913: the rule the side and vertical margins' axes are set by (side_and_vertical)
 
 
 def up_index(up_axis) -> int | None:

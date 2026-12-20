@@ -46,7 +46,7 @@ def _ledger() -> Any:
     if not path.exists():
         # NO SOURCE TREE BESIDE THIS FILE: the native tier mounts devtools/ into the mesh image, which runs the
         # INSTALLED distribution and has no src/. There the module is importable, so the installed one is the table.
-        from meshpipeline.cad.repair_v4 import model_ledger
+        from meshpipeline.cad.repair import model_ledger
 
         sys.modules[name] = model_ledger
         return model_ledger

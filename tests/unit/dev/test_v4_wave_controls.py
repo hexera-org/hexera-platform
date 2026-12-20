@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "src"))
-from meshpipeline.cad.repair_v4 import model_ledger as ml  # noqa: E402
+from meshpipeline.cad.repair import model_ledger as ml  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location("fleet_launcher_tests_helpers",
                                                Path(__file__).with_name("test_v4_fleet_launcher.py"))

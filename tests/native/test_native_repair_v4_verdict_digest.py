@@ -16,8 +16,8 @@ from OCP.BRepTools import BRepTools
 from OCP.gp import gp_Pnt
 from OCP.TopoDS import TopoDS_Compound
 
-from meshpipeline.cad.repair_v4.verdict import faithful_kernel, valid_kernel
-from meshpipeline.cad.repair_v4.verdict.shape_digest import WorkerMemo, digest
+from meshpipeline.cad.repair.verdict import faithful_kernel, valid_kernel
+from meshpipeline.cad.repair.verdict.shape_digest import WorkerMemo, digest
 
 
 def _box(x: float, size: float = 10.0):
@@ -87,7 +87,7 @@ def test_the_geometry_key_survives_a_step_round_trip_and_moves_with_a_real_edit(
     from OCP.IFSelect import IFSelect_RetDone
     from OCP.STEPControl import STEPControl_AsIs, STEPControl_Reader, STEPControl_Writer
 
-    from meshpipeline.cad.repair_v4.verdict.shape_digest import geometry_key
+    from meshpipeline.cad.repair.verdict.shape_digest import geometry_key
 
     shape = _compound(_box(0.0), _box(20.0, size=5.0))
     writer = STEPControl_Writer()

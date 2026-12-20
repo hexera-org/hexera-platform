@@ -495,37 +495,6 @@ def told(ask, sp: Split, got: Mapping[str, int], ws, *, engine_words: str = "") 
                  only=bool(e.get("only")))
 
 
-def snappy_counts(text: str, got: Mapping[str, int]) -> str:
-    """The dict's layers block with each region's count as decided (after snappy_dict, which rewrites the counts of
-    the whole wall); addLayers on when any region has a layer."""
-    out = text
-    for r, n in got.items():
-        pat = re.compile(rf"(\b{re.escape(r)}\s*\{{\s*nSurfaceLayers\s+)\d+(\s*;)")
-        if pat.search(out):
-            out = pat.sub(rf"\g<1>{int(n)}\g<2>", out, count=1)
-    if any(int(n) > 0 for n in got.values()):
-        out = re.sub(r"\baddLayers\s+false\s*;", "addLayers true;", out, count=1)
-    return out
-
-
-def layers_of(text: str, region: str) -> int | None:
-    m = re.search(rf"\b{re.escape(region)}\s*\{{\s*nSurfaceLayers\s+(\d+)\s*;", text)
-    return int(m.group(1)) if m else None
-
-
-def resolve_defaults(ask, sp: Split, got: dict[str, int], text: str) -> dict[str, int]:
-    """After snappy_dict: an entry with no number takes the count the rest of the wall really has now (a y+ stack
-    may have changed it), DEFAULT_COUNT where that is none."""
-    rest = [layers_of(text, r) for r in sp.names if r not in sp.source]
-    rest_n = max([n for n in rest if n is not None] or [0])
-    out = dict(got)
-    for e in count_entries(ask.req):
-        if e.get("count") is None:
-            for r in sp.by_entry.get(str(e["id"])) or ():
-                out[r] = rest_n if rest_n > 0 else DEFAULT_COUNT
-    return out
-
-
 def fold_patches(sp: Split, target_of=None) -> dict[str, list[str]]:
     """{wall it is folded into: [its patches]} - each picked region folded into the region it was cut from (or what
     `target_of` maps that region to), the target's own patch first when the split kept one."""
@@ -725,6 +694,6 @@ def report_row(workspace, req: Mapping, row: Mapping, p: Mapping) -> dict | None
 __all__ = ["DEFAULT_COUNT", "ENGINES", "FIELD", "FILE", "KEY", "RULE_BUILT", "RULE_MEASURED", "SUBDIR", "SUFFIX", "Split",
            "asked_words", "cfmesh_entries", "count_entries", "counts", "entries", "faces_on", "fold_patches",
            "fold_review", "folds", "from_record", "measure", "not_built", "on_picked", "read", "report_row",
-           "resolve_defaults", "save", "scope", "snappy_counts", "split", "split_surface", "tell_heights", "tell_unsplit",
+           "save", "scope", "split", "split_surface", "tell_heights", "tell_unsplit",
            "told",
            "write_create_patch"]

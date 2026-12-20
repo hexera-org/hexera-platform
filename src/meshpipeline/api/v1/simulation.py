@@ -27,6 +27,7 @@ from meshpipeline.api.security import org_dep, owner_dep, plan_dep
 from meshpipeline.application import spend_gate
 from meshpipeline.application.job_service import JobService
 from meshpipeline.contracts import engineering_text
+from meshpipeline.contracts.failure_cause import GO_AGAIN
 from meshpipeline.persistence.models import ArtifactType
 from meshpipeline.persistence.session import get_db
 
@@ -510,10 +511,9 @@ def geometry_filename_of(job) -> str | None:
     return name if isinstance(name, str) and name else None
 
 
-#: The kinds of mesh the runs list tells apart. "fea" is an FEA run whose mesh form is not stored yet: the
-#: row says shell or solid only once a mesh was delivered (the final record's count noun). "mixed" has no
-#: stored source on the job row (the choice lives in the session's confirmation), so it is never returned.
-MESH_KINDS = ("cfd_external", "cfd_internal", "fea_solid", "shell", "mixed", "fea")
+#: The kinds of mesh the runs list tells apart (mesh_kind_of): "cfd_external", "cfd_internal", "fea_solid", "shell" and
+#: "fea" - an FEA run whose mesh form is not stored yet: the row says shell or solid only once a mesh was delivered (the
+#: final record's count noun).
 _FLOW_KIND = {"external_cfd": "cfd_external", "internal_cfd": "cfd_internal"}
 
 
@@ -792,12 +792,23 @@ async def get_repair_report(job_id: uuid.UUID, owner_id: str = Depends(owner_dep
 #: contract gains no new shape from the retry policy.
 _DISPATCH_FAILED = "Failed to enqueue dispute job"
 
+#: A RUN WITH NOTHING TO LOOK AT (wave 6, voice): a plain notice of what is true and the one way on (GO_AGAIN, the
+#: card's Proceed) - never "start a new run in the chat" or "describe the change": typed words start nothing
+CANCELLED_NO_MESH = f"This run was cancelled, so there is no mesh to review. {GO_AGAIN}"
+NO_VALID_MESH = f"This run produced no valid mesh to review. {GO_AGAIN}"
+#: THE RUN'S CONVERSATION IS GONE (its session row): no chat to say anything in and no card to put a change on, so
+#: GO_AGAIN ("say so in this chat") would not be true - what is true, and where a new run comes from
+CHAT_GONE = ("This run's conversation is no longer kept, so the change can't be started from here. "
+             "A new run of this part starts from a new upload.")
+
 
 async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id: str, *,
-                           needs_the_mesh: bool = True):
+                           needs_the_mesh: bool = True, failed_ok: bool = False):
     """The finished run a dispute or a change request is made on, or the HTTP refusal that says why not.
     `needs_the_mesh`: a second look (VER-11) looks at the delivered mesh; a change (VER-9) is a new run
-    from the upload and the settings, so a mesh no longer kept never stops it."""
+    from the upload and the settings, so a mesh no longer kept never stops it. `failed_ok`: a failed run with no
+    reviewed mesh goes through too (a send-back on Opus's part: Opus reads the run's record and answers in the chat,
+    as it does for the same words typed there - never a 409 dead end)."""
     from meshpipeline.application.review_seed import SEED_LOGICAL_KEY
     from meshpipeline.persistence.models import JobStatus as _JS
 
@@ -809,11 +820,10 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
     # the whole point of the human-in-the-loop). Only a run with NOTHING to look
     # at is refused.
     if parent.status == _JS.cancelled:
-        raise HTTPException(409, "This run was cancelled, so there is no mesh to review - "
-                                 "start a new run in the chat instead")
+        raise HTTPException(409, CANCELLED_NO_MESH)
     if parent.status not in (_JS.succeeded, _JS.failed):
         raise HTTPException(409, "This job has not finished yet")
-    if parent.status == _JS.failed:
+    if parent.status == _JS.failed and not failed_ok:
         # A failed run is disputable ONLY if its final mesh actually reached the
         # reviewer - which is proof the EXECUTOR GATES PASSED (route_after_executor
         # sends a gate-failing mesh straight to the outcome, never to the reviewer).
@@ -823,8 +833,7 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
         _dv = await _viewer_data_or_empty(job_id, owner_id, db,
                                           organization_id=organization_id)
         if not (_dv.get("mesh_available") and _dv.get("review")):
-            raise HTTPException(409, "This run produced no valid mesh to review - "
-                                     "describe the change in the chat instead")
+            raise HTTPException(409, NO_VALID_MESH)
     # A WORKER'S OWN COPY going (worker_disk marks it purged) is not the mesh going: the delivery kept a
     # seed of it in the object store, and any worker restores it from there (VER-17)
     _kept = any(str(getattr(a, "logical_key", "") or "") == SEED_LOGICAL_KEY for a in (getattr(parent, "artifacts", None) or []))
@@ -884,19 +893,13 @@ def _change_facts(flags: list[dict], comment: str, *, session_id: str, payload: 
             and not (m.ordinal in cannot_marks and all(s.get("kind") in CR.BUILT_MESH_KINDS for s in MA.asks_of(a)))
             ] if (own or differ) else []
     whole = CR.spot_whole_face(flags, marks, asks, payload={**payload, **({"mesh_engine": engine} if engine else {})})
-    # VER-mark24: the rest may be promised to stay as it is only when the change is made on the delivered mesh there
     from meshpipeline.application.change_spec import asks_more_than_sizes
-    from meshpipeline.engines.fea_local_rework import will_be_local
     said = " ".join([str(comment or ""), *(str(f.get("note") or "") for f in flags if isinstance(f, dict))])
-    local = (kind == CR.KIND_CHANGE and bool(faces) and not marks_lost
-             and will_be_local(purpose=str(payload.get("purpose") or ""), mesh_as=str(payload.get("mesh_as") or ""),
-                               input_kind=str(payload.get("input_kind") or ""), asks=asks,
-                               all_tied=all(m.tied for m in marks), words=said))
     # VER-any1 / VER-any2: words the quick rules do not read go to the run's reader, which may change how the part is
     # meshed - the reply says so, and promises nothing of the rest
     read_by_run = kind == CR.KIND_CHANGE and (any(s.get("kind") == "words" for a in asks for s in MA.asks_of(a))
                                               or asks_more_than_sizes(said))
-    facts = CR.ChangeFacts(each_mark=each, whole_face_only=whole, local_only=local, cannot=cannot,
+    facts = CR.ChangeFacts(each_mark=each, whole_face_only=whole, cannot=cannot,
         kind=kind, words=" ".join(str(comment or "").split())[:600], faces=faces, marks=len(flags),
         untied=[m.ordinal for m in marks if not m.tied] if faces else [],
         spots=CR.separate_spots(marks), one_place=CR.one_place_words(comment),
@@ -1026,8 +1029,7 @@ async def _on_the_card(session_id: str, job_id: uuid.UUID, body: DisputeIn, fact
     from meshpipeline.application import card_rule as CARD
     from meshpipeline.application import change_request as CR
     if not session_id:
-        raise HTTPException(409, "This run's chat is no longer kept, so the change can't be started from here. "
-                                 "Upload the part again and say it there.")
+        raise HTTPException(409, CHAT_GONE)
     rows = CR.card_rows(facts) if not about else [["Check", about]]
     sent = body.model_dump(mode="json", exclude_none=True)
     prev = await asyncio.to_thread(CARD.front, str(session_id))
@@ -1102,11 +1104,19 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
         raise HTTPException(422, "Flag at least one region or describe the change you want")
     if len(body.flags) > polcfg.DISPUTE_MAX_FLAGS:
         raise HTTPException(422, f"Too many flagged regions (max {polcfg.DISPUTE_MAX_FLAGS})")
+    _mode = body.mode if body.mode in ("rebuild", "accept") else "rebuild"
+    # OPUS'S PART: the words and the marks are Opus's to read, a change and the "good enough" box's second look alike -
+    # nothing below runs there (no word rule, no code-written card row, no older reviewer run: no `user_dispute`). A
+    # change card pressed there is one the older path put up before the part was Opus's: what it holds goes to Opus too
+    opus = await _to_opus(job_id, body, mode=_mode, owner_id=owner_id, organization_id=organization_id,
+                          from_chat=from_chat, pressed=pressed)
+    if opus is not None:
+        opus.card = await _card_of(opus.session_id, owner_id) if opus.session_id else None
+        return opus
 
     # BUILT BEFORE THE TRANSACTION, because it is what the operation is identified by. This is the
     # same dict that is dispatched below - identity and intent cannot drift apart if there is only
     # one of them.
-    _mode = body.mode if body.mode in ("rebuild", "accept") else "rebuild"
     user_dispute = {
         "of_job_id": str(job_id),
         "mode": _mode,
@@ -1128,9 +1138,10 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     _card = start_gate.card_pressed() if pressed else ""
     _operation = dispute_operation.operation_key(owner_id, job_id, {**user_dispute, **({"card": _card} if _card else {})})
 
-    # VER-mark2: a mark's own ask (its button or its words) is a change at that mark. Marks that only ask for a look
-    # ("this looks wrong", a bare mark) keep the second look (VER-11), which now carries each mark's ask so the
-    # rebuild never answers words it did not get (no "finer" put in their place).
+    # THE KEPT ROUTES (a shell, shell + solid, ECXML, a drawing, electronics - no Opus path): VER-mark2: a mark's own
+    # ask (its button or its words) is a change at that mark. Marks that only ask for a look ("this looks wrong", a
+    # bare mark) keep the second look (VER-11), which carries each mark's ask so the rebuild never answers words it did
+    # not get (no "finer" put in their place).
     from meshpipeline.application import mark_asks as MA
     _asks = MA.for_flags(user_dispute["flags"], body.comment)
     user_dispute["asks"] = [a.as_dict() if a is not None else None for a in _asks]
@@ -1144,6 +1155,137 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     out, said_by_them = await _second_look(job_id, body, user_dispute, mode=_mode, owner_id=owner_id, plan=plan,
                                            organization_id=organization_id, operation=_operation, pressed=pressed)
     return await _answered(out, "" if from_chat else "Proceed" if pressed else said_by_them, owner_id=owner_id)
+
+
+#: DisputeOut.kind of a send-back that went to Opus's conversation: Opus answers it there (its reply comes as the
+#: chat's engineer reply), and whatever it plans goes on the part's card
+KIND_OPUS = "engineer"
+
+
+def _tied_marks(session_id: str, flags: list[dict]):
+    """(the marks tied to the upload's faces, whether the face list is gone): the same tie a change on a kept route
+    makes (application/change_request.resolve_marks) - facts of where each mark is, nothing read into its words. Reads
+    the face map from the object store: call it off the event loop."""
+    from meshpipeline.application import change_request as CR
+    from meshpipeline.application import face_pick
+
+    if not flags:
+        return [], False
+    fm, scale = face_pick.current(session_id) if session_id else (None, 1.0)
+    return CR.resolve_marks(fm, flags, scale=scale, span_factor=polcfg.VIEWER_FLAG_SPAN_FACTOR), fm is None
+
+
+def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool,
+                     pressed: bool = False) -> str:
+    """What Opus reads for a send-back: where it was sent from, the person's words as typed, then a line per mark - the
+    faces it ties and what they put on it (its own words, its button, a size typed beside it), as sent. Facts only:
+    nothing here reads what they mean - that is Opus's to read."""
+    from meshpipeline.cad.face_map import plain_label
+
+    n = len(flags)
+    if mode == "accept":
+        head = (f"[Sent on the delivered mesh (run {of_job}) from its box \"Is this mesh good enough for your study?\" "
+                "(shown when the mesh was held back): they say why it is good enough for them. Their words:]")
+    else:
+        head = (f"[Sent back on the delivered mesh (run {of_job})"
+                + (f", with {n} mark{'' if n == 1 else 's'} on it" if n else "") + ". Their words:]")
+    if pressed:
+        head = ("[They pressed Proceed on a change card put up for this part before you had it; it starts nothing "
+                "by itself. What the card held follows.]\n" + head)
+    lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
+    for i, f in enumerate(flags, 1):
+        m = marks[i - 1] if i - 1 < len(marks) else None
+        if m is not None and m.tied:
+            where = "on " + ", ".join(plain_label(str(x.get("label") or x.get("id"))) for x in m.faces[:4])
+        elif marks_lost:
+            where = "not tied to a face (the upload's face list is no longer kept)"
+        else:
+            where = "on no face of the part (off it, or on a cut through it)"
+        put = [f'their words there: "{" ".join(str(f.get("note")).split())}"'] if f.get("note") else []
+        put += [f"button: {f['ask']}"] if f.get("ask") else []
+        put += [f"size typed: {f['size_mm']:g} mm"] if f.get("size_mm") else []
+        lines.append(f"Mark {i} {where}" + (f"; {'; '.join(put)}" if put else ""))
+    return "\n".join(lines)
+
+
+def _run_is_opus(payload) -> bool:
+    """WHOSE RUN A SEND-BACK WITH NO SESSION ROW IS (lead decision 4, wave 6; the mirror of
+    engineer_chat._unknown_owner): the run's own answer (pipeline/opus_run.owns - its recorded owner, a hand-off, its
+    kind) when its payload can be read; Opus's when it cannot. Never raises."""
+    if not isinstance(payload, dict) or not payload:
+        return True
+    try:
+        from meshpipeline.pipeline import opus_run as OR
+        return bool(OR.owns(payload))
+    except Exception:  # noqa: BLE001 - unknown owner on a run with an upload: Opus's
+        return True
+
+
+async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: str, organization_id: str,
+                   from_chat: bool, pressed: bool = False) -> DisputeOut | None:
+    """A SEND-BACK ON OPUS'S PART IS A TURN OF OPUS'S (19 Dec: Opus governs every step; send-back is conversational -
+    any words at a mark, Opus reads the intent). On a part Opus owns (engineer_chat.owns) the person's words, each mark
+    with what was put on it, and the faces the marks tie go into Opus's conversation the one way a message after a run
+    does (api/v1/chat._engineer_reply -> engineer_chat.ask). Opus reads what they want and answers in the chat; a change
+    it plans goes on the part's card (a change of the delivered mesh) and only that card's Proceed builds it, under
+    Opus's own review. The "good enough" box (mode accept) is the same: Opus looks at the delivered mesh against what they
+    say and answers - the second look is Opus's, never the older reviewer's. No word rule reads the request here and
+    nothing is promised. Every step of a part Opus owns is Opus's, before the plan step and after the part check opened
+    again included (as the chat: api/v1/chat._opus_turn). `pressed`: a change card the older path put up (before the
+    part was Opus's) was pressed - what it holds is said to Opus, and only Opus's own card starts a run. None only when
+    the part is not Opus's (a shell, shell + solid, ECXML, a drawing, electronics: the older path answers)."""
+    from meshpipeline.api.v1 import chat as CHAT
+    from meshpipeline.application import change_request as CR
+    from meshpipeline.application import engineer_chat as EC
+    from meshpipeline.persistence.repositories.session_repository import SessionRepository
+
+    repo = SessionRepository()
+    async with get_db() as db:
+        parent = await _finished_parent(db, job_id, owner_id, organization_id, needs_the_mesh=False, failed_ok=True)
+        payload = parent.dispatch_payload if isinstance(parent.dispatch_payload, dict) else {}
+        session = await repo.get_by_job_id(db, job_id)
+        if session is None and payload.get("session_id"):
+            try:
+                session = await repo.get_for_owner(db, uuid.UUID(str(payload["session_id"])), owner_id,
+                                                   organization_id=organization_id)
+            except ValueError:
+                session = None
+    if session is None:
+        # THE SESSION ROW IS GONE (lead decision 4, wave 6): whose part it was is read from the run itself
+        # (pipeline/opus_run.owns on its payload: the owner recorded at its start); unknown is Opus's, since a finished
+        # run had an upload. On Opus's run no older word rule or reviewer answers - and with no conversation there is
+        # nothing to send to Opus either, so that is said plainly
+        if not await asyncio.to_thread(_run_is_opus, payload):
+            return None
+        logger.info("send-back on run %s: Opus's run with no conversation kept - said plainly, nothing sent", job_id)
+        return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS, reply=CHAT_GONE)
+    if not await asyncio.to_thread(EC.owns, session):
+        return None
+    sid = str(session.id)
+    flags = [f.model_dump(exclude_none=True) for f in body.flags]
+    marks, lost = await asyncio.to_thread(_tied_marks, sid, flags)
+    faces = CR.faces_of(marks)
+    text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost,
+                            pressed=pressed)
+    if not from_chat:
+        # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows it
+        said = "Proceed" if pressed else CR.said_in_chat(
+            body.comment, marks=len(flags), where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
+        async with get_db() as db:
+            await repo.append_message(db, session.id, "user", said)
+            await db.commit()
+    got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=text, faces=faces,
+                                     session=session)
+    key = str(getattr(got, "engineer_reply", "") or "")
+    logger.info("send-back on run %s to Opus (%s, %d mark(s), %d face(s)) - session=%s key=%s", job_id, mode,
+                len(flags), len(faces), sid, key or "not queued")
+    return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS,
+                      reply=str(getattr(got, "reply", "") or "") if got is not None else EC.NO_ANSWER,
+                      engineer_reply=key or None,
+                      faces=[DisputeFace(id=str(f["id"]), label=str(f.get("label") or "")) for f in faces],
+                      marks_not_on_the_part=[m.ordinal for m in marks if not m.tied] if not lost else [],
+                      session_id=sid, last_run_minutes=CR.minutes_of(_run_start(parent),
+                                                                     getattr(parent, "ended_at", None)))
 
 
 async def _answered(out: DisputeOut, said_by_them: str, *, owner_id: str) -> DisputeOut:

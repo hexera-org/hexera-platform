@@ -304,12 +304,12 @@ def _known_path(path: str, bodies: set[str], faces_ok: Callable[[str], bool]) ->
 
 
 #: NOTE-31: why a row whose every setting pointed at something the part does not have set nothing
-NOT_PLACED_WHY = "that place could not be matched on your part, so nothing was set there - pick it on the part and say it again"
+NOT_PLACED_WHY = "that place could not be matched on your part, so nothing was set there - a pick on the part places it"
 
 
 #: NOTE-37: why a row only some of whose places were matched is the next best
-PART_PLACED_WHY = ("some of the places it names could not be matched on your part, so it was set on the rest - pick the "
-                   "others on the part and say it again")
+PART_PLACED_WHY = ("some of the places it names could not be matched on your part, so it was set on the rest - a pick "
+                   "on the part places the others")
 
 
 def checked_rows(raw_rows: Any, items: Sequence[Mapping], facts: Mapping) -> tuple[list[dict], dict]:
@@ -688,7 +688,6 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
 #: a click are placed by it, so a question never asks to click (or size) a face the user picked (dev, 10 Dec: "make
 #: this face finer" with Face 44 picked, then "idk u decide, js make it finer" - asked twice, and again after
 #: Proceed, "Please click Face 44 and specify its target element size")
-RULE_QUESTION = "NOTE-spec16"
 _ASKS_NUMBER = re.compile(r"\b(?:sizes?|mm|millimet\w*|counts?|how (?:fine|coarse|small|big|large|many)|numbers?|"
                           r"values?|targets?|spacing|resolution|thickness|dimensions?|cells?|elements?|nodes?)\b", re.I)
 _QUOTED_BIT = re.compile(r"[\"“”][^\"“”]*[\"“”]")
@@ -728,8 +727,8 @@ ACROSS_WHY = ("kept in your model's settings; the mesher has no count for one fe
               "from your other sizes")
 
 
-#: NOTE-48: the settings that size the whole mesh - never the next best for a place that was not found
-RULE_PLACE_NOT_WHOLE = "NOTE-48"
+#: NOTE-48 (cad/part_words.RULE_PLACE_NOT_WHOLE): the settings that size the whole mesh - never the next best for a
+#: place that was not found
 WHOLE_MODEL_SIZES = ("options.global_size_mm",)
 
 

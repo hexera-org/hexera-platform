@@ -4,7 +4,7 @@ from __future__ import annotations
 import pytest
 
 import meshpipeline.settings.cad_repair as rcfg
-from meshpipeline.cad.repair.triage import (
+from meshpipeline.pipeline.repair_triage import (
     ROUTE_CONSERVATIVE_REPAIR,
     recommend,
     split,

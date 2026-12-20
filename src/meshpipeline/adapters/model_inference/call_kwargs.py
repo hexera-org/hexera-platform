@@ -3,8 +3,8 @@
 # Boundaries: parameter shape only - it chooses no model, makes no call, and decides no retry.
 # Collaborates with: router.py, which calls it once per attempt against the resolved target.
 
-# WHY THIS EXISTS. The per-role kwargs used to be module-level dicts in deepinfra.py and
-# deepseek.py, built at import from role settings. Both providers speak the OpenAI wire format,
+# WHY THIS EXISTS. The per-role kwargs used to be module-level dicts in the provider modules,
+# built at import from role settings. Those providers spoke the OpenAI wire format,
 # so one dict per role was enough. It stops being enough the moment a route can point somewhere
 # else: OpenAI rejects `min_p` and `top_k` as unknown parameters, and Anthropic rejects
 # `temperature`, `top_p` and `top_k` outright (400) because depth there is an `effort` setting,
@@ -83,16 +83,14 @@ def spec_for(role: str) -> SamplingSpec:
                             presence_penalty=rcfg.REVIEWER_PRESENCE_PENALTY, stream=True,
                             effort=provcfg.VISUAL_REVIEWER_EFFORT)
     if role == "intake":
-        # DeepSeek's API ACCEPTS min_p, but whether its backend actually applies it is
-        # provider-dependent (DeepInfra definitely does), so sending it is deliberate, not proven.
+        # min_p is applied by DeepInfra; a provider that does not know it drops it (see below).
         return SamplingSpec(max_tokens=icfg.INTAKE_MAX_TOKENS,
                             temperature=icfg.INTAKE_TEMPERATURE,
                             min_p=icfg.INTAKE_MIN_P, thinking_off=True,
                             effort=provcfg.INTAKE_EFFORT)
     if role == "summarizer":
-        # Reading provcfg rather than the role's own settings module is not an oversight:
-        # agent_tools.shared.settings defines SUMMARIZER_TEMPERATURE/SUMMARIZER_MAX_TOKENS from
-        # the SAME env names, so the two can never diverge and neither is the "real" one.
+        # The summarizer's sampling settings live in settings.providers (the one reader of
+        # SEARCH_SUMMARIZER_TEMPERATURE / SEARCH_SUMMARIZER_MAX_TOKENS).
         return SamplingSpec(max_tokens=provcfg.SEARCH_SUMMARIZER_MAX_TOKENS,
                             temperature=provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                             thinking_off=True, effort=provcfg.SEARCH_SUMMARIZER_EFFORT)
@@ -110,7 +108,7 @@ def spec_for(role: str) -> SamplingSpec:
 
 
 def _openai_wire(target: RouteTarget, spec: SamplingSpec) -> dict:
-    """DeepInfra and DeepSeek: the OpenAI chat-completions shape, with vendor sampling
+    """DeepInfra: the OpenAI chat-completions shape, with vendor sampling
     extensions carried in extra_body because they are not top-level OpenAI fields."""
     kw: dict = {"model": target.model}
     if spec.temperature is not None:
@@ -147,7 +145,6 @@ def _openai_wire(target: RouteTarget, spec: SamplingSpec) -> dict:
 # function at all. Leaving a second, half-right builder here would invite someone to call it.
 _BUILDERS = {
     "deepinfra": _openai_wire,
-    "deepseek": _openai_wire,
 }
 
 

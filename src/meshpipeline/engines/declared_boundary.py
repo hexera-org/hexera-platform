@@ -1,4 +1,4 @@
-# Responsibility: Say what an approved patch declaration asks a case writer to name - the body walls, the far field, the symmetry planes, the ground - and stage a surface's named parts under those names.
+# Responsibility: Say what an approved patch declaration asks a case writer to name - the body walls and the far field - and stage a surface's named parts under those names.
 # Boundaries: pure functions over declared patches and triangle groups; it writes no file and knows no engine.
 # Collaborates with: engines/ground_plane.py, contracts/patch_names.py, and the snappy and cfMesh case writers.
 """What the declaration asks the case writer to name.
@@ -14,7 +14,6 @@ The names come from here instead, once, for every writer.
 from __future__ import annotations
 
 from meshpipeline.engines.ground_plane import body_walls as _body_walls
-from meshpipeline.engines.ground_plane import ground_patch_name
 
 #: The far field's name when the declaration names none (a direct, contract-less dispatch).
 DEFAULT_FARFIELD = "farfield"
@@ -41,14 +40,6 @@ def farfield_name(patches, default: str = DEFAULT_FARFIELD) -> str:
     return default
 
 
-def symmetry_names(patches) -> list[str]:
-    return [n for n, r in map(_name_role, patches or ()) if r == "symmetry" and n]
-
-
-def ground_name(patches) -> str | None:
-    return ground_patch_name(patches)
-
-
 def stage_regions(regions: dict, walls: list[str]) -> dict:
     """A surface's named parts, staged under the DECLARED wall names.
 
@@ -72,5 +63,4 @@ def stage_regions(regions: dict, walls: list[str]) -> dict:
     return out
 
 
-__all__ = ["DEFAULT_FARFIELD", "body_walls", "farfield_name", "ground_name", "stage_regions",
-           "symmetry_names"]
+__all__ = ["DEFAULT_FARFIELD", "body_walls", "farfield_name", "stage_regions"]

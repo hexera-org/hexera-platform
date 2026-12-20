@@ -65,7 +65,7 @@ Example
         mesh = res.mesh                       # keep it; else keep the old mesh and read res.note
     res = RT.apply_tool(mesh, cad, "smooth", {"region": RT.grow(mesh, RT.region_from_elements(res.touched), 1),
                                               "iterations": 5})
-    RT.save_bdf(mesh, "shell_fixed.bdf")      # the same deck format the route delivers (metres)
+    W.write_bdf("shell_fixed.bdf", W.prepare(mesh, units="m"), units="m")   # engines/shell_writers as W (metres)
 """
 from __future__ import annotations
 
@@ -192,22 +192,6 @@ class MidSurface:
                 gmsh.model.setCurrent(prev)
 
 
-class PlaneSurface:
-    """A flat mid-surface (tests, and flat parts): point `origin`, normal `normal`."""
-
-    def __init__(self, origin, normal):
-        self.o = np.asarray(origin, dtype=float)
-        n = np.asarray(normal, dtype=float)
-        self.n = n / np.linalg.norm(n)
-
-    def project(self, P: np.ndarray) -> np.ndarray:
-        P = np.atleast_2d(np.asarray(P, dtype=float))
-        return P - np.outer((P - self.o) @ self.n, self.n)
-
-    def faces_at(self, P: np.ndarray) -> np.ndarray:
-        return np.zeros(len(np.atleast_2d(P)), dtype=np.int64)
-
-
 # ------------------------------------------------------------------------------------------------ loading
 def load_run(run: str | Path) -> tuple[ShellMesh, MidSurface | None]:
     """A delivered run folder -> (mesh in mm, its mid-surface or None when midsurface.brep is missing)."""
@@ -259,12 +243,6 @@ def _load_npz_run(run: Path) -> tuple[ShellMesh, MidSurface | None]:
     mesh = ShellMesh(xyz=xyz, quads=Q, trias=T, wall=np.zeros(k), mid=mid, part=["Part_1"] * k)
     b = _brep_of(run)
     return mesh, (MidSurface(b) if b is not None else None)
-
-
-def save_bdf(mesh: ShellMesh, path: str | Path, units: str = "m") -> dict:
-    """The mesh written as the route writes it (Nastran bulk data)."""
-    from meshpipeline.engines import shell_writers as W
-    return W.write_bdf(path, W.prepare(mesh, units=units), units=units)
 
 
 # ------------------------------------------------------------------------------------------------ basics
@@ -4547,18 +4525,6 @@ def _strip_plan(a: list[int]) -> tuple[list[int], int, int] | None:
         if best is None or cost < best[0]:
             best = (cost, list(e), ns[0], ns[1])
     return None if best is None else best[1:]
-
-
-def _strip_count(p: int, q: int) -> int | None:
-    """The count a pair of opposite loop sides (p, q elements) are both taken to in one row of 2:1 cells (each way: the
-    finer side may be the loop's or the grid's), of the same parity as both: the one whose 2:1 cells lie least crowded
-    on either side (two 2:1 cells side by side leave a node with six elements round it, its corners past Nastran's
-    angle limits); None when there is none."""
-    opts = [x for x in range(1, 2 * min(p, q) + 1)
-            if (p - x) % 2 == 0 and (q - x) % 2 == 0 and 2 * x >= max(p, q)]
-    if not opts:
-        return None
-    return min(opts, key=lambda x: (max(abs(p - x) / min(p, x), abs(q - x) / min(q, x)), abs(x - 0.5 * (p + q))))
 
 
 def _quad_worst(P: np.ndarray) -> float:

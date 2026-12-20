@@ -134,9 +134,6 @@ class BuilderToolExecutor:
         except Exception:  # noqa: BLE001
             pass
 
-    def announce(self, tools: list[str]) -> None:
-        return
-
     async def run(self, tool: str, args: dict | None, *, call_index: int) -> BuilderToolResult:
         if args is None:
             # MALFORMED. Nothing is dispatched and nothing is inferred: a tool that never ran

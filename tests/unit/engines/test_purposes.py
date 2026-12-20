@@ -3,23 +3,19 @@ from __future__ import annotations
 
 
 def test_purposes_declare_expected_role_vocabularies():
-    from meshpipeline.engines.purposes import PURPOSES, get_purpose, roles_for_purposes
+    from meshpipeline.engines.purposes import PURPOSES
     # REQUIRED MEMBERSHIP, not a closed world: these four purposes must exist and must declare the
     # vocabularies below. A fifth supported purpose is a product decision, not a failure here.
     assert {"structural", "external_cfd", "internal_cfd",
             "conjugate_heat_transfer"} <= set(PURPOSES)
-    assert get_purpose("structural").boundary_roles == ("fixed", "load", "contact", "free")
-    assert set(get_purpose("external_cfd").boundary_roles) == {
+    assert PURPOSES["structural"].boundary_roles == ("fixed", "load", "contact", "free")
+    assert set(PURPOSES["external_cfd"].boundary_roles) == {
         "wall", "farfield", "symmetry", "empty"}
-    assert set(get_purpose("internal_cfd").boundary_roles) == {
+    assert set(PURPOSES["internal_cfd"].boundary_roles) == {
         "wall", "inlet", "outlet", "symmetry", "empty"}
     # CHT declares the external contract; the fluid-solid interfaces are DERIVED, not asked
-    assert set(get_purpose("conjugate_heat_transfer").boundary_roles) == {
+    assert set(PURPOSES["conjugate_heat_transfer"].boundary_roles) == {
         "inlet", "outlet", "wall", "external", "symmetry", "empty"}
-    # the ordered union dedups the roles shared across purposes (wall/symmetry/empty)
-    u = roles_for_purposes(("external_cfd", "internal_cfd"))
-    assert set(u) == {"wall", "farfield", "symmetry", "empty", "inlet", "outlet"}
-    assert len(u) == len(set(u))
 
 
 def test_engine_has_no_boundary_roles_field_vocab_is_purpose_only():
@@ -43,7 +39,10 @@ def test_purposes_declare_required_mesh_kind():
 
 def test_engine_purpose_compatibility_is_physical_capability():
     from meshpipeline.engines import registry as ec
-    from meshpipeline.engines.purposes import compatible_purposes, is_compatible
+    from meshpipeline.engines.purposes import PURPOSES, is_compatible
+
+    def compatible_purposes(spec):
+        return {k for k in PURPOSES if is_compatible(spec, k)}
     # gmsh is a general tool - every purpose is physically possible
     assert set(compatible_purposes(ec.get_spec("gmsh"))) == {
         "structural", "external_cfd", "internal_cfd"}

@@ -3,7 +3,8 @@
 # the USER typed stays theirs unless it cannot mesh the new analysis at all - then that is said plainly and an
 # engine that can is used. The model's second thoughts on an unchanged case still change nothing.
 # Boundaries: one intake turn end to end with the model's rounds scripted and the session's stored gate given
-# (test_engine_never_asked_twice's harness), the real admission gate behind it.
+# (test_engine_never_asked_twice's harness), the real admission gate behind it - on the kept 2D route's engines (gmsh /
+# cfMesh: every 3D flow is Opus's from the upload, so no intake turn runs on one).
 from __future__ import annotations
 
 import asyncio
@@ -59,7 +60,6 @@ def _run_with_gate(messages, selection, responses):
 @pytest.fixture(autouse=True)
 def _no_file(monkeypatch):
     monkeypatch.setattr(IntakeToolExecutor, "_geometry_form", lambda self: "cad")
-    monkeypatch.setattr(IntakeToolExecutor, "_geometry_facts", lambda self: {})
 
 
 def _state(convo):
@@ -108,9 +108,9 @@ def test_a_flow_named_after_the_fea_stage_leaves_the_fea_path_and_a_load_does_no
     {},                                                   # a selection stored before the case was kept with it
 ])
 def test_a_new_analysis_chooses_the_engine_again(stored):
-    # snappyHexMesh was chosen by the application for the flow; the user asks for a stress analysis and names no
+    # cfMesh was chosen by the application for the flow; the user asks for a stress analysis and names no
     # engine. Before: "Not changed: cube mesh is the selected engine", and the user was stuck
-    out, seen = _run_with_gate([CFD_STAGE, {"role": "user", "content": STRESS}], _auto("snappy", **stored), [
+    out, seen = _run_with_gate([CFD_STAGE, {"role": "user", "content": STRESS}], _auto("cfmesh", **stored), [
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="Gmsh will mesh the part for the stress analysis."),
     ])
@@ -123,10 +123,10 @@ def test_a_new_analysis_chooses_the_engine_again(stored):
 def test_a_refusal_of_the_old_engine_for_the_new_analysis_is_no_dead_end():
     # the model first checks the held engine against the new analysis, is refused, then proposes one that can
     out, seen = _run_with_gate([CFD_STAGE, {"role": "user", "content": STRESS}],
-                               _auto("snappy", for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
+                               _auto("cfmesh", for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
         _resp([_tool_call("preview_selected_admission", json.dumps({
-            "selected_engine": "snappy", "purpose": "structural", "input_kind": "solid-body",
-            "dimensionality": "3D", "patches": []}))]),
+            "selected_engine": "cfmesh", "purpose": "structural", "input_kind": "solid-body",
+            "dimensionality": "2D", "patches": []}))]),
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="Gmsh will mesh the part for the stress analysis."),
     ])
@@ -137,12 +137,12 @@ def test_a_refusal_of_the_old_engine_for_the_new_analysis_is_no_dead_end():
 
 def test_the_models_second_thoughts_on_the_same_case_change_nothing():
     out, seen = _run_with_gate([CFD_STAGE, {"role": "user", "content": "5 prism layers on the bracket please"}],
-                               _auto("snappy", for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "cfmesh"}))]),
+                               _auto("cfmesh", for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
+        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="Five layers it is."),
     ])
-    assert "Not changed: snapped cube mesh is the selected engine" in seen[-1]["content"], seen[-1]["content"]
-    assert out["intake_gate"]["selection"]["engine"] == "snappy"
+    assert "Not changed: even-layer cube mesh is the selected engine" in seen[-1]["content"], seen[-1]["content"]
+    assert out["intake_gate"]["selection"]["engine"] == "cfmesh"
 
 
 def test_an_engine_the_user_typed_that_can_do_the_new_analysis_stays_theirs():
@@ -150,7 +150,7 @@ def test_an_engine_the_user_typed_that_can_do_the_new_analysis_stays_theirs():
     convo = [{"role": "user", "content": "use Gmsh"}, CFD_STAGE, {"role": "user", "content": STRESS}]
     out, _seen = _run_with_gate(convo, _auto("gmsh", via=es.VIA_CONVERSATION,
                                              for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "netgen"}))]),
+        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "cfmesh"}))]),
         _resp(content="Gmsh it stays."),
     ])
     assert out["intake_gate"]["selection"]["engine"] == "gmsh"
@@ -168,29 +168,24 @@ def test_an_engine_the_user_typed_that_cannot_do_the_new_analysis_is_said_plainl
     assert "even-layer cube mesh, the engine the user chose earlier, cannot mesh this part for" in said, said
     assert "tetrahedral or shell mesh is used. Tell the user that in one plain sentence." in said, said
     assert out["intake_gate"]["selection"]["engine"] == "gmsh"
-    # ...and when the model proposes the user's own engine again, the one that can is used all the same
-    out, seen = _run_with_gate(convo, _auto("cfmesh", via=es.VIA_CONVERSATION), [
-        _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "snappy"}))]),
-        _resp(content="Gmsh is used."),
-    ])
-    assert out["intake_gate"]["selection"]["engine"] == "gmsh", seen[-1]["content"]
 
 
 def test_a_corrected_file_kind_chooses_the_engine_again():
-    # KIND-1 with the choice following the case: snappyHexMesh was chosen for the car's surface; the user says the
-    # file is the air already (in words no list of ours holds); the model checks with their words, snappyHexMesh
-    # cannot mesh an air volume for an external flow, and the engine is chosen again rather than held
+    # KIND-1 with the choice following the case: cfMesh was chosen for the car's surface; the user says the file is
+    # the air already (in words no list of ours holds); the model checks with their words, cfMesh cannot mesh an air
+    # volume for an external flow, and the engine is chosen again rather than held
     stage = {"role": "assistant", "content": f"{CONFIRMED_MARK} the file is the car's surface, input_kind "
                                              "body-surface; the fluid flows around it."}
     said = ("It came out of our wind tunnel rig already - what you got is what the car sits in, so just mesh the "
             "inside of it.")
-    patches = [{"name": "car", "type": "wall"}, {"name": "farfield", "type": "farfield"}]
+    patches = [{"name": "car", "type": "wall"}, {"name": "farfield", "type": "farfield"},
+               {"name": "frontAndBack", "type": "empty"}]
     out, seen = _run_with_gate([stage, {"role": "user", "content": said}],
-                               _auto("snappy", for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
+                               _auto("cfmesh", for_case=["external_cfd", "body-surface"], for_purpose="external_cfd"), [
         _resp([_tool_call("preview_selected_admission", json.dumps({
-            "selected_engine": "snappy", "purpose": "external_cfd", "input_kind": "fluid-domain",
+            "selected_engine": "cfmesh", "purpose": "external_cfd", "input_kind": "fluid-domain",
             "input_kind_user_words": "what you got is what the car sits in, so just mesh the inside of it",
-            "dimensionality": "3D", "patches": patches}))]),
+            "dimensionality": "2D", "patches": patches}))]),
         _resp([_tool_call("propose_engine_selection", json.dumps({"engine": "gmsh"}))]),
         _resp(content="Gmsh meshes the air volume as it is."),
     ])
@@ -204,7 +199,7 @@ def test_a_corrected_file_kind_chooses_the_engine_again():
 def test_naming_the_engine_again_now_still_sends_it_to_the_admission():
     # their word in THIS message is theirs, as always: the admission then says why it cannot
     convo = [CFD_STAGE, {"role": "user", "content": "static stress analysis now, use cfMesh"}]
-    out, _seen = _run_with_gate(convo, _auto("snappy", for_case=["external_cfd", "body-surface"],
+    out, _seen = _run_with_gate(convo, _auto("gmsh", for_case=["external_cfd", "body-surface"],
                                              for_purpose="external_cfd"), [
         _resp([_tool_call("propose_engine_selection", json.dumps(
             {"engine": "cfmesh", "user_named_verbatim": "use cfMesh"}))]),

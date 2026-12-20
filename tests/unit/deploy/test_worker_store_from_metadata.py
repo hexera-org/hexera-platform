@@ -14,7 +14,7 @@ API = (SCRIPTS / "create-api-service.sh").read_text(encoding="utf-8")
 STARTUP = (REPO / "deploy" / "gcp" / "worker" / "startup.sh").read_text(encoding="utf-8")
 
 # THE DEFECT THIS PINS. A personal environment's env object (gs://dev-<slug>-transfer-.../worker.env)
-# is published ONCE, from .env.example, when its fleet is first created, and never refreshed.
+# is .env.example (written on every fleet deploy since 20 Dec; before that once, at creation), localhost throughout.
 # startup.sh took only the database and the broker from metadata, so dev-areen's workers pointed
 # the object store at localhost:9000 / mesh-artifacts: each geometry check was taken off the queue,
 # could not fetch the upload, could not store its own failure, and the check sat "pending" until the

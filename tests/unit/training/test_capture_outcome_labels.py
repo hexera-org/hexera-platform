@@ -4,12 +4,12 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from tests.capture_authority import seed_events
+from tests.unit.training._jsonl_projection import of_type
 
 from meshpipeline.capture.events import (
     _SECTION_FIELD_CHECKS,
     EXPORT_FIELD_GAPS,
     EventLog,
-    format_report,
 )
 
 CAPTURE_OWNER = "owner-training-tests"
@@ -219,7 +219,7 @@ def test_all_export_gap_fields_are_covered_by_section_checks():
 
 def test_full_payload_contains_the_durable_final_result(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-a", _no_retry_job_full("job-a"))
-    events = EventLog("job-a", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")
+    events = of_type(EventLog("job-a", owner_id=CAPTURE_OWNER), "final_result_built")
     fr = events[0].payload["final_result"]
     assert isinstance(fr, dict) and fr["schema_version"] == 1
     assert fr["status"] in {"succeeded", "failed"}
@@ -227,14 +227,14 @@ def test_full_payload_contains_the_durable_final_result(capture_authority, tmp_p
 
 def test_full_payload_contains_the_rendered_terminal_message(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-b", _no_retry_job_full("job-b"))
-    events = EventLog("job-b", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")
+    events = of_type(EventLog("job-b", owner_id=CAPTURE_OWNER), "final_result_built")
     assert isinstance(events[0].payload["terminal_message"], str)
     assert events[0].payload["terminal_message"]
 
 
 def test_the_terminal_record_carries_no_model_prompt_or_response(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-c", _no_retry_job_full("job-c"))
-    p = EventLog("job-c", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")[0].payload
+    p = of_type(EventLog("job-c", owner_id=CAPTURE_OWNER), "final_result_built")[0].payload
     for forbidden in ("outcome_input_message", "outcome_system_snapshot",
                       "outcome_full_response", "system_snapshot", "messages"):
         assert forbidden not in p, f"terminal record carries model-episode field {forbidden!r}"
@@ -249,7 +249,7 @@ def test_api_failure_terminal_record_still_has_all_content_fields(capture_author
         _reviewer_full("job-af", ts_offset=30),
         _final_result_full("job-af", ts_offset=40, api_failure=True),
     ])
-    events = EventLog("job-af", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")
+    events = of_type(EventLog("job-af", owner_id=CAPTURE_OWNER), "final_result_built")
     p = events[0].payload
     assert p["api_failure"] is True
     for field in _TERMINAL_CONTENT_FIELDS:
@@ -261,14 +261,14 @@ def test_api_failure_terminal_record_still_has_all_content_fields(capture_author
 
 def test_full_payload_contains_the_geometry_source(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-d", _no_retry_job_full("job-d"))
-    events = EventLog("job-d", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")
+    events = of_type(EventLog("job-d", owner_id=CAPTURE_OWNER), "final_result_built")
     assert "geometry_source" in events[0].payload
     assert events[0].payload["geometry_source"]["sha256"] == _GEOMETRY_SOURCE["sha256"]
 
 
 def test_full_payload_contains_agent_model_configs(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-f", _no_retry_job_full("job-f"))
-    events = EventLog("job-f", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")
+    events = of_type(EventLog("job-f", owner_id=CAPTURE_OWNER), "final_result_built")
     assert "agent_model_configs" in events[0].payload
     assert isinstance(events[0].payload["agent_model_configs"], dict)
 
@@ -283,7 +283,7 @@ def test_agent_model_configs_dict_is_preserved(capture_authority, tmp_path):
         _reviewer_full("job-mc"),
         _final_result_full("job-mc", agent_model_configs=configs),
     ])
-    events = EventLog("job-mc", owner_id=CAPTURE_OWNER).events_of_type("final_result_built")
+    events = of_type(EventLog("job-mc", owner_id=CAPTURE_OWNER), "final_result_built")
     assert events[0].payload["agent_model_configs"] == configs
 
 
@@ -406,22 +406,3 @@ def test_is_export_ready_false_when_any_builder_attempt_missing_fields(capture_a
     report = EventLog("job-mb", owner_id=CAPTURE_OWNER).validate_completeness()
     assert report.is_export_ready is False
     assert report.coverage["builder_attempts"] == "partial"
-
-
-
-def test_format_report_shows_all_sections_complete_for_retry_job(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr", _all_phases_retry_job("job-fr"))
-    report = EventLog("job-fr", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "final_result         complete" in text
-    assert "labels               complete" in text
-    assert "Export-ready: True"            in text
-
-
-def test_format_report_shows_zero_gaps_for_retry_job(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fz", _all_phases_retry_job("job-fz"))
-    report = EventLog("job-fz", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "0 of 31 fields" in text
-
-

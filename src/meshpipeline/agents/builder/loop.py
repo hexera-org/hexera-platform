@@ -100,7 +100,6 @@ async def _run_tool_loop(
                 raise
             except Exception:  # noqa: BLE001
                 pass
-        executor.announce([c.name for c in result.tool_calls])
         if result.finish_reason == "length":
             policy.note_truncated()
             # A truncated round still consumed wall-clock. It counts as a round either
@@ -119,7 +118,9 @@ async def _run_tool_loop(
     result = await run_agent_loop(
         driver=policy, provider_call=provider_call or _provider_call(engine, job_id, user_id),
         messages=conversation,
-        tools=(_active_tools(engine, user_notes=user_notes) if user_notes else _active_tools(engine)),
+        # a dispute rebuild is offered submit_mesh's per-flag declaration (flag_responses), which submit_mesh then
+        # requires; the user's notes add the optional notes remark
+        tools=_active_tools(engine, user_dispute=user_dispute, user_notes=user_notes or None),
         job_id=job_id, user_id=user_id,
         pipeline_attempt=attempt, agent_attempt=attempt, deadline_s=float(effective_timeout),
         append_tool_result=_append_tool_result, on_round_awaited=_on_round,

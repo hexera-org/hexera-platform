@@ -1,43 +1,15 @@
-# Responsibility: Report the separately named regions a CAD file carries, and hand that same reading to whoever tessellates it.
-# Owns: the assembly/component read, the vocabulary for what was found, and the per-upload cache.
-# Boundaries: it reads and describes; it tessellates nothing and decides no engine's capability.
-# Collaborates with: cad/cad_tessellate.py, which writes the components this reports.
+# Responsibility: Read a CAD file's named component structure, and say which names a translator made up.
+# Owns: the assembly/component read (components_of) and the meaningful-name test.
+# Boundaries: it reads; it tessellates nothing and decides no engine's capability.
+# Collaborates with: cad/ingest (canonical, surface: meaningful names), engines/snappy_multiregion (the components).
 from __future__ import annotations
 
-import logging
-from dataclasses import dataclass
 from pathlib import Path
-
-logger = logging.getLogger(__name__)
 
 #: Strings a translator writes when the file named nothing. Kept deliberately narrow: "solid" and
 #: "fluid" look generic but are the real part names in a conjugate-heat file, and discarding them
 #: would report a file as structureless when it distinguishes its parts perfectly well.
 _GENERATED_PREFIXES = ("open cascade", "opencascade", "step translator")
-
-
-@dataclass(frozen=True)
-class CadRegions:
-
-    #: Component names in file order, empty when the file distinguishes none.
-    names: tuple[str, ...] = ()
-    #: How the structure was found: "assembly", "roots", "stl-solids", or "" when there is none.
-    source: str = ""
-    #: The upload's format (contracts/intake_formats key: "step", "stl", "ecxml", ...), "" when
-    #: unknown. An engine that reads one format itself (EngineSpec.reads_source_formats) is
-    #: admitted from this.
-    source_format: str = ""
-
-    @property
-    def count(self) -> int:
-        return len(self.names)
-
-    def as_facts(self) -> dict:
-        facts: dict = {"region_names": list(self.names), "region_count": self.count,
-                       "region_source": self.source}
-        if self.source_format:
-            facts["source_format"] = self.source_format
-        return facts
 
 
 def _meaningful(name: str) -> bool:
@@ -51,13 +23,6 @@ def _meaningful(name: str) -> bool:
     # and long enough that no one typed it as a part name.
     return not (len(n) >= 12 and n.isalnum() and any(c.isdigit() for c in n)
                 and any(c.isupper() for c in n) and any(c.islower() for c in n))
-
-
-def _stl_regions(path: Path) -> CadRegions:
-    from meshpipeline.cad.stl_io import read_stl_solids
-
-    names = tuple(n for n in read_stl_solids(path) if _meaningful(n))
-    return CadRegions(names=names, source="stl-solids" if len(set(names)) > 1 else "")
 
 
 def components_of(path: Path):
@@ -107,87 +72,4 @@ def components_of(path: Path):
     return doc, tool, found, roots.Length()
 
 
-def _cad_regions(path: Path) -> CadRegions:
-    _doc, _tool, found, root_count = components_of(path)
-    named = tuple(name for _label, name in found if _meaningful(name))
-    # Distinct names are what makes regions separable; one name repeated is one region described
-    # many times.
-    if len(set(named)) > 1:
-        return CadRegions(names=named, source="assembly" if root_count == 1 else "roots")
-    return CadRegions()
-
-
-def regions_of(path) -> CadRegions:
-    # Never fatal: a file this cannot describe is reported as carrying no regions, which is what
-    # the caller would otherwise have assumed anyway.
-    from dataclasses import replace
-
-    from meshpipeline.contracts.intake_formats import format_for_suffix, is_cad
-
-    p = Path(path)
-    fmt = format_for_suffix(p.suffix.lower())
-    key = fmt.key if fmt is not None else ""
-    try:
-        if p.suffix.lower() == ".stl":       # the canonical surface: its named solids
-            return replace(_stl_regions(p), source_format=key)
-        if is_cad(p):
-            if key == "ecxml":
-                return replace(_ecxml_regions(p), source_format=key)
-            if key == "3dm":
-                return replace(_rhino_regions(p), source_format=key)
-            return replace(_cad_regions(p), source_format=key)
-    except Exception as exc:
-        logger.info("cad regions: %s could not be described (%s)", p.name, exc)
-    return CadRegions(source_format=key)
-
-
-def _ecxml_regions(path: Path) -> CadRegions:
-    """An ECXML thermal model's regions - the air and each part - under the names its conversion
-    writes into the canonical STEP, read from the XML alone: the intake asks while a person waits,
-    and the solids themselves are built later, on a worker."""
-    from meshpipeline.cad.ingest.ecxml import read_ecxml
-    from meshpipeline.cad.ingest.ecxml_build import plan_region_names
-
-    names = plan_region_names(read_ecxml(path))
-    if len(set(names)) > 1:
-        return CadRegions(names=names, source="roots")
-    return CadRegions()
-
-
-def _rhino_regions(path: Path) -> CadRegions:
-    """A Rhino model's bodies under the names its conversion writes into the canonical STEP (each
-    object's name, else its layer's), read without converting anything - the intake asks while a
-    person waits."""
-    from meshpipeline.cad.ingest.rhino_cad import planned_body_names
-
-    named = tuple(n for n in planned_body_names(path) if _meaningful(n))
-    if len(set(named)) > 1:
-        return CadRegions(names=named, source="roots")
-    return CadRegions()
-
-
-__all__ = ["CadRegions", "components_of", "regions_for_file", "regions_of"]
-
-
-#: Keyed by (path, size, mtime) so a replaced upload is re-read rather than answered from a stale
-#: entry. Reading a 25 MB STEP costs seconds; intake asks on every admission preview.
-_CACHE: dict[tuple[str, int, int], CadRegions] = {}
-#: How many files the cache keeps (oldest dropped first): the API process is long-lived.
-_CACHE_KEPT = 256
-
-
-def regions_for_file(path) -> CadRegions:
-    """What the file at `path` distinguishes (cached); nothing for no file."""
-    if not path:
-        return CadRegions()
-    p = Path(path)
-    try:
-        stat = p.stat()
-    except OSError:
-        return CadRegions()
-    key = (str(p), stat.st_size, stat.st_mtime_ns)
-    if key not in _CACHE:
-        while len(_CACHE) >= _CACHE_KEPT:
-            _CACHE.pop(next(iter(_CACHE)))
-        _CACHE[key] = regions_of(p)
-    return _CACHE[key]
+__all__ = ["components_of"]

@@ -9,8 +9,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.ws_ticket_double import MemoryWsTicketStore
 
-from meshpipeline.adapters.ws_ticket.memory import MemoryWsTicketStore
 from meshpipeline.adapters.ws_ticket.redis import RedisWsTicketStore
 from meshpipeline.api.v1.ws import router as ws_router
 

@@ -14,8 +14,8 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.loss import check_loss  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.loss import check_loss  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 
 GEOMETRY = Path(__file__).resolve().parents[1] / "fixtures" / "geometry"
 

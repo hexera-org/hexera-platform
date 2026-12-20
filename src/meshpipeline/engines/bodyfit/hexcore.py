@@ -51,7 +51,6 @@ import math
 from collections.abc import Mapping, Sequence
 
 RULE_BUILD = "LAD-cfd-23"
-RULE_CHOICE = "LAD-cfd-24"
 #: the cubes follow the wall's own size and each is cut on its own edge (placeholder id until the rulebook is renumbered)
 RULE_SURFACE = "LAD-cfd-tmp1"
 #: where the core's plan and record are carried in the run's spec (set by the runner once the core is built)
@@ -242,47 +241,6 @@ def local_stack(centre_m, wall_nodes_m, tops_m, k: int = LOCAL_STACK_NODES):
     _d, idx = cKDTree(np.asarray(wall_nodes_m, float).reshape(-1, 3)).query(c, k=kk)
     idx = np.asarray(idx).reshape(len(c), kk)
     return tops[idx].max(axis=1)
-
-
-#: LAD-cfd-tmp44, THE BAND IS COUNTED FROM THE LAYER TOP (a switch, off until the runs decide). The band was 3.5-5
-#: cube edges thick: the cubes were cut on the planned stack plus BAND_FIRST_CELLS of the band's cell, while the stack
-#: built under them was lower, and its cells were sized by one plan-wide top size. With the switch on, the band's first
-#: cells take the layer top's own size (its triangles, never over the plan's top size, top_size) and grow by
-#: BAND_RATIO a cell up to the cube's edge (hexcore_band); each cube near the wall is cut at the local stack top (on a
-#: wrapped wall the room's stack, prism_layers.room_tops) plus the distance those counted cells take to reach its edge
-#: plus BAND_MARGIN_EDGES of its edge at its nearest face - about 2 cube edges where the top is half a cube's size.
-#: The pinched-cut repair (LAD-cfd-tmp33) still gives way where it is
-RULE_BAND_COUNTED = "LAD-cfd-tmp44"
-BAND_COUNTED_ON = False
-BAND_RATIO = 1.4
-BAND_MARGIN_EDGES = 1.0
-#: the layer-top triangles each cube's band starts from: its nearest this many wall triangles (their median size)
-BAND_TOP_NEAREST = 8
-
-
-def band_reach(h0_m, edge_m):
-    """LAD-cfd-tmp44: how far over the layer top (metres) the band's cells, starting at h0 and growing by BAND_RATIO a
-    cell (size h0 + (BAND_RATIO - 1) x distance), take to reach the cube edge (0 where h0 is already the edge)."""
-    import numpy as np
-    return np.maximum(np.asarray(edge_m, float) - np.asarray(h0_m, float), 0.0) / (BAND_RATIO - 1.0)
-
-
-def cut_counted(dist_m, edge_m, top_m, h0_m):
-    """LAD-cfd-tmp44: the cubes the cut takes out - a cube whose nearest face would be closer to the body than the
-    local stack top plus the counted band (band_reach) plus BAND_MARGIN_EDGES of its edge (numpy arrays, one per
-    cube, metres)."""
-    import numpy as np
-    e = np.asarray(edge_m, float)
-    cut = np.asarray(top_m, float) + band_reach(h0_m, e) + (BAND_MARGIN_EDGES - FACE_MARGIN) * e
-    return np.asarray(dist_m, float) < cut + HALF_DIAGONAL * e
-
-
-def counted_reach_max(stack_m: float, edge_m):
-    """LAD-cfd-tmp44: the farthest a counted cut can reach for cubes of these edges over a stack no taller than
-    `stack_m` (a band starting from nothing): the cubes worth weighing (numpy array, metres)."""
-    import numpy as np
-    e = np.asarray(edge_m, float)
-    return float(stack_m) + (1.0 / (BAND_RATIO - 1.0) + BAND_MARGIN_EDGES - FACE_MARGIN + HALF_DIAGONAL) * e
 
 
 def join_size(tri_class_m: float, growth_rate: float, wall_m: float) -> float:
@@ -626,19 +584,16 @@ def _inside_words(filler: Mapping, why: str) -> str:
 #: LAD-cfd-tmp68, THE CUBE CUTTING IS PLANNED FROM COUNTS: its seconds are planned before it starts from the cubes the
 #: plan makes (estimate_cubes) and the wall's triangles at fixed rates (fit over 118 castellations of the batch_001
 #: sweep on 4-12 ranks: seconds = 1 + 52.5 per million cubes + 54.4 per million wall triangles; measured / planned
-#: 0.48-1.38 for 9 in 10, 3.5 at worst). The clock is only a safety stop: past CAST_CAP_FACTOR times the plan (never
-#: under CAST_CAP_FLOOR_S) the cube fill takes its next planned step - plain tetrahedra for the air on every route,
-#: with the time still left - and says so; it never takes the whole run's time. The cube count is planned low (the
-#: same logs, the wall's area taken from its triangle count and median edge: planned / made 0.17-1.29, 0.49 at the
-#: median), so the factor is wide; none of the 185 castellations in those logs came near the stop
+#: 0.48-1.38 for 9 in 10, 3.5 at worst). The plan is recorded as information only (5 Dec, the owner: no time limit ends
+#: or refuses a step that is still making progress; the castellation is stopped only stalled or crawling, INT-tmp48).
+#: cap_s (CAST_CAP_FACTOR times the plan, never under CAST_CAP_FLOOR_S) is recorded beside it as the size of a run far
+#: past its plan. The cube count is planned low (the same logs, the wall's area taken from its triangle count and
+#: median edge: planned / made 0.17-1.29, 0.49 at the median), so the factor is wide
 RULE_CAST_PLAN = "LAD-cfd-tmp68"
 CAST_FIXED_S = 1.0
 CAST_S_PER_MCUBE = 52.5
 CAST_S_PER_MTRI = 54.4
 CAST_CAP_FACTOR = 8.0
-#: OFF since 5 Dec (the owner: no time limit ends or refuses a step that is still making progress): the plan is kept
-#: and recorded as information; the stop returns only as a progress check (stalled or hopelessly crawling)
-CAST_CAP_ON = False
 CAST_CAP_FLOOR_S = 300.0
 
 
@@ -702,7 +657,7 @@ __all__ = ["BOX_PATCH", "INTERNAL_CUBES", "MIN_ISLAND_CUBES", "ROOM_CUBES", "RUL
            "choose_inside", "inside_box", "inside_point", "internal_cubes_on", "narrow_words", "passage_room",
            "room_needed", "room_seed_distance",
            "BAND_FIRST_CELLS", "BAND_HEIGHT_FLOOR", "BAND_MEDIAL_RATIO", "BAND_SLIP_ANGLE", "FILL_FROM_STACK", "FINER_LEVELS_MAX", "FIRST_CELL_PER_SIZE", "JOIN_REACH", "L3_FLOOR", "CORE_DIR", "CUBES", "JOIN_BAND", "JOIN_CORE", "JOIN_FILE", "OQ_FLOOR", "PIN_SHARE",
-           "RULE_BAND", "RULE_BUILD", "RULE_CHOICE", "RULE_LOCAL_CUT", "RULE_SURFACE", "SPEC_KEY", "TETS",
+           "RULE_BAND", "RULE_BUILD", "RULE_LOCAL_CUT", "RULE_SURFACE", "SPEC_KEY", "TETS",
            "TOP_MIN_SHARE", "BAND_GRADE_CELLS", "LOCAL_STACK_NODES", "local_stack",
            "band_grade_mm", "block_counts", "choose", "class_levels", "cut_cells", "cut_distance", "distance_levels",
            "join_level", "join_size", "size_class", "RULE_CAST_PLAN", "castellate_plan", "estimate_cubes",

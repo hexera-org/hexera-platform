@@ -2,7 +2,7 @@
 # Boundaries: pure measurement over a triangle array in metres. It reads no file, meshes nothing
 # and knows no engine; the domain builder asks it for the floor height and the contact line.
 # Collaborates with: engines/ground_plane.py (what the ground is), the snappy domain builder and
-# case renderer (snappy_runner.domain_from_strategy, render_snappy_case) and the snappy driver.
+# case renderer (snappy_runner.configure_mesh's floor, _lay_floor, and render_snappy_case).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -106,18 +106,6 @@ def _pieces(tris: np.ndarray) -> np.ndarray:
     graph = coo_matrix((np.ones(len(a), dtype=np.int8), (a, b)), shape=(n, n))
     _count, labels = connected_components(graph, directed=False)
     return labels[vid[:, 0]]
-
-
-def contact_line(tris, z: float) -> tuple[np.ndarray, np.ndarray]:
-    """The body's cross-section at height z: segments (M, 2, 3) where the surface crosses the
-    plane, and the fluid-side angle in degrees the surface makes with that plane on each.
-
-    The angle is measured in the fluid between the floor and the body: 90 for a wall standing
-    straight up, near 0 for a surface curling down onto the floor, over 90 where the body
-    widens towards the floor."""
-    t = np.asarray(tris, dtype=float).reshape(-1, 3, 3)
-    normals, _area = _unit_normals(t)
-    return _section(t, normals, z)
 
 
 def _section(t: np.ndarray, normals: np.ndarray, z: float) -> tuple[np.ndarray, np.ndarray]:
@@ -253,4 +241,4 @@ def describe(contact: GroundContact) -> str:
 
 __all__ = ["GRAZING", "MAX_PENETRATION_SHARE", "MIN_CONTACT_ANGLE_DEG", "MIN_PENETRATION_SHARE",
            "SEATED",
-           "GroundContact", "contact_line", "describe", "measure_contact"]
+           "GroundContact", "describe", "measure_contact"]

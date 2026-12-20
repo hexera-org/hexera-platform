@@ -1,8 +1,10 @@
 # Responsibility: Verify the breaker, the retry policy and the failure taxonomy behave as declared.
+import re
+
 import pytest
 
 import meshpipeline.adapters._shared.resilience as R  # noqa: E402
-from meshpipeline.adapters._shared.resilience import CircuitBreaker, CircuitState, call_with_resilience  # noqa: E402
+from meshpipeline.adapters._shared.resilience import CircuitBreaker, CircuitState  # noqa: E402
 from meshpipeline.errors import (  # noqa: E402
     FailureClass,
     SystemFailure,
@@ -110,7 +112,10 @@ def test_user_message_is_blameless():
     for fc in FailureClass:
         if fc.is_system:
             msg = user_message_for(fc).lower()
-            assert "try again" in msg
+            # every system class names the real way on (failure_cause.GO_AGAIN: the card's Proceed; a stored file
+            # that is not the approved one: a new upload), never "try again" (wave 6 J, decision 3)
+            way_on = "upload the geometry again" if fc is FailureClass.DATA_INTEGRITY else "go again"
+            assert way_on in msg and not re.search(r"\btry again\b", msg)
             assert "our side" in msg or "on our side" in msg
 
 
@@ -126,84 +131,11 @@ def test_record_dead_letter_never_raises():
     record_dead_letter("job-1", FailureClass.PROVIDER_DOWN, "deepinfra", "down")
 
 
-# call_with_resilience  #
-
 @pytest.fixture(autouse=True)
 def _reset():
     R.reset_breakers()
     yield
     R.reset_breakers()
-
-
-@pytest.mark.asyncio
-async def test_resilience_success_passthrough():
-    async def fn(): return 42
-    out = await call_with_resilience(name="t", dependency="d", fn=fn, timeout=1, max_retries=2)
-    assert out == 42
-
-
-@pytest.mark.asyncio
-async def test_resilience_retries_transient_then_succeeds():
-    calls = {"n": 0}
-    class APITimeoutError(Exception): pass
-    async def fn():
-        calls["n"] += 1
-        if calls["n"] < 3:
-            raise APITimeoutError("slow")
-        return "ok"
-    out = await call_with_resilience(name="t", dependency="d", fn=fn,
-                                     timeout=1, max_retries=3, base_delay=0.0, max_delay=0.0)
-    assert out == "ok" and calls["n"] == 3
-
-
-@pytest.mark.asyncio
-async def test_resilience_non_retryable_fails_fast():
-    calls = {"n": 0}
-    async def fn():
-        calls["n"] += 1
-        raise ValueError("permanent")     # INTERNAL → not retryable
-    with pytest.raises(SystemFailure) as ei:
-        await call_with_resilience(name="t", dependency="d", fn=fn,
-                                   timeout=1, max_retries=5, base_delay=0.0)
-    assert calls["n"] == 1
-    assert ei.value.failure_class == FailureClass.INTERNAL
-
-
-@pytest.mark.asyncio
-async def test_resilience_uses_fallback_on_exhaustion():
-    class APITimeoutError(Exception): pass
-    async def fn(): raise APITimeoutError("slow")
-    async def fb(): return "fallback-result"
-    out = await call_with_resilience(name="t", dependency="d", fn=fn, fallback=fb,
-                                     timeout=1, max_retries=1, base_delay=0.0, max_delay=0.0)
-    assert out == "fallback-result"
-
-
-@pytest.mark.asyncio
-async def test_resilience_short_circuits_when_open():
-    # trip the breaker first
-    cb = R.get_breaker("t")
-    for _ in range(int(__import__("meshpipeline.settings.runtime", fromlist=[""]).CIRCUIT_FAILURE_THRESHOLD)):
-        cb.record_failure()
-    assert cb.state == CircuitState.OPEN
-    ran = {"n": 0}
-    async def fn():
-        ran["n"] += 1
-        return "should-not-run"
-    with pytest.raises(SystemFailure) as ei:
-        await call_with_resilience(name="t", dependency="d", fn=fn, timeout=1)
-    assert ran["n"] == 0
-    assert ei.value.failure_class == FailureClass.PROVIDER_DOWN
-
-
-@pytest.mark.asyncio
-async def test_resilience_timeout_classified_transient():
-    import asyncio
-    async def fn(): await asyncio.sleep(0.2)
-    with pytest.raises(SystemFailure) as ei:
-        await call_with_resilience(name="t", dependency="d", fn=fn,
-                                   timeout=0.01, max_retries=0)
-    assert ei.value.failure_class == FailureClass.PROVIDER_TRANSIENT
 
 
 def test_breaker_released_probe_frees_the_half_open_slot():
@@ -218,22 +150,3 @@ def test_breaker_released_probe_frees_the_half_open_slot():
     assert cb.allow() is True            # the next caller may probe
     cb.release_probe(); cb.release_probe()   # extra releases never go below zero
     assert cb.allow() is True and cb.allow() is False
-
-
-@pytest.mark.asyncio
-async def test_resilience_cancelled_probe_releases_the_half_open_slot():
-    import asyncio
-    b = R.get_breaker("t")
-    for _ in range(b.failure_threshold):
-        b.record_failure()
-    b._opened_at -= b.recovery_timeout + 1
-
-    async def stall():
-        await asyncio.sleep(10)
-
-    with pytest.raises(TimeoutError):
-        await asyncio.wait_for(
-            call_with_resilience(name="t", dependency="d", fn=stall, timeout=30, max_retries=0),
-            0.05)
-    assert b.state == CircuitState.HALF_OPEN
-    assert b.allow() is True, "a cancelled probe kept the half-open slot"

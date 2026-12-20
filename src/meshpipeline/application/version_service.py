@@ -20,6 +20,7 @@ import logging
 import math
 import re
 import tempfile
+import threading
 import uuid
 import zipfile
 from collections.abc import Iterable, Mapping
@@ -75,12 +76,6 @@ PROPOSALS = sa.Table(
     sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
     sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),
 )
-#: proposal kinds: a version card, a family card, a version offered when a study ended (pending until the turn ends)
-PROPOSAL_KINDS = ("version", "family", "offer")
-#: proposal states: proposed (card shown, waiting for Proceed), made (the version exists), pending (an offer waiting
-#: for the lead's turn to end), offered (the offer became a version card), skipped (the lead proposed one itself),
-#: started (a family's builds are running), done (a family's set is saved)
-PROPOSAL_STATES = ("proposed", "made", "pending", "offered", "skipped", "started", "done")
 
 
 class VersionError(Exception):
@@ -358,6 +353,13 @@ def count_words(n: float) -> str:
     return f"{n:,.0f}"
 
 
+def _cells_without_asking() -> int:
+    """The most cells a mesh is built with before the user's own words ask for more (settings/policy, read each time:
+    the setting can be changed from the environment)."""
+    import meshpipeline.settings.policy as polcfg
+    return int(polcfg.CELL_BUILD_WITHOUT_ASKING)
+
+
 def value_words(key: str, value: Any) -> str:
     """A fact as the page shows it: "3.4 M", "0.23", "4 mm", "97.2 %"."""
     x = _num(value)
@@ -431,7 +433,6 @@ def shape(row: dict, *, latest: bool) -> dict:
 
 
 # ---------------------------------------------------------------------------------------------------- bundle contents
-OUTPUT_KINDS = ("mesh", "bundle", "report", "pictures", "settings", "log")
 #: artifact classes a version may carry (the customer's downloads, less the CAD: a version is a mesh to hand off)
 _CARRIED = {"mesh_bundle": "bundle", "mesh": "mesh", "mesh_hints": "settings", "repair_report": "report",
             "signoff_report": "report"}
@@ -607,8 +608,21 @@ def _keys_of(key_numbers: Any) -> list[str]:
     return [str(k) for k in key_numbers or []]
 
 
+#: the build statuses with a delivered mesh (contracts/workspace.BuildStatus; build_mesh.WITH_MESH reads the same)
+WITH_MESH = ("passed", "notes", "concerns", "not_reviewed")
+#: why a build with a mesh can't be tagged or be a family's base, by its status: only a mesh nobody reviewed (the true
+#: reason, never "no delivered mesh")
+NOT_A_BASE = {"not_reviewed": "its mesh was delivered without a review"}
+
+
 def _delivered(build: Any) -> bool:
-    return str(_g(build, "status") or "") in ("passed", "notes")
+    """A build with a delivered mesh - reviewed or not (its status says which)."""
+    return str(_g(build, "status") or "") in WITH_MESH
+
+
+def _not_a_base(build: Any) -> str:
+    """Why this build's mesh can't be tagged or be a family's base ("" when it can)."""
+    return NOT_A_BASE.get(str(_g(build, "status") or ""), "")
 
 
 # -------------------------------------------------------------------------------------------------------- the version
@@ -626,6 +640,8 @@ async def propose(session_id: str, *, name: str, build: int, number: str, note: 
         raise NotFound(f"there is no build #{int(build)} on this part")
     if not _delivered(b):
         raise VersionError(f"build #{int(build)} has no delivered mesh to tag (it is {_g(b, 'status') or 'not done'})")
+    if _not_a_base(b):
+        raise VersionError(f"build #{int(build)} can't be tagged: {_not_a_base(b)}")
     rows = await store().list_versions(session_id)
     if any((r["major"], r["minor"]) == (major, minor) for r in _live_of(rows, name)):
         raise VersionError(f"{name} v{major}.{minor} already exists; the next free number is "
@@ -976,6 +992,7 @@ def use_count_probe(probe: Any) -> Any:
     the one it replaces."""
     global _count_probe
     old, _count_probe = _count_probe, probe
+    _COUNT_TESTS.clear()          # (a new probe answers anew)
     return old
 
 
@@ -1007,9 +1024,33 @@ def count_test(session_id: str, commands: list[dict], ratio: float, cells: float
                engine: str | None, at: tuple[float, float] | None = None) -> tuple[dict | None, str]:
     """The probe on these commands (every size scaled together, the mesher's automatic sizes with them): (its fit with
     the two test meshes kept under "points", "") or (None, the plain reason). Never raises."""
-    from meshpipeline.application import family_probe as FP
     if _count_probe is None:
         return None, "no mesher here to run the test meshes"
+    # THE SAME TEST IS NEVER PAID TWICE (chat flow, 20 Dec: the ~3 min family turn of session a4bc4847 called
+    # propose_family again after a refusal, and each call read the part and built its test meshes anew): the answer
+    # for the same part, commands and aim is kept for this process
+    memo = json.dumps([str(session_id), commands, float(ratio), float(cells), base_as, engine, at], sort_keys=True,
+                      default=str)
+    with _COUNT_TESTS_LOCK:
+        if memo in _COUNT_TESTS:
+            return _COUNT_TESTS[memo]
+    got = _count_test(session_id, commands, ratio, cells, base_as=base_as, engine=engine, at=at)
+    with _COUNT_TESTS_LOCK:
+        _COUNT_TESTS[memo] = got
+        while len(_COUNT_TESTS) > _COUNT_TESTS_KEPT:
+            _COUNT_TESTS.pop(next(iter(_COUNT_TESTS)))
+    return got
+
+
+#: the count tests already run in this process, oldest first (count_test), and how many are kept
+_COUNT_TESTS: dict[str, tuple[dict | None, str]] = {}
+_COUNT_TESTS_LOCK = threading.Lock()
+_COUNT_TESTS_KEPT = 64
+
+
+def _count_test(session_id: str, commands: list[dict], ratio: float, cells: float, *, base_as: str,
+                engine: str | None, at: tuple[float, float] | None) -> tuple[dict | None, str]:
+    from meshpipeline.application import family_probe as FP
 
     def scaled(k: float) -> list[dict]:
         how = f"mesh family count test: the {base_as} mesh's size x {k:.4f}"
@@ -1135,9 +1176,10 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
         b = await _build(session_id, base_build)
         if b is None:
             raise NotFound(f"there is no build #{int(base_build)} on this part")
-        if not _delivered(b):
-            raise VersionError(f"build #{int(base_build)} delivered no mesh, so it can't be a member. Leave base_build "
-                               "out: the family then builds all three from the commands you give")
+        if not _delivered(b) or _not_a_base(b):
+            why = _not_a_base(b) if _delivered(b) else "it delivered no mesh"
+            raise VersionError(f"build #{int(base_build)} can't be a member: {why}. Leave base_build out: the family "
+                               "then builds all three from the commands you give")
         facts = _facts_of(b)
         n_cells = _num(facts.get("cells"))
         if not n_cells:
@@ -1200,10 +1242,12 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                                    "payload": payload, "version_id": None, "created_at": now, "updated_at": now})
     warnings = [probe_words] if probe_words and not count_fit else []
     if r < G.RECOMMENDED_RATIO:
-        warnings.append(f"the ratio {r:.2f} is below the 1.3 Celik et al. recommend; the GCI will be less reliable")
-    fine = plan[-1]["cells"]
-    if fine > 20_000_000:
-        warnings.append(f"the fine mesh is about {count_words(fine)} cells, above 20 M: it needs the user's own words")
+        warnings.append(f"the ratio {r:.2f} is below the {G.RECOMMENDED_RATIO:g} Celik et al. recommend; the GCI will "
+                        "be less reliable")
+    fine, most = plan[-1]["cells"], _cells_without_asking()
+    if fine > most:
+        warnings.append(f"the fine mesh is about {count_words(fine)} cells, above {count_words(most)}: it needs the "
+                        "user's own words")
     return {"study": study_id, "card": family_card_proposed(study_id, payload), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
@@ -1866,8 +1910,9 @@ async def propose_extension(session_id: str, study_id: str, *, members: Iterable
         raise VersionError("name the mesh to add: its size_mm (the user's number) or its scale")
     pay["extend"] = {"members": adds}
     await store().update_proposal(p["id"], payload=pay, updated_at=_now())
-    warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above 20 M: it needs the user's own "
-                "words" for a in adds if a["cells"] > 20_000_000]
+    most = _cells_without_asking()
+    warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above {count_words(most)}: it needs "
+                "the user's own words" for a in adds if a["cells"] > most]
     return {"study": str(study_id), "card": family_card_extend(str(study_id), pay, real), "warnings": warnings}
 
 
@@ -1962,7 +2007,8 @@ async def finish_family(study_id: str) -> dict | None:
             try:
                 row = await _write_version(sid, name=pay["version_name"], major=int(pay["set_number"]), minor=0,
                                            build=int(n), note=f"{role.capitalize()} of {pay['set']} "
-                                                              f"(ratio {pay['ratio']:.2f}).",
+                                                              f"(ratio {pay['ratio']:.2f})."
+                                                              + (" Not reviewed." if _not_a_base(b) else ""),
                                            item_refs=refs, key_numbers=numbers,
                                            family={"role": role, "set": pay["set"]}, study_id=str(study_id),
                                            proposal_id=p["id"])
@@ -2027,102 +2073,24 @@ def family_card_done(study_id: str, pay: Mapping, members: list[dict]) -> dict:
             "buttons": []}
 
 
-# ------------------------------------------------------------------------------------- the version at a study's end
+# ------------------------------------------------------------------------------------------- a family at its end
 async def study_ended(study_id: str) -> list[tuple[str, dict]]:
-    """A study ended or stopped. A family saves its set; any other study with a best build gets a version offer, unless
-    the lead proposed one for that build during the study. A stopped study's offer is sent now; an ended one waits for
-    the lead's turn to end (the lead usually proposes its own as it ends the study). Returns (session_id, card) pairs
-    to send now."""
+    """A study ended or stopped. A family saves its set and its table card is returned to send now; any other study
+    puts up nothing here: the version of its winner is Opus's to offer (propose_version, from study_lead's closing
+    facts), never a card code makes (lead decision 4, application R6). Returns (session_id, card) pairs."""
     S = _studies()
     st = await asyncio.to_thread(S.get_study, str(study_id))
-    if st is None:
+    if st is None or str(_g(st, "kind") or "study") != "family":
         return []
-    kind = str(_g(st, "kind") or "study")
-    if kind == "family":
-        fam = await store().find_proposals(study_id=str(study_id), kind="family")
-        card = await finish_family(str(study_id))
-        return [(fam[-1]["session_id"], card)] if card is not None and fam else []
-    sid = await _study_session(S, str(study_id), st)
-    best = _plain(_g(st, "best")) or {}
-    n = best.get("build") if isinstance(best, Mapping) else None
-    if not n or not sid:
-        return []
-    if await _proposed_for(sid, int(n), since=_g(st, "started_at")):
-        return []
-    if await store().find_proposals(study_id=str(study_id), kind="offer"):
-        return []
-    now = _now()
-    oid = f"vo_{uuid.uuid4().hex}"
-    await store().insert_proposal({"id": oid, "session_id": sid, "kind": "offer", "status": "pending",
-                                   "study_id": str(study_id), "build_number": int(n),
-                                   "payload": {"why": str(best.get("why") or ""), "name": str(_g(st, "name") or ""),
-                                               "card_numbers": list(_g(st, "card_numbers") or [])},
-                                   "version_id": None, "created_at": now, "updated_at": now})
-    if str(_g(st, "status") or "") == "stopped":
-        return await flush_offers(sid)
-    return []
-
-
-async def _study_session(S: Any, study_id: str, st: Any) -> str:
-    """The part a study belongs to: the contract's Study does not carry it, the study engine's record does."""
-    sid = _g(st, "session_id")
-    if not sid and hasattr(S, "study_record"):
-        rec = await asyncio.to_thread(S.study_record, study_id)
-        sid = _g(rec, "session_id")
-    return str(sid or "")
-
-
-async def _proposed_for(session_id: str, build: int, *, since: Any = None) -> bool:
-    cutoff = since if isinstance(since, datetime) else _parse_time(since)
-    for p in await store().find_proposals(session_id=str(session_id), kind="version"):
-        if int(p.get("build_number") or 0) != int(build):
-            continue
-        at = p["created_at"]
-        if cutoff is None or (isinstance(at, datetime) and at >= cutoff):
-            return True
-    return False
-
-
-def _parse_time(text: Any) -> datetime | None:
-    if not text:
-        return None
-    try:
-        return datetime.fromisoformat(str(text).replace("Z", "+00:00"))
-    except ValueError:
-        return None
-
-
-async def flush_offers(session_id: str) -> list[tuple[str, dict]]:
-    """The pending study-end offers of this part become version cards, unless the lead proposed one for the same build
-    after the offer was noted. Defaults, as facts Opus or the user may change before Proceed: the part's newest version
-    name (else the study's name), the next number of that name, the study's own why as the note, every file the build
-    delivered, and the study's card numbers."""
-    out: list[tuple[str, dict]] = []
-    for o in await store().find_proposals(session_id=str(session_id), kind="offer", status="pending"):
-        n = int(o["build_number"])
-        if await _proposed_for(session_id, n, since=o["created_at"]):
-            await store().update_proposal(o["id"], status="skipped", updated_at=_now())
-            continue
-        pay = o["payload"] or {}
-        rows = await store().list_versions(session_id)
-        name = _latest_name(rows) or str(pay.get("name") or "") or "Part"
-        try:
-            got = await propose(session_id, name=name, build=n, number=next_minor(rows, name),
-                                note=str(pay.get("why") or ""), bundle=["all"],
-                                key_numbers=pay.get("card_numbers") or [], study_id=o.get("study_id"))
-        except VersionError:
-            logger.warning("versions: the study-end offer for build #%s was not made", n, exc_info=True)
-            await store().update_proposal(o["id"], status="skipped", updated_at=_now())
-            continue
-        await store().update_proposal(o["id"], status="offered", version_id=got["proposal"], updated_at=_now())
-        out.append((str(session_id), got["card"]))
-    return out
+    fam = await store().find_proposals(study_id=str(study_id), kind="family")
+    card = await finish_family(str(study_id))
+    return [(fam[-1]["session_id"], card)] if card is not None and fam else []
 
 
 __all__ = ["level_band", "FIELDS", "LINK_LIFE", "PROPOSALS", "ROLES", "VERSIONS", "Item", "MemoryStore", "NotFound", "SqlStore",
            "VersionError", "available_items", "bundle_link", "bundle_prefix", "count_words", "delete", "diff",
            "family_budget_words", "family_facts", "family_fix_briefs", "family_fix_started", "family_members",
-           "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words", "flush_offers",
+           "family_table", "family_targets", "finish_family", "fix_card_words", "fix_words",
            "get_record", "get_version", "level_fix", "level_scaled", "list_versions", "make", "next_minor",
            "parse_number", "count_test", "probed_plan", "propose", "propose_family", "shape", "shared_fix", "start_family", "store",
            "study_ended", "use_count_probe", "value_words", "version_card", "with_fix"]

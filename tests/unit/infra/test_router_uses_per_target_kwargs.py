@@ -24,10 +24,10 @@ def test_the_kwargs_a_role_sends_are_built_from_its_spec():
 
 def test_the_kwargs_follow_the_target_not_the_roles_default_model():
     # The point of the refactor: the same role, a different target, different parameters.
-    target = RouteTarget(provider="deepseek", model="deepseek-v4-pro",
-                         account="default", circuit_group="deepseek")
+    target = RouteTarget(provider="deepinfra", model="zai-org/GLM-4.7-Flash",
+                         account="default", circuit_group="deepinfra")
     kw = ck.kwargs_for(target, ck.spec_for("intake"))
-    assert kw["model"] == "deepseek-v4-pro"
+    assert kw["model"] == "zai-org/GLM-4.7-Flash"
     assert kw["extra_body"]["thinking"] == {"type": "disabled"}
 
 

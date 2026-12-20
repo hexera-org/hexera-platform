@@ -83,9 +83,46 @@ def test_the_block_holds_the_measured_mesh_the_asks_the_reviewer_and_the_revisio
     assert got["revision_before_after"][0]["measured"][0] == {"what": "size", "before": 2.0, "after": 1.0,
                                                                "unit": "mm"}
     src = got["where_each_part_came_from"]
-    assert src["measured"] == RC.FROM_MEASURED and src["reviewer"] == RC.FROM_REVIEWER
+    # (the older automatic reviewer's verdict in the viewer, no Opus report on the result: never "Opus's own review")
+    assert src["measured"] == RC.FROM_MEASURED and src["reviewer"] == RC.FROM_OLDER_REVIEWER
     assert src["revision_before_after"] == RC.FROM_REVISION
     assert "job-1" not in json.dumps(got)                                             # no ids for the chat
+
+
+# application R5 / reviewer_render R1: the reviewer block is named by who looked at the mesh
+
+_MEASURED_NOT_REVIEWED = {"kind": "measured_verdict", "outcome": "passed", "missed": [],
+                          "not_reviewed": "hex core built this safety mesh and nobody reviewed it."}
+
+
+def test_the_reviewer_block_is_opus_review_only_on_opus_report():
+    final = {**FINAL, "lead": ["The mesh is sound."], "lead_by": "mesh_engineer"}
+    got = RC.build(status="succeeded", engine="bodyfit", viewer={"quality": {"cell_count": 9}}, final_result=final)
+    assert RC.reviewed_by(None, final) == "opus"
+    assert got.get("reviewer") is None or got["where_each_part_came_from"]["reviewer"] == RC.FROM_REVIEWER
+    with_notes = {**final, "requirement_caveats": [{"kind": "gate_concern", "words": "A check did not pass."}]}
+    got = RC.build(status="succeeded", engine="bodyfit", viewer=None, final_result=with_notes)
+    assert got["where_each_part_came_from"]["reviewer"] == RC.FROM_REVIEWER
+
+
+def test_a_mesh_nobody_reviewed_is_never_labelled_as_reviewed():
+    # a safety mesh Opus built and never looked at, its report the lead: not reviewed wins over the report
+    final = {**FINAL, "status": "succeeded", "lead": ["Here is the mesh."], "lead_by": "mesh_engineer",
+             "requirement_caveats": [_MEASURED_NOT_REVIEWED]}
+    viewer = {"review": {"verdict": "PASS", "reasoning": "old words"}}
+    got = RC.build(status="succeeded", engine="bodyfit", viewer=viewer, final_result=final)
+    assert RC.reviewed_by(viewer, final) == "nobody"
+    assert got["where_each_part_came_from"]["reviewer"] == RC.FROM_NOT_REVIEWED
+    assert "verdict" not in got["reviewer"] and "reasoning" not in got["reviewer"]
+    assert "nobody reviewed it" in got["reviewer"]["not_reviewed"]
+    assert "Opus's own review" not in json.dumps(got)
+
+
+def test_concerns_with_no_review_on_record_are_said_as_the_checks():
+    final = {**FINAL, "requirement_caveats": [{"kind": "gate_concern", "words": "A check did not pass."}]}
+    got = RC.build(status="succeeded", engine="gmsh", viewer=None, final_result=final)
+    assert RC.reviewed_by(None, final) == ""
+    assert got["where_each_part_came_from"]["reviewer"] == RC.FROM_CHECKS
 
 
 def test_the_next_run_knows_the_last_one(store):

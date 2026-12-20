@@ -22,6 +22,15 @@ SESSION = "thermal-session"
 FORBIDDEN = re.compile(r"(?<![a-z])(?:inlet|outlet|sure|triangle|sticker)", re.I)
 
 
+def _sized_here(placement, *, budget_s: float | None = None, clock=None) -> dict:
+    """The three detail levels sized in this process (the check sizes them in a child: detail_levels_bounded)."""
+    import time as _t
+
+    from meshpipeline.application import thermal_view as tv
+    return {"default": tv.DEFAULT_LEVEL, **dict(tv._sized_levels(
+        placement, budget_s=tv.DETAIL_TIME_BUDGET_S if budget_s is None else budget_s, clock=clock or _t.monotonic))}
+
+
 def _served(doc, work, sized=True):
     """One ECXML document's check and skin, as GET /check and /check/skin serve them."""
     from meshpipeline.application import thermal_view as tv
@@ -35,7 +44,7 @@ def _served(doc, work, sized=True):
     canonical = canonicalise(src, work / "out", stem="geometry", ecxml_form="placed")
     sidecar = read_ecxml_sidecar(canonical.path)
     placement = place(read_ecxml(src))
-    view = tv.thermal_view(sidecar, placement, detail=tv.detail_levels(placement) if sized else None)
+    view = tv.thermal_view(sidecar, placement, detail=_sized_here(placement) if sized else None)
     check = {"status": "ready", "named": True, "skin": True, "pictures": [], "check_mode": "thermal",
              "proposal": {"part": view["title"], "input_kind": "solid-assembly", "flow": "internal",
                           "openings": [], "size_mm": view["domain"]["size_mm"], "up_axis": "+z",

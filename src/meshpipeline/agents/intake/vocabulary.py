@@ -134,18 +134,6 @@ def humanize(text: str) -> str:
     return out
 
 
-def vocabulary_of(field: str) -> str:
-    # Which vocabulary a declared field's value is named in, or "" when it needs no translation.
-    # Read from the constants above rather than a second table, so a field name and the vocabulary
-    # it draws from cannot drift apart.
-    name = str(field or "").strip()
-    if name in (PURPOSE, INPUT_KIND):
-        return name
-    if name in _ENGINE_ARGS:
-        return ENGINE
-    return ""
-
-
 def engines_named_in(text: str, selected: str = "") -> list[str]:
     # Which engines a piece of text names, by registry key, ignoring the selected one.
     #

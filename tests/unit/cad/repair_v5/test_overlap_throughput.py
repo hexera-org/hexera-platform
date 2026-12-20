@@ -12,15 +12,14 @@ from tests.unit.cad.repair_v4.test_b24_seq_arm import _local, _patched
 from tests.unit.cad.repair_v5.test_conformal import _Judge, _Op, _Pool, _verdict, _ws
 from tests.unit.cad.repair_v5.test_tournament import _WS, _apply, _defect, _volume
 
-from meshpipeline.cad.repair_v4 import limits, seq
-from meshpipeline.cad.repair_v4.loss_kernel import same_shape
-from meshpipeline.cad.repair_v4.ops import REGISTRY
-from meshpipeline.cad.repair_v4.workspace import Diff
-from meshpipeline.cad.repair_v5 import conformal as C
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import tournament as T
-from meshpipeline.cad.repair_v5.overlap_kernel import piece_groups
-from meshpipeline.cad.repair_v5.tournament import Guarded
+from meshpipeline.cad.repair import conformal as C
+from meshpipeline.cad.repair import limits, loop, seq
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.loss_kernel import same_shape
+from meshpipeline.cad.repair.ops import REGISTRY
+from meshpipeline.cad.repair.overlap_kernel import piece_groups
+from meshpipeline.cad.repair.tournament import Guarded
+from meshpipeline.cad.repair.workspace import Diff
 
 
 def _cluster(n: int) -> Any:
@@ -247,7 +246,7 @@ class _OverlapPool:
         self.measures = 0
 
     def call(self, fn: str, payload: dict, *, timeout_s: float) -> Any:
-        assert fn == "v5_body_gaps"
+        assert fn == "body_gaps"
         self.measures += 1
         value = {"pairs": [{"a": 1, "b": 2, "gap_mm": 0.0, "overlap_mm3": 3.0},
                            {"a": 4, "b": 5, "gap_mm": 0.0, "overlap_mm3": 2.0}],

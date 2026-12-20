@@ -83,7 +83,7 @@ BODY = ([0.0, 0.0, 0.0], [1.055, 0.39, 0.29])
 
 def test_the_body_s_own_length_is_our_default_not_yours():
     assert reference_length_words({"reference_length_m": 1.055}, *BODY, 0) == (
-        "the body's length along the flow (our default)")
+        "the body's length along the flow (the default)")
     assert reference_length_words({"reference_length_m": 2.0}, *BODY, 0) == "your reference length"
     assert reference_length_words({}, *BODY, 0) == "the body's length along the flow"
 
@@ -92,4 +92,4 @@ def test_the_plan_s_flag_wins_over_the_length():
     assert reference_length_words({"reference_length_m": 1.055, "reference_length_typed": True}, *BODY, 0) == (
         "your reference length")
     assert reference_length_words({"reference_length_m": 2.0, "reference_length_proposed": True}, *BODY, 0) == (
-        "the body's length along the flow (our default)")
+        "the body's length along the flow (the default)")

@@ -15,7 +15,6 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-RULE = "CHAT-llm10"
 MAX_VIEWS = 4
 #: the reviewer's CAD-against-mesh views (agents/reviewer/cad_views), in the order they are kept, with what each shows
 CAD_VIEWS = (("cad_compare_body", "the whole delivered mesh against the CAD"),
@@ -144,5 +143,5 @@ def view_urls(job_id: str, limit: int = MAX_VIEWS) -> list[tuple[str, str]]:
         return []
 
 
-__all__ = ["CAD_VIEWS", "INDEX", "MAX_VIEWS", "MIN_LINE_SHARE", "RULE", "line_share", "pick", "planned", "prefix",
+__all__ = ["CAD_VIEWS", "INDEX", "MAX_VIEWS", "MIN_LINE_SHARE", "line_share", "pick", "planned", "prefix",
            "shows_lines", "view_urls"]

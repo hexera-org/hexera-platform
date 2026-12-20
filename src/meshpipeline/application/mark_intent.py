@@ -1,5 +1,5 @@
 # Responsibility: Read what a person wrote AT A MARK on a delivered mesh for what they mean, with the model, into the exact asks this product can make there (application/mark_asks kinds) - plus one plain sentence of what was understood; and turn the asks no route tool takes as such into the nearest one a route has (an "even" into the size measured round the mark).
-# Boundaries: one model call per change run (kept with the change's reading, application/change_spec); the word rules (application/mark_asks) are the fast path before the run and the fallback when the model is off or fails. Plans nothing, meshes nothing: the routes' own tools make the asks (engines/fea_local_rework, engines/shell_mark, engines/mark_rework, the requirements).
+# Boundaries: one model call per change run (kept with the change's reading, application/change_spec); the word rules (application/mark_asks) are the fast path before the run and the fallback when the model is off or fails. Plans nothing, meshes nothing: the routes' own tools make the asks (engines/gmsh/fea_region_tools, engines/shell_mark, engines/mark_rework, the requirements).
 # Collaborates with: application/change_spec.at_run_start (reads once per job, keeps the reading), application/pipeline_run (folds the asks into the run's notes), engines/fea_driver and engines/cfd_requirements (resolve before the requirements are read), application/mark_results (the "Understood: ..." of each mark's row).
 """A MARK'S WORDS ARE READ FOR WHAT THEY MEAN (docs/RULES.md VER-any6..VER-any8).
 
@@ -31,13 +31,10 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 RULE = "VER-any6"
-RULE_EVEN = "VER-any7"
-RULE_SMOOTH = "VER-any8"
 MODEL_NAME = "MarkIntent"
 #: the model's answer is waited for this long at most; past it the word rules' reading stands
 TIMEOUT_S = 90.0
 MAX_TOKENS = 2_000
-ROUTES = ("solid", "shell", "flow")
 #: the asks a mark can carry on each route (application/mark_asks kinds), as the model is told them
 CAN: dict[str, tuple[str, ...]] = {
     "solid": ("finer", "coarser", "size", "quality", "even", "smooth"),
@@ -61,16 +58,16 @@ _ABOUT = {
     "layers": '{"kind": "layers", "layers": 5} or {"kind": "layers", "layers_more": 2} or '
               '{"kind": "layers", "first_mm": 0.01} or {"kind": "layers", "first_factor": 0.5} - the wall layers there',
 }
-#: VER-mark33: on these routes a finer / size ask may run ALONG THE EDGE at the mark (engines/fea_local_rework makes
+#: VER-mark33: on these routes a finer / size ask may run ALONG THE EDGE at the mark (the region tools make
 #: it as bands parallel to that edge), told to the model as one more line
 ALONG_ROUTES = ("solid",)
 ALONG = ('- on a "finer" or "size" ask only, add "along": "edge" when they want it ALONG AN EDGE of the part that runs '
          'through the mark, not just at the spot ("finer along this edge", "refine the trailing edge", "the whole '
          'rim", "all along here"): it is then made in bands parallel to that whole edge, as far in from it as the mark '
          'is big. Leave it out for a spot ("finer here").')
-#: what a person can say at a mark instead, when their words map to nothing a mark can do
-SAY_INSTEAD = ('You can say "finer here", "coarser here", a size such as "2 mm here", "better shapes here", "even it out '
-               'with the cells around it" or "smoother sizes here".')
+#: what a mark can do, said when their words map to nothing a mark can do (wave 6: a plain fact, no phrase to type)
+MARK_CAN = ("A mark can make the mesh finer or coarser there, set a size in mm, give better element shapes, even the "
+            "cells out with those around them, or smooth how the sizes change.")
 CANNOT = "That can't be done at a spot yet, so nothing was changed there."
 #: a size measured round a mark within this share of the size at it: the area is already the size round it
 EVEN_SAME = 0.15
@@ -465,7 +462,7 @@ def with_understood(row: dict, ask: Mapping | None) -> dict:
     u = understood(ask)
     if (ask or {}).get("cannot"):
         row.update(status="not_done", said=(f"Understood: {u[:1].lower() + u[1:]} " if u else "") + CANNOT,
-                   measured=[], **{"try": SAY_INSTEAD})
+                   measured=[], **{"try": MARK_CAN})
         row.pop("why_not", None)
         return row
     a = ask or {}
@@ -494,6 +491,6 @@ SMOOTH_NEXT_BEST = ("This kind of mesh has no tool to smooth the sizes at a spot
 EVEN_SAID = "The size asked there was the size measured round it on the last mesh, {mm:.2g} mm."
 
 
-__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "ROUTES", "RULE", "RULE_EVEN", "RULE_SMOOTH", "SAY_INSTEAD",
+__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "RULE", "MARK_CAN",
            "checked", "fold", "items_of", "messages", "parse", "read", "read_sync", "resolve", "size_around_mm",
            "understood", "with_understood"]

@@ -34,19 +34,23 @@ def _discover() -> dict[str, EngineSpec]:
 
 ENGINE_CATALOG: dict[str, EngineSpec] = _discover()
 
-DEFAULT_ENGINE = "cfmesh"
-
-
 def engine_names() -> list[str]:
     return [n for n, sp in ENGINE_CATALOG.items() if sp.implemented]
 
 
-def all_engine_names() -> list[str]:
-    return list(ENGINE_CATALOG.keys())
+#: purposes the engineer's catalog does not describe, and the engine made for them
+_OUTSIDE_CATALOG = {"conjugate_heat_transfer": "snappy_multiregion"}
 
 
-def default_engine() -> str:
-    return DEFAULT_ENGINE
+def default_engine(purpose: str = "") -> str:
+    """The engine a run nobody chose one for starts on: the engineer's catalog default for its kind of job
+    (engineer/catalog.default_engine - hex core for flow, gmsh for structural FEA). A run whose purpose is not yet
+    known takes the flow default."""
+    from meshpipeline.engineer import catalog as CAT
+    key = str(purpose or "")
+    if key in _OUTSIDE_CATALOG:
+        return _OUTSIDE_CATALOG[key]
+    return CAT.default_engine("fea" if key == "structural" else "cfd")
 
 
 class UnknownEngineError(KeyError):
@@ -56,7 +60,7 @@ class UnknownEngineError(KeyError):
 def get_spec(name: str) -> EngineSpec:
     key = (name or "").strip().lower()
     if not key:
-        return ENGINE_CATALOG[DEFAULT_ENGINE]
+        return ENGINE_CATALOG[default_engine()]
     try:
         return ENGINE_CATALOG[key]
     except KeyError:
@@ -69,8 +73,8 @@ def spec_or_default(name: str) -> EngineSpec:
     try:
         return get_spec(name)
     except UnknownEngineError:
-        logger.warning("spec_or_default: unknown engine %r → default %r", name, DEFAULT_ENGINE)
-        return ENGINE_CATALOG[DEFAULT_ENGINE]
+        logger.warning("spec_or_default: unknown engine %r → default %r", name, default_engine())
+        return ENGINE_CATALOG[default_engine()]
 
 
 def engine_label(name: str, *, start: bool = False, article: str = "") -> str:
@@ -104,10 +108,6 @@ def catalog_menu() -> str:
 # engine_params: the declared-parameter machinery
 
 
-def validate_engine_params(engine: str, given: dict) -> list[str]:
-    return get_spec(engine).param_problems(given)
-
-
 def resolve_engine_params(engine: str, given: dict | None) -> dict:
     spec = get_spec(engine)
     out: dict[str, str] = {}
@@ -138,9 +138,3 @@ def engines_reworking_a_kept_base(purpose: str) -> list[str]:
     """The engines that rework an area inside the mesh they already built for this purpose
     (EngineSpec.reworks_kept_base_for)."""
     return [n for n in engine_names() if purpose in ENGINE_CATALOG[n].reworks_kept_base_for]
-
-
-def engines_allowing(param_key: str, value: str) -> list[str]:
-    return [n for n, sp in ENGINE_CATALOG.items() if sp.implemented
-            and any(p.key == param_key and value in p.values
-                    for p in sp.intake_params)]

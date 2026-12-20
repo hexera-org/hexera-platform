@@ -36,6 +36,9 @@ def test_a_hollow_pipe_said_inside_with_its_ends_unknown_asks_for_them_plainly()
     assert GC.said_flow_held("internal", ENDS, MEASURED, SAID) == ""
     assert "goes in and out" in GC.SAID_INSIDE_NO_ENDS and "around the part" in GC.SAID_INSIDE_NO_ENDS
     assert "Proceed" not in GC.SAID_INSIDE_NO_ENDS
+    # wave 6 F2 (decision 3): the way on is the panel, never a phrase to say nor "Tell me"
+    for line in (GC.SAID_INSIDE_NO_ENDS, GC.SAID_INSIDE_STILL_MEASURING):
+        assert "panel" in line and "say" not in line and "Tell me" not in line and '"' not in line
 
 
 def _facts(has_inside: bool) -> dict:

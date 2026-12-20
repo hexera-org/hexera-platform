@@ -1,6 +1,6 @@
 # Responsibility: VER-mark24 - a TRUE LOCAL change on a finished solid FEA (tetrahedral) mesh: one area re-meshed (finer, coarser, a given size, n elements through its wall, or better shapes) while every element outside it stays exactly as it was - the "hands" a marked-region change and an AI fix loop call.
 # Boundaries: works on a copy of the route's own mesh (engines/gmsh/abaqus_deck.SolidMesh, metres, 4- or 10-node tets in solver order) and the staged CAD read by gmsh; it never changes the mesh it is given, never raises out of apply_tool, and every gmsh fill runs in a child process with a time limit. It plans nothing and writes no deck itself (write_msh writes the gmsh mesh the route's writers read).
-# Collaborates with: engines/fea_quality (the element measures and limits the route delivers with), engines/fea_grading (the size-jump measure), engines/mark_rework + engines/fea_driver (the marked-region rework that calls it behind FEA_LOCAL_REWORK), docs/RULES.md VER-mark24.
+# Collaborates with: engines/fea_quality (the element measures and limits the route delivers with), engines/fea_grading (the size-jump measure), engines/fea_engineer + engineer/routes/gmsh_fea (Opus's local fixes and marked-region changes that call it), docs/RULES.md VER-mark24.
 """LOCAL RE-MESH OF A SOLID FEA MESH (VER-mark24).
 
 CONTRACT (what a caller passes and gets back; an AI fix loop codes against this and nothing else here)
@@ -56,21 +56,32 @@ Example
 """
 from __future__ import annotations
 
+import logging
 import math
-from contextvars import ContextVar
 import subprocess
 import sys
 import tempfile
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
-RULE = "VER-mark24"
-#: the route's growth per element layer (engines/fea_plan.GROWTH); VER-mark27: the new elements are sized with it and
-#: with_room gives the area the room it needs, so the size meets the kept elements' at the seam
+logger = logging.getLogger(__name__)
+
+#: the route's growth per element layer when the caller sets none (engines/fea_plan.GROWTH); VER-mark27: the new
+#: elements are sized with it and with_room gives the area the room it needs, so the size meets the kept elements' at
+#: the seam
 GROWTH = 1.3
+#: the growth this tool call grades at: the caller's own (apply_tool's "growth" arg - Opus's set_growth on its rework,
+#: clean-out fea R1, 20 Dec), else GROWTH
+_GROWTH: ContextVar[float] = ContextVar("region_growth", default=GROWTH)
+
+
+def growth_now() -> float:
+    """The growth per element layer the running tool grades at (apply_tool's "growth", else GROWTH)."""
+    return float(_GROWTH.get())
 #: the 6 edges of a tetrahedron in the solver's midside order
 EDGES = ((0, 1), (1, 2), (2, 0), (0, 3), (1, 3), (2, 3))
 #: a tetrahedron's faces, face k opposite corner k
@@ -84,10 +95,6 @@ SPLIT_AT, COLLAPSE_AT = 4.0 / 3.0, 4.0 / 5.0
 SURFACE_FINER, MILD_FINER = 0.85, 1.6
 #: rounds of split / collapse / flip / smooth on the surface patch
 SURFACE_ROUNDS = 10
-#: VER-mark34: a triangle whose three edges are all over SEED_AT times the size wanted there is cut into four like it
-#: before the passes (halved, its edges stay at or over COLLAPSE_AT times the size: never collapsed back), up to
-#: SEED_LEVELS times
-RULE_SEED = "VER-mark34"
 SEED_AT = 1.6
 SEED_LEVELS = 3
 #: a size is reached when the measure there is within this share of the size asked
@@ -231,7 +238,7 @@ CAD_FILES = ("geometry.step", "geometry.brep")
 def load_run(ws: str | Path, scale: float = 1.0):
     """(the route's mesh of a finished run as a SolidMesh, its Cad) from the workspace's mesh.msh and its CAD. A CAD
     gmsh cannot read ("Could not fix wire") never ends the change (VER-mark26): the run's .brep is read instead, else
-    the change runs with no CAD (cad None: surface nodes stay on the old surface, said by load_run_note). A CAD whose
+    the change runs with no CAD (cad None: surface nodes stay on the old surface; why is logged). A CAD whose
     faces are not the mesh's is not used. Raises only when the mesh itself cannot be read."""
     import gmsh
 
@@ -270,17 +277,9 @@ def load_run(ws: str | Path, scale: float = 1.0):
             cad._mine = True                     # its close() ends the gmsh this read started
         elif gmsh.isInitialized():
             gmsh.finalize()
-    LOAD_NOTES[id(mesh)] = "; ".join(why)
+    if why:
+        logger.info("fea region tools: %s", "; ".join(why))
     return mesh, cad
-
-
-#: id(mesh) -> what load_run said about its CAD ("" when the STEP was read)
-LOAD_NOTES: dict[int, str] = {}
-
-
-def load_run_note(mesh) -> str:
-    """Plain words on the CAD a loaded run was read with: "" when its STEP was, else why not and what was used."""
-    return LOAD_NOTES.get(id(mesh), "")
 
 
 # ------------------------------------------------------------------------------------------------ the mesh as rows
@@ -379,9 +378,11 @@ def _edge_len(X: np.ndarray, C: np.ndarray) -> np.ndarray:
     return np.stack([np.linalg.norm(X[C[:, a]] - X[C[:, b]], axis=1) for a, b in EDGES], axis=1)
 
 
-def graded_reach(h_a, h_b, growth: float = GROWTH):
-    """VER-mark27: the distance a size needs to grade from h_a to h_b (either way) at `growth` a layer: n whole layers
-    from the smaller to the larger, h_small x (growth^n - 1) / (growth - 1). Element-wise on arrays."""
+def graded_reach(h_a, h_b, rate: float | None = None):
+    """VER-mark27: the distance a size needs to grade from h_a to h_b (either way) at `rate` a layer (the running
+    tool's growth() when None): n whole layers from the smaller to the larger, h_small x (rate^n - 1) / (rate - 1).
+    Element-wise on arrays."""
+    growth = growth_now() if rate is None else float(rate)
     a, b = np.maximum(np.asarray(h_a, float), 1e-12), np.maximum(np.asarray(h_b, float), 1e-12)
     lo, hi = np.minimum(a, b), np.maximum(a, b)
     n = np.ceil(np.log(hi / lo) / np.log(growth) - 1e-9)
@@ -1104,42 +1105,6 @@ def _jumps(X: np.ndarray, C: np.ndarray) -> dict:
     return size_jumps(X, C) if len(C) else {}
 
 
-def wall_thickness(mesh, region) -> float | None:
-    """The wall's thickness at the region (m): from each node of the part's surface in the region, along the surface's
-    inward normal there, to the next boundary triangle of the whole mesh - the median."""
-    ix = _Ix(mesh)
-    rows = _rows(region)
-    on = np.zeros(len(ix.X), bool)
-    on[ix.C[rows].ravel()] = True
-    tsel = on[ix.T].all(axis=1)
-    if not tsel.any():
-        return None
-    # each surface triangle's normal pointed into the solid (towards the middle of the element standing on it)
-    fk = _key3(ix.C[:, TET_FACES].reshape(-1, 3), len(ix.X))
-    o = np.argsort(fk)
-    tk = _key3(ix.T, len(ix.X))
-    at = o[np.clip(np.searchsorted(fk[o], tk), 0, len(fk) - 1)]
-    found = fk[at] == tk
-    tet = at // 4
-    A, B, Cc = ix.X[ix.T[:, 0]], ix.X[ix.T[:, 1]], ix.X[ix.T[:, 2]]
-    n = np.cross(B - A, Cc - A)
-    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-300)[:, None]
-    inside = ix.X[ix.C[tet]].mean(axis=1) - (A + B + Cc) / 3.0
-    n *= np.where(np.einsum("ij,ij->i", n, inside) < 0, -1.0, 1.0)[:, None]
-    pick = np.flatnonzero(tsel & found)
-    if len(pick) > WALL_RAYS:
-        pick = pick[np.linspace(0, len(pick) - 1, WALL_RAYS).astype(int)]
-    # each ray walked through the solid's own tets, face to face, until it leaves the part (exact, a few layers each)
-    nb = _neighbours(ix.C, len(ix.X))
-    th = []
-    for i in pick.tolist():
-        s = (A[i] + B[i] + Cc[i]) / 3.0
-        t = _walk(ix.X, ix.C, nb, int(tet[i]), s, n[i])
-        if t is not None:
-            th.append(t)
-    return float(np.median(th)) if th else None
-
-
 #: the most rays wall_thickness walks
 WALL_RAYS = 300
 
@@ -1306,7 +1271,7 @@ def _kept_faces(ix: _Ix, on_r: np.ndarray, core_pts: np.ndarray | None, hs: np.n
         return None, None
     h_marked = float(np.median(hs[np.unique(ix.T[rt[np.isin(ix.tag[rt], marked)]].ravel())]))
     finer = [t for t in np.unique(ix.tag[rt]).tolist() if t not in set(marked.tolist())
-             and float(np.median(hs[np.unique(ix.T[rt[ix.tag[rt] == t]].ravel())])) < h_marked / GROWTH]
+             and float(np.median(hs[np.unique(ix.T[rt[ix.tag[rt] == t]].ravel())])) < h_marked / growth_now()]
     keep = rt[np.isin(ix.tag[rt], finer)]
     if not len(keep):
         return None, None
@@ -1336,7 +1301,7 @@ def _sizing(ix: _Ix, sel: np.ndarray, target: float | None, core_pts: np.ndarray
     edge_nodes = np.flatnonzero(on_k & on_r)
     hs, _e = node_sizes(ix.X, ix.C)
     hs = _surface_capped(ix, hs)
-    g = GROWTH - 1.0
+    g = growth_now() - 1.0
     tb = cKDTree(ix.X[edge_nodes]) if len(edge_nodes) else None
     hb = hs[edge_nodes] if len(edge_nodes) else np.zeros(0)
     tc = cKDTree(core_pts) if core_pts is not None and len(core_pts) else None
@@ -1885,12 +1850,12 @@ def _run(mesh, cad, rows: np.ndarray, *, target_m, mode, core_rows, surface, opt
             status = "partly" if moved_right else "not_done"
             said = (f"; reached {_mm(a)} mm there, not {_mm(target_m)} mm: the region gives the size "
                     f"{_mm(target_m)} mm too little room to grade from the kept elements round it at "
-                    f"{GROWTH}x a layer" if moved_right else
+                    f"{growth_now():g}x a layer" if moved_right else
                     f"; the size there is {_mm(a)} mm, the {_mm(target_m)} mm asked was not reached")
     jb, ja = ch["jump"]
-    if ja is not None and jb is not None and ja > max(jb, round(GROWTH * 1.15, 3)) + JUMP_SLACK:
+    if ja is not None and jb is not None and ja > max(jb, round(growth_now() * 1.15, 3)) + JUMP_SLACK:
         lim_note = (f"; the size steps by up to {ja:.2f}x between neighbours at the region's edge (it was "
-                    f"{jb:.2f}x; the route's rule is {GROWTH}x a layer)")
+                    f"{jb:.2f}x; the route's rule is {growth_now():g}x a layer)")
         if status == "done":
             status = "partly"
     grown = ch["elements"][0] - len(rows)
@@ -2816,13 +2781,6 @@ def _wall_after(mesh0, core_rows: np.ndarray, res: ToolResult) -> dict | None:
 
 
 # ------------------------------------------------------------------------------------------------ bands along an edge
-#: VER-mark31, A CHANGE ALONG AN EDGE IS BANDS PARALLEL TO THAT EDGE, NEVER A ROW OF BALLS (10 Dec). An area that runs
-#: along an edge of the part - at least EDGE_LONG times farther along it than it reaches in from it (the reach: where
-#: EDGE_REACH_PCT of its elements lie) - is re-meshed by the distance from that edge: finest at the edge, each band
-#: farther in at its own size, growing at GROWTH past the last. An area along under EDGE_WHOLE_SHARE of the edge is
-#: held to its own stretch of it. The AI loop's thin-wall fix was the flagged elements grown two layers: lumpy blobs
-#: along a blade's trailing edge, 2.78 through where 3 were asked, the worst line 1.9.
-RULE_EDGE = "VER-mark31"
 EDGE_LONG = 3.0
 EDGE_REACH_PCT = 95.0
 EDGE_WHOLE_SHARE = 0.5
@@ -2995,7 +2953,7 @@ def plan_edge_band(mesh, args: dict) -> dict | str:
             return "no wall was found along the edge, so no size could be set from it"
         bands[-1] = (reach, bands[-1][1])
     R, S = np.array([r for r, _ in bands]), np.array([v for _, v in bands])
-    g = GROWTH - 1.0
+    g = growth_now() - 1.0
 
     def law_at(f: float) -> Callable:
         """The size wanted at any point, every band at `f` times its size."""
@@ -3144,6 +3102,7 @@ def apply_tool(mesh, cad, name: str, args: dict) -> ToolResult:
             return ToolResult(False, mesh, note=f"no tool named {name!r}; tools: {', '.join(REGION_TOOLS)}")
         args = dict(args or {})
         _MOST.set(int(args.pop("most_elements")) if args.get("most_elements") else None)
+        _GROWTH.set(float(args.pop("growth")) if args.get("growth") else GROWTH)
         if "region" in spec["args"] and name != "improve_quality" and not len(_rows(args.get("region"))):
             return ToolResult(False, mesh, note="the region is empty")
         return spec["run"](mesh, cad, args)
@@ -3301,9 +3260,9 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
         gmsh.model.remove()
 
 
-__all__ = ["region_asks", "region_cap", "region_fits", "WALL_PCT", "Cad", "REGION_TOOLS", "RULE", "Region", "ToolResult", "apply_tool", "grow", "load_run", "n_through_size",
+__all__ = ["region_asks", "region_cap", "region_fits", "WALL_PCT", "Cad", "REGION_TOOLS", "Region", "ToolResult", "apply_tool", "grow", "load_run", "n_through_size",
            "edge_of", "plan_edge_band", "region_from_ball", "region_from_box", "region_from_faces", "through_layers", "wall_layers",
-           "wall_thickness", "with_room", "worst_cluster", "write_msh"]
+           "with_room", "worst_cluster", "write_msh"]
 
 
 if __name__ == "__main__" and len(sys.argv) == 4 and sys.argv[1] == "fill":

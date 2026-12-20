@@ -43,7 +43,13 @@ WIDE_GAP_SHARE = 0.05
 QUALITY_LIMITS = ("max_non_ortho", "max_skewness", "max_aspect_ratio", "min_quality", "max_growth")
 DOMAIN_SIDES = ("upstream", "downstream", "sides", "top", "bottom")
 AXES = ("+x", "-x", "+y", "-y", "+z", "-z")
-CELLS_NEED_OK = 20_000_000
+
+
+def cells_need_ok() -> int:
+    """The count past which a count target needs the user's OK: the cells built without asking, read where it lives
+    (settings/policy.CELL_BUILD_WITHOUT_ASKING), never copied (clean-out wave 3, end_to_end R11)."""
+    from meshpipeline.settings.policy import CELL_BUILD_WITHOUT_ASKING
+    return int(CELL_BUILD_WITHOUT_ASKING)
 
 
 def quote_found(quote: str, said: list[str]) -> bool:
@@ -244,9 +250,16 @@ class Checker:
                 add("elements: a count above 0")
             else:
                 add(self.source(c, "elements"))
-                if n > CELLS_NEED_OK and (c.get("sources") or {}).get("elements", {}).get("from") != "user":
-                    add(f"{int(n):,} elements is above about {CELLS_NEED_OK:,}: that needs the user's OK - ask them")
+                ok = cells_need_ok()
+                if n > ok and (c.get("sources") or {}).get("elements", {}).get("from") != "user":
+                    add(f"{int(n):,} elements is above about {ok:,}: that needs the user's OK - ask them")
                 w.append("counts are approximate: the mesher scales every size together to get near it")
+        elif op == "time_allowance":
+            m = _num(c.get("minutes"))
+            if m is None or m <= 0:
+                add("minutes: the wrapped attempt's minutes, above 0")
+            else:
+                add(self.source(c, "minutes"))
         elif op == "optimise":
             if str(c.get("method") or "") not in OPTIMISE_METHODS:
                 add("method: one of " + ", ".join(OPTIMISE_METHODS))

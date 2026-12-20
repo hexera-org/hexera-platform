@@ -160,7 +160,7 @@ class Context(_Shape):
 
 
 # ------------------------------------------------------------------------------------------------------------ 8.2
-BuildStatus = Literal["building", "passed", "notes", "not_delivered", "stopped"]
+BuildStatus = Literal["building", "passed", "notes", "concerns", "not_reviewed", "not_delivered", "stopped"]
 WorkerMode = Literal["as_set", "fix", "free"]
 
 

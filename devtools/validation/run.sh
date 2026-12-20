@@ -80,7 +80,7 @@ run_in_image() {
   docker run --rm --network "${RUN_NETWORK:-bridge}" \
     --user "$(id -u):$(id -g)" -e HOME=/tmp \
     -v "$REPO:/src:ro" -v "$RESULTS_DIR:/out" -w /src \
-    -e DEEPSEEK_API_KEY=x -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
+    -e DEEPINFRA_API_KEY=x -e POSTGRES_PASSWORD=x \
     `# compose refuses to render without it, by design - and the parity test SKIPS when the` \
     `# render fails, so omitting it silently retires the contract on any host, not just this one` \
     -e APP_VERSION="$VERSION" \

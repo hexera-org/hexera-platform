@@ -7,33 +7,35 @@ from __future__ import annotations
 from pathlib import Path
 
 from meshpipeline.api.v1.geometry import (
-    CONTINUE_TEXT,
-    DRAWING_MARK,
-    HOLD_REPLY,
     ConfirmedOpening,
     ConfirmIn,
     confirmation_message,
     patches_from,
-    purpose_from,
-    should_hold,
 )
 from meshpipeline.application import geometry_hold as gf_hold
+from meshpipeline.application.geometry_hold import (
+    CONTINUE_TEXT,
+    DRAWING_MARK,
+    HOLD_REPLY,
+    hold_decision,
+    purpose_from,
+)
 from meshpipeline.contracts import geometry_fields as gf
 
 
 # ---------------------------------------------------------------------------- the hold ----
 def test_the_first_answer_holds_while_the_check_is_pending_or_scouted():
-    assert should_hold({"status": "pending"}, None, None) is True
-    assert should_hold({"status": "scouted"}, None, None) is True
+    assert hold_decision({"status": "pending"}, None, None) == "queue"
+    assert hold_decision({"status": "scouted"}, None, None) == "queue"
 
 
 def test_nothing_holds_once_the_naming_was_asked_or_the_check_is_done():
-    assert should_hold({"status": "scouted"}, {"requested_at": 1}, None) is False
-    assert should_hold({"status": "scouted"}, None, {"confirmed_at": 1}) is False
-    assert should_hold({"status": "ready", "named": True}, None, None) is False
-    assert should_hold({"status": "failed"}, None, None) is False
-    assert should_hold({"status": "unsupported"}, None, None) is False
-    assert should_hold(None, None, None) is False
+    assert hold_decision({"status": "scouted"}, {"requested_at": 1}, None) != "queue"
+    assert hold_decision({"status": "scouted"}, None, {"confirmed_at": 1}) != "queue"
+    assert hold_decision({"status": "ready", "named": True}, None, None) != "queue"
+    assert hold_decision({"status": "failed"}, None, None) != "queue"
+    assert hold_decision({"status": "unsupported"}, None, None) != "queue"
+    assert hold_decision(None, None, None) != "queue"
 
 
 def test_the_users_words_are_every_user_message_so_far():
@@ -62,7 +64,7 @@ def test_every_confirmable_field_in_the_registry_is_on_the_confirm_model():
 def test_the_form_spec_carries_what_the_console_needs():
     spec = gf.form_spec()
     keys = [s["key"] for s in spec]
-    assert keys == list(gf.FIELD_KEYS)
+    assert keys == [f.key for f in gf.FIELDS]
     axis = next(s for s in spec if s["key"] == "flow_axis")
     assert axis["applies"] == "external" and ["unknown", "not sure"] in axis["options"]
 
@@ -147,6 +149,6 @@ def test_a_message_during_the_drawing_waits_and_one_after_the_grace_does_not():
 
 
 def test_the_console_strips_the_same_marks_the_api_writes():
-    js = (Path(__file__).resolve().parents[3] / "ui" / "js" / "render" / "geometry_form.js").read_text()
+    js = (Path(__file__).resolve().parents[3] / "apps" / "console" / "public" / "static" / "js" / "render" / "geometry_form.js").read_text()
     assert f'DRAWING_MARK = "{DRAWING_MARK}"' in js
     assert 'CONFIRMED_MARK = "GEOMETRY CHECK (confirmed by the user):"' in js

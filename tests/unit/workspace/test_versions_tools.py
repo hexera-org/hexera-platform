@@ -1,6 +1,6 @@
 # Responsibility: Verify engineer/ws_tools/versions: no version is saved and no family started without the user's
 #   Proceed on that card (fake Opus calls), the cards go out through the registry, compute_gci answers from the user's
-#   numbers, and the study_ended / turn_end hooks send the family table and the winner's offer.
+#   numbers, and the study_ended hook sends the family table (a study's winner is Opus's to offer).
 from __future__ import annotations
 
 import asyncio
@@ -95,28 +95,25 @@ def test_compute_gci_from_the_users_numbers_and_cell_counts(env):
     assert "exactly three" in env.T.compute_gci(env.session(), {"values": [1, 2], "h": [1, 2]})["error"]
 
 
-def test_study_ended_from_sync_code_runs_to_its_end_and_turn_end_sends_the_offer(env):
-    """The study engine calls study_ended through the sync run_hooks with no loop running; the session awaits
-    turn_end."""
+def test_a_studys_end_from_sync_code_puts_up_no_code_made_version_card(env):
+    """The study engine calls study_ended through the sync run_hooks with no loop running. A study's winner is Opus's
+    to offer (lead decision 4, application R6): no version card appears at the study's end or at the lead's turn end."""
     st = env.studies.create_study(SID, kind="study", name="Best shape", aim=None, limits=[], vary=[],
                                   worker_mode="fix", plan="", budget_builds=6, card_numbers=["cells"])
     env.studies.end(st["id"], best={"build": 14, "why": "Best shape."}, status="ended")
     assert env.T.on_study_ended(st["id"]) is None
-    assert env.cards == []                                  # waits for the lead's turn to end
-    asyncio.run(env.T.on_turn_end(env.session(role="worker"), "done"))   # a worker's turn sends nothing
     assert env.cards == []
-    asyncio.run(env.T.on_turn_end(env.session(), "done"))
-    assert [c["kind"] for _s, c in env.cards] == ["version"]
+    assert not hasattr(env.T, "on_turn_end")
 
 
-async def test_study_ended_inside_a_running_loop_runs_on_its_own_thread(env):
+async def test_a_stopped_study_inside_a_running_loop_runs_on_its_own_thread_and_offers_nothing(env):
     st = env.studies.create_study(SID, kind="study", name="Best shape", aim=None, limits=[], vary=[],
                                   worker_mode="fix", plan="", budget_builds=6, card_numbers=["cells"])
     env.studies.end(st["id"], best={"build": 14, "why": "Best shape."}, status="stopped")
     th = env.T.on_study_ended(st["id"])
     assert th is not None
     await asyncio.to_thread(th.join, 30)
-    assert [c["kind"] for _s, c in env.cards] == ["version"]
+    assert env.cards == []
 
 
 def test_the_tools_and_hooks_are_registered(env):
@@ -128,6 +125,6 @@ def test_the_tools_and_hooks_are_registered(env):
     assert all(reg.registered(n).roles == frozenset({"lead"}) for n in names)
     assert names <= {spec["function"]["name"] for spec in reg.tools("lead")}
     assert not names & {spec["function"]["name"] for spec in reg.tools("worker")}
-    hooked = {name: [getattr(fn, "__module__", "") for fn in reg._ordered(name)] for name in ("study_ended", "turn_end")}
-    assert all(env.T.__name__ in mods for mods in hooked.values())
+    assert env.T.__name__ in [getattr(fn, "__module__", "") for fn in reg._ordered("study_ended")]
+    assert env.T.__name__ not in [getattr(fn, "__module__", "") for fn in reg._ordered("turn_end")]
     assert "Versions." in reg.prompt_text("lead") and "Versions." not in reg.prompt_text("worker")

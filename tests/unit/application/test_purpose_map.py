@@ -66,26 +66,30 @@ def test_unclear_words_get_one_question_and_never_a_second():
     first = [{"role": "assistant", "content": "What are you meshing this for?"},
              {"role": "user", "content": "thermal"}]
     reading = pm.reading_for(first)
-    assert pm.question_for(reading, first) == pm.THERMAL_QUESTION
+    assert not reading.settled and pm.QUESTIONS.get(reading.ask) == pm.THERMAL_QUESTION
     # answered with a button: settled
     clicked = first + [{"role": "assistant", "content": pm.THERMAL_QUESTION},
-                       {"role": "user", "content": pm.THERMAL_CHOICES[1][1]}]
+                       {"role": "user", "content": "Heat moving through a solid part"}]
     r2 = pm.reading_for(clicked)
     assert r2.route == pm.ROUTE_FEA and r2.heat_in_solid
     clicked = first + [{"role": "assistant", "content": pm.THERMAL_QUESTION},
-                       {"role": "user", "content": pm.THERMAL_CHOICES[0][1]}]
+                       {"role": "user", "content": "Cooling with air or liquid"}]
     assert pm.reading_for(clicked).route == pm.ROUTE_ELECTRONICS
     # answered with something still unclear: the generic path, no second question
     vague = first + [{"role": "assistant", "content": pm.THERMAL_QUESTION},
                      {"role": "user", "content": "not sure"}]
     r3 = pm.reading_for(vague)
-    assert r3.route == pm.ROUTE_FLOW and pm.question_for(r3, vague) == ""
+    assert r3.route == pm.ROUTE_FLOW and r3.settled
 
 
-def test_the_domain_question_buttons_settle_it():
+#: the two answers the domain question's old buttons sent, now typed: each still settles it
+_DOMAIN_ANSWERS = (("CFD", "A fluid flowing through or around the part (CFD)"), ("FEA", "The part's strength, stress or vibration (FEA)"))
+
+
+def test_the_domain_question_answers_settle_it():
     first = [{"role": "user", "content": "simulation"}]
-    assert pm.question_for(pm.reading_for(first), first) == pm.DOMAIN_QUESTION
-    for (_label, send), route in zip(pm.DOMAIN_CHOICES, (pm.ROUTE_FLOW, pm.ROUTE_FEA)):
+    assert pm.QUESTIONS.get(pm.reading_for(first).ask) == pm.DOMAIN_QUESTION
+    for (_label, send), route in zip(_DOMAIN_ANSWERS, (pm.ROUTE_FLOW, pm.ROUTE_FEA)):
         msgs = first + [{"role": "assistant", "content": pm.DOMAIN_QUESTION},
                         {"role": "user", "content": send}]
         assert pm.reading_for(msgs).route == route
@@ -96,7 +100,7 @@ def test_the_answer_to_the_question_holds_after_the_next_reply():
     and the next reply ("Millimetres.") put the part back on the flow route - its check card
     showed the far field, the ground and the stickers. The answer is the reply to the question,
     not the latest message."""
-    for (_label, send), route in zip(pm.DOMAIN_CHOICES, (pm.ROUTE_FLOW, pm.ROUTE_FEA)):
+    for (_label, send), route in zip(_DOMAIN_ANSWERS, (pm.ROUTE_FLOW, pm.ROUTE_FEA)):
         msgs = [{"role": "assistant", "content": "Geometry received. What are you meshing this for?"},
                 {"role": "user", "content": "Shaft with an impeller on it, stress please"},
                 {"role": "assistant", "content": pm.DOMAIN_QUESTION},
@@ -189,4 +193,4 @@ def test_a_later_message_naming_cfd_on_a_pipe_bend_changes_to_cfd():
 def test_the_site_message_reaches_no_question():
     messages = [{"role": "user", "content": "CFD mesh for water flowing through this pipe bend"}]
     reading = pm.reading_for(messages)
-    assert reading.route == pm.ROUTE_FLOW and pm.question_for(reading, messages) == ""
+    assert reading.route == pm.ROUTE_FLOW and reading.settled

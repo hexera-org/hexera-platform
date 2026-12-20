@@ -45,11 +45,7 @@ class CloudRunMeshExecutor:
     # thing that may call this one.
 
     def run(self, workspace, *, engine: str, timeout: int, operation_key: str) -> dict:
-        from meshpipeline.application.mesh_execution_shadow import run_with_shadow_profile
-        return run_with_shadow_profile(
-            workspace, engine,
-            lambda: run_mesh_remote(workspace, engine=engine, timeout=timeout,
-                                    operation_key=operation_key))
+        return run_mesh_remote(workspace, engine=engine, timeout=timeout, operation_key=operation_key)
 
     def remote_state(self, operation_key: str) -> str | None:
         """What became of the run under `operation_key`, read from its exchange (RUN-4, for a new
@@ -972,7 +968,7 @@ def _exchange(workspace, *, engine: str, timeout: int, operation_key: str,
         if isinstance(exc, MachineRefused):
             # RUN-16: Compute Engine refused the machine this plan needs, and no rung below it holds the plan
             # (mesh_machine.fallback): said in seconds, as never started - the engine's passes stop on it
-            # (snappy drivers._stop_on_launch_failure) instead of waiting VM_START_S on each
+            # (the build comes back as never started) instead of waiting VM_START_S on each
             return {**_fail(engine, f"{type(exc).__name__}: {exc}"), "machine_refused": RULE_REFUSED,
                     "launch_failed": ("the larger machine this mesh needs is not available right now "
                                       f"({str(exc)[:200]})")}

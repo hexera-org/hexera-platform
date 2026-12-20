@@ -19,12 +19,10 @@ def _knife_edge_pair():
     return P, np.array([[0, 1, 2], [0, 3, 4]])
 
 
-def test_a_far_edge_through_a_triangle_sharing_one_corner_is_a_crossing(monkeypatch):
+def test_a_far_edge_through_a_triangle_sharing_one_corner_is_a_crossing():
     P, F = _knife_edge_pair()
     assert PL.crossing_triangles(P, F).tolist() == [0, 1]
     assert PL.crossing_triangles(P, F[::-1]).tolist() == [0, 1]            # either way round
-    monkeypatch.setattr(PL, "SHARED_CORNER_CROSSING", False)
-    assert PL.crossing_triangles(P, F).tolist() == []                       # what the check read before
 
 
 def test_neighbours_sharing_a_corner_or_an_edge_on_a_plain_wall_do_not_cross():

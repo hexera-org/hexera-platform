@@ -100,7 +100,7 @@ export function checksWindow(deps) {
     const checks = (build && Array.isArray(build.checks)) ? build.checks : [];
     if (!checks.length) {
       line(build.status === "building" ? `#${n} is still building. Its checks come when it ends.`
-                                       : `No checks were set for #${n}. Tell Opus the limits in the chat and they are checked on the next build.`);
+                                       : `No checks were set for #${n}. Limits given to Opus in the chat are checked on the next build.`);
       return;
     }
     const s = q(".ws-chk-s");

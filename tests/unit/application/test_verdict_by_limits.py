@@ -1,5 +1,9 @@
 # Responsibility: Verify the verdict by measured limits (docs/RULES.md VER-1..4): it always decides, so a review cannot change a status, cause a rebuild, a bonus attempt or a retry, or fail a job; the verdict follows from the measured numbers alone and replays from the why record.
 # Boundaries: routing after the review, terminal status, the closing message and record, the API readers, best-mesh ranking and the why record. Pure; nothing meshes.
+# KEPT-ROUTE STATES (clean-out wave 3, 20 Dec, lead decisions 7 and 10): the older review's routing and the verdict
+# by limits run here on REAL kept runs - a 2D external flow on cfMesh (the 'empty' front/back patch a 2D intake
+# declares) and an FEA shell the geometry stage settled - with the owner the run's start records, never a forged one.
+# A 3D snappyHexMesh run or an FEA solid is Opus's (tests/unit/pipeline/test_older_routes_pipeline_runtime.py).
 from __future__ import annotations
 
 import logging
@@ -10,7 +14,7 @@ from meshpipeline.application import final_result as fr
 from meshpipeline.application import review_delivery as rd
 from meshpipeline.contracts import decision_record as dr
 from meshpipeline.engines import verdict_limits as vl
-from meshpipeline.pipeline import graph
+from meshpipeline.pipeline import graph, opus_run
 
 jlog = logging.getLogger(__name__)
 
@@ -37,10 +41,10 @@ def _manifest(**quality) -> dict:
 
 
 def _state(**over) -> dict:
-    s = {"job_id": "v1", "engine": "snappy", "purpose": "external_cfd",
-         "flow_topology": "external", "engine_source": "suggested_confirmed",
+    s = {"job_id": "v1", "engine": "cfmesh", "purpose": "external_cfd", "dimensionality": "2D",
+         "input_kind": "body-surface", "flow_topology": "external", "engine_source": "suggested_confirmed",
          "intake_patches": [{"name": "aircraft", "type": "wall"},
-                            {"name": "farfield", "type": "farfield"}],
+                            {"name": "farfield", "type": "farfield"}, {"name": "frontAndBack", "type": "empty"}],
          "request_txt": "Cruise aero on this wing, 5 prism layers.", "review_brief_txt": "",
          "api_failure": "", "executor_success": True, "executor_failed_gate": "",
          "reviewer_verdict": "FAIL", "retry_count": 0,
@@ -48,7 +52,9 @@ def _state(**over) -> dict:
          "user_dispute": {}, "engine_ladder": {}, "review_history": [],
          "mesh_manifest": _manifest()}
     s.update(over)
-    return s
+    owner = opus_run.owner_of(s)
+    assert owner == opus_run.OWNER_KEPT, "the fixture is Opus's run, not a kept one"
+    return {**s, opus_run.RUN_OWNER: owner}
 
 
 def _final(state: dict, status: str = "succeeded") -> fr.FinalResult:
@@ -58,7 +64,7 @@ def _final(state: dict, status: str = "succeeded") -> fr.FinalResult:
                            fr.reviewer_notes_caveat(outcome)) if c]
     return fr.build_final_result(
         job_id="j", owner_id="o", status=fr.TerminalStatus(status), engine=state["engine"],
-        purpose=state["purpose"], dimensionality="3D", approved_snapshot_id="",
+        purpose=state["purpose"], dimensionality=state.get("dimensionality") or "2D", approved_snapshot_id="",
         executor_success=bool(state.get("executor_success")),
         reviewer_verdict=state.get("reviewer_verdict", ""),
         failed_gate=state.get("executor_failed_gate", ""), api_failure=state.get("api_failure", ""),
@@ -80,9 +86,13 @@ def test_a_failing_review_ends_the_run_at_every_attempt(retry_count):
     assert graph.route_after_reviewer(state) == graph._END
 
 
+#: the graph's dispute and review routes are a kept route's (a shell): Opus's runs end on Opus's own review
+_SHELL = {"engine": "gmsh", "purpose": "structural", "flow_topology": "", "dimensionality": "3D", "fea_mesh_as": "shell"}
+
+
 def test_a_users_dispute_still_rebuilds():
     # the user asked for the rebuild; the review only says what to look at
-    state = _state(user_dispute={"mode": "rebuild"})
+    state = _state(user_dispute={"mode": "rebuild"}, **_SHELL)
     assert graph.route_after_reviewer(state) == "node_classifier"
 
 
@@ -98,14 +108,14 @@ def test_a_review_that_could_not_finish_ends_the_run(marker):
 def test_a_disputes_review_that_could_not_finish_is_looked_at_again_or_ends():
     # a dispute keeps its own routing: its review feeds the rebuild the user asked for
     state = _state(api_failure="<<API_FAILURE:reviewer_timeout>>", reviewer_verdict="",
-                   user_dispute={"mode": "rebuild"})
+                   user_dispute={"mode": "rebuild"}, **_SHELL)
     assert graph.route_after_reviewer(state) in ("node_review_retry", "node_failure_handler")
 
 
 def test_the_review_route_is_in_the_why_record():
     dr._CITED.pop("v5-why", None)
     graph.route_after_reviewer(_state(job_id="v5-why", api_failure="reviewer_stalled",
-                                      reviewer_verdict=""))
+                                      reviewer_verdict="", **_SHELL))
     rows = [e for e in dr.cited_for("v5-why") if e["stage"] == "review_route"]
     assert rows and rows[0]["rule"] == "VER-5" and rows[0]["value"] == "end"
     assert rows[0]["inputs"]["review_concluded"] is False
@@ -282,7 +292,9 @@ def _fea_state(**quality) -> dict:
          "fea_min_scaled_jacobian": 0.3, "fea_max_jacobian_ratio": 1.5, "fea_max_aspect_ratio": 4.0,
          "fea_min_dihedral_deg": 12.0, "fea_max_dihedral_deg": 150.0, "fea_rules_short": 0}
     q.update(quality)
-    return _state(engine="gmsh", purpose="structural", flow_topology="", reviewer_verdict="PASS",
+    # an FEA shell the geometry stage settled (a kept route; an FEA solid is Opus's)
+    return _state(engine="gmsh", purpose="structural", flow_topology="", dimensionality="3D", fea_mesh_as="shell",
+                  input_kind="solid-body", intake_patches=[], reviewer_verdict="PASS",
                   reviewer_axis_findings=[{"axis_key": "right_part", "passed": True}],
                   mesh_manifest={"quality": q})
 
@@ -371,7 +383,7 @@ def _recorded_final(state: dict) -> fr.FinalResult:
                     fr.measured_verdict_caveat(outcome), fr.reviewer_notes_caveat(outcome)) if c]
     return fr.build_final_result(
         job_id="j", owner_id="o", status=fr.TerminalStatus.succeeded, engine=state["engine"],
-        purpose=state["purpose"], dimensionality="3D", approved_snapshot_id="",
+        purpose=state["purpose"], dimensionality=state.get("dimensionality") or "2D", approved_snapshot_id="",
         executor_success=True, reviewer_verdict=fr.recorded_review_verdict(outcome),
         failed_gate="", api_failure="", attempts=state["retry_count"], attempts_max=3,
         required_ready=True, delivered_types=["mesh_bundle"], optional_warnings=[],

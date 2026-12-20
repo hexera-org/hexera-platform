@@ -3,12 +3,12 @@ from __future__ import annotations
 
 import uuid
 from contextlib import asynccontextmanager
-from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from tests.unit.agents.intake import kept_part
 
 import meshpipeline.agents.intake.message as msg
 import meshpipeline.api.v1.chat as chat_mod
@@ -28,15 +28,16 @@ async def _db():
 
 
 def _session(**over):
-    base = {"id": SID, "owner_id": "alice", "job_id": None,
-            "messages": [{"role": "user", "content": "hi"}],
-            "request_txt": "", "review_brief_txt": "", "intake_patches": [],
-            "dimensionality": "", "purpose": "", "input_kind": "", "mesh_engine": "",
-            "domain": "", "engine_params": {}, "requested_mesh_fidelity": None,
-            "geometry_source_id": None, "geometry_source": None,
-            "geometry_interpretation_id": None, "llm_metadata": [], "intake_gate": {}}
+    """A kept route's part (wave 6 I, re-audit 5 tests R1): the session has its upload (kept_part.session) and Opus's
+    set_route kept opus_meshes false on the user's message (kept_part.opus_off), so the real engineer_chat.owns is
+    False and the older intake answers the chat turn."""
+    base = {"messages": kept_part.opus_off([{"role": "user", "content": "hi"}]),
+            "review_brief_txt": "", "mesh_engine": "", "domain": "", "engine_params": {},
+            "requested_mesh_fidelity": None, "llm_metadata": []}
     base.update(over)
-    return SimpleNamespace(**base)
+    row = kept_part.session(sid=SID, **base)
+    kept_part.assert_kept(row)
+    return row
 
 
 #: the part's live card when a single mesh plan waits for its Proceed: awaiting_confirmation follows it (card rule)

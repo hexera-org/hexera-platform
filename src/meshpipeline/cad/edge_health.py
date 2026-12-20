@@ -7,7 +7,7 @@
 #       skin's triangles; changes nothing, decides nothing, stores nothing. Never raises from `read_cad_health` /
 #       `read_triangle_health`: a part not classed simply has no Health view.
 # Collaborates with: application/geometry_check (computes it in the scout, stores the payload beside the skin),
-#       api/v1/geometry (serves the stored payload), ui/js/viewer/geometry_stage.js (draws it),
+#       api/v1/geometry (serves the stored payload), apps/console/public/static/js/viewer/geometry_stage.js (draws it),
 #       agents/intake/reply_writer (the chat's one fact line).
 from __future__ import annotations
 

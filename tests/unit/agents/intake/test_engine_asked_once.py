@@ -31,48 +31,10 @@ from meshpipeline.agents.intake import vocabulary as _vocab
 from meshpipeline.agents.intake.loop_policy import engine_nudge
 
 _ENGINES = {"snappy": "snappyHexMesh", "cfmesh": "cfMesh", "gmsh": "Gmsh", "vmtk": "VMTK"}
-_REASON = "it fits the mesh to the nozzle's curved walls and grows thin layers along them"
-_QUESTION = ("I'd mesh this with a snapped cube mesh: it fits the mesh to the nozzle's curved walls and grows "
-             "thin layers along them. OK, or do you use a different mesher?")
+_REASON = "it fits the mesh to the curved walls and grows thin layers along them"
 _NUDGES = (turn.ENGINE_SETTLED_NUDGE, turn.ENGINE_UNSETTLED_NUDGE)
 #: The words a reply used to narrate its bookkeeping with.
 _BOOKKEEPING = ("assum", "unconfirmed", "unstated", "carry forward", "carried forward", "not stated")
-
-
-# ------------------------------------------------------------------ the one engine question ----
-def test_the_engine_question_is_one_plain_line_with_the_proposal_and_its_reason():
-    assert es.render_selection_statement("snappy", _REASON) == _QUESTION
-    # the name a user reads, never the registry key; no bookkeeping around the yes/no
-    assert es.render_selection_statement("gmsh") == ("I'd mesh this with a tetrahedral or shell mesh. OK, or do you use a "
-                                                  "different mesher?")
-    for engine in _ENGINES:
-        text = es.render_selection_statement(engine, "it suits this part").lower()
-        assert text.count("?") == 1 and "selected engine" not in text and "not a selection" not in text
-        assert not any(w in text for w in _BOOKKEEPING)
-
-
-@pytest.mark.parametrize("reason,shown", [
-    ("It fits the mesh to the curved walls.", "it fits the mesh to the curved walls"),     # reads on after the colon
-    ("because it grows thin layers on the walls", "it grows thin layers on the walls"),
-    ("CFD-grade layers on the curved walls", "CFD-grade layers on the curved walls"),      # an acronym stays
-    (r"it resolves the wall down to \(y^+ \approx 1\)", "it resolves the wall down to y⁺ ≈ 1"),  # no LaTeX reaches the chat
-    ("  it  fits\n the walls ", "it fits the walls"),
-])
-def test_the_reason_is_printed_as_one_plain_line(reason, shown):
-    assert es.proposal_reason("snappy", reason) == shown
-
-
-@pytest.mark.parametrize("reason", [
-    "",
-    "it is better than cfMesh here",                        # the question offers ONE engine
-    "snappyHexMesh multi-region is overkill, so this one",  # a longer name holding the short one is another engine
-    "is that what you use?",                                 # a question of its own
-    "it " + "fits the walls and " * 12,                      # not one line any more
-])
-def test_a_reason_that_cannot_stand_in_front_of_the_user_is_left_out(reason):
-    assert es.proposal_reason("snappy", reason) == ""
-    assert es.render_selection_statement("snappy", reason) == \
-        "I'd mesh this with a snapped cube mesh. OK, or do you use a different mesher?"
 
 
 # --------------------------------------------------------- answers to the engine question ----
@@ -234,7 +196,7 @@ class _Model:
     Sent back for an unsettled engine, it proposes the engine through the one question; sent back for a
     settled one, it writes `clean`; after a tool result, it writes `clean`."""
 
-    def __init__(self, first, clean="", engine="snappy", reason=_REASON):
+    def __init__(self, first, clean="", engine="cfmesh", reason=_REASON):
         self.first, self.clean, self.engine, self.reason = first, clean, engine, reason
         self.notes: list[str] = []
 
@@ -285,28 +247,30 @@ def _names_an_engine(text: str) -> bool:
     return bool(_vocab.engines_named_in(text))
 
 
-def test_the_nozzle_conversation_replayed_never_asks_the_engine():
+def test_the_nozzle_conversation_replayed_on_the_kept_2d_route_never_asks_the_engine():
+    # (the shared-dev nozzle session, replayed on the kept 2D flow route: every 3D flow is Opus's from the upload, so
+    # the intake turn runs on a 2D section with gmsh / cfMesh only)
     c = _Conversation()
     # 1. The model carries the engine as an assumption (the real first reply). It is sent back and
     #    proposes instead - the application selects the engine with no question (Areen, 2026-11-13),
     #    and the user reads the model's next clear ask.
-    reply = c.turn("CFD of the air flow through this rocket nozzle.", _Model(
-        _resp(content=_CARRYING[0].format(e="snappyHexMesh")), clean=_CLEAN[0]))
+    reply = c.turn("2D CFD of the air flow through this nozzle section.", _Model(
+        _resp(content=_CARRYING[0].format(e="cfMesh")), clean=_CLEAN[0]))
     assert reply == _CLEAN[0]
     assert c.notes == [turn.ENGINE_UNSETTLED_NUDGE]
-    assert c.selection["state"] == es.CONFIRMED and c.selection["engine"] == "snappy"
+    assert c.selection["state"] == es.CONFIRMED and c.selection["engine"] == "cfmesh"
     assert c.selection["via"] == es.VIA_AUTO
     selected = c.selection["id"]
 
     # 3. The model restates the engine (the real third reply). Sent back; the user reads the clean ask.
     reply = c.turn("yes, but 20 m/s", _Model(
-        _resp(content=_CARRYING[2].format(e="snappyHexMesh")), clean=_CLEAN[1]))
+        _resp(content=_CARRYING[2].format(e="cfMesh")), clean=_CLEAN[1]))
     assert reply == _CLEAN[1]
     assert c.notes[-1] == turn.ENGINE_SETTLED_NUDGE
 
     # 4. The model proposes the engine the user already confirmed. Nothing is asked and nothing moves.
     reply = c.turn("fine", _Model(
-        _resp([_tc("propose_engine_selection", {"engine": "snappy", "reason": _REASON})]), clean=_CLEAN[2]))
+        _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})]), clean=_CLEAN[2]))
     assert reply == _CLEAN[2]
     assert c.selection["state"] == es.CONFIRMED and c.selection["id"] == selected
 
@@ -316,14 +280,14 @@ def test_the_nozzle_conversation_replayed_never_asks_the_engine():
     assert not any(w in t.lower() for t in said for w in _BOOKKEEPING)
 
     # 5. Asked about it, the model may talk about it.
-    answer = "snappyHexMesh fits the cells to the curved wall; cfMesh would staircase it. Keep it?"
-    assert c.turn("why snappyHexMesh and not cfMesh?", _Model(_resp(content=answer))) == answer
+    answer = "cfMesh grows even layers along the curved wall; Gmsh would not. Keep it?"
+    assert c.turn("why cfMesh and not Gmsh?", _Model(_resp(content=answer))) == answer
 
 
 def _settled_conversation() -> _Conversation:
     c = _Conversation()
-    c.turn("internal flow through this nozzle, air", _Model(
-        _resp([_tc("propose_engine_selection", {"engine": "snappy", "reason": _REASON})]), clean=_CLEAN[0]))
+    c.turn("2D internal flow through this channel section, air", _Model(
+        _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})]), clean=_CLEAN[0]))
     c.turn("ok", _Model(_resp(content=_CLEAN[0])))
     assert c.selection["state"] == es.CONFIRMED
     return c
@@ -333,7 +297,7 @@ def test_a_model_that_restates_the_engine_again_after_the_note_is_trimmed_not_de
     # review on #108: the note is sent once; the reply that comes back restating it is not delivered
     # as written - its engine sentences are taken out, the question stays
     c = _settled_conversation()
-    again = "I'll carry forward snappyHexMesh as the unconfirmed engine assumption. Near-wall layers: 8 - ok?"
+    again = "I'll carry forward cfMesh as the unconfirmed engine assumption. Near-wall layers: 8 - ok?"
     reply = c.turn("yes, 20 m/s", _Model(_resp(content=again), clean=again))
     assert reply == "Near-wall layers: 8 - ok?"
     assert c.notes[-1] == turn.ENGINE_SETTLED_NUDGE
@@ -343,7 +307,7 @@ def test_on_the_last_round_the_settled_engine_is_trimmed_without_a_note(monkeypa
     # review on #108: with no round left to send it back in, the reply is still not delivered restating it
     c = _settled_conversation()
     monkeypatch.setattr(intake.icfg, "INTAKE_MAX_ROUNDS", 1)
-    again = "Using snappyHexMesh, I'd refine the throat. Should the outlet get a refinement zone too?"
+    again = "Using cfMesh, I'd refine the throat. Should the outlet get a refinement zone too?"
     reply = c.turn("yes, 20 m/s", _Model(_resp(content=again), clean="unreached"))
     assert reply == "Should the outlet get a refinement zone too?"
     assert c.notes == []
@@ -351,17 +315,17 @@ def test_on_the_last_round_the_settled_engine_is_trimmed_without_a_note(monkeypa
 
 def test_why_this_engine_gets_its_answer_end_to_end():
     c = _Conversation()
-    c.turn("internal flow through this nozzle, air", _Model(
-        _resp([_tc("propose_engine_selection", {"engine": "snappy", "reason": _REASON})]), clean=_CLEAN[0]))
-    why = "snappyHexMesh fits the cells to the curved wall, so the layers stay even."
-    assert c.turn("why snappyHexMesh?", _Model(_resp(content=why))) == why
+    c.turn("2D internal flow through this channel section, air", _Model(
+        _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})]), clean=_CLEAN[0]))
+    why = "cfMesh fits the cells to the curved wall, so the layers stay even."
+    assert c.turn("why cfMesh?", _Model(_resp(content=why))) == why
     assert c.notes == []
 
 
 def test_a_hand_back_to_the_engine_question_is_its_answer_end_to_end():
     c = _Conversation()
-    c.turn("internal flow through this nozzle, air", _Model(
-        _resp([_tc("propose_engine_selection", {"engine": "snappy", "reason": _REASON})])))
+    c.turn("2D internal flow through this channel section, air", _Model(
+        _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})])))
     reply = c.turn("I don't know, your call", _Model(_resp(content=_CLEAN[0])))
     assert c.selection["state"] == es.CONFIRMED and reply == _CLEAN[0]
 
@@ -373,16 +337,16 @@ def test_the_soak_over_conversations_never_asks_the_engine():
     rng = random.Random(20260930)
     for n in range(60):
         c = _Conversation()
-        first = rng.choice((_resp(content=rng.choice(_CARRYING).format(e="snappyHexMesh")),
-                            _resp([_tc("propose_engine_selection", {"engine": "snappy", "reason": _REASON})])))
-        assert c.turn(rng.choice(("CFD through this nozzle", "air flow through it, 20 m/s", "internal CFD")),
+        first = rng.choice((_resp(content=rng.choice(_CARRYING).format(e="cfMesh")),
+                            _resp([_tc("propose_engine_selection", {"engine": "cfmesh", "reason": _REASON})])))
+        assert c.turn(rng.choice(("2D CFD through this channel", "2D air flow through it, 20 m/s", "2D internal CFD")),
                       _Model(first, clean=_CLEAN[0])) == _CLEAN[0]
         c.turn(rng.choice(_YES + _HANDED_BACK), _Model(_resp(content=_CLEAN[0])))
         assert c.selection["state"] == es.CONFIRMED, n
         for i, answer in enumerate(rng.sample(["yes", "20 m/s", "fine", "ok, 8 layers", "no refinement zone"], 3)):
             clean = f"Question {i + 2} of the setup: the {('far-field', 'patch names', 'throat')[i]} - ok?"
-            first = rng.choice((_resp(content=rng.choice(_CARRYING).format(e=rng.choice(("snappyHexMesh", "snappy")))),
-                                _resp([_tc("propose_engine_selection", {"engine": "snappy"})]),
+            first = rng.choice((_resp(content=rng.choice(_CARRYING).format(e=rng.choice(("cfMesh", "cfmesh")))),
+                                _resp([_tc("propose_engine_selection", {"engine": "cfmesh"})]),
                                 _resp(content=clean)))
             assert c.turn(answer, _Model(first, clean=clean)) == clean, (n, i)
         said = c.assistant()
@@ -421,8 +385,11 @@ def test_the_propose_tool_takes_a_reason_and_says_it_is_the_one_way_the_engine_i
     fn = next(t["function"] for t in intake.INTAKE_TOOLS if t["function"]["name"] == "propose_engine_selection")
     assert "reason" in fn["parameters"]["properties"]
     assert fn["parameters"]["required"] == ["engine"]
-    assert "the ONE way it is ever asked" in fn["description"]
+    assert "the ONE way it is ever settled; it is never asked" in fn["description"]
     assert "never proposed again" in fn["description"]
+    # wave 6 J: no tool describes an engine question that no longer exists ("I'd mesh this with X ... OK?")
+    for tool in intake.INTAKE_TOOLS:
+        assert "I'd mesh this with" not in tool["function"]["description"], tool["function"]["name"]
 
 
 def test_every_nudge_the_application_writes_is_marked_synthetic():

@@ -45,9 +45,6 @@ SIZE_BRAKE_MARGIN = 1.5
 #: The same for snappy's with-layers estimate, which reads above what the layer stage really adds
 #: (A2.SPlate: estimate 1.70x the plan, finished mesh 1.39x) - see the module docstring.
 SIZE_BRAKE_LAYER_MARGIN = 2.0
-#: The re-planned budget aims this far under the budget the overshoot is measured against, so the
-#: next pass lands inside its plan rather than on its edge.
-SIZE_BRAKE_TARGET = 0.9
 
 _REFINED = re.compile(r"(?m)^\s*Refined mesh\s*:\s*cells:\s*([0-9.eE+]+)")
 _IDEAL = re.compile(r"(?m)^\s*Ideal layer addition\s*:\s*cells:\s*([0-9.eE+]+)")
@@ -81,31 +78,9 @@ def background_cells(workspace) -> int:
     return sum(int(a) * int(b) * int(c) for a, b, c in _HEX_BLOCK.findall(text))
 
 
-#: The plan record's flag for a case the brake no longer stops (release_brake).
-BRAKE_RELEASED = "brake_released"
-#: The rule behind both: the brake measures what the case was priced at, and never stops a run its
-#: re-plan cannot make smaller.
+#: The rule behind the brake: it measures what the case was priced at, and never stops a run its
+#: re-plan cannot make smaller (cfMesh: release_band).
 BRAKE_RULE = "RUN-8"
-
-
-def release_brake(workspace, why: str) -> bool:
-    """THE BRAKE ONLY STOPS WHAT IT CAN MAKE SMALLER (RUN-8). After a pass the brake stopped, the
-    re-plan is meant to author a smaller case; when it authors the SAME case byte for byte (nothing
-    left to cut: the gap boxes, the background mesh or the budget's own floor price it back in),
-    stopping it again could only end the run with no mesh. That case runs once more with the brake
-    released - its size is said in the run, never refused for it. Returns whether the case's plan
-    record now says so."""
-    import json
-    p = Path(workspace) / PLAN_CELLS_FILE
-    try:
-        rec = json.loads(p.read_text()) if p.exists() else {}
-        rec = rec if isinstance(rec, dict) else {}
-        rec[BRAKE_RELEASED] = str(why or "the re-plan authored the same case")
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(json.dumps(rec))
-        return True
-    except (OSError, ValueError, TypeError):
-        return False
 
 
 def case_budget(workspace) -> int | None:
@@ -125,14 +100,11 @@ def case_budget(workspace) -> int | None:
     give the same answer on every machine.
 
     THE CELLS THE CASE WAS PRICED AT (RUN-8): the plan's record carries the cells the gap boxes
-    between an external body's parts raised snappy's ceiling by (snappy_runner.render_snappy_case),
-    and a case whose brake was RELEASED (release_brake) has no budget at all - None, no brake."""
+    between an external body's parts raised snappy's ceiling by (snappy_runner.render_snappy_case)."""
     import json
     budget: int | None = None
     try:
         rec = json.loads((Path(workspace) / PLAN_CELLS_FILE).read_text()) or {}
-        if isinstance(rec, dict) and rec.get(BRAKE_RELEASED):
-            return None
         v = int(rec.get("plan_cells") or 0)
         if v > 0:
             budget = v
@@ -224,8 +196,7 @@ class SizeBrake:
         self.release = release
         self.released: dict | None = None
         #: every count read so far, by stage (the last of each): a stop on the with-layers count
-        #: carries the castellated count beside it, so the re-plan can tell the wall's layer cells
-        #: from the rest (learned_face_factor)
+        #: carries the castellated count beside it
         self.seen: dict[str, int] = {}
 
     def _new_text(self) -> str:
@@ -270,53 +241,13 @@ class SizeBrake:
                 self.seen[CASTELLATED_WALL] = cells
                 margin = max(self.margin, SIZE_BRAKE_LAYER_MARGIN)
                 if cells > margin * self.budget:
-                    # read as the with-layers count (learned_face_factor), from the castellated wall
+                    # read as the with-layers count, from the castellated wall
                     self.tripped = {"stage": "with layers", "source": CASTELLATED_WALL, "cells": cells,
                                     "budget": self.budget, "margin": margin, "ratio": round(cells / self.budget, 2),
                                     "castellated": self.seen["castellated"], "wall_faces": faces}
                     return (f"the mesh with layers comes to {cells:,} cells on its castellated wall ({faces:,} "
                             f"faces), {cells / self.budget:.1f} times its budget of {self.budget:,} - stopped "
                             "before snapping")
-        return None
-
-
-#: The deepest one re-plan cuts the castellation budget: half. snappyHexMesh's castellated count is
-#: not proportional to its budget - the surface must reach the level that seals the body whatever
-#: the budget says - so scaling the budget by the overshoot (3x, 6x) cut it far below what sealing
-#: needs and the next pass lost the body (lab, 25 Oct: A2 2M -> 0.57M -> 0.2M, no body faces). One
-#: halving per pass is the step the old clock-driven re-plan took, and it landed both plates inside
-#: their plans' margin (1.8M and 2.8M on a 2M plan).
-SIZE_BRAKE_STEP = 0.5
-
-
-#: THE WALL'S LAYER CELLS, LEARNED FROM A STOPPED PASS (RUN-8). A plan prices its layers at one cell
-#: per wall face per layer, its wall faces about the wall area over the wall cell squared
-#: (snappy_runner.final_estimate). On an assembly of many parts with sharp edges, snappy's own wall
-#: holds several times that: the feature edges are refined two levels finer, sixteen faces to one.
-#: The RM5 surge flap's first pass read 3.12 M castellated cells and 11.65 M with its 17 layers -
-#: 0.50 M wall faces where its plan had priced at most 0.15 M - so its plan never knew it was over, and
-#: the floor pricing (rulebook 75) never fired. A pass stopped on its with-layers count has told the
-#: run what its wall really holds: (with layers - castellated) / layers. The re-plan's estimate
-#: multiplies the plan's wall faces by that over what the plan had priced, never less than 1 and
-#: never more than LEARNED_FACE_FACTOR_MAX.
-LEARNED_FACE_FACTOR_MAX = 25.0
-
-
-def learned_face_factor(tripped: dict | None, plan: dict | None) -> float | None:
-    """How many times the wall faces the stopped pass's plan priced its wall really held: from the
-    brake's stop on the with-layers count (its castellated count beside it) and the plan record's
-    priced wall faces and layer count (PLAN_CELLS_FILE: wall_faces_est, layers_est). None when the
-    stop was not on the with-layers count or either side is missing."""
-    try:
-        t, p = dict(tripped or {}), dict(plan or {})
-        if t.get("stage") != "with layers":
-            return None
-        ideal, cast = float(t.get("cells") or 0), float(t.get("castellated") or 0)
-        faces, n = float(p.get("wall_faces_est") or 0), int(p.get("layers_est") or 0)
-        if ideal <= cast or cast <= 0 or faces <= 0 or n <= 0:
-            return None
-        return float(min(LEARNED_FACE_FACTOR_MAX, max(1.0, (ideal - cast) / n / faces)))
-    except (TypeError, ValueError):
         return None
 
 
@@ -363,27 +294,8 @@ def release_band(workspace, ceiling: int) -> tuple[int, int] | None:
     return (low, int(ceiling)) if low <= int(ceiling) else None
 
 
-def plan_record(workspace) -> dict:
-    """The case's plan record (PLAN_CELLS_FILE), {} when it cannot be read."""
-    import json
-    try:
-        rec = json.loads((Path(workspace) / PLAN_CELLS_FILE).read_text())
-        return rec if isinstance(rec, dict) else {}
-    except (OSError, ValueError, TypeError):
-        return {}
-
-
-def scaled_budget_factor(tripped: dict) -> float:
-    """The factor the next pass's castellation budget is cut by: SIZE_BRAKE_STEP (half), or less of
-    a cut when the run was only a little over - never deeper than half in one pass."""
-    cells, budget = float(tripped.get("cells") or 0), float(tripped.get("budget") or 0)
-    if cells <= 0 or budget <= 0:
-        return SIZE_BRAKE_STEP
-    return max(SIZE_BRAKE_STEP, min(0.9, SIZE_BRAKE_TARGET * budget / cells))
-
-
-__all__ = ["BRAKE_RELEASED", "BRAKE_RULE", "CASTELLATED_WALL", "castellated_layer_cells", "layer_counts_of", "LEARNED_FACE_FACTOR_MAX", "SIZE_BRAKE_STEP", "PLAN_CELLS_FILE",
-           "CFMESH_COUNTS", "learned_face_factor", "plan_record", "RELEASE_RULE", "RELEASE_SHARE", "TRIPS_FILE",
+__all__ = ["BRAKE_RULE", "CASTELLATED_WALL", "castellated_layer_cells", "layer_counts_of", "PLAN_CELLS_FILE",
+           "CFMESH_COUNTS", "RELEASE_RULE", "RELEASE_SHARE", "TRIPS_FILE",
            "note_trip", "release_band",
-           "SIZE_BRAKE_MARGIN", "SIZE_BRAKE_LAYER_MARGIN", "SIZE_BRAKE_TARGET", "SNAPPY_COUNTS",
-           "SizeBrake", "background_cells", "case_budget", "release_brake", "scaled_budget_factor"]
+           "SIZE_BRAKE_MARGIN", "SIZE_BRAKE_LAYER_MARGIN", "SNAPPY_COUNTS",
+           "SizeBrake", "background_cells", "case_budget"]

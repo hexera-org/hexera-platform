@@ -6,25 +6,28 @@ import json
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.unit.agents.intake import kept_part
+
 import meshpipeline.agents.intake.admission_token as at
 import meshpipeline.agents.intake.agent as intake
 import meshpipeline.agents.intake.approval as ap
 import meshpipeline.agents.intake.engine_selection as es
 from meshpipeline.agents.intake import turn
-from meshpipeline.agents.intake.executor import NOTES_KEPT
 from meshpipeline.contracts import user_notes as un
 
+# The older intake's notes handling runs only on a kept route's part (every 3D flow is Opus's from the upload): these
+# turns are the kept 2D flow route's (Opus read a 2D case and handed it on, kept_part.opus_off_2d), with the upload.
 _PATCHES = [{"name": "inlet", "type": "inlet", "diameter_mm": 40},
             {"name": "outlet", "type": "outlet", "diameter_mm": 60},
-            {"name": "wall", "type": "wall"}]
-_DECL = {"purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "3D",
+            {"name": "wall", "type": "wall"}, {"name": "frontAndBack", "type": "empty"}]
+_DECL = {"purpose": "internal_cfd", "input_kind": "fluid-domain", "dimensionality": "2D",
          "patches": _PATCHES, "engine_params": {"element_order": "2"}}
 _R = ("A complete requirements summary covering the geometry, the simulation type, every confirmed "
       "parameter and the mesh requirements for this case. " * 2)
 _B = ("Acceptance criteria: a valid mesh, correct regions, no fatal defects, sizing at the "
       "builder's discretion. " * 2)
 _SUBMIT = {"domain": "duct internal", "request_txt": _R, "review_brief_txt": _B,
-           "dimensionality": "3D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
+           "dimensionality": "2D", "purpose": "internal_cfd", "input_kind": "fluid-domain",
            "mesh_engine": "gmsh", "mesh_fidelity": "standard", "engine_source": "user_direct",
            "engine_params": {"element_order": "2"}, "patches": _PATCHES}
 #: synthetic, multi-line, with units - a pasted spec must arrive exactly as typed
@@ -50,10 +53,13 @@ def _resp(tool_calls=None, content=""):
 def _submit_turn(messages, extra=None):
     """One intake turn whose model previews and then submits; returns (patch, user lines seen)."""
     import meshpipeline.contracts.model_inference as llm
+    from meshpipeline.pipeline.geometry_state import geometry_ref
+    messages = kept_part.opus_off_2d(list(messages), "internal_cfd")
     sel = es.select_from_structured_input("gmsh", session_id="s", owner_id="u",
                                           revision=at.revision_of(messages))
     state = {"job_id": "j", "session_id": "s", "user_id": "u", "messages": list(messages),
-             "intake_gate": {"selection": sel, "admission": None}}
+             "geometry": {"ref": kept_part.upload_ref()}, "intake_gate": {"selection": sel, "admission": None}}
+    assert not intake._opus_part(state, geometry_ref(state)), "the fixture is a part Opus owns"
     seen: dict = {"tools": [], "users": []}
     rounds = iter([
         _resp([_tc("preview_selected_admission", json.dumps({"selected_engine": "gmsh", **_DECL}))]),
@@ -90,7 +96,7 @@ def test_the_answer_is_kept_verbatim_and_goes_straight_to_the_summary():
     assert [n["text"] for n in snap["payload"]["user_notes"]] == [SPEC]
     assert [n["text"] for n in out["user_notes"]] == [SPEC]
     # a conversation stored with the old question still reads; the plan says its one line
-    assert out["messages"][-1]["content"] == ap.PROCEED_ASK and NOTES_KEPT not in out["messages"][-1]["content"]
+    assert out["messages"][-1]["content"] == ap.PROCEED_ASK
     # the request summary stays the model's own; the words ride beside it
     assert out["request_txt"].startswith("A complete requirements summary")
     # the answer closed the question, in code, before the model ran
@@ -104,7 +110,7 @@ def test_a_no_skips_and_the_question_is_never_asked_again():
     out, _ = _submit_turn(msgs)
     snap = out["intake_gate"]["approval"]
     assert snap["status"] == ap.AWAITING and "user_notes" not in snap["payload"]
-    assert out["user_notes"] == [] and NOTES_KEPT not in out["messages"][-1]["content"]
+    assert out["user_notes"] == []
     # a later change after the summary resubmits without asking again
     later = [*msgs, {"role": "assistant", "content": snap["summary"]},
              {"role": "user", "content": "make it finer"}]

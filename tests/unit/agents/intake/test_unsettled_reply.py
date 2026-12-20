@@ -6,11 +6,13 @@ import time
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
+
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import engine_selection as es
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.agents.intake.executor import IntakeExecutionState
-from meshpipeline.agents.intake.turn import defers_to_default, unsettled_reply
+from meshpipeline.agents.intake.turn import unsettled_reply
 from meshpipeline.contracts.agent_loop import LoopExit
 
 
@@ -21,7 +23,7 @@ def _state(**over):
     return st
 
 
-# the sentence names the one thing the user can say next
+# the sentence names what is still open, as a plain notice
 
 # The gate records exactly as the intake writes them: a selection records its confirmation in
 # `state` (engine_selection.CONFIRMED), never in a `confirmed` field of its own.
@@ -38,20 +40,24 @@ def _live_approval():
     return {"id": "a1", "status": ap.AWAITING, "expires_at": time.time() + 600}
 
 
-def test_the_sentence_asks_about_a_proposed_engine_by_name():
+def test_the_sentence_names_a_proposed_engine_as_a_plain_notice():
+    # wave-6 G (intake D9): what is open, said plainly - never "say yes", "tell me" or "I will continue"
     text = unsettled_reply(_state(selection=_proposed("snappy")), LoopExit.rounds_exhausted)
-    assert text.startswith("I could not settle this in one go")
-    assert "say yes to use snapped cube mesh" in text and text.endswith("and I will continue.")
+    assert text == "This turn settled nothing: snapped cube mesh is proposed and not yet confirmed."
 
 
 def test_a_confirmed_engine_is_never_asked_for_again():
     text = unsettled_reply(_state(selection=_confirmed("snappy")), LoopExit.rounds_exhausted)
     assert "engine" not in text, "a confirmed engine choice was asked for again"
-    assert "use defaults" in text
+    assert text == "This turn settled nothing: the question above is still open."
 
 
-def test_the_suggested_phrase_is_one_the_intake_reads_as_handing_the_question_back():
-    assert defers_to_default("use defaults")
+@pytest.mark.parametrize("selection", [None, "proposed", "confirmed"])
+def test_no_unsettled_sentence_asks_the_user_to_type(selection):
+    sel = {"proposed": _proposed("snappy"), "confirmed": _confirmed("snappy")}.get(selection) or {}
+    text = unsettled_reply(_state(selection=sel), LoopExit.no_progress)
+    low = f" {text.lower()} "
+    assert not any(w in low for w in (" i ", " say ", "tell me", " me ", " we ", " our ")), text
 
 
 def test_the_sentence_is_the_plans_own_line_when_a_plan_awaits():
@@ -71,12 +77,12 @@ def test_an_expired_summary_is_not_a_question_anyone_is_waiting_on():
 
 def test_an_expired_proposal_is_read_as_no_selection():
     old = {**_proposed(), "expires_at": time.time() - 1}
-    assert "what you need meshed" in unsettled_reply(_state(selection=old), None)
+    assert "what is meshed, and for which simulation, is still open" in unsettled_reply(_state(selection=old), None)
 
 
-def test_the_sentence_asks_for_the_request_when_nothing_is_on_the_table():
+def test_the_sentence_says_the_request_is_open_when_nothing_is_on_the_table():
     text = unsettled_reply(_state(), LoopExit.deadline_exhausted)
-    assert "what you need meshed" in text
+    assert "what is meshed, and for which simulation, is still open" in text
 
 
 def test_every_exit_gets_a_non_empty_sentence():

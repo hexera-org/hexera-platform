@@ -186,7 +186,7 @@ class DisputeOut(BaseModel):
     job_id: uuid.UUID | None
     dispute_of: uuid.UUID        # the finished (parent) job the request was made on
     flags: int
-    kind: str = "review"         # change | review | ask
+    kind: str = "review"         # change | review | ask | cannot | engineer (Opus answers: engineer_reply)
     # what to say in the chat, written by the model under the plan step's guard (VER-12); "" for kind=review
     reply: str = ""
     # the CAD faces each mark was tied to, in mark order (kind=change and ask)
@@ -195,6 +195,9 @@ class DisputeOut(BaseModel):
     session_id: str | None = None            # the conversation the new run belongs to (the parent's)
     last_run_minutes: int | None = None
     card: dict[str, Any] | None = None       # the part's live card after it (contracts/workspace.LiveCard)
+    # kind=engineer (a send-back on a part Opus owns): the key of Opus's answer, polled as the chat's own
+    # (GET /chat/engineer/...); None when it could not be asked (the reply then says so)
+    engineer_reply: str | None = None
 
 
 class CancelIn(BaseModel):

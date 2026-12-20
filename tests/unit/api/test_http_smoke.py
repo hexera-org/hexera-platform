@@ -112,7 +112,8 @@ def test_minimal_geometry_submission_is_accepted(client, tmp_path):
               return_value=repo),
         patch("meshpipeline.contracts.object_storage.get_object_store", return_value=store),
         patch.object(upload_mod, "_JOBS_DIR", tmp_path),
-        patch.object(upload_mod.icfg, "INTAKE_GREETING_ON_UPLOAD", False),
+        # (every upload is scouted now - GEOMETRY_CHECK_ENABLED is gone: its own test is test_geometry_check_enqueue)
+        patch.object(upload_mod, "_enqueue_geometry_check", lambda *a, **k: None),
     ):
         r = client.post(
             "/api/v1/upload/step-file",
@@ -123,7 +124,7 @@ def test_minimal_geometry_submission_is_accepted(client, tmp_path):
     body = r.json()
     assert body["session_id"] == str(session_id)
     assert body["step_filename"].endswith(".stl")
-    assert body["intake_greeting"] == ""        # the greeting is switched off for this request
+    assert body["intake_greeting"] == "Got your part."   # an STL part is Opus's from the upload on: the one fixed line
     # The bytes reached DURABLE storage - that, not a local file, is what an upload produces now.
     assert uploaded["bytes"] == _MINIMAL_STL
     assert uploaded["key"].startswith("sources/")

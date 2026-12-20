@@ -193,27 +193,8 @@ def test_a_tripped_attempt_is_never_judged_whatever_is_on_disk(tmp_path, monkeyp
 # #
 
 def test_the_waits_are_guards_far_above_the_work_they_wait_for():
-    from meshpipeline.agents.intake import measured_choice
     from meshpipeline.pipeline import engine_fallback
     assert engine_fallback.ORDER_WAIT_S >= 900.0
-    assert measured_choice.MEASURE_WAIT_S >= 300.0
-
-
-def test_a_wait_that_trips_is_recorded_as_a_guard_trip_not_a_time_limited_decision():
-    from meshpipeline.agents.intake import measured_choice
-
-    def _hang(**_kw):
-        import time
-        time.sleep(0.2)
-
-    det.drain_process_notes()
-    det.drain_process_guard_trips()
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(measured_choice, "rank", _hang)
-        assert asyncio.run(measured_choice.rank_in_time(timeout_s=0.01)) is None
-    assert det.drain_process_notes() == []
-    trips = det.drain_process_guard_trips()
-    assert [(t["where"], t["rule"]) for t in trips] == [("intake.recommendation", "TIME-4")]
 
 
 # TIME-13: a step its own guard stopped does the same planned work on the same mesh when run again
@@ -240,4 +221,3 @@ def test_a_passage_rescue_trip_does_not_stop_the_attempt_s_finished_mesh_being_j
                         guard_s=316.0, same_on_replay=True)
     assert X._guard_trip({"engine": "cfmesh"}, tmp_path) == {}
     assert not W.ends_attempt({"rule": "TIME-14"}) and W.ends_attempt({"rule": "TIME-3"})
-    assert "TIME-14" in W.TIME_RULES

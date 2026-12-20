@@ -47,9 +47,9 @@ from OCP.TopTools import (  # noqa: E402
 from OCP.XCAFApp import XCAFApp_Application  # noqa: E402
 from OCP.XCAFDoc import XCAFDoc_DocumentTool  # noqa: E402
 
-from meshpipeline.cad.repair_v4.ops.bodies import OPS, Conformalise, RemoveDuplicateFaces  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import UnknownTarget, Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops.bodies import OPS, Conformalise, RemoveDuplicateFaces  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import UnknownTarget, Workspace  # noqa: E402
 
 TIMEOUT = 300.0
 
@@ -507,9 +507,9 @@ def _inclined_slab_ws(pool: WorkerPool, tmp_path: Path, thickness: float) -> Wor
 def test_a_thin_inclined_overlap_under_the_bound_is_cut_not_declined(pool: WorkerPool, tmp_path: Path) -> None:
     """The turned part's slip size is min(0.1, 0.001 x its diagonal) = 0.035 mm; a 0.02 mm slab is UNDER it. The old
     depth, max(2V/A, thinnest axis-aligned extent of the overlap), read 8.13 mm here and declined it."""
-    from meshpipeline.cad.repair_v4.body_kernel import _cut_depth
-    from meshpipeline.cad.repair_v4.limits import coincidence_tolerance
-    from meshpipeline.cad.repair_v4.ws_kernel import diagonal_of
+    from meshpipeline.cad.repair.body_kernel import _cut_depth
+    from meshpipeline.cad.repair.limits import coincidence_tolerance
+    from meshpipeline.cad.repair.ws_kernel import diagonal_of
 
     ws = _inclined_slab_ws(pool, tmp_path, 0.02)
     shape = _read(ws.brep_path)
@@ -541,7 +541,7 @@ def test_a_thick_inclined_overlap_is_cut_and_reports_its_real_depth(pool: Worker
 def test_the_depth_is_the_surface_movement_for_a_slab_and_a_corner_cube() -> None:
     """A slab of thickness t: the victim's face moves t. A corner cube of side s: the victim's corner moves s - where
     the mean thickness 2V/A would read s/3."""
-    from meshpipeline.cad.repair_v4.body_kernel import _cut_depth
+    from meshpipeline.cad.repair.body_kernel import _cut_depth
 
     keeper = _box(0, 0, 0, 10, 10, 10)
     _, slab, m1 = _cut_depth(_box(9.7, 0, 0, 10, 10, 10), keeper, 0.0)
@@ -554,7 +554,7 @@ def test_the_depth_is_the_surface_movement_for_a_slab_and_a_corner_cube() -> Non
 def test_a_duplicate_or_contained_body_falls_back_to_the_mean_thickness() -> None:
     """Two coincident copies: the overlap is the whole body and no victim surface lies inside the keeper alone, so
     there is no movement to measure. The depth is then the mean thickness 2V/A of the overlap, never 0."""
-    from meshpipeline.cad.repair_v4.body_kernel import _cut_depth
+    from meshpipeline.cad.repair.body_kernel import _cut_depth
 
     _, depth, method = _cut_depth(_box(0, 0, 0, 10, 10, 10), _box(0, 0, 0, 10, 10, 10), 0.0)
     assert method == "mean_thickness" and depth == pytest.approx(10 / 3, rel=1e-6)

@@ -11,11 +11,11 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined  # noqa: E402
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState  # noqa: E402
-from meshpipeline.cad.repair_v4.types import Site  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined  # noqa: E402
+from meshpipeline.cad.repair.search import DetGenerator, SearchState  # noqa: E402
+from meshpipeline.cad.repair.types import Site  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 OLD_LADDER = [1e-4, 1e-3, 1e-2]  # the absolute mm the generator used to send on every part
 TIMEOUT = 180
@@ -77,8 +77,8 @@ def _state(ws: Workspace) -> SearchState:
 
 
 def _free_edges(path: str) -> int:
-    from meshpipeline.cad.repair_v4.ops.shells import _free_edge_count
-    from meshpipeline.cad.repair_v4.ws_kernel import read_brep
+    from meshpipeline.cad.repair.ops.shells import _free_edge_count
+    from meshpipeline.cad.repair.ws_kernel import read_brep
 
     return _free_edge_count(read_brep(path))
 

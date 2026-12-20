@@ -1,8 +1,7 @@
 # Responsibility: Settle the external-flow set-up the geometry check proposes - which way the air
 # flows and whether the part stands on the ground - from, in this order, the user's own words
 # (application/setup_words), the measured shape by rule, and only then the pictures' nose; say how
-# sure each is and where it came from, ask one short question where it is unsure, and write the
-# two plain lines the card shows (SETUP-1..SETUP-5).
+# sure each is and where it came from, and mark it for the user to check where it is unsure (SETUP-1..SETUP-5).
 # Boundaries: pure. It reads the scout's facts and the proposal as geometry_check drew it, and
 # returns the fields to lay over it. No model, no file, no store.
 from __future__ import annotations
@@ -17,15 +16,19 @@ from meshpipeline.contracts.geometry_fields import (
     up_settled_of,
 )
 
-#: Rule ids (docs/RULES.md, the SETUP family: placeholders until the rulebook numbers them).
-WORDS_RULE, LENGTH_RULE, PICTURES_RULE, GROUND_RULE, ASK_RULE = (
-    "SETUP-1", "SETUP-2", "SETUP-3", "SETUP-4", "SETUP-5")
-#: Below this the direction is a guess: the card marks it "please check" and asks one question.
+#: NONE OF THE SHAPE RULES' NUMBERS BELOW IS MEASURED (SLENDER, FLAT, SPAN_RATIO and the confidences): they are
+#: owner-set rule thresholds no corpus scored. So ON A PART OPUS OWNS a direction they propose is never shown as
+#: measured: it is always a guess to check (flow_axis_check, settle `opus`) - what Opus set from the
+#: user's words (engineer/ws_tools/stage_flow) is the only direction said as settled there.
+#: Below this the direction is a guess: the stage marks it for the user to check (flow_axis_check). NOT MEASURED: an
+#: owner-set rule threshold (SETUP-5), the same 0.6 as flow_kind.DECIDE_AT; no corpus scored the direction readings'
+#: stated sureness against it. On a part Opus owns it only marks the stage's proposal "please check" (Opus's
+#: set_stage_flow, engineer/ws_tools/stage_flow, settles a direction the user states).
 DIRECTION_SURE = 0.6
 #: A body this much longer than it is wide is SLENDER: its flow runs along its length (a car, a
 #: hull, a fuselage, a rocket). A squarer body says nothing by its plan alone.
 SLENDER = 1.3
-#: How sure the length rule is on its own (no other reading agrees): a guess the card asks about.
+#: How sure the length rule is on its own (no other reading agrees): a guess marked for checking.
 LENGTH_CONFIDENCE = 0.5
 #: ...and when the body stands on supports or lies flat on its underside (a vehicle, a bluff body
 #: on the ground): the common case, said, not asked.
@@ -36,7 +39,7 @@ SYMMETRY_CONFIDENCE = 0.7
 #: SETUP-tmp7: A THIN FLAT BODY MUCH LONGER THAN IT IS WIDE - no taller than FLAT of its width, at least SPAN_RATIO times
 #: as long as wide (a wing, a fin, a blade, a hydrofoil) - flows across its length, along its width: a wing's span is its
 #: length and the air meets it along the chord. A board ridden along its length (a ski, a surfboard) is as flat and as
-#: long, so this stays a guess the card asks about (LENGTH_CONFIDENCE).
+#: long, so this stays a guess marked for checking (LENGTH_CONFIDENCE).
 FLAT = 0.25
 SPAN_RATIO = 3.0
 #: The flow-direction sources, in the words the card shows.
@@ -98,21 +101,14 @@ def _vehicle_nose(facts: dict) -> str | None:
     return nose if nose in AXES else None
 
 
-def _length_words(size, axis: str) -> str:
-    """The part's length along `axis` in words. The proposal's `size_mm` is already real millimetres under the
-    unit in effect (the scale was applied when it was read), so it is never scaled again: a 0.182 m plate drawn
-    in metres was said to be "182 m" long when it was (2026-12-05)."""
-    from meshpipeline.contracts.unit_plausibility import length_words
-
-    return length_words(length_along(size, axis) * 0.001)
-
-
 def _flip(axis: str) -> str:
     return ("-" if axis[0] == "+" else "+") + axis[1]
 
 
-def settle(proposal: dict, facts: dict, said: SetupWords) -> dict:
-    """The set-up fields to lay over the proposal (external flow; harmless on any other)."""
+def settle(proposal: dict, facts: dict, said: SetupWords, *, opus: bool = False) -> dict:
+    """The set-up fields to lay over the proposal (external flow; harmless on any other). `opus`: a part Opus owns -
+    a direction from the shape rules (not from what Opus set) is marked a guess for the user to check, and no fixed
+    question is asked (Opus asks in its own words)."""
     size = proposal.get("size_mm") or facts.get("size_mm") or [0.0, 0.0, 0.0]
     up = up_or_default(proposal.get("up_axis"))
     out: dict = {}
@@ -121,15 +117,16 @@ def settle(proposal: dict, facts: dict, said: SetupWords) -> dict:
     # SETUP-tmp8: whether anything settled which way is up (a part on the ground has an up)
     settled = up_settled_of({**proposal, "grounded": ground["grounded"]})
     out.update(_direction(proposal, facts, said, size, up, grounded=ground["grounded"], up_settled=settled))
+    if opus and out.get("flow_axis_by") != BY_WORDS:
+        out.update(flow_axis_check=True, flow_axis_guessed=True)
     out["reference_length_mm"] = round(length_along(size, out["flow_axis"]), 2)
     if said.yaw_deg is not None:
         out["yaw_deg"] = said.yaw_deg
-    asks = [q for q in (out.get("flow_axis_question"),) if q]
-    if said.conflicts:
+    out["setup_question"] = ""
+    if said.conflicts and not opus:
+        # the one question the console shows (render/geometry_form: only with setup_conflicts), kept route only
         out["setup_conflicts"] = list(said.conflicts)
-        asks.insert(0, "Your words disagree: " + "; ".join(said.conflicts) + ". Which is it? Set it below.")
-    out["setup_question"] = asks[0] if asks else ""
-    out["setup_lines"] = setup_lines({**proposal, **out}, facts)
+        out["setup_question"] = "Your words disagree: " + "; ".join(said.conflicts) + ". Which is it? Set it below."
     return out
 
 
@@ -220,13 +217,9 @@ def _direction(proposal: dict, facts: dict, said: SetupWords, size, up: str, *, 
     if nose and axis[1] == nose[1]:
         front_to_back = axis == _flip(nose)
     check = sure < DIRECTION_SURE
-    out = {"flow_axis": axis, "flow_axis_confidence": round(sure, 2), "flow_axis_from": why,
-           "flow_axis_by": by, "flow_axis_check": check, "flow_axis_front_to_back": front_to_back,
-           "flow_axis_guessed": bool(proposal.get("flow_axis_guessed")) or check or by == BY_PICTURES}
-    if check:
-        out["flow_axis_question"] = direction_question(size, up, axis, up_settled)
-        out["flow_axis_choices"] = direction_choices(size, up, axis, up_settled)
-    return out
+    return {"flow_axis": axis, "flow_axis_confidence": round(sure, 2), "flow_axis_from": why,
+            "flow_axis_by": by, "flow_axis_check": check, "flow_axis_front_to_back": front_to_back,
+            "flow_axis_guessed": bool(proposal.get("flow_axis_guessed")) or check or by == BY_PICTURES}
 
 
 def _said_dir(axis: str, why: str, front_to_back: bool, up: str, grounded: bool) -> dict:
@@ -234,93 +227,9 @@ def _said_dir(axis: str, why: str, front_to_back: bool, up: str, grounded: bool)
            "flow_axis_said": why.split("\"")[1] if why.count("\"") >= 2 else "",
            "flow_axis_check": False, "flow_axis_guessed": False, "flow_axis_front_to_back": front_to_back}
     if grounded and axis[1] == up[1]:
-        out.update(flow_axis_check=True, flow_axis_question=(
-            f"You asked for the flow along {axis}, but up is {up} and the part is on the ground: the flow would run "
-            "into the ground. Which way along the ground does it go?"))
+        # a stated flow into the ground: applied as said, and marked for the user to check
+        out["flow_axis_check"] = True
     return out
 
 
-def direction_choices(size, up: str, axis: str, up_settled: bool = True) -> list[str]:
-    """The one-click answers to the direction question: along the length and across it."""
-    length, width = horizontal(size, up, up_settled)
-    first = axis if axis[1] == length else "+" + length
-    second = axis if axis[1] == width else "+" + width
-    return [first, second]
-
-
-def direction_question(size, up: str, axis: str, up_settled: bool = True) -> str:
-    """ONE SHORT QUESTION (SETUP-5) when the direction is a guess."""
-    length, width = horizontal(size, up, up_settled)
-    return (f"Which way does the air flow: along the {_length_words(size, length)} length ({length}) "
-            f"or across it, along the {_length_words(size, width)} width ({width})?")
-
-
-# ------------------------------------------------------------------------------ the card ----
-def direction_line(p: dict) -> str:
-    """"Air flows front to back, along the 1.05 m length (+x)" - one plain line."""
-    size = p.get("size_mm") or [0.0, 0.0, 0.0]
-    axis = str(p.get("flow_axis") or "")
-    if axis not in AXES:
-        return "Which way the air flows is not settled - set it below."
-    up = up_or_default(p.get("up_axis"))
-    length, width = horizontal(size, up, up_settled_of(p))
-    span = _length_words(size, axis)
-    if axis[1] == length:
-        lead = "Air flows front to back, along the" if p.get("flow_axis_front_to_back") else "Air flows along the"
-        text = f"{lead} {span} length ({axis})"
-    elif axis[1] == width:
-        text = f"Air flows across the part, along its {span} width ({axis})"
-    else:
-        text = f"Air flows along {axis}, the {span} {'height' if axis[1] == up[1] else 'side'}"
-    return text
-
-
-def far_field_words(ext: dict, grounded: bool) -> str:
-    """"Far field: 5 lengths ahead, 10 behind, 5 to each side and above" - the margins in plain words."""
-    def n(k: str) -> str:
-        try:
-            return f"{float(ext.get(k)):g}"
-        except (TypeError, ValueError):
-            return "?"
-    return (f"Far field: {n('upstream')} lengths ahead, {n('downstream')} behind, {n('lateral')} to each side, "
-            f"{n('vertical')} {'above' if grounded else 'above and below'}")
-
-
-def ground_line(p: dict) -> str:
-    return "On the ground" if p.get("grounded") else "In free air"
-
-
-def _source(by: str, why: str, check: bool) -> str:
-    if by == BY_WORDS:
-        return "from your words"
-    if check:
-        return "a guess - please check"
-    return f"measured: {why}" if why else "measured"
-
-
-def setup_lines(p: dict, facts: dict | None = None) -> list[dict]:
-    """The two lines the card shows over the set-up fields, each with where it came from and
-    whether the user should check it: [{key, text, source, check}]."""
-    lines = [{"key": "flow_axis", "text": direction_line(p),
-              "source": _source(str(p.get("flow_axis_by") or ""), str(p.get("flow_axis_from") or ""),
-                                bool(p.get("flow_axis_check"))),
-              "check": bool(p.get("flow_axis_check"))},
-             {"key": "grounded", "text": ground_line(p),
-              "source": "from your words" if p.get("grounded_by") == BY_WORDS
-              else (f"measured: {p.get('grounded_from')}" if p.get("grounded") else "nothing says it stands on the ground"),
-              "check": False}]
-    ext = p.get("extents") if isinstance(p.get("extents"), dict) else None
-    if ext:
-        lines.append({"key": "extents", "text": far_field_words(ext, bool(p.get("grounded"))),
-                      "source": "our default: room for the wake behind and little blockage, the usual external-aero "
-                                "margins; the box is widened if the body would block more than 3% of it",
-                      "check": False})
-    if p.get("yaw_deg") is not None:
-        lines.append({"key": "yaw_deg", "text": f"Yawed {float(p['yaw_deg']):g}°", "source": "from your words: the box is "
-                      f"built along {p.get('flow_axis')}; turn the inflow {float(p['yaw_deg']):g}° in your solver",
-                      "check": False})
-    return lines
-
-
-__all__ = ["BY_PICTURES", "BY_SHAPE", "BY_WORDS", "DEFAULT_UP", "DIRECTION_SURE", "direction_choices", "far_field_words",
-           "direction_line", "direction_question", "ground_line", "horizontal", "settle", "setup_lines", "slender"]
+__all__ = ["BY_PICTURES", "BY_SHAPE", "BY_WORDS", "DEFAULT_UP", "DIRECTION_SURE", "horizontal", "settle", "slender"]

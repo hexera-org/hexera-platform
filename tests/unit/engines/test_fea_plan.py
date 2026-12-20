@@ -7,7 +7,6 @@ import math
 
 import pytest
 
-from meshpipeline.engines import fea_ladder as L
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines.fea_size_field import Histogram, elements, group_zones
 
@@ -53,10 +52,6 @@ def test_a_hot_spot_in_a_thin_wall_gets_three_through_it():
     rec = json.loads(json.dumps(RECORD))
     rec["hot_spots"][1]["local_thickness_mm"] = 3.0
     assert _zone(P.zones(rec), "H2")["size_m"] == pytest.approx(1e-3)
-
-
-def test_a_tightened_zone_is_finer_by_the_factor():
-    assert _zone(P.zones(RECORD, tighten={"W3": 0.8}), "W3")["size_m"] == pytest.approx(2e-3)
 
 
 def test_zone_groups_never_coarsen_a_zone():
@@ -115,55 +110,6 @@ def test_an_assembly_sizes_each_part_by_its_own_base():
 # #
 
 PLAN = {"limit": {"elements": 8_000_000}, "estimate": {"elements": 85_000}}
-
-
-def _q(**kw):
-    q = {"cells": 90_000, "min_sicn": 0.4, "fatal": [], "fea": {"rules": {"short": []}}}
-    q.update(kw)
-    return q
-
-
-def test_the_first_failure_pulls_its_lever_once():
-    assert L.next_lever(L.pass_facts(1, 3, {}, PLAN), [], PLAN)["lever"] == "LAD-fea-2"
-    # A VALID MESH is the only failure: under the 0.1 floor is a note, a degenerate element pulls LAD-fea-1
-    low = L.pass_facts(1, 0, _q(min_sicn=0.02), PLAN)
-    assert low["valid"] and L.next_lever(low, [], PLAN) is None
-    bad = L.pass_facts(1, 0, _q(min_sicn=0.0, fatal=["degenerate elements (SICN <= 0)"]), PLAN)
-    lever = L.next_lever(bad, [], PLAN)
-    assert lever["lever"] == "LAD-fea-1"
-    assert L.next_lever(bad, [lever], PLAN) is None
-    # a plan coarsened to fit is short where it says: no tightening
-    coarse = {**PLAN, "coarsened": {"needed": 1}}
-    assert L.next_lever(L.pass_facts(1, 0, _q(fea={"rules": {"short": ["W3"]}}), coarse), [], coarse) is None
-    short = L.pass_facts(1, 0, _q(fea={"rules": {"short": ["W3"]}}), PLAN)
-    lv = L.next_lever(short, [], PLAN)
-    assert lv["lever"] == "LAD-fea-3" and lv["zones"] == ["W3"]
-    assert L.next_lever(L.pass_facts(1, 0, _q(), PLAN), [], PLAN) is None
-
-
-def test_the_ladder_stops_at_three_passes():
-    bad = L.pass_facts(3, 0, _q(min_sicn=0.0, fatal=["degenerate"]), PLAN)
-    assert L.next_lever(bad, [{"lever": "LAD-fea-2"}, {"lever": "LAD-fea-3", "zones": []}], PLAN) is None
-
-
-def test_levers_change_only_their_own_settings():
-    levers = [{"lever": "LAD-fea-1"}, {"lever": "LAD-fea-3", "zones": ["W3"]}]
-    assert L.growth(levers) == L.GENTLE_GROWTH
-    assert L.tightened(levers) == {"W3": L.TIGHTEN}
-    # MESH-25: HXT fills first unless LAD-fea-2 put Delaunay first
-    assert L.mesh_settings(levers) == {"algorithm3d": "hxt", "optimise_passes": L.OPTIMISE_PASSES}
-    assert L.mesh_settings([]) == {"algorithm3d": "hxt", "optimise_passes": 1}
-
-
-def test_the_best_pass_is_delivered_by_the_fixed_order():
-    a = L.pass_facts(1, 0, _q(fea={"rules": {"short": ["W3"]}}), PLAN)
-    b = L.pass_facts(2, 0, _q(min_sicn=0.3), PLAN)
-    assert L.best_pass([a, b]) == (2, "every rule met")
-    assert L.best_pass([L.pass_facts(1, 3, {}, PLAN)]) == (None, "no valid mesh")
-
-
-def test_ai_levers_pick_only_from_the_ladder():
-    assert L.AI_LEVERS is True
 
 
 def test_a_mesh_that_came_out_too_big_is_still_worded_and_retried():
@@ -225,36 +171,6 @@ def test_the_walls_are_a_note_never_a_gate():
     assert gate({"plan": True, "through_wall_min": None, "rules": {}})
 
 
-# ------------------------------------------------------------- LAD-fea-6: no identical retry ----
-def test_the_surfaces_a_failed_fill_named_are_meshed_the_other_way_next():
-    from meshpipeline.engines.gmsh.fea_adapter import BAD_SURFACES, surfaces_named
-
-    assert surfaces_named("Invalid boundary mesh (overlapping facets) on surface 8 surface 8") == [8]
-    log = f"Warning : No elements in surface 9\n{BAD_SURFACES} 8,9\nTraceback (most recent call last):"
-    failed = L.pass_facts(1, 1, {}, PLAN, log=log)
-    assert not failed["built"] and failed["bad_surfaces"] == [8, 9]
-    lever = L.next_lever(failed, [], PLAN)
-    assert lever["lever"] == "LAD-fea-2" and lever["surfaces"] == [8, 9] and "MeshAdapt" in lever["words"]
-    assert L.mesh_settings([lever])["remesh_surfaces"] == [8, 9]
-    # the same surfaces again: nothing new to change, so no identical pass
-    assert L.next_lever(L.pass_facts(2, 1, {}, PLAN, log=log), [lever], PLAN) is None
-    # a new surface after LAD-fea-2: LAD-fea-6 on its own
-    again = L.pass_facts(2, 1, {}, PLAN, log=f"{BAD_SURFACES} 9,12")
-    six = L.next_lever(again, [lever], PLAN)
-    assert six["lever"] == "LAD-fea-6" and six["surfaces"] == [12]
-    assert L.mesh_settings([lever, six])["remesh_surfaces"] == [8, 9, 12]
-
-
-def test_an_invalid_element_s_surfaces_ride_with_the_gentler_pass():
-    bad = L.pass_facts(1, 0, _q(min_sicn=0.0, fatal=["degenerate elements (SICN <= 0)"], fea_bad_surfaces=[4]), PLAN)
-    lever = L.next_lever(bad, [], PLAN)
-    assert lever["lever"] == "LAD-fea-1" and lever["surfaces"] == [4]
-    assert L.mesh_settings([lever]) == {"algorithm3d": "hxt", "optimise_passes": L.OPTIMISE_PASSES,
-                                       "remesh_surfaces": [4]}
-    # a valid mesh names no bad surface
-    assert L.pass_facts(1, 0, _q(fea_bad_surfaces=[4]), PLAN)["bad_surfaces"] == []
-
-
 def test_a_distance_field_never_samples_past_its_point_budget(monkeypatch):
     """fea0260: a perforated plate's 1,467 faces were sampled at the 300 x 300 its largest face needs -
     132M points, out of memory before any surface was meshed. Past the budget each face is sampled at
@@ -272,8 +188,3 @@ def test_a_distance_field_never_samples_past_its_point_budget(monkeypatch):
     assert all(len(p) * n * n <= A.MAX_FIELD_POINTS or len(p) == 1 for p, n in parts)
     assert next(n for p, n in parts if 1 in p) == A.SAMPLING_MAX
 
-
-def test_a_pass_killed_by_the_memory_limit_is_not_tried_again():
-    killed = L.pass_facts(1, -9, {}, PLAN, log="[NATIVE SIGNAL] python was killed by SIGKILL", killed=True)
-    assert killed["out_of_memory"] and L.next_lever(killed, [], PLAN) is None
-    assert L.next_lever(L.pass_facts(1, 1, {}, PLAN), [], PLAN)["lever"] == "LAD-fea-2"

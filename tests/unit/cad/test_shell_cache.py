@@ -21,7 +21,7 @@ from meshpipeline.cad.scout import read_cad  # noqa: E402
 @pytest.fixture()
 def cache(monkeypatch, tmp_path):
     d = tmp_path / "cache"
-    monkeypatch.setenv(SC.CACHE_ENV, str(d))
+    monkeypatch.setenv("HEXERA_SHELL_CACHE", str(d))
     return d
 
 
@@ -100,7 +100,7 @@ def test_the_owners_next_run_reuses_the_kept_extraction(tmp_path, cache, monkeyp
     first = ms.extract_file(step, one / shell_run.FOLDER, mm_per_unit=1.0)
     assert FD.keep_shell(one, kept)
     # the next run, on another machine (its own empty cache): seeded from what was kept, never extracted again
-    monkeypatch.setenv(SC.CACHE_ENV, str(tmp_path / "other_machine"))
+    monkeypatch.setenv("HEXERA_SHELL_CACHE", str(tmp_path / "other_machine"))
     two = tmp_path / "two"
     assert FD.fetch_kept_shell(two, state, step) == kept
     assert SC.seed(two / SC.SEED_FOLDER)
@@ -126,7 +126,7 @@ def test_a_result_a_clock_changed_or_a_bad_seed_is_never_kept(tmp_path, cache):
 
 
 def test_off_keeps_and_reuses_nothing(tmp_path, monkeypatch):
-    monkeypatch.setenv(SC.CACHE_ENV, SC.OFF)
+    monkeypatch.setenv("HEXERA_SHELL_CACHE", SC.OFF)
     step = sf.write_step(sf.flat_plate(), tmp_path / "p.step")
     ms.extract_file(step, tmp_path / "one", mm_per_unit=1.0, deadline_s=0)
     assert not ms.extract_file(step, tmp_path / "two", mm_per_unit=1.0, deadline_s=0).get(SC.REUSED_KEY)
@@ -173,7 +173,7 @@ def test_the_checks_copy_is_the_owners_and_the_run_fetches_it(tmp_path, cache, m
     from meshpipeline.engines import fea_plan_options as PO
     from meshpipeline.engines import shell_run
 
-    monkeypatch.setenv(SC.CACHE_ENV, str(tmp_path / "run_machine"))
+    monkeypatch.setenv("HEXERA_SHELL_CACHE", str(tmp_path / "run_machine"))
     ws = tmp_path / "ws"
     ws.mkdir()
     PO.stage_file(step, ws, to_metres=1e-3)

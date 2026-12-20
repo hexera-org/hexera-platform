@@ -150,11 +150,11 @@ def test_a_brick_mesh_is_counted_in_bricks_on_the_review_and_the_viewer(tmp_path
     assert next(r for r in quality_facts(mixed) if r["label"] == "Count")["why"] == "3,657 elements"
     plates = {"cells": 685, "fea": {"plan": True, "shell": True}}
     assert next(r for r in quality_facts(plates) if r["label"] == "Count")["why"] == "685 shell elements"
-    # the viewer's line reads the block's noun (ui/js/viewer/result_panel.countNoun)
+    # the viewer's line reads the block's noun (apps/console/public/static/js/viewer/result_panel.countNoun)
     (tmp_path / "shell_run.json").write_text(json.dumps(bricks))
     block = SD.results(tmp_path, q, {})
     assert block["noun"] == "hexahedra"
-    for js in ("ui/js/viewer/result_panel.js", "apps/console/public/static/js/viewer/result_panel.js"):
+    for js in ("apps/console/public/static/js/viewer/result_panel.js",):
         src = (ROOT / js).read_text()
         assert "fea.noun" in src and "return own;" in src
 

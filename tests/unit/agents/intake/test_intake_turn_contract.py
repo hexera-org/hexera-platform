@@ -113,8 +113,7 @@ def test_an_approval_proposed_in_a_nudged_turn_accepts_the_next_real_message():
                      proposal_revision=ctx.revision, proposal_msg_count=ctx.user_msg_count,
                      intent_canonical={}, intent_fingerprint="g")
     selection = {"id": "sel", "state": es.CONFIRMED, "expires_at": time.time() + 600}
-    ok, why = ap.verify(snap, owner_id="o1", session_id="s1", selection=selection,
-                        user_msg_count=turn.MAX_TURNS + 1)      # the user's real "yes"
+    ok, why = ap.verify(snap, owner_id="o1", session_id="s1", selection=selection)
     assert ok, why
 
 

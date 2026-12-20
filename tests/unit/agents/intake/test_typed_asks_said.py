@@ -64,7 +64,7 @@ def _numbers(s):
 HIT = {"asked": 500_000, "mode": "about", "hit": True}
 #: (words, the parts reading's row kind, the plan's cost, the reply must say, the count line must say, must not say)
 TABLE = [
-    ("about 500k elements", None, _cost(57_000, 489_000, HIT), "I'll aim for about 500k elements.",
+    ("about 500k elements", None, _cost(57_000, 489_000, HIT), "The mesh aims for about 500k elements.",
      "The plan comes to about 0.5 million elements.", ["from about"]),
     ("500,000 elements please", None, _cost(57_000, 489_000, HIT), "about 500,000 elements",
      "The plan comes to about 0.5 million elements.", []),
@@ -73,16 +73,16 @@ TABLE = [
     ("around 500k cells for this", None, _cost(57_000, 489_000, HIT), "about 500k elements",
      "The plan comes to about 0.5 million elements.", []),
     ("I want the mesh to be fine around all the edges, around 500k cells for this", "edges",
-     _cost(57_000, 497_000, HIT), "I've set a finer mesh at the edges. I'll aim for about 500k elements in total.",
+     _cost(57_000, 497_000, HIT), "Done: set a finer mesh at the edges. The mesh aims for about 500k elements in total.",
      "The plan comes to about 0.5 million elements.", ["whole part", "guess", "30,000"]),
     ("make the mesh fine, like aim for about 300k cells", "finer",
-     _cost(57_000, 298_000, {**HIT, "asked": 300_000}), "I'll aim for about 300k elements. The count sets how fine",
+     _cost(57_000, 298_000, {**HIT, "asked": 300_000}), "The mesh aims for about 300k elements. The count sets how fine",
      "The plan comes to about 0.3 million elements.", ["finer mesh on the whole part"]),
     ("make it coarser, under 20k elements", "coarser", _cost(57_000, 19_000, {"asked": 20_000, "mode": "at_most"}),
-     "I'll keep it under 20k elements.", "The plan comes to about 19,000 elements.", ["coarser mesh on the whole"]),
-    ("finer at the edges", "edges", _cost(57_000, 80_000), "I've set a finer mesh at the edges.",
+     "The mesh stays under 20k elements.", "The plan comes to about 19,000 elements.", ["coarser mesh on the whole"]),
+    ("finer at the edges", "edges", _cost(57_000, 80_000), "Done: set a finer mesh at the edges.",
      "That takes it from about 57,000 to about 80,000 elements.", ["guess", "whole part"]),
-    ("make it finer", "finer", _cost(57_000, 300_000), "I've set a finer mesh on the whole part.",
+    ("make it finer", "finer", _cost(57_000, 300_000), "Done: set a finer mesh on the whole part.",
      "That takes it from about 57,000 to about 0.3 million elements.", []),
     ("2 mm elements and about 300k elements", "size",
      _cost(57_000, 69_700, {"asked": 300_000, "mode": "about", "sizes_first": True, "sizes_mm": [2.0, 2.0]}),
@@ -91,17 +91,17 @@ TABLE = [
     ("about 300k elements", None,
      _cost(57_000, 69_700, {"asked": 300_000, "mode": "about", "sizes_first": True, "from_settings": True,
                             "sizes_words": "a shortest edge of 2.5 mm and a longest edge of 7.5 mm"}),
-     "I'll aim for about 300k elements.", "The plan comes to about 70,000 elements, not the 300k you asked for: your "
+     "The mesh aims for about 300k elements.", "The plan comes to about 70,000 elements, not the 300k you asked for: your "
      "saved meshing settings keep a shortest edge of 2.5 mm and a longest edge of 7.5 mm", []),
     ("about 5k elements", None, _cost(57_000, 21_000, {"asked": 5_000, "mode": "about", "lowest": True}),
-     "I'll aim for about 5k elements.", "not the 5k you asked for: that is the fewest this part can have with every "
+     "The mesh aims for about 5k elements.", "not the 5k you asked for: that is the fewest this part can have with every "
      "element still valid.", []),
     ("about 50 million elements", None,
      _cost(57_000, 9_000_000, {"asked": 50_000_000, "mode": "about", "machine": True}, bigger=True),
-     "I'll aim for about 50 million elements.", "not the 50 million you asked for: that is the most the largest "
+     "The mesh aims for about 50 million elements.", "not the 50 million you asked for: that is the most the largest "
      "machine holds, and it needs a bigger machine.", []),
     ("at least 1 million elements", None, _cost(57_000, 1_050_000, {"asked": 1_000_000, "mode": "at_least"}),
-     "I'll make it at least 1 million elements.", "The plan comes to about 1.1 million elements.", []),
+     "The mesh gets at least 1 million elements.", "The plan comes to about 1.1 million elements.", []),
 ]
 
 
@@ -120,8 +120,6 @@ def test_the_same_ask_any_way_gets_replies_that_agree(text, kind, cost, reply_ha
         assert "from about" not in line
     # what the model is handed holds the plain sentence, and nothing says "finer on the whole part" beside a count
     assert facts["plain_version_that_is_exactly_right"] == reply
-    if facts.get("the_count_sets_how_fine"):
-        assert PR.check("Okay, I've set a finer mesh on the whole part and I'll aim for about 300k elements.", facts)
 
 
 def test_a_count_typed_is_always_answered_even_when_the_plan_barely_moves():
@@ -135,17 +133,17 @@ def test_a_count_typed_is_always_answered_even_when_the_plan_barely_moves():
 
 
 def test_the_real_500k_session_before_and_after():
-    """Before: "I've set a finer mesh on the whole part. I'll aim for about 500k elements." then "That takes it from
+    """Before: "Done: set a finer mesh on the whole part. The mesh aims for about 500k elements." then "That takes it from
     about 57,000 to about 30,000 elements." - two bubbles that disagree."""
     reply, line, _f = _said("I want the mesh to be fine around all the edges, around 500k cells for this", "edges",
                             _cost(57_000, 497_000, HIT))
-    assert reply == "I've set a finer mesh at the edges. I'll aim for about 500k elements in total."
+    assert reply == "Done: set a finer mesh at the edges. The mesh aims for about 500k elements in total."
     assert line == "The plan comes to about 0.5 million elements."
 
 
 def test_holes_and_edges_with_a_count_says_both_places_and_the_count_in_total():
     """The second live case, 3 Dec (a public box part): "I want the mesh fine around all the holes and edges, about 200k
-    elements" was said as "at 4 holes, 3 mm across and on the whole part ... I'll aim for about 200k elements." with no
+    elements" was said as "at 4 holes, 3 mm across and on the whole part ... The mesh aims for about 200k elements." with no
     count line, planned with every zone locked, and built 778k."""
     text = "I want the mesh fine around all the holes and edges, about 200k elements"
     notes = _notes(text)
@@ -157,8 +155,8 @@ def test_holes_and_edges_with_a_count_says_both_places_and_the_count_in_total():
     view = PM.with_counts({"status": "done", "rows": [holes, edges], "unsure": []}, notes, flow=False)
     view = PM.with_cost(view, _cost(60_000, 204_000, {"asked": 200_000, "mode": "about", "hit": True}))
     reply = PT.reply_for(notes[-1], view, note_id=nid)
-    assert reply == ("I've set a finer mesh at 4 holes, 3 mm across and set a finer mesh at the edges. That's my guess "
-                     "from your words; click it on the model if you meant another spot. I'll aim for about 200k "
+    assert reply == ("Done: set a finer mesh at 4 holes, 3 mm across and set a finer mesh at the edges. That place is a guess "
+                     "from your words; click it on the model if you meant another spot. The mesh aims for about 200k "
                      "elements in total.")
     mine = PT.mine(notes[-1], view, note_id=nid)[0]
     assert PT.cost_line(PT.cost_mine(view, mine), asked_typed="200k") == "The plan comes to about 0.2 million elements."

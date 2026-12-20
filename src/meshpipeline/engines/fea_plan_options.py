@@ -1,38 +1,24 @@
-# Responsibility: PLAN-fea-22, THE SIZE CHOICE - for an FEA part whose full-rules mesh needs more than the standard
-# mesh job, the two meshes the user picks between (the full-rules one, on the machine it needs, and a quicker one
-# sized to the standard machine with the low-stress zones coarsened first), each with its size, machine, time and
-# what falls short, and which one the evidence recommends; and the two plans themselves, kept so the run reuses them.
+# Responsibility: PLAN-fea-22, THE STAGE'S SIZING - for an FEA part on the kept shell / mixed routes, the full-rules
+# mesh as the stage shows it (its size, machine, time and what falls short), and its plan, kept so the plan card's
+# cost reuses it. No run reads the plan as its own (clean-out, 20 Dec 2026): an FEA solid is Opus's
+# (engines/fea_engineer) and the kept shell / mixed runs plan for themselves.
 # Boundaries: plans only (engines/fea_driver.choose_plan, the run's own planning); it meshes nothing and stores
 # nothing itself. The check runs it in a child it can stop (`bounded`), on the file staged as the run stages it, and
-# stores the plans it made (`PLANS_FILE`) for the run.
-# Collaborates with: engines/fea_driver.py (choose_plan, the memory and time models; drive applies the pick, or the
-# recommendation when nothing was picked), contracts/mesh_machine.py (which machine), application/geometry_check.py
+# stores the plan it made (`PLANS_FILE`) for the run.
+# Collaborates with: engines/fea_driver.py (choose_plan, run_plan, the memory and time models), contracts/mesh_machine.py (which machine), application/geometry_check.py
 # (runs it for the stage, stores the plans), application/fea_check.py (serves it).
-"""THE SIZE CHOICE (PLAN-fea-22, 27-28 Oct).
+"""THE STAGE'S SIZING (PLAN-fea-22, 27-28 Oct).
 
-The rules size a mesh for accuracy; the machine follows (RUN-1). When the full-rules mesh fits the standard mesh
-job there is nothing to choose. When it needs a bigger machine, the user sees both meshes and picks:
-
-- FULL: every zone at its rule size, on the machine its memory needs, with its time.
-- QUICKER: sized to the standard machine, coarsened kind by kind in PLAN-fea-8's order (shape-only rounds and
-  relief, then capped sharp corners, then walls and the parts' own sizes, the stress raisers last), with every
-  zone it leaves short of its rule named.
-
-THE RECOMMENDATION is read off what the quicker mesh gives up. When it coarsens only zones whose stress is not a
-result anyone reads - rounds and relief kept for their shape, and sharp corners whose stress never settles however
-fine (PLAN-fea-5) - the quicker mesh is recommended: the walls keep their elements through them and every fillet,
-hole and notch its rule size, so the stresses an engineer reads are the same (the textbook cases in
-tests/unit/engines/test_fea_textbook.py measure it). When it would coarsen a wall, a part's own size or a stress
-raiser, the full mesh is recommended. Either way the user picks - BEFORE the run: once the run starts it never waits
-for anyone (Areen, 28 Oct). With nothing picked (the stage had not sized it yet, or no answer came), the run takes
-the recommended mesh itself and says so.
+The rules size a mesh for accuracy; the machine follows (RUN-1). The stage shows the full-rules mesh: every zone at
+its rule size, on the machine its memory needs, with its time. (Clean-out, 20 Dec 2026: the "quicker" mesh sized to
+the standard machine is gone - no run applied the pick. The plan card's cost plans the full mesh.)
 
 THE TIME is said as what such a run usually takes and its upper end (Areen, 28 Oct): "usually about X minutes, up to
 Y" - the usual one at the fill rate measured end to end on the lab (FEA_USUAL_FILL_RATES), the upper one at the
 part's slow rate (PLAN-fea-13) - and that a retry can take longer (a pass the ladder repeats).
 
-PLANNED ONCE: the plans the stage makes are kept (PLANS_FILE, keyed by the staged solid and the code that plans it),
-and the run reuses them instead of planning again when its own staged solid and code are the same.
+PLANNED ONCE: the plan the stage makes is kept (PLANS_FILE, keyed by the staged solid and the code that plans it),
+and the plan card's cost reuses it instead of planning again when its staged solid and code are the same.
 """
 from __future__ import annotations
 
@@ -42,50 +28,22 @@ import math
 import sys
 from pathlib import Path
 
-FULL, QUICKER = "full", "quicker"
-#: the zone kinds whose coarsening changes no stress an engineer reads (see the module text)
-LOW_STRESS = frozenset({"round", "relief", "corner"})
-VERSION = 2
-#: how long the check may spend sizing the two meshes (a child process, stopped at it). It is the sizing's own time,
-#: after the stage is shown - never what the naming has left: the stage says "Sizing the mesh..." meanwhile, and a
-#: run started before it is done takes the recommended mesh itself (lab, 28 Oct: on 4 vCPUs the 32 corpus parts
-#: offered a choice took 72-3,136 s to size; 29 of 32 within 1,800 s)
+FULL = "full"
+VERSION = 3
+#: how long the check may spend sizing the mesh (a child process, stopped at it). It is the sizing's own time,
+#: after the stage is shown - never what the naming has left: the stage says "Sizing the mesh..." meanwhile (lab,
+#: 28 Oct: on 4 vCPUs the 32 corpus parts
+#: then offered a choice took 72-3,136 s to size; 29 of 32 within 1,800 s)
 BUDGET_S = 1800.0
 #: TIME-11: the sizing child stops itself this long after its parent's clock (`bounded` stops it at the clock
 #: itself; this only ends a child whose parent is gone), and runs at this lower CPU priority
 CHILD_GRACE_S = 60.0
 CHILD_NICE = 10
-#: the plans kept for the run (application/geometry_check stores it beside the check)
+#: the plan kept for the run (application/geometry_check stores it beside the check)
 PLANS_FILE = "fea_plans.json"
 #: NOTE-26: the stage card's count for nothing typed, and the AI step's answer it was planned with, kept beside them
 #: (application/plan_cost.stand; the run reads the answer: fea_driver.plan_step_ai)
 STAND_FILE = "fea_stand.json"
-_KIND_WORDS = {"round": "rounds kept for their shape", "relief": "raised or sunk lettering and texture",
-               "corner": "capped sharp corners (their stress never settles however fine)", "wall": "walls",
-               "wall_spot": "thin spots", "taper": "walls that thin towards an edge", "part": "the parts' own sizes", "hole": "holes", "fillet": "fillets",
-               "notch": "notches", "junction": "roots and necks", "section": "sections at roots and necks",
-               "blend": "blends at roots and necks"}
-
-
-def standard_elements() -> int:
-    """The element limit that keeps a plan on the standard mesh job: the most elements whose mesher AND solver
-    files fit the job's usable memory (contracts/mesh_machine.choose, PLAN-fea-16's memory model - Cloud Run keeps
-    the files in memory too), over PLAN-fea-8's aim, so a plan that fits its limit runs there."""
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.engines import fea_driver as FD
-    from meshpipeline.engines import fea_plan as P
-
-    gib = 1024.0 ** 3
-    room = MM.usable_gib(None) * gib - FD.MEMORY_MARGIN * FD.MEMORY_BASE_MB * 1024.0 * 1024.0
-    per = FD.MEMORY_MARGIN * FD.BYTES_PER_ELEMENT + FD.WORKSPACE_BYTES_PER_ELEMENT
-    return max(0, int(room / per / P.LIMIT_AIM))
-
-
-def _kinds_words(kinds) -> str:
-    words = [_KIND_WORDS.get(k, k) for k in kinds]
-    return words[0] if len(words) == 1 else ", ".join(words[:-1]) + " and " + words[-1]
-
-
 def minutes_words(usual: int | None, upper: int | None) -> str:
     """A run's time as the stage and the run say it: what it usually takes and its upper end (Areen, 28 Oct)."""
     def one(m: int) -> str:
@@ -121,82 +79,32 @@ def row(record: dict, plan: dict, key: str) -> dict:
             "cores": MM.cores_of(machine), "why": machine.get("why"),
             "need_gib": round(float(memory.get("need_gib") or process), 1),
             "memory_gib": float(machine.get("memory_gib") or 0.0),
-            # `standard`: it runs on the standard machine; `fits_standard`: its MEMORY fits it (PLAN-fea-22's choice
-            # is about memory - a plan sent to more cores for speed alone is no reason to offer a quicker mesh)
-            "standard": machine["where"] != "gce", "fits_standard": memory["where"] != "gce",
+            # `standard`: it runs on the standard machine
+            "standard": machine["where"] != "gce",
             "minutes": int(math.ceil(secs / 60.0)),
             "usual_minutes": int(math.ceil(usual / 60.0)),
             "short_kinds": kinds, "short_zones": len(shorts), "short": list(plan.get("resolution_short") or [])[:6],
             "at_minimums": bool((plan.get("coarsened") or {}).get("at_minimums"))}
 
 
-def nothing_to_choose(full: dict) -> str:
-    """Why there is no choice, true to the machine the full-rules mesh names: it fits the standard machine's memory -
-    and when RUN-10 sends it to a faster machine to finish sooner, that is said too (the C5 knuckle's card: "fits the
-    standard machine" over "on a faster machine (16 cores)")."""
-    if full.get("standard", True):
-        return "The full-accuracy mesh fits the standard machine: there is nothing to choose."
-    return (f"The full-accuracy mesh fits in the standard machine's memory, so there is nothing to choose; it runs "
-            f"{_machine_words(full)} to finish sooner.")
-
-
-def _fits(r: dict) -> bool:
-    """Whether a row's MEMORY fits the standard machine (a row kept from before RUN-10 has only `standard`)."""
-    return bool(r.get("fits_standard", r.get("standard")))
-
-
-def decide(record: dict, full_plan: dict, quicker_plan) -> tuple[dict, dict | None]:
-    """The size choice from the plans (see the module text): ({"choice", "full", "quicker", "recommended", "why"},
-    the quicker plan or None). `quicker_plan` is the plan or a callable making it - called only when the full-rules
-    mesh needs a bigger machine than the standard job."""
-    full = row(record, full_plan, FULL)
-    out: dict = {"version": VERSION, "rule": "PLAN-fea-22", "full": full, "quicker": None, "choice": False,
-                 "recommended": FULL}
-    if _fits(full):
-        out["why"] = nothing_to_choose(full)
-        return out, None
-    qplan = quicker_plan() if callable(quicker_plan) else quicker_plan
-    quick = row(record, qplan, QUICKER) if qplan is not None else None
-    if quick is None or not _fits(quick) or quick["at_minimums"]:
-        # (None: TIME-12 - even at every zone's validity minimum the mesh cannot fit the standard machine, told
-        # before the quicker mesh was planned: it would not be offered, so it was not made)
-        out["why"] = ("Even with every zone at its validity minimum the mesh needs more than the standard machine, "
-                      "so there is no quicker mesh: the full-accuracy one is made.")
-        return out, qplan
-    out.update(quicker=quick, choice=True)
-    gave_up = [k for k in quick["short_kinds"] if k not in LOW_STRESS]
-    quick_time = minutes_words(quick["usual_minutes"], quick["minutes"])
-    full_time = minutes_words(full["usual_minutes"], full["minutes"])
-    if not quick["short_kinds"]:
-        out.update(recommended=QUICKER, why="The quicker mesh keeps every zone at its full-accuracy size.")
-    elif not gave_up:
-        out.update(recommended=QUICKER,
-                   why=(f"The quicker mesh coarsens only {_kinds_words(quick['short_kinds'])}. Every wall keeps its "
-                        "elements through it and every fillet, hole and notch its full-accuracy size, so the stresses you "
-                        f"read are the same - {quick_time} {_machine_words(quick)} instead of "
-                        f"{full_time} {_machine_words(full)}."))
-    else:
-        out.update(recommended=FULL,
-                   why=(f"The quicker mesh would leave {_kinds_words(gave_up)} coarser than accuracy needs "
-                        f"({quick['short_zones']} zones). The full-accuracy mesh keeps them, {_machine_words(full)}, "
-                        f"{full_time}."))
-    return out, qplan
+def sized(record: dict, full_plan: dict) -> dict:
+    """The stage's sizing from the full-rules plan: {"version", "rule", "full": row}."""
+    return {"version": VERSION, "rule": "PLAN-fea-22", "full": row(record, full_plan, FULL)}
 
 
 def options(record: dict, surface, diag_m: float, *, ai: dict | None = None) -> dict:
-    """The size choice for a measured part (see the module text): {"choice": bool, "full": row, "quicker": row |
-    None, "recommended": FULL | QUICKER, "why": words}."""
+    """The stage's sizing for a measured part (see the module text): {"full": row, ...}."""
     return options_and_plans(record, surface, diag_m, ai=ai)[0]
 
 
 def options_and_plans(record: dict, surface, diag_m: float, *, ai: dict | None = None,
                       unit_mm: float | None = None) -> tuple[dict, dict]:
-    """The size choice and the plans it was read from ({"full": plan, "quicker": plan | None}). With `unit_mm` (the
-    file's own unit in mm: the check's sizing), the offers to mesh over small features are planned too (PLAN-fea-46)
-    and kept in the size choice's "offers"."""
+    """The stage's sizing and the plan it was read from ({"full": plan}). With `unit_mm` (the file's own unit in mm:
+    the check's sizing), the offers to mesh over small features are planned too (PLAN-fea-46) and kept in the
+    sizing's "offers"."""
     from meshpipeline.engines import fea_size_field as SF
 
-    with SF.sizing():          # TIME-12: both plans share the counting processes and the surface distances
+    with SF.sizing():          # TIME-12: the plan and its offers share the counting processes and the surface distances
         return _options_and_plans(record, surface, diag_m, ai=ai, unit_mm=unit_mm)
 
 
@@ -207,50 +115,23 @@ def _options_and_plans(record: dict, surface, diag_m: float, *, ai: dict | None 
     from meshpipeline.engines import fea_driver as FD
 
     # RUN-18: the full row is the full-accuracy mesh as it is, past the size built without asking too - its size is
-    # what the user sees to pick it (fea_driver.size_choice holds it when nothing is picked)
+    # what the stage shows for it
     t0 = time.time()
     full_plan = FD.choose_plan(record, surface, diag_m, ai=ai, guard=False)
     full_s = time.time() - t0
-
-    def quicker() -> dict | None:
-        # TIME-12: DECIDED BEFORE IT IS PAID FOR - a quicker mesh that cannot fit the standard machine even at every
-        # zone's validity minimum is never offered (decide), so it is told by one short count and not planned
-        cap = standard_elements()
-        if not FD.could_fit(record, surface, diag_m, cap=cap, ai=ai):
-            return None
-        return FD.choose_plan(record, surface, diag_m, ai=ai, cap=cap)
-
-    out, qplan = decide(record, full_plan, quicker)
+    out = sized(record, full_plan)
     if unit_mm:
         # PLAN-fea-46: THE OFFERS TO MESH OVER SMALL FEATURES, each the user's own ask planned once more (at most
         # fea_feature_offers.BUDGET_S more on this step; none when one plan takes past ONE_PLAN_S)
         from meshpipeline.engines import fea_feature_offers as FO
         out["offers"] = FO.offers(record, surface, diag_m, full_plan, unit_mm=float(unit_mm), ai=ai, full_s=full_s)
-    return out, {FULL: full_plan, QUICKER: qplan}
+    return out, {FULL: full_plan}
 
 
 # #
 # WHAT THE USER'S REQUIREMENTS COST, said before the run (a cast knuckle, 25 Nov: "finer at the fillets" took a plan of
 # about 1 million elements to 10 million on the 128 GB machine, and nothing said so before the run)
 # #
-def _count_words(n: int) -> str:
-    if n >= 1_000_000:
-        m = n / 1_000_000.0
-        return f"about {m:.1f} million" if m < 10 else f"about {m:.0f} million"
-    return f"about {float(f'{max(n, 1):.2g}'):,.0f}"
-
-
-def _machine_words(r: dict) -> str:
-    """Where a row runs, as the run's live line says it (contracts/narration.machine_words): by its cores (RUN-10)."""
-    if r.get("standard"):
-        return "on the standard machine"
-    if r.get("cores"):
-        from meshpipeline.contracts import mesh_machine as MM
-        return f"on {MM.phrase(r)}"              # RUN-10: "on a faster machine (16 cores)"
-    if r.get("cpus"):
-        return f"on a {int(r['cpus'])}-core machine"   # a row kept from before its cores were told
-    return f"on a larger machine ({float(r.get('memory_gib') or 0.0):g} GB)"
-
 
 def _costed(record: dict, plan: dict, key: str) -> dict:
     """row() for the plan step: its machine also by time (RUN-5, contracts/mesh_machine.for_time, as the run decides
@@ -269,10 +150,10 @@ def requirements_plan(record: dict, surface, diag_m: float, *, asked: dict | Non
                       kept: dict | None = None, key: str = "") -> tuple[dict, dict, list]:
     """THE PLAN THE RUN WOULD MAKE with these requirements, by the run's own steps and nothing else: its inputs
     (fea_driver.requirement_inputs - the picked faces, the sizes, the controls the notes and the team's standard set,
-    the places asked finer) and its own first planning (fea_driver.size_choice - the user's sizes or count planned;
-    with neither, the size picked on the stage or the recommended one, the stage's kept plans reused when they were
-    made for this solid and this code). `state`: the run's own (its fea_plan_choice). Returns (the record as
-    planned, the plan, the places asked finer - fea_part_sizes.finer_outcomes)."""
+    the places asked finer) and its own first planning (fea_driver.run_plan - the user's sizes or count planned;
+    with neither, the full-accuracy plan, the stage's kept one reused when it was made for this solid and this code).
+    `state`: the run's own (its notes and model spec). Returns (the record as planned, the plan, the places asked
+    finer - fea_part_sizes.finer_outcomes)."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import fea_plan as P
     from meshpipeline.engines import promises as PK
@@ -285,74 +166,21 @@ def requirements_plan(record: dict, surface, diag_m: float, *, asked: dict | Non
     given = FD.requirement_inputs(record, asked, part_sizes, surface, diag_m, state=state)
     sizes = given["sizes"]
     try:
-        sizes, _kept = PK.mend_solid(state, asked, given["part_sizes"], sizes, given["record"], surface, diag_m)
+        sizes = PK.mend_solid(state, asked, given["part_sizes"], sizes, given["record"], surface, diag_m)
     except Exception:  # noqa: BLE001 - costed as before
         import logging
         logging.getLogger(__name__).warning("plan options: promises not checked for the cost", exc_info=True)
-    plan, _said = FD.size_choice(state or {}, given["record"], surface, diag_m, levers=[],
-                                 ceiling_s=FD.ceiling_for(None), ai=ai, kept=kept, key=key, target=target,
-                                 sizes=sizes or None)
+    plan = FD.run_plan(given["record"], surface, diag_m, ceiling_s=FD.ceiling_for(None), ai=ai, kept=kept,
+                       key=key, target=target, sizes=sizes or None)
     return given["record"], plan, given["finer"]
 
 
-def requirements_cost(record: dict, surface, diag_m: float, *, before: dict | None, asked: dict | None,
-                      part_sizes: dict | None, ai: dict | None = None, target: dict | None = None,
-                      state: dict | None = None, kept: dict | None = None, key: str = "") -> dict:
-    """WHAT THE REQUIREMENTS DO TO THE MESH, BEFORE THE RUN: the plan the run would make with them
-    (requirements_plan - the run's own inputs and planning; the same estimate, PLAN-fea-16 memory model, RUN-1/2/5
-    machine and LAD-fea-15 time the run uses; no number of its own), against `before`: the plan as it stood before
-    them - a plan (its row is made here), a row already made (the cost of the reading before this one, NOTE-26), or
-    None when it is not known (then "before" is None and nothing is compared).
-
-    `asked`: the notes' reading (mesh_requirements' section, NOTE-7); `part_sizes`: the parts reading
-    (fea_part_sizes.decide's section, AI-fea-9: a size or "finer" in one named place); `ai`: the AI decision when one
-    was made (AI-fea-1's refinements count only then - the plan step has none unless it asked); `target`: an element
-    count the notes name (fea_driver.element_target). Plans once (a size field histogram: seconds on a small part,
-    minutes on a big one - run it where the stage's own sizing runs, `bounded`).
-
-    Returns {"before": row, "after": row, "factor": after / before elements, "bigger_machine": bool, "words": "...",
-    "finer": [...]}: each row as the stage's (row(): elements, machine, where, standard, memory_gib, minutes = the
-    upper end at the part's slow fill rate, usual_minutes) plus budget_minutes (when the pass is stopped, LAD-fea-15);
-    "finer": per place asked "finer" with no number (PLAN-fea-36, fea_part_sizes.finer_outcomes): its target (half
-    the mesh round it), the size the rules already give it, whether it changed, and the plain line the run says."""
-    rec, after_plan, finer = requirements_plan(record, surface, diag_m, asked=asked, part_sizes=part_sizes, ai=ai,
-                                               target=target, state=state, kept=kept, key=key)
-    a = _costed(rec, after_plan, "after")
-    over = over_ask_words(a["elements"])
-    if before is None:
-        return {"before": None, "after": a, "factor": None, "bigger_machine": False,
-                "words": f"That puts the mesh at {_count_words(a['elements'])} elements, {_machine_words(a)}.{over}",
-                "finer": finer}
-    b = dict(before) if "elements" in before else _costed(record, before, "before")
-    factor = a["elements"] / b["elements"] if b.get("elements") else None
-    bigger = (float(a["memory_gib"]) > float(b.get("memory_gib") or 0.0) or
-              (bool(b.get("standard")) and not a["standard"]))
-    when = minutes_words(a["usual_minutes"], a["minutes"])
-    words = (f"That takes the mesh from {_count_words(b['elements'])} to {_count_words(a['elements'])} elements, "
-             f"{_machine_words(a)}, {when}." if _count_words(a["elements"]) != _count_words(b["elements"]) else
-             f"That keeps the mesh at {_count_words(a['elements'])} elements, {_machine_words(a)}, {when}.")
-    return {"before": b, "after": a, "factor": round(factor, 2) if factor else None, "bigger_machine": bool(bigger),
-            "words": words + over, "finer": finer}
-
-
-def over_ask_words(elements: int) -> str:
-    """RUN-18, ASKED BEFORE THE RUN: the user's own sizes or count lead past the size built without asking - they win
-    (the run builds them), and the stage says so first, so pressing Proceed is the answer."""
-    from meshpipeline.engines import fea_driver as FD
-
-    limit = FD.ask_above()
-    if int(elements or 0) <= limit:
-        return ""
-    return (f" That is more than the {FD._millions(limit)} built without asking: press Proceed to build it, or type a "
-            "coarser size or a count.")
-
-
 # #
-# PLANNED ONCE: the plans kept for the run
+# PLANNED ONCE: the plan kept for the run
 # #
 
 _PLANNING_SOURCES = ("engines/fea_driver.py", "engines/fea_plan.py", "engines/fea_size_field.py",
-                     "engines/fea_ai.py", "engines/fea_ladder.py", "engines/fea_plan_options.py",
+                     "engines/fea_ai.py", "engines/fea_plan_options.py",
                      "cad/fea_measure.py", "cad/fea_assembly.py", "cad/fea_features.py", "cad/fea_joins.py")
 
 
@@ -378,19 +206,19 @@ def plans_key(ws: Path, *, connection: str, gap_joins: bool) -> str:
     return h.hexdigest()
 
 
-def kept_plan(kept: dict | None, key: str, pick: str) -> dict | None:
-    """The kept plan for `pick` when it was made for this key, else None (the run plans it itself)."""
-    if not isinstance(kept, dict) or kept.get("key") != key or pick not in (FULL, QUICKER):
+def kept_plan(kept: dict | None, key: str) -> dict | None:
+    """The kept full plan when it was made for this key, else None (the run plans it itself)."""
+    if not isinstance(kept, dict) or kept.get("key") != key:
         return None
-    plan = kept.get(pick)
+    plan = kept.get(FULL)
     return plan if isinstance(plan, dict) else None
 
 
 def plan_staged(ws: Path, *, connection: str = "bonded", gap_joins: bool = True, source_path: str = "",
                 plans_out: Path | None = None, unit_mm: float | None = None) -> dict:
-    """The size choice for the part staged in `ws` (geometry.step / geometry.brep in metres), planned as the run
+    """The stage's sizing for the part staged in `ws` (geometry.step / geometry.brep in metres), planned as the run
     plans it: closed shells read as solids, the staged solid measured, an assembly prepared as the stage's default
-    answers have it. With `plans_out`, the plans are kept there for the run (PLANS_FILE)."""
+    answers have it. With `plans_out`, the plan is kept there for the run (PLANS_FILE)."""
     from meshpipeline.engines import fea_driver as FD
 
     key = plans_key(ws, connection=connection, gap_joins=gap_joins) if plans_out else ""
@@ -435,9 +263,9 @@ def stage_file(src: Path, ws: Path, *, to_metres: float) -> None:
 
 def bounded(src: Path, *, to_metres: float, budget_s: float = BUDGET_S, plans_out: Path | None = None,
             told: dict | None = None, workers_cap: int | None = None) -> dict | None:
-    """The size choice for an uploaded CAD file, sized in a child process stopped `budget_s` after it starts, so a
+    """The stage's sizing for an uploaded CAD file, sized in a child process stopped `budget_s` after it starts, so a
     part whose planning takes longer never holds the check. With `plans_out`, the child keeps the plans there.
-    None when it was not sized (out of time, or it failed): the run then sizes it and takes the recommended mesh;
+    None when it was not sized (out of time, or it failed): the run then sizes its own mesh;
     `told["out_of_time"]` is set when its clock stopped it (TIME-11). The child also stops itself a little past
     `budget_s` (`--limit-s`), so a parent killed meanwhile never leaves it running. `workers_cap` (TIME-21, a sizing
     VM only): its counting processes may be that many instead of fea_size_field.MAX_WORKERS. Never raises."""
@@ -480,7 +308,7 @@ def bounded(src: Path, *, to_metres: float, budget_s: float = BUDGET_S, plans_ou
 
 # #
 # TIME-21: A BIG SIZING ON A MACHINE OF ITS OWN - the same sizing (`bounded`, the same child, the same code) run from
-# a packed folder: the check's canonical file and its unit go in, the size choice and the kept plans come back
+# a packed folder: the check's canonical file and its unit go in, the sizing and the kept plan come back
 # #
 #: the packed inputs (the file's name in the folder, its metre scale, the sizing's clock) and what comes back
 PACKED_FILE = "fea_sizing.json"
@@ -502,7 +330,7 @@ def pack(src: Path, ws: Path, *, to_metres: float, budget_s: float) -> Path:
 
 def run_packed(ws: Path, *, workers_cap: int | None = None) -> dict:
     """Size the part packed in `ws` (pack) exactly as the check sizes it (`bounded`: the same child, its clock, the
-    plans kept in ws/PLANS_FILE), and write OPTIONS_FILE: {"options": the size choice or None, "out_of_time",
+    plans kept in ws/PLANS_FILE), and write OPTIONS_FILE: {"options": the sizing or None, "out_of_time",
     "planning_code" (the code that sized it: a result from other code is never used), "workers" (the counting
     processes it had: as many as the machine holds, fea_size_field.machine_workers), "seconds"}. The input file is
     removed (it need not travel back). `workers_cap`: that count instead of the machine's (tests). Never raises."""
@@ -561,10 +389,9 @@ def _main(argv: list[str]) -> int:
     return 0
 
 
-__all__ = ["BUDGET_S", "FULL", "LOW_STRESS", "OPTIONS_FILE", "PACKED_FILE", "PLANS_FILE", "STAND_FILE", "QUICKER",
-           "bounded", "decide", "kept_plan", "minutes_words", "options", "options_and_plans", "pack", "plan_staged",
-           "planning_code", "plans_key", "nothing_to_choose", "requirements_cost", "requirements_plan", "row",
-           "run_packed", "stage_file", "standard_elements"]
+__all__ = ["BUDGET_S", "FULL", "OPTIONS_FILE", "PACKED_FILE", "PLANS_FILE", "STAND_FILE",
+           "bounded", "kept_plan", "minutes_words", "options", "options_and_plans", "pack", "plan_staged",
+           "planning_code", "plans_key", "requirements_plan", "row", "run_packed", "sized", "stage_file"]
 
 
 if __name__ == "__main__":

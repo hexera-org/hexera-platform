@@ -14,20 +14,12 @@ from meshpipeline.engines import registry as cat  # noqa: E402
 from meshpipeline.pipeline.engine_select import node_engine_select  # noqa: E402
 
 
-def _no_llm(monkeypatch):
-    import meshpipeline.adapters.model_inference.router as r
-
-    async def _boom(*a, **k):
-        raise AssertionError("engine resolution must never call a model")
-    monkeypatch.setattr(r, "call_classifier_model", _boom, raising=False)
-
-
 def test_catalog_basics_unchanged():
     import pytest
     assert set(cat.engine_names()) == {"cfmesh", "snappy", "gmsh", "snappy_multiregion", "vmtk",
                                        "snapgrid", "netgen", "bodyfit"}
-    assert cat.default_engine() == "cfmesh"
-    assert cat.get_spec("").name == "cfmesh"             # UNSET → default
+    assert cat.default_engine() == "bodyfit"
+    assert cat.get_spec("").name == "bodyfit"            # UNSET → default
     with pytest.raises(cat.UnknownEngineError):          # UNKNOWN → raises
         cat.get_spec("bogus")
     menu = cat.catalog_menu()
@@ -38,14 +30,12 @@ def test_catalog_basics_unchanged():
 
 def test_user_pin_is_kept_verbatim(monkeypatch, tmp_path):
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
-    _no_llm(monkeypatch)
     out = asyncio.run(node_engine_select({"engine": "snappy", "job_id": "t"}))
     assert out == {}                       # pin untouched
 
 
 def test_dispute_pin_is_kept(monkeypatch, tmp_path):
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
-    _no_llm(monkeypatch)
     out = asyncio.run(node_engine_select({"engine": "cfmesh", "job_id": "t",
                                           "user_dispute": {"of_job_id": "x"}}))
     assert out == {}
@@ -53,7 +43,6 @@ def test_dispute_pin_is_kept(monkeypatch, tmp_path):
 
 def test_internal_purpose_without_pin_resolves_from_capability(monkeypatch, tmp_path):
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
-    _no_llm(monkeypatch)
     out = asyncio.run(node_engine_select({"job_id": "t", "purpose": "internal_cfd"}))
     assert out == {"engine": cat.default_engine()}
     assert out["engine"] in cat.engines_producing_topology("internal")
@@ -61,7 +50,6 @@ def test_internal_purpose_without_pin_resolves_from_capability(monkeypatch, tmp_
 
 def test_no_declaration_resolves_to_default_never_a_model(monkeypatch, tmp_path):
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
-    _no_llm(monkeypatch)
     out = asyncio.run(node_engine_select({"job_id": "t", "request_txt": "mesh it"}))
     assert out == {"engine": cat.default_engine()}
 

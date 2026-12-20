@@ -40,7 +40,7 @@ def test_a_generated_manifest_contains_no_presentation_metadata(tmp_path):
 # 3-4. the builder cannot author the manifest or presentation
 
 def test_the_builder_cannot_write_the_manifest():
-    from meshpipeline.agents.builder.tools import _PROTECTED_PATHS
+    from meshpipeline.agents.builder.tools.workspace import _PROTECTED_PATHS
     assert "mesh_manifest.json" in _PROTECTED_PATHS
 
 
@@ -64,15 +64,19 @@ def test_no_engine_prompt_requests_presentation_styling():
 
 # 5-9. deterministic renderer-owned colour
 
+def _hex(names, roles):
+    return {n: rp.to_hex(rgb) for n, rgb in rp.assign(names, roles).items()}
+
+
 def test_colours_are_deterministic_and_order_independent():
-    a = rp.assign_hex(["aircraft", "wing", "tail", "farfield"], ROLES)
-    b = rp.assign_hex(["farfield", "tail", "wing", "aircraft"], ROLES)
+    a = _hex(["aircraft", "wing", "tail", "farfield"], ROLES)
+    b = _hex(["farfield", "tail", "wing", "aircraft"], ROLES)
     assert a == b, "reordering the patch list repainted the mesh"
 
 
 def test_colours_are_stable_across_processes():
-    code = ("from meshpipeline.render.review_palette import assign_hex;"
-            "print(assign_hex(['aircraft','farfield'],"
+    code = ("from meshpipeline.render.review_palette import assign;"
+            "print(assign(['aircraft','farfield'],"
             "{'aircraft':'wall','farfield':'farfield'}))")
     runs = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                            env={"PYTHONHASHSEED": seed, "PATH": "/usr/bin:/bin"},
@@ -82,8 +86,8 @@ def test_colours_are_stable_across_processes():
 
 
 def test_adding_a_patch_does_not_repaint_the_others():
-    before = rp.assign_hex(["aircraft", "farfield"], ROLES)
-    after = rp.assign_hex(["aircraft", "farfield", "wing"], ROLES)
+    before = _hex(["aircraft", "farfield"], ROLES)
+    after = _hex(["aircraft", "farfield", "wing"], ROLES)
     assert after["aircraft"] == before["aircraft"]
     assert after["farfield"] == before["farfield"]
 
@@ -96,10 +100,7 @@ def test_every_categorical_colour_clears_the_contrast_floor():
             f"{rp.to_hex(rgb)} is {ratio:.2f}:1 against the review background")
 
 
-def test_reserved_colours_are_never_assigned_as_categories():
-    reserved = set(rp.RESERVED_COLORS)
-    got = set(rp.assign([f"patch_{i}" for i in range(40)], {}).values())
-    assert not (got & reserved), f"a reserved colour was handed out: {got & reserved}"
+def test_the_context_colour_is_never_a_category():
     assert rp.REVIEW_CONTEXT_COLOR not in rp.REVIEW_CATEGORICAL_COLORS
 
 
@@ -156,7 +157,7 @@ def test_render_metadata_exposes_engineering_facts_only():
 
 
 def test_the_renderer_owns_the_drawing_constants():
-    for const in ("REVIEW_BACKGROUND", "REVIEW_EDGE_COLOR", "REVIEW_EDGE_VISIBLE",
+    for const in ("REVIEW_BACKGROUND", "REVIEW_EDGE_VISIBLE",
                   "REVIEW_LINE_WIDTH", "REVIEW_OPACITY", "REVIEW_LIGHTING"):
         assert hasattr(rp, const), f"{const} is not renderer-owned"
     assert rp.REVIEW_EDGE_VISIBLE is True, "edges must stay visible in review evidence"
@@ -164,7 +165,7 @@ def test_the_renderer_owns_the_drawing_constants():
 
 
 def test_a_legend_entry_reports_a_renderer_assigned_colour():
-    assigned = rp.assign_hex(["aircraft"], ROLES)
+    assigned = _hex(["aircraft"], ROLES)
     scene = SceneContext(
         has_geometry=False, mesh_units="m", pan_step_mm=1.0, zoom_step=1.5,
         patch_legend=(PatchLegendEntry(patch_id="aircraft", label="aircraft",
@@ -192,7 +193,7 @@ def test_scene_context_builds_from_a_semantic_only_manifest():
     scene = SceneContext(
         has_geometry=False, mesh_units=meta.mesh_units, pan_step_mm=1.0, zoom_step=1.5,
         patch_legend=(PatchLegendEntry(patch_id="aircraft", label="aircraft",
-                                       color=rp.assign_hex(["aircraft"], ROLES)["aircraft"]),),
+                                       color=_hex(["aircraft"], ROLES)["aircraft"]),),
         patch_views=(PatchView(patch_id="aircraft", x=0.0, y=0.0, z=0.0, span=1.0,
                                preset=rp.REVIEW_DEFAULT_PRESET),))
     assert scene.patch_views[0].patch_id == "aircraft"

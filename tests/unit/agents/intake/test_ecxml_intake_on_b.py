@@ -105,5 +105,4 @@ def test_a_question_leaves_the_plan_to_be_approved():
     assert stored["status"] == ap.AWAITING, "the summary must not be thrown away by a question"
     assert stored["expected_confirmation_msg_count"] == rec["expected_confirmation_msg_count"] + 1
     # that same summary is what the card's Proceed approves next
-    assert ap.verify(stored, owner_id="u", session_id="s", selection=sel,
-                     user_msg_count=stored["expected_confirmation_msg_count"])[0] is True
+    assert ap.verify(stored, owner_id="u", session_id="s", selection=sel)[0] is True

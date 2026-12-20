@@ -98,8 +98,9 @@ def test_the_ground_is_laid_by_the_products_floor_rules(tmp_path):
         else:                                     # grazing: raised into it, never past the product's cap
             assert g["contact"] == "grazing" and 0.0 < g["at_m"] <= MAX_PENETRATION_SHARE * 0.2 + 1e-6
     assert ground_of(tris, {"intake_patches": _PATCHES[:2]}, 0) is None
-    with pytest.raises(GroundUnusable, match="into the ground"):
+    with pytest.raises(GroundUnusable, match="into the ground") as said:
         ground_of(tris, {"intake_patches": _PATCHES, "up_axis": "+z"}, 2)
+    assert "Say " not in str(said.value)          # the fact only: Opus reads it and asks (wave 5, cfd R3)
     g = ground_of(tris, {"intake_patches": _PATCHES, "up_axis": "-y"}, 0)
     assert g["axis"] == 1 and g["side"] == "max"
 
@@ -299,8 +300,9 @@ def test_a_floor_left_whole_under_the_body_is_cut_again_or_steps_aside(tmp_path,
     assert json.loads((ws2 / "bodyfit_surface.json").read_text())["why"] == BM.CONTACT_WORDS
 
 
-def test_the_plan_carries_the_wrapped_attempts_cap_and_who_lifted_it(tmp_path):
-    # LAD-cfd-30: the setting's cap reaches the run; a finer detail preference or words asking to wait lift it
+def test_the_plan_carries_the_wrapped_attempts_cap_and_no_words_lift_it(tmp_path):
+    # LAD-cfd-30: the setting's cap reaches the run; the user's words or a fidelity pick never lift it here - the
+    # engineer reads them and sets its own minutes (hexcore set_time_allowance, clean-out decision 5)
     import meshpipeline.settings.policy as polcfg
     out = {}
     for name, extra in (("plain", {}), ("fine", {"effective_mesh_fidelity": "fine"}),
@@ -309,10 +311,9 @@ def test_the_plan_carries_the_wrapped_attempts_cap_and_who_lifted_it(tmp_path):
         ws.mkdir()
         _body("block", ws)
         out[name] = plan_case(ws, {"intake_patches": _PATCHES[:2], **extra})["wrap"]
-    assert out["plain"]["attempt_max_s"] == polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S
-    assert out["plain"]["attempt_lifted"] == "" and not out["plain"]["budget_lifted"]
-    assert out["fine"]["attempt_lifted"] == "your finer mesh request" and out["fine"]["budget_lifted"]
-    assert out["wait"]["attempt_lifted"] == 'your words "takes longer"' and not out["wait"]["budget_lifted"]
+    for name in out:
+        assert out[name]["attempt_max_s"] == polcfg.BODYFIT_WRAPPED_ATTEMPT_MAX_S
+        assert out[name]["attempt_lifted"] == "" and "budget_lifted" not in out[name], name
 
 
 def test_route_p_keeps_a_quality_pass_on_its_tetrahedra_only_when_it_is_better(tmp_path, monkeypatch):

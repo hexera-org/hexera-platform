@@ -6,7 +6,6 @@ import json
 import logging
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -251,18 +250,6 @@ def _episode_name(ep: dict) -> str:
 
 def episode_filename(ep: dict) -> str:
     return f"{ep['seq']:02d}_{ep['name']}.json"
-
-
-def episode_to_sft(ep: dict) -> dict | None:
-    if ep.get("kind") != "llm":
-        return None
-    msgs = ep.get("messages") or []
-    if len(msgs) < 2:            # a system prompt alone is not a training example
-        return None
-    line: dict[str, Any] = {"messages": msgs}
-    if ep.get("tools"):
-        line["tools"] = ep["tools"]
-    return line
 
 
 def read_conversation_jsonl(review_dir: str) -> list[dict]:

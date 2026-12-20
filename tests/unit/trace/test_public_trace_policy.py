@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import meshpipeline.events as E
-from meshpipeline.trace.labels import GENERIC, SAFE_LABELS, known_tools, public_label
+from meshpipeline.trace.labels import DETERMINISTIC_LABELS, GENERIC, SAFE_LABELS, public_label
 from meshpipeline.trace.policy import (
     RAW,
     SAFE,
@@ -74,11 +74,11 @@ def _reload_policy(env: dict) -> tuple[bool, str]:
 def test_an_unset_environment_resolves_to_the_declared_defaults():
     # Not which way they ship - that is a product decision - but that an unconfigured deployment
     # lands exactly where the catalogue says it does, with no third answer in between.
-    from meshpipeline.settings.inventory import default_of
+    from meshpipeline.settings.inventory import get
     ok, modes = _reload_policy({})
     assert ok, modes
-    assert modes.trace_disclosure == default_of("PUBLIC_TRACE_MODE")
-    assert modes.data_collection_enabled is (default_of("DATA_COLLECTION_ENABLED") == "true")
+    assert modes.trace_disclosure == get("PUBLIC_TRACE_MODE").default
+    assert modes.data_collection_enabled is (get("DATA_COLLECTION_ENABLED").default == "true")
 
 
 def test_raw_with_the_acknowledgement_validates():
@@ -249,13 +249,13 @@ def test_control_characters_never_reach_the_page(mode):
 
 
 def test_every_production_tool_has_an_approved_public_label():
-    from meshpipeline.agents.builder.tools import ACTIONS as B
-    from meshpipeline.agents.reviewer.tools import ACTIONS as R
-    roster = set(B) | set(R) | {
+    from meshpipeline.agents.builder.tools import _ROUTES as B
+    from meshpipeline.agents.reviewer.tools import REVIEWER_TOOLS
+    roster = set(B) | {t["function"]["name"] for t in REVIEWER_TOOLS} | {
         "submit_requirements", "propose_engine_selection", "confirm_engine_selection",
         "recommend_compatible_engines", "preview_selected_admission", "submit_findings",
     }
-    missing = sorted(roster - known_tools())
+    missing = sorted(roster - set(SAFE_LABELS) - set(DETERMINISTIC_LABELS))
     assert not missing, f"production tools with no safe public label: {missing}"
 
 

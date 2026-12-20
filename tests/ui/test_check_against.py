@@ -1,4 +1,4 @@
-# Responsibility: Verify RESULT-7 in a real browser - "Check against" on the result panel re-lists the quality rows on a solver's own default limits (true counts from the worker, each a jump to its elements), says in one line that the verdict is unchanged, starts on the solver the user's notes named, and the Report then downloads with that solver's table.
+# Responsibility: Verify RESULT-7 in a real browser - "Check against" on the result panel re-lists the quality rows on a solver's own default limits (true counts from the worker, each a jump to its elements), says in one line that the verdict is unchanged, starts on the run's own limits even when the notes name a solver (no word list reads the user's words: the user picks), and the Report then downloads with the picked solver's table.
 # Boundaries: the surfaces are the worker's own (a 1,944-hexahedra model through engines/solid_shape and render/solver_checks; the three-hex flow row through render/face_quality); only the network is stood in for. One screenshot when FEATURE_SHOTS names a folder.
 from __future__ import annotations
 
@@ -84,19 +84,23 @@ def test_a_clean_pass_with_no_notes_still_offers_check_against(live):
     assert_clean(live, "check against on a clean pass")
 
 
-def test_the_notes_naming_a_solver_start_there_and_the_report_carries_its_table(live, tmp_path):
+def test_notes_naming_a_solver_pick_nothing_and_the_report_carries_the_picked_table(live, tmp_path):
     surf = _past(tmp_path)                    # one internal face at 68.2 degrees: past the run's 65, within checkMesh's 70
     files = [{"type": "signoff_report", "id": "a1", "url": "/x/signoff.html", "name": "signoff.html", "size": 10}]
     job = "ca-cfd"
     _open(live, job, surf, {"metrics": {"pass": True}, "files": files, "notes": [],
                             "withNotes": ["From your notes: we solve it in OpenFOAM"]})
+    # the notes name OpenFOAM, and the panel still starts on the run's own limits: nothing reads the user's words
+    first = _panel(live, job)
+    assert first["options"] == [["", "Hexera limits"], ["openfoam", "OpenFOAM checkMesh"]] and first["value"] == "", first
+    _choose(live, job, "openfoam")
     p = _panel(live, job)
-    assert p["options"] == [["", "Hexera limits"], ["openfoam", "OpenFOAM checkMesh"]] and p["value"] == "openfoam", p
+    assert p["value"] == "openfoam", p
     # checkMesh's 70 degrees: the face at 68.2 is within it (the run's 65 counted it); its skewness bar of 4 holds the
     # boundary faces too, where the run's own bar is 20
     keys = [r["key"] for r in p["rows"] if r["tag"] == "BUTTON"]
     assert keys == ["check:openfoam:face:skewness:>4"], p
-    assert p["rows"][-1]["title"] == "The other 2 OpenFOAM checkMesh checks we measure are met", p
+    assert p["rows"][-1]["title"] == "The other 2 OpenFOAM checkMesh checks measured here are met", p
     # the Report asks the API for the page with checkMesh's table
     live.evaluate("""(() => { window.__asked = []; const of = window.fetch;
       window.fetch = (u, o) => { if (String(u).includes('signoff.html?check=')) { window.__asked.push(String(u));

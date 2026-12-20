@@ -439,7 +439,7 @@ def test_an_inspection_that_fails_on_the_answered_run_never_discards_the_approve
         state["repair_report"] = {}
     else:
         state["repair_status"] = "inconclusive"
-        from meshpipeline.cad.repair.triage import ROUTE_CONSERVATIVE_REPAIR, recommend
+        from meshpipeline.pipeline.repair_triage import ROUTE_CONSERVATIVE_REPAIR, recommend
         advice = recommend(repair_status="inconclusive", report=state["repair_report"], target_engine="snappy")
         assert advice.route != ROUTE_CONSERVATIVE_REPAIR, "the stand-in inspection must make triage decline"
     out = asyncio.run(node_repair_attempt(state))

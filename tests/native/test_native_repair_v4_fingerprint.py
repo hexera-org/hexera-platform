@@ -17,10 +17,10 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4 import search  # noqa: E402
-from meshpipeline.cad.repair_v4.ops import shells  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair import search  # noqa: E402
+from meshpipeline.cad.repair.ops import shells  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 180
 ORIENT = {op.name: op for op in shells.OPS}["orient_and_close"]

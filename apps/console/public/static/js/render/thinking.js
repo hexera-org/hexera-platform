@@ -1,68 +1,179 @@
-// Responsibility: Draw the chat's working mark - a small mesh drawing that moves, beside one word, both changing every
-// few seconds - for the place where a reply will stand.
-// Boundaries: markup and the timer only; the motion lives in css/chat.css and is stilled under reduced motion in
-// css/a11y.css. It knows nothing of sessions, messages or runs, and it claims no work.
+// Responsibility: Draw one Opus turn in the conversation the way Claude.ai draws one: a still mark while Opus works and
+// has written nothing yet, ONE collapsible group of its steps ("Working… 8 s" open, "Thought for 12 s" folded once the
+// answer starts), and its words as they stream in; and the small "Stopped" mark a stopped reply keeps.
+// Boundaries: markup and the turn's own clock only; it knows nothing of sockets, polls or keys (shell/composer.js feeds
+// it) and never decides what is said: the checked reply always takes the turn's place (settleInto). The mark has no
+// words and does not move; css/chat.css draws it.
 
-const O = 'class="tk-o"';
-const HEX = [[9, 1.5], [15.5, 5.25], [15.5, 12.75], [9, 16.5], [2.5, 12.75], [2.5, 5.25]];
-const pt = ([x, y]) => `${x},${y}`;
+import { esc, mdChat } from "../core/format.js";
+import { prettyText } from "../core/engineering_text.js";
+import { PACE, cutHtml, pace, textLength } from "./reveal.js";
 
-/* one 18 px drawing per kind: the frame in stone, the part that moves in the live ink */
-export const ICONS = {
-  // a cell that splits in four, then one quarter splits again
-  grid: `<rect ${O} x="2.5" y="2.5" width="13" height="13"/><path class="tk-d1" d="M9 2.5v13"/><path class="tk-d1" d="M2.5 9h13"/>`
-    + `<path class="tk-d2" d="M12.25 2.5v6.5"/><path class="tk-d2" d="M9 5.75h6.5"/>`,
-  // a node dropped into a triangle, joined to its corners
-  node: `<polygon ${O} points="2.5,15 9,2.5 15.5,15"/><path class="tk-sp" d="M9 10.8V2.5"/><path class="tk-sp tk-sp1" d="M9 10.8L2.5 15"/>`
-    + `<path class="tk-sp tk-sp2" d="M9 10.8L15.5 15"/><circle class="tk-n" cx="2.5" cy="15" r="1.2"/><circle class="tk-n" cx="9" cy="2.5" r="1.2"/>`
-    + `<circle class="tk-n" cx="15.5" cy="15" r="1.2"/><circle class="tk-n tk-np" cx="9" cy="10.8" r="1.4"/>`,
-  // six cells of a hexagon lighting in turn
-  hex: HEX.map((p, i) => `<polygon class="tk-c tk-c${i}" points="9,9 ${pt(p)} ${pt(HEX[(i + 1) % 6])}"/>`).join("")
-    + `<polygon ${O} points="${HEX.map(pt).join(" ")}"/><path ${O} d="M9 1.5v15M2.5 5.25l13 7.5M15.5 5.25l-13 7.5"/>`,
-  // a residual falling on its axes
-  plot: `<path ${O} d="M3 2.5v12.5h12.5"/><path class="tk-pl" d="M4.5 4.5c3.5 0 3 8 10.5 8.6"/>`,
-};
+const HEX = "9,1.5 15.5,5.25 15.5,12.75 9,16.5 2.5,12.75 2.5,5.25";
 
-// Thinking, said in a mesher's vocabulary, each word with the drawing that goes with it. NOT the operations a run
-// performs ("refining", "smoothing", "meshing"): those would read as a run under way while only a reply is written.
-export const STEPS = [["Thinking", "grid"], ["Triangulating", "node"], ["Tessellating", "hex"], ["Converging", "plot"],
-  ["Iterating", "grid"], ["Discretizing", "hex"], ["Interpolating", "node"]];
-export const EVERY_MS = 2600;   // one loop of every drawing (css/chat.css): a drawing is swapped as its loop ends
-
-const mark = (kind) => `<svg class="tk-mark" data-k="${kind}" viewBox="0 0 18 18" aria-hidden="true" focusable="false">${ICONS[kind]}</svg>`;
-
-/** The small working mark alone (the hexagon), for a one-line "working" state such as "Reading your part…". */
-export function workingMark() { return mark("hex"); }
-
-/* the mark and its first word; a screen reader hears one steady label, not every change */
-export function thinkingHtml() {
-  const [word, kind] = STEPS[0];
-  return `<span class="tk" aria-label="Hexera is working">${mark(kind)}<span class="tk-w" aria-hidden="true">${word}</span></span>`;
+/** The small hexagon mark alone (also the live card's "Reading your part…"). */
+export function workingMark() {
+  return `<svg class="tk-mark" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><polygon points="${HEX}"/></svg>`;
 }
 
-/* change the drawing and the word for as long as `host` stays in the page; the timer ends itself once it leaves */
-export function runThinking(host, every = EVERY_MS) {
-  const word = host && host.querySelector ? host.querySelector(".tk-w") : null;
-  if (!word) return null;
-  let i = 0;
-  const timer = setInterval(() => {
-    if (!host.isConnected) { clearInterval(timer); return; }
-    i = (i + 1) % STEPS.length;
-    const [text, kind] = STEPS[i];
-    const old = host.querySelector(".tk-mark");
-    if (old) old.outerHTML = mark(kind);
-    // once the work says what it is doing, its own words stay (sayDoing); only the drawing keeps moving
-    if (!host.dataset.doing) word.textContent = text;
-  }, every);
-  return timer;
+/** THE ONE THINKING MARK: still, no words; a screen reader hears one steady label. */
+export function markHtml() {
+  return `<span class="tk" role="status" aria-label="Opus is working">${workingMark()}</span>`;
 }
 
-/* WHAT THE ENGINEER IS DOING NOW (Areen, 15 Dec): the plain words of the tool it is running ("Building mesh 2..."),
-   in place of the mesher's word, until its checked reply takes the bubble's place */
-export function sayDoing(host, words) {
-  const word = host && host.querySelector ? host.querySelector(".tk-w") : null;
-  if (!word || !words) return;
-  host.dataset.doing = String(words);
-  word.textContent = String(words);
-  word.classList.add("tk-doing");
+/** a turn with no step yet shows its clock in the group from this many seconds on */
+export const GROUP_AFTER_S = 5;
+/** the one plain line of a retried model call, when the push carries none (contracts/chat_push `retrying`) */
+export const RETRY_WORDS = "Opus couldn't answer, trying again…";
+
+export const workingWords = (s) => `Working… ${Math.max(0, Math.floor(s))} s`;
+/** the folded group's summary: how long Opus thought, else how many steps */
+export function thoughtWords(seconds, steps = 0) {
+  const s = Number(seconds);
+  if (Number.isFinite(s) && s >= 1) return `Thought for ${Math.round(s)} s`;
+  if (steps) return `${steps} step${steps === 1 ? "" : "s"}`;
+  return "Thought for a moment";
+}
+
+const lineHtml = (t) => `<div class="ag-line">${esc(t)}</div>`;
+
+/** THE STEPS GROUP as markup (a <details>): `open` while Opus works. The same group a reply keeps on a reload
+ *  (workspace/chat/step_lines.js). */
+export function groupHtml(lines, summary, open = false) {
+  return `<details class="ag-steps wsx-steps"${open ? " open" : ""}><summary>${esc(summary)}</summary>`
+    + `<div class="ag-lines">${(lines || []).map(lineHtml).join("")}</div></details>`;
+}
+
+/** The small mark a stopped reply keeps under what it had written. */
+export const STOPPED_HTML = '<div class="ag-stopped">Stopped</div>';
+
+const calm = () => Boolean(globalThis.matchMedia && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches);
+const now = () => (globalThis.performance ? performance.now() : Date.now());
+const frame = (fn) => (globalThis.requestAnimationFrame ? requestAnimationFrame(fn) : setTimeout(() => fn(now()), 16));
+
+/** ONE TURN in `el` (its place in the conversation, render/stage.pending). Queued: nothing shows. Working: the mark (if
+ *  the composer gives it the mark), the group once there is a step or GROUP_AFTER_S has passed, then the words. */
+export function createTurn(el) {
+  const st = { mode: "queued", t0: 0, markOn: false, lines: [], live: [], html: "", total: 0, shown: 0, rate: 0,
+    cut: -1, last: 0, thought: null, timer: null, flowing: false, folded: false, ended: false };
+  el.classList.add("im", "assistant", "im-pending", "ag-turn");
+  el.innerHTML = "";
+  const part = (cls) => el.querySelector(`:scope > .${cls}`);
+  const elapsed = () => (st.t0 ? (now() - st.t0) / 1000 : 0);
+  const allLines = () => [...st.lines];
+
+  function drawMark() {
+    const want = st.mode === "working" && st.markOn && !st.html && !st.ended;
+    const has = part("tk");
+    if (want && !has) el.insertAdjacentHTML("afterbegin", markHtml());
+    if (!want && has) has.remove();
+  }
+  function drawGroup() {
+    const lines = allLines();
+    let g = part("ag-steps");
+    const want = st.mode === "working" && (lines.length || elapsed() >= GROUP_AFTER_S || st.html);
+    if (!want) { if (g) g.remove(); return; }
+    if (!lines.length && st.html) { if (g) g.remove(); return; }     // answered at once: no empty group
+    if (!g) {
+      const t = document.createElement("template");
+      t.innerHTML = groupHtml([], "", true);
+      g = t.content.firstElementChild;
+      const txt = part("ag-text");
+      if (txt) txt.before(g); else el.appendChild(g);
+    }
+    const box = g.querySelector(".ag-lines");
+    const have = box.children.length;
+    for (const l of lines.slice(have)) box.insertAdjacentHTML("beforeend", lineHtml(l));
+    // the answer started: the group folds under how long Opus thought (a click opens it again)
+    if (st.html && !st.folded) { st.folded = true; g.open = false; }
+    g.querySelector("summary").textContent = st.html ? thoughtWords(st.thought ?? elapsed(), lines.length) : workingWords(elapsed());
+  }
+  function drawText(dt) {
+    if (!st.html) return;
+    let txt = part("ag-text");
+    if (!txt) { txt = document.createElement("div"); txt.className = "txt md ag-text"; el.appendChild(txt); }
+    const next = calm() ? { shown: st.total, rate: st.rate } : pace(st.shown, st.total, st.rate, dt);
+    st.shown = next.shown; st.rate = next.rate;
+    const n = Math.floor(st.shown);
+    if (n !== st.cut) { st.cut = n; txt.innerHTML = n >= st.total ? st.html : cutHtml(st.html, n); }
+  }
+  function draw() { drawMark(); drawGroup(); drawText(0); el.classList.toggle("ag-queued", st.mode === "queued"); }
+  function flow() {
+    if (st.flowing) return;
+    st.flowing = true; st.last = now();
+    const tick = (t) => {
+      if (!el.isConnected || st.ended) { st.flowing = false; return; }
+      const dt = Math.min(0.1, Math.max(0, (t - st.last) / 1000)); st.last = t;
+      drawText(dt);
+      if (st.shown < st.total) frame(tick); else st.flowing = false;
+    };
+    frame(tick);
+  }
+  function clock() {
+    if (st.timer) return;
+    st.timer = setInterval(() => {
+      if (!el.isConnected || st.ended) { clearInterval(st.timer); st.timer = null; return; }
+      if (!st.html) drawGroup();
+    }, 1000);
+  }
+  const add = (line) => {
+    const t = String(line || "").trim();
+    if (t && !st.lines.includes(t)) { st.lines.push(t); return true; }
+    return false;
+  };
+
+  return {
+    el,
+    get mode() { return st.mode; },
+    queue() { if (st.mode === "queued") draw(); },
+    /** Opus started on it (its first push, or the send when nothing else is going) */
+    start() {
+      if (st.mode === "working" || st.ended) return;
+      st.mode = "working"; st.t0 = now(); draw(); clock();
+    },
+    /** the composer's one-mark rule: whether this turn shows the mark */
+    mark(on) { if (st.markOn !== !!on) { st.markOn = !!on; drawMark(); } },
+    showsMark() { return !!part("tk"); },
+    /** a step ("Measured the holes") or the retry's one line */
+    line(words) { this.start(); if (add(words)) drawGroup(); },
+    /** a live push: the turn's thinking lines so far and its words so far */
+    live(d) {
+      this.start();
+      let grew = false;
+      for (const l of Array.isArray(d && d.lines) ? d.lines : []) grew = add(l) || grew;
+      if (d && typeof d.thought_s === "number") st.thought = d.thought_s;
+      if (d && d.text) {
+        const html = mdChat(prettyText(String(d.text)));
+        if (html !== st.html) { st.html = html; st.total = textLength(html); st.cut = -1; }
+        drawMark(); drawGroup(); flow();
+      } else if (grew) drawGroup();
+    },
+    hasText() { return !!st.html; },
+    lines: allLines,
+    seconds() { return st.thought ?? (st.t0 ? Math.round(elapsed()) : null); },
+    /** the checked reply has come: it takes this place, finishing the words from where they had got to */
+    settleInto(bubble) {
+      st.ended = true;
+      const txt = bubble && bubble.querySelector(":scope > .txt");
+      if (txt && st.html && !calm()) {
+        const whole = txt.innerHTML, total = textLength(whole);
+        let shown = Math.min(st.shown, total);
+        if (shown < total) {
+          const rate = Math.max(st.rate, PACE.base, (total - shown) / PACE.settle);
+          txt.innerHTML = cutHtml(whole, shown);
+          let last = now();
+          const tick = (t) => {
+            if (!txt.isConnected) return;
+            shown = Math.min(total, shown + rate * Math.min(0.1, Math.max(0, (t - last) / 1000))); last = t;
+            if (shown >= total) { txt.innerHTML = whole; return; }
+            txt.innerHTML = cutHtml(whole, shown);
+            frame(tick);
+          };
+          frame(tick);
+        }
+      }
+      if (el.isConnected && bubble) el.replaceWith(bubble); else el.remove();
+    },
+    end() { st.ended = true; el.remove(); },
+  };
 }

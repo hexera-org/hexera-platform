@@ -416,7 +416,7 @@ def _engineer_directives(item, items: list) -> list[dict]:
     answers (so the outcome writes back onto that member), and marked `group` so it still meets
     the rim guard: the engineer looked at one defect, not at each of these.
     """
-    from meshpipeline.cad.repair.operations import FILL_OPS
+    fill_ops = frozenset({"fill_planar_hole", "fill_nonplanar_hole"})
 
     directive = _engineer_directive(item)
     if directive is None:
@@ -426,7 +426,7 @@ def _engineer_directives(item, items: list) -> list[dict]:
     # a single target (a group redirect whose members were all answered or paired): it is still
     # one decision over many, not a person's look at that hole, so it must meet the rim guard.
     grouped = item.state == "redirected" and (item.decision or {}).get("scope") == "group"
-    if (item.state != "redirected" or directive.get("op") not in FILL_OPS
+    if (item.state != "redirected" or directive.get("op") not in fill_ops
             or len(targets) < 2):
         return [{**directive, "group": True} if grouped else directive]
     owners = {m.fingerprint: m for m in items

@@ -8,14 +8,13 @@ from typing import Any
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _local, _patched
 from tests.unit.cad.repair_v5.test_tournament import _WS, _apply, _defect, _volume
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.ops import OpDeclined
-from meshpipeline.cad.repair_v4.verdict import same_part as SP
-from meshpipeline.cad.repair_v4.verdict.assemble import delivery_rank, same_part_rank
-from meshpipeline.cad.repair_v5 import edit_check as EC
-from meshpipeline.cad.repair_v5 import facet_local as FL
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import edit_check as EC
+from meshpipeline.cad.repair import facet_local as FL
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.ops import OpDeclined
+from meshpipeline.cad.repair.verdict import same_part as SP
+from meshpipeline.cad.repair.verdict.assemble import delivery_rank, same_part_rank
 
 
 def _box(size: float) -> tuple[float, ...]:

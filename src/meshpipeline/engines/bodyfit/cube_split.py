@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import numpy as np
 
-RULE = "LAD-cfd-tmp96"
 #: a box's corner is on its bounding box to within this share of its edge
 BOX_TOL = 1e-6
 #: a cut cube's size may be this much under half its largest neighbour's (rounding only)

@@ -47,7 +47,7 @@ class MypyDidNotRun(RuntimeError):
 
 
 def collect() -> set[str]:
-    env = {"DEEPSEEK_API_KEY": "x", "DEEPINFRA_API_KEY": "x", "PATH": __import__("os").environ.get("PATH", "")}
+    env = {"DEEPINFRA_API_KEY": "x", "PATH": __import__("os").environ.get("PATH", "")}
     proc = subprocess.run([sys.executable, "-m", "mypy", TARGET],
                           cwd=ROOT, capture_output=True, text=True, env=env)
     out = set()

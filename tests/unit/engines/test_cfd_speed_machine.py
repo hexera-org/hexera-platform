@@ -123,22 +123,6 @@ def test_cfmesh_and_multi_region_plans_route_by_their_cells(tmp_path):
     assert MR.machine_for_plan(tmp_path, None)["where"] == "cloud_run"
 
 
-def test_the_snappy_route_cites_run_13(tmp_path, monkeypatch):
-    from meshpipeline.contracts import decision_record as DR
-    from meshpipeline.engines.snappy import drivers as SD
-    cited: list = []
-    monkeypatch.setattr(DR, "cite", lambda job, **kw: cited.append(kw))
-    moved = SD._route_big(tmp_path, 4_000_000, job_id="j", attempt=1)
-    assert moved["machine"] == MM.SPEED_MACHINE_NAME
-    assert cited and cited[0]["rule"] == "RUN-13" and cited[0]["decided"] == "faster machine"
-    assert cited[0]["inputs"]["cpus"] == 32
-    cited.clear()
-    big = tmp_path / "big"
-    big.mkdir()
-    SD._route_big(big, 60_000_000, job_id="j", attempt=1)                # memory: RUN-9 as before
-    assert cited[0]["rule"] == "RUN-9"
-
-
 def test_cfmesh_threads_follow_a_vms_cores_and_stay_on_the_cloud_run_job(monkeypatch):
     monkeypatch.setattr(D, "MESH_DETERMINISTIC", True)
     monkeypatch.setattr(D, "MESH_THREADS", 8)

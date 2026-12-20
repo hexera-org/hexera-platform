@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 import logging
-import re
 from pathlib import Path
 
 import numpy as np
@@ -20,7 +19,7 @@ _REQUIRED_REDUCTION = 1.0e-6
 _MAX_ITERS = 5000
 
 
-def check_solvability(workspace: Path, metrics_out: dict | None = None) -> tuple[bool, str]:
+def check_solvability(workspace: Path, metrics_out: dict | None = None) -> tuple[bool, str] | None:
     # When a dict is supplied, residual/iters/n_cells/info are written into
     # it so the executor can persist the solvability curve, not just pass/fail.
     # cfMesh produces a native OpenFOAM polyMesh (the solver mesh). We verify it
@@ -36,15 +35,12 @@ def check_solvability(workspace: Path, metrics_out: dict | None = None) -> tuple
                    "did not produce a valid body-fitted volume mesh")
 
 
-_FOAM_LIST_RE = re.compile(r"(?:^|\n)\s*(\d+)\s*\n\s*\(", re.MULTILINE)
-
-
 def _read_foam_labels(path: Path):
     from meshpipeline.engines.foam_labels import read_foam_labels
     return read_foam_labels(path)
 
 
-def _check_polymesh_solvability(workspace: Path, metrics_out: dict) -> tuple[bool, str]:
+def _check_polymesh_solvability(workspace: Path, metrics_out: dict) -> tuple[bool, str] | None:
     # One checkMesh implementation for the whole app (env-scrubbed, dict-scanned,
     # fatal-marker parsing): the shared runner helper - not a second subprocess here.
     from meshpipeline.engines.bodyfit.foam_exec import check_mesh
@@ -70,14 +66,14 @@ def _check_polymesh_solvability(workspace: Path, metrics_out: dict) -> tuple[boo
     owner = _read_foam_labels(pm / "owner")
     neigh = _read_foam_labels(pm / "neighbour")
     if owner is None or neigh is None or owner.size == 0 or neigh.size == 0:
-        # Could not parse connectivity (binary mesh, etc.) - fall back to the
-        # checkMesh verdict rather than inventing a failure. This DEGRADES the gate
-        # to fatal-topology-only, so WARN (the case controlDict should pin
+        # Could not parse connectivity (binary mesh, etc.): no solve ran, so none is claimed. None is
+        # "no solvability stage" to the executor, which then publishes no "a solver run converges" line;
+        # checkMesh's fatal list above still refuses a broken mesh. WARN (the case controlDict should pin
         # writeFormat ascii so this path is not taken).
         logger.warning(
             "solvability(polyMesh): owner/neighbour unparseable (binary mesh?) - "
-            "FV pressure-Poisson solve SKIPPED, falling back to checkMesh-only PASS")
-        return True, ""
+            "FV pressure-Poisson solve SKIPPED, no solvability verdict")
+        return None
 
     n_cells = int(max(int(owner.max()), int(neigh.max())) + 1)
     metrics_out["n_cells"] = n_cells
@@ -152,10 +148,10 @@ def _passage_pins(owner, neigh, n_cells: int, passages: int) -> tuple[int, ...]:
     return tuple(int(c) for c in first)
 
 
-def _solve_fv_laplacian(owner, neigh, n_cells: int, metrics_out: dict, passages: int = 1) -> tuple[bool, str]:
+def _solve_fv_laplacian(owner, neigh, n_cells: int, metrics_out: dict, passages: int = 1) -> tuple[bool, str] | None:
 
     if n_cells < 2:
-        return True, ""  # trivial mesh; nothing to solve
+        return None  # trivial mesh: nothing solved, so no solve is claimed (the executor skips None)
     # cfMesh/OpenFOAM may store `neighbour` as length-nFaces with -1 marking
     # boundary faces (which create no cell-cell coupling). Keep only faces whose
     # owner AND neighbour are real interior cells in [0, n_cells); otherwise a -1
@@ -167,7 +163,7 @@ def _solve_fv_laplacian(owner, neigh, n_cells: int, metrics_out: dict, passages:
         owner = owner[valid]
         neigh = neigh[valid]
     if owner.size == 0:
-        return True, ""  # no internal connectivity to test (degenerate)
+        return None  # no internal connectivity to test (degenerate): nothing solved, nothing claimed
     L = _assemble_pinned_laplacian(owner, neigh, n_cells, pins=_passage_pins(owner, neigh, n_cells, passages))
     del owner, neigh
 
