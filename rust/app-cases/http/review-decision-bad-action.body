@@ -1,0 +1,1 @@
+{"detail":[{"type":"literal_error","loc":["body","action"],"msg":"Input should be 'accept', 'leave', 'redirect' or 'apply_all'","input":"maybe","ctx":{"expected":"'accept', 'leave', 'redirect' or 'apply_all'"}}]}

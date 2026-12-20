@@ -106,6 +106,17 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         };
         return geometry_files::handle(route, session_id, params.get("name").cloned(), req).await;
     }
+    if route == "POST /api/v1/simulation/{job_id}/review/decision"
+        || route == "POST /api/v1/simulation/{job_id}/review/run"
+    {
+        if auth::needs_python(req.headers())
+            || canonical_param(&params, "job_id").is_none()
+            || !review_read::review_off()
+        {
+            return to_python(req).await;
+        }
+        return review_read::write_while_off(route, req).await;
+    }
     if route == "POST /api/v1/simulation/{job_id}/cancel" {
         if auth::needs_python(req.headers()) {
             return to_python(req).await;

@@ -89,7 +89,7 @@ cad 143k) stays Python by ADR-001.
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the
     workspace's `job_end` hooks.
 - `POST /api/v1/simulation/{job_id}/dispute`, `POST /api/v1/simulation/{job_id}/review/decision` (its redirect
-  asks the model interpreter).
+  asks the model interpreter; with review off, its 409 is in Rust, as is `/review/run`'s).
 
 ## Left for the lift itself
 

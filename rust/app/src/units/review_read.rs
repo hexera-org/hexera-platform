@@ -246,3 +246,71 @@ async fn review(p: &auth::Principal, job_id: uuid::Uuid) -> Result<Option<Value>
         "total": total,
     })))
 }
+
+/// `DecisionIn` as pydantic reads it, for the plain cases: an object whose `action` is one of the
+/// four, and whose `item_id` (a UUID pydantic takes), `group_key` and `text` are absent, null or a
+/// string. Anything else is Python's to judge.
+fn decision_ok(headers: &axum::http::HeaderMap, body: &[u8]) -> bool {
+    let json_body = headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    let Some(Value::Object(m)) = json_body
+        .then(|| serde_json::from_slice::<Value>(body).ok())
+        .flatten()
+    else {
+        return false;
+    };
+    let text_or_null = |k: &str| matches!(m.get(k), None | Some(Value::Null | Value::String(_)));
+    let id_ok = match m.get("item_id") {
+        None | Some(Value::Null) => true,
+        Some(Value::String(s)) => crate::validation::accepts_uuid(s),
+        Some(_) => false,
+    };
+    matches!(
+        m.get("action").and_then(Value::as_str),
+        Some("accept" | "leave" | "redirect" | "apply_all")
+    ) && id_ok
+        && text_or_null("group_key")
+        && text_or_null("text")
+}
+
+/// `POST .../review/decision` and `.../review/run` while per-defect review is switched off
+/// (`_require_enabled`, the handler's first step): counted, the credential's refusal, else the 409.
+/// With review on, the decision and the re-run are Python's.
+/// Whether per-defect review is switched off (`CAD_REPAIR_REVIEW_ENABLED`, a boolean).
+pub fn review_off() -> bool {
+    bool_env("CAD_REPAIR_REVIEW_ENABLED", "false") == Some(false)
+}
+
+pub async fn write_while_off(route: &str, req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
+        return python_api::json(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            &json!({ "detail": "body too large" }),
+        );
+    };
+    if route.ends_with("/decision") && !decision_ok(&parts.headers, &bytes) {
+        return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    }
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    match auth::resolve(&headers).await {
+        Credential::Resolved(_) => python_api::json_dumps(
+            StatusCode::CONFLICT,
+            &json!({ "detail": "Per-defect repair review is not enabled" }),
+        ),
+        Credential::Refused(res) => res,
+        Credential::Proxy => python_api::server_error("review_read", "unexpected credential"),
+    }
+}

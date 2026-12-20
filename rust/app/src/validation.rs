@@ -38,6 +38,11 @@ fn uuid_item(loc: Value, input: Value, error: &str) -> Value {
 
 /// `Uuid::parse_str` of pydantic-core's `uuid` crate (1.16.0, the version its wheel is built with;
 /// later versions accept more, an upper-case `URN:UUID:`, and word refusals differently): the
+/// Whether pydantic-core takes this string for a `uuid.UUID` (its uuid 1.16 parser).
+pub fn accepts_uuid(text: &str) -> bool {
+    parse_uuid_1_16(text).is_ok()
+}
+
 /// shapes `try_parse` takes, then the refused slice's error text.
 fn parse_uuid_1_16(input: &str) -> Result<uuid::Uuid, String> {
     let hex = |s: &[u8]| s.iter().all(u8::is_ascii_hexdigit);
