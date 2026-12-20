@@ -9,10 +9,10 @@ from typing import Any
 
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _local
 
-from meshpipeline.cad.repair_v4 import seq, stages
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v5 import diagnose as D
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import seq, stages
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.local_verify import Defect
 
 
 class _Clock:
@@ -84,7 +84,7 @@ def test_the_rule_based_classes_go_first_in_the_mesh_tier() -> None:
 
 
 def test_the_class_loop_ends_in_time_for_the_delivery_panel() -> None:
-    from meshpipeline.cad.repair_v5 import loop
+    from meshpipeline.cad.repair import loop
 
     assert loop.fit_loop_wall(300.0, None, 100.0) == (300.0, "")           # no file wall: unchanged
     assert loop.fit_loop_wall(300.0, 2000.0, 100.0) == (300.0, "")         # room enough

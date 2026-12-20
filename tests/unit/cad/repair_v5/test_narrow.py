@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from meshpipeline.cad.repair_v4.local_verify import Defect, LocalResult
-from meshpipeline.cad.repair_v5 import loop as L
-from meshpipeline.cad.repair_v5 import narrow as N
+from meshpipeline.cad.repair import loop as L
+from meshpipeline.cad.repair import narrow as N
+from meshpipeline.cad.repair.local_verify import Defect, LocalResult
 
 REV = {("F", 1): "F1", ("F", 2): "F2", ("F", 3): "F3", ("E", 7): "E7", ("E", 8): "E8", ("E", 9): "E9"}
 H = 10.0  # e = 1 mm

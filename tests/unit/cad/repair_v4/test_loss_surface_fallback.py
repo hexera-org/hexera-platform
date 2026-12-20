@@ -7,7 +7,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from meshpipeline.cad.repair_v4.loss import (
+from meshpipeline.cad.repair.loss import (
     AREA_KEEP_FRACTION,
     BBOX_KEEP_FRACTION,
     LossReport,
@@ -117,7 +117,7 @@ class _Pool:
         self.surface, self.volume_status, self.calls = surface, volume_status, []  # type: list[dict]
 
     def call(self, fn: str, payload: dict, *, timeout_s: float) -> Any:
-        assert fn == "v4_volume_loss", fn
+        assert fn == "volume_loss", fn
         self.calls.append(payload)
         if not payload.get("surface_only"):
             return SimpleNamespace(ok=False, value=None, status=self.volume_status, error="worker died")

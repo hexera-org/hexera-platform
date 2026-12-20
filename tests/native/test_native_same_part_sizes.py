@@ -19,8 +19,8 @@ from OCP.TopExp import TopExp  # noqa: E402
 from OCP.TopoDS import TopoDS_Compound  # noqa: E402
 from OCP.TopTools import TopTools_IndexedMapOfShape  # noqa: E402
 
-from meshpipeline.cad.repair_v4.loss_kernel import _union_volume  # noqa: E402
-from meshpipeline.cad.repair_v4.ws_kernel import removed_sizes_of, shape_size  # noqa: E402
+from meshpipeline.cad.repair.loss_kernel import _union_volume  # noqa: E402
+from meshpipeline.cad.repair.ws_kernel import removed_sizes_of, shape_size  # noqa: E402
 
 
 def _compound(*shapes):

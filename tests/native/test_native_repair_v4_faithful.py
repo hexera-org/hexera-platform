@@ -30,11 +30,11 @@ from OCP.TopExp import TopExp
 from OCP.TopoDS import TopoDS_Shape
 from OCP.TopTools import TopTools_IndexedMapOfShape
 
-from meshpipeline.cad.repair_v4.verdict import Declared, check_faithful, verdict
-from meshpipeline.cad.repair_v4.verdict.cache import DirStore, VerdictCache
-from meshpipeline.cad.repair_v4.verdict.faithful import DeclaredIdError, check_faithful_steps
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+from meshpipeline.cad.repair.verdict import Declared, check_faithful, verdict
+from meshpipeline.cad.repair.verdict.cache import DirStore, VerdictCache
+from meshpipeline.cad.repair.verdict.faithful import DeclaredIdError, check_faithful_steps
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
+from meshpipeline.cad.repair.worker_pool import WorkerPool
 
 
 @pytest.fixture(scope="module")

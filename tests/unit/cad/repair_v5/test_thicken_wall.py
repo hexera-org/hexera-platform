@@ -6,11 +6,11 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import limits, seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.ops import REGISTRY
-from meshpipeline.cad.repair_v5 import gap_close as GC
-from meshpipeline.cad.repair_v5.result import WALL_THICKENED, from_v5
+from meshpipeline.cad.repair import gap_close as GC
+from meshpipeline.cad.repair import limits, seq
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.ops import REGISTRY
+from meshpipeline.cad.repair.result import WALL_THICKENED, from_v5
 
 
 def _wall_defect(gap: float = 0.05, between: str | None = "material") -> Defect:
@@ -69,7 +69,7 @@ def _pocketed_box(tmp_path: Path) -> tuple[str, int, int]:
     from OCP.gp import gp_Pnt
     from OCP.TopoDS import TopoDS
 
-    from meshpipeline.cad.repair_v4.ws_kernel import _maps
+    from meshpipeline.cad.repair.ws_kernel import _maps
 
     box = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), gp_Pnt(10, 10, 10)).Shape()
     pocket = BRepPrimAPI_MakeBox(gp_Pnt(1, 0.05, 1), gp_Pnt(9, 9, 11)).Shape()
@@ -94,10 +94,10 @@ def _pocketed_box(tmp_path: Path) -> tuple[str, int, int]:
 
 def test_the_kernel_grows_the_wall_away_from_its_material_to_the_thickness(tmp_path: Path) -> None:
     pytest.importorskip("OCP")
-    from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: F401 - registers the kernel fns
-    from meshpipeline.cad.repair_v4.body_kernel import _volume
-    from meshpipeline.cad.repair_v4.ops.gap_close import _fill_gap
-    from meshpipeline.cad.repair_v4.ws_kernel import _maps, read_brep
+    from meshpipeline.cad.repair import kernel_calls  # noqa: F401 - registers the kernel fns
+    from meshpipeline.cad.repair.body_kernel import _volume
+    from meshpipeline.cad.repair.ops.gap_close import _fill_gap
+    from meshpipeline.cad.repair.ws_kernel import _maps, read_brep
 
     brep, pocket, outer = _pocketed_box(tmp_path)
     params = GC.thicken_params({"gap_mm": 0.05}, None)
@@ -122,11 +122,11 @@ def test_the_kernel_grows_the_wall_away_from_its_material_to_the_thickness(tmp_p
 
 def test_the_kernel_declines_air_between_the_faces(tmp_path: Path) -> None:
     pytest.importorskip("OCP")
-    from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: F401 - registers the kernel fns
-    from meshpipeline.cad.repair_v4.ops.gap_close import _fill_gap
+    from meshpipeline.cad.repair import kernel_calls  # noqa: F401 - registers the kernel fns
+    from meshpipeline.cad.repair.ops.gap_close import _fill_gap
 
     brep, pocket, outer = _pocketed_box(tmp_path)
-    from meshpipeline.cad.repair_v4.ws_kernel import _maps, read_brep
+    from meshpipeline.cad.repair.ws_kernel import _maps, read_brep
     # the pocket's two side walls (x = 1 and x = 9) face each other across 8 mm of AIR
     shape = read_brep(brep)
     faces = _maps(shape)["face"]

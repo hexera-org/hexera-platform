@@ -14,11 +14,11 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.loss import LossReport
-from meshpipeline.cad.repair_v4.verdict import same_part as SP
-from meshpipeline.cad.repair_v5 import change_report as CR
-from meshpipeline.cad.repair_v5 import result as R
-from meshpipeline.cad.repair_v5 import verifier as V
+from meshpipeline.cad.repair import change_report as CR
+from meshpipeline.cad.repair import result as R
+from meshpipeline.cad.repair import verifier as V
+from meshpipeline.cad.repair.loss import LossReport
+from meshpipeline.cad.repair.verdict import same_part as SP
 
 ROOT = Path(__file__).resolve().parents[4]
 sys.path.insert(0, str(ROOT / "devtools/validation/v4_eval"))
@@ -194,14 +194,14 @@ def test_the_eval_table_reports_delivered_with_change_on_its_own_line() -> None:
 
 
 def test_the_search_lets_a_clean_destroyed_state_displace_an_unclean_intact_best() -> None:
-    src = (ROOT / "src/meshpipeline/cad/repair_v4/search.py").read_text()
+    src = (ROOT / "src/meshpipeline/cad/repair/search.py").read_text()
     # the demotion of a destroyed state is skipped when it is clean and the best so far is not
     assert "clean_over_unclean = bool(child_rank[0]) and not bool(best_rank[0])" in src
     assert "if loss.destroyed and not clean_over_unclean and" in src
 
 
 def test_the_delivery_gate_never_reads_the_same_part_signal() -> None:
-    from meshpipeline.cad.repair_v4 import search as S
+    from meshpipeline.cad.repair import search as S
 
     good = SimpleNamespace(clean=True)
     stand_in = SimpleNamespace(changed=True, best="best-ws", best_verdict=good)

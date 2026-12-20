@@ -11,8 +11,8 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.ops import imprint as I
-from meshpipeline.cad.repair_v4.ops import split as S
+from meshpipeline.cad.repair.ops import imprint as I
+from meshpipeline.cad.repair.ops import split as S
 
 
 def _entry(face: int, n: int = 12) -> tuple[int, Any, int]:

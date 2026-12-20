@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.ops import quality as Q
+from meshpipeline.cad.repair.ops import quality as Q
 
 
 class _History:

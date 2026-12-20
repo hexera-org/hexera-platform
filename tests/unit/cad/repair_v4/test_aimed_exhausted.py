@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace as NS
 
-from meshpipeline.cad.repair_v4.search import AIMED_MEASURED, AimedProgress, _aimed_candidates, _lineage_aimed
-from meshpipeline.cad.repair_v4.types import Site
+from meshpipeline.cad.repair.search import AIMED_MEASURED, AimedProgress, _aimed_candidates, _lineage_aimed
+from meshpipeline.cad.repair.types import Site
 
 
 def _site(**graph):

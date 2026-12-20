@@ -13,10 +13,10 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import ops, stages
-from meshpipeline.cad.repair_v4.ops import OpDeclined, OpFailed
-from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair import ops, stages
+from meshpipeline.cad.repair.ops import OpDeclined, OpFailed
+from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 SCORES: dict[str, Any] = {"s0": (1, 1, 0.3, 0.0, 0)}
 
@@ -168,7 +168,7 @@ def test_inconclusive_before_state_blocks_judgement(world):
 
 
 def test_checker_unavailable_is_inconclusive_too(world):
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
     SCORES["s_down"] = CheckerUnavailable("no worker")
     world.ops["to_canonical"] = FakeOp("to_canonical", to="s_down")
     res = stages.run_stage(None, _ws(), "faces")
@@ -300,7 +300,7 @@ def test_a_decline_reported_as_a_diff_is_not_a_change(world):
 
 
 def test_a_dead_checker_raises_rather_than_looking_like_no_progress(world):
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
     SCORES["s_dead"] = CheckerUnavailable("down")
     start = _ws()
     start.brep_path = "s_dead"
@@ -326,9 +326,9 @@ def test_declared_edits_are_translated_to_face_map_indices():
 
 
 def _verdict(ok: bool, reasons: list[str], solids: int = 1):
-    from meshpipeline.cad.repair_v4.verdict.assemble import Verdict
-    from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-    from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
+    from meshpipeline.cad.repair.verdict.assemble import Verdict
+    from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+    from meshpipeline.cad.repair.verdict.valid import ValidReport
     valid = ValidReport(ok, [], [], "mm", solids, ok)
     faith = FaithfulReport(not reasons, 0.0, 0.05, 1.0, 1.0, 1, 1, reasons=reasons) if ok else None
     return Verdict(valid, [SimpleNamespace(status="pass", min_sicn=0.3)], faith, False, "cheap")
@@ -339,7 +339,7 @@ def test_judge_threads_declared_edits_into_layer_three(monkeypatch):
 
     def fake_faithful(pool, original, repaired, *, declared_added, declared_removed):
         seen.update(added=declared_added, removed=declared_removed, paths=(original, repaired))
-        from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
+        from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
         return FaithfulReport(True, 0.0, 0.05, 1.0, 1.0, 1, 1, declared_added, declared_removed)
 
     monkeypatch.setattr(stages, "step_for", lambda pool, brep: brep)
@@ -584,7 +584,7 @@ def test_the_solidless_workaround_is_gone_because_layer_three_no_longer_gates(mo
     (owner decision 2026-11-24), so the exemption is dead code and the score is the plain one."""
     import re as _re
 
-    from meshpipeline.cad.repair_v4 import stages as st
+    from meshpipeline.cad.repair import stages as st
 
     src = __import__("pathlib").Path(st.__file__).read_text()
     assert "_SOLIDLESS_OK_REASONS" not in src

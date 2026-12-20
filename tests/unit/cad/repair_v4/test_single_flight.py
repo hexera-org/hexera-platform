@@ -7,8 +7,8 @@ import threading
 import time
 from pathlib import Path
 
-from meshpipeline.cad.repair_v4.verdict.cache import DirStore, MemoryStore, VerdictCache
-from meshpipeline.cad.repair_v4.verdict.panel import MemberResult
+from meshpipeline.cad.repair.verdict.cache import DirStore, MemoryStore, VerdictCache
+from meshpipeline.cad.repair.verdict.panel import MemberResult
 
 
 def _panel(status: str = "pass") -> list:
@@ -81,7 +81,7 @@ def test_a_store_without_leases_just_computes() -> None:
 
 def test_a_claimer_renews_its_lease_while_it_meshes(monkeypatch) -> None:
     """The lease is short and HEARTBEATS, so a killed claimer frees the input in minutes, not the panel's worst case."""
-    from meshpipeline.cad.repair_v4.verdict import cache as C
+    from meshpipeline.cad.repair.verdict import cache as C
 
     monkeypatch.setattr(C, "LEASE_HEARTBEAT_EVERY_S", 0.05)
     monkeypatch.setattr(C, "LEASE_HEARTBEAT_TTL_S", 0.2)

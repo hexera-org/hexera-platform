@@ -8,13 +8,13 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.seq import params_for
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.verdict.panel import MemberResult
-from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
-from meshpipeline.cad.repair_v5 import per_body as PB
-from meshpipeline.cad.repair_v5.diagnose import classify_site
+from meshpipeline.cad.repair import per_body as PB
+from meshpipeline.cad.repair.diagnose import classify_site
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.seq import params_for
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.verdict.panel import MemberResult
+from meshpipeline.cad.repair.verdict.valid import ValidReport
 
 
 def _r(name: str, status: str = "fail", kind: str | None = "overlapping_facets", seconds: float = 1.0) -> MemberResult:
@@ -57,7 +57,7 @@ def test_blockers_summary_says_when_the_whole_part_named_another_body():
 
 
 def test_a_member_gets_a_fair_slot_of_what_is_left_never_under_the_floor():
-    from meshpipeline.cad.repair_v4 import limits as LIM
+    from meshpipeline.cad.repair import limits as LIM
 
     full = PB._full_timeout()
     assert PB._timeout(1000.0, 1) == pytest.approx(full)                       # one run left: the per-body clock
@@ -114,7 +114,7 @@ class _Pool:
 
     def call(self, fn: str, payload: dict, *, timeout_s: float):
         self.calls.append(fn)
-        if fn == "v5_body_parts":
+        if fn == "body_parts":
             if payload.get("reach_mm") is not None:
                 value = {"bodies": [], "pairs": self.pairs,
                          "pair_breps": [{**p, "brep": f"/x/pair_{p['a']}_{p['b']}.brep"} for p in self.pairs]}
@@ -252,7 +252,7 @@ def test_single_body_part_meshes_the_region_round_each_failure(meshed):
     class RegionPool(_Pool):
         def call(self, fn, payload, *, timeout_s):
             self.calls.append(fn)
-            if fn == "v5_region_part":
+            if fn == "region_part":
                 return SimpleNamespace(ok=True, value={"empty": False, "brep": payload["out"], "faces": [2, 3]})
             return SimpleNamespace(ok=False, value=None)
 

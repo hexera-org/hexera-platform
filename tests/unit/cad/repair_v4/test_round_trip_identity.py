@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from meshpipeline.cad.repair import (
+    kernel_calls,  # noqa: F401 - imports ws_kernel in its working order
+    ws_kernel,
+)
 from meshpipeline.cad.repair.identity import (
     ROUND_TRIP_PART_SHARE,
     ROUND_TRIP_REL_TOL,
@@ -11,10 +15,6 @@ from meshpipeline.cad.repair.identity import (
     quantum_for,
     round_trip_tolerance,
     same_after_round_trip,
-)
-from meshpipeline.cad.repair_v4 import (
-    kernel_calls,  # noqa: F401 - imports ws_kernel in its working order
-    ws_kernel,
 )
 
 PART = 900.0  # mm: 3e7c2a1197c3's scale (real-gap cap 0.892 mm = 1e-3 of its diagonal)

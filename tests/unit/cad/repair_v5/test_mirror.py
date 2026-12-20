@@ -13,11 +13,11 @@ import pytest
 @pytest.fixture(autouse=True)
 def _kernel_modules():
     # the kernel modules import one another through `kernel_calls`; importing one of them first is a cycle
-    import meshpipeline.cad.repair_v4.kernel_calls  # noqa: F401
+    import meshpipeline.cad.repair.kernel_calls  # noqa: F401
 
 
 def _lq_defect(**cause):
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair.local_verify import Defect
 
     base = {"kind": "sliver", "aim": ["F417", "F418"], "fault": {"e_mm": 2.186}}
     return Defect("S@F298@alone:B7", "mesher", "low_quality", ("F298",), member="gmsh_alt", cls="low_quality",
@@ -28,7 +28,7 @@ def _lq_defect(**cause):
 def test_mirror_pairs_are_wanted_once_for_a_low_quality_mesher_defect():
     import dataclasses
 
-    from meshpipeline.cad.repair_v5 import mirror as MR
+    from meshpipeline.cad.repair import mirror as MR
 
     assert MR.wants_mirror(_lq_defect())
     assert not MR.wants_mirror(_lq_defect(mirror_faces=[]))
@@ -36,9 +36,9 @@ def test_mirror_pairs_are_wanted_once_for_a_low_quality_mesher_defect():
 
 
 def test_aim_mirror_puts_split_mirror_first_when_the_failure_sits_on_a_pair():
-    from meshpipeline.cad.repair_v4.seq import aim_reason, params_for
-    from meshpipeline.cad.repair_v5 import mirror as MR
-    from meshpipeline.cad.repair_v5 import quality as QL
+    from meshpipeline.cad.repair import mirror as MR
+    from meshpipeline.cad.repair import quality as QL
+    from meshpipeline.cad.repair.seq import aim_reason, params_for
 
     pairs = [["F417", "F430", 1.31], ["F500", "F501", 4.76]]
     aimed = MR.aim_mirror(_lq_defect(), pairs, {"F417", "F418"})
@@ -54,9 +54,9 @@ def test_aim_mirror_puts_split_mirror_first_when_the_failure_sits_on_a_pair():
 
 
 def test_a_pair_off_the_located_faces_goes_last_and_no_pair_changes_nothing():
-    from meshpipeline.cad.repair_v4.seq import NoParameters, params_for
-    from meshpipeline.cad.repair_v5 import mirror as MR
-    from meshpipeline.cad.repair_v5 import quality as QL
+    from meshpipeline.cad.repair import mirror as MR
+    from meshpipeline.cad.repair import quality as QL
+    from meshpipeline.cad.repair.seq import NoParameters, params_for
 
     aimed = MR.aim_mirror(_lq_defect(), [["F600", "F601", 7.9]], {"F417"})
     assert not aimed.cause["mirror_located"]
@@ -68,7 +68,7 @@ def test_a_pair_off_the_located_faces_goes_last_and_no_pair_changes_nothing():
 
 
 def test_reflect_and_mirror_plane_are_exact():
-    from meshpipeline.cad.repair_v5.mirror_kernel import mirror_plane, reflect
+    from meshpipeline.cad.repair.mirror_kernel import mirror_plane, reflect
 
     origin, normal, d = mirror_plane({"centroid": (0.0, -1.0, 2.0)}, {"centroid": (0.0, 3.0, 2.0)})
     assert d == 4.0 and origin == (0.0, 1.0, 2.0) and normal == (0.0, 1.0, 0.0)
@@ -95,9 +95,9 @@ def _plate_with_tooth(path):
 
 def test_the_kernel_finds_the_rib_flanks_and_the_op_cuts_one(tmp_path):
     pytest.importorskip("OCP")
-    from meshpipeline.cad.repair_v4 import ws_kernel
-    from meshpipeline.cad.repair_v4.ops.local_facets import _split_mirror
-    from meshpipeline.cad.repair_v5.mirror_kernel import v5_mirror_pairs
+    from meshpipeline.cad.repair import ws_kernel
+    from meshpipeline.cad.repair.mirror_kernel import v5_mirror_pairs
+    from meshpipeline.cad.repair.ops.local_facets import _split_mirror
 
     brep = tmp_path / "rib.brep"
     _plate_with_tooth(brep)
@@ -121,8 +121,8 @@ def test_the_kernel_finds_the_rib_flanks_and_the_op_cuts_one(tmp_path):
 
 
 def test_find_mirror_asks_for_every_body_s_pairs_with_the_located_ones_first():
-    from meshpipeline.cad.repair_v4.workspace import Workspace
-    from meshpipeline.cad.repair_v5 import mirror as MR
+    from meshpipeline.cad.repair import mirror as MR
+    from meshpipeline.cad.repair.workspace import Workspace
 
     sent = {}
 
@@ -139,7 +139,7 @@ def test_find_mirror_asks_for_every_body_s_pairs_with_the_located_ones_first():
     indices = {"F417": 1, "F418": 2, "F298": 3, "F7": 7, "F9": 9, "F20": 20, "F21": 21, "B7": 7}
     ws = Workspace("x.brep", ids, {}, [], "x.brep", indices=indices)
     got = MR.find_mirror(_Pool(), ws, _lq_defect())
-    assert sent["fn"] == "v5_mirror_pairs" and sent["scope"] == "part"
+    assert sent["fn"] == "mirror_pairs" and sent["scope"] == "part"
     assert sent["max_gap_mm"] == pytest.approx(MR.GAP_OF_H * 21.86) and sent["max_pairs"] == MR.MAX_PAIRS
     assert got is not None and got.cause["mirror_faces"] == ["F7", "F20"]
 
@@ -150,14 +150,14 @@ def test_the_kernel_scope_part_reaches_every_solid(tmp_path):
     from OCP.BRepTools import BRepTools
     from OCP.TopoDS import TopoDS_Compound
 
-    from meshpipeline.cad.repair_v5.mirror_kernel import v5_mirror_pairs
+    from meshpipeline.cad.repair.mirror_kernel import v5_mirror_pairs
 
     one, two = tmp_path / "a.brep", tmp_path / "b.brep"
     _plate_with_tooth(one)
     from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
     from OCP.gp import gp_Trsf, gp_Vec
 
-    from meshpipeline.cad.repair_v4 import ws_kernel
+    from meshpipeline.cad.repair import ws_kernel
 
     shape = ws_kernel.read_brep(str(one))
 
@@ -175,9 +175,9 @@ def test_the_kernel_scope_part_reaches_every_solid(tmp_path):
 
 def test_the_op_staggers_the_partner_cut(tmp_path):
     pytest.importorskip("OCP")
-    from meshpipeline.cad.repair_v4 import ws_kernel
-    from meshpipeline.cad.repair_v4.ops.local_facets import _split_mirror
-    from meshpipeline.cad.repair_v5.mirror_kernel import v5_mirror_pairs
+    from meshpipeline.cad.repair import ws_kernel
+    from meshpipeline.cad.repair.mirror_kernel import v5_mirror_pairs
+    from meshpipeline.cad.repair.ops.local_facets import _split_mirror
 
     brep = tmp_path / "rib.brep"
     _plate_with_tooth(brep)

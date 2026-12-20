@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from meshpipeline.cad.repair_v4 import search as S
-from meshpipeline.cad.repair_v4.proposer import CHAIN_HINTS, system_prompt
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair import search as S
+from meshpipeline.cad.repair.proposer import CHAIN_HINTS, system_prompt
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Workspace
 
 
 def _ws() -> Workspace:

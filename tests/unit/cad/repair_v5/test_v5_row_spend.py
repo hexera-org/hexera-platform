@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
+from meshpipeline.cad.repair.model_ledger import WaveLedger
 
 
 def _arms():

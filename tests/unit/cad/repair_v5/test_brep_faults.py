@@ -8,12 +8,11 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect, LocalResult
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v5 import brep_faults as F
-from meshpipeline.cad.repair_v5 import diagnose as D
-from meshpipeline.cad.repair_v5 import loop
+from meshpipeline.cad.repair import brep_faults as F
+from meshpipeline.cad.repair import diagnose as D
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair.local_verify import Defect, LocalResult
+from meshpipeline.cad.repair.types import Site
 
 REV = {("F", 1): "F10", ("F", 2): "F20", ("E", 3): "E30"}
 
@@ -151,8 +150,8 @@ def test_a_tolerance_repair_is_judged_by_RE_MEASURING_not_by_layer_1s_blind_loca
 def test_a_brep_invalid_the_local_check_never_saw_is_judged_through_the_STEP_round_trip(monkeypatch) -> None:
     """jig (532be4434c61, 78cbab541afb): tighten_tolerances read "gone" on a brep_invalid that exists only after the
     STEP round trip layer 1 judges; the full check still failed. Blind 'gone' must not win a tournament."""
-    from meshpipeline.cad.repair_v4 import stages
-    from meshpipeline.cad.repair_v4.verdict import valid
+    from meshpipeline.cad.repair import stages
+    from meshpipeline.cad.repair.verdict import valid
 
     ws = SimpleNamespace(history=[], brep_path="/a", ids={"F9": "fp", "B1": "fp"}, indices={"F9": 3, "B1": 1})
     blind = LocalResult(gone=True, new_hard=[], detail={"before": ["open_shell B1"]}, seconds=0.0)

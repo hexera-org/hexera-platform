@@ -17,13 +17,13 @@ import pytest
 pytest.importorskip("gmsh", reason="gmsh is a native-tier dependency")
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.ops import quality as Q  # noqa: E402
-from meshpipeline.cad.repair_v4.ops.shells import _entities  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.panel import run_panel  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v5 import quality as QL  # noqa: E402
-from meshpipeline.cad.repair_v5.quality_kernel import quality_facts  # noqa: E402
+from meshpipeline.cad.repair import quality as QL  # noqa: E402
+from meshpipeline.cad.repair.ops import quality as Q  # noqa: E402
+from meshpipeline.cad.repair.ops.shells import _entities  # noqa: E402
+from meshpipeline.cad.repair.quality_kernel import quality_facts  # noqa: E402
+from meshpipeline.cad.repair.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd  # noqa: E402
+from meshpipeline.cad.repair.verdict.panel import run_panel  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 
 TIMEOUT_S = 600
 
@@ -83,7 +83,7 @@ def _diag(shape: Any) -> float:
 
 
 def test_the_injected_sliver_face_is_fixed_by_the_ladders_rule_seed(pool: WorkerPool, tmp_path: Path) -> None:
-    from meshpipeline.cad.repair_v4.ws_kernel import read_brep
+    from meshpipeline.cad.repair.ws_kernel import read_brep
 
     shape, label = _injected()
     members = [GmshProd(), GmshDefault(), GmshAlt()]

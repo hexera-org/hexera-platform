@@ -13,9 +13,9 @@ import pytest
 
 pytest.importorskip("OCP.BRepAlgoAPI", reason="the CAD kernel is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.stages import layer1_gate, step_for  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.valid import check_valid  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.stages import layer1_gate, step_for  # noqa: E402
+from meshpipeline.cad.repair.verdict.valid import check_valid  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
 
 PAIRS = Path(__file__).resolve().parents[1] / "fixtures" / "geometry" / "c18_layer1_reuse"
 

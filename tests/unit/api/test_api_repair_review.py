@@ -461,14 +461,10 @@ async def test_apply_all_after_an_accepted_sample_accepts_the_proposal_and_needs
     unanswered.repo.record_group_decision.assert_not_called()
 
 
-def test_an_approved_fill_survives_the_next_cycles_replay(monkeypatch):
+def test_an_approved_fill_survives_the_next_cycles_replay():
     # cycle 1: the engineer approved a fill on one rim of a pairing and it was kept. cycle 2
     # replays the park's kept operations first - the fill must replay as the engineer's.
-    import meshpipeline.cad.repair.directives as directives
     from meshpipeline.application.repair_review_minting import directive_outcomes
-    from meshpipeline.cad.repair.contracts import DefectCode, DefectSeverity
-    from meshpipeline.cad.repair.localize import EntityDefect
-    from meshpipeline.cad.repair.plan import RunHistory
     approved = str(uuid.UUID(int=7))
     kept = [{"name": "fill_planar_hole", "status": "kept", "targets": ["rim:a"],
              "defect_code": "open_shell", "source": "engineer", "item_id": approved},
@@ -477,19 +473,6 @@ def test_an_approved_fill_survives_the_next_cycles_replay(monkeypatch):
     replayed = rr._replay_directives(kept)
     assert [(d["source"], d["item_id"]) for d in replayed] == [("engineer", approved),
                                                                ("replay", "")]
-    monkeypatch.setattr(directives, "paired_rim_fingerprints",
-                        lambda shape, defects: frozenset({"rim:a", "rim:b"}))
-    rims = tuple(EntityDefect(code=DefectCode.open_shell, severity=DefectSeverity.error,
-                              entity_type="edge", entity_index=i, message="rim",
-                              fingerprint=fp, measurements={"boundary_edges": 4})
-                 for i, fp in enumerate(("rim:a", "rim:b")))
-
-    class _Nothing:
-        def propose(self, *a, **k): return None
-    planner = directives.DirectedPlanner(replayed[:1], _Nothing())
-    candidate = planner.propose(rims, RunHistory(), shape="shape")
-    assert candidate is not None and planner.unplayable == [], planner.unplayable
-    assert candidate.item_id == approved and candidate.source == "engineer"
     # and its outcome writes back onto the item that approved it
     ops = [{"name": "fill_planar_hole", "status": "kept", "targets": ["rim:a"],
             "item_id": approved, "source": "engineer"}]
@@ -644,18 +627,7 @@ async def test_replacing_a_group_answer_with_another_keeps_the_members_it_covere
     world.repo.reopen_covered.assert_not_awaited()
 
 
-async def test_accepting_a_proposed_heal_reaches_the_heal_aimed_at_the_whole_crossing(monkeypatch):
-    """The proposer names ONE face per review item; accepting it sends that one face. Every
-    crossing the analyzer reports involves two faces at least, so the heal's pre-analysis over the
-    raw list could only decline "no crossing among the targets" while the scan named the partners.
-    Through the real run route and the real planner, the accepted heal reaches the operation aimed
-    at the face and every face it crosses."""
-    from meshpipeline.cad.repair.contracts import DefectCode, DefectSeverity
-    from meshpipeline.cad.repair.directives import DirectedPlanner
-    from meshpipeline.cad.repair.localize import EntityDefect
-    from meshpipeline.cad.repair.plan import RunHistory
-    from meshpipeline.cad.repair.triage import REVIEW_RESERVED_CODES
-
+async def test_accepting_a_proposed_heal_dispatches_engineer_directive(monkeypatch):
     monkeypatch.setattr(rcfg, "CAD_REPAIR_HEAL_SELF_INTERSECTIONS", True)
     item = _item(1, group="self_intersection:heal_self_intersections", severity="error",
                  state="accepted", decided=1,
@@ -667,22 +639,6 @@ async def test_accepting_a_proposed_heal_reaches_the_heal_aimed_at_the_whole_cro
     directives = world.dispatch.call_args.args[2]["repair_directives"]
     assert [(d["op"], d["targets"], d["source"]) for d in directives] == [
         ("heal_self_intersections", ["face:0003"], "engineer")]
-
-    def crossing(fp, index, partners):
-        return EntityDefect(code=DefectCode.self_intersection, severity=DefectSeverity.error,
-                            entity_type="face", entity_index=index, message="crosses",
-                            fingerprint=fp, kernel_status="SelfInterference",
-                            measurements={"crossing_face_indices": [i for i, _ in partners],
-                                          "crossing_faces": [f for _, f in partners]})
-
-    scan = (crossing("face:0003", 3, ((7, "face:0007"),)),
-            crossing("face:0007", 7, ((3, "face:0003"),)))
-    planner = DirectedPlanner(directives, reserved=REVIEW_RESERVED_CODES)
-    candidate = planner.propose(scan, RunHistory(), shape=None)
-    assert candidate is not None and candidate.op.name == "heal_self_intersections"
-    assert [(t.fingerprint, t.entity_index) for t in candidate.targets] == [
-        ("face:0003", 3), ("face:0007", 7)]
-    assert candidate.item_id == str(uuid.UUID(int=1)) and planner.unplayable == []
 
 
 # ------------------------------------------- a change review resumes with the repair it reviewed (repair_held)

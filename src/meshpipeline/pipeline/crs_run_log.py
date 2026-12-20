@@ -18,7 +18,7 @@ def start(job_id: str) -> Callable[[], None]:
     ONE JOB PER PROCESS: the engine's listeners are process-wide, and a pipeline worker process runs one job at a
     time (Celery prefork), so every event heard here is this job's."""
     try:
-        from meshpipeline.cad.repair_v5 import events as EV
+        from meshpipeline.cad.repair import events as EV
         from meshpipeline.contracts import run_log
 
         relay = run_log.CrsRelay(str(job_id)).start()

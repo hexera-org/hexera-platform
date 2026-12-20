@@ -34,42 +34,43 @@ _ADJACENT_RATIO = 1e-4
 _MIN_PER_FACE = 4
 
 
-def _named_faces(shape, *, quantum: float) -> list[tuple[str, object]]:
-    """Every face of `shape` with its fingerprint.
+def _box_of(shape) -> dict:
+    from OCP.Bnd import Bnd_Box
+    from OCP.BRepBndLib import BRepBndLib
 
-    THE ONE NAMING METHOD, shared with `operations._face_names` and `_split_fingerprints`: the
-    face's bounding box through `operations.box_of`, named by `identity.fingerprint_of` at the
-    WHOLE PART's quantum. A different method here would name faces differently from the
-    `added`/`rebuilt` lists the session hands in, and the filter would select nothing.
-    """
+    box = Bnd_Box()
+    BRepBndLib.Add_s(shape, box)
+    if box.IsVoid():
+        return {"bbox_min": [0.0, 0.0, 0.0], "bbox_max": [0.0, 0.0, 0.0]}
+    xmin, ymin, zmin, xmax, ymax, zmax = box.Get()
+    return {"bbox_min": [float(xmin), float(ymin), float(zmin)],
+            "bbox_max": [float(xmax), float(ymax), float(zmax)]}
+
+
+def _diagonal_of(shape) -> float:
+    b = _box_of(shape)
+    lo, hi = b["bbox_min"], b["bbox_max"]
+    return float(((hi[0] - lo[0]) ** 2 + (hi[1] - lo[1]) ** 2 + (hi[2] - lo[2]) ** 2) ** 0.5)
+
+
+def _named_faces(shape, *, quantum: float) -> list[tuple[str, object]]:
+    """Every face of `shape` with its fingerprint."""
     from OCP.TopAbs import TopAbs_FACE
 
     from meshpipeline.cad.repair.localize import _indexed
-    from meshpipeline.cad.repair.operations import box_of
 
     faces = _indexed(shape, TopAbs_FACE)
     out: list[tuple[str, object]] = []
     for i in range(1, faces.Extent() + 1):
         face = faces.FindKey(i)
-        out.append((fingerprint_of("face", box_of(face), quantum=quantum), face))
+        out.append((fingerprint_of("face", _box_of(face), quantum=quantum), face))
     return out
 
 
 def _select_faces(before_shape, after_shape, faces: tuple[str, ...],
                   diagonals: tuple[float, ...] = ()) -> list:
     """The `after_shape` faces to sample: those named in `faces`, or - when it is empty - every
-    face whose fingerprint `before_shape` does not have (changed or added).
-
-    WHICH QUANTUM NAMES THE FACES. `faces` come from operations, which name them at the diagonal
-    of THEIR OWN INPUT shape (`operations._diagonal_of(shape)`), and that diagonal drifts a little
-    as a package's operations rewrite the part. So the caller passes those input diagonals and a
-    face is selected when its name at ANY of them is in `faces`; a face named at one quantum and
-    looked up at another would silently select nothing. With no `diagonals` (and for the
-    empty-`faces` churn fallback, where both sides must share one quantum) the diagonal of
-    `before_shape` is used.
-    """
-    from meshpipeline.cad.repair.operations import _diagonal_of
-
+    face whose fingerprint `before_shape` does not have (changed or added)."""
     base = quantum_for(_diagonal_of(before_shape))
     wanted = set(faces)
     if faces:
@@ -84,10 +85,7 @@ def _select_faces(before_shape, after_shape, faces: tuple[str, ...],
 
 
 def _removed_boxes(removed) -> list[tuple[tuple, tuple]]:
-    """The boxes of the faces kept operations REMOVED, each named on the shape it was removed
-    from, at that shape's quantum - the naming `FixSmallFaces` used for `removed_fingerprints`."""
-    from meshpipeline.cad.repair.operations import _diagonal_of, box_of
-
+    """The boxes of the faces kept operations REMOVED, each named on the shape it was removed from."""
     boxes: list[tuple[tuple, tuple]] = []
     for shape, fingerprints in removed:
         wanted = set(fingerprints)
@@ -95,7 +93,7 @@ def _removed_boxes(removed) -> list[tuple[tuple, tuple]]:
             continue
         for name, face in _named_faces(shape, quantum=quantum_for(_diagonal_of(shape))):
             if name in wanted:
-                box = box_of(face)
+                box = _box_of(face)
                 boxes.append((tuple(box["bbox_min"]), tuple(box["bbox_max"])))
     return boxes
 
@@ -106,14 +104,13 @@ def _adjacent_faces(after_shape, boxes) -> list:
     from OCP.TopAbs import TopAbs_FACE
 
     from meshpipeline.cad.repair.localize import _indexed
-    from meshpipeline.cad.repair.operations import _diagonal_of, box_of
 
     room = _ADJACENT_RATIO * _diagonal_of(after_shape)
     faces = _indexed(after_shape, TopAbs_FACE)
     out = []
     for i in range(1, faces.Extent() + 1):
         face = faces.FindKey(i)
-        box = box_of(face)
+        box = _box_of(face)
         low, high = box["bbox_min"], box["bbox_max"]
         if any(all(low[k] <= hi[k] + room and lo[k] <= high[k] + room for k in range(3))
                for lo, hi in boxes):

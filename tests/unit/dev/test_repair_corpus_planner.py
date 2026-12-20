@@ -76,7 +76,7 @@ def kernel(monkeypatch, tmp_path):
     """A stub kernel: the output bytes depend only on whether directives were handed in."""
     import meshpipeline.cad.repair.conservative as cons
     import meshpipeline.cad.repair.contracts as contracts
-    import meshpipeline.cad.repair.triage as triage
+    import meshpipeline.pipeline.repair_triage as triage
 
     seen = []
 

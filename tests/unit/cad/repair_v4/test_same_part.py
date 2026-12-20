@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from meshpipeline.cad.repair_v4.loss import LossReport
-from meshpipeline.cad.repair_v4.verdict import same_part as SP
-from meshpipeline.cad.repair_v4.workspace import Diff
+from meshpipeline.cad.repair.loss import LossReport
+from meshpipeline.cad.repair.verdict import same_part as SP
+from meshpipeline.cad.repair.workspace import Diff
 
 
 def _faithful(*, before: int = 1, after: int = 1, volume: float | None = 1.0, ext_in=(100.0, 100.0, 100.0),

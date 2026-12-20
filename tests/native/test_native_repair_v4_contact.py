@@ -12,8 +12,8 @@ from OCP.BRepTools import BRepTools  # noqa: E402
 from OCP.gp import gp_Pnt  # noqa: E402
 from OCP.TopoDS import TopoDS_Compound  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: E402,F401  (import order: as a worker does)
-from meshpipeline.cad.repair_v4.sites_kernel import sites_proximity  # noqa: E402
+from meshpipeline.cad.repair import kernel_calls  # noqa: E402,F401  (import order: as a worker does)
+from meshpipeline.cad.repair.sites_kernel import sites_proximity  # noqa: E402
 
 
 def _write(shape, path) -> str:
@@ -84,9 +84,9 @@ def test_coincident_duplicate_faces_are_a_contact_with_equal_areas(tmp_path) -> 
 
 def _verdict_failing_on(entities: list[str], ws) -> object:
     """A full verdict whose single panel member failed, located on `entities` (as C5's members report)."""
-    from meshpipeline.cad.repair_v4.verdict.assemble import Verdict
-    from meshpipeline.cad.repair_v4.verdict.panel import Located, MemberResult
-    from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
+    from meshpipeline.cad.repair.verdict.assemble import Verdict
+    from meshpipeline.cad.repair.verdict.panel import Located, MemberResult
+    from meshpipeline.cad.repair.verdict.valid import ValidReport
 
     member = MemberResult("gmsh_default", "fail", "low_quality", "x",
                           [Located(ws.ids[e], None, f"surface {i}") for i, e in enumerate(entities, start=1)])
@@ -96,11 +96,11 @@ def _verdict_failing_on(entities: list[str], ws) -> object:
 def test_a_measured_contact_reaches_the_site_graph_and_becomes_a_candidate(tmp_path) -> None:
     """kernel -> sites -> sweep, on two boxes sharing a face region: the clash the kernel measured must arrive with
     `touching` set, and the sweep must turn it into the ops a zero gap allows."""
-    from meshpipeline.cad.repair_v4.ops import validate_call
-    from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-    from meshpipeline.cad.repair_v4.sites import find_sites
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
-    from meshpipeline.cad.repair_v4.workspace import Workspace
+    from meshpipeline.cad.repair.ops import validate_call
+    from meshpipeline.cad.repair.search import DetGenerator, SearchState
+    from meshpipeline.cad.repair.sites import find_sites
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.workspace import Workspace
 
     # face-to-face contact: the second box starts exactly where the first ends, so the touching faces share no edge
     a = BRepPrimAPI_MakeBox(gp_Pnt(0, 0, 0), 10.0, 10.0, 10.0).Shape()

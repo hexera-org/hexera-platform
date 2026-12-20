@@ -223,7 +223,7 @@ def _mint(*, report: dict, measured: dict, source: Path,
     try:
         from meshpipeline.application.repair_review_minting import mint_with_overflow
         from meshpipeline.cad.repair.brep import _read_shape
-        from meshpipeline.cad.repair.triage import split
+        from meshpipeline.pipeline.repair_triage import split
 
         def _shape(path: Path):
             try:
@@ -597,9 +597,9 @@ async def _attempt(state: PipelineState, *, lane=None) -> dict:
     import asyncio
 
     from meshpipeline.application import repair_held
-    from meshpipeline.cad.repair.triage import ROUTE_CONSERVATIVE_REPAIR, recommend
     from meshpipeline.pipeline import repair_result
     from meshpipeline.pipeline.geometry_state import materialized as _materialized
+    from meshpipeline.pipeline.repair_triage import ROUTE_CONSERVATIVE_REPAIR, recommend
 
     job_id = state.get("job_id", "unknown")
     report = dict(state.get("repair_report") or {})
@@ -720,7 +720,7 @@ async def _attempt(state: PipelineState, *, lane=None) -> dict:
     # (pipeline/repair_progress.py), and its clock is v5's file wall plus v3's (the automatic fallback's).
     timeout_s = repair_timeout_s()
     relay = None
-    if answer is None and rcfg.CAD_REPAIR_ENGINE == "v5" and _accepts(repair_step_file, "on_progress"):
+    if answer is None and _accepts(repair_step_file, "on_progress"):
         from meshpipeline.pipeline.repair_progress import ProgressRelay
         # ...as the narration rows the lane already draws AND as the typed `repair_progress`
         # events the repair view reads (the lane's own Lane, which numbers and re-says them)

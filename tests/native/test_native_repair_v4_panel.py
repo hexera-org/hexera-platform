@@ -20,9 +20,9 @@ from OCP.gp import gp_Pnt
 from OCP.IFSelect import IFSelect_RetDone
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 
-from meshpipeline.cad.repair_v4.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd
-from meshpipeline.cad.repair_v4.verdict.panel import run_panel
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+from meshpipeline.cad.repair.verdict.gmsh_members import GmshAlt, GmshDefault, GmshProd
+from meshpipeline.cad.repair.verdict.panel import run_panel
+from meshpipeline.cad.repair.worker_pool import WorkerPool
 
 TIMEOUT_S = 600  # native runs are linux/amd64 emulated on arm64 and slow
 
@@ -83,7 +83,7 @@ def test_installed_gmsh_defaults_are_the_ones_the_panel_assumes() -> None:
     """`GMSH_DEFAULT_ALGORITHM_*` stand in for options a profile leaves unset: read them from the gmsh here."""
     import gmsh
 
-    from meshpipeline.cad.repair_v4.verdict import mesh_child
+    from meshpipeline.cad.repair.verdict import mesh_child
 
     gmsh.initialize()
     try:
@@ -97,7 +97,7 @@ def test_installed_gmsh_defaults_are_the_ones_the_panel_assumes() -> None:
 def test_the_child_reports_the_algorithms_gmsh_really_used(profile: str, box_step: str) -> None:
     """`run_in_process` (the child's own entry point, no re-implemented loop) answers with the
     `(Mesh.Algorithm, Mesh.Algorithm3D)` it read back from gmsh after meshing."""
-    from meshpipeline.cad.repair_v4.verdict import mesh_child
+    from meshpipeline.cad.repair.verdict import mesh_child
 
     answer = mesh_child.run_in_process({"step": box_step, "profile": profile})
     assert answer["status"] == "pass", answer

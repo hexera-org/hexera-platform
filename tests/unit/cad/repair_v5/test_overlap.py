@@ -5,13 +5,12 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.loss import from_kernel
-from meshpipeline.cad.repair_v4.loss_kernel import common_contradicts_volumes
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import overlap as O
-from meshpipeline.cad.repair_v5 import tess_kernel as K
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import overlap as O
+from meshpipeline.cad.repair import tess_kernel as K
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.loss import from_kernel
+from meshpipeline.cad.repair.loss_kernel import common_contradicts_volumes
 
 
 def _box(x0: float, y0: float, z0: float, x1: float, y1: float, z1: float) -> list:
@@ -107,7 +106,7 @@ def test_no_answer_leaves_the_defects_as_they_were() -> None:
 
 
 def test_the_model_is_not_offered_rescale_or_the_class_rule_ops() -> None:
-    from meshpipeline.cad.repair_v4 import proposer
+    from meshpipeline.cad.repair import proposer
 
     offered = proposer._offered()
     assert "rescale" not in offered and "boolean_by_volume" not in offered and "conformalise" in offered

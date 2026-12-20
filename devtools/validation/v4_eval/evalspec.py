@@ -42,7 +42,7 @@ MAX_VM_HOURS = 600.0
 DEFAULT_MACHINE = "c2d-standard-8"
 MAX_TOTAL_VCPU = 100
 #: Per-file wall-clock kill, seconds. One file's checker calls are individually bounded (900 s each, the ONE
-#: definition is `meshpipeline.cad.repair_v4.limits.CHECKER_CALL_TIMEOUT_S`); this bounds their SUM, so it must
+#: definition is `meshpipeline.cad.repair.limits.CHECKER_CALL_TIMEOUT_S`); this bounds their SUM, so it must
 #: stay larger than that. A file that hits it is EXCLUDED from the counts (reprobe.Excluded), is never a failure,
 #: and is reported as its own stratum by collect.py (`report()["excluded_stratum"]`).
 #:
@@ -67,7 +67,7 @@ MAX_TOTAL_VCPU = 100
 #: raised 3x by owner rule 2026-12-02 (was 1800.0)
 DEFAULT_FILE_TIMEOUT_S = 5400.0
 #: CRS v5 step 4 (owner decision 2026-11-24): DEFAULT_FILE_TIMEOUT_S and `Budget.wall_s` are BASE walls. A large part's
-#: are multiplied by `meshpipeline.cad.repair_v4.limits.budget_scale` (in [1, BUDGET_SCALE_MAX]) once the part is read
+#: are multiplied by `meshpipeline.cad.repair.limits.budget_scale` (in [1, BUDGET_SCALE_MAX]) once the part is read
 #: (`arms.FileBudget`), so one file can hold a shard for up to this many seconds. Restated here (this file stays
 #: import-free of `src`); `test_v5_every_file_finishes` pins it to the limits module.
 MAX_BUDGET_SCALE = 3.0
@@ -276,10 +276,10 @@ def _model_ledger() -> Any:
     """The wave-ledger module, imported lazily so this file stays loadable on a host with no `src` on the
     path (the launcher). The caps live THERE (`WAVE_CAPS_USD`); nothing in this file restates one."""
     try:
-        from meshpipeline.cad.repair_v4 import model_ledger
+        from meshpipeline.cad.repair import model_ledger
     except ImportError:
         sys.path.insert(0, str(_REPO / "src"))
-        from meshpipeline.cad.repair_v4 import model_ledger
+        from meshpipeline.cad.repair import model_ledger
     return model_ledger
 
 

@@ -13,13 +13,13 @@ from typing import Any
 
 import pytest
 
-import meshpipeline.cad.repair_v4 as v4
-from meshpipeline.cad.repair_v4 import search as search_mod
-from meshpipeline.cad.repair_v4.trace import Trace
-from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Workspace
+import meshpipeline.cad.repair.search_entry as v4
+from meshpipeline.cad.repair import search as search_mod
+from meshpipeline.cad.repair.trace import Trace
+from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Workspace
 
 UPLOAD = b"ISO-10303-21;\nTHE CUSTOMER'S OWN BYTES\x00\xff"
 REPAIRED = b"ISO-10303-21;\nREPAIRED"
@@ -106,7 +106,7 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     w = World()
     FakePool.instances = []
     FakePool.read_result = FakePool.write_result = None
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.worker_pool.WorkerPool", FakePool)
+    monkeypatch.setattr("meshpipeline.cad.repair.worker_pool.WorkerPool", FakePool)
     monkeypatch.setattr(v4, "_make_judge", w.judge)
     monkeypatch.setattr(v4, "_find_best", w.find_best)
     monkeypatch.setattr(search_mod, "score", lambda v: (1, v.q, 0.0, 0.0, 0))
@@ -231,7 +231,7 @@ def test_a_pool_that_cannot_start_is_unavailable(
     def boom(*a: Any, **k: Any) -> None:
         raise RuntimeError("kernel worker did not start")
 
-    monkeypatch.setattr("meshpipeline.cad.repair_v4.worker_pool.WorkerPool", boom)
+    monkeypatch.setattr("meshpipeline.cad.repair.worker_pool.WorkerPool", boom)
     with pytest.raises(v4.SearchUnavailable, match="worker pool"):
         _run(files)
 

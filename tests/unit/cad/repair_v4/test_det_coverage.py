@@ -16,11 +16,11 @@ from typing import Any
 import pytest
 from tests.unit.cad.repair_v4.test_search_wiring import World, make_ws, run, world  # noqa: F401  (world: autouse)
 
-from meshpipeline.cad.repair_v4 import search
-from meshpipeline.cad.repair_v4.ops import REGISTRY, validate_call
-from meshpipeline.cad.repair_v4.search import DetGenerator, SearchState
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Workspace
+from meshpipeline.cad.repair import search
+from meshpipeline.cad.repair.ops import REGISTRY, validate_call
+from meshpipeline.cad.repair.search import DetGenerator, SearchState
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Workspace
 
 #: The registry as the real op modules file it, snapshotted at IMPORT time: the autouse `world` fixture adds a fake
 #: op to `REGISTRY` for every test in this module, and the coverage claim is about the real ops.
@@ -339,7 +339,7 @@ class _DeclinesInParams:
         return True
 
     def apply(self, pool: Any, ws: Workspace, targets: list[str], params: dict, *, timeout_s: float):
-        from meshpipeline.cad.repair_v4.workspace import Diff
+        from meshpipeline.cad.repair.workspace import Diff
 
         return ws, Diff(op=self.name, params={"declined": "unresolved_overlap", "detail": {"volume": 2.5}},
                         modified={}, generated={}, removed=[], declared_added=[], declared_removed=[], seconds=0.0)
@@ -351,7 +351,7 @@ def test_a_decline_carried_in_the_diff_is_a_decline_with_its_reason_not_a_duplic
     smoke's overlap files showed `conformalise: duplicate` with no reason at all."""
     from tests.unit.cad.repair_v4.test_search_wiring import Scripted
 
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     monkeypatch.setitem(REGISTRY, "c4_param_decline", _DeclinesInParams())
     gen = Scripted(lambda s: [search.Candidate("c4_param_decline", [], {}, "det")] if s.depth == 0 else [])
@@ -458,7 +458,7 @@ def test_the_c7_proposals_are_inside_their_ops_schemas() -> None:
 
 
 def test_fuse_and_trim_unbounded_are_registered_with_bounded_schemas() -> None:
-    from meshpipeline.cad.repair_v4.ops import REGISTRY
+    from meshpipeline.cad.repair.ops import REGISTRY
 
     assert REGISTRY["fuse"].params_schema["x-targets"] == {"kind": "solid", "min": 2, "max": None}
     assert REGISTRY["trim_unbounded"].params_schema["properties"]["pad_fraction"] == {

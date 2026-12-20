@@ -129,7 +129,7 @@ PANEL_THREADS_ENV = "CRS_V4_PANEL_THREADS"
 
 
 def pool_size(workers: int) -> int:
-    from meshpipeline.cad.repair_v4.verdict.assemble import full_panel_threads
+    from meshpipeline.cad.repair.verdict.assemble import full_panel_threads
 
     # read through the verdict's OWN function, so the pool is sized for the threads the panel will actually use
     return max(1, int(workers)) * full_panel_threads()
@@ -149,7 +149,7 @@ def make_cache(uri: str) -> Any:
     the cache the re-probe uses: one cache per wave, one source of truth. Called once from `main`."""
     import os
 
-    from meshpipeline.cad.repair_v4.verdict.cache import CACHE_URI_ENV, default_verdict_cache
+    from meshpipeline.cad.repair.verdict.cache import CACHE_URI_ENV, default_verdict_cache
 
     _PRIOR_ENV.setdefault(CACHE_URI_ENV, os.environ.get(CACHE_URI_ENV))
     os.environ[CACHE_URI_ENV] = uri
@@ -172,7 +172,7 @@ def restore_cache_env() -> None:
 
 
 def run_reprobe(args: argparse.Namespace, out: Path, prov: dict) -> int:
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     listed = pool_mod.read_pool(Path(args.pool))
     whole_pool, dropped = reprobe_mod.split_allowed(listed)  # licence hold: F360 never reaches a shard
@@ -234,7 +234,7 @@ def run_arms(args: argparse.Namespace, out: Path, prov: dict, ledger: Any | None
     the report would refuse fails the shard (exit 4) and leaves no rows file. A file that could not be run is
     EXCLUDED and gets no row. `runner`, when given, replaces `arms.run_file` (tests and the infrastructure check);
     `plan` is the launcher's claimed plan, whose `arms`/`split`/`wave` stay as the report's comparison values."""
-    from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+    from meshpipeline.cad.repair.worker_pool import WorkerPool
 
     names = list(args.arms_resolved)
     model_arms = [a for a in names if evalspec.ARMS[a].uses_model]
@@ -346,7 +346,7 @@ def _prepare_model_route(args: argparse.Namespace, prov: dict, ledger: Any) -> s
     """Before any file: this process must hold a model key, the real router must be installed under the proposer,
     and a route must pass the tool-and-image probe. Each failure refuses the shard (NoModelKey / NoUsableRoute)
     instead of letting a model arm run as a deterministic one."""
-    from meshpipeline.cad.repair_v4 import model_route
+    from meshpipeline.cad.repair import model_route
     from meshpipeline.contracts.model_inference import REPAIR_V4_PROPOSE_ROUTES
 
     model_route.require_model_key()
@@ -372,7 +372,7 @@ def build_recipes(args: argparse.Namespace, prov: dict, plan: dict | None) -> An
     if not recipes_enabled():
         prov["recipes"] = {"enabled": False}
         return None
-    from meshpipeline.cad.repair_v4.recipes import RecipeMemory
+    from meshpipeline.cad.repair.recipes import RecipeMemory
 
     uri = recipes_uri()
     if not uri:
@@ -392,7 +392,7 @@ def build_throttle(args: argparse.Namespace, route: str, prov: dict, ledger: Any
     requests and tokens per minute. A wave with more shards than in-flight calls is REFUSED here, before any file,
     unless the launch passes `--allow-in-flight-floor`: each slice is then floored to one call (so the wave may exceed
     the ceiling) and `prov["model_throttle"]["in_flight_floor_override"]` records that the override was given."""
-    from meshpipeline.cad.repair_v4.model_throttle import WaveBackoffGuard, WaveThrottle
+    from meshpipeline.cad.repair.model_throttle import WaveBackoffGuard, WaveThrottle
 
     n_shards = getattr(args, "n_shards", None) or evalspec.parse_shard(args.shard)[1]
     # the wave-level 429 guard shares the ledger's wave-bucket marker store; without a wave id and markers (a test,
@@ -545,7 +545,7 @@ def build_ledger(args: argparse.Namespace, markers: Any) -> Any:
     """This shard's ledger: the cap is wave_cap_usd(wave type, wave files) / N, the index is this shard's `I-1` (unique per
     wave because the plan's units are), the log is the durable path the launcher mounted. Raises LostShardLog /
     ShardArithmeticError when the shard cannot be started at a known spend."""
-    from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
+    from meshpipeline.cad.repair.model_ledger import WaveLedger
 
     i, n = evalspec.parse_shard(args.shard)
     return WaveLedger.for_shard(args.wave_type, wave_id=args.wave_id, n_shards=n, shard_index=i - 1,
@@ -733,8 +733,8 @@ def _resolve_arms(parser: argparse.ArgumentParser, args: argparse.Namespace) -> 
 
 
 def _model_refusals() -> tuple[type[BaseException], ...]:
-    from meshpipeline.cad.repair_v4.model_route import NoModelKey
-    from meshpipeline.cad.repair_v4.proposer import NoUsableRoute
+    from meshpipeline.cad.repair.model_route import NoModelKey
+    from meshpipeline.cad.repair.proposer import NoUsableRoute
 
     return (NoModelKey, NoUsableRoute, arms_mod.ModelArmWithoutLedger)
 
@@ -742,7 +742,7 @@ def _model_refusals() -> tuple[type[BaseException], ...]:
 def _checker_call_wall() -> float:
     """The checker's one-call wall as THIS shard's code defines it (`repair_v4.limits.CHECKER_CALL_TIMEOUT_S`);
     it is not a flag, so provenance is the only record of what a shard ran with."""
-    from meshpipeline.cad.repair_v4.limits import CHECKER_CALL_TIMEOUT_S
+    from meshpipeline.cad.repair.limits import CHECKER_CALL_TIMEOUT_S
 
     return float(CHECKER_CALL_TIMEOUT_S)
 
@@ -750,8 +750,8 @@ def _checker_call_wall() -> float:
 def _budget_scale_rule() -> dict:
     """CRS v5 step 4: the size-scaling rule THIS shard ran with (`repair_v4.limits.budget_scale`) and its panel
     threads. Each row carries its own `budget_scale`; this says what rule produced it."""
-    from meshpipeline.cad.repair_v4 import limits
-    from meshpipeline.cad.repair_v4.verdict.assemble import MEMBER_TIMEOUT_S, full_panel_threads
+    from meshpipeline.cad.repair import limits
+    from meshpipeline.cad.repair.verdict.assemble import MEMBER_TIMEOUT_S, full_panel_threads
 
     return {"floor_faces": limits.BUDGET_SCALE_FLOOR_FACES, "ceil_faces": limits.BUDGET_SCALE_CEIL_FACES,
             "max": limits.BUDGET_SCALE_MAX, "base_member_timeout_s": MEMBER_TIMEOUT_S,
@@ -779,7 +779,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _events() -> Any:
-    from meshpipeline.cad.repair_v5 import events
+    from meshpipeline.cad.repair import events
 
     return events
 
@@ -834,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
     _events().startup(mode=args.mode, shard_arg=args.shard, arms=getattr(args, "arms", None), out=str(out))
     try:
         if args.wave_type is not None:
-            from meshpipeline.cad.repair_v4.model_ledger import LostShardLog, ShardArithmeticError
+            from meshpipeline.cad.repair.model_ledger import LostShardLog, ShardArithmeticError
 
             try:
                 markers, backend = make_marker_store(args.marker_bucket)
@@ -897,7 +897,7 @@ def main(argv: list[str] | None = None) -> int:
         # lane B15: what the wave's ONE cache answered. Without it, a wave whose arms each re-meshed the same input
         # looks exactly like a wave whose files never repeated, and the next wave cannot be sized honestly.
         try:
-            from meshpipeline.cad.repair_v4.verdict.cache import default_verdict_cache
+            from meshpipeline.cad.repair.verdict.cache import default_verdict_cache
 
             prov["verdict_cache"] = default_verdict_cache().stats()
         except Exception as exc:  # noqa: BLE001 - provenance is never worth failing a shard for

@@ -70,7 +70,7 @@ from typing import Any
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import collect as _collect  # noqa: E402  (loads run_arm -> evalspec, reprobe, pool)
 
-from meshpipeline.cad.repair_v4.limits import AUTO_ACCEPT_MM  # noqa: E402  (the product's review line)
+from meshpipeline.cad.repair.limits import AUTO_ACCEPT_MM  # noqa: E402  (the product's review line)
 
 ev = _collect.evalspec
 rp = _collect.rp
@@ -366,7 +366,7 @@ class ArmRow:
     def change_report(self) -> dict[str, Any]:
         """`repair_v5.change_report.build` on this row's own numbers: what the delivered output changed and the
         same-part verdict with its reasons (the product writes the same record to the admin run log)."""
-        from meshpipeline.cad.repair_v5 import change_report as CR
+        from meshpipeline.cad.repair import change_report as CR
 
         return CR.build(same_part_row=row_same_part(self), verifier_row=self.verifier_row, delivered=True,
                         clean=self.clean, max_change_mm=self.out_max_dev_mm, volume_ratio=self.out_volume_ratio,
@@ -388,7 +388,7 @@ class ArmRow:
     def derived_inconclusive(self) -> bool:
         """What the search's own fields say about whether this file was measured at all (18b's rule:
         `infrastructure_failed` = some candidate inconclusive, none with a verdict, start not clean)."""
-        from meshpipeline.cad.repair_v4.measurement import file_unmeasured  # the engine's own rule, not a copy
+        from meshpipeline.cad.repair.measurement import file_unmeasured  # the engine's own rule, not a copy
 
         return file_unmeasured(reason=self.reason, infrastructure_failed=self.infrastructure_failed,
                                inconclusive_candidates=self.inconclusive_candidates,
@@ -960,7 +960,7 @@ def row_same_part(row: ArmRow) -> dict[str, Any]:
     and loss row with the op history UNKNOWN (what only the history can say is then `unreliable`)."""
     if row.same_part:
         return dict(row.same_part)
-    from meshpipeline.cad.repair_v4.verdict.same_part import same_part
+    from meshpipeline.cad.repair.verdict.same_part import same_part
 
     faithful = SimpleNamespace(volume_ratio=row.out_volume_ratio, bbox_ratio=row.out_bbox_ratio,
                                bodies_before=row.out_bodies_before, bodies_after=row.out_bodies_after)
@@ -1676,7 +1676,7 @@ def render_text(rep: dict[str, Any]) -> str:
 def _markers(path: str) -> Any:
     if not path:
         return None
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     return FileMarkerStore(path)
 

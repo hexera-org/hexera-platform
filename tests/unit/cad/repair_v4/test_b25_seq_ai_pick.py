@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.seq_ai import PICK, SeqPicker
+from meshpipeline.cad.repair import seq
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.seq_ai import PICK, SeqPicker
 
 
 @dataclass

@@ -346,25 +346,20 @@ def running_under_pytest() -> bool:
 
 
 def verdict_cache_uri() -> str:
-    """Where the v4 verdict cache lives when it must outlive the process: `gs://bucket/prefix` or a
-    directory, from CRS_V4_VERDICT_CACHE_URI. Unset OR blank (whitespace included) returns "", which
-    the caller reads as "no durable cache: one in-memory cache per process". The caller says so
-    loudly, because a process-local cache looks exactly like a working one. Read at CALL time."""
-    return optional_env("CRS_V4_VERDICT_CACHE_URI", "").strip()
+    """Where the CRS verdict cache lives when it must outlive the process: `gs://bucket/prefix` or a
+    directory, from CRS_VERDICT_CACHE_URI (legacy alias: CRS_V4_VERDICT_CACHE_URI)."""
+    return (optional_env("CRS_VERDICT_CACHE_URI", "").strip()
+            or optional_env("CRS_V4_VERDICT_CACHE_URI", "").strip())
 
 
-#: THE MESHER A CAD REPAIR IS JUDGED AGAINST (owner decision 2026-12-05). `product`: Hexera's own FEA mesh pass
-#: (`engines.product_mesh_check`, the `product_fea` panel member) decides whether a file is clean, and the other panel
-#: members are diagnostics that never decide, open a defect or reach the customer. `portable`: the pre-2026-12-05 rule,
-#: clean = valid + every member of the four-mesher panel passes.
-TARGET_MESHERS: tuple[str, ...] = ("product", "portable")
+#: THE MESHER A CAD REPAIR IS JUDGED AGAINST: `product` (Hexera's own FEA mesh pass + `gmsh_prod` proxy)
+#: is the sole target.
+TARGET_MESHERS: tuple[str, ...] = ("product",)
 DEFAULT_TARGET_MESHER = "product"
 
 
 def crs_target_mesher() -> str:
-    """CRS_TARGET_MESHER, STRICTLY (`product` or `portable`; blank is the default, `product`). Read at CALL time so a
-    test or an eval arm can switch it per process. A value that is not one of the two is refused, never coerced: it
-    decides what "clean" means for a customer's part."""
+    """CRS_TARGET_MESHER: `product` is the sole target; blank defaults to `product`."""
     raw = optional_env("CRS_TARGET_MESHER", DEFAULT_TARGET_MESHER)
     value = raw.strip().lower()
     if not value:
@@ -376,81 +371,76 @@ def crs_target_mesher() -> str:
 
 
 def crs_panel_diagnostics() -> bool:
-    """CRS_PANEL_DIAGNOSTICS: with the `product` target, whether a FINAL verdict (the input's and the delivered
-    output's) also meshes the panel members that do not decide (gmsh defaults, gmsh alt, Netgen) and records them as
-    diagnostics. Off by default (they cost time and decide nothing); the eval harness turns it on to keep the
-    four-member panel as secondary columns. Read at CALL time."""
+    """CRS_PANEL_DIAGNOSTICS: whether a FINAL verdict also meshes the diagnostic panel members
+    (gmsh defaults, gmsh alt, Netgen) and records them as diagnostics. Off by default."""
     return optional_env("CRS_PANEL_DIAGNOSTICS", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 def recipes_enabled() -> bool:
-    """CAD_REPAIR_V4_RECIPES: whether the v4 search reads (and, on the dev split, writes) recipe memory
-    (`repair_v4.recipes`, design 5.10). Off by default so a dev wave can A/B it. Read at CALL time."""
+    """CAD_REPAIR_V4_RECIPES: whether CRS search reads/writes recipe memory. Off by default."""
     return optional_env("CAD_REPAIR_V4_RECIPES", "false").strip().lower() in ("1", "true", "yes", "on")
 
 
 def recipes_uri() -> str:
-    """CAD_REPAIR_V4_RECIPES_URI: where recipe memory lives, `gs://bucket/prefix` (the eval bucket) or a directory.
-    Unset or blank returns ""; turning the memory on without a location is refused by its caller."""
+    """CAD_REPAIR_V4_RECIPES_URI: where recipe memory lives, `gs://bucket/prefix` or a directory."""
     return optional_env("CAD_REPAIR_V4_RECIPES_URI", "").strip()
 
 
-DEFAULT_ENGINE = "v5"
-ENGINES: tuple[str, ...] = ("v3", "search", "v5")
+DEFAULT_ENGINE = "crs"
+ENGINES: tuple[str, ...] = ("crs",)
+_LEGACY_ENGINE_ALIASES: tuple[str, ...] = ("v5", "search", "v3")
 
 
 def _engine_posture_of(raw: str) -> str:
-    """The repair engine named by `raw`, STRICTLY: blank is "not configured" (the default); anything that
-    is not exactly a known engine, after trimming and case-folding, is refused - never coerced.
-
-    Strict because this switch decides WHICH ENGINE REWRITES A CUSTOMER'S GEOMETRY: a typo that
-    quietly fell back to v3 would hide that the operator's intent was not honoured, and one that
-    quietly selected `search` would run an engine nobody asked for."""
+    """The repair engine named by `raw`. Canonical value is `crs`; legacy values (`v5`, `search`, `v3`)
+    are accepted at the env boundary and mapped to `crs`."""
     value = raw.strip().lower()
-    if not value:
+    if not value or value in ENGINES or value in _LEGACY_ENGINE_ALIASES:
         return DEFAULT_ENGINE
-    if value in ENGINES:
-        return value
     raise ConfigurationError(
-        f"Environment variable 'CAD_REPAIR_ENGINE' must be one of {', '.join(ENGINES)} - got {raw!r}.")
+        f"Environment variable 'CAD_REPAIR_ENGINE' must be one of {', '.join((*ENGINES, *_LEGACY_ENGINE_ALIASES))} - got {raw!r}.")
 
 
-#: WHICH ENGINE `repair_step_file` RUNS: `v5` (CRS v5, cad/repair_v5: defect-class repair with the v4 search as its
-#: broader repair), `v3` (the conservative region-loop repair) or `search` (CRS v4 alone, cad/repair_v4).
-#: DEFAULT `v5` FOR THE CRS v5 BETA (owner decision 2026-11-26, docs/superpowers/specs/2026-11-26-crs-v5-beta-ux.md:
-#: the beta is on for every user). v3 stays the automatic fallback: a v5 run that RAISES (anything but a measured
-#: "nothing could be kept") is re-run on v3 and the report records it (`conservative._repair_via_v5`). Production
-#: never sets it; the default is pinned by tests/unit/cad/repair_v4/test_engine_dispatch.py.
+#: Canonical CRS engine (`crs`). Legacy values (`v5`, `search`, `v3`) are mapped to `crs` at the boundary.
 CAD_REPAIR_ENGINE: str = _engine_posture_of(optional_env("CAD_REPAIR_ENGINE", DEFAULT_ENGINE))
 
 
-#: CRS v5 BETA - the model spend cap per FILE, in US dollars, shared by everything v5 may pay for on one file (the
-#: broader repair's AI proposer, the agent entrants when on, and the description of unknown problems). Owner decision
-#: 2026-11-26: $5 per file during the beta. It is validated against `repair_v4.proposer.FILE_USD_CEILING` (the hard
-#: ceiling no proposer may be built above) when the run starts, so a value above it refuses the run, not the startup.
-CRS_V5_FILE_USD_CAP: float = float(optional_env("CRS_V5_FILE_USD_CAP", "5.0"))
+#: CRS per-file model spend cap in US dollars (legacy env alias: CRS_V5_FILE_USD_CAP).
+CRS_FILE_USD_CAP: float = float(
+    optional_env("CRS_FILE_USD_CAP", "").strip() or optional_env("CRS_V5_FILE_USD_CAP", "5.0").strip() or "5.0")
+CRS_V5_FILE_USD_CAP: float = CRS_FILE_USD_CAP
 
-#: CRS v5: whether the AGENT entrant tier (model-proposed repairs inside a problem's tournament) runs. OFF for the
-#: beta: the rule and parameter entrants always run, and the agent tier is switched on only once it has been shown to
-#: beat them per class (owner, CRS v5 spec: "a source that doesn't beat the rule in a class is switched off").
-CRS_V5_AGENT: bool = bool_env("CRS_V5_AGENT", "false")
+#: CRS: whether the agent entrant tier runs inside defect-class tournaments (legacy env alias: CRS_V5_AGENT).
+CRS_AGENT: bool = (
+    optional_env("CRS_AGENT", "").strip() or optional_env("CRS_V5_AGENT", "false").strip()
+).lower() in ("1", "true", "yes", "on")
+CRS_V5_AGENT: bool = CRS_AGENT
 
-#: CRS v5: whether the broader repair (the v4 AI search, from the best state) runs when the class repairs leave the
-#: part unclean. ON: it is what keeps v5 never worse than v4's search.
-CRS_V5_FALLBACK: bool = bool_env("CRS_V5_FALLBACK", "true")
+#: CRS: whether the broader AI search runs when class repairs leave the part unclean (legacy env alias: CRS_V5_FALLBACK).
+CRS_FALLBACK: bool = (
+    optional_env("CRS_FALLBACK", "").strip() or optional_env("CRS_V5_FALLBACK", "true").strip()
+).lower() in ("1", "true", "yes", "on")
+CRS_V5_FALLBACK: bool = CRS_FALLBACK
 
-#: CRS v5: the whole file's wall, in seconds - read, heal, class repairs, broader repair and delivery. The measured
-#: dev waves ran 1800 s base; raised 3x by owner rule 2026-12-02 (was 1800). The node's outer clock is this plus CAD_REPAIR_TIMEOUT_S (the v3 fallback's own).
-CRS_V5_FILE_WALL_S: float = float(optional_env("CRS_V5_FILE_WALL_S", "5400"))
+#: CRS: whole-file wall in seconds (legacy env alias: CRS_V5_FILE_WALL_S).
+CRS_FILE_WALL_S: float = float(
+    optional_env("CRS_FILE_WALL_S", "").strip() or optional_env("CRS_V5_FILE_WALL_S", "5400").strip() or "5400")
+CRS_V5_FILE_WALL_S: float = CRS_FILE_WALL_S
 
-#: CRS v5: the broader repair's search wall, in seconds (the class loop gets `limits.CLASS_LOOP_SHARE` of it on top). As measured: 600; raised 3x by owner rule 2026-12-02.
-CRS_V5_SEARCH_WALL_S: float = float(optional_env("CRS_V5_SEARCH_WALL_S", "1800"))
+#: CRS: broader repair search wall in seconds (legacy env alias: CRS_V5_SEARCH_WALL_S).
+CRS_SEARCH_WALL_S: float = float(
+    optional_env("CRS_SEARCH_WALL_S", "").strip() or optional_env("CRS_V5_SEARCH_WALL_S", "1800").strip() or "1800")
+CRS_V5_SEARCH_WALL_S: float = CRS_SEARCH_WALL_S
 
 
-def v5_force_fail() -> bool:
-    """CRS_V5_FORCE_FAIL: a VERIFICATION HOOK - when on, the v5 engine raises before it reads the file, so the
-    automatic v3 fallback can be proved on a deployed environment. Never set in production. Read at CALL time."""
-    return optional_env("CRS_V5_FORCE_FAIL", "false").strip().lower() in ("1", "true", "yes", "on")
+def crs_force_fail() -> bool:
+    """CRS_FORCE_FAIL (legacy alias: CRS_V5_FORCE_FAIL): verification hook that makes CRS refuse a run."""
+    return (
+        optional_env("CRS_FORCE_FAIL", "").strip() or optional_env("CRS_V5_FORCE_FAIL", "false").strip()
+    ).lower() in ("1", "true", "yes", "on")
+
+
+v5_force_fail = crs_force_fail
 
 #: The confidence below which the model's plan is not acted on and the rule planner's choice stands.
 CAD_REPAIR_LLM_PLANNER_MIN_CONFIDENCE: float = float(

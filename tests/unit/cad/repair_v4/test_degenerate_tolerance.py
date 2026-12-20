@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import body_kernel
+from meshpipeline.cad.repair import body_kernel
 
 
 @pytest.fixture(autouse=True)

@@ -6,7 +6,7 @@ import math
 
 import pytest
 
-from meshpipeline.cad.repair_v5.quality_kernel import strip_width
+from meshpipeline.cad.repair.quality_kernel import strip_width
 
 
 def test_a_rectangle_reads_its_short_side():
@@ -34,7 +34,7 @@ def test_face_widths_takes_the_strip_width_of_a_band():
     from OCP.TopExp import TopExp_Explorer
     from OCP.TopoDS import TopoDS
 
-    from meshpipeline.cad.repair_v5.quality_kernel import face_widths
+    from meshpipeline.cad.repair.quality_kernel import face_widths
 
     explorer = TopExp_Explorer(BRepPrimAPI_MakeCylinder(3.94, 0.254).Shape(), TopAbs_FACE)
     while explorer.More():
@@ -54,7 +54,7 @@ def test_a_face_with_a_hole_keeps_its_inertia_width():
     from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
     from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt
 
-    from meshpipeline.cad.repair_v5.quality_kernel import _wires, face_widths
+    from meshpipeline.cad.repair.quality_kernel import _wires, face_widths
 
     # a 20 x 20 plate face with a 0.4 mm-wide ring left round a hole: the perimeter model would call it narrow
     box = BRepPrimAPI_MakeBox(20.0, 20.0, 1.0).Shape()

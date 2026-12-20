@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import ops
-from meshpipeline.cad.repair_v4.ops import (
+from meshpipeline.cad.repair import ops
+from meshpipeline.cad.repair.ops import (
     REGISTRY,
     OpDeclined,
     OpFailed,
@@ -20,9 +20,9 @@ from meshpipeline.cad.repair_v4.ops import (
     run_kernel_op,
     validate_call,
 )
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 SPLIT_OPS = ["split_by_proximity", "split_angle", "split_closed", "split_continuity",
              "unify_same_domain"]
@@ -149,7 +149,7 @@ def test_a_new_op_registers_with_the_decorator_alone_and_duplicates_are_refused(
 
 
 def test_kernel_functions_are_registered_for_the_workers() -> None:
-    from meshpipeline.cad.repair_v4 import kernel_calls
+    from meshpipeline.cad.repair import kernel_calls
 
     for fn in ("op_split_by_proximity", "op_split_angle", "op_split_closed",
                "op_split_continuity", "op_unify_same_domain"):

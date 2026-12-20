@@ -106,11 +106,12 @@ def test_with_the_pass_off_a_refusal_returns_nothing_new(tmp_path, monkeypatch):
 
 def _clean_part(monkeypatch, *, live: bool):
     """Triage keeps the part away from the repair (`mesh_as_is`); the pass is live or not."""
-    from meshpipeline.cad.repair import triage
+    from meshpipeline.pipeline import repair_return
+    from meshpipeline.pipeline import repair_triage as triage
 
     monkeypatch.setattr(triage, "recommend", lambda **kw: triage.Recommendation(
         route="mesh_as_is", confidence=1.0, reasons=("the inspection found no defects",)))
-    monkeypatch.setattr("meshpipeline.cad.repair.region_loop.meshability_pass_on", lambda: live)
+    monkeypatch.setattr(repair_return, "pass_live", lambda: live)
     called = []
 
     def _hints(step, defects=(), **kw):

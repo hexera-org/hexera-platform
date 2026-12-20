@@ -453,16 +453,15 @@ def _section(state: Mapping, *, choice: str) -> dict:
     problems = [_problem(p, allowed, pins) for p in result.get("problems") or ()
                 if isinstance(p, Mapping)]
     outcome = str(result.get("outcome") or "")
-    engine = str(result.get("engine") or "v5")
+    engine = str(result.get("engine") or "crs")
     out.update({
-        "engine": engine if engine in ("v5", "v3") else "v5",
+        "engine": engine if engine in ("crs", "v5", "v3") else "crs",
         "outcome": outcome if outcome in OUTCOMES else ("repaired" if problems and all(
             p["status"] == "fixed" for p in problems) else "unchanged"),
         "problems": problems,
-        # COUNTS ONLY WHERE THE ENGINE LISTED THE PROBLEMS: v5 lists every one it found (an empty
-        # list from v5 is a clean part); its v3 fallback lists none, and "0 found" from it would
-        # say "nothing needed fixing" about a part v3 refused (found on the personal slug)
-        "counts": _counts(problems) if problems or engine == "v5" else {},
+        # COUNTS ONLY WHERE THE ENGINE LISTED THE PROBLEMS: CRS lists every one it found (an empty
+        # list is a clean part); legacy v3 fallback records listed none.
+        "counts": _counts(problems) if problems or engine in ("crs", "v5") else {},
         # DEPRECATED (owner decision 2026-12-05): the four-mesher panel's counts, carried only by results stored
         # before; `meshes_with_hexera` is what the customer reads
         "meshers_passing": _count(result.get("meshers_passing")),

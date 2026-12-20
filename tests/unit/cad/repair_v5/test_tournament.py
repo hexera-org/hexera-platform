@@ -9,12 +9,11 @@ from typing import Any
 import pytest
 from tests.unit.cad.repair_v4.test_b24_seq_arm import _V, _Finding, _Judge, _local, _patched, _site
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.local_verify import Defect
-from meshpipeline.cad.repair_v4.ops import OpDeclined
-from meshpipeline.cad.repair_v5 import gap_close as GC
-from meshpipeline.cad.repair_v5 import loop
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import gap_close as GC
+from meshpipeline.cad.repair import loop, seq
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.local_verify import Defect
+from meshpipeline.cad.repair.ops import OpDeclined
 
 
 class _WS:
@@ -150,7 +149,7 @@ def test_defects_run_in_priority_order_each_from_the_previous_winners_state() ->
     def diagnose(pool: Any, ws: Any, v: Any, s: Any, defects: list) -> list:
         import dataclasses
 
-        from meshpipeline.cad.repair_v5.diagnose import order
+        from meshpipeline.cad.repair.diagnose import order
         return order([dataclasses.replace(d, cls=cls[d.code]) for d in reversed(defects)])
 
     with _patched(apply):
@@ -358,7 +357,7 @@ class _Live:
 
 
 def test_a_local_mesh_the_file_wall_could_not_start_is_a_WALL_stop_not_a_failed_repair() -> None:
-    from meshpipeline.cad.repair_v4.verdict.assemble import PanelWallExhausted
+    from meshpipeline.cad.repair.verdict.assemble import PanelWallExhausted
 
     def walled(*a: Any, **k: Any) -> Any:
         raise PanelWallExhausted("not starting a local gmsh_default mesh: 12 s left")
@@ -416,7 +415,7 @@ def test_any_other_base_exception_still_propagates() -> None:
 
 
 def test_an_op_timeout_is_clipped_to_the_file_wall_left(monkeypatch: pytest.MonkeyPatch) -> None:
-    from meshpipeline.cad.repair_v4.verdict import wall
+    from meshpipeline.cad.repair.verdict import wall
 
     t = T.Tournament(menu_of=lambda d: (), verify=lambda *a, **k: _local(), op_timeout_s=300.0)
     monkeypatch.setattr(wall, "remaining_s", lambda: 42.0)

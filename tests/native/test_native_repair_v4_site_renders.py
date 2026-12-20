@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI", reason="the CAD kernel is a native-tier dependency")
 pytest.importorskip("pyvista", reason="vtk is a native-tier dependency")
 
-from meshpipeline.cad.repair_v4.site_renders import WHOLE_VIEWS, RepairedSite, render_sites  # noqa: E402
+from meshpipeline.cad.repair.site_renders import WHOLE_VIEWS, RepairedSite, render_sites  # noqa: E402
 
 FIN = (38.0, 9.5, 10.0, 40.0, 10.5, 14.0)       # a 2 x 1 x 4 mm fin on the plate's top edge
 

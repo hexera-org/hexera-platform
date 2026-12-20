@@ -13,8 +13,8 @@ from OCP.BRepTools import BRepTools  # noqa: E402
 from OCP.gp import gp_Pnt  # noqa: E402
 from OCP.TopoDS import TopoDS_Compound  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import kernel_calls  # noqa: E402,F401  (import order: as a worker does)
-from meshpipeline.cad.repair_v4.verdict import valid_kernel as vk  # noqa: E402
+from meshpipeline.cad.repair import kernel_calls  # noqa: E402,F401  (import order: as a worker does)
+from meshpipeline.cad.repair.verdict import valid_kernel as vk  # noqa: E402
 
 
 def _write(shape, path) -> str:
@@ -85,8 +85,8 @@ def test_the_memo_HITS_across_a_real_step_round_trip_where_the_digest_did_not(tm
     from OCP.STEPControl import STEPControl_AsIs, STEPControl_Reader, STEPControl_Writer
     from OCP.TopAbs import TopAbs_SOLID
 
-    from meshpipeline.cad.repair_v4 import ws_kernel
-    from meshpipeline.cad.repair_v4.verdict.shape_digest import digest, geometry_key
+    from meshpipeline.cad.repair import ws_kernel
+    from meshpipeline.cad.repair.verdict.shape_digest import digest, geometry_key
 
     shape = _overlapping_boxes()
     brep = _write(shape, tmp_path / "before.brep")

@@ -10,9 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict.faithful import check_faithful_steps
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable, check_valid
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict.faithful import check_faithful_steps
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable, check_valid
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 def _ok(value: dict) -> CallResult:

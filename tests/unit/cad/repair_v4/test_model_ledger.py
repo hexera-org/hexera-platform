@@ -7,7 +7,7 @@ import threading
 
 import pytest
 
-from meshpipeline.cad.repair_v4.model_ledger import (
+from meshpipeline.cad.repair.model_ledger import (
     WAVE_CAPS_USD,
     FileMarkerStore,
     LostShardLog,
@@ -229,7 +229,7 @@ def test_the_stop_reason_is_recorded_in_the_ledger(tmp_path):
 
 
 def test_a_custom_store_plugs_in_behind_the_same_interface():
-    from meshpipeline.cad.repair_v4.model_ledger import MemoryStore
+    from meshpipeline.cad.repair.model_ledger import MemoryStore
     ledger = WaveLedger.for_test(cap_usd=1.0, store=MemoryStore())
     assert ledger.admit("f", 0.5, file_ceiling_usd=1.0).ok
 

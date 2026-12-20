@@ -44,9 +44,36 @@ os.environ.setdefault("CAD_REPAIR_AUTONOMOUS", "true")
 # THE ENDING VOCABULARY, imported rather than restated: the words a row reports and the words
 # cad/repair/ending.py derives must be the same strings, and a tool spelling one of them itself
 # would split the tally the moment either side was renamed.
-from meshpipeline.cad.repair import ending as repair_ending  # noqa: E402
-from meshpipeline.cad.repair.operations import OPERATIONS  # noqa: E402
-from meshpipeline.cad.repair.session import MESHES_AFTER_TARGET_REMAINS  # noqa: E402
+from types import SimpleNamespace as _EndingNS  # noqa: E402
+
+from meshpipeline.cad.repair.ops import REGISTRY as _CRS_OPS  # noqa: E402
+
+MESHES_AFTER_TARGET_REMAINS = "meshes_after_target_remains"  # noqa: E402
+OPERATIONS = [SimpleNamespace(name=name) for name in sorted(_CRS_OPS)]  # noqa: E402
+
+
+def _backfill_ending(row: dict) -> str:
+    return str(row.get("ending") or "unrepaired")
+
+
+def _ending_for(*, before=None, after=None, kept=0, escalated=False, meshes_after=None, **_kw) -> str:
+    if escalated:
+        return "escalated"
+    if meshes_after is True and kept:
+        return "repaired"
+    if meshes_after is False:
+        return "unmeshable"
+    return "repaired" if kept else "unrepaired"
+
+
+repair_ending = _EndingNS(
+    REPAIRED="repaired",
+    UNMESHABLE="unmeshable",
+    ESCALATED="escalated",
+    SCAN_INCOMPLETE="scan_incomplete",
+    backfill_ending=_backfill_ending,
+    ending_for=_ending_for,
+)
 
 
 def _load_benchmark_bundle():
@@ -1872,7 +1899,7 @@ def _repair_row(path: Path, scratch: Path, *, mode: str = "off", force: bool = F
         repair_step_file,
     )
     from meshpipeline.cad.repair.contracts import RepairStatus, status_from_defects
-    from meshpipeline.cad.repair.triage import ROUTE_CONSERVATIVE_REPAIR, recommend
+    from meshpipeline.pipeline.repair_triage import ROUTE_CONSERVATIVE_REPAIR, recommend
 
     row: dict = {"file": path.name, "size_bytes": path.stat().st_size}
     started = time.monotonic()

@@ -7,11 +7,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import stages
-from meshpipeline.cad.repair_v4.verdict import cache as C
-from meshpipeline.cad.repair_v4.verdict import panel as P
-from meshpipeline.cad.repair_v4.verdict.panel import MemberResult
-from meshpipeline.cad.repair_v5 import per_body as PB
+from meshpipeline.cad.repair import per_body as PB
+from meshpipeline.cad.repair import stages
+from meshpipeline.cad.repair.verdict import cache as C
+from meshpipeline.cad.repair.verdict import panel as P
+from meshpipeline.cad.repair.verdict.panel import MemberResult
 
 
 def _r(name: str, status: str = "pass", kind: str | None = None) -> MemberResult:
@@ -119,13 +119,13 @@ class _Pass:
     """A fake ConformalPass: logs its final match with `result`, returns `got`."""
 
     def __init__(self, result: str, got=None) -> None:
-        from meshpipeline.cad.repair_v5 import tournament as T
+        from meshpipeline.cad.repair import tournament as T
 
         self.log, self.result, self.got, self.calls = T.MatchLog(), result, got, 0
 
     def __call__(self, pool, ws, verdict, *, counters, step):
-        from meshpipeline.cad.repair_v5 import conformal as Cf
-        from meshpipeline.cad.repair_v5 import tournament as T
+        from meshpipeline.cad.repair import conformal as Cf
+        from meshpipeline.cad.repair import tournament as T
 
         self.calls += 1
         self.log.records.append(T.Match(Cf.TIER, Cf.TIER, "", Cf.TIER, Cf.TIER, [], True, "", "", "validity",
@@ -134,7 +134,7 @@ class _Pass:
 
 
 def test_a_pass_that_made_no_drop_is_not_run_again_on_the_same_failures():
-    from meshpipeline.cad.repair_v5.loop import NoRepeatPass
+    from meshpipeline.cad.repair.loop import NoRepeatPass
 
     inner = _Pass("still_there")
     pre, lines = NoRepeatPass(inner), []
@@ -144,7 +144,7 @@ def test_a_pass_that_made_no_drop_is_not_run_again_on_the_same_failures():
 
 
 def test_the_pass_runs_again_when_an_overlap_or_crossing_was_added():
-    from meshpipeline.cad.repair_v5.loop import NoRepeatPass
+    from meshpipeline.cad.repair.loop import NoRepeatPass
 
     inner = _Pass("still_there")
     pre = NoRepeatPass(inner)
@@ -155,7 +155,7 @@ def test_the_pass_runs_again_when_an_overlap_or_crossing_was_added():
 
 
 def test_an_unchecked_or_kept_pass_runs_again():
-    from meshpipeline.cad.repair_v5.loop import NoRepeatPass
+    from meshpipeline.cad.repair.loop import NoRepeatPass
 
     for result in ("not_checked", "guard_refused", "new_defect"):
         inner = _Pass(result)
@@ -196,7 +196,7 @@ def _housing() -> tuple[dict, list[dict], dict]:
 
 
 def test_the_mirrored_pair_is_a_sibling_and_dissimilar_or_other_member_pairs_are_not():
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
 
     cause, rows, faces = _housing()
     got = T.siblings(cause, rows, faces, member="gmsh_default")
@@ -207,9 +207,9 @@ def test_the_mirrored_pair_is_a_sibling_and_dissimilar_or_other_member_pairs_are
 
 
 def test_widen_aims_every_op_at_both_copies():
-    from meshpipeline.cad.repair_v4.local_verify import Defect
-    from meshpipeline.cad.repair_v4.seq import params_for
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
+    from meshpipeline.cad.repair.local_verify import Defect
+    from meshpipeline.cad.repair.seq import params_for
 
     cause, rows, faces = _housing()
     d = Defect("S@F298@alone:B7", "mesher", "overlapping_facets", ("F298",), member="gmsh_default",
@@ -226,7 +226,7 @@ def test_widen_aims_every_op_at_both_copies():
 
 
 def _tournament(finder, outcomes):
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
 
     t = T.Tournament(menu_of=lambda d: (), verify=None, sibling_finder=finder)  # type: ignore[arg-type]
     played: list = []
@@ -240,7 +240,7 @@ def _tournament(finder, outcomes):
 
 
 def _alone_defect():
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair.local_verify import Defect
 
     cause, _rows, _faces = _housing()
     return Defect("S@F298@alone:B7", "mesher", "overlapping_facets", ("F298",), member="gmsh_default",
@@ -249,7 +249,7 @@ def _alone_defect():
 
 
 def test_with_siblings_plays_the_widened_defect_and_falls_back_to_the_diagnosed_one():
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
 
     d = _alone_defect()
     _cause, rows, faces = _housing()
@@ -269,7 +269,7 @@ def test_with_siblings_plays_the_widened_defect_and_falls_back_to_the_diagnosed_
 
 
 def test_with_siblings_leaves_other_defects_and_failed_measurements_alone():
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
 
     def boom(pool, ws, x):
         raise RuntimeError("kernel")
@@ -314,8 +314,8 @@ def _ws(name: str, fails_at, dev: float = 0.0):
 def _seq(steps: list, cleared: bool = False):
     """Run the loop over a scripted sequence of states: each round's one defect is 'fixed' into the next state (or,
     `cleared`, its crossing cleared: kept as MOVED progress, never counted fixed)."""
-    from meshpipeline.cad.repair_v4 import seq as Q
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair import seq as Q
+    from meshpipeline.cad.repair.local_verify import Defect
 
     states = iter(steps[1:])
 
@@ -357,7 +357,7 @@ def test_a_carried_round_that_ends_no_better_delivers_the_floor():
 
 
 def test_carry_on_ties_only_on_validity_passes_and_sicn():
-    from meshpipeline.cad.repair_v4.seq import carry_on_from
+    from meshpipeline.cad.repair.seq import carry_on_from
 
     assert carry_on_from((1, 0, -1.0, 0.0, 0), (1, 0, -1.0, -0.4, -3))
     assert not carry_on_from((1, 1, -1.0, 0.0, 0), (1, 0, -1.0, 0.0, 0))
@@ -373,7 +373,7 @@ def test_a_member_the_doomed_cap_cut_is_not_meshed_body_by_body():
 # --- tiny edges: collapse_edge aimed at a body's edges far under e when the cause gives it nothing ------------------
 
 def _lq_defect(**cause):
-    from meshpipeline.cad.repair_v4.local_verify import Defect
+    from meshpipeline.cad.repair.local_verify import Defect
 
     base = {"kind": "sliver", "aim": ["F417", "F418"], "fault": {"e_mm": 4.371}, "max_dev_mm": 4.371,
             "feature_deg": 30.0}
@@ -383,8 +383,8 @@ def _lq_defect(**cause):
 
 
 def test_tiny_edges_are_wanted_once_for_a_body_defect_with_collapse_edge_on_its_menu():
-    from meshpipeline.cad.repair_v5 import quality as QL
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import quality as QL
+    from meshpipeline.cad.repair import tournament as T
 
     assert T.wants_tiny_edges(_lq_defect(), QL.SLIVER_LADDER)
     # lane B (e63710eae340): a cause that already aims something still gets its body's tiny edges looked for
@@ -397,9 +397,9 @@ def test_tiny_edges_are_wanted_once_for_a_body_defect_with_collapse_edge_on_its_
 
 
 def test_the_housing_tiny_edges_become_collapse_edges_ends():
-    from meshpipeline.cad.repair_v4.seq import aim_reason, params_for
-    from meshpipeline.cad.repair_v5 import quality as QL
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import quality as QL
+    from meshpipeline.cad.repair import tournament as T
+    from meshpipeline.cad.repair.seq import aim_reason, params_for
 
     def edge(sid, length, faces):
         return QL.QualityFault("small_edge", sid, length / 4.371, "", faces=faces,
@@ -423,9 +423,9 @@ def test_the_housing_tiny_edges_become_collapse_edges_ends():
 def test_the_tiny_edges_join_what_the_cause_already_aims():
     # e63710eae340 round 2: the sliver site's own ends (E103, 2.1 mm) and a small_edge site's aimed edge stay; the
     # body's tiny edges go first; the size is the larger of the two
-    from meshpipeline.cad.repair_v4.seq import params_for
-    from meshpipeline.cad.repair_v5 import quality as QL
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import quality as QL
+    from meshpipeline.cad.repair import tournament as T
+    from meshpipeline.cad.repair.seq import params_for
 
     tiny = [QL.QualityFault("small_edge", sid, n / 4.371, "", faces=("F1",), measured={"length_mm": n})
             for sid, n in (("E860", 0.0669), ("E1215", 0.1992))]
@@ -439,8 +439,8 @@ def test_the_tiny_edges_join_what_the_cause_already_aims():
 
 
 def test_a_widened_defect_is_played_with_its_pure_splits_only():
-    from meshpipeline.cad.repair_v5 import quality as QL
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import quality as QL
+    from meshpipeline.cad.repair import tournament as T
 
     d = _alone_defect()
     _cause, rows, faces = _housing()
@@ -452,7 +452,7 @@ def test_a_widened_defect_is_played_with_its_pure_splits_only():
 
 
 def test_a_crossing_fix_that_leaves_a_quality_failure_is_progress_not_still_there():
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import tournament as T
 
     d = _alone_defect()
     ok = {"member": "gmsh_default", "member_status": "fail", "member_error_kind": "low_quality",
@@ -479,8 +479,8 @@ def test_a_round_that_only_CLEARED_a_crossing_still_carries_on():
 def test_the_searches_get_a_pool_clipped_to_a_share_of_the_defects_slice():
     """The sibling / tiny-edge searches are paid out of the defect's own slice (SEARCH_SHARE of it), not the loop's
     wall: their pool clips every call to that share, and a call asked for after it is not started."""
-    from meshpipeline.cad.repair_v4 import seq as Q
-    from meshpipeline.cad.repair_v5 import tournament as T
+    from meshpipeline.cad.repair import seq as Q
+    from meshpipeline.cad.repair import tournament as T
 
     now = [1000.0]
     seen: list = []
@@ -498,6 +498,6 @@ def test_the_searches_get_a_pool_clipped_to_a_share_of_the_defects_slice():
     assert isinstance(clipped, Q.DeadlinePool) and clipped._until == 1000.0 + T.SEARCH_SHARE * 200.0
     calls: list = []
     clipped._pool = SimpleNamespace(call=lambda fn, payload, *, timeout_s: calls.append(timeout_s) or "ok")
-    assert clipped.call("v5_local_cross", {}, timeout_s=90.0) == "ok" and calls == [50.0]
+    assert clipped.call("local_cross", {}, timeout_s=90.0) == "ok" and calls == [50.0]
     now[0] = 1000.0 + T.SEARCH_SHARE * 200.0 + 1
-    assert clipped.call("v5_local_cross", {}, timeout_s=90.0).status == "timeout" and len(calls) == 1
+    assert clipped.call("local_cross", {}, timeout_s=90.0).status == "timeout" and len(calls) == 1

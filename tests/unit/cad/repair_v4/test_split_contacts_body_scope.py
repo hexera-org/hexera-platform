@@ -4,7 +4,7 @@
 # Boundaries: pure - no kernel. The OCP side (`split_in_bodies`) is measured in the lab (mesh image only).
 from __future__ import annotations
 
-from meshpipeline.cad.repair_v4.ops.split import body_scope
+from meshpipeline.cad.repair.ops.split import body_scope
 
 
 def test_touching_bodies_without_shared_topology_stay_out_of_the_split() -> None:

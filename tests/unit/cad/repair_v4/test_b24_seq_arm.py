@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import seq
-from meshpipeline.cad.repair_v4.types import Site
+from meshpipeline.cad.repair import seq
+from meshpipeline.cad.repair.types import Site
 
 
 def _site(sid: str, kind: str = "invalid", *, entities: list[str] | None = None, graph: dict | None = None,
@@ -37,7 +37,7 @@ class _V:
 
 
 def _local(gone: bool = True, new_hard: list[dict] | None = None, seconds: float = 0.0) -> Any:
-    from meshpipeline.cad.repair_v4.local_verify import LocalResult
+    from meshpipeline.cad.repair.local_verify import LocalResult
     return LocalResult(gone=gone, new_hard=new_hard or [], detail={}, seconds=seconds)
 
 
@@ -396,7 +396,7 @@ def test_an_INCONCLUSIVE_verdict_stops_the_arm_and_says_so_rather_than_crashing(
     nothing about the file, so it can neither rank a state nor end a round: the arm stops and the row counts it."""
     class _Inconclusive(_Judge):
         def score(self, v: Any) -> tuple:                      # type: ignore[override]
-            from meshpipeline.cad.repair_v4.verdict.assemble import InconclusiveVerdict
+            from meshpipeline.cad.repair.verdict.assemble import InconclusiveVerdict
             raise InconclusiveVerdict("a panel member failed for pool reasons")
 
     judge = _Inconclusive()
@@ -596,7 +596,7 @@ def test_the_arms_OWN_refusal_is_still_told_apart_from_the_workspaces() -> None:
     assert seq.apply_failure_reason(ValueError("history row for E1 ... the record is for a different shape")) \
         == "record_mismatch"
     assert seq.apply_failure_reason(ValueError("history record is missing ['entities']")) == "record_malformed"
-    from meshpipeline.cad.repair_v4.ops import OpDeclined
+    from meshpipeline.cad.repair.ops import OpDeclined
     assert seq.apply_failure_reason(OpDeclined("no_change")) == "OpDeclined"
 
 
@@ -677,7 +677,7 @@ def test_located_points_are_read_from_the_sites_point_dicts() -> None:
     and dropped every one (v5 round 2, fix E). Both shapes must come through."""
     from types import SimpleNamespace
 
-    from meshpipeline.cad.repair_v4 import seq
+    from meshpipeline.cad.repair import seq
 
     site = SimpleNamespace(graph={"points": [{"xyz": [1.0, 2.0, 3.0], "entity": "F1"}, {"xyz": None}]}, xyz=[])
     assert seq._points(site) == ((1.0, 2.0, 3.0),)

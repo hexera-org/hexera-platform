@@ -20,9 +20,9 @@ from tests.unit.cad.repair_v4.test_proposer import ROUTE, fake_observe, make_ws,
 
 from meshpipeline.adapters._shared.resilience import reset_breakers
 from meshpipeline.adapters.model_inference import providers, routing
-from meshpipeline.cad.repair_v4 import model_route
-from meshpipeline.cad.repair_v4.model_ledger import WaveLedger
-from meshpipeline.cad.repair_v4.model_throttle import (
+from meshpipeline.cad.repair import model_route
+from meshpipeline.cad.repair.model_ledger import WaveLedger
+from meshpipeline.cad.repair.model_throttle import (
     COOLDOWN_S,
     WAVE_SHARE,
     Slice,
@@ -31,7 +31,7 @@ from meshpipeline.cad.repair_v4.model_throttle import (
     WaveThrottle,
     wave_max_in_flight,
 )
-from meshpipeline.cad.repair_v4.proposer import MODEL_UNAVAILABLE, AIProposer
+from meshpipeline.cad.repair.proposer import MODEL_UNAVAILABLE, AIProposer
 from meshpipeline.contracts import inference_telemetry, model_capacity
 from meshpipeline.contracts import model_inference as mi
 
@@ -374,7 +374,7 @@ def test_acquire_never_blocks_past_its_wall_time_budget_even_under_a_wave_backof
 def test_a_malformed_trip_marker_is_ignored_not_raised_into_the_proposer(tmp_path: Any) -> None:
     """B11 (2): `hold_for` read t["until"] from whatever JSON the store held. A marker without a numeric `until`, or
     one that is not JSON, is now dropped in `_refresh` and counted; the shard is not held by it and nothing raises."""
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     store, clock = FileMarkerStore(tmp_path), Clock()
     guard = guard_for(store, "1/1", clock)
@@ -408,7 +408,7 @@ def guard_for(store: Any, shard: str, clock: Clock, **kw: Any) -> WaveBackoffGua
 
 
 def test_429s_across_shards_past_the_threshold_trip_the_whole_wave(tmp_path: Any) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     store, clock = FileMarkerStore(tmp_path), Clock()
     shards = [guard_for(store, f"{i}/6", clock, threshold=5) for i in range(1, 7)]
@@ -424,7 +424,7 @@ def test_429s_across_shards_past_the_threshold_trip_the_whole_wave(tmp_path: Any
 
 
 def test_429s_at_or_below_the_threshold_do_not_trip(tmp_path: Any) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     store, clock = FileMarkerStore(tmp_path), Clock()
     shards = [guard_for(store, f"{i}/6", clock, threshold=5) for i in range(1, 6)]
@@ -434,7 +434,7 @@ def test_429s_at_or_below_the_threshold_do_not_trip(tmp_path: Any) -> None:
 
 
 def test_the_throttle_holds_every_new_call_while_the_wave_is_tripped(tmp_path: Any) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     store, clock = FileMarkerStore(tmp_path), Clock()
     other = guard_for(store, "2/2", clock, threshold=1)
@@ -470,7 +470,7 @@ def test_a_marker_store_failure_fails_open_and_is_recorded() -> None:
 
 
 def test_insufficient_quota_is_never_reported_to_the_wave_guard(net: Any, tmp_path: Any) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     use, _ = net
     t = use(Transport([rate_limited(retry_after_ms=None, code="insufficient_quota")]))
@@ -483,7 +483,7 @@ def test_insufficient_quota_is_never_reported_to_the_wave_guard(net: Any, tmp_pa
 
 
 def test_a_429ing_provider_across_shards_trips_the_wave_through_the_proposer(net: Any, tmp_path: Any) -> None:
-    from meshpipeline.cad.repair_v4.model_ledger import FileMarkerStore
+    from meshpipeline.cad.repair.model_ledger import FileMarkerStore
 
     use, _ = net
     use(Transport([rate_limited(retry_after_ms=10)]))

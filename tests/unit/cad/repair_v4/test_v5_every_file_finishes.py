@@ -10,10 +10,10 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import limits
-from meshpipeline.cad.repair_v4.verdict import wall
-from meshpipeline.cad.repair_v4.verdict.assemble import clean_of
-from meshpipeline.cad.repair_v4.verdict.panel import MemberResult, run_panel
+from meshpipeline.cad.repair import limits
+from meshpipeline.cad.repair.verdict import wall
+from meshpipeline.cad.repair.verdict.assemble import clean_of
+from meshpipeline.cad.repair.verdict.panel import MemberResult, run_panel
 
 
 def _run_arm():
@@ -79,7 +79,7 @@ def test_under_the_floor_the_panel_is_not_started() -> None:
 
 
 def _assemble(monkeypatch, *, left: float | None, scale: float = 1.0, statuses=("pass",) * 4):
-    from meshpipeline.cad.repair_v4.verdict import assemble
+    from meshpipeline.cad.repair.verdict import assemble
 
     seen: dict = {}
 
@@ -106,8 +106,8 @@ def test_a_full_panel_is_parallel_by_default_and_takes_the_part_s_scale(monkeypa
 
 
 def test_a_panel_refused_on_the_wall_says_so_and_is_not_a_verdict(monkeypatch) -> None:
-    from meshpipeline.cad.repair_v4.verdict.assemble import PanelWallExhausted
-    from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
+    from meshpipeline.cad.repair.verdict.assemble import PanelWallExhausted
+    from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
 
     with pytest.raises(PanelWallExhausted) as why:
         _assemble(monkeypatch, left=30.0)

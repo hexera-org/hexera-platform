@@ -19,10 +19,10 @@ from OCP.IFSelect import IFSelect_RetDone
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer
 from OCP.TopoDS import TopoDS_Compound
 
-from meshpipeline.cad.repair_v4.verdict.mesh_child import MIN_SICN
-from meshpipeline.cad.repair_v4.verdict.netgen_member import NETGEN_PIN, NetgenOCC, netgen_python
-from meshpipeline.cad.repair_v4.verdict.panel import INFRASTRUCTURE_KIND
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool
+from meshpipeline.cad.repair.verdict.mesh_child import MIN_SICN
+from meshpipeline.cad.repair.verdict.netgen_member import NETGEN_PIN, NetgenOCC, netgen_python
+from meshpipeline.cad.repair.verdict.panel import INFRASTRUCTURE_KIND
+from meshpipeline.cad.repair.worker_pool import WorkerPool
 
 TIMEOUT_S = 600  # emulated amd64 on arm64 is slow; a slow run is not a hang
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "geometry"
@@ -154,7 +154,7 @@ def test_floor_passes_a_good_tet_and_fails_a_mirrored_one(tmp_path: Path) -> Non
     """The floor's only evidence of being able to fail: one tet with two vertices swapped (mirrored)
     must read minSICN < 0 and come out `fail`; the same tet, correctly ordered, must pass. Needs no
     Netgen: it is the gmsh measurement and the verdict mapping the member uses."""
-    from meshpipeline.cad.repair_v4.verdict.netgen_member import _measure, member_result
+    from meshpipeline.cad.repair.verdict.netgen_member import _measure, member_result
 
     def verdict(order: tuple[int, int, int, int]):
         measured = _measure(_write_tet_msh(tmp_path / f"t{order}.msh", order))
@@ -171,7 +171,7 @@ def test_floor_passes_a_good_tet_and_fails_a_mirrored_one(tmp_path: Path) -> Non
 def test_the_orientation_conversion_does_not_hide_a_mirrored_tet(tmp_path: Path) -> None:
     """The script swaps vertices 2,3 of EVERY tet (netgen -> gmsh convention). Prove it is a
     bijection, not a mask: a tet inverted in Netgen's convention is still negative after it."""
-    from meshpipeline.cad.repair_v4.verdict.netgen_member import _measure
+    from meshpipeline.cad.repair.verdict.netgen_member import _measure
 
     # Netgen's valid tets are gmsh-inverted; after the uniform swap they are valid. Feed the
     # swapped form of a Netgen-INVERTED tet (= the gmsh-good order, swapped twice-over is identity):
@@ -186,7 +186,7 @@ def test_the_orientation_conversion_does_not_hide_a_mirrored_tet(tmp_path: Path)
 
 
 def test_netgen_segfault_is_a_vote_against_the_file_not_infrastructure() -> None:
-    from meshpipeline.cad.repair_v4.verdict.netgen_member import member_result
+    from meshpipeline.cad.repair.verdict.netgen_member import member_result
 
     segv = member_result("netgen_occ", {"ok": False, "stage": "crash", "returncode": -11, "error": "died"}, 0.0)
     assert (segv.status, segv.error_kind) == ("crashed", "netgen_crash")

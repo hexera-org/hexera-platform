@@ -20,12 +20,12 @@ from OCP.gp import gp_Pnt  # noqa: E402
 from OCP.IFSelect import IFSelect_RetDone  # noqa: E402
 from OCP.STEPControl import STEPControl_AsIs, STEPControl_Writer  # noqa: E402
 
-from meshpipeline.cad.repair_v4 import search, stages  # noqa: E402
-from meshpipeline.cad.repair_v4.search import default_judge  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict import assemble  # noqa: E402
-from meshpipeline.cad.repair_v4.verdict.cache import MemoryStore, VerdictCache  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair import search, stages  # noqa: E402
+from meshpipeline.cad.repair.search import default_judge  # noqa: E402
+from meshpipeline.cad.repair.verdict import assemble  # noqa: E402
+from meshpipeline.cad.repair.verdict.cache import MemoryStore, VerdictCache  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 
 @pytest.fixture(scope="module")

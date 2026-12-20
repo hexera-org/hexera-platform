@@ -12,8 +12,8 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4.ops import REGISTRY, OpDeclined, OpFailed
-from meshpipeline.cad.repair_v4.search import (
+from meshpipeline.cad.repair.ops import REGISTRY, OpDeclined, OpFailed
+from meshpipeline.cad.repair.search import (
     Budget,
     Candidate,
     DetGenerator,
@@ -24,9 +24,9 @@ from meshpipeline.cad.repair_v4.search import (
     deliverable,
     search,
 )
-from meshpipeline.cad.repair_v4.trace import Trace
-from meshpipeline.cad.repair_v4.types import Site
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair.trace import Trace
+from meshpipeline.cad.repair.types import Site
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 _counter = itertools.count(1)
 
@@ -477,7 +477,7 @@ def test_det_generator_sweeps_parameters_per_site_kind() -> None:
     assert all(set(c.targets) <= {"F1"} or not c.targets for c in unlocated), [c.targets for c in unlocated]
     assert len(gen.propose(_state([_site("proximity", ["F1", "F2"])]), 2)) == 2
     # every proposed call is well formed against the real registry
-    from meshpipeline.cad.repair_v4.ops import validate_call
+    from meshpipeline.cad.repair.ops import validate_call
 
     st = _state([_site("proximity", ["F1", "F2"])])
     for c in gen.propose(st, 50):
@@ -581,16 +581,16 @@ def test_search_requires_h_mm_when_no_judge_is_given() -> None:
     with pytest.raises(ValueError, match="h_mm"):
         search(None, start, start.original, [], BIG, workers=1)
     with pytest.raises(TypeError):
-        from meshpipeline.cad.repair_v4.search import default_judge
+        from meshpipeline.cad.repair.search import default_judge
 
         default_judge()
 
 
 def test_deliverable_fallback_uses_the_real_score_and_names_the_panel_field() -> None:
-    from meshpipeline.cad.repair_v4.search import SCORE_PANEL_PASSES, panel_passes
-    from meshpipeline.cad.repair_v4.verdict.assemble import Verdict
-    from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport
-    from meshpipeline.cad.repair_v4.verdict.valid import ValidReport
+    from meshpipeline.cad.repair.search import SCORE_PANEL_PASSES, panel_passes
+    from meshpipeline.cad.repair.verdict.assemble import Verdict
+    from meshpipeline.cad.repair.verdict.faithful import FaithfulReport
+    from meshpipeline.cad.repair.verdict.valid import ValidReport
 
     @dataclass(frozen=True)
     class Member:
@@ -618,7 +618,7 @@ def test_deliverable_fallback_uses_the_real_score_and_names_the_panel_field() ->
 def test_det_generator_proposes_for_a_whole_part_open_site() -> None:
     """The site an open shell yields has no entities; the sweep must still offer sew / make_volume /
     orient_and_close, and every call must be well formed against the registry."""
-    from meshpipeline.cad.repair_v4.ops import validate_call
+    from meshpipeline.cad.repair.ops import validate_call
 
     state = _state([_site("open", [])])
     got = DetGenerator(diagonal=lambda ws: 100.0).propose(state, 50)
@@ -703,7 +703,7 @@ def test_search_det_is_unchanged_one_expansion_then_exhausted() -> None:
 def test_the_wall_stops_proposing_at_the_reserve_so_the_verdict_budget_is_real(monkeypatch) -> None:
     """The VERDICT BUDGET comes OUT of the wall: proposing stops at 1 - VERDICT_RESERVE of it. Pinned at 8.5 s of a
     10 s wall, a reserve of 0.2 stops the search and a reserve of 0 does not - which is the reserve, measured."""
-    from meshpipeline.cad.repair_v4 import search as search_mod
+    from meshpipeline.cad.repair import search as search_mod
 
     def pinned(at: float):
         calls = {"n": 0}
@@ -771,7 +771,7 @@ def test_the_delivered_state_is_always_full_tier_whatever_stopped_the_search() -
 def test_a_time_stop_whose_final_verdict_did_not_complete_is_the_ONLY_unmeasured_case() -> None:
     """The rule, stated as the ruling states it: a file is unmeasured only if even the final verdict cannot
     complete. `out_tier` carries that - the full panel is the only tier that can say what a state is."""
-    from meshpipeline.cad.repair_v4.measurement import file_unmeasured
+    from meshpipeline.cad.repair.measurement import file_unmeasured
 
     common = {"infrastructure_failed": False, "inconclusive_candidates": 0, "verdict_candidates": 4,
               "out_clean": False}
@@ -783,7 +783,7 @@ def test_a_time_stop_whose_final_verdict_did_not_complete_is_the_ONLY_unmeasured
 def test_every_arm_gets_the_same_rule_whatever_stopped_it() -> None:
     """det exhausting its candidates in 50 s and the AI still working at 650 s are judged by ONE rule: the tier of
     the verdict being delivered, not how the search ended."""
-    from meshpipeline.cad.repair_v4.measurement import file_unmeasured
+    from meshpipeline.cad.repair.measurement import file_unmeasured
 
     common = {"infrastructure_failed": False, "inconclusive_candidates": 0, "verdict_candidates": 4,
               "out_clean": False}
@@ -834,9 +834,9 @@ class LossPool:
         self.asked: list[tuple[str, str]] = []
 
     def call(self, fn: str, payload: dict, *, timeout_s: float) -> Any:
-        from meshpipeline.cad.repair_v4.worker_pool import CallResult
+        from meshpipeline.cad.repair.worker_pool import CallResult
 
-        assert fn == "v4_volume_loss", fn
+        assert fn == "volume_loss", fn
         self.asked.append((payload["original"], payload["repaired"]))
         k = self.kept(payload["repaired"], len(self.asked))
         return CallResult(ok=True, value={"solidless": False, "bodies": {"S1": k}, "bodies_total": 1,

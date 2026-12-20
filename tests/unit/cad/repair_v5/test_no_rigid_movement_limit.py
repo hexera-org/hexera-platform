@@ -11,11 +11,11 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import limits
-from meshpipeline.cad.repair_v4.verdict.assemble import delivery_rank, least_change
-from meshpipeline.cad.repair_v5 import loop as L
-from meshpipeline.cad.repair_v5 import result as R
-from meshpipeline.cad.repair_v5 import tournament as T
+from meshpipeline.cad.repair import limits
+from meshpipeline.cad.repair import loop as L
+from meshpipeline.cad.repair import result as R
+from meshpipeline.cad.repair import tournament as T
+from meshpipeline.cad.repair.verdict.assemble import delivery_rank, least_change
 from meshpipeline.pipeline import repair_result as PR
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -31,9 +31,9 @@ def test_there_is_no_fidelity_bound_and_the_slip_size_is_defined_once() -> None:
     assert limits.coincidence_tolerance(5000.0) == pytest.approx(0.1)
     # nobody retypes min(0.1, 1e-3 x diagonal) any more: every former copy reads `limits.coincidence_tolerance`
     retyped = re.compile(r"min\(\s*0\.1\s*,\s*(?:1e-3|0\.001)\s*\*")
-    for rel in ("cad/repair_v4/body_kernel.py", "cad/repair_v4/ops/faces.py", "cad/repair_v4/ops/edges.py",
-                "cad/repair_v4/ops/shells.py", "cad/repair_v4/verdict/faithful_kernel.py",
-                "cad/repair_v5/conformal.py", "cad/repair_v5/crossing.py", "cad/repair_v5/facet_local.py"):
+    for rel in ("cad/repair/body_kernel.py", "cad/repair/ops/faces.py", "cad/repair/ops/edges.py",
+                "cad/repair/ops/shells.py", "cad/repair/verdict/faithful_kernel.py",
+                "cad/repair/conformal.py", "cad/repair/crossing.py", "cad/repair/facet_local.py"):
         text = (SRC / rel).read_text()
         assert not retyped.search(text), rel
         assert "fidelity_bound(" not in text, rel
@@ -41,7 +41,7 @@ def test_there_is_no_fidelity_bound_and_the_slip_size_is_defined_once() -> None:
 
 
 def test_layer_3_has_no_deviation_reason() -> None:
-    text = (SRC / "cad/repair_v4/verdict/faithful_kernel.py").read_text()
+    text = (SRC / "cad/repair/verdict/faithful_kernel.py").read_text()
     assert 'reasons.append("deviation_exceeds_bound")' not in text
 
 
@@ -125,7 +125,7 @@ def test_the_tournament_ranks_the_smaller_deviation_above_the_rule_seed() -> Non
 
 
 def test_the_search_picks_its_best_state_by_delivery_rank() -> None:
-    text = (SRC / "cad/repair_v4/search.py").read_text()
+    text = (SRC / "cad/repair/search.py").read_text()
     assert "child_rank = delivery_rank(child.verdict, child.score)" in text
     assert "if child_rank > best_rank or (best_bad and not loss.destroyed):" in text
 

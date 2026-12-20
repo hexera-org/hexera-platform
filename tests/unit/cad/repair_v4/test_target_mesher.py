@@ -8,12 +8,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict import product_member as PM
-from meshpipeline.cad.repair_v4.verdict.assemble import clean_of, score
-from meshpipeline.cad.repair_v4.verdict.panel import INFRASTRUCTURE_KIND, MemberResult
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict import product_member as PM
+from meshpipeline.cad.repair.verdict.assemble import clean_of, score
+from meshpipeline.cad.repair.verdict.panel import INFRASTRUCTURE_KIND, MemberResult
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable
+from meshpipeline.cad.repair.worker_pool import CallResult
 from meshpipeline.settings.env import ConfigurationError
 
 
@@ -43,11 +43,12 @@ def test_the_default_is_the_product_and_a_typo_is_refused(monkeypatch) -> None:
 
     monkeypatch.delenv("CRS_TARGET_MESHER", raising=False)
     assert crs_target_mesher() == "product"
-    monkeypatch.setenv("CRS_TARGET_MESHER", " Portable ")
-    assert crs_target_mesher() == "portable"
-    monkeypatch.setenv("CRS_TARGET_MESHER", "netgen")
-    with pytest.raises(ConfigurationError):
-        crs_target_mesher()
+    monkeypatch.setenv("CRS_TARGET_MESHER", " Product ")
+    assert crs_target_mesher() == "product"
+    for bad in ("portable", "netgen"):
+        monkeypatch.setenv("CRS_TARGET_MESHER", bad)
+        with pytest.raises(ConfigurationError):
+            crs_target_mesher()
 
 
 # --------------------------------------------------------------------------- clean_of, both modes
@@ -94,13 +95,12 @@ def test_product_mode_diagnostics_are_the_other_three(product, monkeypatch) -> N
     assert [m.name for m in assemble.diagnostic_members()] == ["gmsh_default", "gmsh_alt", "netgen_occ"]
 
 
-def test_portable_mode_is_the_four_member_panel_everywhere(portable, monkeypatch) -> None:
+def test_portable_mode_is_retired_and_product_mode_always_holds(monkeypatch) -> None:
     monkeypatch.setenv("CRS_PANEL_DIAGNOSTICS", "1")
-    four = ["gmsh_prod", "gmsh_default", "gmsh_alt", "netgen_occ"]
-    assert [m.name for m in assemble.default_members("full")] == four
-    assert [m.name for m in assemble.final_members()] == four
-    assert [m.name for m in assemble.default_members("cheap")] == ["gmsh_default", "gmsh_prod"]
-    assert assemble.diagnostic_members() == []
+    assert [m.name for m in assemble.default_members("full")] == ["gmsh_prod"]
+    assert [m.name for m in assemble.final_members()] == ["product_fea", "gmsh_prod"]
+    assert [m.name for m in assemble.default_members("cheap")] == ["gmsh_prod"]
+    assert [m.name for m in assemble.diagnostic_members()] == ["gmsh_default", "gmsh_alt", "netgen_occ"]
 
 
 def test_a_defect_can_name_any_panel_member_in_either_mode(product) -> None:
@@ -241,7 +241,7 @@ def test_the_member_asks_the_worker_for_one_pass_inside_its_budget(monkeypatch) 
             seen.append((fn_name, payload, timeout_s))
             return _call({"status": "pass", "quality": {"min_sicn": 0.2, "elements": 9}})
 
-    from meshpipeline.cad.repair_v4.limits import PRODUCT_MESH_THREADS, PRODUCT_TIMEOUT_S
+    from meshpipeline.cad.repair.limits import PRODUCT_MESH_THREADS, PRODUCT_TIMEOUT_S
 
     monkeypatch.setattr(PM, "member_scale", lambda: 1.5)
     r = PM.ProductFEA().run(Pool(), "/w/part.step", timeout_s=900.0 * 1.5)  # type: ignore[arg-type]
@@ -267,7 +267,7 @@ def test_the_pass_rule_matches_the_product() -> None:
 
 
 def test_the_kernel_function_runs_the_shared_pass(monkeypatch) -> None:
-    from meshpipeline.cad.repair_v4.kernel_calls import REGISTRY
+    from meshpipeline.cad.repair.kernel_calls import REGISTRY
 
     got: dict = {}
 
@@ -284,7 +284,7 @@ def test_the_kernel_function_runs_the_shared_pass(monkeypatch) -> None:
 
 
 def test_an_input_only_the_target_refuses_is_blind_to_the_search() -> None:
-    from meshpipeline.cad.repair_v5.engine import target_blind
+    from meshpipeline.cad.repair.engine import target_blind
 
     def v(target: str | None, proxy: str = "pass", valid: bool = True):
         return SimpleNamespace(valid=_valid(valid), panel=[_r("gmsh_prod", proxy)],

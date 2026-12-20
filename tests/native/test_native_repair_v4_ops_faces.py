@@ -53,9 +53,9 @@ from OCP.TopTools import (  # noqa: E402
     TopTools_IndexedMapOfShape,
 )
 
-from meshpipeline.cad.repair_v4.ops.faces import OPS, OpDeclined  # noqa: E402
-from meshpipeline.cad.repair_v4.worker_pool import WorkerPool  # noqa: E402
-from meshpipeline.cad.repair_v4.workspace import Workspace  # noqa: E402
+from meshpipeline.cad.repair.ops.faces import OPS, OpDeclined  # noqa: E402
+from meshpipeline.cad.repair.worker_pool import WorkerPool  # noqa: E402
+from meshpipeline.cad.repair.workspace import Workspace  # noqa: E402
 
 TIMEOUT = 300
 

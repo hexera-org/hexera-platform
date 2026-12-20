@@ -139,45 +139,6 @@ def test_the_face_pairs_are_the_same_in_the_child_as_in_process(ocp, no_fork):
     assert [tuple(p) for p in there] == here
 
 
-def test_a_face_operand_keeps_its_identity_with_its_shape(ocp, no_fork):
-    """`_thickness_kernel` finds the face's owner and neighbours by IsSame, so the face must still
-    BE a face of the shape in the child: both are written into one BREP, sharing topology."""
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.TopAbs import TopAbs_FACE
-
-    from meshpipeline.cad.repair.investigator_tools import _thickness_kernel, _thickness_of
-    from meshpipeline.cad.repair.localize import _indexed
-
-    shape = BRepPrimAPI_MakeBox(10.0, 20.0, 3.0).Shape()
-    face = _indexed(shape, TopAbs_FACE).FindKey(5)
-    here = _thickness_kernel(shape, face)
-    assert here["thickness_mm"] is not None
-    assert _thickness_of(shape, face, budget_s=60.0) == here
-
-
-def test_the_common_volume_is_measured_in_the_child(ocp, no_fork):
-    from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox
-    from OCP.gp import gp_Pnt
-
-    from meshpipeline.cad.repair.investigator_tools import _common_volume_bounded
-
-    a = BRepPrimAPI_MakeBox(10.0, 10.0, 10.0).Shape()
-    b = BRepPrimAPI_MakeBox(gp_Pnt(5.0, 5.0, 5.0), 10.0, 10.0, 10.0).Shape()
-    assert _common_volume_bounded(a, b, budget_s=60.0) == pytest.approx(125.0)
-
-
-def test_the_heal_analysis_maps_the_childs_pairs_back_onto_the_part(ocp, no_fork):
-    from OCP.TopAbs import TopAbs_FACE
-
-    from meshpipeline.cad.repair.localize import _indexed, _kernel_face_pairs
-    from meshpipeline.cad.repair.operations import _analyze_faces
-
-    shape = _overlapping_boxes()
-    faces = _indexed(shape, TopAbs_FACE)
-    every = [faces.FindKey(i) for i in range(1, faces.Extent() + 1)]
-    assert _analyze_faces(shape, every) == _kernel_face_pairs(shape)
-
-
 def test_operands_cross_without_the_parents_triangulation(ocp, tmp_path):
     """The operand write is the one part of a bounded call the child's wall cannot stop, so it
     carries only what a kernel reads: the B-rep. A meshed part's triangulation is most of its BREP

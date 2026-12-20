@@ -12,9 +12,9 @@ from typing import Any
 
 import pytest
 
-from meshpipeline.cad.repair_v4 import search
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
-from meshpipeline.cad.repair_v4.workspace import Diff, Workspace
+from meshpipeline.cad.repair import search
+from meshpipeline.cad.repair.worker_pool import CallResult
+from meshpipeline.cad.repair.workspace import Diff, Workspace
 
 ORIGINAL = "/in/bfc8d0b5/0060_00600434_7a2e012e32625e654d620ccc_step_001.step"
 

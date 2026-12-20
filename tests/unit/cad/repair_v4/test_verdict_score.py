@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from meshpipeline.cad.repair_v4.verdict import assemble
-from meshpipeline.cad.repair_v4.verdict.assemble import (
+from meshpipeline.cad.repair.verdict import assemble
+from meshpipeline.cad.repair.verdict.assemble import (
     Declared,
     InconclusiveVerdict,
     Verdict,
@@ -19,7 +19,7 @@ from meshpipeline.cad.repair_v4.verdict.assemble import (
     score,
     verdict,
 )
-from meshpipeline.cad.repair_v4.verdict.cache import (
+from meshpipeline.cad.repair.verdict.cache import (
     VERDICT_CODE_VERSION,
     DirStore,
     PanelConfigError,
@@ -28,9 +28,9 @@ from meshpipeline.cad.repair_v4.verdict.cache import (
     mesher_versions,
     panel_config_hash,
 )
-from meshpipeline.cad.repair_v4.verdict.faithful import FaithfulReport, check_faithful
-from meshpipeline.cad.repair_v4.verdict.valid import CheckerUnavailable, ValidReport
-from meshpipeline.cad.repair_v4.worker_pool import CallResult
+from meshpipeline.cad.repair.verdict.faithful import FaithfulReport, check_faithful
+from meshpipeline.cad.repair.verdict.valid import CheckerUnavailable, ValidReport
+from meshpipeline.cad.repair.worker_pool import CallResult
 
 
 @dataclass(frozen=True)
@@ -355,7 +355,7 @@ def test_a_zero_baseline_still_flags_any_growth_and_is_json_safe() -> None:
     """The ratio check must not go silent when the original has no area or volume: a zero-volume
     SOLID original (no solid-less exemption applies) with a real volume afterwards, and a zero-area
     original with area afterwards, are changes. Zero to zero is not."""
-    from meshpipeline.cad.repair_v4.verdict.faithful_kernel import _changed, _ratio
+    from meshpipeline.cad.repair.verdict.faithful_kernel import _changed, _ratio
 
     assert _changed(100.0, 0.0) is True
     assert _changed(1e-9, 0.0) is True
@@ -367,7 +367,7 @@ def test_a_zero_baseline_still_flags_any_growth_and_is_json_safe() -> None:
 
 def test_an_unbounded_input_is_measured_out_of_scope_and_never_meshed(monkeypatch) -> None:
     """Not clean, not inconclusive, not a panel failure: a verdict about the file that no mesher was asked for."""
-    from meshpipeline.cad.repair_v4.verdict.valid import Finding
+    from meshpipeline.cad.repair.verdict.valid import Finding
 
     unbounded = ValidReport(False, [Finding("unbounded_geometry", [], {"diagonal_mm": 3.46e100})], [], "mm", 1, False)
     monkeypatch.setattr(assemble, "check_valid", lambda pool, step, *, original_units: unbounded)
@@ -388,8 +388,8 @@ def test_only_an_unbounded_report_is_out_of_scope() -> None:
 
 def test_a_cached_located_face_keeps_its_box(step, tmp_path) -> None:
     """D17: `Located.box` is what the workspace names a mesher's face by; a cache round trip must not drop it."""
-    from meshpipeline.cad.repair_v4.verdict.cache import MemoryStore, VerdictCache, _default_factory
-    from meshpipeline.cad.repair_v4.verdict.panel import Located, MemberResult
+    from meshpipeline.cad.repair.verdict.cache import MemoryStore, VerdictCache, _default_factory
+    from meshpipeline.cad.repair.verdict.panel import Located, MemberResult
 
     cache = VerdictCache(MemoryStore(), result_factory=_default_factory)
     r = MemberResult("gmsh_prod", "fail", "other", "HXT 3D mesh failed",
@@ -419,7 +419,7 @@ def test_a_cheap_verdict_meshes_in_parallel_only_when_asked_and_the_key_does_not
                                                                                          monkeypatch) -> None:
     """D25: the staged healer's cheap panels take P (panel_threads); the search's do not ask, so they stay serial.
     P changes only WHEN members run, so it is not in the cache key: the parallel panel is a hit for the serial one."""
-    from meshpipeline.cad.repair_v4.verdict import assemble as A
+    from meshpipeline.cad.repair.verdict import assemble as A
 
     seen: list[dict] = []
 
