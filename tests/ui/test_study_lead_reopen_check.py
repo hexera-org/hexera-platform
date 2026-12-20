@@ -1,7 +1,7 @@
 # Responsibility: Verify the page opens the part check's stage again when Opus did ("actually it is CFD"): live, once its
-#   reply is polled - the reply, then the stage's line, then the check is read again - and after a reload of a finished
-#   run's page. A reply that opens nothing reads no check; the reason it could not open is said under the reply.
-# Boundaries: the page's own wiring (ui/js/shell/composer.js engineerLater and reopenStage, ui/js/main.js openRun); only
+#   reply is in - the reply, then the check is read again - and after a reload of a finished run's page. A reply that
+#   opens nothing reads no check.
+# Boundaries: the page's own wiring (ui/js/shell/composer.js settle and reopenStage, ui/js/main.js openRun); only
 #   the network is stood in for. The stage itself is tests/ui/test_geometry_stage_*.
 from __future__ import annotations
 
@@ -40,20 +40,22 @@ def _live(live, session: str, got: dict) -> None:
 
 
 def test_opus_opening_the_part_check_again_opens_the_stage_live(live):
+    # (a line of ours under Opus's reply - "Checking your part." - is not said: DESIGN "Chat content", 20 Dec)
     _live(live, "ro-live", {"status": "done", "reply": REPLY, "restage": True, "then": {"reply": LINE, "choices": []},
                             "brief": None, "awaiting_confirmation": False, "followup": None})
     live.wait_for("window.__RB.checks > 0", what="the part check read again")
     order = live.evaluate(READ)["order"]
-    assert order[-3:] == ["U:" + ASK, "A:" + REPLY, "A:" + LINE], order
+    assert order[-2:] == ["U:" + ASK, "A:" + REPLY], order
 
 
-def test_a_check_that_could_not_open_says_why_and_opens_nothing(live):
+def test_a_reply_that_opens_nothing_reads_no_check(live):
     why = "I couldn't open the part check again here. Upload the part again and say what it is for."
     _live(live, "ro-no", {"status": "done", "reply": REPLY, "then": {"reply": why, "choices": []}, "brief": None,
                           "awaiting_confirmation": False, "followup": None})
-    live.wait_for("document.getElementById('cc').innerText.includes(" + json.dumps(why) + ")", what="the reason")
+    live.wait_for("document.getElementById('cc').innerText.includes(" + json.dumps(REPLY) + ")", what="the reply")
     live.evaluate("new Promise((r) => setTimeout(r, 600))")
     assert live.evaluate("window.__RB.checks") == 0
+    assert why not in live.evaluate("document.getElementById('cc').innerText")
 
 
 @pytest.mark.parametrize("restage", [True, False])

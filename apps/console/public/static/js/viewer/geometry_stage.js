@@ -23,10 +23,9 @@ import { esc } from "../core/format.js";
 import { get as getState } from "../core/state.js";
 import { applyFlow, bindAxis, bindUnit, changedAnswers, chatOnly, CLOSED, extentAlong, followOpenings, followSuggestion,
   followUnit, formHtml, goesOnLater, noteDrawn, markConfirmed, readExternal, readForm, rowHtml, shown, sizeWords, tableHead, unitOf } from "../render/geometry_form.js";
-import { bindFeaPanel, bindMeasure, bindOffers, dropPlan, effectiveMeshAs, feaHolds, feaPanelHtml, followAssembly, followClean, followMeasure, followMeshAs, followOffers, followPlan, readFeaForm, settlePlan, interfaceMarks,
-  lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
+import { bindFeaPanel, bindMeasure, effectiveMeshAs, feaHolds, feaPanelHtml, featureOf, followAssembly, followClean, followMeasure,
+  followMeshAs, followReading, readFeaForm, interfaceMarks, lightSpotRow, shellLegendHtml, shellMarks, showsShell, wallColour } from "../render/fea_form.js";
 import { bindThermalPanel, partDetails, thermalPanelHtml, watts } from "../render/thermal_form.js";
-import { modelWaits, mountModelCard, refreshModel } from "../render/model_panel.js";
 import { circleThrough, clickIndex, firstHit, snapAt } from "./open_ends.js";
 import { KEPT_TOKEN, attachView, bindStage, hitOn, isClick, pickAt, ready as facePickReady } from "./face_pick.js";
 import { b64f32, b64u32, loadVtk } from "./scene/vtk_load.js";
@@ -249,7 +248,7 @@ export async function openGeometryStage(sessionId, d, confirm, opts) {
   document.getElementById(id)?.remove();
   // the panel is the information tab - what we found, no questions (INFO_TAB, INFO-ONLY): one layout, every time
   const box = document.createElement("div"); box.className = "viewer gc-stage info-tab"; box.id = id;
-  box.innerHTML = `<div class="v-bar gc-panel">
+  box.innerHTML = `<div class="v-bar v-glass gc-panel">
       <div class="v-row v-titlerow"><b class="v-title">Geometry check</b></div>
       <div class="gc-lead">${leadHtml(p)}</div>
       <div class="gc-info" role="status"></div>
@@ -1343,7 +1342,7 @@ function initScene(sessionId, box, surf, p) {
     try { return mount(); } catch (e) { console.warn(`stage: the ${what} view could not be drawn:`, e && e.message); return null; }
   };
   let sizes = null, sizesBtn = null, sizesBusy = false, sizesGot = null;     // VIEW-2 (below)
-  let thick = null, thickBtn = null, thickBusy = false, thickTimer = 0;     // VIEW-3 (below)
+  let thick = null, thickBtn = null, thickBusy = false, thickTimer = 0, thickGot = null;     // VIEW-3 (below)
   /* THE PARTS MODEL OVER THE PART (the notes' rows: intake_view.partsHost lays it on this viewer): the switches stay
      on the bar above it. A view pressed: the painted part shows and the parts model steps aside, kept exactly as it
      is, picks and marks too; every view off: it is back. A face is picked while a view is on as on the plain part
@@ -1352,7 +1351,7 @@ function initScene(sessionId, box, surf, p) {
   const viewPressed = () => [healthBtn, sizesBtn, thickBtn].some((b) => b && b.getAttribute("aria-pressed") === "true");
   const partsInFront = () => box.classList.contains("iv-parts-on") && !box.classList.contains("iv-parts-aside");
   const barShown = () => { const bar = host.querySelector(".vt"); return !!bar && bar.getClientRects().length > 0; };
-  // an offer's faces lit while its line is pointed at show on the part too (lightFaces)
+  // a Features row's faces lit while it is open show on the part too (lightFaces)
   const syncAside = () => box.classList.toggle("iv-parts-aside", viewPressed() || !!lit);
   const owned = (b) => { if (b) { const set = b.set; b.set = (on) => { set(on); syncAside(); }; } return b; };
   const sight = new MutationObserver(() => {
@@ -1455,6 +1454,7 @@ function initScene(sessionId, box, surf, p) {
     if (sizes) sizes.stop();
     sizesGot = got;
     sizes = next;
+    relight();
     shield(sizes.legend);
     sizesBtn = owned(addSwitch(host, "sizes", "Sizes", (on) => {
       if (!on) { sizesIdle(); sizes.set(false); return; }
@@ -1486,6 +1486,8 @@ function initScene(sessionId, box, surf, p) {
     const was = !!(thick && thick.on());
     if (thick) thick.stop();
     thick = next;
+    thickGot = got;
+    relight();
     shield(thick.legend);
     thickBtn = owned(addSwitch(host, "thickness", "Thickness", (on) => {
       if (!on) { thick.set(false); return; }
@@ -1495,28 +1497,33 @@ function initScene(sessionId, box, surf, p) {
     if (show || was) { offHealth(); offSizes(); thick.set(true); thickBtn.set(true); }
   }
 
-  /* PLAN-fea-46: AN OFFER'S FACES LIT while its line is pointed at - the Sizes payload's own faces (the face paint
-     VIEW-2 and VIEW-3 use), those faces in the quiet light a picked face keeps (face_pick KEPT_TOKEN: an offer is no
-     fault, never the accent red) and the rest the part's grey; the view that was on comes back after. Nothing when
-     the plan's faces are not loaded. */
-  let lit = null, litKey = "", litHid = null;
+  /* A FEATURE'S FACES LIT while its Features row is open (the part panel, fea_form): the faces of its places on the
+     face map the check keeps - the Sizes payload's, or the Thickness payload's (the face paint VIEW-2 and VIEW-3 use) -
+     in the quiet light a picked face keeps (face_pick KEPT_TOKEN: a feature is no fault, never the accent red) and the
+     rest the part's grey; the view that was on comes back after. Nothing while no face map is loaded: asked again
+     when one lands (`relight`). */
+  let lit = null, litKey = "", litHid = null, litWant = null;
   function lightFaces(ids) {
+    litWant = ids && ids.length ? ids.slice() : null;
     const key = (ids || []).join(",");
     if (key === litKey) return;
     litKey = key;
     if (lit) { lit.set(false); lit.stop(); lit = null; }
     if (litHid) { litHid.set(true); litHid = null; }
-    if (!ids || !ids.length || !sizesGot || !host.isConnected) { syncAside(); rw.render(); return; }
+    const faceMap = sizesGot || thickGot;
+    if (!ids || !ids.length || !faceMap || !host.isConnected) { if (!faceMap) litKey = ""; syncAside(); rw.render(); return; }
     const want = new Set(ids.map(String));
     const acc = themeRgb(KEPT_TOKEN[0], KEPT_TOKEN[1]);
     litHid = [sizes, thick].find((v) => v && v.on()) || null;
     if (litHid) litHid.set(false);
-    lit = drawn("offer", () => mountFacePaint({ ...sizeScene, plain: BODY }, sizesGot, {
+    lit = drawn("feature", () => mountFacePaint({ ...sizeScene, plain: BODY }, faceMap, {
       colour: (f) => (want.has(String(f.id)) ? acc : null), legendHtml: "", cls: "gs-lit", label: "", p, quiet: true }));
     if (!lit) { if (litHid) { litHid.set(true); litHid = null; } syncAside(); rw.render(); return; }
     lit.set(true);
     syncAside();                       // with the rows shown, the parts model steps aside while they are lit
   }
+  /** A face map landed: the faces asked for before it are lit now. */
+  const relight = () => { if (litWant && !lit) { litKey = ""; lightFaces(litWant); } };
 
   /* support/debug hook - the browser tier drives the stage through it, without pixel picking */
   window._vdbg = window._vdbg || {};
@@ -1539,7 +1546,6 @@ function initScene(sessionId, box, surf, p) {
     render: () => rw.render(), tools: tb, dir: () => cam.getDirectionOfProjection().slice(),
     material: () => { const pp = skins[0].actor.getProperty(); return { color: pp.getDiffuseColor().slice(), ambient: pp.getAmbient(), specular: pp.getSpecular() }; },
     background: () => ren.getBackground().slice(),
-    here: () => hereActors.length,
     // VIEW-1: the Health view as drawn - {on, rows, actors: {class: visible}} - its switch, and a row's framing
     health: () => (health ? { on: health.on(), rows: health.rows(), actors: health.actors(),
       legend: health.legend.hidden ? "" : health.legend.textContent.trim(), button: !!healthBtn,
@@ -1561,7 +1567,7 @@ function initScene(sessionId, box, surf, p) {
       legend: thick.legend.hidden ? "" : thick.legend.textContent.trim(),
       skinShown: skins.every((k) => k.actor.getVisibility()) } : null),
     thickLineAt: (x, y) => (thick ? thick.lineAt(x, y) : ""),
-    // PLAN-fea-46: the faces an offer lights now, and each face's colour while lit
+    // the faces an open Features row lights now, and each face's colour while lit
     lit: () => (lit ? litKey.split(",") : []), litColour: (id) => (lit ? lit.colourOf(id) : null),
     thickColour: (id) => (thick ? thick.colourOf(id) : null),
     sizesColour: (id) => (sizes ? sizes.colourOf(id) : null),
@@ -1571,50 +1577,11 @@ function initScene(sessionId, box, surf, p) {
     zoomHealth: (k) => (health ? health.zoom(k) : false),
     healthColour: (k) => (health ? health.colour(k) : null),
   };
-  let hereActors = [];               // the row pointed at: its tint and outline (pointAt, below)
   return {
     stop: () => { clearTimeout(sizesTimer); clearTimeout(healthTimer); clearTimeout(thickTimer); detachPick(); watch.disconnect(); marks.stop(); overlay.stop(); canvas.ro.disconnect(); clearDecor(); clearMeasure(); if (health) health.stop(); if (sizes) sizes.stop(); if (thick) thick.stop(); if (lit) lit.stop(); document.removeEventListener("keydown", onKey); delete window._vdbg["gstage:" + sessionId]; },
-    rebind, refresh: refreshExternal, setSpots, setShell, showShell, pointAt, loadHealth, loadSizes,
+    rebind, refresh: refreshExternal, setSpots, setShell, showShell, loadHealth, loadSizes,
     hasSizes: () => !!sizes, loadThickness, hasThickness: () => !!thick, lightFaces,
   };
-  /** NOTE-spec1: the place a "Your model" row is about, while the row is pointed at (none: gone) - each box it is
-   *  about tinted in the accent with a clear accent outline, and its name in an accent tag. */
-  function pointAt(atMm, name, boxesMm) {
-    marks.remove("m:here");
-    hereActors.forEach((a) => ren.removeActor(a)); hereActors = [];
-    const boxes = (boxesMm || []).filter((b) => Array.isArray(b) && b.length === 2 && b[0].length === 3 && b[1].length === 3);
-    if (boxes.length) {
-      const acc = themeRgb("--accent", [0.886, 0.173, 0.173]);
-      const pad = diag * 0.004;          // just proud of the part, so the outline never sinks into its faces
-      const pts = [], quads = [], lines = [];
-      for (const [lo, hi] of boxes) {
-        const a = lo.map((v) => v / 1000 - pad), b = hi.map((v) => v / 1000 + pad), o = pts.length / 3;
-        for (let k = 0; k < 8; k++) pts.push(k & 1 ? b[0] : a[0], k & 2 ? b[1] : a[1], k & 4 ? b[2] : a[2]);
-        [[0, 1, 3, 2], [4, 5, 7, 6], [0, 1, 5, 4], [2, 3, 7, 6], [0, 2, 6, 4], [1, 3, 7, 5]]
-          .forEach((f) => quads.push(4, ...f.map((i) => o + i)));
-        [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]]
-          .forEach((e) => lines.push(2, o + e[0], o + e[1]));
-      }
-      const draw = (cells, isLine) => {
-        const pd = vtk.Common.DataModel.vtkPolyData.newInstance();
-        pd.getPoints().setData(Float32Array.from(pts), 3);
-        (isLine ? pd.getLines() : pd.getPolys()).setData(Uint32Array.from(cells));
-        const mp = vtk.Rendering.Core.vtkMapper.newInstance(); mp.setInputData(pd);
-        const ac = vtk.Rendering.Core.vtkActor.newInstance(); ac.setMapper(mp); ac.setPickable(false);
-        const pr = ac.getProperty(); pr.setColor(...acc); pr.setLighting(false);
-        if (isLine) pr.setLineWidth(2); else pr.setOpacity(0.18);
-        ren.addActor(ac); hereActors.push(ac);
-      };
-      draw(quads, false); draw(lines, true);
-    }
-    if (atMm && atMm.length === 3) {
-      const el = document.createElement("div");
-      el.className = "fea-spot ms-here";
-      el.innerHTML = `<span class="vm-l">${esc(String(name || ""))}</span>`;
-      marks.add({ id: "m:here", el, at: atMm.map((v) => v / 1000) });
-    }
-    rw.render();
-  }
 }
 
 /* ======================================================================================
@@ -1711,10 +1678,10 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   document.getElementById(id)?.remove();
   const box = document.createElement("div"); box.className = "viewer gc-stage fea-stage info-tab";
   box.id = id;
-  /* ONE PANEL (17 Dec): the one right-hand column - what we found on the part (short: its facts, the hot spots and
-     joins folded by type) first, then "Your model" (what you told us, what we propose) as a section of the same
-     panel, read-only, growing with every message. Nothing else sits on the part or beside it. */
-  box.innerHTML = `<div class="v-bar gc-panel fea-panel">${feaPanelHtml(f, p)}<section class="ms-card" aria-label="Your model" hidden></section></div>
+  /* ONE PANEL (17 Dec), THE RESULT PANEL'S GLASS (chat flow, 20 Dec): one read-only card over the part's right - its
+     key facts, its features and joins folded by kind, and a small status while the part is still being read. Nothing
+     else sits on the part or beside it: what the user asks is the chat's. */
+  box.innerHTML = `<div class="v-bar v-glass gc-panel fea-panel">${feaPanelHtml(f, p, d.progress)}</div>
     <div class="v-canvas gc-canvas" id="gs-canvas-${sessionId}">
       <div class="v-loading" id="gs-load-${sessionId}"><div>Loading the part…</div></div>
       ${stageToolsHtml(sessionId, savedUp("session", sessionId) || (isUpAxis(p.up_axis) ? p.up_axis : "+z"), { measure: true })}
@@ -1722,8 +1689,6 @@ async function openFeaStage(sessionId, d, confirm, opts) {
   let scene = null, closed = false;
   // THE INTAKE'S ONE VIEWER: answered, the panel goes and the part stays until the run starts
   const taken = takeOver(box, opts.anchorEl);
-  // NOTE-spec1: "Your model", the panel's last section - the words said after the part went on land here
-  mountModelCard(sessionId, box.querySelector(".ms-card"));
   const stopAll = () => { if (scene) scene.stop(); taken(); };
   holdIntake(box, stopAll);
   const release = () => { if (intakeBox() === box) endIntake(); else stopAll(); };
@@ -1744,31 +1709,27 @@ async function openFeaStage(sessionId, d, confirm, opts) {
     fetching = false;
     if (overlay && scene && box.isConnected) { scene.setShell(overlay, s.scale); meshAsChanged(); }
   }
-  /* PLAN-fea-47: ANSWERED BEFORE THE OFFERS LANDED, THEY ARE STILL SHOWN UNTIL THE RUN STARTS - under the settled size
-     line of the one panel. The stage goes when the run starts, and the offers with it. */
-  const drawOffers = () => (closed ? followOffers(panel, f.plan, p) : false);
   const fea = bindFeaPanel(panel, f, p, {
     confirm: (body, edits) => confirm(body, edits),
-    done: () => { closed = true; settleIntake(box); drawOffers(); refreshModel(sessionId, { read: true }); },
+    done: () => { closed = true; settleIntake(box); },
   });
-  // PLAN-fea-46: an offer is information on the panel - said in the chat, it is the user's own ask; pointed at, its
-  // faces light on the part
-  const offerHooks = { light: (faces) => { if (scene && scene.lightFaces) scene.lightFaces(faces); } };
-  bindOffers(panel, () => f.plan, p, offerHooks);
+  /* A FEATURES ROW OPENED (a click on it, or a mark on the part chosen): its places' marks show on the part (the marks
+     follow the rows shown) and their faces are lit; every open row's at once, none once all are closed */
+  const litFeatures = () => {
+    if (!scene || !scene.lightFaces) return;
+    const open = new Set([...panel.querySelectorAll(".fea-spot-group.open")].map((g) => g.dataset.type));
+    const faces = ((f.measure && f.measure.hot_spots) || []).filter((h) => open.has(featureOf(h))).flatMap((h) => h.faces || []);
+    scene.lightFaces(faces.length ? [...new Set(faces)] : null);
+  };
+  panel.addEventListener("fea-fold", (e) => { if (String((e.detail || {}).key || "").startsWith("spots:")) litFeatures(); });
   await drawWhenAble(box, sessionId, (surf) => {
     scene = initScene(sessionId, box, surf, p);
     loadOverlay();
     // VIEW-2: a plan already made when the stage opens can be shown on the part at once
     if (f.plan && f.plan.state !== "sizing") scene.loadSizes();
-    // VIEW-3: so can the walls of a part already measured
+    // VIEW-3: so can the walls of a part already measured (their face map also lights a Features row's faces)
     if (f.measure && f.measure.measured) scene.loadThickness();
-    // NOTE-spec1: a "Your model" row pointed at marks its place on the part
-    const onHover = (e) => {
-      if (!box.isConnected) { window.removeEventListener("hexera:model-hover", onHover); return; }
-      const d = (e && e.detail) || {};
-      if (scene && scene.pointAt) scene.pointAt(d.at_mm || null, d.name || "", d.boxes_mm || []);
-    };
-    window.addEventListener("hexera:model-hover", onHover);
+    litFeatures();
   }, "part", opts.drawAgainMs);
   /* GOING ON BY ITSELF (INFO-ONLY): the measured part is sent the moment nothing holds it - a part only one body of
      which can be meshed, or a file still being read as a surface, says why on the panel and waits on the chat */
@@ -1790,6 +1751,8 @@ async function openFeaStage(sessionId, d, confirm, opts) {
       const q = (d2 && d2.proposal) || {};
       const unitWas = p.unit;
       followUnit(panel, p, q.unit, q.unit_basis);
+      // the reading status: what the check is doing on the part now, gone once it is done
+      if (d2) followReading(panel, d2.progress);
       // A UNIT THE CHAT CHANGED AFTER THE PART WENT ON ("it's in inches"): sent again as an amendment, sizes re-read
       // in it, so the run meshes it in that unit; the chat's next message waits for it (intake_view.flushIntake)
       if (p.unit !== unitWas && (closed || (d2 && d2.confirmed) || d.confirmed)) {
@@ -1813,28 +1776,23 @@ async function openFeaStage(sessionId, d, confirm, opts) {
       if (d2 && d2.confirmed) { closed = true; settledAs = String(d2.confirmed.fea_mesh_as || "") || settledAs; }
       if (d2 && d2.fea) { Object.assign(f, d2.fea); follow(() => followClean(panel, f)); }
       const movedA = !!a && follow(() => followAssembly(panel, a));
-      // PLAN-fea-22: the size choice, once the check has sized the mesh
-      if (d2 && d2.fea && d2.fea.plan) follow(() => followPlan(panel, d2.fea.plan, p));
-      else if (d2 && d2.fea && d2.fea.plan === null) follow(() => dropPlan(panel));
       // VIEW-2: the plan is ready - its sizes can be shown on the part, answered or not (the stage goes on by itself
       // while the plan is still sizing: the plan lands after Proceed, and the part stays on this viewer till the run)
       if (scene && !scene.hasSizes() && d2 && d2.fea && d2.fea.plan && d2.fea.plan.state !== "sizing") scene.loadSizes();
       // VIEW-3: the part is measured - its walls can be shown on it, answered or not
       if (scene && !scene.hasThickness() && m && m.measured) scene.loadThickness();
-      // WORD-tmp2: answered while the mesh was still being sized (here, on a reload or in the chat): the "Sizing..."
-      // line says what the run does now, never "Sizing" for good
-      if (closed) { follow(() => settlePlan(panel)); follow(drawOffers); }
       // SHSTAGE-2: the shell check lands minutes after the stage opened (or a shell is asked for later) - the
       // shell row and its marks follow
       const movedS = !!(d2 && d2.fea && d2.fea.shell) && follow(() => followMeshAs(panel, d2.fea.shell, meshAsChanged));
-      const moved = (!!m && follow(() => followMeasure(panel, m, p, null))) || movedA || movedS;
+      // (a unit the chat settled redraws the lengths too: the size, the wall and each feature's range)
+      const movedM = follow(() => followMeasure(panel, m || f.measure, p, null));
+      if (movedM) litFeatures();
+      const moved = movedM || movedA || movedS;
       if (moved) {
         p.hot_spots = marks();
         if (scene) scene.setSpots(p.hot_spots);
       }
       if (movedS) { loadOverlay(); meshAsChanged(); } else if (settledAs !== was) meshAsChanged();
-      // NOTE-spec1: the card waits on the parts' measurement (or a newer reading of the words): read once it lands
-      if (modelWaits(sessionId)) refreshModel(sessionId, { read: true });
       if (go) go.kick();
     },
     isNaming: () => false,
@@ -1847,9 +1805,6 @@ async function openFeaStage(sessionId, d, confirm, opts) {
       const pending = s.state === "measuring" || (s.state === "ready" && !!s.overlay && !overlay && !missed);
       return pending && (!closed || showsShell(effective()));
     },
-    /** WORD-tmp2: whether the watch should go on for the size line: the panel still open and the check still sizing
-     *  the mesh - so "Sizing the mesh..." is replaced by the sizes when they land, not left standing. */
-    awaitsPlan: () => !closed && box.isConnected && !!f.plan && f.plan.state === "sizing",
     /** Whether the watch should go on after Proceed for a view the stage cannot ask for yet: the Sizes view while the
      *  plan is still sizing, the Thickness view while the part's measurement is still to come, with the part still on the page -
      *  the stage asks once they land, and only the watch can tell it so (once asked, the stage keeps asking by itself

@@ -843,7 +843,7 @@ def test_the_top_left_corner_lines_up_and_the_crumbs_start_after_the_fold(page, 
 
 
 def test_the_part_panel_folds_like_the_result_panel(page, base_url):
-    """Areen, 18 Dec: the CAD stage's panel (Size, Unit, Check, Your model) had no way to fold it."""
+    """Areen, 18 Dec: the CAD stage's panel (Size, Check, Features) had no way to fold it."""
     _sized(page, 1440, 900)
     try:
         _demo(page, base_url)

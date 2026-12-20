@@ -166,38 +166,20 @@ def test_requirements_are_answered_in_the_chat_and_words_never_start_the_run(liv
       await type('can you do a 1 mm mesh sizing in here?');
       await sleep(60);
       const bubble = [...document.querySelectorAll('#cc .im.user')].pop();
-      const during = {pending: (document.querySelector('#cc .im-pending .txt') || {}).textContent || '',
-                      mark: ((document.querySelector('#cc .im-pending .tk-mark') || {}).dataset || {}).k || '',
-                      strokes: document.querySelectorAll('#cc .im-pending .tk-mark .tk-d1, #cc .im-pending .tk-mark .tk-d2').length,
+      const during = {marks: document.querySelectorAll('#cc .im-pending .tk').length,
+                      words: (document.querySelector('#cc .im-pending .tk') || {innerText: 'none'}).innerText.trim(),
                       label: (document.querySelector('#cc .im-pending .tk') || {getAttribute(){}}).getAttribute('aria-label'),
                       chip: (bubble.querySelector('.box-chip-face') || {}).textContent || '',
-                      words: bubble.querySelector('.bub').textContent};
+                      said: bubble.querySelector('.bub').textContent};
       await sleep(700);
       const reply = [...document.querySelectorAll('#cc .im.assistant .txt')].pop().textContent.replace(/\\u00a0/g, ' ');
       return {during, reply, bar: bar(), pendingLeft: document.querySelectorAll('.im-pending').length,
               sent: window.__calls[window.__calls.length - 1], chipsLeft: chips.items('chat').length};
     })()""", timeout=60)
-    # the working mark stands where the reply will be: the refining grid and the first word, one steady label
-    assert first["during"]["pending"] == "Thinking" and first["during"]["mark"] == "grid", first
-    assert first["during"]["strokes"] == 4 and first["during"]["label"] == "Hexera is working", first
-    # ... and both the drawing and the word change while it stands: every step, in order, then round again
-    walk = live.evaluate("""(async () => {
-      const T = await import('/static/js/render/thinking.js');
-      const g = document.createElement('div'); g.innerHTML = T.thinkingHtml(); document.body.appendChild(g);
-      const now = () => [g.querySelector('.tk-w').textContent, g.querySelector('.tk-mark').dataset.k];
-      const seen = [now()];
-      T.runThinking(g, 40);
-      for (let i = 0; i < 200 && seen.length < T.STEPS.length + 1; i++) {
-        await new Promise(r => setTimeout(r, 10));
-        const n = now(); if (n[0] !== seen[seen.length - 1][0]) seen.push(n);
-      }
-      const drawn = Object.keys(T.ICONS).every(k => T.ICONS[k].includes('class="tk-'));
-      g.remove();
-      return {seen, steps: T.STEPS, kinds: Object.keys(T.ICONS), drawn};
-    })()""", timeout=60)
-    assert walk["seen"] == walk["steps"] + [walk["steps"][0]], walk
-    assert len({k for _w, k in walk["steps"]}) == len(walk["kinds"]) >= 4 and walk["drawn"], walk
-    assert "Face 32" in first["during"]["chip"] and first["during"]["words"].startswith("can you do"), first
+    # the one still mark stands where the reply will be: no words, one steady label (DESIGN "Console", 20 Dec)
+    assert first["during"]["marks"] == 1 and first["during"]["words"] == "", first
+    assert first["during"]["label"] == "Opus is working", first
+    assert "Face 32" in first["during"]["chip"] and first["during"]["said"].startswith("can you do"), first
     assert first["reply"] == REPLY_FACE and first["pendingLeft"] == 0, first
     # NO CHECKLIST (Areen, 14 Dec) and no plan bar (one live card, 18 Dec)
     assert first["bar"] is None, first

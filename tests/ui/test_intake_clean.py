@@ -192,10 +192,9 @@ def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_as
     assert live.evaluate("window.__confirmed.unit") == "mm"
     live.wait_for("!document.getElementById('chat-input').disabled", timeout=30, what="the chat to open again")
 
-    # NO RAW DECLARATION: a short card, then the next question
+    # NO DECLARATION AT ALL (DESIGN "Chat content", 20 Dec: no "✓ Confirmed" block), then the next question
     text = live.evaluate("document.getElementById('cc').innerText").replace("\xa0", " ")
-    assert "✓ Confirmed: Camaro" in text and "4836 × 1920 × 1350 mm (file in metres)" in text, text
-    assert "Flow around it, along +x" in text and "On the ground" in text, text
+    assert "Confirmed" not in text and "4836 × 1920 × 1350 mm" not in text, text
     for raw in ("input_kind", "solid-body", "reference lengths", "Far-field", "GEOMETRY CHECK",
                 "wall patch named ground", "already converted", "Changed on the picture"):
         assert raw not in text, (raw, text)
@@ -203,10 +202,9 @@ def test_the_chat_stays_open_beside_the_stage_and_a_doubtful_unit_is_said_not_as
     assert_clean(live, "the stage going on by itself beside the open chat")
 
 
-def test_a_declaration_reads_as_a_short_card_for_internal_flow_too(live):
+def test_a_declaration_for_internal_flow_is_not_drawn_either(live):
     out = live.evaluate("""(async () => {
       const { displayText } = await import('/static/js/render/geometry_form.js');
       return displayText(__DECL__);
     })()""".replace("__DECL__", json.dumps(_declaration_internal())))
-    assert out.splitlines() == ["**✓ Confirmed: duct**", "- 100 × 50 × 50 mm", "- Flow through it",
-                                "- In: inlet · Out: outlet"], out
+    assert out == "", out

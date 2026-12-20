@@ -447,7 +447,7 @@ _SLOW_CHAT = """(() => { let cur = window.fetch;
 _DRAWN = """(() => {
   const card = document.querySelector('.im-card[data-card-kind="build"][data-card-ref="14"]');
   return { card: !!card, theirs: !!(card && card.querySelector('.wsx-card')), standIn: !!(card && card.querySelector('.wsc-title')),
-           steps: [...document.querySelectorAll('#cc .wsx-step')].map((s) => s.textContent.trim()) };
+           steps: [...document.querySelectorAll('#cc .ag-line')].map((s) => s.textContent.trim()) };
 })()"""
 
 

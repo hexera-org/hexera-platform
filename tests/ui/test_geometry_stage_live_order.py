@@ -246,14 +246,12 @@ def test_a_clean_part_answered_before_its_reading_landed_gets_health_off_by_itse
 def test_measured_after_proceed_the_stage_gets_its_thickness_switch_by_itself(live):
     # batch 2 in the same live order: the stage goes on by itself before the part is measured and the plan sized; the
     # rows come over the part; then the walls and the plan land - the Thickness and Sizes switches come by themselves
-    # and Thickness paints when pressed. (The plan's offer line is not drawn here: a plan line settled at Proceed stays
-    # settled - render/fea_form.followPlan - so after Proceed there is no offer line to point at.)
-    from test_geometry_stage_offers import _with_offers
+    # and Thickness paints when pressed. (The panel has no plan line: chat flow, 20 Dec.)
     from test_geometry_stage_thickness import _thickness
     sid = "live-walls"
     sizing = _check("sizing")
     del sizing["fea"]["measure"]                     # the measurement is still to come
-    _watch(live, sid, health=_clean(), sizing=sizing, sized=_with_offers(_check()))
+    _watch(live, sid, health=_clean(), sizing=sizing, sized=_check())
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{sid}']", timeout=90, what="the FEA stage")
     live.evaluate(f"window.__answer = {json.dumps(_sizes())}")
     live.wait_for("window.__confirmed", timeout=20, what="the stage to go on by itself")

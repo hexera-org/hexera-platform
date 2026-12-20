@@ -1,7 +1,7 @@
 // Responsibility: Package 02's share of the chat (spec F2), in the reference chat's shape: the build and step cards,
 // the viewer card for what Opus showed, the step lines each Opus reply keeps, the question card with its answer, the
-// "About #N" line on the message a context went with, plain messages (no "Hexera" / "You" name above them), Stop /
-// Send now / Send while Opus works, Opus's reply as it is written (live.js), and the one slot right above the chat box:
+// "About #N" line on the message a context went with, plain messages (no "Hexera" / "You" name above them), a running
+// study's Stop (Opus's own turn is the composer's, render/thinking.js), and the one slot right above the chat box:
 // the part being read, the one thing missing, and the one live card that waits for the user's Proceed, with its record
 // in the conversation once approved (live_card.js).
 // Boundaries: it plugs in only through workspace/registry.js and api/workspace.js (no fetch of its own); markup comes
@@ -15,7 +15,6 @@ import { renderFactCard } from "./fact_card.js";
 import { plotFacts, renderViewCard } from "./view_card.js";
 import { aboutHtml, answeredHtml, drawSteps } from "./step_lines.js";
 import { mountControls } from "./controls.js";
-import { noteMessage, watchLive } from "./live.js";
 import { createLiveCard, drawRecord, recordOf } from "./live_card.js";
 
 css("ws_chat.css");
@@ -95,11 +94,11 @@ chat.onTurnState((state) => live.turn(state));
 if (typeof chat.card === "function") slot(chat.card());
 
 /* ------------------------------------------------------------------ the message's own extras */
-/* the user's message right above an Opus message (cards and queued lines between are passed over) */
+/* the user's message right above an Opus message (cards between are passed over) */
 function userAbove(el) {
   let p = el && el.previousElementSibling;
   while (p && (p.classList.contains("im-card") || p.classList.contains("qc"))) p = p.previousElementSibling;
-  return p && p.classList.contains("im") && p.classList.contains("user") && !p.classList.contains("wsx-queued") ? p : null;
+  return p && p.classList.contains("im") && p.classList.contains("user") ? p : null;
 }
 
 function drawAbout(userEl, ctx) {
@@ -191,8 +190,7 @@ function arrange(el) {
 
 onHistoryMessage((msg, el) => {
   if (!msg || !el) return;
-  noteMessage(el);
-  drawSteps(el, msg.steps);
+  drawSteps(el, msg.steps, msg.thought_s);
   if (msg.views) drawViews(el, msg.views);
   if (msg.about) drawAbout(userAbove(el), msg.about);
   // (after the page has drawn the message's cards and its answer: the same task, before anything is painted)
@@ -232,7 +230,7 @@ function markNames(root) {
   for (const w of root.querySelectorAll(".im > .who:not([data-wsx-name])")) {
     w.dataset.wsxName = "";
     const t = w.textContent.trim();
-    if (t !== "Hexera" && t !== "You" && !w.parentElement.classList.contains("wsx-queued")) w.classList.add("wsx-name-keep");
+    if (t !== "Hexera" && t !== "You") w.classList.add("wsx-name-keep");
   }
 }
 function watchNames() {
@@ -248,32 +246,21 @@ function watchNames() {
 /* a message goes with the chip's context: once its bubble is drawn, it carries the same line a reload shows */
 function labelNext(ctx) {
   if (!ctx || !Object.keys(ctx).length) return;
-  const before = document.querySelectorAll("#cc .im.user:not(.wsx-queued)").length;
+  const before = document.querySelectorAll("#cc .im.user").length;
   let tries = 0;
   const look = () => {
-    const users = document.querySelectorAll("#cc .im.user:not(.wsx-queued)");
+    const users = document.querySelectorAll("#cc .im.user");
     if (users.length > before) { drawAbout(users[users.length - 1], ctx); return; }
     if (++tries < 20) requestAnimationFrame(look);
   };
   requestAnimationFrame(look);
 }
 
-/* ------------------------------------------------------------------ the reply as it is written */
-if (!watchLive()) {
-  let tries = 0;
-  const again = () => { if (!watchLive() && ++tries < 40) setTimeout(again, 250); };
-  setTimeout(again, 0);
-}
-
-/* ------------------------------------------------------------------ Stop / Send now / Send */
+/* ------------------------------------------------------------------ a study's Stop */
 let _names = false;
 function mount() {
   if (!_names) _names = watchNames();
-  const ctl = mountControls({
-    chat, getContext, currentPart, stopStudy: workspaceApi.stopStudy, labelNext,
-    input: () => document.getElementById("chat-input"),
-    list: () => document.getElementById("cc"),
-  });
+  const ctl = mountControls({ chat, getContext, currentPart, stopStudy: workspaceApi.stopStudy, labelNext });
   if (!ctl) return false;
   onPush("study", (msg) => { if (msg && msg.study) ctl.setStudy(msg.study); });
   return true;

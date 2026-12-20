@@ -53,13 +53,13 @@ def _size(live) -> None:
                                                       "mobile": False})
 
 
-def _watch(live, sid: str, skin: dict, check: dict, *, plan: dict | None = None, view: dict | None = None,
+def _watch(live, sid: str, skin: dict, check: dict, *, plan: dict | None = None,
            grace_ms: int | None = None) -> None:
     """The upload's watch over a stood-in network: the check as served (confirmed once the confirm landed), the
     confirm answered with the plan, the live card waiting for Proceed once it did (GET /chat/card), and the card's
     approve answered with a started run (05's api/v1/chat_card.py)."""
     live.evaluate("""(async () => {
-      const SKIN = __SKIN__, CHECK = __CHECK__, PLAN = __PLAN__, VIEW = __VIEW__;
+      const SKIN = __SKIN__, CHECK = __CHECK__, PLAN = __PLAN__;
       const json = (x) => Promise.resolve(new Response(JSON.stringify(x),
         {status: 200, headers: {'Content-Type': 'application/json'}}));
       window.__confirms = []; window.__sent = []; window.__order = []; window.__started = null; window.__check = CHECK;
@@ -68,7 +68,6 @@ def _watch(live, sid: str, skin: dict, check: dict, *, plan: dict | None = None,
       window.fetch = (u, o) => {
         const s = String(u);
         if (s.includes('/geometry/__S__/check/skin')) return json(SKIN);
-        if (s.includes('/geometry/__S__/check/model')) return json(VIEW || {status: 'waiting'});
         if (s.includes('/geometry/__S__/check/confirm')) {
           const b = JSON.parse(o.body);
           window.__confirms.push(b); window.__order.push(b.amend ? 'amend' : 'confirm');
@@ -103,7 +102,7 @@ def _watch(live, sid: str, skin: dict, check: dict, *, plan: dict | None = None,
       c.enableInput();
       window.__watch = c.watchGeometryCheck('__S__');
     })()""".replace("__SKIN__", json.dumps(skin)).replace("__CHECK__", json.dumps(check))
-       .replace("__PLAN__", json.dumps(plan or PLAN)).replace("__VIEW__", json.dumps(view))
+       .replace("__PLAN__", json.dumps(plan or PLAN))
        .replace("__GRACE__", json.dumps(grace_ms)).replace("__S__", sid), timeout=60)
     live.wait_for(f"window._vdbg && window._vdbg['gstage:{sid}']", timeout=90, what="the part's screen to open")
 
@@ -196,26 +195,22 @@ def _fea_assembly() -> tuple[dict, dict]:
 
 
 def test_fea_the_panel_shows_the_part_and_its_joins_with_no_control(live):
-    from test_model_card import _view
     sid = "info-fea"
     _size(live)
     skin, check = _fea_assembly()
-    _watch(live, sid, skin, check, view=_view())
+    _watch(live, sid, skin, check)
     _shot(live, "fea.png")
     _one_panel(live, sid)
     p = _panel(live, sid)
     assert p["shown"], p
     assert p["controls"] == [], p["controls"]
-    for fact in ("Size", "Unit", "Parts", "Check", "Parts & joins", "Bonded"):
+    for fact in ("Size", "Parts", "Check", "Parts & joins", "Bonded"):
         assert fact.lower() in p["text"].lower(), (fact, p["text"])
     body = _goes_on_and_the_chat_proceeds(live, sid)
     # the measured part as it stands: the file's unit, no join or repair answer of the panel's (the server's rule)
     assert body["unit"] == "mm" and "fea_pairs" not in body and "repair_goal" not in body, body
-    # "Your model" beside it is read-only too: its lines say what will be done, a change is said in the chat
-    card = live.evaluate(f"""(() => {{ const c = document.querySelector('#gstage-{sid} .ms-card');
-      return {{shown: !!c && !c.hidden, controls: c ? [...c.querySelectorAll('select, input, button, textarea')]
-        .map((e) => e.className) : []}}; }})()""")
-    assert card["shown"] and card["controls"] == [], card
+    # no "Your model" beside it any more, and no unit box (chat flow, 20 Dec): the unit is in the size row
+    assert "your model" not in p["text"].lower() and "read as" not in p["text"].lower(), p["text"]
     assert_clean(live, "the FEA panel")
 
 
@@ -358,21 +353,20 @@ def _stl_no_units() -> tuple[dict, dict]:
     return _skin(_tube(R_OUT, R_IN)), check
 
 
-def _unit_line(live, sid: str) -> str:
-    return live.evaluate(f"(document.querySelector('#gstage-{sid} .gc-panel .gc-unit-fact') || {{}}).textContent || ''")
+def _size_line(live, sid: str) -> str:
+    return live.evaluate(f"(document.querySelector('#gstage-{sid} .gc-panel .fea-size') || {{}}).textContent || ''")
 
 
 def test_an_stl_with_no_units_says_the_unit_is_guessed_and_the_chats_inches_change_the_sizes_and_the_run(live):
-    """Units as a fact (17 Dec): the panel says the unit it read the part in and the size in it, and that the unit was
-    guessed because the file has none. "it's in inches" in the chat changes the unit and the sizes on the panel, and
-    the answer the run gets, before the chat's Proceed starts it."""
+    """Units as a fact (17 Dec; chat flow, 20 Dec): the panel's Size row carries the unit the part was read in - no
+    unit box, no "guessed" line: Opus asks about a unit in the chat. "it's in inches" in the chat changes the unit and
+    the sizes on the panel, and the answer the run gets, before the chat's Proceed starts it."""
     sid = "info-stl-units"
     _size(live)
     skin, check = _stl_no_units()
     _watch(live, sid, skin, check)
     live.wait_for("window.__confirms.length >= 1", timeout=40, what="the part to go on by itself")
-    line = _unit_line(live, sid)
-    assert line.startswith("Read as millimetres · 120 × 60 × 38 mm") and "guessed: the file has no units" in line, line
+    assert _size_line(live, sid) == "120 × 60 × 38 mm"
     _one_panel(live, sid)
     # THE CHAT: "it's in inches" - the server records the unit from the words (Opus reads them) and the check says so
     live.evaluate("""(() => {
@@ -383,11 +377,8 @@ def test_an_stl_with_no_units_says_the_unit_is_guessed_and_the_chats_inches_chan
       document.getElementById('send-btn').disabled = false;
       document.getElementById('send-btn').click();
     })()""")
-    live.wait_for(f"(document.querySelector('#gstage-{sid} .gc-unit-v') || {{}}).textContent === 'inches'", timeout=20,
-                  what="the panel to read the part in inches")
-    line = _unit_line(live, sid)
-    assert line.startswith("Read as inches · 120 × 60 × 38 in (3.05 × 1.52 × 0.965 m)") and "as you said" in line, line
-    assert "guessed" not in line, line
+    live.wait_for(f"(document.querySelector('#gstage-{sid} .fea-size') || {{}}).textContent === '120 × 60 × 38 in'",
+                  timeout=20, what="the panel to read the part in inches")
     live.wait_for("window.__order.includes('amend')", timeout=20, what="the new unit to be sent on")
     live.wait_for("!!document.querySelector('#live-card .lc-go') && !document.querySelector('#live-card .lc-go').disabled",
                   timeout=30, what="the live card's Proceed")
@@ -465,7 +456,6 @@ def test_the_same_fea_part_shows_the_same_panel_whatever_the_timing(live, base_u
     screen the next time. The same part is uploaded three times here - the words already known when the check lands,
     the check landing before the words (the part alone, then its panel), and the words said while the check is still
     measuring - and each time the screen is the part and the same one panel, its Proceed the chat's only."""
-    from test_model_card import _view
     sid = "same-fea"
     _size(live)
     skin, check = _fea_assembly()
@@ -477,7 +467,7 @@ def test_the_same_fea_part_shows_the_same_panel_whatever_the_timing(live, base_u
         if n:
             live.open(f"{base_url}/ui", ready="document.getElementById('stage').children.length > 0")
             _size(live)
-        _watch(live, sid, skin, first or check, view=_view())
+        _watch(live, sid, skin, first or check)
         if first is before_words:
             # the part alone first - no panel, no card on it - and the words then open the FEA screen in its place
             assert live.evaluate(f"!!document.querySelector('#gstage-{sid}.part-view')")
@@ -536,9 +526,10 @@ def test_a_naming_that_never_lands_still_goes_on_by_itself_past_its_grace(live):
         live.evaluate("(async () => { const c = await import('/static/js/shell/composer.js'); c.setNamingGrace(null); })()")
 
 
-def test_a_doubtful_unit_goes_on_by_itself_and_says_the_other_reading_as_information(live):
+def test_a_doubtful_unit_goes_on_by_itself_with_the_unit_in_its_size(live):
     """A doubtful unit once stopped the screen until a unit was picked on the panel. Now it goes on with the unit the
-    file was read in, and the panel says the other reading in plain words: a correction is said in the chat."""
+    file was read in, the panel's Size row says it, and the other reading is Opus's to ask in the chat (chat flow,
+    20 Dec: no unit row)."""
     from test_fea_stage_hot_spots import _fea_check
     from test_geometry_stage_open_ends import R_IN, R_OUT, _skin, _tube
     sid = "info-unit"
@@ -547,7 +538,7 @@ def test_a_doubtful_unit_goes_on_by_itself_and_says_the_other_reading_as_informa
                              unit_suggestion={"unit": "m", "sizes": {"mm": "300 mm", "m": "300 m"}})
     _watch(live, sid, _skin(_tube(R_OUT, R_IN)), check)
     p = _panel(live, sid)
-    assert p["proceeds"] == [] and "300 m" in p["text"], p
+    assert p["proceeds"] == [] and _size_line(live, sid) == "300 × 100 × 100 mm" and "300 m " not in p["text"], p
     live.wait_for("window.__confirms.length === 1", timeout=30, what="the part to go on with its unit")
     assert live.evaluate("window.__confirms[0].unit") == "mm"
     assert_clean(live, "a doubtful unit")

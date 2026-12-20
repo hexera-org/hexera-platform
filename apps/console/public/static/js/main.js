@@ -18,7 +18,6 @@ import { cancelJob, finalizePartMatches, getChatHistory, getJob, getPartMatches,
 import { dispatch, resultSurface } from "./core/events.js";
 import { beginRun, get as getState, isTerminalStatus, set as setState, waitingCopy }
   from "./core/state.js";
-import { CheckProgress } from "./render/check_progress.js";
 import { Notice } from "./render/notice.js";
 import { openRepairPanel, openRepairResult } from "./render/repair.js";
 import { Stage, closeLightbox, openLightbox, setCancelHandler, setPlanCostHandler, setResultHandler }
@@ -326,8 +325,6 @@ configureComposer({
   // beside it (17 Dec) - the same screen every time; nothing else stands in for it
   geometryCheck: (sessionId, d, confirm, retry) => openGeometryStage(sessionId, d, confirm,
     { anchorEl: Stage.col(), retry }),
-  // the check's live line, in the conversation while the part is checked
-  checkProgress: (p, opts) => CheckProgress.show(Stage.col(), p, opts),
 });
 
 configureDispute({

@@ -40,7 +40,7 @@ import { NUMBERS_ONLY, pictureSrc, reviewEnd, reviewHtml, reviewMark } from "./r
 // the empty stage seats the upload button in its drop zone, and hands it back when it fills
 // the plan card's mesh rows in plain words, and the checks a user can act on
 import { cardChecks, planRows } from "./plan_card.js";
-import { runThinking, thinkingHtml } from "./thinking.js";
+import { STOPPED_HTML, markHtml } from "./thinking.js";
 const Run = createRunProgress();
 /* the progress box's header while a change to a delivered mesh is applied (Stage.changeRun) */
 export const CHANGE_TITLE = "Applying your change";
@@ -187,12 +187,19 @@ export const Stage = {
   // \(y^+=30\text{–}300\) an older stored reply may carry, and 40 m/s never split across a line.
   // The user's own words are shown exactly as they typed them.
   // `extra`: what a user's message carried ({attachments, faces, sid}) - drawn above their words, or alone
-  chat(role,text,who,extra){this.clearEmpty();const g=document.createElement('div');g.className='im '+(role==='user'?'user':'assistant');
+  // A message that reads as nothing (the part check's confirmation, said by no one: DESIGN "Chat content") is not drawn:
+  // null. A stopped reply keeps what was written and a small "Stopped" mark (msg.stopped).
+  chat(role,text,who,extra){const msg=extra&&extra.msg;
+    const shown=role==='user'?'':displayText(text,msg&&msg.check_mark);
+    if(role!=='user'&&!shown.trim()&&String(text||'').trim())return null;
+    this.clearEmpty();const g=document.createElement('div');g.className='im '+(role==='user'?'user':'assistant');
     if(role==='user'){const att=extra?attHtml(extra.attachments,extra.faces,extra.sid):'';
       g.innerHTML=`<div class="who">${esc(who||'You')}</div>${att}${String(text||'').trim()||!att?`<div class="bub">${mdBlock(text)}</div>`:''}`;}
     // A REPLY AS FORMATTED TEXT (core/format.mdChat): paragraphs, lists, bold and tables, never raw HTML
-    else g.innerHTML=`<div class="who">${esc(who||'Hexera')}</div><div class="txt md">${mdChat(prettyText(displayText(text,extra&&extra.msg&&extra.msg.check_mark)))}</div>`;
-    this.col().appendChild(g);this.scrollBottom(role==='user');
+    else g.innerHTML=`<div class="who">${esc(who||'Hexera')}</div><div class="txt md">${mdChat(prettyText(shown))}</div>${msg&&msg.stopped?STOPPED_HTML:''}`;
+    // (`extra.at`: the place this reply takes - its turn's, under the message it answers)
+    if(extra&&extra.at&&extra.at.isConnected)extra.at.replaceWith(g);else this.col().appendChild(g);
+    this.scrollBottom(role==='user');
     // a reply that just arrived, whole and checked, is typed out quickly (render/reveal.js); a reopened one shows whole
     if(role!=='user'&&extra&&extra.typed)typeOut(g.querySelector('.txt'));
     // THE WORKSPACE'S SHARE OF AN OPUS MESSAGE (contract 8.8): the packages hear it (steps), its cards are drawn under
@@ -221,11 +228,11 @@ export const Stage = {
     const was=wsReg.replacedCardEl(card,this.col());const c=this._cardEl(card);
     if(was){was.replaceWith(c);return c;}
     this.col().appendChild(c);this.scrollBottom();return c;},
-  // A REPLY ON ITS WAY (NOTE-18): the working mark where it will be (render/thinking.js); the composer removes it
-  // when the reply comes
+  // A REPLY ON ITS WAY: its place in the conversation, with the one still mark (render/thinking.js); the composer
+  // turns it into Opus's turn (createTurn) or removes it when the reply comes
   pending(){this.clearEmpty();const g=document.createElement('div');g.className='im assistant im-pending';
-    g.innerHTML=`<div class="who">Hexera</div><div class="txt" role="status">${thinkingHtml()}</div>`;
-    this.col().appendChild(g);runThinking(g);this.scrollBottom(true);return g;},
+    g.innerHTML=markHtml();
+    this.col().appendChild(g);this.scrollBottom(true);return g;},
   // THE CLOSING ACCOUNT of a finished run, in the same voice as every other turn (render/outcome.js)
   outcome(text,opts){this.clearEmpty();const g=document.createElement('div');g.className='im assistant';
     g.innerHTML=`<div class="who">Hexera</div><div class="txt">${outcomeHtml(displayText(text),opts)}</div>`;

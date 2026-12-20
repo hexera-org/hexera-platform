@@ -1,8 +1,8 @@
 # Responsibility: Verify the console takes no input outside the chat on a part Opus owns, BEFORE THE PLAN STEP (no
 # intake approval yet), where the card bug hid: no rule-written question buttons, no words sent in the user's name after
-# the part check went on, no run started by anything but the card's Proceed, the flow panel's settings Opus sets with
+# the part check went on (and nothing said for it), no run started by anything but the card's Proceed, the flow panel's settings Opus sets with
 # its own tools shown and never taken, and "This is acceptable" going to the chat. The routes with no Opus path (a
-# shell, a thermal model) keep their buttons and the confirm's pick-up.
+# shell, a thermal model) keep their buttons and say their way on when the confirm brings nothing.
 # Boundaries: the page's own modules (shell/composer.js, render/stage.js, viewer/geometry_stage.js, viewer/dispute.js);
 # only the network is stood in for. Ownership is the server's (application/engineer_chat.owns), said on the part
 # check's `opus` and on the card's `mesh_plan.engineer` (api/v1/chat OPUS_BRIEF).
@@ -20,7 +20,6 @@ OPUS_BRIEF = {"mesh_plan": {"engineer": True}, "title": "Mesh plan"}
 OLDER_BRIEF = {"purpose": "structural", "mesh_as": "shell", "title": "Mesh plan"}
 CHOICES = [{"label": "Static stress", "send": "Static stress", "soon": False},
            {"label": "Modal (coming soon)", "send": "Modal (coming soon)", "soon": True}]
-CONTINUE = "I confirmed the geometry check. Go on."
 
 
 def _chat_answers(live, sid: str, answer: dict) -> None:
@@ -95,7 +94,6 @@ def _confirm_flow(live, sid: str, *, opus: bool, next_turn: dict | None) -> None
       const st = await import('/static/js/core/state.js');
       st.set.sessionId('__S__');
       const C = await import('/static/js/shell/composer.js');
-      C.setPickupWaits([150, 150, 150]);
       C.enableInput();
       C.watchGeometryCheck('__S__');
     })()""".replace("__SKIN__", json.dumps(_skin())).replace("__CHECK__", json.dumps(check))
@@ -103,20 +101,24 @@ def _confirm_flow(live, sid: str, *, opus: bool, next_turn: dict | None) -> None
     live.wait_for("window.__confirmed !== null", timeout=90, what="the flow part to go on by itself")
 
 
-def test_nothing_is_sent_in_the_users_name_after_the_check_on_opus_part(live):
+def test_nothing_is_said_or_sent_after_the_check_on_opus_part(live):
+    # DESIGN "Chat content" (20 Dec): on Opus's part the check goes on in silence - no "Confirmed" block, no line of
+    # ours, no mark, no message in the user's name
     _confirm_flow(live, "or-pickup-opus", opus=True, next_turn=None)
+    live.settle(1.5)
+    got = live.evaluate("""({sent: window.__sent, said: [...document.querySelectorAll('#cc > .im')].map((e) => e.innerText.trim()),
+      marks: document.querySelectorAll('#cc .tk').length, open: !document.getElementById('chat-input').disabled})""")
+    assert got == {"sent": [], "said": [], "marks": 0, "open": True}, got
+    assert_clean(live, "the check going on, on Opus's part")
+
+
+def test_an_older_route_says_its_way_on_when_the_check_brings_nothing(live):
+    _confirm_flow(live, "or-pickup-older", opus=False, next_turn=None)
     live.wait_for("document.getElementById('cc').innerText.includes('did not come back')", timeout=30,
                   what="the plain line")
     live.settle(1.0)
-    assert live.evaluate("window.__sent") == [], "words were sent in the user's name on Opus's part"
-    assert live.evaluate("document.getElementById('chat-input').disabled") is False
-    assert_clean(live, "a lost turn after the check, on Opus's part")
-
-
-def test_an_older_route_still_asks_for_its_next_turn_after_the_check(live):
-    _confirm_flow(live, "or-pickup-older", opus=False, next_turn=None)
-    live.wait_for("window.__sent.length === 3", timeout=30, what="the three tries")
-    assert live.evaluate("window.__sent") == [CONTINUE] * 3
+    assert live.evaluate("window.__sent") == [], "words were sent in the user's name"
+    assert "Confirmed" not in live.evaluate("document.getElementById('cc').innerText")
     assert_clean(live, "a lost turn after the check, on an older route")
 
 
@@ -124,12 +126,11 @@ def test_a_turn_that_names_a_run_after_the_check_starts_nothing(live):
     sid = "or-no-start"
     _confirm_flow(live, sid, opus=True, next_turn={"session_id": sid, "reply": "Here is the plan.", "choices": [],
                                                    "done": True, "job_id": "run-from-confirm", "brief": OPUS_BRIEF})
-    live.wait_for("document.getElementById('cc').innerText.includes('Here is the plan.')", timeout=30,
-                  what="the turn after the check")
-    live.settle(1.0)
+    live.settle(1.5)
     got = live.evaluate("""(async () => ({job: (await import('/static/js/core/state.js')).get.jobId(),
-      boxes: document.querySelectorAll('#cc .proc').length}))()""")
-    assert got == {"job": None, "boxes": 0}, got
+      boxes: document.querySelectorAll('#cc .proc').length, text: document.getElementById('cc').innerText}))()""")
+    # nothing is started, and the confirm's turn says nothing on Opus's part (Opus speaks in its own turns)
+    assert got["job"] is None and got["boxes"] == 0 and "Here is the plan." not in got["text"], got
     assert_clean(live, "a turn naming a run after the check")
 
 
