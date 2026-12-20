@@ -605,6 +605,9 @@ INVENTORY: list[Group] = [
         EnvVar("STRIPE_WEBHOOK_SECRET", "", secret=True,
                help="whsec_... - proves an inbound webhook is Stripe's; the endpoint refuses "
                     "rather than trusting an unsigned body when this is blank"),
+        EnvVar("STRIPE_API_BASE", "", exposure="internal",
+               help="where the billing gateway sends its API calls; blank is Stripe's own API. "
+                    "Set only to point a local check at a fake provider"),
         EnvVar("CONSOLE_BASE_URL", "http://localhost:3000", kind="url",
                help="where Stripe returns the browser after checkout - the console's origin, "
                     "not the API's"),

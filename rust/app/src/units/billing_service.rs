@@ -1,6 +1,8 @@
 //! Glue from the front door to `billing-service-rs`: `GET /api/v1/billing/plans` and
 //! `GET /api/v1/billing` (`api/v1/billing.py` `read_plans`, `read_subscription`), from the settings
-//! `settings/plans.py` and `settings/billing.py` read and the organisation's subscription row.
+//! `settings/plans.py` and `settings/billing.py` read and the organisation's subscription row; the
+//! admin reads and writes beside them; and the routes that reach Stripe (`billing_stripe.rs`, over
+//! the gateway in `stripe_gateway.rs`).
 
 use std::collections::HashMap;
 
@@ -21,6 +23,10 @@ mod admin_repair_trace;
 mod admin_run_log;
 #[path = "admin_why.rs"]
 mod admin_why;
+#[path = "billing_stripe.rs"]
+mod billing_stripe;
+#[path = "stripe_gateway.rs"]
+mod stripe_gateway;
 
 async fn to_python(req: Request) -> Response {
     match python_api::original() {
@@ -41,7 +47,7 @@ fn limits_for(plan: &str) -> Result<[i64; 4], String> {
         int_env("RATE_LIMIT_PER_MINUTE", "240")?,
         0,
     ];
-    let over: [Option<i64>; 4] = match plan.trim().to_lowercase().as_str() {
+    let over: [Option<i64>; 4] = match py_compat::strip(plan).to_lowercase().as_str() {
         "starter" => [Some(50), Some(3), None, Some(1_000)],
         "team" => [Some(500), Some(10), Some(600), Some(10_000)],
         "enterprise" => [Some(10_000), Some(50), Some(3_000), Some(100_000)],
@@ -52,13 +58,13 @@ fn limits_for(plan: &str) -> Result<[i64; 4], String> {
 
 /// `billing.enabled()`.
 fn billing_enabled() -> bool {
-    !optional_env("STRIPE_API_KEY", "").trim().is_empty()
-        && !optional_env("STRIPE_WEBHOOK_SECRET", "").trim().is_empty()
+    !py_compat::strip(&optional_env("STRIPE_API_KEY", "")).is_empty()
+        && !py_compat::strip(&optional_env("STRIPE_WEBHOOK_SECRET", "")).is_empty()
 }
 
 /// `billing.price_for(plan)`: (subscription price, overage price).
 fn price_for(plan: &str) -> (String, String) {
-    match plan.trim().to_lowercase().as_str() {
+    match py_compat::strip(plan).to_lowercase().as_str() {
         "starter" => (
             optional_env("STRIPE_PRICE_STARTER", ""),
             optional_env("STRIPE_PRICE_STARTER_OVERAGE", ""),
@@ -93,7 +99,7 @@ fn read_plans() -> Result<Value, String> {
         "billing_enabled": enabled,
         "extra_credits": {
             "credits_per_pack": per_pack,
-            "purchasable": enabled && !extra_price.trim().is_empty() && per_pack > 0,
+            "purchasable": enabled && !py_compat::strip(&extra_price).is_empty() && per_pack > 0,
         },
     }))
 }
@@ -143,6 +149,19 @@ async fn read_subscription(organization_id: &str) -> Result<Value, String> {
 }
 
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    match route {
+        "POST /api/v1/webhooks/stripe" => return billing_stripe::webhook(req).await,
+        "POST /api/v1/billing/checkout"
+        | "POST /api/v1/billing/credits/checkout"
+        | "POST /api/v1/billing/plan"
+        | "POST /api/v1/billing/portal" => return billing_stripe::customer_route(route, req).await,
+        "GET /api/v1/admin/billing/organizations/{organization_id}/invoices"
+        | "POST /api/v1/admin/billing/organizations/{organization_id}/invoices"
+        | "POST /api/v1/admin/billing/meter/sweep" => {
+            return billing_stripe::admin_route(route, params, req).await;
+        }
+        _ => {}
+    }
     if route.starts_with("POST /api/v1/admin/") {
         return admin_write(route, params, req).await;
     }

@@ -33,6 +33,11 @@ STRIPE_API_VERSION: str = "2026-08-26.dahlia"
 #: JSON body.
 CONSOLE_BASE_URL: str = optional_env("CONSOLE_BASE_URL", "http://localhost:3000")
 
+#: WHERE THE GATEWAY SENDS ITS API CALLS. Blank (the ordinary state) is Stripe's own API; a value
+#: names another host speaking Stripe's REST API, which is how a local check runs the billing routes
+#: against a fake provider instead of a real account.
+STRIPE_API_BASE: str = optional_env("STRIPE_API_BASE", "")
+
 #: THE PRICE IDS, one per tier, resolved from configuration rather than written here.
 #:
 #: WHY THESE ARE NOT CONSTANTS IN THIS FILE. A price id names an object inside ONE Stripe account.

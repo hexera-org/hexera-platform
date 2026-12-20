@@ -44,9 +44,13 @@ class StripeBillingGateway:
     # process could not hold different keys.
 
     def __init__(self, api_key: str, *, api_version: str, webhook_secret: str,
-                 console_base_url: str):
+                 console_base_url: str, api_base: str = ""):
         import stripe
-        self._client = stripe.StripeClient(api_key, stripe_version=api_version)
+        # A BLANK api_base KEEPS THE SDK'S OWN DEFAULT (Stripe's API); a value replaces only the
+        # "api" address, which every call below goes through.
+        self._client = stripe.StripeClient(
+            api_key, stripe_version=api_version,
+            **({"base_addresses": {"api": api_base}} if api_base else {}))
         self._webhook_secret = webhook_secret
         self._console_base_url = console_base_url.rstrip("/")
 
@@ -278,4 +282,5 @@ def build_billing_gateway() -> BillingGateway:
         api_version=billcfg.STRIPE_API_VERSION,
         webhook_secret=billcfg.STRIPE_WEBHOOK_SECRET,
         console_base_url=billcfg.CONSOLE_BASE_URL,
+        api_base=billcfg.STRIPE_API_BASE.strip(),
     )
