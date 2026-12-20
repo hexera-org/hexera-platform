@@ -56,13 +56,17 @@ def _words_row(state: Mapping, lines: list[str]) -> list[dict]:
     words = [w for w in words if w]
     if not words:
         return []
-    said = [ln for ln in lines if ln.strip().lower().startswith(ASKED_LEAD)]
+    # (on Opus's run the result's lines are never read back for a status: only its own rows, engines/fea_engineer
+    # .tell_change, say what was done)
+    said = [] if _opus_run(state) else [ln for ln in lines if ln.strip().lower().startswith(ASKED_LEAD)]
     row: dict[str, Any] = {"ordinal": 0, "where": {"whole": True, "faces": []},
                            "asked": {"kind": "words", "words": "; ".join(words)}, "measured": []}
     told = _told(state)
     if told:
         # VER-any4: what the words set in the model, each with its own status (next best is "partly", never "done")
         row.update(_from_told(told, said))
+    elif _opus_run(state):
+        row.update(status="partly", said="", why_not=OPUS_UNMEASURED)
     elif said:
         row.update(status="done", said=" ".join(said))
     else:
@@ -137,6 +141,26 @@ def _unconfirmed(row: dict, *, local: bool = False) -> None:
     row["why_not"] = UNMEASURED
 
 
+def _opus_run(state: Mapping) -> bool:
+    """The run Opus built and reviewed (an FEA solid on engines/fea_engineer, a flow on cfd_engineer's hex core), read
+    from its workspace as pipeline/graph.engineer_delivered reads it. Never raises."""
+    ws = str((state or {}).get("openfoam_workspace") or "")
+    if not ws:
+        return False
+    try:
+        from meshpipeline.engines.cfd_engineer import is_engineer_cfd
+        from meshpipeline.engines.fea_engineer import is_engineer_workspace
+        return bool(is_engineer_workspace(ws) or is_engineer_cfd(ws))
+    except Exception:  # noqa: BLE001 - unknown: the older route's rows
+        return False
+
+
+#: ON OPUS'S RUN, a mark (or words) its own rows say nothing of: its result's sentences are never read back for a
+#: status (reviewer_render 15). Not claimed done, nor claimed not done ("partly", the unconfirmed status), and why
+OPUS_UNMEASURED = "Nothing measured in this run confirms this change; Opus's report says what it did."
+
+
+# (the older routes only - a shell, shell + solid: their own measured sentences read back, mark_measure.change_words)
 _CHANGED_LINE = re.compile(r"the last mesh had about ([\d.]+) mm there; this one has about ([\d.]+) mm", re.I)
 _KEPT_LINE = re.compile(r":\s*(?:not changed|it moved the other way)\b", re.I)
 
@@ -216,6 +240,10 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
             elif row["asked"]["kind"] == "words" and _told(state or {}, str(n.get("text") or "")):
                 # VER-any4: a mark whose words were read into the model: what each thing they set became
                 row.update(_from_told(_told(state or {}, str(n.get("text") or "")), []), measured=[])
+            elif _opus_run(state or {}):
+                # OPUS'S RUN: a mark is judged by Opus's structured rows only (engines/fea_engineer.tell_change, the
+                # checker's verdict with the numbers measured before and after) - never by our own sentence read back
+                row.update(status="partly", said="", measured=[], why_not=OPUS_UNMEASURED)
             else:
                 # VER-mark36: a line is this mark's only when its faces are this mark's alone (two marks on faces of
                 # the same name cannot be told apart by a line), and it is "done" only when it says a measured change

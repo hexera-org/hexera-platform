@@ -42,17 +42,24 @@ def _brief_of(monkeypatch, session, *, offered: bool):
 
 
 # ---------------------------------------------------------------------------------------- 2. Proceed after a change
-def test_a_change_plan_on_a_delivered_mesh_offers_proceed(monkeypatch):
+# (since 18-19 Dec Proceed is the part's one live card's, put up from Opus's plan by its turn - engineer_chat._plan_card,
+# tests/unit/workspace/test_live_walk_fixes for the change card on a delivered mesh - and Opus's brief carries only the
+# engineer flag: no Proceed line, no plan rows of its own, whatever the request text or the card says)
+def test_a_change_plan_on_a_delivered_mesh_leaves_proceed_to_the_card(monkeypatch):
+    from meshpipeline.api.v1 import chat
+    from meshpipeline.application import engineer_chat as EC
+    monkeypatch.setattr(EC, "owns", lambda s: True)
     got = _brief_of(monkeypatch, _session(), offered=True)
-    assert got["proceed_ask"] and got["mesh_plan"] == {"engineer": True, "plan": "Holes 0.6 -> 1.2 mm, plate 2 -> 4 mm"}
+    assert "proceed_ask" not in got and got["mesh_plan"] == chat.OPUS_BRIEF["mesh_plan"]
 
 
-def test_a_change_plan_offers_proceed_once_the_run_cleared_the_request(monkeypatch):
-    # live run 2: after the first run request_txt is "" and build_brief has no card - Proceed never came back
-    got = _brief_of(monkeypatch, _session(job_id=None), offered=True)
-    assert got["proceed_ask"] and got["mesh_plan"]["engineer"]
+def test_a_change_plan_brief_is_the_same_once_the_run_cleared_the_request(monkeypatch):
+    # live run 2: after the first run request_txt is "" - the brief is Opus's either way, the card offers Proceed
+    from meshpipeline.application import engineer_chat as EC
+    monkeypatch.setattr(EC, "owns", lambda s: True)
+    after = _brief_of(monkeypatch, _session(job_id=None), offered=True)
     first = _brief_of(monkeypatch, _session(job_id=None, request_txt="mesh it"), offered=True)
-    assert first["proceed_ask"]                                       # the first plan, before any run
+    assert after == first and "proceed_ask" not in after and after["mesh_plan"]["engineer"]
 
 
 def test_the_history_never_serves_the_old_card_on_the_engineers_session(monkeypatch):

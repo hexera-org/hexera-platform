@@ -119,7 +119,9 @@ def test_one_mark_per_picked_face_as_the_changes_box_sends_it():
 
 
 def _route(monkeypatch, *, send_change):
-    """chat_message with its authority, intake node and stores stubbed: the node asks for the send-back."""
+    """chat_message with its authority, intake node and stores stubbed: the node asks for the send-back. The part is
+    one with no Opus path (a shell: engineer_chat.owns false), the only parts the older intake's send-back still
+    serves - on a part Opus owns every message is Opus's turn (api/v1/chat._opus_turn) and this path is never reached."""
     import meshpipeline.agents.intake.agent as intake
     from meshpipeline.agents.intake import message as msg
     from meshpipeline.api.v1 import chat as C
@@ -128,6 +130,14 @@ def _route(monkeypatch, *, send_change):
     async def picked(sid, faces, owner, org):
         return [dict(f) for f in FACES[:1]]
     monkeypatch.setattr(C, "_picked_faces", picked)
+
+    async def not_opus(*a, **k):
+        return None
+
+    async def nothing(*a, **k):
+        return False
+    monkeypatch.setattr(C, "_opus_turn", not_opus)
+    monkeypatch.setattr(C, "_go_on_by_itself", nothing)
 
     async def accept(inbound, **kw):
         return SimpleNamespace(status=None, write_reply="", answered=False, previous_run=None,

@@ -2,7 +2,10 @@
 #   owns (engineer_chat.owns), words and marks sent on a finished mesh - a change or the "good enough" box - go into
 #   Opus's conversation through the one Opus path (api/v1/chat._engineer_reply), with each mark's faces; no word rule
 #   reads them (mark_asks, asks_change, size_step), no fixed "the rest stays as it is" is said and no old reviewer run
-#   starts. A shell part keeps the older path. Before the plan step (no approval, no job) the early route is used.
+#   starts. The "good enough" box (mode accept) is Opus's turn too: no older-reviewer second look, so no `user_dispute`
+#   run is ever made on an Opus part. Every step of an Opus part goes there: before the plan step (no approval, no job),
+#   after the part check opened again, and a change card the older path put up before (its Proceed). A shell part keeps
+#   the older path.
 # Boundaries: unit-level with fakes; Opus's own turn (engineer_chat.ask) and the older path's replies have their own tests.
 from __future__ import annotations
 
@@ -89,8 +92,10 @@ def opus(monkeypatch):
     monkeypatch.setattr(face_pick, "current", lambda sid: (_plate(), 1.0))
     monkeypatch.setattr(chat, "_engineer_reply", got.asked)
     monkeypatch.setattr(SIM, "_card_of", AsyncMock(return_value=None))
-    for mod, name in ((MA, "for_flags"), (CR, "asks_change"), (CR, "size_step"), (change_reply, "written"),
-                      (dispute_operation, "dispatch_or_record_failure")):
+    for mod, name in ((MA, "for_flags"), (CR, "asks_change"), (CR, "size_step"), (CR, "one_place_words"),
+                      (CR, "card_rows"), (change_reply, "written"), (dispute_operation, "dispatch_or_record_failure"),
+                      (dispute_operation, "claim"), (CR, "review_payload"), (SIM, "_second_look"),
+                      (SIM, "_change_request"), (SIM, "_on_the_card")):
         monkeypatch.setattr(mod, name, _refuse(name))
     return got
 
@@ -105,7 +110,7 @@ async def test_words_and_marks_on_opus_part_go_to_opus_with_the_marked_faces(opu
                        "flags": [_mark(0.048, 0.045, 0.0, 0.005, note="and here", ask="finer")]})
     opus.asked.assert_awaited_once()
     kw = opus.asked.await_args.kwargs
-    assert kw["session"] is opus.session and kw["early"] is None
+    assert kw["session"] is opus.session and "early" not in kw
     assert WORDS in kw["text"] and 'their words there: "and here"' in kw["text"] and "button: finer" in kw["text"]
     assert [f["id"] for f in kw["faces"]] == ["Face_1", "Face_2"] and all("sig" in f for f in kw["faces"])
     # the person's side is kept before Opus answers; Opus's answer comes as the chat's engineer reply
@@ -114,13 +119,27 @@ async def test_words_and_marks_on_opus_part_go_to_opus_with_the_marked_faces(opu
     assert [f.id for f in out.faces] == ["Face_1", "Face_2"]
     # nothing promised before Opus has read it - no fixed "the rest stays as it is"
     assert out.reply == "" and "stays as it is" not in kw["text"]
+    # ...and the console waits for Opus's answer by its key, as after a chat send
+    assert out.engineer_reply == "k1"
 
 
 async def test_the_good_enough_box_on_opus_part_is_opus_s_second_look(opus):
+    # (the older reviewer's second look - _second_look -> review_payload -> a `user_dispute` run - is refused by the
+    # fixture: on Opus's part it is never reached)
     out = await _send({"comment": "only the surface pressure matters to me", "mode": "accept"})
     kw = opus.asked.await_args.kwargs
     assert "good enough for your study" in kw["text"] and "only the surface pressure matters to me" in kw["text"]
     assert kw["faces"] == [] and out.kind == SIM.KIND_OPUS and out.job_id is None
+    assert out.engineer_reply == "k1"
+
+
+async def test_a_change_card_the_older_path_put_up_goes_to_opus_on_its_proceed(opus):
+    # a change card put up before the part was Opus's, pressed now: what it held is said to Opus; nothing is dispatched
+    out = await _send({"comment": WORDS, "flags": [_mark(0.048, 0.045, 0.0, 0.005)]}, pressed=True)
+    kw = opus.asked.await_args.kwargs
+    assert kw["text"].startswith("[They pressed Proceed on a change card") and WORDS in kw["text"]
+    assert [(r, c) for _s, r, c in opus.kept] == [("user", "Proceed")]
+    assert out.kind == SIM.KIND_OPUS and out.job_id is None
 
 
 async def test_a_message_opus_could_not_take_is_said_plainly(opus):
@@ -129,12 +148,26 @@ async def test_a_message_opus_could_not_take_is_said_plainly(opus):
     assert out.reply == EC.NO_ANSWER and out.job_id is None
 
 
-async def test_before_the_plan_step_the_send_back_takes_opus_s_early_route(opus):
-    # (the guard on an Opus part before the plan step: geometry_source set, no intake approval, no job)
+async def test_before_the_plan_step_the_send_back_and_its_marks_go_to_opus(opus):
+    # THE STAGE BEFORE THE PLAN STEP (no intake approval, no job on the session - the card bug's stage): Opus owns the
+    # part from the upload on, so its marks and words are Opus's there too - no word rule, no code-written row
     opus.session = _session(job_id=None, intake_gate={}, purpose="", dimensionality="")
-    assert not EC.applies(opus.session) and EC.early_route(opus.session) == EC.EARLY_FEA
-    await _send({"comment": WORDS})
-    assert opus.asked.await_args.kwargs["early"] == EC.EARLY_FEA
+    assert not EC.applies(opus.session) and EC.early_route(opus.session) == EC.EARLY_FEA and EC.owns(opus.session)
+    out = await _send({"comment": WORDS, "flags": [_mark(0.048, 0.045, 0.0, 0.005, ask="finer")]})
+    kw = opus.asked.await_args.kwargs
+    assert kw["session"] is opus.session and WORDS in kw["text"] and "button: finer" in kw["text"]
+    assert out.kind == SIM.KIND_OPUS and out.card is None
+
+
+async def test_after_the_part_check_opened_again_the_send_back_is_still_opus_s(opus):
+    # an FEA solid whose part check was opened again after its run: neither the plan step's (applies) nor the early
+    # route's, and still Opus's part (owns) - its send-back never falls to the older path
+    gate = {"approval": {"payload": {"job_id": str(PARENT)}, "status": ap.DISPATCHED, "part_reopened": True}}
+    opus.session = _session(intake_gate=gate)
+    assert not EC.applies(opus.session) and EC.early_route(opus.session) is None and EC.owns(opus.session)
+    out = await _send({"comment": WORDS, "mode": "accept"})
+    opus.asked.assert_awaited_once()
+    assert out.kind == SIM.KIND_OPUS
 
 
 async def test_a_shell_part_keeps_the_older_path(opus, monkeypatch):

@@ -1,4 +1,4 @@
-# Responsibility: Pin VER-mark33 (11 Dec): a mark asked finer ALONG AN EDGE on a delivered solid FEA mesh is made as a band along the whole edge through the mark (never a round patch on it) - the reader's "along": "edge" or the words, the edge followed to the part's corners, the spot kept when no edge runs through the mark, and the row's plain words.
+# Responsibility: Pin VER-mark33 (11 Dec): a mark asked finer ALONG AN EDGE on a delivered solid FEA mesh is made as a band along the whole edge through the mark (never a round patch on it) - the reader's "along": "edge" (no word rule), the edge followed to the part's corners, the spot kept when no edge runs through the mark, and the row's plain words.
 # Boundaries: the wedge plate of test_fea_edge_band, meshed in-process by gmsh; the mark reader's model is not called (its checked answer is).
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ def _ask(**kw) -> dict:
             "radius_m": 0.003, "faces": [], "picked": False, "words": "", **kw}
 
 
-def test_the_reader_says_along_an_edge_and_the_words_stand_when_no_model_read_them():
+def test_the_reader_says_along_an_edge_and_no_word_rule_reads_it_when_no_model_read_them():
     assert MI._one({"kind": "finer", "factor": 0.5, "along": "edge"}, "solid") == {"kind": "finer", "factor": 0.5,
                                                                                    "along": "edge"}
     assert "along" not in MI._one({"kind": "coarser", "factor": 2.0, "along": "edge"}, "solid")
@@ -31,9 +31,11 @@ def test_the_reader_says_along_an_edge_and_the_words_stand_when_no_model_read_th
     assert '"along"' not in MI.messages(items, route="shell")[0]["content"]
     assert FLR.along_edge(_ask(along="edge"))
     assert not FLR.along_edge(_ask()) and not FLR.along_edge(_ask(words="finer here"))
-    assert FLR.along_edge(_ask(words="make it finer along the trailing edge"))
-    assert FLR.along_edge(_ask(words="2 mm on the whole rim", kind="size", size_mm=2.0))
-    # the model read the mark and did not say along: its reading stands over the words
+    # (fea.md R6, 19 Dec: the `_ALONG` word rule is gone - "along" is the reading's alone; unread, the spot)
+    assert not FLR.along_edge(_ask(words="make it finer along the trailing edge"))
+    assert not FLR.along_edge(_ask(words="2 mm on the whole rim", kind="size", size_mm=2.0))
+    assert not hasattr(FLR, "_ALONG")
+    # the model read the mark and did not say along: its reading stands
     assert not FLR.along_edge(_ask(words="finer, not along the edge", understood="Finer at this spot."))
     assert not FLR.along_edge(_ask(kind="coarser", factor=2.0, along="edge"))
 

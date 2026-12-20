@@ -1,6 +1,6 @@
 # Responsibility: VER-any2..4 - the words of a change sent back on a delivered mesh read into the session's model spec at the change run's start (the same reader the intake uses), folded as edits, and each thing they asked told with the result: applied with its number, the next best and why, or not possible yet and the way on.
 # Boundaries: reads this run's notes (contracts/user_notes: the ones with this change's `change_of`), the session's spec record (application/model_spec) and the measured facts; writes the record's edits and its per-job reading, and in the workspace the change's rows (FILE) and its result lines (contracts/user_notes.record_remark). It meshes nothing and never fails a run: a reading that cannot be made leaves the run as it was and says so.
-# Collaborates with: agents/intake/model_spec_reader + brief_reader (the reader), application/pipeline_run (at_run_start), engines/fea_driver (tell, whole_why), engines/cfd_requirements (tell_flow, absorb), engines/fea_local_rework / engines/shell_mark (no local change when the spec changes), application/mark_results (the rows).
+# Collaborates with: agents/intake/model_spec_reader + brief_reader (the reader), application/pipeline_run (at_run_start, never on Opus's runs: opus_reads), engines/fea_driver (tell, whole_why), engines/cfd_requirements (tell_flow, absorb), engines/fea_local_rework / engines/shell_mark (no local change when the spec changes), application/mark_results (the rows).
 """ANYTHING SAID ON A DELIVERED MESH IS READ INTO THE MODEL (docs/RULES.md VER-any2..VER-any4).
 
 VER-any2  At the start of a change run the words of THIS change (each note with this run's `change_of`: its text, the
@@ -315,6 +315,25 @@ def folded(record: Mapping, reading: Mapping, *, job_id: str, extra: Sequence[Ma
                      "at": now}
     out[READS_KEY] = dict(sorted(reads.items(), key=lambda kv: float((kv[1] or {}).get("at") or 0))[-MAX_READS:])
     return out
+
+
+def opus_reads(state: Mapping | None, *, engine: str = "") -> bool:
+    """WHETHER OPUS READS THIS RUN'S CHANGE ITSELF (19 Dec, older-routes clean-out): an FEA solid run on the AI mesh
+    engineer (engines/fea_driver.driver_for -> engines/fea_engineer.drive: every note's words and picks are its turn,
+    fea_engineer.turn_input) or a flow run on its hex core (engines/cfd_engineer.engineer_reads_words, `engine` the
+    pinned one). Then nothing here reads them first - no separate MarkIntent model and no mark_asks word rules
+    (at_run_start is not called). A typed engine other than the hex core keeps its own reading, as do the kept routes
+    (a shell, shell + solid, ECXML thermal). Never raises: unknown is not Opus's run."""
+    try:
+        from meshpipeline.engines import cfd_engineer as CE
+        from meshpipeline.engines import fea_driver as FD
+        from meshpipeline.engines import fea_engineer as FE
+        if FD.driver_for(dict(state or {})) is FE.drive:
+            return True
+        return CE.engineer_reads_words(str(engine or ""), state)
+    except Exception:  # noqa: BLE001
+        logger.warning("change spec: whether the run is Opus's was not read", exc_info=True)
+        return False
 
 
 def at_run_start(session_id: str, notes: Any, *, job_id: str, owner_id: str = "", route: str = "",
@@ -713,5 +732,6 @@ def told_rows(ws: Path | str | None) -> list[dict]:
 
 __all__ = ["EDIT_TAG", "FILE", "FLOW_WAY", "FLOW_WHY", "MAX_READS", "NOTES_OWN_OPTIONS", "READS_KEY", "RULE_READ",
            "RULE_TOLD", "RULE_WHOLE", "STATE_KEY", "UNREAD_WORDS", "WHOLE_CLAUSE", "WHOLE_WORDS", "absorb", "applies",
-           "asks_more_than_sizes", "at_run_start", "change_job", "folded", "kept_path", "lines", "of_state", "pinned",
+           "asks_more_than_sizes", "at_run_start", "change_job", "folded", "kept_path", "lines", "of_state", "opus_reads",
+           "pinned",
            "read", "read_sync", "rows_of", "state_marks", "tell", "told_rows", "whole_why", "words_of"]

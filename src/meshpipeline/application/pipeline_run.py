@@ -1019,8 +1019,11 @@ async def _run_async(req: JobRequest) -> dict:
             _route = (_SPEC.ROUTE_FEA if purpose == _FEA else
                       _SPEC.ROUTE_FLOW if initial_state.get("flow_topology") else "")
             from meshpipeline.application import mark_intent as _MI
-            # (the thermal stage has no spec: its notes as before)
-            if _route and (_CS.words_of(req.user_notes)[1] or _MI.items_of(req.user_notes)):
+            # (the thermal stage has no spec: its notes as before). OPUS'S RUN (an FEA solid on engines/fea_engineer, a
+            # flow on cfd_engineer's hex core) reads every word and mark of the change itself (fea_engineer.turn_input,
+            # cfd_engineer.engineer_reads_words): no separate MarkIntent model, nor its mark_asks word rules, there
+            if _route and not _CS.opus_reads(initial_state, engine=str(_pinned_engine or "")) \
+                    and (_CS.words_of(req.user_notes)[1] or _MI.items_of(req.user_notes)):
                 await _say_reading(_SPEC.READING_WORDS, "change-read")
                 # VER-any6: the marks' own words read for what they mean, with the route the mesh was made on
                 _mroute = ("flow" if _route == _SPEC.ROUTE_FLOW else

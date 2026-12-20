@@ -336,7 +336,12 @@ configureDispute({
   onRerun: (id, message, disputedJobId, sessionId) => attachJob(id,
     { message, origin: sessionId || getState.runOrigin(disputedJobId), change: true }),
   // it waits on the card: our line in the chat, and the card's Proceed
-  onWaits: (d) => { if (d.reply) Stage.chat("assistant", d.reply); noteCard(d.card); },
+  // (on a part Opus owns, Opus answers it in the chat: its reply is waited for as after a send)
+  onWaits: (d) => {
+    if (d.reply) Stage.chat("assistant", d.reply);
+    if (d.engineer_reply) resumeEngineerReply(d.session_id, d.engineer_reply);
+    noteCard(d.card);
+  },
 });
 
 /* what "stop this run" means: ask first, then the API. The ending arrives through the stream and

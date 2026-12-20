@@ -1097,13 +1097,14 @@ async def send_change(job_id: uuid.UUID, body: DisputeIn, *, owner_id: str, plan
     if len(body.flags) > polcfg.DISPUTE_MAX_FLAGS:
         raise HTTPException(422, f"Too many flagged regions (max {polcfg.DISPUTE_MAX_FLAGS})")
     _mode = body.mode if body.mode in ("rebuild", "accept") else "rebuild"
-    if not pressed:
-        # OPUS'S PART: the words and the marks are Opus's to read (a card pressed holds what was sent before this)
-        opus = await _to_opus(job_id, body, mode=_mode, owner_id=owner_id, organization_id=organization_id,
-                              from_chat=from_chat)
-        if opus is not None:
-            opus.card = await _card_of(opus.session_id, owner_id) if opus.session_id else None
-            return opus
+    # OPUS'S PART: the words and the marks are Opus's to read, a change and the "good enough" box's second look alike -
+    # nothing below runs there (no word rule, no code-written card row, no older reviewer run: no `user_dispute`). A
+    # change card pressed there is one the older path put up before the part was Opus's: what it holds goes to Opus too
+    opus = await _to_opus(job_id, body, mode=_mode, owner_id=owner_id, organization_id=organization_id,
+                          from_chat=from_chat, pressed=pressed)
+    if opus is not None:
+        opus.card = await _card_of(opus.session_id, owner_id) if opus.session_id else None
+        return opus
 
     # BUILT BEFORE THE TRANSACTION, because it is what the operation is identified by. This is the
     # same dict that is dispatched below - identity and intent cannot drift apart if there is only
@@ -1166,7 +1167,8 @@ def _tied_marks(session_id: str, flags: list[dict]):
     return CR.resolve_marks(fm, flags, scale=scale, span_factor=polcfg.VIEWER_FLAG_SPAN_FACTOR), fm is None
 
 
-def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool) -> str:
+def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_job: str, marks_lost: bool,
+                     pressed: bool = False) -> str:
     """What Opus reads for a send-back: where it was sent from, the person's words as typed, then a line per mark - the
     faces it ties and what they put on it (its own words, its button, a size typed beside it), as sent. Facts only:
     nothing here reads what they mean - that is Opus's to read."""
@@ -1174,12 +1176,14 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
 
     n = len(flags)
     if mode == "accept":
-        head = (f"[Sent on the delivered mesh (run {of_job}) from its box \"is this mesh good enough for your study?\": "
-                "the box told them the same mesh is checked again against what they say, and delivered if it holds "
-                "up. Their words:]")
+        head = (f"[Sent on the delivered mesh (run {of_job}) from its box \"Is this mesh good enough for your study?\" "
+                "(shown when the mesh was held back): they say why it is good enough for them. Their words:]")
     else:
         head = (f"[Sent back on the delivered mesh (run {of_job})"
                 + (f", with {n} mark{'' if n == 1 else 's'} on it" if n else "") + ". Their words:]")
+    if pressed:
+        head = ("[They pressed Proceed on a change card put up for this part before you had it; it starts nothing "
+                "by itself. What the card held follows.]\n" + head)
     lines = [head, str(comment or "").strip() or "(no words, only the marks)"]
     for i, f in enumerate(flags, 1):
         m = marks[i - 1] if i - 1 < len(marks) else None
@@ -1197,15 +1201,18 @@ def _send_back_words(comment: str, flags: list[dict], marks, *, mode: str, of_jo
 
 
 async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: str, organization_id: str,
-                   from_chat: bool) -> DisputeOut | None:
+                   from_chat: bool, pressed: bool = False) -> DisputeOut | None:
     """A SEND-BACK ON OPUS'S PART IS A TURN OF OPUS'S (19 Dec: Opus governs every step; send-back is conversational -
     any words at a mark, Opus reads the intent). On a part Opus owns (engineer_chat.owns) the person's words, each mark
     with what was put on it, and the faces the marks tie go into Opus's conversation the one way a message after a run
     does (api/v1/chat._engineer_reply -> engineer_chat.ask). Opus reads what they want and answers in the chat; a change
     it plans goes on the part's card (a change of the delivered mesh) and only that card's Proceed builds it, under
-    Opus's own review - the second look. No word rule reads the request here and nothing is promised. None when the part
-    is not Opus's (a shell, shell + solid, ECXML, a drawing, electronics: the older path answers), or while Opus's chat
-    takes no message (the part check opened again after the run: the part check speaks first)."""
+    Opus's own review. The "good enough" box (mode accept) is the same: Opus looks at the delivered mesh against what they
+    say and answers - the second look is Opus's, never the older reviewer's. No word rule reads the request here and
+    nothing is promised. Every step of a part Opus owns is Opus's, before the plan step and after the part check opened
+    again included (as the chat: api/v1/chat._opus_turn). `pressed`: a change card the older path put up (before the
+    part was Opus's) was pressed - what it holds is said to Opus, and only Opus's own card starts a run. None only when
+    the part is not Opus's (a shell, shell + solid, ECXML, a drawing, electronics: the older path answers)."""
     from meshpipeline.api.v1 import chat as CHAT
     from meshpipeline.application import change_request as CR
     from meshpipeline.application import engineer_chat as EC
@@ -1224,29 +1231,27 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
                 session = None
     if session is None or not await asyncio.to_thread(EC.owns, session):
         return None
-    applies = await asyncio.to_thread(EC.applies, session)
-    early = None if applies else await asyncio.to_thread(EC.early_route, session)
-    if not applies and early is None:
-        return None
     sid = str(session.id)
     flags = [f.model_dump(exclude_none=True) for f in body.flags]
     marks, lost = await asyncio.to_thread(_tied_marks, sid, flags)
     faces = CR.faces_of(marks)
-    text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost)
+    text = _send_back_words(body.comment or "", flags, marks, mode=mode, of_job=str(job_id), marks_lost=lost,
+                            pressed=pressed)
     if not from_chat:
         # the person's side in the conversation first (the chat keeps its own message itself), so Opus's answer follows it
-        said = CR.said_in_chat(body.comment, marks=len(flags),
-                               where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
+        said = "Proceed" if pressed else CR.said_in_chat(
+            body.comment, marks=len(flags), where=CR.ChangeFacts(kind=CR.KIND_CHANGE, words="", faces=faces).where())
         async with get_db() as db:
             await repo.append_message(db, session.id, "user", said)
             await db.commit()
     got = await CHAT._engineer_reply(repo, owner_id, session.id, organization_id, text=text, faces=faces,
-                                     session=session, early=early)
+                                     session=session)
     key = str(getattr(got, "engineer_reply", "") or "")
     logger.info("send-back on run %s to Opus (%s, %d mark(s), %d face(s)) - session=%s key=%s", job_id, mode,
                 len(flags), len(faces), sid, key or "not queued")
     return DisputeOut(job_id=None, dispute_of=job_id, flags=len(body.flags), kind=KIND_OPUS,
                       reply=str(getattr(got, "reply", "") or "") if got is not None else EC.NO_ANSWER,
+                      engineer_reply=key or None,
                       faces=[DisputeFace(id=str(f["id"]), label=str(f.get("label") or "")) for f in faces],
                       marks_not_on_the_part=[m.ordinal for m in marks if not m.tied] if not lost else [],
                       session_id=sid, last_run_minutes=CR.minutes_of(_run_start(parent),

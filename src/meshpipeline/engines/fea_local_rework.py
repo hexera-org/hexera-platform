@@ -1,5 +1,5 @@
 # Responsibility: VER-mark24 - a change asked at marks on a delivered solid FEA mesh made THERE, on that mesh (engines/gmsh/fea_region_tools), instead of a new mesh of the whole part.
-# Boundaries: reads the run's notes (the marks, application/change_request), the previous job's delivered mesh (engines/mark_measure.previous_mesh) and the run's staged CAD; writes the run's mesh files and quality.json as the route's adapter does; plans nothing. Off unless FEA_LOCAL_REWORK=on; any ask it cannot make locally leaves the run to rebuild as before.
+# Boundaries: reads the run's notes (the marks, application/change_request), the previous job's delivered mesh (engines/mark_measure.previous_mesh) and the run's staged CAD; writes the run's mesh files and quality.json as the route's adapter does; plans nothing. Any ask it cannot make locally leaves the run to rebuild as before. Never on Opus's runs (engines/fea_engineer does not call it): only engines/fea_driver.drive's own plan reaches it.
 # Collaborates with: engines/fea_driver.drive (calls it after the plan is written, delivers what it wrote), engines/gmsh/fea_region_tools (the tools), engines/mark_measure (VER-mark21: the change lines are measured on the files written here), engines/mark_rework.add_results (the marks' rows).
 """A MARKED CHANGE ON A SOLID FEA MESH IS MADE THERE (docs/RULES.md VER-mark24).
 
@@ -56,9 +56,6 @@ _FACE = re.compile(r"^Face_(\d+)$")
 #: as before, and said. Coarser is never banded.
 RULE_BAND = "VER-mark33"
 BAND_REACH = 3.0
-#: the word rules' reading when no model read the mark (the model's "along" stands when it did)
-_ALONG = re.compile(r"\balong\b[^.;]*\b(edge|rim|lip)\b|\b(trailing|leading)[ -]edge\b"
-                    r"|\b(whole|entire|full|all the) (edge|rim)\b", re.I)
 BAND_NO_EDGE = "no edge of the part runs through the mark, so it was made at the spot"
 BAND_REFUSED = "a band along the edge was tried first and could not be made, so it was made at the spot"
 
@@ -123,13 +120,10 @@ def local_asks(state: Mapping | None) -> list[dict] | None:
 
 
 def along_edge(ask: Mapping) -> bool:
-    """VER-mark33: whether a mark's finer / size ask runs along the edge at it: the model's reading ("along": "edge"),
-    else - no model read it - the words themselves."""
-    if ask.get("kind") not in ("finer", "size"):
-        return False
-    if ask.get("along") == "edge":
-        return True
-    return not ask.get("understood") and bool(_ALONG.search(str(ask.get("words") or "")))
+    """VER-mark33: whether a mark's finer / size ask runs along the edge at it - the reading of the mark's words
+    ("along": "edge", application/mark_intent) alone. No word rule reads the words for it: with no reading the change
+    is made at the spot."""
+    return ask.get("kind") in ("finer", "size") and ask.get("along") == "edge"
 
 
 def band_plan(RT, mesh, ask: Mapping, core, spot: Mapping) -> dict | str:

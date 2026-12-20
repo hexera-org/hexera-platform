@@ -1546,8 +1546,8 @@ RULE_SPOT = "VER-mark13"
 def _spot_of(m: Mapping, words: str = "") -> dict:
     """VER-mark13: a mark placed by a click (no faces picked) is a SPOT - {"spot_m": [x, y, z, radius]} (metres), so a
     route that can size inside a ball changes the spot only, never the whole face it lies on; {} for picked faces.
-    VER-mark35: "spot_along" when its finer / size ask runs ALONG THE EDGE through it (the reader's "along": "edge",
-    else the words themselves: engines/fea_local_rework.along_edge) - a band along that edge, not a ball."""
+    VER-mark35: "spot_along" when its finer / size ask runs ALONG THE EDGE through it (the reader's "along": "edge":
+    engines/fea_local_rework.along_edge, no word rule) - a band along that edge, not a ball."""
     c, r = m.get("center_m"), m.get("radius_m")
     if m.get("picked") or not isinstance(c, (list, tuple)) or len(c) != 3 or not r:
         return {}
