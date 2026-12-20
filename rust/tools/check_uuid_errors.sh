@@ -6,7 +6,7 @@
 # with the same text. Exit 0 when they agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CASES=/tmp/claude-1000/s/762642848952/scratchpad/uuid-cases.json
+CASES=${CHECK_TMP:-${TMPDIR:-/tmp}}/uuid-cases.json
 "$ROOT/.venv/bin/python" -I - "$CASES" <<'PY'
 import json, random, sys, uuid
 from pydantic import TypeAdapter, ValidationError

@@ -12,9 +12,9 @@
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-ENV_FILE="${HEXERA_RECORD_ENV:-/tmp/claude-1000/s/762642848952/scratchpad/stack/stack-record.env}"
-LOGS=/tmp/claude-1000/s/762642848952/scratchpad/stack
-OUT="$(mktemp -d -p /tmp/claude-1000/s/762642848952/scratchpad stripe.XXXX)"
+ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
+LOGS=${CHECK_TMP:-${TMPDIR:-/tmp}}
+OUT="$(mktemp -d -p ${CHECK_TMP:-${TMPDIR:-/tmp}} stripe.XXXX)"
 FAKE_PORT=18990
 # the launcher re-reads the env file, so billing goes into a copy of it (made-up values, no real key)
 STRIPE_ENV="$LOGS/stripe.env"

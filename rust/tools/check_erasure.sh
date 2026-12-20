@@ -7,11 +7,11 @@
 # Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-ENV_FILE="${HEXERA_RECORD_ENV:-/tmp/claude-1000/s/762642848952/scratchpad/stack/stack-record.env}"
+ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
 set -a; . "$ENV_FILE"; . "$ROOT/rust/tools/record.env"; set +a
 export HEXERA_RECORD_ENV="$ENV_FILE"
-LOGS=/tmp/claude-1000/s/762642848952/scratchpad/stack
-OUT="$(mktemp -d -p /tmp/claude-1000/s/762642848952/scratchpad erasure.XXXX)"
+LOGS=${CHECK_TMP:-${TMPDIR:-/tmp}}
+OUT="$(mktemp -d -p ${CHECK_TMP:-${TMPDIR:-/tmp}} erasure.XXXX)"
 PG=(docker exec -i hexera-record-postgres-1 psql -q -At -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline)
 wait_ready() { for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:$1/health" >/dev/null && return 0; sleep 1; done; return 1; }
 # a server left listening on a check port would answer in place of the one this run starts

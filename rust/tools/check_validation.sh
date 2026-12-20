@@ -7,7 +7,7 @@
 # for byte, the same accepted values, or leave the request to Python. Exit 0 when they agree.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CASES=/tmp/claude-1000/s/762642848952/scratchpad/validation-cases.json
+CASES=${CHECK_TMP:-${TMPDIR:-/tmp}}/validation-cases.json
 cd "$ROOT"
 "$ROOT/.venv/bin/python" -I rust/tools/check_validation.py "$CASES"
 cd "$ROOT/rust/app"

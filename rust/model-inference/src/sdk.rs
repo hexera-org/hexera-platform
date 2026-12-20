@@ -333,6 +333,8 @@ impl Sse {
 pub struct SseStream {
     body: futures_util::stream::BoxStream<'static, Result<Bytes, reqwest::Error>>,
     buf: Vec<u8>,
+    /// How much of `buf` holds no line end (each chunk is searched once, not from byte 0 again).
+    scanned: usize,
     event: Option<String>,
     data: Vec<String>,
     last_id: Option<String>,
@@ -345,6 +347,7 @@ impl SseStream {
         SseStream {
             body: answer.response.bytes_stream().boxed(),
             buf: Vec::new(),
+            scanned: 0,
             event: None,
             data: Vec::new(),
             last_id: None,
@@ -392,20 +395,35 @@ impl SseStream {
         None
     }
 
-    fn next_line(&mut self) -> Option<String> {
-        let pos = self.buf.iter().position(|&b| b == b'\n' || b == b'\r')?;
+    fn next_line(&mut self) -> Option<Result<String, CallError>> {
+        let Some(found) = self.buf[self.scanned..]
+            .iter()
+            .position(|&b| b == b'\n' || b == b'\r')
+        else {
+            self.scanned = self.buf.len();
+            return None;
+        };
+        let pos = self.scanned + found;
         let mut end = pos + 1;
         if self.buf[pos] == b'\r' {
             match self.buf.get(pos + 1) {
                 Some(b'\n') => end = pos + 2,
                 Some(_) => {}
                 // a lone \r at the end of what has arrived: wait for the next byte
-                None if !self.done => return None,
+                None if !self.done => {
+                    self.scanned = pos;
+                    return None;
+                }
                 None => {}
             }
         }
-        let line = String::from_utf8_lossy(&self.buf[..pos]).into_owned();
+        // the SDKs decode each line strictly: bytes that are not UTF-8 raise UnicodeDecodeError
+        let line = match std::str::from_utf8(&self.buf[..pos]) {
+            Ok(text) => Ok(text.to_owned()),
+            Err(e) => Err(unicode_decode_error(&self.buf[..pos], &e)),
+        };
         self.buf.drain(..end);
+        self.scanned = 0;
         Some(line)
     }
 
@@ -413,6 +431,13 @@ impl SseStream {
     pub async fn next(&mut self) -> Option<Result<Sse, CallError>> {
         loop {
             while let Some(line) = self.next_line() {
+                let line = match line {
+                    Ok(line) => line,
+                    Err(e) => {
+                        self.done = true;
+                        return Some(Err(e));
+                    }
+                };
                 if let Some(sse) = self.decode(&line) {
                     return Some(Ok(sse));
                 }
@@ -421,7 +446,18 @@ impl SseStream {
                 return None;
             }
             match self.body.next().await {
-                Some(Ok(chunk)) => self.buf.extend_from_slice(&chunk),
+                Some(Ok(chunk)) => {
+                    self.buf.extend_from_slice(&chunk);
+                    // a bound the SDKs do not have, kept on purpose: one unfinished line past 64 MiB
+                    // is no provider's stream, and holding it would only grow the process
+                    if self.buf.len() > MAX_SSE_LINE {
+                        self.done = true;
+                        return Some(Err(CallError::other(
+                            "RemoteProtocolError",
+                            "a server-sent event line longer than 64 MiB".to_owned(),
+                        )));
+                    }
+                }
                 Some(Err(e)) => {
                     self.done = true;
                     return Some(Err(body_error(&e)));
@@ -435,5 +471,78 @@ impl SseStream {
 /// Is this the error kind a `ValueError` handler catches? (anthropic.py catches ValueError around the
 /// stream: the SDK's tool-input parser raises one.)
 pub fn is_value_error(e: &CallError) -> bool {
-    e.kind == Kind::Other && (e.class == "ValueError" || e.class == "JSONDecodeError")
+    // UnicodeDecodeError and JSONDecodeError are ValueError subclasses
+    e.kind == Kind::Other
+        && matches!(
+            e.class.as_str(),
+            "ValueError" | "JSONDecodeError" | "UnicodeDecodeError"
+        )
+}
+
+/// The longest unfinished server-sent event line held (see `SseStream::next`).
+const MAX_SSE_LINE: usize = 64 * 1024 * 1024;
+
+/// Python's `UnicodeDecodeError` text for `bytes.decode("utf-8")` failing on this line.
+fn unicode_decode_error(line: &[u8], e: &std::str::Utf8Error) -> CallError {
+    let at = e.valid_up_to();
+    let byte = line[at];
+    let reason = match e.error_len() {
+        None => "unexpected end of data",
+        Some(_)
+            if (0x80..=0xbf).contains(&byte) || byte >= 0xf5 || byte == 0xc0 || byte == 0xc1 =>
+        {
+            "invalid start byte"
+        }
+        Some(_) => "invalid continuation byte",
+    };
+    // the bad sequence's length: Python names one byte, or the range a longer sequence spans
+    let span = e.error_len().unwrap_or(line.len() - at);
+    let which = if span <= 1 {
+        format!("byte 0x{byte:02x} in position {at}")
+    } else {
+        format!("bytes in position {at}-{}", at + span - 1)
+    };
+    CallError::other(
+        "UnicodeDecodeError",
+        format!("'utf-8' codec can't decode {which}: {reason}"),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_line_that_is_not_utf8_is_refused_as_python_decodes_it() {
+        // each text is CPython 3.12's own for that line
+        let cases: [(&[u8], &str); 5] = [
+            (
+                b"\xf0\x9f\x28",
+                "'utf-8' codec can't decode bytes in position 0-1: invalid continuation byte",
+            ),
+            (
+                b"ok \xe2",
+                "'utf-8' codec can't decode byte 0xe2 in position 3: unexpected end of data",
+            ),
+            (
+                b"data: \xe2\x28",
+                "'utf-8' codec can't decode byte 0xe2 in position 6: invalid continuation byte",
+            ),
+            (
+                b"data: \xff",
+                "'utf-8' codec can't decode byte 0xff in position 6: invalid start byte",
+            ),
+            (
+                b"data: \xe2\x82",
+                "'utf-8' codec can't decode bytes in position 6-7: unexpected end of data",
+            ),
+        ];
+        for (line, text) in cases {
+            let e = std::str::from_utf8(line).unwrap_err();
+            let got = unicode_decode_error(line, &e);
+            assert_eq!(got.class, "UnicodeDecodeError");
+            assert_eq!(got.text, text);
+            assert!(is_value_error(&got));
+        }
+    }
 }

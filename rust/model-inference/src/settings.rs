@@ -99,7 +99,7 @@ fn effort(name: &str, raw: &str) -> Result<String, ConfigError> {
 }
 
 /// `settings/providers.py`: endpoints, credentials and the anthropic switches.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Providers {
     pub deepseek_api_key: String,
     pub deepseek_base_url: String,
@@ -715,7 +715,7 @@ impl Circuit {
 }
 
 /// Everything the model layer reads at import time.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct Settings {
     pub providers: Providers,
     pub builder: Builder,
@@ -1151,6 +1151,20 @@ pub fn domain_budgets() -> Result<Vec<(String, i64)>, ConfigError> {
         table.push((key, n));
     }
     Ok(table)
+}
+
+/// Never shows a field: `Providers` holds every provider's API key and the Langfuse secret.
+impl std::fmt::Debug for Providers {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Providers").finish_non_exhaustive()
+    }
+}
+
+/// Never shows a field: `Settings` holds the providers' keys and the Redis URL (its password).
+impl std::fmt::Debug for Settings {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Settings").finish_non_exhaustive()
+    }
 }
 
 #[cfg(test)]

@@ -217,9 +217,10 @@ impl RedisCapacityController {
         format!("{}micap:{domain_key}", self.key_prefix)
     }
 
+    /// The shared connection, made outside the lock: admissions during an outage fail after their
+    /// own 2 s each, in parallel as Python's per-loop clients do, never queued behind one another.
     async fn connection(&self) -> Result<redis::aio::MultiplexedConnection, redis::RedisError> {
-        let mut slot = self.conn.lock().await;
-        if let Some(c) = slot.as_ref() {
+        if let Some(c) = self.conn.lock().await.as_ref() {
             return Ok(c.clone());
         }
         let client = redis::Client::open(self.redis_url.as_str())?;
@@ -229,8 +230,8 @@ impl RedisCapacityController {
         let c = client
             .get_multiplexed_async_connection_with_config(&cfg)
             .await?;
-        *slot = Some(c.clone());
-        Ok(c)
+        let mut slot = self.conn.lock().await;
+        Ok(slot.get_or_insert(c).clone())
     }
 
     async fn forget(&self) {

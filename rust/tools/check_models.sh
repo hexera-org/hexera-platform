@@ -29,7 +29,7 @@ FAKE_PORT="${MODELS_FAKE_PORT:-18350}"
 CAPPED="$ROOT/rust/capped.sh"
 PY="$ROOT/.venv/bin/python"
 export CAP_CPU="${CAP_CPU:-200%}" CAP_MEM="${CAP_MEM:-4G}" CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
-OUT="$(mktemp -d -p /tmp/claude-1000/s/762642848952/scratchpad models.XXXX)"
+OUT="$(mktemp -d -p ${CHECK_TMP:-${TMPDIR:-/tmp}} models.XXXX)"
 
 if (exec 3<>/dev/tcp/127.0.0.1/"$FAKE_PORT") 2>/dev/null; then
   echo "port $FAKE_PORT is already in use: stop that server first (or set MODELS_FAKE_PORT)" >&2; exit 2

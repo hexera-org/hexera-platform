@@ -183,16 +183,22 @@ impl RedisInferenceTelemetrySink {
         )
     }
 
+    /// The shared connection, made outside the lock (callers never queue behind one connect) and
+    /// bounded at 2 s each way: a record is awaited before the model's answer is returned, so a
+    /// blackholed Redis must not hold every successful call for the OS connect timeout. Python's
+    /// sync client waits there instead; either way a failed record is only logged.
     async fn connection(&self) -> Result<redis::aio::MultiplexedConnection, redis::RedisError> {
-        let mut slot = self.conn.lock().await;
-        if let Some(c) = slot.as_ref() {
+        if let Some(c) = self.conn.lock().await.as_ref() {
             return Ok(c.clone());
         }
+        let cfg = redis::AsyncConnectionConfig::new()
+            .set_connection_timeout(std::time::Duration::from_secs(2))
+            .set_response_timeout(std::time::Duration::from_secs(2));
         let c = redis::Client::open(self.redis_url.as_str())?
-            .get_multiplexed_async_connection()
+            .get_multiplexed_async_connection_with_config(&cfg)
             .await?;
-        *slot = Some(c.clone());
-        Ok(c)
+        let mut slot = self.conn.lock().await;
+        Ok(slot.get_or_insert(c).clone())
     }
 
     /// `recent(limit)` / `for_job(job_id, limit)`: the kept records, newest first.

@@ -512,7 +512,9 @@ pub async fn execute<T>(
             continue;
         }
 
-        // the admission and the attempts; the half-open probe slot is released however this ends
+        // the admission and the attempts; the half-open probe slot is released however this ends,
+        // a dropped future included
+        let probe = ProbeGuard(breaker.clone());
         let outcome: Result<Option<FailureCategory>, (T, i64)> = async {
             let budget = domain_budget(&target.domain().key(), route, s);
             let queue_wait = budget_clock.cap(rt, route.queue_deadline_s);
@@ -568,8 +570,12 @@ pub async fn execute<T>(
                 return Ok(Some(last_category));
             };
 
+            let mut held = LeaseGuard(Some(lease.clone()));
             let out = attempt_target(rt, route, target, invoke, classify, &budget_clock).await;
-            if let Err(exc) = capacity::release(&lease).await {
+            let released = capacity::release(&lease).await;
+            // released in order (a second release of the same slot is harmless): nothing to do on drop
+            held.defuse();
+            if let Err(exc) = released {
                 log::warn!(
                     target: TARGET,
                     "route {}: releasing the {} slot failed: {}",
@@ -650,7 +656,7 @@ pub async fn execute<T>(
             }
         }
         .await;
-        breaker.release_probe();
+        drop(probe);
         let category = match outcome {
             Err((result, attempts)) => return Ok((result, target.clone(), attempts)),
             Ok(c) => c.unwrap_or(last_category),
@@ -670,6 +676,42 @@ pub async fn execute<T>(
         phase: last_phase,
         cause: last_cause,
     }))
+}
+
+/// Returns the half-open probe slot when dropped: the attempt's future may be dropped mid-call (a
+/// timeout, a lost `select!`, a client gone), and Python returns the slot in `finally` however the
+/// attempt ends, cancellation alike. A slot never returned would keep the circuit half-open with its
+/// one probe in flight, refusing every call for the life of the process.
+struct ProbeGuard(std::sync::Arc<crate::resilience::CircuitBreaker>);
+
+impl Drop for ProbeGuard {
+    fn drop(&mut self) {
+        self.0.release_probe();
+    }
+}
+
+/// Returns an admitted capacity slot when dropped before its explicit release (the same
+/// cancellation): spawned on the runtime, as a drop cannot await. Defused once released in order.
+struct LeaseGuard(Option<capacity::Lease>);
+
+impl LeaseGuard {
+    fn defuse(&mut self) {
+        self.0 = None;
+    }
+}
+
+impl Drop for LeaseGuard {
+    fn drop(&mut self) {
+        if let Some(lease) = self.0.take()
+            && let Ok(handle) = tokio::runtime::Handle::try_current()
+        {
+            handle.spawn(async move {
+                if let Err(exc) = capacity::release(&lease).await {
+                    log::warn!(target: TARGET, "releasing a dropped attempt's slot failed: {}", describe_failure(&exc));
+                }
+            });
+        }
+    }
 }
 
 #[cfg(test)]
@@ -702,6 +744,50 @@ mod tests {
             retry_after_s(Some(&CallError::api_timeout(Sdk::OpenAi))),
             None
         );
+    }
+
+    #[test]
+    fn a_dropped_attempt_returns_its_probe_slot() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        let t = std::sync::Arc::new(AtomicU64::new(0));
+        let tc = t.clone();
+        let clock: crate::resilience::BreakerClock =
+            std::sync::Arc::new(move || tc.load(Ordering::SeqCst) as f64);
+        let b = std::sync::Arc::new(crate::resilience::CircuitBreaker::new(
+            "g", 1, 30.0, 1, clock,
+        ));
+        b.record_failure();
+        t.store(30, Ordering::SeqCst);
+        assert!(b.allow(), "the probe is let through");
+        assert!(!b.allow(), "one probe at a time");
+        drop(ProbeGuard(b.clone()));
+        assert!(b.allow(), "the dropped attempt's slot came back");
+    }
+
+    #[tokio::test]
+    async fn a_dropped_attempt_returns_its_capacity_slot() {
+        let local = std::sync::Arc::new(capacity::LocalCapacityController::new(1900.0, 0.01));
+        capacity::set_capacity_controller(Some(local.clone()));
+        let lease = capacity::acquire("guarded", 1, 0.05)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(capacity::depth("guarded").await.unwrap(), 1);
+        drop(LeaseGuard(Some(lease)));
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(capacity::depth("guarded").await.unwrap(), 0);
+        let mut kept = LeaseGuard(capacity::acquire("guarded", 1, 0.05).await.unwrap());
+        kept.defuse();
+        drop(kept);
+        tokio::task::yield_now().await;
+        assert_eq!(
+            capacity::depth("guarded").await.unwrap(),
+            1,
+            "a defused guard leaves the slot"
+        );
+        capacity::set_capacity_controller(None);
     }
 
     #[test]

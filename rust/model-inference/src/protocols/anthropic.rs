@@ -689,11 +689,13 @@ pub async fn invoke(ctx: &Ctx<'_>, a: Attempt<'_>) -> Result<(Response, Usage), 
     if !betas.is_empty() {
         extra.push(("anthropic-beta".to_owned(), betas.join(",")));
     }
-    let t0 = std::time::Instant::now();
     let consumed = async {
         let answer = endpoint
             .post(ctx.runtime, "v1/messages", &Value::Object(request), &extra)
             .await?;
+        // `consume_anthropic_stream` starts its clock once the stream is open (the response's
+        // headers are in), so ttft_s holds no connect or header wait
+        let t0 = std::time::Instant::now();
         consume_stream(SseStream::new(answer), a.label, a.on_reasoning.clone(), t0).await
     }
     .await;
