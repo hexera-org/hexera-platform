@@ -184,27 +184,3 @@ def test_even_where_the_size_already_matches_is_better_shapes(monkeypatch):
     assert ask["kind"] == "quality" and ask["intent"] == "even"
 
 
-def test_even_smooth_and_quality_are_made_on_the_delivered_solid_mesh():
-    from meshpipeline.engines import fea_local_rework as FLR
-    asks = [MA.read(EVEN), MA.read(SMOOTH), MA.read(METRICS)]
-    assert FLR.always_local(asks)
-    assert not FLR.always_local([MA.read("finer here")])
-    local = FLR.local_asks({"user_notes": _notes()})
-    assert [a["kind"] for a in local] == ["even", "smooth", "quality"]
-
-
-def test_the_quality_row_says_what_was_tried_when_nothing_better_was_made():
-    from meshpipeline.engines import fea_local_rework as FLR
-
-    class _RT:
-        @staticmethod
-        def _sj(mesh, rows):
-            import numpy as np
-            return np.array([0.34])
-    row = {"ordinal": 1, "kind": "quality", "said": "better shapes were not made: x; tried: re-laid at the same size "
-                                                    "with better shapes, at the size round it (2.1 mm), with smoother "
-                                                    "sizes through it"}
-    import numpy as np
-    out = FLR._kept_row(_RT, None, {"kind": "quality"}, {"core": type("C", (), {"elements": {0}})()}, row)
-    assert out["status"] == "not_done" and "0.34" in out["said"] and "Tried: re-laid at the same size" in out["said"]
-    assert "at the size round it (2.1 mm)" in out["said"] and np is not None

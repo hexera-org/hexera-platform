@@ -13,6 +13,7 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI")
 gmsh = pytest.importorskip("gmsh")
 
+from tests import shell_readback as SRB  # noqa: E402
 from tests import surface_fixtures as sx  # noqa: E402
 from tests.unit.engines.test_mesh_requirements import CRITERIA, criteria_answer  # noqa: E402
 
@@ -171,8 +172,8 @@ def test_a_global_size_the_criteria_list_and_a_thickness_all_reach_a_surface_fil
     assert len(limits) == 7 and all(r["applied"] is True and r["met"] in (True, False) for r in limits)
     # the thickness is in every solver file, and its row says so
     assert rows["thickness"]["met"] is True and rows["thickness"]["delivered"] == "every shell property carries 1.2 mm"
-    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", sw.read_inp), ("shell_abaqus.inp", sw.read_inp),
-                         ("shell.cdb", sw.read_cdb)):
+    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", SRB.read_inp), ("shell_abaqus.inp", SRB.read_inp),
+                         ("shell.cdb", SRB.read_cdb)):
         assert list(reader(ws / name).walls.values()) == [pytest.approx(0.0012)], name
     assert rec["walls_mm"] == [1.2] and rec["surface"]["thickness_by"] == srq.BY_WORDS
     assert rec["surface"]["notes"].startswith("The sizes are the 4 mm your notes ask for")

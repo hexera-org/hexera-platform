@@ -116,8 +116,6 @@ def test_the_cfd_measures_are_limits():
 
 
 def test_the_flow_fields_on_the_solid_route_are_told_in_elements_and_not_applied_there():
-    from meshpipeline.engines import fea_requirements as FR
-
     req, _d, _na = MR.check(_answer(layers=[{"what": "count", "value": 5, "unit": "none", "quote": "5 prism layers"}],
                                     counts=[{"what": "ceiling", "value": 5e5, "quote": "max 500k elements"}]),
                             "5 prism layers, max 500k elements", route="fea")
@@ -125,7 +123,7 @@ def test_the_flow_fields_on_the_solid_route_are_told_in_elements_and_not_applied
     rows = {r["field"]: r for r in [{"id": r["id"], "field": r["field"], "asked": r["asked"],
                                      **MR.elements_row(r["field"], req, 400_000, "solid")} for r in req["rows"]]}
     assert rows["cells:ceiling"]["met"] is True and rows["layers:count"]["applied"] is False
-    assert FR.summary is not None
+    assert MR.summary({"rows": [rows["cells:ceiling"]]}, kind="solid")
 
 
 # ------------------------------------------------------------------ CFDREQ-4: y+ ---------------------------------

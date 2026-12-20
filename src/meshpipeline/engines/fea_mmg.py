@@ -501,7 +501,7 @@ def budget_for(run_elapsed_s: float | None) -> float | None:
     return max(ROUND_FLOOR_S, TIME_SHARE * float(run_elapsed_s))
 
 
-def improve(gmsh, vols, *, enabled: bool = True, exe: str | None = None, targets=None,
+def improve(gmsh, vols, *, exe: str | None = None, targets=None,
             budget_s: float | None = None) -> dict:
     """MESH-mmg-1 on every listed volume of the current gmsh model (straight tetrahedra, before
     setOrder). `targets`: the user's own quality limits (targets_of; None or [] = none, and the pass is
@@ -510,8 +510,6 @@ def improve(gmsh, vols, *, enabled: bool = True, exe: str | None = None, targets
     them within `budget_s` (budget_for). Returns the record quality.json carries: {rule, ran, volumes: [...],
     kept, seconds} (and `targets` when there are some) or {rule, ran: False, why}."""
     targets = list(targets or []) or None
-    if not enabled:
-        return {"rule": RULE, "ran": False, "why": "off", **({"targets": targets} if targets else {})}
     exe = exe or binary()
     if not exe:
         return {"rule": RULE, "ran": False, "why": "mmg3d is not installed in this image",

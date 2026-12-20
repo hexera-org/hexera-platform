@@ -370,11 +370,13 @@ def write_delivery(ws: Path, mesh_mm: Path, *, controls: list[dict], report: str
         logger.warning("engineer: the solver shape measures were not taken (%s)", type(exc).__name__)
         shape = {"error": f"the solver shape measures could not be taken ({type(exc).__name__}: {exc}); the "
                           f"counts read gmsh minSICN instead"[:300]}
+    # fea.md R1: the size jumps are judged against the growth this build set, not the rules plan's
+    growth = build_growth(controls)
     if mixed:
-        jump, edges = _mixed_sizes(mesh, FG)
+        jump, edges = _mixed_sizes(mesh, FG, growth)
     else:
         ix = RT._Ix(mesh)
-        jump = FG.size_jumps(ix.X, ix.C)
+        jump = FG.size_jumps(ix.X, ix.C, limit=growth)
         edges = RT._edge_len(ix.X, ix.C)
     # elements past the shape limit: the corner scaled Jacobian under it (fea_quality.measure's count)
     over = (shape.get("over_limit") or {}).get("fea_min_scaled_jacobian")
@@ -614,7 +616,19 @@ def named_groups(controls: list[dict], mesh) -> tuple[dict[str, dict], dict[str,
     return groups, part_sets
 
 
-def _mixed_sizes(mesh, FG) -> tuple[dict, Any]:
+def build_growth(controls: list[dict]) -> float:
+    """The growth per element layer the engineer's build set (its last `growth` op), else the sizes' default
+    (engineer/gmsh_sizes.DEFAULT_GROWTH) - as engineer/gmsh_sizes reads it."""
+    from meshpipeline.engineer.gmsh_sizes import DEFAULT_GROWTH
+
+    rates = [c.get("rate") for c in controls if c.get("op") == "growth"]
+    try:
+        return float(rates[-1]) if rates else DEFAULT_GROWTH
+    except (TypeError, ValueError):
+        return DEFAULT_GROWTH
+
+
+def _mixed_sizes(mesh, FG, growth: float | None = None) -> tuple[dict, Any]:
     """(the size-jump figures over the tetrahedra, the corner edge lengths of every element) of a mesh holding
     hexahedra, prisms or pyramids (the region tools' rows are for tetrahedra only)."""
     import numpy as np
@@ -637,7 +651,7 @@ def _mixed_sizes(mesh, FG) -> tuple[dict, Any]:
         if kind.family == "tet":
             tets.append(c)
     t = np.concatenate(tets)
-    return (FG.size_jumps(X, t) if len(t) else {}), np.concatenate(lengths)
+    return (FG.size_jumps(X, t, limit=growth) if len(t) else {}), np.concatenate(lengths)
 
 
 #: what the engineer's build makes, by the element kind it set (op "elements"), for the run box's engine row
@@ -1293,4 +1307,4 @@ def tell_change(ws: Path, state: Mapping | None, turn: Mapping, build: Mapping) 
 
 __all__ = ["ENGINEER_DIR", "ROLE_WORDS", "WORDS_FILE", "carry_over", "deck_name", "drive", "engineer_results",
            "final_check", "is_engineer_workspace", "mm_factor", "named_misses", "named_roles", "named_said", "with_named_check",
-           "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery"]
+           "panel_numbers", "tell_change", "turn_input", "unreviewed_said", "write_delivery", "build_growth"]

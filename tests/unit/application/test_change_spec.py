@@ -176,16 +176,6 @@ def test_at_run_start_never_raises(monkeypatch):
 # VER-any3: a spec change re-meshes the whole part, and promises nothing of the rest
 # #
 
-def test_a_spec_change_is_never_made_locally():
-    from meshpipeline.engines import fea_local_rework as FLR
-    notes = [{"id": "c0", "text": "Finer here", "change_of": "job-1", "faces": [{"id": "Face_4"}],
-              "mark": {"ordinal": 1, "ask": {"kind": "finer", "source": "button"}}}]
-    assert FLR.local_asks({"user_notes": notes})
-    state = {"user_notes": notes, CS.STATE_KEY: {"edits": [{"path": "bodies.Part_1.treatment", "value": "shell"}]}}
-    assert FLR.local_asks(state) is None
-    assert CS.whole_why(state) and not CS.whole_why({"user_notes": notes})
-
-
 def test_shell_local_route_steps_aside_for_a_spec_change():
     from meshpipeline.engines import shell_mark as SM
     change = {"marks": [{"ordinal": 1}], "other_notes": 0, "whole": CS.WHOLE_CLAUSE}

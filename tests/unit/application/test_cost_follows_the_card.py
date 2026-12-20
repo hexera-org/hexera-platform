@@ -178,7 +178,7 @@ def test_a_size_at_threads_not_found_leaves_the_plan_and_its_count_as_they_were(
     monkeypatch.setattr(FA, "decide", _no_ai)
     notes = [{"id": "n1", "text": THREADS, "source": "chat"}]
     asked, base = PM.read_fea_notes({"user_notes": notes, "user_id": "u1", "session_id": "s1"}, "s1")
-    common = {"ai_state": {"user_id": "u1"}, "state": {"fea_plan_choice": ""}, "kept": {}, "key": ""}
+    common = {"ai_state": {"user_id": "u1"}, "state": {}, "kept": {}, "key": ""}
     typed = PC.planned(record, surface, diag, section=section, asked=asked, user_notes=notes, **common)["side"]
     alone = PC.planned(record, surface, diag, section=None, asked=base, user_notes=[], **common)["side"]
     print("MEASURED threads", typed["elements"], "nothing typed", alone["elements"], typed["plan"])

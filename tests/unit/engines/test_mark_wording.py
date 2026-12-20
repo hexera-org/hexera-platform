@@ -71,7 +71,7 @@ def test_a_mark_row_says_the_size_once_as_sentences(monkeypatch):
     assert row["why"] == "The plan set about 16 mm there, but the mesher kept the size it had."
 
 
-def test_the_result_row_says_each_thing_once_what_to_try_and_elsewhere(tmp_path):
+def test_the_result_row_says_each_thing_once_and_what_to_try(tmp_path):
     notes = UN.clean([UN.make("coarser here", source=UN.SOURCE_CONSOLE, change_of="job-1",
                               faces=[{"id": "Face_2", "label": "Face_2"}],
                               mark={"ordinal": 1, "center_m": [0, 0, 0], "radius_m": 0.01, "picked": True,
@@ -79,8 +79,6 @@ def test_the_result_row_says_each_thing_once_what_to_try_and_elsewhere(tmp_path)
     said = "the face you picked: not changed - about 8 mm now; the plan set about 16 mm there"
     MRW.add_results(tmp_path, [{"ordinal": 1, "status": "not_done", "said": said, "why": said.split("; ")[0]},
                                {"ordinal": 1, "status": "not_done", "said": said, "why": said.split("; ")[0]}])
-    MM.write_elsewhere(tmp_path, {"said": "Elsewhere: the mesh got coarser, 117,669 -> 45,787 elements.", "moved": True,
-                                  "measured": True, "elements": [117669, 45787]})
     rows = MRS.rows({"user_notes": notes, "openfoam_workspace": str(tmp_path)})
     if not rows:
         pytest.skip("this note shape carries no mark here")
@@ -89,7 +87,7 @@ def test_the_result_row_says_each_thing_once_what_to_try_and_elsewhere(tmp_path)
                            "The plan set about 16 mm there.")
     assert "why_not" not in row                       # the reason is already in the line: not said twice
     assert row["try"] == MRS.TRY["coarser"]
-    assert row["elsewhere"]["said"].startswith("Elsewhere: the mesh got coarser") and row["elsewhere"]["moved"]
+    assert "elsewhere" not in row                     # nothing writes an elsewhere measure for the rows any more
 
 
 def test_a_model_sentence_naming_the_cads_ids_is_not_shown():

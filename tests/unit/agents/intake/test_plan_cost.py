@@ -1,5 +1,5 @@
 # Responsibility: Verify NOTE-26: what a typed requirement does to an FEA solid's plan is said at the plan step - the
-#       cost kept with the checklist's reading (application/plan_cost, from engines/fea_plan_options.requirements_cost),
+#       cost kept with the checklist's reading (application/plan_cost, from engines/fea_plan_options.requirements_plan),
 #       said only when worth saying, written by the model from facts that hold it under the guard, with a code-written
 #       fallback sentence, and the count row showing the new estimate.
 # Boundaries: pure over views and costs given as data, plus one planning of a small filleted bracket built in the test

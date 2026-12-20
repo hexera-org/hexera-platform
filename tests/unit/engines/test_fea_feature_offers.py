@@ -219,10 +219,10 @@ def test_a_note_taken_back_goes_and_every_other_stays_word_for_word():
 
 
 def _typed(record, surface, part_id: str, mm: float):
-    from meshpipeline.engines import fea_part_sizes as PS
-    return PS.section("used", entries=[{"parts": [part_id], "everything_else": False, "min_mm": mm, "max_mm": mm,
+    from meshpipeline.cad import part_words as PW
+    return PW.section("used", entries=[{"parts": [part_id], "everything_else": False, "min_mm": mm, "max_mm": mm,
                                         "quote": f"{mm:g} mm there", "why": "typed", "confidence": 1.0}],
-                      table=PS.part_table(record, surface), source="typed")
+                      table=PW.part_table(record, surface), source="typed")
 
 
 def test_the_offers_are_of_the_plan_the_run_will_mesh_with_the_users_typed_sizes(part, monkeypatch):
@@ -244,7 +244,7 @@ def test_the_offers_are_of_the_plan_the_run_will_mesh_with_the_users_typed_sizes
     record, surface, diag, full = part
     table, _faces, _shown = PW.table_of(record, surface)
     walls = next(r["id"] for r in table if r.get("kind") == "thin wall")
-    common = {"asked": MR.section("none"), "user_notes": [], "ai_state": {}, "state": {"fea_plan_choice": ""},
+    common = {"asked": MR.section("none"), "user_notes": [], "ai_state": {}, "state": {},
               "kept": {}, "key": "", "offers_unit_mm": 1.0}
 
     # the walls typed at 1 mm: the plan the run meshes is bigger than the check's, and the offers are of it
@@ -258,7 +258,7 @@ def test_the_offers_are_of_the_plan_the_run_will_mesh_with_the_users_typed_sizes
         # "without": those same typed sizes with the offer's ask added, planned by the run's own steps
         again = PO.requirements_plan(copy.deepcopy(record), surface, diag, asked=MR.section("none"),
                                      part_sizes=FO.with_ask(used, o["ask"], o["faces"], o["size_mm"], surface),
-                                     ai={"status": "off"}, state={"fea_plan_choice": "", "user_notes": []},
+                                     ai={"status": "off"}, state={"user_notes": []},
                                      kept={}, key="")[1]
         assert o["elements_without"] == again["estimate"]["elements"], o
     fillet = next(o for o in offers if o["kind"] == "fillet")

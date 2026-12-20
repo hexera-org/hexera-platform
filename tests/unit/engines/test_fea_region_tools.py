@@ -101,8 +101,9 @@ def test_written_mesh_reads_back(loaded, tmp_path):
 
 
 # ---------------------------------------------------------------------------------------------- VER-mark26
-def test_an_unreadable_step_falls_back_never_raises(run_dir, tmp_path):
-    """A STEP gmsh cannot read: the run's .brep is read instead, else no CAD - said in plain words, never a raise."""
+def test_an_unreadable_step_falls_back_never_raises(run_dir, tmp_path, caplog):
+    """A STEP gmsh cannot read: the run's .brep is read instead, else no CAD - logged in plain words, never a raise."""
+    caplog.set_level("INFO", logger=RT.__name__)
     import shutil
     ws = tmp_path / "bad"
     ws.mkdir()
@@ -112,7 +113,7 @@ def test_an_unreadable_step_falls_back_never_raises(run_dir, tmp_path):
     models = gmsh.model.list() if was_on else []
     mesh, cad = RT.load_run(ws)
     assert cad is None and len(mesh.elements) > 100
-    assert "could not be read" in RT.load_run_note(mesh)
+    assert "could not be read" in caplog.text
     assert gmsh.isInitialized() == was_on                # no gmsh state left behind
     assert (gmsh.model.list() if was_on else []) == models
     # with the run's .brep beside it, that is read
@@ -125,7 +126,7 @@ def test_an_unreadable_step_falls_back_never_raises(run_dir, tmp_path):
         good.close()
     mesh, cad = RT.load_run(ws)
     try:
-        assert cad is not None and "STEP could not be read" in RT.load_run_note(mesh)
+        assert cad is not None and "STEP could not be read" in caplog.text
         res = RT.apply_tool(mesh, cad, "improve_quality", {})
         assert isinstance(res, RT.ToolResult)
     finally:

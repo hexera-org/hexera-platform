@@ -17,6 +17,7 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI")
 gmsh = pytest.importorskip("gmsh")
 
+from tests import shell_readback as SRB  # noqa: E402
 from tests import surface_fixtures as sx  # noqa: E402
 
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
@@ -123,8 +124,8 @@ def test_a_surface_is_meshed_as_a_shell_at_the_thickness_given(bracket):
 
 def test_every_solver_file_carries_the_thickness_and_a_group_per_cad_face(bracket):
     ws, rec = bracket
-    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", sw.read_inp), ("shell_abaqus.inp", sw.read_inp),
-                         ("shell.cdb", sw.read_cdb)):
+    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", SRB.read_inp), ("shell_abaqus.inp", SRB.read_inp),
+                         ("shell.cdb", SRB.read_cdb)):
         back = reader(ws / name)
         assert len(back.elements) == rec["elements"], name
         assert list(back.walls.values()) == [pytest.approx(0.0015)], name     # metres
@@ -165,7 +166,7 @@ def test_no_thickness_given_still_delivers_with_the_thickness_plainly_not_set(br
     (wall,) = rec["surface"]["sizing_wall_mm"]
     size = json.loads((tmp_path / "surface_model.json").read_text())["sheets"][0]["size_mm"]
     assert wall == pytest.approx(size / surface_run.SIZING_DIVISIONS, rel=1e-5) and wall < 1.5
-    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", sw.read_inp), ("shell.cdb", sw.read_cdb)):
+    for name, reader in (("shell.bdf", sw.read_bdf), ("shell.inp", SRB.read_inp), ("shell.cdb", SRB.read_cdb)):
         assert list(reader(tmp_path / name).walls.values()) == [0.0], name
     for name, mark in (("shell.bdf", "$"), ("shell.inp", "**"), ("shell_abaqus.inp", "**"), ("shell.cdb", "!")):
         head = (tmp_path / name).read_text()[:1500]

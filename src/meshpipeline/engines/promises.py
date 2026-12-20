@@ -2,15 +2,16 @@
 # (the "Your model" card), the checklist's rows (the parts reader as the card showed them), the requirements reading's
 # rows and the sizes typed with faces picked (the chat's short way) - as ONE normalised list, each promise {id, kind,
 # where {whole | bodies | faces | words}, value, quote, told_as, sources}; two sources that disagree about the same
-# words are settled here (the user's own pick and the number in their words win) and the disagreement is kept. Then,
-# on the solid FEA route, each promise is compared with what the planner is handed, before any mesh: mended in code where
-# that is exact, else told before the mesh starts and counted not met in the result. Routes whose planners cannot be
-# probed yet record each promise "not checked on this route" - never silently skipped.
-# Boundaries: pure over plain data, except `keep` / `not_checked` (the run's workspace and its progress line). Never
+# words are settled here (the user's own pick and the number in their words win) and the disagreement is kept. On the
+# plan card's cost (engines/fea_plan_options.requirements_plan) each promise is compared with what the planner is
+# handed and mended in code where that is exact; the kept shell / mixed routes check theirs on the built model
+# (check_shell, settle_shell). Routes whose planners cannot be probed yet record each promise "not checked on this
+# route" - never silently skipped.
+# Boundaries: pure over plain data, except `write` / `not_checked` / `check_shell` (the run's workspace and its progress line). Never
 # raises into a run: a guard that fails leaves the run as it was, logged. Reads the readers, never rewrites them.
 # Collaborates with: engines/mesh_requirements (bind_picks, says_whole_mesh, plain_size_mm, picked_where, bucket),
-# engines/fea_requirements (whole_sizes, report: settles each promise's row), engines/fea_driver (calls keep before
-# planning), agents/intake/plan_talk.plain_face_rows (the chat's short way is from_pick), contracts/model_spec.
+# engines/fea_requirements (whole_sizes), engines/fea_driver (check_shell on the shell / mixed run),
+# agents/intake/plan_talk.plain_face_rows (the chat's short way is from_pick), contracts/model_spec.
 from __future__ import annotations
 
 import json
@@ -527,11 +528,6 @@ def turn_outcome(note: Mapping | None, spec: Mapping | None = None) -> list[dict
     return out
 
 
-def lines(results: Iterable[Mapping]) -> list[str]:
-    """The lines said before the mesh starts: one per promise the plan does not hold as asked."""
-    return [str(r["said"]) for r in results if r.get("outcome") in (NOT_MET, DIFFERENTLY) and r.get("said")]
-
-
 def write(ws: Path | str, data: Mapping) -> None:
     try:
         Path(ws, FILE).write_text(json.dumps(data, default=str))
@@ -1006,40 +1002,4 @@ def settle_shell(ws: Path | str, spec: Mapping | None, rec: dict) -> list[dict]:
         return []
 
 
-# #
-# (c) THE VERDICT: each promise's outcome settles its row of the solid report
-# #
-
-def settle(rows: list[dict], kept: Mapping | None) -> list[dict]:
-    """NOTE-36: the report's rows with each checked promise's outcome on its row - not met (said why) or met
-    differently (said how) where the check before meshing found it so; a promise with no row of its own (a body's
-    treatment, a size the spec or a pick gave) gets one, so every promise ends in one of the three. Rows the check
-    found met keep what the built mesh measured. Pure."""
-    results = [r for r in (kept or {}).get("results") or [] if isinstance(r, Mapping)]
-    if not results:
-        return rows
-    out = [dict(r) for r in rows]
-    for res in results:
-        outcome = res.get("outcome")
-        row = next((r for r in out if res.get("row") and r.get("id") == res["row"]), None)
-        if row is None and res.get("quote"):
-            row = next((r for r in out if _same_words(r.get("asked"), res["quote"])
-                        or _same_words(r.get("quote"), res["quote"])), None)
-        if outcome == NOT_MET:
-            fix = {"met": False, "applied": False, "delivered": str(res.get("said") or "not done"), "promise": res["id"]}
-        elif outcome == DIFFERENTLY:
-            fix = {"met": None, "differently": True, "delivered": str(res.get("row_said") or res.get("said") or ""),
-                   "promise": res["id"]}
-        else:
-            continue
-        if row is not None:
-            if outcome == DIFFERENTLY and MR.bucket(row) == MR.NOT_MET:
-                continue                       # measured not met on the built mesh: that stands
-            row.update(fix)
-        else:
-            out.append({"id": res["id"], "field": f"promise:{res.get('kind')}", "asked": str(res.get("told_as") or ""),
-                        "excess": 0 if outcome != NOT_MET else 1, **fix})
-    return out
-
-
-__all__ = ["AFTER", "DIFFERENTLY", "FILE", "MET", "NOT_CHECKED", "NOT_MET", "RULE_CHECK",            "RULE_MODEL_SIZE", "RULE_TREATMENT", "build", "model_limit_rows", "model_size_rows", "with_typed_size", "check_shell", "check_solid", "delivered_bodies", "settle_shell", "treatment_rows", "from_pick", "lines", "mend_solid", "turn_outcome", "not_checked", "read", "settle", "where_words", "write"]
+__all__ = ["AFTER", "DIFFERENTLY", "FILE", "MET", "NOT_CHECKED", "NOT_MET", "RULE_CHECK",            "RULE_MODEL_SIZE", "RULE_TREATMENT", "build", "model_limit_rows", "model_size_rows", "with_typed_size", "check_shell", "check_solid", "delivered_bodies", "settle_shell", "treatment_rows", "from_pick", "mend_solid", "turn_outcome", "not_checked", "read", "where_words", "write"]

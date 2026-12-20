@@ -44,9 +44,7 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-RULE_AT_MARK = "VER-shmark1"
 RULE_KEEP = "VER-shmark2"
-RULE_LOCAL = "VER-shmark3"
 RULE_FACTS = "VER-shmark4"
 
 #: the change's marks, as engines/fea_driver writes them for the shell run (read by `marks_in`)
@@ -162,16 +160,6 @@ def local_reasons(change: Mapping | None, *, parts: int = 1, parent: bool = True
     if not parent:
         return "the finished mesh could not be read, so the whole part was meshed again"
     return ""
-
-
-def promise_rest_kept(notes) -> bool:
-    """VER-shmark4: whether "everything else stays as it was" may be promised before a change is sent - only when the
-    local route will be used (every note of the change a single mark asking a size or better shapes)."""
-    marks, other = marks_from_notes(notes)
-    from meshpipeline.application.change_spec import asks_more_than_sizes
-    if any(asks_more_than_sizes(m.get("words")) for m in marks):
-        return False                                   # VER-any3: the words ask the model for more than sizes
-    return not local_reasons({"marks": marks, "other_notes": other})
 
 
 # #
@@ -1100,7 +1088,7 @@ def short_words(kind: str, before: float | None, after: float | None, asked: flo
     return (f"made about {times:.1f} times {kind} ({math.exp(abs(want)):.1f} times asked); {why}")
 
 
-__all__ = ["BIT_FINER", "COARSER", "FINER", "GROWTH", "MARKS_FILE", "RULE_AT_MARK", "RULE_FACTS", "RULE_KEEP",
-           "RULE_LOCAL", "asked_count", "facts", "fetch_parent", "finish", "hole_at", "holes", "keep_rows", "local",
+__all__ = ["BIT_FINER", "COARSER", "FINER", "GROWTH", "MARKS_FILE", "RULE_FACTS", "RULE_KEEP",
+           "asked_count", "facts", "fetch_parent", "finish", "hole_at", "holes", "keep_rows", "local",
            "local_reasons", "local_row", "local_rows", "marks_in", "parent_dir", "parent_mesh", "parent_record", "plan_rows",
-           "prepare", "promise_rest_kept", "resolve", "rows_with_facts", "size_at", "with_measured", "write_marks"]
+           "prepare", "resolve", "rows_with_facts", "size_at", "with_measured", "write_marks"]

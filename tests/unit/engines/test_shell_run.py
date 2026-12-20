@@ -16,6 +16,7 @@ pytest.importorskip("OCP.BRepPrimAPI")
 gmsh = pytest.importorskip("gmsh")
 
 from tests import shell_fixtures as sf  # noqa: E402
+from tests import shell_readback as SRB  # noqa: E402
 
 from meshpipeline.engines import fea_driver as FD  # noqa: E402
 from meshpipeline.engines import shell_run  # noqa: E402
@@ -65,8 +66,8 @@ def test_the_shell_is_meshed_and_written_for_every_solver(tmp_path, tjoint):
     assert len(back.elements) == rec["elements"]
     # the walls are the part's, in the deck's metres
     assert sorted({round(float(t) * 1000.0, 3) for t in back.walls.values()}) == [4.0, 5.0]
-    assert len(sw.read_cdb(ws / "shell.cdb").elements) == rec["elements"]
-    assert len(sw.read_inp(ws / "shell.inp").elements) == rec["elements"]
+    assert len(SRB.read_cdb(ws / "shell.cdb").elements) == rec["elements"]
+    assert len(SRB.read_inp(ws / "shell.inp").elements) == rec["elements"]
 
 
 def test_the_shell_says_how_much_of_the_part_it_covers(tmp_path, tjoint):

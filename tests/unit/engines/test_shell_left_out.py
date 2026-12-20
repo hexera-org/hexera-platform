@@ -15,6 +15,7 @@ import pytest
 pytest.importorskip("OCP.BRepPrimAPI")
 
 from tests import shell_fixtures as sf  # noqa: E402
+from tests import shell_readback as SRB
 from tests.fea_fixtures import _compound  # noqa: E402
 
 from meshpipeline.application import shell_check as sc  # noqa: E402
@@ -179,8 +180,8 @@ def test_the_run_the_result_the_decks_and_the_reviewer_say_it(tmp_path, monkeypa
         assert "- Part_1, thick region 1: 5 faces, about 30 x 30 x 30 mm" in text, name
     # the decks still read back whole
     assert len(wr.read_bdf(ws / "shell.bdf").elements) == rec["elements"]
-    assert len(wr.read_inp(ws / "shell.inp").elements) == rec["elements"]
-    assert len(wr.read_cdb(ws / "shell.cdb").elements) == rec["elements"]
+    assert len(SRB.read_inp(ws / "shell.inp").elements) == rec["elements"]
+    assert len(SRB.read_cdb(ws / "shell.cdb").elements) == rec["elements"]
     assert shell_delivery.deliver(ws, rec)
     got = fea_results.results(ws)
     assert got["summary"].endswith(" 1 thick region (about 30 x 30 x 30 mm, 26% of the part's volume) is not in this shell mesh.")

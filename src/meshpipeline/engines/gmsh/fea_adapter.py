@@ -171,8 +171,6 @@ MESH_ADAPT = 1
 #: at most this many invalid elements are traced back to the surfaces they touch
 TRACE_BAD = 500
 #: the line the driver reads the surfaces a failed pass went wrong on from (LAD-fea-6)
-#: How exactly gmsh integrates 1/size along a curve to place its nodes (engines/fea_mesh_config.py).
-LC_INTEGRATION_PRECISION = FEA_MESH_CONFIG.LC_INTEGRATION_PRECISION
 BAD_SURFACES = "[GMSH-FEA] BAD SURFACES:"
 #: The same surfaces as the CAD's face names (Face_k, or Part_k_Face_j for an assembly): what a
 #: suspected CAD defect is held against (MESH-2).
@@ -1926,7 +1924,7 @@ def _quality(ws: Path) -> dict:
     return q if isinstance(q, dict) else {}
 
 
-#: the mesher's own log in the workspace (engines/gmsh/gmsh_runner.FEA_LOG): the runner writes it as the mesher runs
+#: the mesher's own log in the workspace, when a caller streams the mesher's output there: never removed with a failed fill
 _MESHER_LOG = "gmshfea.log"
 
 
@@ -1970,8 +1968,7 @@ def mesh(workspace) -> int:
         return rc
     why = (f"{type(err).__name__}: {str(err)[:200]}" if err is not None else
            f"exit {rc}" if rc != 0 else "no quality record")
-    # the failed attempt's files go - never the mesher's own log, which the runner is still writing and the
-    # watchdog reads (gmsh_runner.FEA_LOG)
+    # the failed attempt's files go - never the mesher's own log (_MESHER_LOG), which a caller may still be writing
     from meshpipeline.engines import fea_times as TIMES
     for f in ws.iterdir():
         # (nor the run's step log, RUN-11: the failed fill's time is the run's too)
@@ -2408,11 +2405,6 @@ def _mesh(workspace) -> int:
         # delivered on this mesh; nothing with no requirement
         asked_report = None
 
-        def _promises_kept(w):
-            # NOTE-36: the promises checked before meshing (engines/promises), settled on the report's rows
-            from meshpipeline.engines.promises import read as _read_promises
-            got = _read_promises(w)
-            return got if got.get("route") == "solid" else None
         try:
             from meshpipeline.engines import fea_requirements, shell_run
             wanted = shell_run.requirements_in(ws)
@@ -2422,8 +2414,7 @@ def _mesh(workspace) -> int:
                     through_wall=(rules.get("through_wall") or {}).get("min") if rules else None,
                     places=plan.get("part_sizes") if isinstance(plan.get("part_sizes"), dict) else None,
                     face_tags=face_tags if (asm or face_tags) else None,      # MESH-8: an opened part's map too
-                    finer=plan.get("finer") if isinstance(plan.get("finer"), list) else None, plan=plan,
-                    promises=_promises_kept(ws))
+                    finer=plan.get("finer") if isinstance(plan.get("finer"), list) else None, plan=plan)
                 if mmg.get("targets"):
                     from meshpipeline.engines import fea_mmg as _mmg_told
                     asked_report = _mmg_told.tell(asked_report, mmg)

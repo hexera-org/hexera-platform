@@ -3,6 +3,7 @@ import math
 import re
 
 import numpy as np
+from tests import shell_plane_surface as PS
 
 from meshpipeline.engines.gmsh import shell_region_tools as RT
 from meshpipeline.engines.shell_mesh import ShellMesh
@@ -34,7 +35,7 @@ def test_rows_fill_a_triangle_patch_with_the_edge_frozen():
     tri_ids = list(range(len(mesh.quads), mesh.n_elements))
     loops = RT.region_boundary(mesh, tri_ids)
     assert len(loops) == 1 and len(loops[0].corners) == 4 and len(loops[0].nodes) == 14
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": tri_ids})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": tri_ids})
     assert res.ok and res.frozen_ok, res.note
     assert res.before == {"quads": 48, "trias": 24} and res.after == {"quads": 60, "trias": 0}
     assert res.on_cad_gap_mm == 0.0 and len(res.touched) == 12
@@ -63,7 +64,7 @@ def test_smooth_moves_only_inside_nodes():
     mesh = _plate(tri_block=((0, 0), (0, 0)))
     mesh.xyz[3 * 11 + 5] += (0.4, 0.3, 0.0)
     reg = RT.region_from_box(mesh, (5.0, 3.0, 0.0), (1, 0, 0), 1.9, 1.9)
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "smooth", {"region": reg, "iterations": 10})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "smooth", {"region": reg, "iterations": 10})
     assert res.ok and res.frozen_ok
     assert np.linalg.norm(res.mesh.xyz[3 * 11 + 5] - (5, 3, 0)) < 0.05
 
@@ -99,7 +100,7 @@ def test_free_refill_of_an_l_shaped_area_keeps_its_edge():
     tri_ids = list(range(len(mesh.quads), mesh.n_elements))
     C = np.asarray([mesh.xyz[c].mean(axis=0) for c in RT._conn(mesh)])
     ell = [e for e in tri_ids if not (C[e][0] > 4.5 and C[e][1] > 3.0)]
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_free", {"region": ell})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_free", {"region": ell})
     assert res.ok and res.frozen_ok, res.note
     assert res.on_cad_gap_mm < 1e-9 and res.after["trias"] < res.before["trias"]
     for q in res.mesh.quads:
@@ -111,17 +112,17 @@ def test_hole_rings_round_a_square_hole():
     clean = _holed_plate()
     rim = [int(np.argmin(np.linalg.norm(clean.xyz - (5.0, 5.0, 0.0), axis=1)))]
     for extra in ({}, {"zone": False}, {"o_grid": False}):
-        res = RT.apply_tool(clean, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
+        res = RT.apply_tool(clean, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
                             {"hole": rim, "rings": 2} | extra)
         assert not res.ok and res.mesh is clean and "nothing changed" in res.note, (extra, res.note)
     mesh = _holed_plate(knotty=True)
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings", {"hole": rim, "rings": 2})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings", {"hole": rim, "rings": 2})
     assert res.ok and res.frozen_ok, res.note
     assert "hole zone" in res.note and res.after["trias"] == 0, res.note      # (the structured zone first)
-    box = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
+    box = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
                         {"hole": rim, "rings": 2, "zone": False})
     assert box.ok and "box-in-box" in box.note and box.after["trias"] == 0, box.note
-    old = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
+    old = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
                         {"hole": rim, "rings": 2, "o_grid": False})
     assert old.ok and "2 full rings of 8 quads" in old.note, old.note
     few = RT.apply_tool(mesh, None, "set_hole_rings", {"hole": rim, "rings": 6, "ring_width_mm": 3.0,
@@ -129,7 +130,7 @@ def test_hole_rings_round_a_square_hole():
     assert few.ok and "of the 6 rings asked fitted" in few.note     # (fewer, narrower rings: said)
 
 
-class _SplitAt3(RT.PlaneSurface):
+class _SplitAt3(PS.PlaneSurface):
     def faces_at(self, P):
         return (np.atleast_2d(P)[:, 0] > 3.0).astype(np.int64) + 1
 
@@ -151,14 +152,14 @@ def test_rings_squeeze_up_to_a_feature_line_and_go_round_another_hole():
     T = np.asarray([t for t in m.trias if out(t)], dtype=np.int64).reshape(-1, 3)
     k = len(Q) + len(T)
     two = ShellMesh(xyz=m.xyz, quads=Q, trias=T, wall=np.full(k, 2.0), mid=["Mid_1"] * k, part=["Part_1"] * k)
-    r2 = RT.apply_tool(two, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
+    r2 = RT.apply_tool(two, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
                        {"hole": rim, "rings": 2, "zone": False})
     assert r2.ok and r2.frozen_ok, r2.note
     assert "other hole" in r2.note, r2.note
     assert len(RT._loops(RT._conn(r2.mesh), frozenset(range(r2.mesh.n_elements)))) == 3     # (outer edge + 2 holes)
 
 
-class _TwoFaces(RT.PlaneSurface):
+class _TwoFaces(PS.PlaneSurface):
     """A flat plate whose mid-surface is two faces, split at x = 5 (a feature line)."""
 
     def faces_at(self, P):
@@ -188,7 +189,7 @@ def test_a_refill_stays_on_one_face_unless_told_and_the_gap_is_measured_between_
 def test_a_four_sided_area_grows_to_the_feature_line_and_rows_fill_it():
     mesh = _plate()
     q = len(mesh.quads)
-    flat = RT.PlaneSurface((0, 0, 0), (0, 0, 1))
+    flat = PS.PlaneSurface((0, 0, 0), (0, 0, 1))
     got = RT.four_sided_area(mesh, flat, seed_element=q + 3)          # (a triangle in the middle of the patch)
     assert not isinstance(got, str), got
     reg, corners = got
@@ -248,7 +249,7 @@ def test_rows_with_one_pair_of_sides_unequal_put_the_difference_in_one_row():
     m = ShellMesh(xyz=xyz, quads=np.asarray(keep), trias=np.asarray(out), wall=np.full(k, 2.0), mid=["M"] * k,
                   part=["P"] * k)
     ids = list(range(len(keep), k))
-    res = RT.apply_tool(m, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": ids})
+    res = RT.apply_tool(m, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": ids})
     assert res.ok and res.frozen_ok, res.note
     assert "next to the 8-element side" in res.note and "2:1" in res.note
     assert res.after["trias"] == 0                   # (an even edge count: all quads, a 2:1 template row)
@@ -262,7 +263,7 @@ def test_elements_running_either_way_round_are_handled_and_kept_as_they_came():
     tri_ids = list(range(q, mesh.n_elements))
     loops = RT.region_boundary(mesh, tri_ids)
     assert len(loops) == 1 and len(loops[0].corners) == 4
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": tri_ids})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": tri_ids})
     assert res.ok and res.frozen_ok and res.after == {"quads": 60, "trias": 0}, res.note
     assert [list(x) for x in res.mesh.quads[[0, 5]]] == [list(x) for x in mesh.quads[[0, 5]]]   # (kept as they came)
     N = [np.cross(*(res.mesh.xyz[x[1:3]] - res.mesh.xyz[x[0]]))[2] for x in res.mesh.quads[res.touched]]
@@ -292,7 +293,7 @@ def _block(a, b, nv, W=12.0, H=3.0, below=0):
 
 
 def test_template_rows_take_a_count_change_with_quads_only_unless_the_edge_count_is_odd():
-    flat = RT.PlaneSurface((0, 0, 0), (0, 0, 1))
+    flat = PS.PlaneSurface((0, 0, 0), (0, 0, 1))
     for a, b, nv, trias in ((12, 4, 2, 0), (12, 4, 1, 0), (10, 6, 3, 0), (9, 4, 2, 1), (20, 4, 2, 0)):
         mesh, ids = _block(a, b, nv)
         res = RT.apply_tool(mesh, flat, "remesh_rows", {"region": ids})
@@ -309,7 +310,7 @@ def test_template_rows_take_a_count_change_with_quads_only_unless_the_edge_count
             assert RT._min_jac(P, np.array([0, 0, 1.0])) > 0.05 or RT._min_jac(P, np.array([0, 0, -1.0])) > 0.05
 
 
-class _Band(RT.PlaneSurface):
+class _Band(PS.PlaneSurface):
     """A flat plate whose mid-surface faces are split at y = 0 (a feature line): face 2 above, face 1 below."""
 
     def faces_at(self, P):
@@ -332,7 +333,7 @@ def test_strip_rows_lay_a_whole_strip_with_very_different_long_sides_as_plain_ro
 
 
 def test_resplit_one_side_makes_plain_rows_and_relays_the_row_beyond():
-    flat = RT.PlaneSurface((0, 0, 0), (0, 0, 1))
+    flat = PS.PlaneSurface((0, 0, 0), (0, 0, 1))
     mesh, ids = _block(12, 4, 2, below=2)
     anyr = RT.apply_tool(mesh, flat, "remesh_rows", {"region": ids, "may_resplit_side": "any"})
     assert anyr.ok and anyr.frozen_ok and anyr.after["trias"] == 0, anyr.note     # (its choice: the free top edge)
@@ -363,7 +364,7 @@ def test_a_region_of_two_pieces_is_redone_piece_by_piece_and_a_collapsed_flat_ma
     q = np.asarray([mesh.xyz[c].mean(axis=0) for c in mesh.quads])
     first = [i for i in range(len(q)) if q[i][0] < 2 and q[i][1] < 2]
     second = [i for i in range(len(q)) if 2 < q[i][0] < 4 and 2 < q[i][1] < 4]
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_free", {"region": first + second})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_free", {"region": first + second})
     assert res.ok and "2 pieces" in res.note, res.note
     assert res.limits_after["past"] <= res.limits_before["past"]
     flat = [[(0, (0.0, 0.0)), (1, (1.0, 0.0)), (2, (2.0, 0.0))]]
@@ -414,7 +415,7 @@ def test_a_result_standing_further_off_the_surface_than_the_old_elements_is_neve
 def test_hole_rings_build_an_o_grid_box_round_the_hole_when_the_box_is_clean():
     mesh = _holed_plate(nx=10, ny=10, hole=((4, 6), (4, 6)), knotty=True)
     rim = [int(i) for i in range(len(mesh.xyz)) if max(abs(mesh.xyz[i][0] - 5), abs(mesh.xyz[i][1] - 5)) == 1]
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
                         {"hole": rim, "rings": 2, "zone": False})
     assert res.ok and res.frozen_ok and "box-in-box" in res.note and "0 triangles in the block" in res.note, res.note
     assert res.after["trias"] == 0 and res.limits_after["past"] <= res.limits_before["past"], res.note
@@ -458,7 +459,7 @@ def _round_hole_plate(fan_rows=False):
 def test_hole_zone_lays_one_o_grid_from_the_rim_out_to_a_loop_of_the_panels_rows():
     for fan in (False, True):
         mesh, r0 = _round_hole_plate(fan_rows=fan)
-        res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
+        res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings",
                             {"hole": [r0], "rings": 2})
         assert res.ok and res.frozen_ok and "hole zone" in res.note, res.note
         assert res.after["trias"] == 0 and "2 ring(s)" in res.note, res.note
@@ -510,7 +511,7 @@ def test_a_rim_laid_again_keeps_the_corners_of_a_square_hole_and_a_slot():
     assert float(on.max()) < 0.05                  # (on the rim's own chords: 0.034 off the true arc at most)
 
 
-class _SplitAt5(RT.PlaneSurface):
+class _SplitAt5(PS.PlaneSurface):
     def faces_at(self, P):
         return (np.atleast_2d(P)[:, 0] > 5.0).astype(np.int64) + 1
 
@@ -563,7 +564,7 @@ def test_junction_rows_lay_the_line_again_and_rows_run_straight_through_it():
     # (remesh_rows with cross_features does the same: both faces together first)
     rows = RT.apply_tool(mesh, cad, "remesh_rows", {"region": ids, "cross_features": True})
     assert rows.ok and "two faces redone together" in rows.note, rows.note
-    one = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "junction_rows", {"region": ids})
+    one = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "junction_rows", {"region": ids})
     assert not one.ok and one.mesh is mesh and "one mid-surface face" in one.note
 
 
@@ -606,7 +607,7 @@ def test_junction_rows_resplit_a_far_side_to_the_lines_count_and_relay_the_row_b
     assert not no.ok or "far side resplit" not in no.note, no.note
 
 
-class _RingFaces(RT.PlaneSurface):
+class _RingFaces(PS.PlaneSurface):
     """A flat ring whose mid-surface is two faces split by the circle r = 4 (a fillet ring's line round a boss)."""
 
     def faces_at(self, P):
@@ -649,7 +650,7 @@ def test_junction_rows_round_a_closed_line_lay_both_bands_with_one_count():
 
 def test_a_three_sided_area_is_laid_as_three_blocks_meeting_in_the_middle():
     from scipy.spatial import Delaunay
-    flat = RT.PlaneSurface((0, 0, 0), (0, 0, 1))
+    flat = PS.PlaneSurface((0, 0, 0), (0, 0, 1))
     for nh, trias in ((6, 0), (7, 1)):
         pts = ([(float(i), 0.0) for i in range(7)] + [(0.0, float(j)) for j in range(1, 7)]
                + [(6.0 - 6.0 * i / nh, 6.0 * i / nh) for i in range(1, nh)]
@@ -676,7 +677,7 @@ def test_rows_round_a_closed_strip_keep_both_loops():
     k = len(tri)
     mesh = ShellMesh(xyz=np.column_stack([xy, np.zeros(len(xy))]), quads=np.zeros((0, 4), dtype=np.int64),
                      trias=np.asarray(tri, dtype=np.int64), wall=np.full(k, 1.0), mid=["M"] * k, part=["P"] * k)
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": list(range(k))})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows", {"region": list(range(k))})
     assert res.ok and res.frozen_ok, res.note
     assert "round the band" in res.note and res.after["trias"] == 0, res.note
     assert res.limits_after["past"] <= res.limits_before["past"], res.note
@@ -692,7 +693,7 @@ def test_rows_when_both_pairs_of_sides_differ_cut_the_area_in_two_blocks():
     k = len(tri)
     mesh = ShellMesh(xyz=np.column_stack([xy, np.zeros(len(xy))]), quads=np.zeros((0, 4), dtype=np.int64),
                      trias=np.asarray(tri, dtype=np.int64), wall=np.full(k, 1.0), mid=["M"] * k, part=["P"] * k)
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows",
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "remesh_rows",
                         {"region": list(range(k)), "corners": None})
     assert res.ok and res.frozen_ok, res.note
     assert "cut across into two blocks" in res.note, res.note
@@ -713,10 +714,6 @@ def test_hole_zone_rim_counts_the_loop_sets_when_near_and_one_tidy_row_when_far(
     # (each side's share has its side's parity: 7 -> 5 in one 2:1 row, never 7 -> 4 (a triangle))
     assert next(m for m, _w in RT._zone_rims([7, 5, 7, 5], 8, 8, 40) if isinstance(m, list) and m != [7, 5, 7, 5]) \
         == [5, 3, 5, 3]
-    # (a pair of opposite sides taken to one count in one 2:1 row: same parity, at least half of each, the 2:1 cells
-    # spread thin on both sides - 9 and 5 meet at 7, not at 5 (two 2:1 cells side by side on a 5-element side))
-    assert RT._strip_count(9, 5) == 7 and RT._strip_count(7, 7) == 7 and RT._strip_count(8, 6) == 6
-    assert RT._strip_count(6, 9) is None and RT._strip_count(12, 5) is None
 
 
 def test_hole_grid_strips_only_the_loop_sides_whose_counts_differ():
@@ -789,7 +786,7 @@ def _two_hole_plate():
 
 def test_two_holes_close_together_are_laid_in_one_zone_each_in_its_own_box():
     mesh, r0 = _two_hole_plate()
-    res = RT.apply_tool(mesh, RT.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings", {"hole": [r0], "rings": 2})
+    res = RT.apply_tool(mesh, PS.PlaneSurface((0, 0, 0), (0, 0, 1)), "set_hole_rings", {"hole": [r0], "rings": 2})
     assert res.ok and res.frozen_ok, res.note
     assert "2 holes close together set in one zone" in res.note, res.note
     assert res.after["trias"] == 0 and res.limits_after["past"] <= res.limits_before["past"], res.note

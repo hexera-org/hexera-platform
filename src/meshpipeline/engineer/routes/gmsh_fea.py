@@ -432,7 +432,7 @@ def _own_pass(gmsh, c: dict[str, Any], result: dict[str, Any]) -> None:
         if method == "mmg":
             from meshpipeline.engines import fea_mmg as MMG
 
-            rec = MMG.improve(gmsh, vols, enabled=True)
+            rec = MMG.improve(gmsh, vols)
             if not rec.get("ran"):
                 result["applied"].append({"id": c.get("id"), "op": "optimise", "done": False,
                                           "note": f"MMG3D did not run: {rec.get('why')}"})

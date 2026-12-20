@@ -130,12 +130,12 @@ def test_the_stages_plans_are_not_reused_when_the_notes_set_a_control(monkeypatc
     monkeypatch.setattr(PO, "kept_plan", lambda kept, key, pick: {"from": "stage"} if kept else None)
     monkeypatch.setattr(FD, "_restate", lambda record, plan: plan)
     monkeypatch.setattr(FD, "choose_plan", lambda *a, **k: {"from": "run"})
-    state = {"fea_plan_choice": PO.FULL}
     kw = {"ceiling_s": None, "ai": None, "kept": {"key": "k"}, "key": "k"}
-    assert FD.size_choice(state, {}, None, 0.02, **kw)[0] == {"from": "stage"}       # nothing asked: reused
+    monkeypatch.setattr(FD, "ask_above", lambda: 10**12)
+    assert FD.run_plan({}, None, 0.02, **kw) == {"from": "stage"}       # nothing asked: reused
     req, _d, _na = _read("5 elements through the thickness",
                          controls=[_ctl("wall_elements", "5 elements through the thickness", 5)])
-    assert FD.size_choice(state, {CA.RECORD_KEY: req}, None, 0.02, **kw)[0] == {"from": "run"}
+    assert FD.run_plan({CA.RECORD_KEY: req}, None, 0.02, **kw) == {"from": "run"}
 
 
 def test_a_count_through_the_walls_is_met_when_the_mesh_measures_it():

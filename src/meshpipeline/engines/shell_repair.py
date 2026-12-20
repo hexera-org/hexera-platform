@@ -69,20 +69,6 @@ def _rows_eval(xyz: np.ndarray, conn: np.ndarray, limits: SQ.InForce) -> tuple[n
     return lm.astype(np.int64), lm[:, cols].any(axis=1), m["min_angle_quad" if quad else "min_angle_tria"]
 
 
-def unclean(xyz: np.ndarray, conn: np.ndarray, lim: SQ.InForce) -> np.ndarray:
-    """(elements,) bool: SHMESH-83 - the element (quads or triangles, by its columns) is not valid, past one of the
-    solver's limits or outside one of the user's targets."""
-    conn = np.asarray(conn, dtype=np.int64)
-    if not len(conn):
-        return np.zeros(0, dtype=bool)
-    shape = "quad" if conn.shape[1] == 4 else "tria"
-    m = (SQ.quad_measures if shape == "quad" else SQ.tria_measures)(xyz, conn, extra=bool(lim.aims))
-    bad = (SQ._quad_past if shape == "quad" else SQ._tria_past)(m, lim)
-    if lim.aims:
-        bad = bad | (SQ.aim_score(m, shape, lim, len(conn)) > 0)
-    return bad
-
-
 def _normal(p: np.ndarray) -> np.ndarray:
     return np.cross(p[2] - p[0], p[3] - p[1]) if len(p) == 4 else np.cross(p[1] - p[0], p[2] - p[0])
 

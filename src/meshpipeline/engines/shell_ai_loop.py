@@ -58,7 +58,6 @@ RULE_LOOP = "AILOOP-6"
 RULE_RECORD = "AILOOP-7"
 RULE_PLAN = "AILOOP-9"
 RULE_ASIDE = "AILOOP-10"
-RULE_PRODUCT = "AILOOP-11"
 
 #: AILOOP-11: why the loop stopped early (engines/shell_ai_fix.STOP_WORDS says each in plain words)
 STOP_TIME = "time budget spent"
@@ -770,7 +769,6 @@ def _cite(job_id: str, entries: list[dict]) -> None:
 #: file is written. On only with SHELL_AI_FIX=on (engines/shell_ai_settings); off, it returns the mesh untouched and
 #: does nothing else. HOOK_ON: a test's override (None: the setting decides).
 HOOK_ON: bool | None = None
-RULE_HOOK = "AILOOP-8"
 #: what the user reads when the loop could not run at all
 NOT_RUN_WORDS = {
     "reach": "The mesh was not tidied: Opus could not be reached, so it is as first made.",

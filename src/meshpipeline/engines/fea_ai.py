@@ -866,7 +866,7 @@ def _key(messages: list[dict], tool: dict) -> str:
 
 
 async def decide(record: Mapping, state: Mapping, zone_list: list[dict], *, diag_m: float, limit: int,
-                 job_id: str = "", run=None, enabled: bool = True, wait_s: float = TIMEOUT_S,
+                 job_id: str = "", run=None, wait_s: float = TIMEOUT_S,
                  kept: str | None = None, told: dict | None = None) -> dict:
     """The `ai` section for this part: the checked decision ("used"), or why the rules' own plan
     goes ahead ("off", "no_time", "failed", "invalid") - never an exception (AI-fea-6). `wait_s`:
@@ -874,8 +874,6 @@ async def decide(record: Mapping, state: Mapping, zone_list: list[dict], *, diag
     `kept`: the answer the AI gave when the plan step costed these same words (NOTE-26, application/plan_cost) -
     checked against THIS part's brief by the same rules and used when it holds, so the count told before the run is
     the run's own; no model is asked then. `told`: receives {"args": the answer as given} when one is used."""
-    if not enabled:
-        return section(None, [], status="off", note="")
     b = brief(record, state, zone_list, diag_m=diag_m, limit=limit)
     msgs = messages_for(b)
     tool = decision_tool(with_notes="user_notes" in b, with_bands=BANDS_KEY in b)

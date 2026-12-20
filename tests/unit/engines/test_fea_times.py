@@ -41,13 +41,10 @@ def test_steps_are_summed_and_a_comparison_mesh_is_a_step_of_its_own():
     assert got == {"measuring": 10, "planning": 20, "sizing": 1, "surface": 28, "volume": 140, "optimising": 60,
                    "quality_pass": 1440, "curving": 20, "writing": 40, "comparison": 140, "delivering": 60}
     assert s["total_s"] == 1960 and s["passes"] == 1 and s["fill"] == {"algorithm": "hxt", "threads": 16}
-    assert T.most_words(s) == "Most of the time, 24 of 33 min, went to improving the elements (the quality pass)."
 
 
-def test_no_closing_line_when_no_step_took_most_of_the_run():
-    s = T.summary(_rows(("measuring", 0, {}), ("volume", 50, {}), ("writing", 100, {})), end_at=150)
-    assert T.most_words(s) == ""
-    assert T.summary([], end_at=10) is None and T.most_words(None) == ""
+def test_no_steps_is_no_summary():
+    assert T.summary([], end_at=10) is None
 
 
 def test_the_report_says_where_the_time_went_in_plain_words():

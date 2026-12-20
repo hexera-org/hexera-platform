@@ -120,7 +120,11 @@ def _consistent_loads(ws: Path, surface: str, traction: np.ndarray) -> dict[int,
     """Nodal forces of a uniform traction over a named surface of 6-node element faces: a flat
     quadratic triangle carries nothing at its corners and a third of its force at each midside
     node (the consistent load)."""
-    from meshpipeline.engines.gmsh.abaqus_deck import face_nodes
+    from meshpipeline.engines.gmsh.abaqus_deck import TET10_FACE_NODES, TET_FACE_CORNERS
+
+    def face_nodes(element, label):
+        idx = TET10_FACE_NODES[label - 1] if len(element) == 10 else TET_FACE_CORNERS[label - 1]
+        return np.asarray(element)[list(idx)]
     nodes, elements, surfaces, elsets, _ = _deck_sets(ws)
     force: dict[int, np.ndarray] = {}
     for elset, lab in surfaces[surface]:

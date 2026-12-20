@@ -310,7 +310,7 @@ def test_the_first_requirement_has_its_count_line(monkeypatch, part, earlier):
                           ai_state=ai_state)
     assert cost and cost["before"], cost
     alone = PC.planned(part["record"], part["surface"], part["diag"], section=None, asked=base, user_notes=[],
-                       ai_state=ai_state, state={"fea_plan_choice": ""}, kept={}, key="")["side"]
+                       ai_state=ai_state, state={}, kept={}, key="")["side"]
     assert cost["before"]["elements"] == alone["elements"]
     view = PM.with_cost({"status": "done", "rows": [{"note": "n1", "quote": GLOBAL, "size": "3 mm",
                                                      "parts": ["Part_1"], "parts_text": PM.WHOLE_PART}],

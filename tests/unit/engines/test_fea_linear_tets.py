@@ -7,6 +7,7 @@ import re
 
 import numpy as np
 import pytest
+from tests import fea_readback as FRB
 
 from meshpipeline.engines import fea_plan as P
 from meshpipeline.engines import fea_solvers as FS
@@ -46,12 +47,12 @@ def test_every_file_writes_four_node_tets(tmp_path):
     assert all("error" not in v for v in written.values()), written
     etype, inp = _inp_elements((tmp_path / "mesh.inp").read_text())
     assert etype == "C3D4" and all(len(c) == 4 for c in inp.values())
-    bdf = FW.read_bdf(tmp_path / "mesh.bdf")
+    bdf = FRB.read_bdf(tmp_path / "mesh.bdf")
     assert bdf.elements == inp                                         # CTETRA with 4 grids, the same numbers
     assert "2 4-node CTETRA" in (tmp_path / "mesh.bdf").read_text()
     cdb_text = (tmp_path / "mesh.cdb").read_text().splitlines()
     assert cdb_text[cdb_text.index("/PREP7") + 1] == "ET,1,285"          # SOLID285, Ansys's 4-node tetrahedron
-    cdb = FW.read_cdb(tmp_path / "mesh.cdb")
+    cdb = FRB.read_cdb(tmp_path / "mesh.cdb")
     assert cdb.elements == inp
     eblock = cdb_text.index("(19i9)") + 1
     assert int(cdb_text[eblock][72:81]) == 4                           # the EBLOCK's node count per element
@@ -231,8 +232,8 @@ def test_gmsh_order_one_is_four_node_in_every_file(plate_linear):
     assert q["element_order"] == 1 and q["fea_inverted"] == 0 and not q["fatal"]
     etype, inp = _inp_elements((ws / "mesh.inp").read_text())
     assert etype == "C3D4" and inp and all(len(c) == 4 for c in inp.values())
-    assert FW.read_bdf(ws / "mesh.bdf").elements == inp
-    assert FW.read_cdb(ws / "mesh.cdb").elements == inp
+    assert FRB.read_bdf(ws / "mesh.bdf").elements == inp
+    assert FRB.read_cdb(ws / "mesh.cdb").elements == inp
     assert "ET,1,285" in (ws / "mesh.cdb").read_text()
     from meshpipeline.engines.fea_results import results
 

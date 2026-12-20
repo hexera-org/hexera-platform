@@ -10,8 +10,10 @@ mesh's measure where the route builds one here, the asked-against-delivered row 
     SILENT         nothing changed and nothing was said (a defect)
     TOLD_WRONG     the user is told it is applied (or why it is not) and that is not what happened (a defect)
 
-Routes: solid (engines/fea_driver.drive, gmsh), shell (the same drive with fea_mesh_as=shell: engines/shell_run in its
-own process), cfd (engines/cfd_requirements.read_for_attempt, then each CFD engine's plan seams: what each engine would
+Routes: solid (engines/fea_driver.drive, which hands a solid to the AI mesh engineer, engines/fea_engineer.drive:
+that route calls the model, and writes no rules fea_plan.json, so its input columns stay empty; "no model is
+needed" holds for the shell and cfd routes only), shell (the same drive with fea_mesh_as=shell: engines/shell_run in
+its own process), cfd (engines/cfd_requirements.read_for_attempt, then each CFD engine's plan seams: what each engine would
 be given - no CFD mesh is built here).
 
 Run from the worktree (gmsh and OCP needed for solid and shell):
@@ -268,6 +270,7 @@ def fea_run(ws: Path, route: str, std: dict | None) -> dict:
         state[MS.STATE_KEY] = std
     pub = _Publish()
     t0 = time.monotonic()
+    # a solid is handed on to engines/fea_engineer.drive (the AI mesh engineer); shells stay in this driver
     driven: Any = FD.drive
     ok, _marker, _o = asyncio.run(driven(ws, state, job_id=f"matrix-{ws.name}", publish=pub, run=_Run()))
     out: dict = {"ok": bool(ok), "seconds": round(time.monotonic() - t0, 1)}

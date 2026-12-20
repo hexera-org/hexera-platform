@@ -1547,7 +1547,7 @@ def _spot_of(m: Mapping, words: str = "") -> dict:
     """VER-mark13: a mark placed by a click (no faces picked) is a SPOT - {"spot_m": [x, y, z, radius]} (metres), so a
     route that can size inside a ball changes the spot only, never the whole face it lies on; {} for picked faces.
     VER-mark35: "spot_along" when its finer / size ask runs ALONG THE EDGE through it (the reader's "along": "edge":
-    engines/fea_local_rework.along_edge, no word rule) - a band along that edge, not a ball."""
+    along_edge, no word rule) - a band along that edge, not a ball."""
     c, r = m.get("center_m"), m.get("radius_m")
     if m.get("picked") or not isinstance(c, (list, tuple)) or len(c) != 3 or not r:
         return {}
@@ -1558,13 +1558,19 @@ def _spot_of(m: Mapping, words: str = "") -> dict:
     got = m.get("ask")
     ask: Mapping = got if isinstance(got, Mapping) else {}
     try:
-        from meshpipeline.engines.fea_local_rework import along_edge
         if along_edge({"kind": ask.get("kind"), "along": ask.get("along"), "understood": ask.get("understood"),
                        "words": words or ask.get("words") or ""}):
             out["spot_along"] = True
     except Exception:  # noqa: BLE001 - not read: the spot, as before
         pass
     return out
+
+
+def along_edge(ask: Mapping) -> bool:
+    """VER-mark33: whether a mark's finer / size ask runs along the edge at it - the reading of the mark's words
+    ("along": "edge", application/mark_intent) alone. No word rule reads the words for it: with no reading the change
+    is made at the spot."""
+    return ask.get("kind") in ("finer", "size") and ask.get("along") == "edge"
 
 
 def _marked(notes) -> list[tuple[str, dict, dict]]:

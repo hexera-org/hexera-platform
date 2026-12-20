@@ -14,6 +14,20 @@ LIM = sq.InForce(aims=(("quad", "min_angle_quad", ">=", 45.0, 30.0, 0.01),
                        ("quad", "max_angle_quad", "<=", 135.0, 150.0, 0.01)))
 
 
+def _unclean(xyz: np.ndarray, conn: np.ndarray, lim: sq.InForce) -> np.ndarray:
+    """(elements,) bool: SHMESH-83 - the element (quads or triangles, by its columns) is not valid, past one of the
+    solver's limits or outside one of the user's targets."""
+    conn = np.asarray(conn, dtype=np.int64)
+    if not len(conn):
+        return np.zeros(0, dtype=bool)
+    shape = "quad" if conn.shape[1] == 4 else "tria"
+    m = (sq.quad_measures if shape == "quad" else sq.tria_measures)(xyz, conn, extra=bool(lim.aims))
+    bad = (sq._quad_past if shape == "quad" else sq._tria_past)(m, lim)
+    if lim.aims:
+        bad = bad | (sq.aim_score(m, shape, lim, len(conn)) > 0)
+    return bad
+
+
 def _grid(n: int) -> tuple[np.ndarray, np.ndarray]:
     xyz = np.array([[i, j, 0.0] for j in range(n + 1) for i in range(n + 1)], dtype=float)
     q = np.array([[j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i]
@@ -34,7 +48,7 @@ def test_a_quad_past_a_limit_is_moved_back_not_cut():
     mov[4] = True
     X, Q, T, _qf, _tf, done = _repair(xyz, q, mov, np.zeros(len(xyz), dtype=bool))
     assert done["moved"] >= 1 and len(T) == 0 and len(Q) == 4
-    assert not R.unclean(X, Q, LIM).any()
+    assert not _unclean(X, Q, LIM).any()
     # the rule: no line's count rose
     assert not (sq.line_matrix(X, Q, LIM).sum(axis=0) > sq.line_matrix(xyz, q, LIM).sum(axis=0)).any()
 
@@ -55,10 +69,10 @@ def test_two_quads_cut_again_the_other_way():
     xyz = np.array([[0.957, 0.27, 0], [0.594, 0.883, 0], [-0.387, 1.017, 0], [-0.802, 0.066, 0], [-0.45, -1.03, 0],
                     [0.276, -0.934, 0]], dtype=float)
     q = np.array([[1, 2, 3, 4], [4, 5, 0, 1]], dtype=np.int64)
-    assert R.unclean(xyz, q, LIM).any()
+    assert _unclean(xyz, q, LIM).any()
     X, Q, T, _qf, _tf, done = _repair(xyz, q, np.zeros(6, dtype=bool), np.zeros(6, dtype=bool), stage="aimed")
     assert done["repaired"] == 1 and len(T) == 0 and np.array_equal(X, xyz)
-    assert not R.unclean(X, Q, LIM).any()
+    assert not _unclean(X, Q, LIM).any()
     assert sorted(map(sorted, Q.tolist())) == [[0, 1, 2, 3], [0, 3, 4, 5]]
 
 

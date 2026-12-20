@@ -15,8 +15,6 @@ RULE = "AI-fea-9"
 CONSUMER = "fea_part_sizes"
 PURPOSE = "FEA: quadratic tetrahedra of a solid (structural)"
 
-section = PW.section
-part_table = PW.part_table
 per_part = PW.per_part
 #: NOTE-17: the faces picked on the model as areas of their own, re-checked on this run's surface
 with_picks = PW.with_picks
@@ -526,5 +524,4 @@ def decisions(ps: Mapping | None) -> list[dict]:
 
 
 __all__ = ["CONSUMER", "RULE", "SCALES", "decide", "decisions", "edge_asks", "finer_outcomes", "finer_words", "names_edges",
-           "part_of_faces", "part_table",
-           "per_part", "resolve_scales", "section", "settled", "sizes_of", "told", "with_measured", "with_picks", "words"]
+           "part_of_faces", "per_part", "resolve_scales", "settled", "sizes_of", "told", "with_measured", "with_picks", "words"]

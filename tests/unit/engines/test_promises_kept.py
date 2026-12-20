@@ -89,7 +89,6 @@ def test_a_whole_mesh_size_replaced_on_every_part_is_not_met_and_said_before_mes
     sizes = {"Part_1": {"min_m": 0.001, "max_m": 0.001, "quote": "1 mm on the bracket"}}
     (r,), _ = PK.check_solid(promises, sizes, req={}, part_ids=["Part_1"])
     assert r["outcome"] == PK.NOT_MET and "given 1 mm instead" in r["said"] and "1 mm on the bracket" in r["said"]
-    assert PK.lines([r]) == [r["said"]]
 
 
 def test_a_shell_asked_for_one_part_on_a_solid_run_is_said_and_counted_not_met():
@@ -100,8 +99,6 @@ def test_a_shell_asked_for_one_part_on_a_solid_run_is_said_and_counted_not_met()
     got = PK.build(spec=spec, notes=[{"text": "make this part a shell", "faces": FACES[:1]}])
     (r,), _ = PK.check_solid(got["promises"], {}, req={}, part_ids=["Part_1"])
     assert r["outcome"] == PK.NOT_MET and "every part as a solid" in r["said"]
-    rows = PK.settle([], {"results": [r]})
-    assert MR.asks_tally({"rows": rows}) == {"total": 1, "missed": 1}
 
 
 def test_an_element_order_the_solid_does_not_build_is_met_differently_with_why():
@@ -126,15 +123,6 @@ def test_a_count_through_the_wall_and_a_growth_rate_are_held_by_the_planners_con
     lost = {**req, "controls": {}}
     results, _ = PK.check_solid(PK.build(req=req)["promises"], {}, req=lost, part_ids=["Part_1"])
     assert results[1]["outcome"] == PK.NOT_MET
-
-
-def test_a_report_row_the_check_found_not_met_reads_not_met_whatever_the_mesh_said():
-    rows = [{"id": "r1", "field": "local", "asked": "elements of 0.5 mm at the faces", "met": None, "applied": True,
-             "delivered": "sizes in a named place are set part by part"}]
-    kept = {"results": [{"id": "P1", "kind": "size", "outcome": PK.NOT_MET, "row": "r1", "quote": SAID,
-                         "said": "You asked 0.5 mm on the 5 faces you picked: not done - ..."}]}
-    (row,) = PK.settle(rows, kept)
-    assert row["met"] is False and MR.bucket(row) == MR.NOT_MET and row["promise"] == "P1"
 
 
 def test_the_chats_short_way_says_only_what_the_run_will_do():
@@ -198,15 +186,6 @@ def test_an_opened_parts_faces_are_named_for_the_cad_faces_they_came_from(tmp_pa
     assert MM.by_origin(rows, MM.skin_origin(tmp_path / "none")) is rows
 
 
-def test_the_report_settles_a_promise_the_check_found_not_met():
-    from tests.unit.engines.test_promise_verdict import TONIGHT_PLACES, TONIGHT_PLAN, TONIGHT_REQ, _tets
-    kept = {"route": "solid", "results": [{"id": "P1", "kind": "treatment", "outcome": PK.NOT_MET,
-                                           "told_as": "shell on bracket", "said": "You asked shell on bracket: not done"}]}
-    rep = FR.report(_tets(0.68), TONIGHT_REQ, places=TONIGHT_PLACES, plan=TONIGHT_PLAN, promises=kept)
-    assert MR.asks_tally(rep) == {"total": 3, "missed": 2}
-    assert MR.summary(rep).startswith("Of the 3 things you asked for: 0 met, 1 met differently, 2 not met")
-
-
 def test_the_plan_cards_cost_plans_with_the_notes_and_the_same_check_as_the_run(monkeypatch):
     # the card said "about 360k, finest 0.442 mm" for the 104k built: its cost planned the pick's words on the part
     from meshpipeline.engines import fea_driver as FD
@@ -219,12 +198,12 @@ def test_the_plan_cards_cost_plans_with_the_notes_and_the_same_check_as_the_run(
         seen["state"] = kw.get("state")
         return {"part_sizes": {"dropped": []}, "sizes": raw, "record": dict(record), "finer": []}
 
-    def choice(state, record, surface, diag_m, **kw):
+    def choice(record, surface, diag_m, **kw):
         seen["sizes"] = kw.get("sizes")
-        return {"zones": []}, None
+        return {"zones": []}
 
     monkeypatch.setattr(FD, "requirement_inputs", inputs)
-    monkeypatch.setattr(FD, "size_choice", choice)
+    monkeypatch.setattr(FD, "run_plan", choice)
     monkeypatch.setattr(P, "zones", lambda record, **k: [])
     monkeypatch.setattr(FR, "part_ids", lambda zones: ["Part_1"])
     state = {"user_notes": NOTES}

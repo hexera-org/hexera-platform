@@ -1,4 +1,4 @@
-# Responsibility: The FEA shell and shell + solid routes' run driver (the kept routes with no Opus path yet), and the rules FEA plan the stage's sizing, the shell + solid run's solid region and CAD repair's product_fea check still read (choose_plan, size_choice, make_plan, write_plan); every solid mesh is handed to the AI mesh engineer (engines/fea_engineer).
+# Responsibility: The FEA shell and shell + solid routes' run driver (the kept routes with no Opus path yet), and the rules FEA plan the stage's sizing, the shell + solid run's solid region and CAD repair's product_fea check still read (choose_plan, run_plan, make_plan, write_plan); every solid mesh is handed to the AI mesh engineer (engines/fea_engineer).
 # Boundaries: no solid is planned, laddered or delivered here: a solid run is Opus's (driver_for), and a hex model that could not be built, a shell or shell + solid mesh that was not made, and the solid beside a mixed mesh are handed to Opus with why, said (solid_instead, R1 20 Dec). It publishes nothing itself beyond those lines (what the user reads comes through finalize and the manifest).
 # Collaborates with: agents/builder/invoke.py (calls drive through EngineSpec.build_driver_for), engines/fea_engineer.py (every solid), engines/shell_run.py and engines/mixed_run.py (the shell and mixed meshes, in processes of their own), engines/fea_plan.py, engines/fea_size_field.py, engines/fea_plan_options.py (the stage's sizing), engines/product_mesh_check.py (CRS), contracts/decision_record.py (every decision cited).
 """THE FEA DRIVER: the shell and shell + solid routes.
@@ -1154,24 +1154,6 @@ def keep_shell(ws: Path, prefix: str) -> bool:
     return any(SC.keep_remote(store, prefix, Path(ws) / folder) for folder in (shell_run.FOLDER, mixed_run.FOLDER))
 
 
-def kept_plans(state) -> dict | None:
-    """PLAN-fea-22: the plans the stage made for this part (engines/fea_plan_options.PLANS_FILE), read from where the
-    check kept them (state fea_plans_object); None when there are none or they cannot be read."""
-    key = str((state or {}).get("fea_plans_object") or "")
-    if not key:
-        return None
-    import tempfile
-    try:
-        from meshpipeline.contracts.object_storage import get_object_store
-        with tempfile.TemporaryDirectory(prefix="fea_plans_") as tmp:
-            dest = Path(tmp) / "plans.json"
-            get_object_store().download_file(object_key=key, destination=dest)
-            got = json.loads(dest.read_text())
-    except Exception:  # noqa: BLE001 - none kept is the run planning it itself
-        return None
-    return got if isinstance(got, dict) else None
-
-
 def carried_choices(ws: Path, state: Mapping | None, ai: dict, record: Mapping) -> dict:
     """AI-fea-10: on a change run (notes with `change_of`), the previous job's AI zone and feature choices kept over this
     run's answer (fea_ai.carried), read from its delivered plan (mark_measure.previous_plan); `ai` as it was on any
@@ -1198,7 +1180,7 @@ def carried_choices(ws: Path, state: Mapping | None, ai: dict, record: Mapping) 
 def requirement_sizes(record: dict, asked: dict | None, part_sizes: dict | None,
                       diag_m: float, *, measure=None) -> tuple[dict, dict, dict | None]:
     """THE SIZES THE USER'S REQUIREMENTS SET, as the run applies them - the one copy, read by the run (drive) and by the
-    plan step's cost (requirements_cost): the sizes part by part and area by area from the parts reading (AI-fea-9,
+    plan step's cost (requirements_plan): the sizes part by part and area by area from the parts reading (AI-fea-9,
     PLAN-fea-29/32), a size for the WHOLE mesh on every part the user did not size (PLAN-fea-33), and a part or area
     asked "finer" or "coarser" with no number sized from the rules' own sizes (PLAN-fea-36). Returns (the sizes, the
     entries PLAN-fea-36 sized, each with what came of it - for the why record, fea_part_sizes.finer_outcomes and
@@ -1297,69 +1279,31 @@ def edges_asked(part_sizes: Mapping | None, surface) -> dict | None:
     return {"pairs": pairs, "scale": float(a["scale"]), "quote": a["quote"], "edges": len(pairs)}
 
 
-def size_choice(state, record: dict, surface, diag_m: float, *, ceiling_s, ai, kept: dict | None,
-                key: str, target: dict | None = None, sizes: dict | None = None,
-                correction: float | None = None) -> tuple[dict, dict]:
-    """PLAN-fea-22, SETTLED BEFORE THE RUN - IT NEVER WAITS (Areen, 28 Oct): the plan of the mesh the user picked on
-    the stage; with nothing picked (the stage had not sized it yet, or no answer came), the RECOMMENDED one, decided
-    here from the run's own plans by the stage's own rule (fea_plan_options.decide) and said. The stage's kept plans
-    are reused when they were made for this staged solid and this code, and the AI changed nothing in them. Returns
-    (the plan, the why record's entry)."""
+def run_plan(record: dict, surface, diag_m: float, *, ceiling_s, ai, kept: dict | None, key: str,
+             target: dict | None = None, sizes: dict | None = None, correction: float | None = None) -> dict:
+    """The plan the requirements make, for the plan card's cost (fea_plan_options.requirements_plan): the user's own
+    count or sizes planned when they named one (PLAN-fea-27/29); with neither, the full-accuracy plan - the stage's
+    kept one reused when it was made for this staged solid and this code and the AI changed nothing in it, held under
+    the size built without asking (RUN-18). No size picked on the stage and no "recommended" quicker mesh is applied:
+    no run reads either (clean-out, 20 Dec 2026)."""
     from meshpipeline.engines import fea_plan_options as PO
 
-    pick = str((state or {}).get("fea_plan_choice") or "").strip().lower()
     if (target and not target.get("unread")) or sizes:
-        # PLAN-fea-27/29: THE USER'S OWN COUNT OR SIZES SET THE MESH - the stage's two sizes were made without them,
-        # so neither is offered or reused; a pick made on the stage is set aside, and said
-        plan = choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, target=target,
-                           sizes=sizes, correction=correction)
-        if pick not in (PO.FULL, PO.QUICKER):
-            return plan, {}
-        asked = "element sizes" if sizes else "element count"
-        return plan, {"stage": "fea_plan", "decided": "size choice", "value": "yours", "rule": "PLAN-fea-22",
-                      "inputs": {"picked": True, "set_aside": pick, "by": "sizes" if sizes else "count"},
-                      "words": f"The {asked} you asked for sets the mesh, so the size picked on the stage is not used."}
+        return choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, target=target, sizes=sizes,
+                           correction=correction)
     unchanged, applied = _ai_changes_nothing(record, ai, diag_m)
     # NOTE-13: the stage made its plans before the notes were written, so a control the notes set (elements through
     # the walls, a growth rate) is in neither - they are planned again here, where make_plan applies it (job
     # 5656805e reused the stage's plan and meshed 2 through the walls for "5 elements through the thickness")
     from meshpipeline.engines import control_appliers as CA
     reuse = kept if (unchanged and not CA.asked(record.get(CA.RECORD_KEY))) else None
-
-    def plan_of(which: str, guard: bool = True) -> dict:
-        got = PO.kept_plan(reuse, key, which)
-        # RUN-18: the stage's full row is the full-accuracy mesh as it is (so it can be picked); unpicked, a kept plan
-        # past the size built without asking is planned again under it
-        if got is not None and (not guard or int((got.get("estimate") or {}).get("elements") or 0) <= ask_above()):
-            if _used(ai) is not None:
-                got = {**got, "ai": {**(ai or {}), "applied": applied}}      # said, though it changed no size
-            return _restate(record, got)
-        cap = PO.standard_elements() if which == PO.QUICKER else None
-        return choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai, cap=cap, guard=guard)
-
-    reused = bool(PO.kept_plan(reuse, key, PO.FULL) or PO.kept_plan(reuse, key, PO.QUICKER))
-    if pick in (PO.FULL, PO.QUICKER):
-        # RUN-18: the full-accuracy mesh PICKED on the stage, its size shown there, is the user's answer - not held
-        plan = plan_of(pick, guard=pick != PO.FULL)
-        words = ("You picked the quicker mesh: it is sized to the standard machine, the low-stress zones coarsened "
-                 "first." if pick == PO.QUICKER else "You picked the full-accuracy mesh: every zone at its full-accuracy size.")
-        entry = {"stage": "fea_plan", "decided": "size choice", "value": pick, "rule": "PLAN-fea-22",
-                 "inputs": {"picked": True, "reused_stage_plan": reused}, "words": words}
-        return plan, entry
-    full = plan_of(PO.FULL)
-    out, qplan = PO.decide(record, full, lambda: plan_of(PO.QUICKER))
-    if not out["choice"]:
-        return full, {}
-    rec = out["recommended"]
-    plan = qplan if (rec == PO.QUICKER and qplan is not None) else full
-    words = (f"No size was picked before the run started, so the run took the recommended mesh, the "
-             f"{'quicker' if rec == PO.QUICKER else 'full-accuracy'} one: {out['why']}")
-    entry = {"stage": "fea_plan", "decided": "size choice", "value": rec, "rule": "PLAN-fea-22",
-             "inputs": {"picked": False, "recommended": rec, "reused_stage_plan": reused,
-                        "full_elements": out["full"]["elements"],
-                        "quicker_elements": (out["quicker"] or {}).get("elements")},
-             "words": words}
-    return plan, entry
+    got = PO.kept_plan(reuse, key, PO.FULL)
+    # RUN-18: a kept plan past the size built without asking is planned again under it
+    if got is not None and int((got.get("estimate") or {}).get("elements") or 0) <= ask_above():
+        if _used(ai) is not None:
+            got = {**got, "ai": {**(ai or {}), "applied": applied}}      # said, though it changed no size
+        return _restate(record, got)
+    return choose_plan(record, surface, diag_m, ceiling_s=ceiling_s, ai=ai)
 
 
 def _ai_changes_nothing(record: dict, ai: dict | None, diag_m: float) -> tuple[bool, list[dict]]:
@@ -2423,6 +2367,8 @@ def pass_work(plan: dict, *, rate: float, cls: str, machine: dict | None) -> dic
 
 def write_plan(ws: Path, plan: dict) -> None:
     (ws / P.PLAN_FILE).write_text(json.dumps(plan, indent=1, sort_keys=True))
+    # the gmsh driver meshes this plan by the FEA adapter (engines/gmsh/driver.main reads only this marker)
+    (ws / P.ADAPTER_FILE).write_text("engines/fea_driver.write_plan\n")
     # the re-runnable record the deliverable has always carried, in the AI spec's own words
     (ws / "gmsh_spec.json").write_text(json.dumps({
         "element_order": int(plan["element"]["order"]),
@@ -2993,7 +2939,7 @@ def driver_for(state):
     return FE.drive if mesh_as_of(state) == "solid" else drive
 
 
-__all__ = ["SOLID_INSTEAD", "solid_instead", "solid_instead_words", "rate_on", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_run_limits", "shell_env", "FEA_USUAL_FILL_RATES", "kept_plans", "size_choice", "MIXED_GATE", "SHELL_RUN_LIMIT_S", "mesh_as_of", "tell_mesh_as", "shell_pass", "connection_of", "element_target", "target_plan", "prepare_assembly", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "attempt_left_s", "ceiling_for", "planned_seconds", "choose_plan",
+__all__ = ["SOLID_INSTEAD", "solid_instead", "solid_instead_words", "rate_on", "WHOLE_RUN_SPEEDUP", "speedup_on", "shell_run_limits", "shell_env", "FEA_USUAL_FILL_RATES", "run_plan", "MIXED_GATE", "SHELL_RUN_LIMIT_S", "mesh_as_of", "tell_mesh_as", "shell_pass", "connection_of", "element_target", "target_plan", "prepare_assembly", "BYTES_PER_ELEMENT", "MESH_JOB_MEMORY_GIB", "limit_facts", "memory_elements", "FILL_RATES", "FLOOR_STEPS", "WORKSPACE_BYTES_PER_ELEMENT", "memory_need", "MESH_JOB_LIMIT_S", "VM_CEILING_S", "attempt_left_s", "ceiling_for", "planned_seconds", "choose_plan",
            "complexity", "element_limit", "fill_rate", "BUILD_FAILED", "NO_SOURCE", "applies", "drive",
            "driver_for", "SOLIDIFY_LIMIT_S", "SOLIDIFY_RULE", "solidify_unfinished_words",
            "make_plan", "measure_staged", "planned_work", "write_plan"]

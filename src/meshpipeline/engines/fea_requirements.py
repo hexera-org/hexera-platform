@@ -19,8 +19,6 @@ import numpy as np
 
 from meshpipeline.engines import mesh_requirements as MR
 
-RULE_SIZES = "PLAN-fea-33"
-RULE_REPORT = "PLAN-fea-34"
 #: what a whole-mesh entry is called in the plan's words
 WHOLE = "the whole mesh"
 #: PLAN-fea-33: with a global size G and no shortest edge given, no zone is held finer than BAND_LOW x G - the size
@@ -662,8 +660,7 @@ def away_from_refined(mesh, plan: Mapping | None, *, face_tags: Mapping[str, Ite
 def report(mesh, req: Mapping | None, *, mm_per_unit: float = 1000.0, order: int = 2,
            applied: Mapping | None = None, through_wall: float | None = None,
            places: Mapping | None = None, face_tags: Mapping[str, Iterable[int]] | None = None,
-           finer: Iterable[Mapping] | None = None, plan: Mapping | None = None,
-           promises: Mapping | None = None) -> dict | None:
+           finer: Iterable[Mapping] | None = None, plan: Mapping | None = None) -> dict | None:
     """PLAN-fea-34: for every requirement read from the notes, what was asked and what the built solid mesh
     delivers (the shape of engines/shell_requirements.report). None with no requirement. `mm_per_unit`: the
     mesh's coordinates in millimetres each (the solid is meshed in metres). `applied`: what the plan's seam did with
@@ -802,11 +799,6 @@ def report(mesh, req: Mapping | None, *, mm_per_unit: float = 1000.0, order: int
                    "delivered": f"not applied - {never_here(row, req) or 'a solid is meshed with tetrahedra'}"}
         rows.append({"id": row["id"], "field": field, "asked": row["asked"], **got,
                      **({"from": row["from"]} if row.get("from") else {}), **MR.carried(row)})
-    if promises:
-        # NOTE-36: each promise checked before meshing settles its row (not met / met differently), and one with no row
-        # of its own gets one - every promise ends in one of three
-        from meshpipeline.engines.promises import settle
-        rows = settle(rows, promises)
     return MR.finish_report(rows, n, DEFINITIONS)
 
 
@@ -863,11 +855,6 @@ def never_here(row: Mapping, req: Mapping | None) -> str:
     return _NEVER_HERE.get(field, "")
 
 
-def summary(rep: Mapping | None, not_applied: int | list = 0) -> str:
-    return MR.summary(rep, kind="solid", not_applied=not_applied)
-
-
 __all__ = ["AWAY_MIN_SHARE", "BAND_LOW", "CAP_RATIO", "DEFINITIONS", "FIGURES",
-           "LINEAR_WARNING", "REFINED_WORDS", "RULE_REPORT", "RULE_SIZES", "SET_PER_BUILT", "WHOLE", "away_from_refined",
-           "cap_set_m", "capped", "never_here", "part_ids", "plan_cap_m", "report", "summary",
-           "whole_sizes"]
+           "LINEAR_WARNING", "REFINED_WORDS", "SET_PER_BUILT", "WHOLE", "away_from_refined",
+           "cap_set_m", "capped", "never_here", "part_ids", "plan_cap_m", "report", "whole_sizes"]

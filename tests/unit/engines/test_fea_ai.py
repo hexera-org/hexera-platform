@@ -188,7 +188,7 @@ def router(monkeypatch):
 
 def _decide(**kw):
     return asyncio.run(A.decide(RECORD, {"request_txt": "care about the bolt holes", "user_id": "u1"}, ZONES,
-                                diag_m=DIAG, limit=5_000_000, job_id="j1", enabled=True, **kw))
+                                diag_m=DIAG, limit=5_000_000, job_id="j1", **kw))
 
 
 def test_a_good_answer_is_used(router):
@@ -217,12 +217,6 @@ def test_no_usable_answer_is_the_rules_own_plan_with_a_note(router, make, status
 def test_no_router_at_all_is_the_rules_own_plan(router):
     router(None)
     assert _decide()["status"] == "failed"
-
-
-def test_fea_ai_off_asks_nobody(router):
-    r = router(_Router(_answer(GOOD)))
-    ai = asyncio.run(A.decide(RECORD, {}, ZONES, diag_m=DIAG, limit=5_000_000, enabled=False))
-    assert ai["status"] == "off" and r.calls == 0 and A.words(ai) == []
 
 
 def test_the_same_part_replays_the_same_decision_from_the_cache(router):
@@ -297,7 +291,7 @@ def test_a_saved_decision_is_never_shared_across_owners(router):
     router(CachingModelRouter(_Router(exc=CapacityError("busy")), model_of=lambda _s: "gpt-test", store=store,
                               mode="record"))
     other = asyncio.run(A.decide(RECORD, {"request_txt": "care about the bolt holes", "user_id": "u2"}, ZONES,
-                                 diag_m=DIAG, limit=5_000_000, job_id="j2", enabled=True))
+                                 diag_m=DIAG, limit=5_000_000, job_id="j2"))
     assert other["status"] == "failed" and other["decision"] == {}
 
 

@@ -53,6 +53,10 @@ from meshpipeline.engines.fea_size_field import Histogram, elements
 
 VERSION = 2
 PLAN_FILE = "fea_plan.json"
+#: written beside PLAN_FILE only by engines/fea_driver.write_plan (the mixed solid region, CRS's product check): the
+#: gmsh driver meshes a plan by the FEA adapter only when this is there - a fea_plan.json a kept route wrote as its
+#: delivered record (engines/shell_delivery) never turns a later gmsh run into the rules adapter
+ADAPTER_FILE = "fea_plan.adapter"
 #: THE STAGED SOLID the FEA path reads, first found (PLAN-fea-15): gmsh's own B-rep file, written
 #: beside the STEP when the part is staged - lossless, where gmsh's STEP writer and reader together
 #: lose faces on some parts (fea0080 could not be read back; fea0100 left a face with no surface
@@ -1298,13 +1302,6 @@ def words(record: Mapping, plan: Mapping) -> list[str]:
     return [w for w in out if w]
 
 
-#: the zone kinds a held minimum is said for, in plain words, with what it keeps
-_HELD_WORDS = {"PLAN-fea-3": f"{WALL_ELEMENTS} elements through their wall",
-               "PLAN-fea-7": f"{ROUND_PER_QUARTER} elements per quarter-turn of their curve",
-               "PLAN-fea-5": "their cap at a quarter of the wall beside them",
-               "PLAN-fea-28": "their base at a fifth of their part"}
-
-
 def _n(v) -> str:
     """An element count in plain words: 1.04M, 640k, 9,500."""
     x = float(v)
@@ -1317,38 +1314,16 @@ def _n(v) -> str:
     return f"{int(round(x)):,}"
 
 
-def held_words(z: Mapping) -> str:
-    """The minimum that held one zone, where it is: 'the 4 mm wall under Face_7'."""
-    where = (z.get("faces") or [z.get("id")])[0]
-    if z.get("held") == "PLAN-fea-3" and z.get("thickness_m"):
-        return f"{WALL_ELEMENTS} elements through the {float(z['thickness_m']) * 1e3:.3g} mm wall under {where}"
-    if z.get("held") == "PLAN-fea-7" and z.get("radius_m"):
-        return (f"{ROUND_PER_QUARTER} elements per quarter-turn of the radius "
-                f"{float(z['radius_m']) * 1e3:.3g} mm curve of {where}")
-    return f"{_HELD_WORDS.get(str(z.get('held')), 'its minimum')} ({where})"
-
-
 def held_zones(zone_list: list[dict], base_m: float) -> list[dict]:
     """The zones a minimum held under PLAN-fea-27 that still size the mesh (finer than the base)."""
     return [z for z in zone_list if z.get("held") and float(z["size_m"]) < float(base_m)]
 
 
-def binding(zone_list: list[dict], base_m: float = math.inf) -> dict | None:
-    """The held zone a lower count would break first: the thinnest held wall, else the smallest held
-    curve, else any held zone (PLAN-fea-27's words)."""
-    held = [z for z in held_zones(zone_list, base_m) if z.get("held") != "PLAN-fea-5"]
-    walls = [z for z in held if z["held"] == "PLAN-fea-3" and z.get("thickness_m")]
-    if walls:
-        return min(walls, key=lambda z: float(z["thickness_m"]))
-    curves = [z for z in held if z["held"] == "PLAN-fea-7" and z.get("radius_m")]
-    if curves:
-        return min(curves, key=lambda z: float(z["radius_m"]))
-    return held[0] if held else None
-
-
-#: AI-fea-4: the AI step that reads the notes gave no answer (and no saved one): a count in them is not applied
-UNREAD_WORDS = ("If your notes asked for an element count, it was not applied this run: Opus, which reads your "
-                "notes, did not answer, so the mesh is the rules' own plan.")
+#: AI-fea-4: the AI step that reads the notes gave no answer (and no saved one): a count in them is not applied. This
+#: is the count call of engines/fea_ai on the kept shell / shell + solid routes, not the AI mesh engineer (Opus):
+#: the words name no model (fea.md R2)
+UNREAD_WORDS = ("If your notes asked for an element count, it was not applied this run: the step that reads your "
+                "notes for it gave no answer, so the mesh is the rules' own plan.")
 
 
 def asked_words(t: Mapping) -> str:
@@ -2015,8 +1990,8 @@ def decisions(record: Mapping, plan: Mapping) -> list[dict]:
 __all__ = ["CORNER_DIVISIONS", "assembly_words", "ELEMENT_LIMIT", "GROWTH", "HOT_SPOT_PER_QUARTER", "HOT_SPOT_REACH", "KEEP_PER_QUARTER",
            "KEEP_THROUGH", "LIMIT_AIM", "MICRO_KEEP", "MIN_DIVISIONS", "PER_H3", "PLAN_FILE", "ROUND_PER_QUARTER",
            "SCALE_MIN", "VALID_DIVISIONS", "VALID_PER_QUARTER", "STRESS_WALL_ELEMENTS", "TARGET_MIN_DIVISIONS", "TARGET_STEPS",
-           "TARGET_TOLERANCE", "UNREAD_WORDS", "VERSION", "WALL_ELEMENTS", "asked_words", "base_size", "binding", "count_line", "count_reached", "count_why", "crossed_words", "decisions", "finish", "floored",
+           "TARGET_TOLERANCE", "UNREAD_WORDS", "VERSION", "WALL_ELEMENTS", "asked_words", "base_size", "count_line", "count_reached", "count_why", "crossed_words", "decisions", "finish", "floored",
            "HELD_WALLS_WAY_BACK", "RULE_HELD_WALLS", "held_walls", "held_walls_built_words", "held_walls_card",
            "held_walls_words",
-           "held_words", "held_zones", "keep_size", "scale_cap", "scaled", "shortfalls", "target_words", "user_base", "user_sized", "user_words", "valid_cap", "words",
+           "held_zones", "keep_size", "scale_cap", "scaled", "shortfalls", "target_words", "user_base", "user_sized", "user_words", "valid_cap", "words",
            "zones"]

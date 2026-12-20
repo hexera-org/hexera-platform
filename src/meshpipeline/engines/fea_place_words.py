@@ -11,8 +11,6 @@ from __future__ import annotations
 
 import re
 
-RULE = "NOTE-30"
-
 #: a place -> its words
 PLACES: dict[str, re.Pattern] = {
     "thin_edges": re.compile(r"\b(?:leading|trailing|knife|cutting)[\s-]+edges?\b", re.I),
@@ -36,4 +34,4 @@ def places_in(text: str) -> list[str]:
     return [k for k in PLACES if k in found]
 
 
-__all__ = ["PLACES", "RULE", "places_in"]
+__all__ = ["PLACES", "places_in"]

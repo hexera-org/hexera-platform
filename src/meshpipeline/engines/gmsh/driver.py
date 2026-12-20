@@ -1002,10 +1002,12 @@ def _mesh_cad_at_mm(gmsh, geom: Path, h: float, cb, k: float | None = None, fres
 
 def main(workspace: str) -> int:
     ws = Path(workspace)
-    # AN FEA PLAN (engines/fea_*.py, FEA build step 4): the solid is meshed exactly as the plan says,
-    # by the FEA adapter - the plan is the whole spec, and nothing below applies to it
-    from meshpipeline.engines.fea_plan import PLAN_FILE
-    if (ws / PLAN_FILE).exists():
+    # AN FEA PLAN written for the adapter (engines/fea_driver.write_plan: the mixed solid region, CRS's product
+    # check): the solid is meshed exactly as the plan says, by the FEA adapter - the plan is the whole spec. Gated on
+    # the writer's marker, never on fea_plan.json alone: a kept route's delivered record (engines/shell_delivery)
+    # left in a reused workspace must not turn a builder run into the rules adapter
+    from meshpipeline.engines.fea_plan import ADAPTER_FILE, PLAN_FILE
+    if (ws / PLAN_FILE).exists() and (ws / ADAPTER_FILE).exists():
         from meshpipeline.engines.gmsh.fea_adapter import mesh as mesh_by_plan
         return mesh_by_plan(ws)
     try:

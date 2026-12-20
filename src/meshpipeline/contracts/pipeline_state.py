@@ -176,8 +176,7 @@ class PipelineState(TypedDict):
     fea_connection:     str            # an FEA assembly: "bonded" | "contact", as confirmed on the stage ("" otherwise)
     fea_gap_joins:      bool           # an FEA assembly: parts across a small gap joined there (PLAN-fea-18); True unless switched off
     fea_pairs:          dict           # an FEA assembly: the single pairs set on the stage, by pair key (PLAN-fea-19/20); {} = the rule
-    fea_plan_choice:    str            # PLAN-fea-22: "full" | "quicker", the size the user picked on the stage ("" when none: the run takes the recommended one)
-    fea_plans_object:   str            # PLAN-fea-22: the object key of the plans the stage kept for the run ("" when none)
+    fea_plans_object:   str            # NOTE-26: the object key of the plans the stage kept; the AI answer for the shell count is read beside it ("" when none)
     part_matches:       dict | None    # NOTE-4: the notes tied to parts before approval, as the user left it; None = read at run time
     fea_mesh_as:        str            # an FEA part: "shell" only when the user's words asked for one, else "solid" (SHSTAGE-5); "mixed" from older confirmations
     fea_mesh_as_why:    str            # a shell asked for that is meshed as a solid: the one sentence the result says ("" = none)

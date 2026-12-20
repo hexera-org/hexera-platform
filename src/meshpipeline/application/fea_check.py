@@ -550,7 +550,7 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
     """PLAN-fea-22, the size choice as the stage shows it: "sizing" while the check plans the mesh, then the two
     meshes with the one the evidence recommends (preselected) and why - or, when the full-rules mesh fits the
     standard machine, that there is nothing to choose; "not sized" when the check could not plan it in time
-    (the run sizes it and takes the recommended mesh itself - it never waits for the user). None before the check
+    (the run sizes the mesh itself - it never waits for the user). None before the check
     started sizing it."""
     got = (facts or {}).get(PLAN_FACT_KEY)
     if not isinstance(got, dict):
@@ -559,10 +559,10 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
         # WORD-tmp2: no "by then" with nothing it points at - what happens if they press Proceed first, in plain words;
         # the console replaces this line once the part is confirmed (render/fea_form.settlePlan)
         return {"state": "sizing", "words": ("Sizing the mesh... You need not wait: if you proceed first, the run sizes "
-                                                 "it and takes the recommended mesh.")}
+                                                 "the mesh itself.")}
     if not got.get("sized"):
         return {"state": "not_sized", "words": (got.get("why") or "The mesh is sized when it runs") + ": "
-                "the run sizes it and takes the recommended mesh, without waiting for you."}
+                "the run sizes the mesh itself, without waiting for you."}
     full = got.get("full") or {}
     stand = got.get("stand") if isinstance(got.get("stand"), dict) else None
     if stand and (not got.get("choice") or got.get("recommended") != PLAN_QUICKER):
@@ -619,7 +619,8 @@ def plans_object_key(session_id: str) -> str:
 
 def confirmed_plan_choice(session_id: str) -> str:
     """PLAN-fea-22: the size choice confirmed on the stage (the stored confirmation's fea_plan): "quicker" or
-    "full"; "" when nothing was picked (the run then takes the recommended mesh itself, and says so)."""
+    "full"; "" when nothing was picked. No run applies it (clean-out, 20 Dec 2026): the check's answer about the
+    mesh's sizes reads it (planned_sizes)."""
     import json
 
     if not session_id:

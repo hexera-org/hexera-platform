@@ -3141,7 +3141,7 @@ def fea_blocker(facts: dict) -> bool:
 
 def rule_sizing_due(session_id: str, facts: dict | None) -> bool:
     """WHETHER THE STAGE'S RULE SIZING RUNS (cleanout, 19 Dec): only for a part the older FEA route meshes
-    (engines/fea_driver.drive, which reuses the kept plans: fea_driver.size_choice) - a shell the user's words asked
+    (engines/fea_driver.drive; its kept plans feed the plan card's cost, fea_driver.run_plan) - a shell the user's words asked
     for (shell_check.wants_shell: the naming's reading), or a shell / shell + solid already confirmed on the stage (a
     naming run again after a unit change) - on a part Opus does not own (the OPUS_STAGE marker, which follows
     engineer_chat.owns). Anything else is Opus's FEA solid: Opus plans its own mesh and never reads these plans, so the
@@ -3164,8 +3164,8 @@ def rule_sizing_due(session_id: str, facts: dict | None) -> bool:
 
 #: PLAN-fea-22: THE SIZING'S OWN TIME. It runs after the stage is shown (the naming has landed), for up to
 #: fea_plan_options.BUDGET_S whatever the naming itself took - the naming task is given that much more
-#: (naming_task_limits) - and stores what it made; a run started before it is done sizes the part itself and takes
-#: the recommended mesh (engines/fea_driver.size_choice). This is what the task keeps back for storing the result.
+#: (naming_task_limits) - and stores what it made; a run started before it is done sizes its own mesh. This is what
+#: the task keeps back for storing the result.
 SIZING_MARGIN_S = 120.0
 
 

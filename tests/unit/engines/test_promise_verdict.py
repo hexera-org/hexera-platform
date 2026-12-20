@@ -66,7 +66,7 @@ def test_tonights_run_replayed_is_not_a_pass():
     # the place ask the whole part took: met differently, said so - never "applied as a setting", never met
     assert local["met"] is None and local["differently"] is True and FR.WHOLE_PART_WORDS in local["delivered"]
     assert MR.asks_tally(rep) == {"total": 2, "missed": 1}
-    assert FR.summary(rep).startswith("Of the 2 things you asked for: 0 met, 1 met differently, 1 not met")
+    assert MR.summary(rep, kind="solid").startswith("Of the 2 things you asked for: 0 met, 1 met differently, 1 not met")
 
 
 def test_tonights_tally_reads_as_asks_not_met_in_the_record_the_console_reads():

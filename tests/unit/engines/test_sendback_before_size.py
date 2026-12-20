@@ -165,19 +165,6 @@ def test_a_row_with_the_last_size_known_is_judged_not_said_unknown():
     assert row["status"] == "partly" and "not known" in row["said"]
 
 
-def test_the_closing_line_says_the_rows_numbers_when_this_mesh_cannot_be_read(tmp_path):
-    ws, prev, tags, _n = _setup(tmp_path)
-    (ws / REVIEW_SURFACE_FILE).unlink()
-    MM._CACHE.clear()
-    face = _lone_face(tags, 2)
-    plan = _plan(face, "coarser")
-    (ws / "mark_results.json").write_text(json.dumps([_row(before=5.0, after=10.0, kind="coarser")]))
-    known = MM.known_pairs(ws, plan)
-    ((key, words),) = MM.finer_lines(ws, plan, prev, known)
-    assert key == "fea_finer:Pick_1"
-    assert "this one has about 10 mm" in words and "not measured" not in words and "could not" not in words
-
-
 # (c) a face that did not move: not done, with both numbers ------------------------------------------------------
 
 def test_a_face_that_did_not_move_reads_not_done_with_both_numbers(tmp_path):

@@ -26,8 +26,8 @@ THE RUN TAKES IT (cad/part_words.as_run: each area with its faces - the check's 
 in/around the holes" was costed as parts named Feature_n that do not exist, so it changed nothing and had no line);
 the AI step's decision (engines/fea_ai.decide on the run's brief - asked here, and its answer handed to the run with
 the reading, so the run plans with the same one: fea_driver.plan_step_ai); the count the run aims at
-(fea_driver.element_target); the size picked on the stage and the stage's kept plans - through
-fea_driver.requirement_inputs and fea_driver.size_choice. When the AI step gives no decision here, the run may still
+(fea_driver.element_target); the stage's kept plans - through fea_driver.requirement_inputs and
+fea_driver.run_plan. When the AI step gives no decision here, the run may still
 refine, so the count is said as "at least".
 
 BEFORE IS THE COUNT AS IT STOOD JUST BEFORE THIS MESSAGE: the reading before this one's "after" when its cost landed;
@@ -162,7 +162,7 @@ def planned(record: dict, surface, diag_m: float, *, section: Mapping | None, as
     nothing else: the reading as the run takes it (cad/part_words.as_run: each area with its faces), the notes read
     with the team's standard (`asked`), the AI step's decision on the run's brief (`_ai`), the count the run aims at
     (fea_driver.element_target, with that decision), and the run's own first planning (fea_plan_options
-    .requirements_plan: fea_driver.requirement_inputs + size_choice). The number is the one the run's report prints as
+    .requirements_plan: fea_driver.requirement_inputs + run_plan). The number is the one the run's report prints as
     "Estimated before meshing" (engines/fea_plan: its plan's estimate). Returns {"side": the costed row, "ai_args",
     "ai_used"}."""
     from meshpipeline.cad import part_words as PW
@@ -640,7 +640,7 @@ def for_reading(session_id: str, section: Mapping | None, user_notes, *, asked: 
             held = stand_for(session_id, stored.get("facts"), standard)
             if held is not None:
                 before = ("chained", dict(held["side"]))
-        state = {"fea_plan_choice": FC.confirmed_plan_choice(session_id)}
+        state: dict = {}
         with tempfile.TemporaryDirectory(prefix="plan_cost_") as tmp:
             record, surface, diag_m, key = _measured(session_id, stored, Path(tmp))
             facts = stored.get("facts") or {}
@@ -894,7 +894,7 @@ def stand(session_id: str, *, standard: Mapping | None = None, owner_id: str = "
         with tempfile.TemporaryDirectory(prefix="plan_stand_") as tmp:
             record, surface, diag_m, key = _measured(session_id, stored, Path(tmp))
             got = planned(record, surface, diag_m, section=None, asked=base_asked, user_notes=[], ai_state=ai_state,
-                          state={"fea_plan_choice": FC.confirmed_plan_choice(session_id)},
+                          state={},
                           kept=FC._kept_plans(session_id), key=key, job_id=f"stand-{session_id}",
                           # PLAN-fea-46: the offers of the plan the card counts (and a run started now meshes)
                           offers_unit_mm=1000.0 * float((stored.get("facts") or {}).get("scale_to_m") or 0.001))

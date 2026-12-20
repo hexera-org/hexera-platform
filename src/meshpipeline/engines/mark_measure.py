@@ -180,7 +180,6 @@ def by_origin(faces: dict, origin: list[int]) -> dict:
 #: delivered mesh fetched for a change, which has no quality.json beside it, is read too), else the workspace's map.
 #: dev, 14 Dec: every mark on a 14-part assembly measured nothing before or after ("Face_<tag>" only), so a factor was
 #: applied to the rules' plan size instead of the size the mesh had there
-RULE_NAMES = "VER-mark36"
 QUALITY = "quality.json"
 SIDECAR = "assembly.json"
 #: the most a meshed face may differ from its sidecar row and still be that face: area share + centre gap / diagonal
@@ -272,7 +271,7 @@ def tie_names(rows: list, faces: Mapping, xyz) -> dict[str, list[int]]:
 
 
 def face_names(d: Path, faces: Mapping, xyz) -> dict[str, list[str]]:
-    """VER-mark36: an assembly's face names (Part_k_Face_j) -> this mesh's surface keys (Face_<tag>), by RULE_NAMES's
+    """VER-mark36: an assembly's face names (Part_k_Face_j) -> this mesh's surface keys (Face_<tag>), by VER-mark36's
     order; {} for a single part (its faces are named by their tags already). Never raises."""
     tags = _own_face_tags(d)
     if not tags:
@@ -308,12 +307,11 @@ def keys_of(s: Mapping | None, faces: Iterable[str]) -> list[str]:
 #: dev, 14 Dec (job 54df4b16, 1.58 M elements): the change's own mesh.msh (305 MB) stayed in the bucket, nothing was
 #: measured "after", and every face row said "the size the last mesh had there is not known" while both meshes were
 #: there to measure (0.084 -> 0.17 mm, twice as coarse, as asked)
-RULE_STAND_IN = "RUN-7"
 
 
 def mesh_file(mesh_dir: Path | str) -> tuple[Path, bool]:
     """The gmsh mesh measured in `mesh_dir` and whether it is the surface-only stand-in of a mesh kept in the bucket
-    (RULE_STAND_IN): its mesh.msh when that is there, else the stand-in when that is, else mesh.msh (absent)."""
+    (RUN-7): its mesh.msh when that is there, else the stand-in when that is, else mesh.msh (absent)."""
     from meshpipeline.engines.bucket_files import REVIEW_SURFACE_FILE
     d = Path(mesh_dir)
     msh, stand = d / MESH, d / REVIEW_SURFACE_FILE
@@ -336,7 +334,7 @@ def surface(mesh_dir: Path | str | None) -> dict | None:
     """{"xyz": (P,3) metres, "faces": {Face_k: (T,3) corner node rows}, "names": {Part_k_Face_j: [Face_k]}} of a gmsh
     mesh's surface triangles (a quad is two), one entry per surface entity named as the FEA deck names a single part's
     faces; an assembly's face names map onto them (VER-mark36, face_names). A mesh kept in the bucket is read from its
-    surface-only stand-in (RULE_STAND_IN). None when it cannot be read."""
+    surface-only stand-in (RUN-7). None when it cannot be read."""
     if mesh_dir is None:
         return None
     path, stand_in = mesh_file(mesh_dir)
@@ -382,7 +380,7 @@ def surface(mesh_dir: Path | str | None) -> dict | None:
         # MESH-8: an opened single part's entity k is CAD face origin[k-1] (as engines/gmsh/fea_adapter names it)
         faces = by_origin(faces, skin_origin(path.parent))
         # VER-mark23: the element count of the mesh (its volume elements; a shell mesh's surface elements) - for the
-        # stand-in of a mesh kept in the bucket, the count its run wrote (it holds the surface only: RULE_STAND_IN)
+        # stand-in of a mesh kept in the bucket, the count its run wrote (it holds the surface only: RUN-7)
         cells = _own_cells(path.parent) if stand_in else 0
         for dim in (() if stand_in else (3, 2)):
             _t, etags, _n = gmsh.model.mesh.getElements(dim)
@@ -428,12 +426,6 @@ def size_at(mesh_dir: Path | str | None, faces: Iterable[str], spot=None) -> flo
     if not len(rows):
         return None
     return float(np.median(edge_lengths(s["xyz"], rows))) * 1000.0
-
-
-def whole_size(mesh_dir: Path | str | None) -> float | None:
-    """The median surface edge (mm, size_at) over every face of a mesh; None when it cannot be read."""
-    s = surface(mesh_dir)
-    return size_at(mesh_dir, list(s["faces"])) if s else None
 
 
 def judge(before: float | None, after: float | None, direction: str) -> str:
@@ -566,44 +558,6 @@ def pair(ws, prev, faces: Iterable[str], spot=None, known: Mapping | None = None
             after if after is not None else _mm(k.get("after")))
 
 
-def known_pairs(ws: Path, plan: Mapping) -> dict[tuple, dict]:
-    """The marks' measured pairs as their rows hold them (engines/mark_rework.RESULTS), by (sorted faces, "coarser" or
-    "finer"): what finer_lines falls back to, so a line never says "not measured" of a place its row measured."""
-    from meshpipeline.engines.mark_rework import read_results
-    out: dict[tuple, dict] = {}
-    try:
-        rows = {int(r.get("ordinal") or 0): r for r in read_results(ws) if isinstance(r, Mapping)}
-    except Exception:  # noqa: BLE001 - no rows: nothing to fall back on
-        return out
-    for e in _local(plan):
-        r = rows.get(int(e.get("mark") or 0)) if e.get("mark") and e.get("faces") else None
-        m = (r or {}).get("measured") or []
-        if m and isinstance(m[0], Mapping):
-            key = (tuple(sorted(str(f) for f in e["faces"])), "coarser" if e.get("what") == "coarser" else "finer")
-            out.setdefault(key, {"before": m[0].get("before"), "after": m[0].get("after")})
-    return out
-
-
-def finer_lines(ws: Path, plan: Mapping, prev: Path | None,
-                known: Mapping | None = None) -> list[tuple[str, str]]:
-    """(remark key, the measured sentence) for each place asked finer or coarser on the delivered mesh
-    (engines/fea_part_sizes.finer_outcomes rows with `change`), replacing the plan's own numbers. `known`
-    (known_pairs): the marks' rows' numbers, taken for a side not measured here."""
-    out = []
-    for r in plan.get("finer") or []:
-        if not (isinstance(r, Mapping) and r.get("change") and r.get("faces")):
-            continue
-        coarser = bool(r.get("coarser"))
-        spot = r.get("spot_m") if r.get("spot_m") and not coarser else None
-        direction = "coarser" if coarser else "finer"
-        before, after = pair(ws, prev, r["faces"], spot,
-                             (known or {}).get((tuple(sorted(str(f) for f in r["faces"])), direction)))
-        why = held_by(plan, r["faces"], after) if judge(before, after, direction) == "not_changed" else ""
-        out.append((f"fea_finer:{r['id']}", change_words(f"at {r.get('name') or 'the place you marked'}", direction,
-                                                         before, after, why=why)))
-    return out
-
-
 def mark_rows(ws: Path, rows: list[dict], plan: Mapping, prev: Path | None) -> list[dict]:
     """The marks' size rows (engines/mesh_requirements.mark_rows) with "before" measured on the previous mesh and the
     status the two measures give: done only when the size moved the way asked by CHANGED_SHARE or more; not done,
@@ -656,8 +610,6 @@ def mark_rows(ws: Path, rows: list[dict], plan: Mapping, prev: Path | None) -> l
 #: refined features) before the result says it moved - a change re-meshes the whole part, and the owner saw 61 % of
 #: the elements go with nothing said (10 Dec, c2)
 ELSEWHERE_SHARE = 0.05
-#: where the measure is kept for the result's rows (application/mark_results)
-ELSEWHERE_FILE = "elsewhere.json"
 #: the part's own refined features, in plain words (plural: "at the holes")
 _FEATURES = {"hole": "the holes", "round": "the round edges", "fillet": "the round edges", "notch": "the notches",
              "corner": "the inside corners", "wall_spot": "the thin spots", "hot_spot": "the stress spots",
@@ -803,40 +755,8 @@ def rest_kept(prev, ws, s0: Mapping | None, s1: Mapping | None, marked: Iterable
     return rest
 
 
-def write_elsewhere(ws: Path | str, measure: Mapping) -> None:
-    """Keep the elsewhere measure in the workspace for the result's rows. Best effort."""
-    import json
-    try:
-        (Path(ws) / ELSEWHERE_FILE).write_text(json.dumps(dict(measure), indent=1))
-    except OSError:
-        logger.warning("mark measure: the elsewhere measure was not kept", exc_info=True)
-
-
-def read_elsewhere(ws: Path | str | None) -> dict:
-    """The kept elsewhere measure ({} when this run measured none)."""
-    import json
-    if not ws:
-        return {}
-    try:
-        d = json.loads((Path(ws) / ELSEWHERE_FILE).read_text())
-    except (OSError, ValueError):
-        return {}
-    return d if isinstance(d, dict) and d.get("said") else {}
-
-
-def whole_line(ws: Path, plan: Mapping, prev: Path | None) -> str:
-    """The measured sentence for a whole-mesh change ("finer overall", VER-mark16), "" for any other run."""
-    from meshpipeline.engines.mesh_requirements import WHOLE_CHANGE, requirements_of
-    step = (requirements_of(plan.get("requirements")) or {}).get(WHOLE_CHANGE) or {}
-    if not step.get("scale"):
-        return ""
-    direction = "finer" if float(step["scale"]) < 1.0 else "coarser"
-    return change_words("over the whole mesh", direction, whole_size(prev), whole_size(ws)).replace(
-        " there;", " on average over its surface;").replace(" there.", ".")
-
-
-__all__ = ["CHANGED_SHARE", "ELSEWHERE_FILE", "ELSEWHERE_SHARE", "PREV_DIR", "RULE", "RULE_REST", "change_job",
+__all__ = ["CHANGED_SHARE", "ELSEWHERE_SHARE", "PREV_DIR", "RULE", "RULE_REST", "change_job",
            "change_words", "rest_kept", "rest_sizes", "away_faces", "RULE_AWAY",
-           "elsewhere", "finer_lines", "held_by", "judge", "mark_rows", "previous_mesh", "read_elsewhere", "size_at",
-           "surface", "whole_line", "whole_size", "write_elsewhere", "RULE_NAMES", "face_names", "keys_of",
-           "short_of", "tie_names", "RULE_STAND_IN", "mesh_file", "pair", "known_pairs"]
+           "elsewhere", "held_by", "judge", "mark_rows", "previous_mesh", "size_at",
+           "surface", "face_names", "keys_of",
+           "short_of", "tie_names", "mesh_file", "pair"]

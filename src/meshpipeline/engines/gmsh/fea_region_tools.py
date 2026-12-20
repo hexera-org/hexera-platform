@@ -1,6 +1,6 @@
 # Responsibility: VER-mark24 - a TRUE LOCAL change on a finished solid FEA (tetrahedral) mesh: one area re-meshed (finer, coarser, a given size, n elements through its wall, or better shapes) while every element outside it stays exactly as it was - the "hands" a marked-region change and an AI fix loop call.
 # Boundaries: works on a copy of the route's own mesh (engines/gmsh/abaqus_deck.SolidMesh, metres, 4- or 10-node tets in solver order) and the staged CAD read by gmsh; it never changes the mesh it is given, never raises out of apply_tool, and every gmsh fill runs in a child process with a time limit. It plans nothing and writes no deck itself (write_msh writes the gmsh mesh the route's writers read).
-# Collaborates with: engines/fea_quality (the element measures and limits the route delivers with), engines/fea_grading (the size-jump measure), engines/mark_rework + engines/fea_driver (the marked-region rework that calls it behind FEA_LOCAL_REWORK), docs/RULES.md VER-mark24.
+# Collaborates with: engines/fea_quality (the element measures and limits the route delivers with), engines/fea_grading (the size-jump measure), engines/fea_engineer + engineer/routes/gmsh_fea (Opus's local fixes and marked-region changes that call it), docs/RULES.md VER-mark24.
 """LOCAL RE-MESH OF A SOLID FEA MESH (VER-mark24).
 
 CONTRACT (what a caller passes and gets back; an AI fix loop codes against this and nothing else here)
@@ -56,6 +56,7 @@ Example
 """
 from __future__ import annotations
 
+import logging
 import math
 import subprocess
 import sys
@@ -67,7 +68,8 @@ from pathlib import Path
 
 import numpy as np
 
-RULE = "VER-mark24"
+logger = logging.getLogger(__name__)
+
 #: the route's growth per element layer (engines/fea_plan.GROWTH); VER-mark27: the new elements are sized with it and
 #: with_room gives the area the room it needs, so the size meets the kept elements' at the seam
 GROWTH = 1.3
@@ -227,7 +229,7 @@ CAD_FILES = ("geometry.step", "geometry.brep")
 def load_run(ws: str | Path, scale: float = 1.0):
     """(the route's mesh of a finished run as a SolidMesh, its Cad) from the workspace's mesh.msh and its CAD. A CAD
     gmsh cannot read ("Could not fix wire") never ends the change (VER-mark26): the run's .brep is read instead, else
-    the change runs with no CAD (cad None: surface nodes stay on the old surface, said by load_run_note). A CAD whose
+    the change runs with no CAD (cad None: surface nodes stay on the old surface; why is logged). A CAD whose
     faces are not the mesh's is not used. Raises only when the mesh itself cannot be read."""
     import gmsh
 
@@ -266,17 +268,9 @@ def load_run(ws: str | Path, scale: float = 1.0):
             cad._mine = True                     # its close() ends the gmsh this read started
         elif gmsh.isInitialized():
             gmsh.finalize()
-    LOAD_NOTES[id(mesh)] = "; ".join(why)
+    if why:
+        logger.info("fea region tools: %s", "; ".join(why))
     return mesh, cad
-
-
-#: id(mesh) -> what load_run said about its CAD ("" when the STEP was read)
-LOAD_NOTES: dict[int, str] = {}
-
-
-def load_run_note(mesh) -> str:
-    """Plain words on the CAD a loaded run was read with: "" when its STEP was, else why not and what was used."""
-    return LOAD_NOTES.get(id(mesh), "")
 
 
 # ------------------------------------------------------------------------------------------------ the mesh as rows
@@ -3254,7 +3248,7 @@ def _write_msh_mixed(mesh, path: str | Path, *, keep_model: bool = False) -> Non
         gmsh.model.remove()
 
 
-__all__ = ["region_asks", "region_cap", "region_fits", "WALL_PCT", "Cad", "REGION_TOOLS", "RULE", "Region", "ToolResult", "apply_tool", "grow", "load_run", "n_through_size",
+__all__ = ["region_asks", "region_cap", "region_fits", "WALL_PCT", "Cad", "REGION_TOOLS", "Region", "ToolResult", "apply_tool", "grow", "load_run", "n_through_size",
            "edge_of", "plan_edge_band", "region_from_ball", "region_from_box", "region_from_faces", "through_layers", "wall_layers",
            "with_room", "worst_cluster", "write_msh"]
 

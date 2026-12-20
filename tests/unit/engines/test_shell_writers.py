@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from tests import shell_readback as SRB
 
 from meshpipeline.engines import shell_writers as sw
 from meshpipeline.engines.shell_mesh import ShellMesh
@@ -37,8 +38,8 @@ def test_every_file_reads_back_the_same_mesh(tmp_path, units):
     assert [p[0] for p in prep.props] == ["Part_1 t=2mm", "Part_1 t=1.5mm", "Part_2"]
     assert [p[2] for p in prep.props] == [1, 1, 2]
     assert prep.junctions == {"J_Mid_1_Mid_2": pytest.approx(np.array([1, 4]))}
-    for read in (sw.read_bdf(tmp_path / "shell.bdf"), sw.read_inp(tmp_path / "shell.inp"),
-                 sw.read_cdb(tmp_path / "shell.cdb")):
+    for read in (sw.read_bdf(tmp_path / "shell.bdf"), SRB.read_inp(tmp_path / "shell.inp"),
+                 SRB.read_cdb(tmp_path / "shell.cdb")):
         assert sorted(read.nodes) == list(range(1, 10))
         assert np.allclose([read.nodes[k] for k in range(1, 10)], m.xyz * s, rtol=1e-7)
         assert read.elements == {1: (1, 2, 3, 4), 2: (1, 4, 6, 5), 3: (7, 8, 9)}
@@ -51,7 +52,7 @@ def test_every_file_reads_back_the_same_mesh(tmp_path, units):
     assert bdf.names == bdf.hm_props == {1: "Part_1 t=2mm", 2: "Part_1 t=1.5mm", 3: "Part_2"}
     assert bdf.parts == {"Part_1": {1, 2}, "Part_2": {3}}
     assert bdf.groups["Part_1"] == {1, 2}
-    inp = sw.read_inp(tmp_path / "shell.inp")
+    inp = SRB.read_inp(tmp_path / "shell.inp")
     assert inp.corner == {3: pytest.approx((1.0 * s, 2.0 * s, 3.0 * s))}
     text = (tmp_path / "shell.bdf").read_text()
     assert "add MAT1 k" in text and "$ Femap Property 1 : Part_1 t=2mm" in text
