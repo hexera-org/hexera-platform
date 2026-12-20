@@ -8,7 +8,6 @@ import json
 import pytest
 
 from meshpipeline.pipeline import engine_fallback as lad
-from meshpipeline.pipeline import executor as ex
 
 SOUND = {"fatal": [], "cells": 120_000, "max_non_ortho": 62.0}
 
@@ -107,10 +106,14 @@ def test_a_cad_match_with_nothing_measured_still_refuses():
 
 def test_the_engineer_built_marker_is_read_from_the_case(tmp_path):
     from meshpipeline.engines.cfd_engineer import MARK_KEY
-    assert not ex._engineer_built(tmp_path)
+    from meshpipeline.pipeline import opus_run
+
+    def built(ws):
+        return opus_run.builds({"openfoam_workspace": str(ws)})
+    assert not built(tmp_path)
     (tmp_path / "mesh_quality.json").write_text(json.dumps({MARK_KEY: {"made_by": "engineer"}}))
-    assert ex._engineer_built(tmp_path)
-    assert not ex._engineer_built(tmp_path / "missing")
+    assert built(tmp_path)
+    assert not built(tmp_path / "missing")
 
 
 def test_a_group_check_that_does_not_list_what_is_missing_still_refuses():

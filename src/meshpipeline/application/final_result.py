@@ -499,6 +499,12 @@ def _bare_marker(api_failure: str) -> str:
 #: The first line of every cancelled verdict. The owner asked; nothing broke.
 CANCELLED_MESSAGE = "Cancelled by you."
 
+#: HOW TO GO AGAIN, said the same way on every route (lead decision 3, api R3): a typed "run it again" starts nothing -
+#: the chat takes what to change, and the new run starts only from Proceed on its card. A plain notice, never in the
+#: assistant's first person.
+GO_AGAIN = ("To go again, say so in this chat, with anything to change first; the new run starts when you press "
+            "Proceed on its card.")
+
 
 def build_cancelled_result(*, job_id: str, owner_id: str, engine: str = "", purpose: str = "",
                            dimensionality: str = "", approved_snapshot_id: str = "",
@@ -1279,9 +1285,10 @@ def _render_outcome(fr: FinalResult) -> str:
             # not done, "Verdict: passed") - said once, beside it
             verdict = (marks_not_made_words(fr.mark_results) or verdict) if verdict == "passed" else verdict
             unreviewed = str((measured or {}).get(NOT_REVIEWED) or "")
-            if said_outcome == "delivered_not_reviewed" and unreviewed and unreviewed not in "\n".join(fr.lead or []):
+            if unreviewed and unreviewed not in "\n".join(fr.lead or []):
                 # which mesher built it and that nobody reviewed it, said once (the engineer's own line already
-                # says it for a safety mesh)
+                # says it for a safety mesh) - ON EVERY OUTCOME (application R4): a check concern or a missed ask
+                # leads the verdict, and the mesh nobody reviewed is still said as not reviewed beside it
                 verdict = f"{verdict}. {unreviewed}"
             lines.append("Verdict: " + verdict)
         elif fr.reviewer_verdict is ReviewVerdict.passed:
@@ -1299,8 +1306,7 @@ def _render_outcome(fr: FinalResult) -> str:
         # THE OWNER STOPPED IT. No failure headline, no "try again" - they know why, and the
         # reason they gave (if any) sits on the job row, not in this record.
         lines.append(CANCELLED_MESSAGE)
-        lines.append("No mesh was delivered. When you are ready, say \"run it again\" in this "
-                     "chat, or tell me what to change first.")
+        lines.append(f"No mesh was delivered. {GO_AGAIN}")
         return "\n".join(lines)
 
     cat = FailureCategory(fr.failure_category) if fr.failure_category else \
@@ -1332,18 +1338,18 @@ def _render_outcome(fr: FinalResult) -> str:
     lines.append(headline)
     lines.append("No downloadable mesh deliverable is available.")
     if cat == FailureCategory.delivery_failed:
-        lines[-1] = ("The mesh was built and reviewed, but the required output could not be stored, "
+        # (never "and reviewed": whether anybody reviewed it is the record's own line - lead decision 2)
+        lines[-1] = ("The mesh was built, but the required output could not be stored, "
                      "so no download is available. This is our fault, not your geometry's.")
     if cat == FailureCategory.attempts_exhausted and fr.attempts_max:
         lines.append(f"Attempts used: {fr.attempts}/{fr.attempts_max}.")
     # WHAT THE USER CAN DO NEXT names something that exists: the same chat takes the next run
     # on this geometry, with the last requirements as the proposal (agents/intake/message.py).
     if user_change:
-        lines.append("A change to the request is needed before this can be meshed. Tell me "
-                     "what to change in this chat and I will set up a new run.")
+        lines.append("A change to the request is needed before this can be meshed. Say what to change in this chat; "
+                     "the new run starts when you press Proceed on its card.")
     elif retry_ok:
-        lines.append("You can run it again from this chat: say \"run it again\", or tell me "
-                     "what to change first.")
+        lines.append(GO_AGAIN)
     return "\n".join(lines)
 
 
@@ -1454,7 +1460,7 @@ class RunOutcome:
         geometry = state.get("geometry") if isinstance(state.get("geometry"), Mapping) else {}
         interp = (geometry or {}).get("interpretation") if isinstance(geometry, Mapping) else None
         return cls(body_size_m=delivered_size_m(manifest, str(state.get("flow_topology", "") or "")),
-                   words=" ".join(str(state.get(k, "") or "") for k in ("domain", "request_txt"))[:4000],
+                   words=_size_words(state),
                    unit=str((interp or {}).get("unit") or "") if isinstance(interp, Mapping) else "",
                    grounded=_grounded(manifest, state.get("intake_patches")),
                    api_failure=raw,
@@ -1925,6 +1931,22 @@ def _cad_fidelity_lines(c: Mapping) -> list[str]:
     return lines
 
 
+def _size_words(state: Mapping) -> str:
+    """What the request calls the part, for the size note (contracts/unit_plausibility.expected_from_words, a word
+    list). "" ON OPUS'S RUN (application R3): code never reads the user's words by rule on a part Opus owns, so there
+    the note judges the delivered size by its shape and flow only. Never raises: an owner that cannot be read keeps
+    the words out."""
+    try:
+        from meshpipeline.pipeline import opus_run
+        if opus_run.owns(state):
+            return ""
+    except Exception:  # noqa: BLE001 - unknown owner: no word reading
+        logging.getLogger(__name__).info("final_result: the run's owner was not read - the size note reads no words",
+                                         exc_info=True)
+        return ""
+    return " ".join(str(state.get(k, "") or "") for k in ("domain", "request_txt"))[:4000]
+
+
 def _size_was_judged(outcome: RunOutcome) -> bool:
     """Whether the size note had a rule to judge this mesh by - the same reading
     physical_scale_caveat makes: the request's word for the part, else its shape and flow."""
@@ -2158,7 +2180,8 @@ def physical_scale_caveat(outcome: RunOutcome) -> dict | None:
     """THE one predicate for the size note, read at terminal assembly from the delivered mesh's own
     box (delivered_size_m): None unless the executor validated the mesh with no gate failed and
     the mesh is far outside the believable size of what it is - by the request's words for it
-    (a car, an aircraft, an artery), else by its shape and flow (contracts/unit_plausibility).
+    (a car, an aircraft, an artery) on a kept route, else (and always on Opus's run: _size_words) by its shape and
+    flow (contracts/unit_plausibility).
     Like the narrow-gap note it never enters the graph state, so it can never start a retry: a
     rebuild cannot fix a unit."""
     if not outcome.executor_success or outcome.failed_gate:
@@ -2353,8 +2376,7 @@ def review_concerns_closing(fr: FinalResult) -> str:
 
 
 def review_inconclusive_closing(fr: FinalResult) -> str:
-    return (f"{_valid_words(fr)}, but the review did not finish. Look it over yourself before you rely on it, or say "
-            "\"run it again\" for a new run.")
+    return f"{_valid_words(fr)}, but the review did not finish. Look it over yourself before you rely on it. {GO_AGAIN}"
 
 
 #: rule ids and internal names never reach a sentence the user reads (RESULT-2): "(LAD-cfd-8)", "(rule VER-2)"

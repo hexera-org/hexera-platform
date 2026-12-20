@@ -139,7 +139,7 @@ async def test_the_verdict_the_user_saw_travels_with_the_previous_run(monkeypatc
     out, _, _ = await _accept(_locked(), _job(JobStatus.failed, result.to_dict()),
                               monkeypatch=monkeypatch)
     assert "did not complete successfully" in out.previous_run.outcome
-    assert "run it again" in out.previous_run.outcome, (
+    assert fr.GO_AGAIN in out.previous_run.outcome, (
         "the verdict no longer points the user at the chat that exists")
 
 

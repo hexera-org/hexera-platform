@@ -158,7 +158,7 @@ async def test_a_dead_lettered_refusal_always_leaves_a_final_message(monkeypatch
     record = FinalResult.from_dict(repo.row.final_result)
     assert record.failure_category == "timed_out" and record.job_id == JOB
     msg = render_message(record)
-    assert "ran out of time" in msg and "run it again" in msg
+    assert "ran out of time" in msg and "Proceed" in msg and "run it again" not in msg
     # without a category it is still said, as our own failure
     repo = _Repo()
     await refuse_before_execution(

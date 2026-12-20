@@ -131,7 +131,9 @@ def test_a_retryable_verdict_names_the_chat_not_a_button_that_is_not_there(categ
         schema_version=fr.FINAL_RESULT_SCHEMA_VERSION, job_id="j", owner_id="o",
         status=fr.TerminalStatus.failed, failure_category=category, attempts=3, attempts_max=3)
     text = fr.render_message(result)
-    assert "run it again" in text and "this chat" in text
+    # api R3: the chat takes what to change and the card's Proceed starts the run - never a typed "run it again"
+    assert fr.GO_AGAIN in text and "this chat" in text and "Proceed" in text
+    assert "run it again" not in text
     assert "try running the job again" not in text
 
 

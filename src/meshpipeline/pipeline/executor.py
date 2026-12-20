@@ -199,14 +199,26 @@ def _past_run_share(workspace) -> bool:
     return stepped_aside_here(workspace)
 
 
-def _engineer_built(workspace) -> bool:
-    """The AI mesh engineer built and chose the mesh in this workspace (CFD hex core or FEA solid)."""
-    from meshpipeline.engines.cfd_engineer import is_engineer_cfd
-    from meshpipeline.engines.fea_engineer import is_engineer_workspace
+def passed_line(state, *, owned: bool, engineer_kept: bool) -> str:
+    """The run box's line for a mesh the checks passed. "Reviewed" is said only when the delivery carries Opus's
+    review (lead decision 2, pipeline R1): a mesh Opus built but never looked at (a safety mesh:
+    engines/fea_engineer.unreviewed_said) is said as not reviewed. Never raises: a mark that cannot be read is never
+    said as reviewed."""
+    from meshpipeline.pipeline import opus_run
+    if engineer_kept:
+        return "The mesh is valid - the check it missed is said with the delivery"
+    if not owned:
+        return "Every check passed - sending the mesh for review"
+    if not opus_run.builds(state):
+        return "Every check passed"
+    from meshpipeline.engines.fea_engineer import unreviewed_said
     try:
-        return bool(is_engineer_cfd(workspace) or is_engineer_workspace(workspace))
-    except Exception:       # a record that cannot be read is not the engineer's
-        return False
+        unreviewed = unreviewed_said(str(state.get("openfoam_workspace") or ""))
+    except Exception:  # noqa: BLE001 - unknown is never said as reviewed
+        logger.info("Executor: the review mark was not read - said as not reviewed", exc_info=True)
+        unreviewed = "This mesh was not reviewed."
+    return f"Every check passed - {unreviewed}" if unreviewed else \
+        "Every check passed - Opus already reviewed this mesh as it built it"
 
 
 def refusal_stands_over_mesh(refusal) -> bool:
@@ -976,7 +988,7 @@ async def _judge(state: PipelineState) -> dict:
     # not deliver (graph._opus_end). Only with no attempt left is the mesh delivered here with the concern said.
     _engineer_kept = False
     _to_opus = _owned and _opus.attempts_left(state)
-    if (not executor_success and _refused_deliverable is not None and workspace and _engineer_built(workspace)
+    if (not executor_success and _refused_deliverable is not None and _opus.builds(state)
             and not _to_opus):
         requirement_caveats = [*requirement_caveats, *[
             {k: v for k, v in c.items() if k != "also"}
@@ -1054,12 +1066,10 @@ async def _judge(state: PipelineState) -> dict:
     )
     if executor_success:
         # rule 6: when a check said no above (the engineer's mesh kept, NODE-1), the line never says every check passed
-        # R10: on Opus's run nothing reviews after the checks - Opus already looked at its mesh as it built it
-        await _pub.anote("The mesh is valid - the check it missed is said with the delivery" if _engineer_kept else
-                         "Every check passed - Opus already reviewed this mesh as it built it"
-                         if _owned and _engineer_built(workspace) else
-                         "Every check passed" if _owned else
-                         "Every check passed - sending the mesh for review", op_id=f"outcome:{_n}")
+        # R10: on Opus's run nothing reviews after the checks - Opus looked at its mesh as it built it. Lead decision 2
+        # (pipeline R1): "reviewed" is said only when the delivery carries Opus's review - a safety mesh Opus never
+        # looked at (fea_engineer.unreviewed_said) is said as not reviewed, never as Opus's review
+        await _pub.anote(passed_line(state, owned=_owned, engineer_kept=_engineer_kept), op_id=f"outcome:{_n}")
     else:
         # The executor does NOT announce a rebuild - whether one happens is the ROUTER's
         # call (route_after_executor), not the executor's, and predicting it here printed
