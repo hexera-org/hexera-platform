@@ -115,3 +115,26 @@ separately, against Python, by a dedicated check rather than by masked route cas
 Consequences: Replay no longer exercises the 429 path; the limiter needs its own comparison check
 (listed in MAP.md until it exists).
 
+
+## ADR-012: Cutting the service/geometry tangle (proposed, owner review wanted)
+Status: proposed (2026-12-20). The policy half proceeds; the geometry service needs the owner's yes before it
+is built, because it adds a deployed service.
+Context: ADR-001 keeps the geometry core (engines/, cad/) in Python behind "one defined interface" and says the
+tangle must be cut along that boundary. 108 service-layer files (api, application, agents, engineer,
+contracts, pipeline) import engines or cad today, in process. The imports are of two kinds: pure policy over
+data (engines.registry 86 importers, purposes 23, capability 21, determinism 13, preflight 13, bucket_files 11,
+quality_criteria 8, fitness 8; none imports numpy, OCP, gmsh or VTK) and real geometry (cad.* readers,
+fea_measure, gmsh, the face maps, OCP on the upload path).
+Decision:
+1. Pure policy moves to Rust, unit by unit through rust-anything where the shapes allow, with the engine
+   specs generated from the Python packages as tables (as rust/tools/gen_engine_tables.py does today). The
+   Python geometry workers keep their own copies until they too are cut; a check compares the two.
+2. Geometry the request path needs synchronously (face picks, the upload's unit evidence, the stage's views
+   computed from stored arrays) is served by a Python geometry service: the existing worker image run as an
+   internal HTTP service exposing a fixed, versioned set of functions with JSON in and out, reached only from
+   the Rust backend. Long geometry work stays on the queue (Celery today, ADR-004's Redis queues later).
+3. Each function crossing the seam gets a contract file (inputs, outputs, errors) and a recorded
+   comparison against the in-process call it replaces.
+Consequences: the lift needs the geometry service deployed beside the Rust binary (a new Cloud Run service,
+an infra change for the owner to approve); until then, routes that need it stay proxied to Python. Policy
+modules ported to Rust shrink what the seam must carry.
