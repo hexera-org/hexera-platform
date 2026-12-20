@@ -47,8 +47,11 @@ step at a time through `rust/capped.sh`).
      and the greeting; check_upload_finalize.sh: 25 steps with real STEP/STL files, rows, objects, markers and Celery
      messages identical), and the stage's main read GET .../check with the check on (the service runs
      get_check's own body for the caller Rust resolved; its pure pieces - time_boxed, progress_view, stage_route,
-     fea_view, unit_suggestion - are still Python and are units to port). Next: POST /api/v1/upload/step-file (the same
-     evidence, from a multipart body). Deploy notes for the service: GEOMETRY_CHECK_ENABLED is read in the service's
+     fea_view, unit_suggestion - are still Python and are units to port). POST /api/v1/upload/step-file is in Rust the same
+     way (upload_check, streamed to the service with geometry::call_raw; Rust reads one multipart shape, the single
+     file part browsers and HTTP libraries send, and leaves every other shape, assembly `parts` included, to Python;
+     check_upload_step_file.sh: 16 steps identical, objects and ETags included; check_validation.sh judges 528
+     multipart forms). Rust does not leave the empty JOBS_DIR/<session_id>/ folder Python's route leaves. Deploy notes for the service: GEOMETRY_CHECK_ENABLED is read in the service's
      environment for start_scout (keep it equal to the API's); upload_evidence is bounded at 3600 s; if the service
      cannot be reached for start_scout the upload still stands (as in process) but no pending marker is written. GET .../check/parts waits for the intake agent (step 3): it writes the reply owed. Putting the service in the worker image and deploying it is a human's step.
   3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat

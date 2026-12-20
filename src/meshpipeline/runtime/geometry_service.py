@@ -16,6 +16,7 @@ import hmac
 import json
 import logging
 import os
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -222,6 +223,43 @@ def _start_scout(args: dict):
                                        interpretation_payload=args.get("interpretation"))
 
 
+async def _upload_check(args: dict, body: Path):
+    """`api/v1/upload.upload_step_file`'s checks of the uploaded file, for a form the backend read and a session it
+    opened: the bytes (the request's body, staged here under the format's staged name, as the route stages them)
+    through `checked_upload` and `named_as_read`, then `sha256_of` and `_declared_unit_evidence`, in the route's order.
+
+    Answers the route's refusal as {"refused": {"status", "detail"}} (the session stays, nothing is stored), else
+    {"suffix", "filename", "digest", "counted", "evidence": {"resolved", "unit", "detail"} or None}."""
+    from fastapi import HTTPException
+
+    from meshpipeline.api.v1 import upload as _multipart
+    from meshpipeline.contracts.geometry_source import sha256_of
+    from meshpipeline.contracts.intake_formats import staged_name_for
+
+    suffix, filename = str(args["suffix"]), str(args["filename"])
+    dest = body.with_name(staged_name_for(suffix))
+    body.replace(dest)
+    try:
+        asked = suffix
+        dest, suffix = await asyncio.to_thread(_multipart.checked_upload, dest, suffix)
+        filename = _multipart.named_as_read(filename, asked, suffix)
+    except HTTPException as exc:
+        return {"refused": {"status": exc.status_code, "detail": exc.detail}}
+    digest, counted = await asyncio.to_thread(sha256_of, dest)
+    evidence = await asyncio.to_thread(_multipart._declared_unit_evidence, dest)
+    return {"suffix": suffix, "filename": filename, "digest": digest, "counted": counted,
+            "evidence": None if evidence is None else {
+                "resolved": bool(evidence.resolved),
+                "unit": evidence.unit.value if evidence.unit is not None else None,
+                "detail": evidence.detail}}
+
+
+#: The functions that read bytes the request carries: POST /v1/<function> with an `application/octet-stream` body
+#: (streamed to this process's staging, removed after the call) and the arguments as percent-encoded JSON in the
+#: `X-Geometry-Args` header. Each takes (args, the staged body's path).
+RAW_FUNCTIONS = {"upload_check": _upload_check}
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
@@ -238,7 +276,8 @@ def _token() -> str:
 async def app(scope, receive, send) -> None:
     """A bare ASGI app: POST /v1/<function> with a JSON object body. 200 {"result": value}; 401 without the token;
     404 for an unknown function; 400 for a body that is not a JSON object; 500 {"error": {"type", "message"}} when
-    the function raised (the backend answers that as the route's blameless 500)."""
+    the function raised (the backend answers that as the route's blameless 500). A `RAW_FUNCTIONS` function takes
+    its bytes as the body instead (`_raw`)."""
     if scope["type"] == "lifespan":
         while True:
             message = await receive()
@@ -256,6 +295,9 @@ async def app(scope, receive, send) -> None:
                     "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(raw)).encode())]})
         await send({"type": "http.response.body", "body": raw})
 
+    if scope.get("method") == "POST" and scope.get("path", "")[len(f"/{VERSION}/"):] in RAW_FUNCTIONS:
+        await _raw(scope, receive, answer)
+        return
     chunks = []
     while True:
         message = await receive()
@@ -289,6 +331,55 @@ async def app(scope, receive, send) -> None:
         await answer(500, {"error": {"type": type(exc).__name__, "message": str(exc)[:500]}})
         return
     await answer(200, {"result": result})
+
+
+async def _raw(scope, receive, answer) -> None:
+    """One call of a `RAW_FUNCTIONS` function: the token first, then the arguments, then the body streamed to a
+    staging folder of its own under JOBS_DIR, removed when the call is over."""
+    import shutil
+    import tempfile
+    from urllib.parse import unquote
+
+    headers = dict(scope.get("headers") or [])
+    given = headers.get(b"x-geometry-token", b"")
+    expected = _token().encode()
+    if not expected or not hmac.compare_digest(given, expected):
+        await answer(401, {"error": {"type": "Unauthorized", "message": "missing or wrong X-Geometry-Token"}})
+        return
+    path = scope.get("path", "")
+    name = path[len(f"/{VERSION}/"):]
+    try:
+        args = json.loads(unquote(headers.get(b"x-geometry-args", b"").decode("ascii")) or "null")
+    except ValueError:
+        args = None
+    if not isinstance(args, dict) or headers.get(b"content-type", b"") != b"application/octet-stream":
+        await answer(400, {"error": {"type": "BadRequest",
+                                     "message": "the body must be application/octet-stream and the arguments a "
+                                                "JSON object in X-Geometry-Args"}})
+        return
+    from meshpipeline.settings.runtime import JOBS_DIR
+    root = Path(JOBS_DIR)
+    root.mkdir(parents=True, exist_ok=True)
+    staging = Path(tempfile.mkdtemp(prefix="raw-", dir=root))
+    try:
+        body = staging / "body"
+        with open(body, "wb") as fh:
+            while True:
+                message = await receive()
+                if message.get("type") == "http.disconnect":
+                    return
+                fh.write(message.get("body", b""))
+                if not message.get("more_body"):
+                    break
+        try:
+            result = await RAW_FUNCTIONS[name](args, body)
+        except Exception as exc:  # noqa: BLE001 - the caller answers it as its route's blameless 500
+            logger.exception("geometry service: %s raised", name)
+            await answer(500, {"error": {"type": type(exc).__name__, "message": str(exc)[:500]}})
+            return
+        await answer(200, {"result": result})
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
 
 
 def main() -> None:

@@ -176,10 +176,20 @@ async fn internal(
     key: &str,
     body: Option<(Vec<u8>, &str)>,
 ) -> Result<reqwest::Response, String> {
+    internal_with(method, key, &[], body).await
+}
+
+/// `internal` with sub-resource query parameters (`uploads`, `partNumber`, `uploadId`), signed with the rest.
+async fn internal_with(
+    method: &str,
+    key: &str,
+    extra: &[(&str, String)],
+    body: Option<(Vec<u8>, &str)>,
+) -> Result<reqwest::Response, String> {
     let key = normalize_key(key)?;
     let s = store();
     let host = s.endpoint.clone();
-    let url = sign_url(&s, &host, method, &key, 60, Utc::now(), &[]);
+    let url = sign_url(&s, &host, method, &key, 60, Utc::now(), extra);
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(300))
         .build()
@@ -188,6 +198,7 @@ async fn internal(
         "HEAD" => client.head(url),
         "GET" => client.get(url),
         "PUT" => client.put(url),
+        "POST" => client.post(url),
         "DELETE" => client.delete(url),
         other => return Err(format!("no {other} to the store")),
     };
@@ -293,4 +304,117 @@ pub async fn delete_object(key: &str) -> Result<(), String> {
         return Err(format!("minio delete failed for {key}: {}", res.status()));
     }
     Ok(())
+}
+
+/// minio-py's `MIN_PART_SIZE`: `fput_object` with no part size cuts a file into parts of this size (for any file
+/// under 50 GB), and sends a file of at most one part with a single PUT.
+const MIN_PART_SIZE: u64 = 5 * 1024 * 1024;
+
+/// The text between `<tag>` and `</tag>` in an S3 XML answer.
+fn xml_text(body: &str, tag: &str) -> Option<String> {
+    let open = format!("<{tag}>");
+    let start = body.find(&open)? + open.len();
+    let end = start + body[start..].find(&format!("</{tag}>"))?;
+    Some(body[start..end].to_owned())
+}
+
+/// `len` bytes of `path` from `start`.
+async fn read_range(path: &std::path::Path, start: u64, len: u64) -> Result<Vec<u8>, String> {
+    use tokio::io::{AsyncReadExt, AsyncSeekExt};
+    let mut f = tokio::fs::File::open(path)
+        .await
+        .map_err(|e| e.to_string())?;
+    f.seek(std::io::SeekFrom::Start(start))
+        .await
+        .map_err(|e| e.to_string())?;
+    let mut buf = vec![0u8; usize::try_from(len).map_err(|e| e.to_string())?];
+    f.read_exact(&mut buf).await.map_err(|e| e.to_string())?;
+    Ok(buf)
+}
+
+/// `MinioStore.upload_file(local_path, object_key)` for the `len` bytes of `path` from `start`, as minio-py's
+/// `fput_object` sends them (Content-Type `application/octet-stream`): one PUT for a file of at most one part,
+/// else a multipart upload of `MIN_PART_SIZE` parts (so the stored object, its ETag included, is the one Python
+/// stores), aborted when a step fails. `Err` is the `StorageError` it raises.
+pub async fn upload_range(
+    key: &str,
+    path: &std::path::Path,
+    start: u64,
+    len: u64,
+) -> Result<(), String> {
+    const OCTETS: &str = "application/octet-stream";
+    if len <= MIN_PART_SIZE {
+        return put_bytes(key, read_range(path, start, len).await?, OCTETS).await;
+    }
+    let res = internal_with(
+        "POST",
+        key,
+        &[("uploads", String::new())],
+        Some((Vec::new(), OCTETS)),
+    )
+    .await?;
+    let status = res.status();
+    let text = res.text().await.map_err(|e| e.to_string())?;
+    let upload_id = match xml_text(&text, "UploadId") {
+        Some(id) if status.is_success() => id,
+        _ => {
+            return Err(format!(
+                "minio upload failed for {key}: initiate answered {status}"
+            ));
+        }
+    };
+    let parts = async {
+        let mut etags = Vec::new();
+        let mut offset = 0;
+        let mut number = 1u32;
+        while offset < len {
+            let size = MIN_PART_SIZE.min(len - offset);
+            let data = read_range(path, start + offset, size).await?;
+            let res = internal_with(
+                "PUT",
+                key,
+                &[("partNumber", number.to_string()), ("uploadId", upload_id.clone())],
+                Some((data, OCTETS)),
+            )
+            .await?;
+            let etag = res
+                .headers()
+                .get(reqwest::header::ETAG)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            match etag {
+                Some(etag) if res.status().is_success() => etags.push(etag),
+                _ => return Err(format!("minio upload failed for {key}: part {number} answered {}", res.status())),
+            }
+            offset += size;
+            number += 1;
+        }
+        let body: String = etags
+            .iter()
+            .enumerate()
+            .map(|(i, etag)| format!("<Part><PartNumber>{}</PartNumber><ETag>{etag}</ETag></Part>", i + 1))
+            .collect();
+        let body = format!(
+            "<CompleteMultipartUpload xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">{body}</CompleteMultipartUpload>"
+        );
+        let res = internal_with(
+            "POST",
+            key,
+            &[("uploadId", upload_id.clone())],
+            Some((body.into_bytes(), "application/xml")),
+        )
+        .await?;
+        let status = res.status();
+        let text = res.text().await.map_err(|e| e.to_string())?;
+        if !status.is_success() || text.contains("<Error>") {
+            return Err(format!("minio upload failed for {key}: complete answered {status}"));
+        }
+        Ok(())
+    }
+    .await;
+    if parts.is_err() {
+        // as minio-py's put_object does on a failed multipart upload
+        let _ = internal_with("DELETE", key, &[("uploadId", upload_id)], None).await;
+    }
+    parts
 }

@@ -11,6 +11,8 @@ parameters are optional headers) and the endpoint call is replaced, so nothing r
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import json
 import random
 import sys
@@ -23,6 +25,7 @@ import fastapi.routing  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
 from fastapi.responses import Response  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
+from starlette.datastructures import UploadFile as StarletteUploadFile  # noqa: E402
 
 from meshpipeline.api.auth import router as auth_router  # noqa: E402
 from meshpipeline.api.v1.router import router  # noqa: E402
@@ -73,6 +76,8 @@ ROUTES = {
     "POST /api/v1/simulation/{job_id}/review/decision": "/api/v1/simulation/{u}/review/decision",
     "POST /api/v1/simulation/{job_id}/review/run": "/api/v1/simulation/{u}/review/run",
     "POST /api/v1/geometry/{session_id}/check/retry": "/api/v1/geometry/{u}/check/retry",
+    # a multipart form: its cases go to their own file (`multipart_cases`), judged by upload_step_file.rs's test
+    "POST /api/v1/upload/step-file": "/api/v1/upload/step-file",
 }
 
 OVERRIDDEN = {"principal_dep", "owner_dep", "org_dep", "plan_dep", "admin_dep"}
@@ -135,6 +140,11 @@ def tag(v):
         return {"uuid": str(v)}
     if isinstance(v, BaseModel):
         return {"model": {k: tag(getattr(v, k)) for k in type(v).model_fields}}
+    if isinstance(v, StarletteUploadFile):
+        v.file.seek(0)
+        return {"file": {"filename": v.filename, "sha256": hashlib.sha256(v.file.read()).hexdigest()}}
+    if isinstance(v, list):
+        return {"list": [tag(x) for x in v]}
     raise TypeError(type(v))
 
 
@@ -397,6 +407,142 @@ def body_cases(route):
     return cases
 
 
+MP = random.Random(20261221)  # its own stream: the other routes' cases stay as they were
+STEP_BYTES = b"ISO-10303-21;\r\nHEADER;\r\nENDSEC;\r\nDATA;\r\nENDSEC;\r\nEND-ISO-10303-21;\r\n"
+
+
+def multipart(boundary, parts, *, eol=b"\r\n", preamble=b"", epilogue=b"\r\n", close=True):
+    """A multipart/form-data body: each part is (header lines, content)."""
+    b = boundary.encode()
+    out = preamble
+    for headers, content in parts:
+        out += b"--" + b + eol + b"".join(h + eol for h in headers) + eol + content + eol
+    if close:
+        out += b"--" + b + b"--" + epilogue
+    else:
+        out = out[: -len(eol)] if parts else out
+    return out
+
+
+def disposition(name=b"file", filename=b"a.step", form=b"form-data"):
+    v = form + b'; name="' + name + b'"'
+    if filename is not None:
+        v += b'; filename="' + filename + b'"'
+    return b"Content-Disposition: " + v
+
+
+def multipart_cases():
+    """(content type, body bytes) for POST /api/v1/upload/step-file: the shapes the front door reads itself (one
+    `file` part, CRLF, a plain boundary) and the many it must leave to Python."""
+    B = "XyZ-123_boundary'()+,./:=?"
+    ct = f"multipart/form-data; boundary={B}"
+    one = lambda **k: multipart(B, [([disposition(**k)], STEP_BYTES)])  # noqa: E731
+    cases = []
+    names = [b"a.step", b"Plate v2.STEP", b"", "W\u00e4rmetauscher \u2713.igs".encode(), b"part.SLDPRT", b"x" * 300 + b".stl",
+             b"a;b.step", b'a\\"b.step', b"C:\\x\\a.step", b"\\\\srv\\a.step", b"%22.step", b"a=b.stl", b"bracket",
+             b"model.zip", b"\xff\xfe.step", b"tab\there.step", b"\x7f.step", b" lead.step", b"trail.step ", b"a*b.stl",
+             "\u65e5\u672c.STP".encode(), b"pump.prt.12", b"x.step\x00"]
+    for n in names:
+        cases.append((ct, one(filename=n)))
+    contents = [b"", b"x", b"\r\n", b"--", b"\r\n--" + B.encode()[:5], b"\r\n--" + B.encode(), b"--" + B.encode(),
+                b"--" + B.encode() + b"\r\n", bytes(range(256)), STEP_BYTES * 50, b"a\r\n--" + B.encode() + b"--",
+                b"\r\n\r\n", b"\r"]
+    for c in contents:
+        cases.append((ct, multipart(B, [([disposition()], c)])))
+    cd = disposition()
+    shapes = [
+        multipart(B, [([cd], STEP_BYTES)], eol=b"\n"),
+        multipart(B, [([cd], STEP_BYTES)], epilogue=b""),
+        multipart(B, [([cd], STEP_BYTES)], epilogue=b"junk"),
+        multipart(B, [([cd], STEP_BYTES)], epilogue=b"\r\n\r\n"),
+        multipart(B, [([cd], STEP_BYTES)], preamble=b"junk\r\n"),
+        multipart(B, [([cd], STEP_BYTES)], preamble=b"\r\n"),
+        multipart(B, [([cd], STEP_BYTES)], close=False),
+        multipart(B, [([cd.lower()], STEP_BYTES)]),
+        multipart(B, [([cd.upper().replace(b"FORM-DATA", b"form-data").replace(b"NAME", b"name")
+                        .replace(b"FILENAME", b"filename").replace(b'"FILE"', b'"file"').replace(b'"A.STEP"', b'"a.step"')],
+                       STEP_BYTES)]),
+        multipart(B, [([cd, b"Content-Type: application/octet-stream"], STEP_BYTES)]),
+        multipart(B, [([b"Content-Type: model/step", cd], STEP_BYTES)]),
+        multipart(B, [([cd, b"Content-Type: a", b"Content-Type: b"], STEP_BYTES)]),
+        multipart(B, [([cd, b"X-Foo: bar"], STEP_BYTES)]),
+        multipart(B, [([cd, cd], STEP_BYTES)]),
+        multipart(B, [([cd, disposition(filename=b"other.stl")], STEP_BYTES)]),
+        multipart(B, [([], STEP_BYTES)]),
+        multipart(B, [([disposition(name=b"parts")], STEP_BYTES)]),
+        multipart(B, [([disposition(name=b"other")], STEP_BYTES)]),
+        multipart(B, [([disposition(name=b"File")], STEP_BYTES)]),
+        multipart(B, [([disposition(name=b"file", filename=None)], STEP_BYTES)]),
+        multipart(B, [([disposition(name=b"other", filename=None)], b"hello")]),
+        multipart(B, [([cd], STEP_BYTES), ([disposition(filename=b"b.stl")], b"solid")]),
+        multipart(B, [([cd], STEP_BYTES), ([disposition(name=b"parts", filename=b"b.step")], STEP_BYTES)]),
+        multipart(B, [([cd], STEP_BYTES), ([disposition(name=b"note", filename=None)], b"hi")]),
+        multipart(B, [([disposition(name=b"note", filename=None)], b"hi"), ([cd], STEP_BYTES)]),
+        multipart(B, [([disposition(name=b"other", filename=b"o.step")], b"x"), ([cd], STEP_BYTES)]),
+        multipart(B, []),
+        b"",
+        b"--" + B.encode() + b"--\r\n",
+        multipart(B, [([b"Content-Disposition: form-data; filename=\"a.step\"; name=\"file\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data;name=\"file\";filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data;  name=\"file\"; filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition:form-data; name=\"file\"; filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition:  form-data; name=\"file\"; filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename=\"a.step\" "], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=file; filename=a.step"], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename*=UTF-8''a.step"], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename=\"a.step\"; filename*=UTF-8''b.stl"],
+                       STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename=\"a.step\"; size=3"], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename=\"a.step\"; filename=\"b.stl\""],
+                       STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; NAME=\"file\"; FILENAME=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([disposition(form=b"attachment")], STEP_BYTES)]),
+        multipart(B, [([disposition(form=b"")], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename=\"a.step"], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"fi;le\"; filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition: form-data; name=\"file\"; filename=\"a.step\"\tx"], STEP_BYTES)]),
+        multipart(B, [([b" Content-Disposition: form-data; name=\"file\"; filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([b"Content-Disposition : form-data; name=\"file\"; filename=\"a.step\""], STEP_BYTES)]),
+        multipart(B, [([cd, b"Content-Type:"], STEP_BYTES)]),
+        multipart(B, [([cd, b"Content-Type: \xe9"], STEP_BYTES)]),
+        multipart(B, [([cd + b"\r\n folded"], STEP_BYTES)]),
+    ]
+    for body in shapes:
+        cases.append((ct, body))
+    good = one()
+    for c in (None, "", "multipart/form-data", f"multipart/form-data; boundary={B}x", f'multipart/form-data; boundary="{B}"',
+              f"multipart/form-data; BOUNDARY={B}", f"multipart/form-data;boundary={B}", f"multipart/form-data ;  boundary = {B}",
+              f"Multipart/Form-Data; boundary={B}", "MULTIPART/FORM-DATA", f"multipart/form-data; boundary={B}; charset=utf-8",
+              f"multipart/form-data; charset=latin-1; boundary={B}", f"multipart/form-data; boundary={B}; boundary=other",
+              "multipart/form-data; boundary=", f"multipart/form-data; boundary*={B}", f"multipart/mixed; boundary={B}",
+              "application/json", "application/json; charset=utf-8", "text/plain", "application/octet-stream",
+              "application/x-www-form-urlencoded", "application/x-www-form-urlencoded; charset=utf-8",
+              f"a=b; boundary={B}", f"multipart/form-data; x; boundary={B}", " multipart/form-data", "Application/JSON",
+              f"multipart/form-data, boundary={B}", f'multipart/form-data; boundary="{B}', "image/png; q=1", ";"):
+        cases.append((c, good))
+    cases.append(("application/x-www-form-urlencoded", b"file=abc"))
+    cases.append(("application/json", b'{"file": "a.step"}'))
+    cases.append((None, b""))
+    cases.append(("text/plain", b""))
+    # another boundary, and a boundary that is a single character
+    for b2 in ("a", "----WebKitFormBoundary7MA4YWxkTrZu0gW", "x" * 70, "x" * 71, "with space", "-", "a\tb"):
+        cases.append((f"multipart/form-data; boundary={b2}", multipart(b2, [([disposition()], STEP_BYTES)])))
+    seeds = [body for c, body in cases if c == ct and body]
+    for _ in range(400):
+        t = bytearray(MP.choice(seeds))
+        for _ in range(MP.randint(1, 3)):
+            i = MP.randrange(len(t) + 1)
+            op = MP.randrange(3)
+            if op == 0 and t:
+                del t[min(i, len(t) - 1)]
+            elif op == 1:
+                t.insert(i, MP.choice(b'\r\n-;="\\ :aZ\x00\xe9' + B.encode()))
+            elif t:
+                t[min(i, len(t) - 1)] = MP.choice(b'\r\n-;=" ')
+        cases.append((ct, bytes(t)))
+    return cases
+
+
 def path_for(route, i="1"):
     return ROUTES[route].replace("{u}", U).replace("{j}", "job-1").replace("{i}", i)
 
@@ -464,6 +610,23 @@ async def main(dest):
     for bad_id in (U, "nope", U[:-1], U.upper(), U.replace("-", ""), "{" + U + "}", "urn:uuid:" + U, "%20" + U):
         for body, ct in (("", None), ("{bad", "application/json"), ('{"a":1}', "application/json"), ("x", "text/plain")):
             await judge(run, path_for(run).replace(U, bad_id), "", ct, body)
+    step_file, mp_cases = "POST /api/v1/upload/step-file", []
+    for content_type, body in multipart_cases():
+        _current[0] = step_file
+        status, text = await call("POST", ROUTES[step_file], "", content_type, body)
+        case = {"route": step_file, "content_type": content_type, "body_b64": base64.b64encode(body).decode(),
+                "status": status}
+        if status == 200:
+            case["values"] = json.loads(text)["values"]
+        else:
+            case["text"] = text
+        mp_cases.append(case)
+    mp_dest = dest[:-5] + "-multipart.json" if dest.endswith(".json") else dest + "-multipart"
+    json.dump(mp_cases, open(mp_dest, "w"), ensure_ascii=False)
+    by_mp = {}
+    for c in mp_cases:
+        by_mp[c["status"]] = by_mp.get(c["status"], 0) + 1
+    print(len(mp_cases), "multipart cases judged:", ", ".join(f"{k}: {v}" for k, v in sorted(by_mp.items())))
     json.dump(cases, open(dest, "w"), ensure_ascii=False)
     by = {}
     for c in cases:

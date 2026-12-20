@@ -1,7 +1,8 @@
 //! Glue from the front door to `upload-rs`: `POST /api/v1/upload/direct` (`api/v1/upload_direct.py`
 //! `begin_direct_upload`): check the name and size, the caller's quotas, record the cleanup intent and
 //! hand out a presigned PUT URL. Finishing the upload (`POST /api/v1/upload/direct/{upload_id}/finalize`)
-//! is `upload_finalize.rs`: the bytes are read by the geometry service (ADR-012).
+//! is `upload_finalize.rs`, the multipart upload (`POST /api/v1/upload/step-file`) `upload_step_file.rs`: the bytes
+//! are checked by the geometry service (ADR-012).
 
 use std::collections::HashMap;
 
@@ -17,6 +18,8 @@ use crate::python_api::{self, int_env, json as respond};
 
 #[path = "upload_finalize.rs"]
 mod upload_finalize;
+#[path = "upload_step_file.rs"]
+mod upload_step_file;
 
 const MAX_FILE_BYTES: i64 = 500 * 1024 * 1024;
 const UPLOAD_URL_TTL_SECONDS: i64 = 30 * 60;
@@ -35,6 +38,9 @@ async fn to_python(req: Request) -> Response {
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     if route == "POST /api/v1/upload/direct/{upload_id}/finalize" {
         return upload_finalize::handle(route, params, req).await;
+    }
+    if route == "POST /api/v1/upload/step-file" {
+        return upload_step_file::handle(req).await;
     }
     // `DirectUploadIn` (`filename`: 1 to 1024 characters, `size_bytes`: an int of at least 0)
     let (req, v) = match crate::validation::values_for_owner(route, req, &params).await {

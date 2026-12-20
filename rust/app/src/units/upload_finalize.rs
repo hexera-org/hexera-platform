@@ -28,15 +28,25 @@ const NOT_RECORDED: &str = "The upload could not be recorded - finish it again i
 const UPLOAD_ACKNOWLEDGEMENT: &str = "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them.";
 
 /// `_Scope`: one upload as its owner names it.
-struct Scope {
-    source_id: uuid::Uuid,
-    object_key: String,
+pub(super) struct Scope {
+    pub(super) source_id: uuid::Uuid,
+    pub(super) object_key: String,
     owner_id: String,
     /// `tenant_scope.parsed_organization_id`: the organisation when it is a UUID.
-    organization: Option<uuid::Uuid>,
+    pub(super) organization: Option<uuid::Uuid>,
 }
 
 impl Scope {
+    /// The upload `source_id` of the caller (`source_object_key`: `sources/<id>`).
+    pub(super) fn new(source_id: uuid::Uuid, p: &Principal) -> Self {
+        Self {
+            source_id,
+            object_key: format!("sources/{source_id}"),
+            owner_id: p.owner_id.clone(),
+            organization: uuid::Uuid::parse_str(&p.organization_id).ok(),
+        }
+    }
+
     /// `SourceCleanupRepository._upload_query`'s WHERE: the key, the source, the actor, and the tenant
     /// (`tenant_scope.scope`: the organisation, else the owner). Binds $1..$4.
     fn predicate(&self) -> &'static str {
@@ -74,7 +84,7 @@ impl Scope {
 
 /// `SourceCleanupRepository.resolve`: the intent settled (no schedule kept), its detail recorded, stamped with this
 /// process's clock as the repository stamps it (`datetime.now(UTC)`).
-async fn resolve(
+pub(super) async fn resolve(
     conn: &mut sqlx::PgConnection,
     object_key: &str,
     state: &str,
@@ -151,12 +161,7 @@ async fn finalize(
     let Some(source_id) = source_id else {
         return Ok(detail(StatusCode::NOT_FOUND, NOT_FOUND));
     };
-    let scope = Scope {
-        source_id,
-        object_key: format!("sources/{source_id}"),
-        owner_id: p.owner_id.clone(),
-        organization: uuid::Uuid::parse_str(&p.organization_id).ok(),
-    };
+    let scope = Scope::new(source_id, p);
     let pool = crate::db::pool().ok_or("database settings unreadable")?;
 
     // 1. whose upload, and is it still open: someone else's id is indistinguishable from none
@@ -235,16 +240,40 @@ async fn finalize(
         }
     };
 
-    // the geometry check, scouted on the worker from the moment the bytes are safe (`_enqueue_geometry_check`, behind
-    // GEOMETRY_CHECK_ENABLED, never raises: the upload stands whatever the queue does)
+    let greeting = scout_and_greet(
+        pool,
+        p,
+        session_id,
+        &source,
+        &interpretation,
+        "finalize_direct_upload",
+    )
+    .await;
+    Ok((
+        StatusCode::OK,
+        json!({ "session_id": session_id.to_string(), "step_filename": checked.filename,
+                "intake_greeting": greeting, "trace": [] }),
+    ))
+}
+
+/// After the source is committed: the geometry check, scouted on the worker from the moment the bytes are safe
+/// (`_enqueue_geometry_check`, behind GEOMETRY_CHECK_ENABLED, never raises: the upload stands whatever the queue
+/// does), then the greeting stored as the session's first assistant message. The greeting said.
+pub(super) async fn scout_and_greet(
+    pool: &sqlx::PgPool,
+    p: &Principal,
+    session_id: uuid::Uuid,
+    source: &Value,
+    interpretation: &Value,
+    route: &str,
+) -> &'static str {
     let scout = json!({ "session_id": session_id.to_string(), "owner_id": p.owner_id, "source": source,
                         "interpretation": interpretation });
     if let Err(e) = crate::geometry::call("start_scout", &scout).await {
         eprintln!(
-            "finalize_direct_upload: the geometry check could not be started - session_id={session_id}: {e}"
+            "{route}: the geometry check could not be started - session_id={session_id}: {e}"
         );
     }
-
     let greeting = greeting();
     if !greeting.is_empty() {
         // `SessionRepository.append_message`, its own transaction; a failure is a note, not a lost upload
@@ -257,14 +286,10 @@ async fn finalize(
         .execute(pool)
         .await;
         if let Err(e) = appended {
-            eprintln!("finalize_direct_upload: failed to persist greeting to session: {e}");
+            eprintln!("{route}: failed to persist greeting to session: {e}");
         }
     }
-    Ok((
-        StatusCode::OK,
-        json!({ "session_id": session_id.to_string(), "step_filename": checked.filename,
-                "intake_greeting": greeting, "trace": [] }),
-    ))
+    greeting
 }
 
 /// `icfg.INTAKE_GREETING_ON_UPLOAD`: `optional_env(..., "true").lower() == "true"`.
@@ -276,10 +301,10 @@ fn greeting() -> &'static str {
     }
 }
 
-/// What the geometry service read from the stored bytes.
-struct Checked {
-    suffix: String,
-    filename: String,
+/// What the geometry service read from the uploaded bytes.
+pub(super) struct Checked {
+    pub(super) suffix: String,
+    pub(super) filename: String,
     digest: String,
     counted: i64,
     /// The unit the file credibly declares (`evidence.resolved and evidence.unit is not None`), and its detail.
@@ -287,7 +312,7 @@ struct Checked {
 }
 
 impl Checked {
-    fn from(v: &Value) -> Option<Self> {
+    pub(super) fn from(v: &Value) -> Option<Self> {
         let evidence = &v["evidence"];
         let unit = match (evidence["resolved"].as_bool(), evidence["unit"].as_str()) {
             (Some(true), Some(unit)) => Some((
@@ -342,7 +367,17 @@ async fn adopt(
     if let Some(message) = quota_refusal(&mut tx, &p.owner_id).await.map_err(e)? {
         return Ok(Adopted::Quota(message));
     }
-    // `JobService.create_session` (`SessionRepository.create`, tenant stamped)
+    let session_id = create_session(&mut tx, p).await.map_err(e)?;
+    let (source, interpretation) = record_source(&mut tx, scope, p, c, session_id).await?;
+    tx.commit().await.map_err(e)?;
+    Ok(Adopted::Done(session_id, source, interpretation))
+}
+
+/// `JobService.create_session` (`SessionRepository.create`, tenant stamped): the new session's id.
+pub(super) async fn create_session(
+    conn: &mut sqlx::PgConnection,
+    p: &Principal,
+) -> Result<uuid::Uuid, sqlx::Error> {
     let session_id = uuid::Uuid::new_v4();
     sqlx::query(
         "INSERT INTO chat_sessions (id, owner_id, organization_id, messages, llm_metadata, intake_submitted) \
@@ -350,10 +385,24 @@ async fn adopt(
     )
     .bind(session_id)
     .bind(&p.owner_id)
-    .bind(scope.organization)
-    .execute(&mut *tx)
-    .await
-    .map_err(e)?;
+    .bind(uuid::Uuid::parse_str(&p.organization_id).ok())
+    .execute(&mut *conn)
+    .await?;
+    Ok(session_id)
+}
+
+/// The durable source, in the caller's transaction (the upload's source transaction, `_adopt`'s): the
+/// `geometry_sources` row, the interpretation when the file credibly declares its unit, the session pointed at
+/// both, and the cleanup intent closed as adopted. The source payload and the interpretation payload (null without
+/// one), as the scout is handed them.
+pub(super) async fn record_source(
+    tx: &mut sqlx::PgConnection,
+    scope: &Scope,
+    p: &Principal,
+    c: &Checked,
+    session_id: uuid::Uuid,
+) -> Result<(Value, Value), String> {
+    let e = |e: sqlx::Error| e.to_string();
     // `GeometrySourceRef.__post_init__`, which `from_row` runs before anything is committed
     let hex64 = c.digest.len() == 64
         && c.digest
@@ -436,15 +485,14 @@ async fn adopt(
     .await
     .map_err(e)?;
     resolve(
-        &mut tx,
+        tx,
         &scope.object_key,
         "resolved_adopted",
         "the geometry source row owns this object",
     )
     .await
     .map_err(e)?;
-    tx.commit().await.map_err(e)?;
-    Ok(Adopted::Done(session_id, source, interpretation))
+    Ok((source, interpretation))
 }
 
 /// `_replay`: a finish after the upload was already finished answers with the session the first finish opened, and

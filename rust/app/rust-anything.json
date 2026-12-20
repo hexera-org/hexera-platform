@@ -103,7 +103,8 @@
       "commands": [],
       "routes": [
         "POST /api/v1/upload/direct",
-        "POST /api/v1/upload/direct/{upload_id}/finalize"
+        "POST /api/v1/upload/direct/{upload_id}/finalize",
+        "POST /api/v1/upload/step-file"
       ],
       "switch": "RUST_ANYTHING_UNIT_UPLOAD"
     },
