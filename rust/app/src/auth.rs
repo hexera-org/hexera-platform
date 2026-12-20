@@ -69,7 +69,18 @@ pub fn needs_python(h: &HeaderMap) -> bool {
     let (scheme, value) = py_strip(&authorization)
         .split_once(' ')
         .unwrap_or((py_strip(&authorization), ""));
-    scheme.to_lowercase() == "bearer" && !py_strip(value).is_empty()
+    scheme.to_lowercase() == "bearer" && !py_strip(value).is_empty() || compare_raises(h)
+}
+
+/// `verify_identity` compares the key (and the signature) with `hmac.compare_digest`, which raises
+/// on text that is not ASCII: Python answers those with its blameless 500, so they are Python's.
+fn compare_raises(h: &HeaderMap) -> bool {
+    let set = |name: &str| !crate::python_api::optional_env(name, "").is_empty();
+    let non_ascii = |name: &str| header(h, name).is_some_and(|v| !v.is_empty() && !v.is_ascii());
+    (set("MESH_API_KEY") && non_ascii("x-api-key"))
+        || (set("USER_TOKEN_SECRET")
+            && header(h, "x-user-id").is_some_and(|v| !py_strip(&v).is_empty())
+            && non_ascii("x-user-sig"))
 }
 
 /// `resolve_principal`.
