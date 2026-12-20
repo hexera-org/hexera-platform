@@ -1,0 +1,70 @@
+{"fn": "hash_secret", "args": [""]}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"]}
+{"fn": "secret_matches", "args": ["", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"]}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b85"]}
+{"fn": "secret_matches", "args": ["", ""]}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8550"]}
+{"fn": "secret_matches", "args": ["", "ée3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"]}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149Afbf4c8996fb92427Ae41e4649b934cA495991b7852b855"]}
+{"fn": "secret_matches", "args": ["", "K3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"]}
+{"fn": "secret_matches", "args": ["", "İ"]}
+{"fn": "hash_secret", "args": ["abc"]}
+{"fn": "secret_matches", "args": ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]}
+{"fn": "secret_matches", "args": ["abc", "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"]}
+{"fn": "secret_matches", "args": ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015a"]}
+{"fn": "secret_matches", "args": ["abc", ""]}
+{"fn": "secret_matches", "args": ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad0"]}
+{"fn": "secret_matches", "args": ["abc", "éba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]}
+{"fn": "secret_matches", "args": ["abc", "bA7816bf8f01cfeA414140de5dAe2223b00361A396177A9cb410ff61f20015Ad"]}
+{"fn": "secret_matches", "args": ["abc", "Ka7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"]}
+{"fn": "secret_matches", "args": ["abc", "İ"]}
+{"fn": "hash_secret", "args": ["hx_secret_0123456789abcdef"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "EA364D3F199636EB79B30F1682F82964B726607226B013F15B69CC2EC85736A4"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", ""]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a40"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "éea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "eA364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736A4"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "Ka364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4"]}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "İ"]}
+{"fn": "hash_secret", "args": ["üñï"]}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923"]}
+{"fn": "secret_matches", "args": ["üñï", "53EE978406A897C843CBBBC548A1B18841E276C37114F9167DF0495108C55923"]}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c5592"]}
+{"fn": "secret_matches", "args": ["üñï", ""]}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c559230"]}
+{"fn": "secret_matches", "args": ["üñï", "é53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923"]}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406A897c843cbbbc548A1b18841e276c37114f9167df0495108c55923"]}
+{"fn": "secret_matches", "args": ["üñï", "K3ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923"]}
+{"fn": "secret_matches", "args": ["üñï", "İ"]}
+{"fn": "hash_secret", "args": ["😀"]}
+{"fn": "secret_matches", "args": ["😀", "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9"]}
+{"fn": "secret_matches", "args": ["😀", "F0443A342C5EF54783A111B51BA56C938E474C32324D90C3A60C9C8E3A37E2D9"]}
+{"fn": "secret_matches", "args": ["😀", "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d"]}
+{"fn": "secret_matches", "args": ["😀", ""]}
+{"fn": "secret_matches", "args": ["😀", "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d90"]}
+{"fn": "secret_matches", "args": ["😀", "éf0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9"]}
+{"fn": "secret_matches", "args": ["😀", "f0443A342c5ef54783A111b51bA56c938e474c32324d90c3A60c9c8e3A37e2d9"]}
+{"fn": "secret_matches", "args": ["😀", "K0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9"]}
+{"fn": "secret_matches", "args": ["😀", "İ"]}
+{"fn": "hash_secret", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "C2A908D98F5DF987ADE41B5FCE213067EFBCC21EF2240212A41E54B5E7C28AE5"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ""]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae50"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "éc2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2A908d98f5df987Ade41b5fce213067efbcc21ef2240212A41e54b5e7c28Ae5"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "K2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"]}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "İ"]}
+{"fn": "hash_secret", "args": ["line\nbreak"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "697AFFCA60D5D0DC96F00AAC4B2D833E3ADC0708A4EFD8B657ACC4229F4449EF"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449e"]}
+{"fn": "secret_matches", "args": ["line\nbreak", ""]}
+{"fn": "secret_matches", "args": ["line\nbreak", "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef0"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "é697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "697AffcA60d5d0dc96f00AAc4b2d833e3Adc0708A4efd8b657Acc4229f4449ef"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "K97affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef"]}
+{"fn": "secret_matches", "args": ["line\nbreak", "İ"]}

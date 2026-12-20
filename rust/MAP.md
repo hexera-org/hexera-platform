@@ -47,9 +47,10 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/display_names.py` | `rust/display-names-rs` | **done**: gate passed (565 recorded, 165 held-out) | |
 | `contracts/true_size.py` | `rust/true-size-rs` | **done**: gate passed (91 recorded, 41 held-out) | `SizeVerdict`, `judge` kept in Python (return a dataclass). `float()` of non-ASCII digit strings not ported (ASCII only) |
 | `contracts/body_names.py` | `rust/body-names-rs` | **parked**: 1444/1444 recorded, 331 held-out match; clippy, tests pass; gate fails only `size` | Uses the shared `rust/py-compat` crate (Python str/repr, truthiness, iteration, `re` semantics), whose 449 lines the gate counts against each small unit. Waiting on the owner decision below |
+| `contracts/api_key.py` | `rust/api-key-rs` | **done**: gate passed (515 recorded, 164 held-out) | `hash_secret`, `secret_matches` (constant-time, Python's non-ASCII `TypeError`); `mint` (random) and `parse` (returns a dataclass) kept in Python |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
-`one_click`, `shell_thickness`, `geometry_units`, `api_key`), then `redis_keys.py` with `settings`.
+`one_click`, `shell_thickness`, `geometry_units`: needs py-compat, waits on decision 1), then `redis_keys.py` with `settings`.
 Shared Python-semantics helpers (whitespace, IGNORECASE classes, mapping markers) repeat per crate
 for now; fold them into one crate at the lift.
 

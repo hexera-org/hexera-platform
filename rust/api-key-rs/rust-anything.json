@@ -1,0 +1,81 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/api_key.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "api-key-rs",
+  "exports": [
+    {
+      "name": "hash_secret",
+      "file": "src/meshpipeline/contracts/api_key.py",
+      "line": 50,
+      "params": [
+        {
+          "name": "secret",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "secret_matches",
+      "file": "src/meshpipeline/contracts/api_key.py",
+      "line": 76,
+      "params": [
+        {
+          "name": "secret",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "key_hash",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "boolean",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "MintedKey",
+      "file": "src/meshpipeline/contracts/api_key.py",
+      "line": 33,
+      "reason": "class: decorated with `@dataclass`, public class attribute `key_hash`, public class attribute `key_prefix`, public class attribute `presented`, public class attribute `secret`"
+    },
+    {
+      "name": "PresentedKey",
+      "file": "src/meshpipeline/contracts/api_key.py",
+      "line": 45,
+      "reason": "class: decorated with `@dataclass`, public class attribute `key_prefix`, public class attribute `secret`"
+    },
+    {
+      "name": "mint",
+      "file": "src/meshpipeline/contracts/api_key.py",
+      "line": 54,
+      "reason": "takes nothing and reads the clock or randomness (`secrets.choice`): one recorded case is one moment"
+    },
+    {
+      "name": "parse",
+      "file": "src/meshpipeline/contracts/api_key.py",
+      "line": 62,
+      "reason": "returns an instance of `PresentedKey`, which would cross as plain data, not as the class"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

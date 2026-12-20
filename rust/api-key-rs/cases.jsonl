@@ -1,0 +1,515 @@
+{"fn": "hash_secret", "args": ["日本語のテキスト"], "ok": "d4192d3b01dfa9f5b08388f13e5c7492e3cfdc5611bf8c77784dc97523f03efb", "post": true}
+{"fn": "hash_secret", "args": ["a.b.c"], "ok": "845e30448809e2bc8958eb025bfc795235d13b077a53d0c3abbd2385170dc9b8", "post": true}
+{"fn": "hash_secret", "args": ["a"], "ok": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb", "post": true}
+{"fn": "hash_secret", "args": ["hello world"], "ok": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9", "post": true}
+{"fn": "hash_secret", "args": [".leading"], "ok": "9c74491a21e8fc7a9b48d53d4432be058b3ae9771f0d6ce92881805dc8947feb", "post": true}
+{"fn": "hash_secret", "args": ["  padded  "], "ok": "3d4a55719d2ebc89e0e90d5c6ca663ba4871cb0aa98603cf716bf343db149465", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.path"], "ok": "090ed4bc851381c01fc77d9df176dfe517adb082c4601d1e6241d0492bf78d83", "post": true}
+{"fn": "hash_secret", "args": ["./x/**/*.json"], "ok": "018071a777fc8b5655cf853a244fa7e3e4016e259f348d4cd4a25f30831dc6f0", "post": true}
+{"fn": "hash_secret", "args": ["abHELLO"], "ok": "5a680fa684c0625099b78904cc12f48aa90b9bef8a83862e1473d3472bc6381f", "post": true}
+{"fn": "hash_secret", "args": ["{name} has {count} items"], "ok": "42ff2ad309da81ff6c5bab2538b35b5e9561d56f9ee93b7e9a5af1d03b28c40a", "post": true}
+{"fn": "hash_secret", "args": ["ab"], "ok": "fb8e20fc2e4c3f248c60c39bd652f3c1347298bb977b8b4d5903b85055620603", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.ts"], "ok": "eb7041468cb32feadbbbcf82b6cf05326b26c717d315fc2a4cef3eaa16b0aaed", "post": true}
+{"fn": "hash_secret", "args": ["trailing.src/a/b.ts"], "ok": "e9c94830ff8712529f89c38d0b6bdb513d90c14f40c88e7c0e72e3ad966f8044", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀c"], "ok": "3b0fa9d763b5cb38e6cdd6c5d95ca5fea8cf1d5f54570b87b06f3c8c22fe47d1", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödé"], "ok": "b09ad3e278dfb341468394a32f732467e2245b4b2876c3e15e0aaf1aa5ac242a", "post": true}
+{"fn": "hash_secret", "args": [""], "ok": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "post": true}
+{"fn": "hash_secret", "args": ["😀a😀b😀c"], "ok": "9ff95947fc2554e672fd989f1724e98fa62eb630218ce18e7430752e76336f7e", "post": true}
+{"fn": "hash_secret", "args": ["a:b:c"], "ok": "b0ee04f880c4ff4261479e2e7822b7410aee4c7159f4185ad5b0d88a312b495e", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.ts:"], "ok": "f9af041714d62e749be755ac4819b6c9e512b1dbcf9164791b3d9bac718c4b05", "post": true}
+{"fn": "hash_secret", "args": ["😀"], "ok": "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9", "post": true}
+{"fn": "hash_secret", "args": ["é"], "ok": "bf12767b0f2a56b2190075bae8169f656e3ce8d6357d4aff184bc6c7ea48f9f6", "post": true}
+{"fn": "hash_secret", "args": ["hello worlda..b"], "ok": "9789bff77c7c8e3033985cca7bf3fbba6a0903284d0f9d01c94518c417fe3abf", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.tsa😀b😀c"], "ok": "6034477b41e990720c18190d349e6e50e9a2d2140e697c70e6bdf1c5f6629d32", "post": true}
+{"fn": "hash_secret", "args": ["./x/**/*.json😀"], "ok": "5ba5ebe783b1814e2f6d30d0e8d81445fb179efb907bfe9e9e93961ed6a136da", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀cline1\nline2"], "ok": "c83e0c344594a5fa80768e0fe9f17056d56ec77f3b11d4e4aa8e71775970f9d6", "post": true}
+{"fn": "hash_secret", "args": ["a..b"], "ok": "f62b42414c514fa689d3e087ba397c602a4ba2c897f0ac2cb32cf770c3442bf2", "post": true}
+{"fn": "hash_secret", "args": [":"], "ok": "e7ac0786668e0ff0f02b62bd04f45ff636fd82db63b1104601c975dc005f3a67", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1"], "ok": "4184db5447df2761afdd05c964791a1e85947449b0c6011b4c013245b7f065b3", "post": true}
+{"fn": "hash_secret", "args": ["abcns:key.path"], "ok": "3020dea77a7ff1fae344c0eb5dbf69ec897c9ac1d48993ace07f8e9cbe3195f7", "post": true}
+{"fn": "hash_secret", "args": ["﻿bom"], "ok": "2623148f0d047ef6feae63422c0d60741888ae7f45fd979ba232e1c975c14702", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödéİstanbul"], "ok": "ad08f58d993968cdceff2812ce31fb6ae9915729b068f103dd9d6a883da51304", "post": true}
+{"fn": "hash_secret", "args": ["HELLO"], "ok": "3733cd977ff8eb18b987357e22ced99f46097f31ecb239e878ae63760e83e4d5", "post": true}
+{"fn": "hash_secret", "args": ["line1\nline2"], "ok": "683376e290829b482c2655745caffa7a1dccfa10afaa62dac2b42dd6c68d0f83", "post": true}
+{"fn": "hash_secret", "args": ["éHello World"], "ok": "51702b740acbe0530575fa2fc1e3f7100e654e702edf6848f79998fedeb71007", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mix"], "ok": "7839fd7a65ab6e7d304ce23023e26614284e9c745c139718a7d4ac50e9db5330", "post": true}
+{"fn": "hash_secret", "args": ["line1\nline2emoji 👍🏽 mix"], "ok": "232feee2d1bc0956294867d416373425a45e36094e403223eb6f2c44351f11f4", "post": true}
+{"fn": "hash_secret", "args": ["straße"], "ok": "787f4770613d3824cbc89b6d5da90a123e41b07b90b45ea3738c216b14616140", "post": true}
+{"fn": "hash_secret", "args": ["trailing."], "ok": "44c12a4e432eba3f7fa634fd116eef3900ad9166688cb40c3f488ef3a5320316", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparated"], "ok": "737304a727e038b1b7006995771a6087621516d1337a62877c80a7406b1d4b1c", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.tsab"], "ok": "0dd670b0b17af2b767dc62116e681469df4056ff65a439769d8bb2e1207532a8", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣ"], "ok": "5b04c6021d490c76e976b01f599560293d202f4aecb24178b2d793f3b08a8745", "post": true}
+{"fn": "hash_secret", "args": ["Hello World"], "ok": "a591a6d40bf420404a011733cfb7b190d62c65bf0bcda32b57b277d9ad9f146e", "post": true}
+{"fn": "hash_secret", "args": ["日本語のテキストa😀b😀c"], "ok": "6cb344ddcb9ca517f3d6ed82c14fd5216a57439f2940b5b02f2e3db44254248f", "post": true}
+{"fn": "hash_secret", "args": ["  padded  straße"], "ok": "ab6a20d3bb95cace5fbe070e6858770c4432b932a3d5cacde5dcf823cfbf1626", "post": true}
+{"fn": "hash_secret", "args": ["helloemoji 👍🏽 mix"], "ok": "a2c690d0f89aa35c135b156969082d83815a2e892b43502e0c2f9f326d86c979", "post": true}
+{"fn": "hash_secret", "args": ["abc:"], "ok": "16a3ed414449413487c2735c51e0e9c1df1f869cf94d89573b99acc91ccf4c30", "post": true}
+{"fn": "hash_secret", "args": [".leadinga:b:c"], "ok": "5b1ebf11c8456ce1a0ce7d4cae157a1246bc84f528e2d1e1ba5163c586dced50", "post": true}
+{"fn": "hash_secret", "args": ["日本語のテキストİstanbul"], "ok": "801d025bb364357e9a27f43f1473b27077ba2d327993e921d4a6d064b4233084", "post": true}
+{"fn": "hash_secret", "args": ["trailing.trailing."], "ok": "eb9d5a52beede703e81d3142e8792f99f489151e984c1320db23cba277addb76", "post": true}
+{"fn": "hash_secret", "args": [":HELLO"], "ok": "da7dbdf40d669aa9ee7ec424113b57c153165bad30c0b97fbbd7a8d113266420", "post": true}
+{"fn": "hash_secret", "args": ["İstanbulé"], "ok": "0ea475986429f73e5680497ef965390884a24f737bf6b4589809d532326e1dd9", "post": true}
+{"fn": "hash_secret", "args": [":tab\tseparated"], "ok": "f4d03d634e6f251b973d11510da933049e2fee9bfd4fd062fd829a546ecaac11", "post": true}
+{"fn": "hash_secret", "args": ["  padded  hello"], "ok": "4ad6932bf2bdfdb4ba4e70d6ff9278483ec035861c2310ffce5476219e8c4c92", "post": true}
+{"fn": "hash_secret", "args": ["İstanbul"], "ok": "24ec8f72b5eac4594cf4401235af1639159192194e025495d4a1055ab0f6dc9b", "post": true}
+{"fn": "hash_secret", "args": ["HELLOtab\tseparated"], "ok": "9de435255448fc872097581d6012b19d309702bdfc310248baf80fee26287da4", "post": true}
+{"fn": "hash_secret", "args": ["hello worldkey_name-1"], "ok": "6736b620677a58377009273c7e5cbfd275013a66a5f6db82985aac5853cd5233", "post": true}
+{"fn": "hash_secret", "args": ["hello"], "ok": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparated./x/**/*.json"], "ok": "7c322d8252601b49665fa6c7da174d053efac081983b0a646885fe70dda55814", "post": true}
+{"fn": "hash_secret", "args": ["a..bab"], "ok": "cc3fbce11206a406c99b494d3677dc62e22d4ca9ed8ab89558ca4588eeca5df3", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mixé"], "ok": "2043cc3228476d2cbaf9baf64875c1db2fd768cdb594e62494689efbd63cebd1", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1Hello World"], "ok": "a111425baed66fc0dba83ad8eb11b41973a9846bb26d403a572c8d608068d808", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣhello"], "ok": "98ed191d39ca4a9513106f40776295783f0a85ae36d04231442cd10f3667e58b", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparatedé"], "ok": "0855ece38dd254be50f01e3f5a7282b516081e2c9c20a595bee0402aa066af05", "post": true}
+{"fn": "hash_secret", "args": ["﻿bomΣΊΣΥΦΟΣ"], "ok": "7e8174d07ceb71442ba67416aace00f0762715c24149b9680f508ec0f7524d9b", "post": true}
+{"fn": "hash_secret", "args": ["日本語のテキストhello"], "ok": "1d9e309f9bf56235fb09059d572878a1161bc9f41f2f390ea229be24e2a81553", "post": true}
+{"fn": "hash_secret", "args": ["  padded  trailing."], "ok": "22803e6256f54df83556800f2caef304ec80790a871badb1e9cc3b0480658e65", "post": true}
+{"fn": "hash_secret", "args": ["aba:b:c"], "ok": "72fa22a2e5ef61447b9850ff351ddef4bde6aa11207fe15bd2a70f0e2ef3a864", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.tsemoji 👍🏽 mix"], "ok": "184160dfe50d217a1e3b2fd11d9f034a83cdc8080b7edbe61fbd86a60f4275bb", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.pathab"], "ok": "10f0e1a99ea095c5067ea5da94a57485e8834dc9378a7259fcf2a8eaaa5cb908", "post": true}
+{"fn": "hash_secret", "args": ["a.b.cé"], "ok": "909bf1cc18828c6820ef14900bcb01cb9f47423aeb584ab9b8daaa1713194878", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": "e98bc69abec604e9aa6e6382ab4b77e17dc92dbe8306207c12e92ca9d9c63ec2", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.ts.leading"], "ok": "2ee75535f08aeb8611bff62855d8532fdf75573f103b0999ceac2d1ace93c304", "post": true}
+{"fn": "hash_secret", "args": ["trailing.ünïcödé"], "ok": "cee1f69b75b7ce5aba821b12930f5789d942db992ee882089323c2211dc8434b", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1ab"], "ok": "4386e0749399f982b8b8b8047e56419928dc6fe8e0f0cf413aecf792b92e71ce", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mixa😀b😀c"], "ok": "009ea861f1efa574ca4cb345332ee11263a8e85519f696fdbaf95cbcafe1422a", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödéa:b:c"], "ok": "50700e5001254a5ed363471f353a4fa0f1517866ac65c977d319b0f94b562721", "post": true}
+{"fn": "hash_secret", "args": ["straße{name} has {count} items"], "ok": "57fa7c3e9268672bf2910ab839c132997809f22512be94cdb73f238e16530ff9", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀c./x/**/*.json"], "ok": "6d2f1585b11e78159f885a222a44ab3bcf08e69e4700cece21a38177a50c04f2", "post": true}
+{"fn": "hash_secret", "args": ["hello worlda😀b😀c"], "ok": "586ad6c042f5815692ae7bb61e8570753319aa006904541027405be34319e7d7", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀ca:b:c"], "ok": "48b6322f96c07ca269d203e7c031dffbc65afa6cb750897e9cb13fbd44e28e8b", "post": true}
+{"fn": "hash_secret", "args": ["hello worldtrailing."], "ok": "f879dcd279d572be2a84f9d624929fe1af24af5b2ec42289d0040359cb3064e7", "post": true}
+{"fn": "hash_secret", "args": ["abc"], "ok": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "post": true}
+{"fn": "hash_secret", "args": ["{name} has {count} itemsabc"], "ok": "fc804b63b5c1dc5c087bce78009bfb090ec119fe6201196169cbb9290aa3d7ac", "post": true}
+{"fn": "hash_secret", "args": ["abé"], "ok": "8ab8d394beeed9cb19d956c59c5ea37aa2ec7b99266b32a890fe0596f0289ef1", "post": true}
+{"fn": "hash_secret", "args": ["a:b:cstraße"], "ok": "59f45930c60bb307fec7a30f8ff61ee0f61757e96d10de8a1d93c3fafe2ec806", "post": true}
+{"fn": "hash_secret", "args": ["straßeab"], "ok": "3a073c009c0e77dc42643a742edd0170dd43241272f05ff70c6f7a2af2f0a792", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.pathHello World"], "ok": "62d1fb809e3d5f194a0e185fa4cb887bec1c09f9138002b13a8db27d95dd9684", "post": true}
+{"fn": "hash_secret", "args": ["😀ΣΊΣΥΦΟΣ"], "ok": "318ee8a03baf4b4b7692e3bb2a42c8f6797cb0200ec1765caf95cc53cefd1fbb", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.path:"], "ok": "cf89858f99f130473d442ea523dbeaf7267f4204db6a27ab7af790582d15555c", "post": true}
+{"fn": "hash_secret", "args": ["absrc/a/b.ts"], "ok": "3cc3f41ed640cbaa5202f36b0e5401cd2efc1dac569189880a72a55c62541d38", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.tstab\tseparated"], "ok": "9e4414472d6589d16a35bdba68c09e7ffc7a067b224eb97b750f109af8c1cf54", "post": true}
+{"fn": "hash_secret", "args": ["﻿bom日本語のテキスト"], "ok": "e2e80bc18347729ff9a29f92567bbe29aed241c2b0a6f1ef8401d4a22f3aaf27", "post": true}
+{"fn": "hash_secret", "args": [":a.b.c"], "ok": "919a6f245f24cb9d2ba10a0950cf0a837b4bf51dc1b6b0fa507605f7e18001c6", "post": true}
+{"fn": "hash_secret", "args": ["İstanbula.b.c"], "ok": "1b8fc1ae7f9ae013c0dab1cc46c1b1d728fed230674655ec71596b5600af88e8", "post": true}
+{"fn": "hash_secret", "args": ["﻿bom:"], "ok": "ccea20a097309e63ba25fb3539a1a67670f168ac8b02abb2423a9edfedbf7505", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1emoji 👍🏽 mix"], "ok": "e26ac5e8dce4be201b06e5e2ae9f7f5f324685558eaaaad8c3c990557158b641", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.pathstraße"], "ok": "3485c08ace6fed32027f2112afc074a126153d837f561129ca29e14974dcf7dc", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣ😀"], "ok": "c517f8fe758fed9dad33cad64280c0c212cafe6932c03fadad451e7558b985ae", "post": true}
+{"fn": "hash_secret", "args": ["Hello World日本語のテキスト"], "ok": "f2866c9b9f4d2c3b298c371aff7c66f785999059818a49897add683a2a1e50a8", "post": true}
+{"fn": "hash_secret", "args": ["  padded  a.b.c"], "ok": "cdc5d5b59d105577899f75a639021beab8a8bb53634675a8bc993c5f164ceb8c", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣHello World"], "ok": "389c5d381871eeabee96fd15173ad72ea4a78c3ff021ce8239664aa41d0589d7", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mix./x/**/*.json"], "ok": "58fd6512d80910f7acf32a858c573ce4a12025cc9b3f6f22131c5490e0d20dde", "post": true}
+{"fn": "hash_secret", "args": ["::"], "ok": "71546855d6279ef70d20909b292c42c2dcb02cd06bde01485da52d13e304ebf4", "post": true}
+{"fn": "hash_secret", "args": ["  padded  a..b"], "ok": "63a1fc0ab0aabfaa04688861dcdac4a2f9d310192ee88119569ef9cccb708471", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1a..b"], "ok": "eb5fcab0ddb53b1d63d0efe3be687c44c4ce3ad6ce022be4501a8c9a61c5f927", "post": true}
+{"fn": "hash_secret", "args": ["﻿boma.b.c"], "ok": "74bf62857b445a34912efe894000b8b038ad5bfc86a5ca0f420b11f1f0cf7b55", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparatedtrailing."], "ok": "d9171fc7ae2d876dd70e078dfc45a0a8d90cd0e158d8dc9035f4a2ad10ade26e", "post": true}
+{"fn": "hash_secret", "args": ["HELLOkey_name-1"], "ok": "5693e9938183e37f8119b83c22f9c1ab983d5180b59a69ecef623c79c785deeb", "post": true}
+{"fn": "hash_secret", "args": ["a:b:cns:key.path"], "ok": "c7a1955ba9e2337596d9ca8e3e6ba3a3a4bd29b68ec0c89e9532fb202d0d48e2", "post": true}
+{"fn": "hash_secret", "args": ["a.b.c{name} has {count} items"], "ok": "f1521620aebc19e6e28519fe3caf3924af79768a9f9292c40fa7d0bc42c3ee3c", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödé😀"], "ok": "f64f77397ca646c73547696319443942f263d4823c03fc215a4d8bd0a0e36ad7", "post": true}
+{"fn": "hash_secret", "args": [".leadinga"], "ok": "1832634402b4b46f78b434280ae5fd26b036e1ef8604a81074ada61a8027e405", "post": true}
+{"fn": "hash_secret", "args": ["helloab"], "ok": "d490cbb6fff1654bcce0b23557c04ddfa87dc8bda6ff84f711f725f83dd90b39", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣ:"], "ok": "ace444646a39ed1faffed6ca288a6f927a92739fe15c2035e980c3e044b57387", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀ca😀b😀c"], "ok": "69c959a53812cd0835b43e3f49dca84a32427d5e2747668640e38b78542b1610", "post": true}
+{"fn": "hash_secret", "args": ["trailing.é"], "ok": "32d940a8a7a639ec5d896eed6e82c689482743ee3473a4ef471d93e86cb3dad7", "post": true}
+{"fn": "hash_secret", "args": ["aba.b.c"], "ok": "d45a0f8e93a56759192ae16c732b22ddb15be747316781262193bb783fa1b51a", "post": true}
+{"fn": "hash_secret", "args": [":./x/**/*.json"], "ok": "ca121fea089a712e859c84dd1dbfa970e71eb4db5fe8717b5e1961d42ff4b32c", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödéhello world"], "ok": "aa699099b5f438475407d09de2e22ff3007f68f3e8a640160edff83fa360abc8", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparatedHello World"], "ok": "b299e8ac910f5095c57290c2464bf6267d50fee182069771ffcdd8d03009a992", "post": true}
+{"fn": "hash_secret", "args": ["hellohello world"], "ok": "7fcbdf8f193f3dde3877f51855111e53f3b93c51df93e974887aec621152eb53", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.ts日本語のテキスト"], "ok": "0be255a54c8d28bd5dd29ae3e80b468f038b7f15b081b47ae0fe67e230255d72", "post": true}
+{"fn": "hash_secret", "args": ["a.b.cemoji 👍🏽 mix"], "ok": "82cb7a3609d714ac6db07a9f6fc6ce63cfeca143b56cedc3dcdce39c45fd0356", "post": true}
+{"fn": "hash_secret", "args": ["a.b.cHELLO"], "ok": "7391e146f54f3879e3d9147f55a8c51443ac14c8201835fd24ec33a954d59007", "post": true}
+{"fn": "hash_secret", "args": ["hello worldhello world"], "ok": "524857d0148721c24e3e7795e19ade0cdcf49f2a4dfbef2f1575d1208fa8c54f", "post": true}
+{"fn": "hash_secret", "args": ["abİstanbul"], "ok": "86655ad689fe3c6a7cc8ad68c4f834ccf88a5f87b4197628e82b6e13bdd63d9f", "post": true}
+{"fn": "hash_secret", "args": ["HELLO./x/**/*.json"], "ok": "8363bdb5eede1aba255b9ff43db5bc9b739122f74f2455f928024c246add1c4c", "post": true}
+{"fn": "hash_secret", "args": ["trailing.line1\nline2"], "ok": "136fc2a13f23b8f26d70ac867045a2c31451329851ce145f8cbb94acd0e43381", "post": true}
+{"fn": "hash_secret", "args": ["İstanbulhello world"], "ok": "8cd029396d110f5d4fcda5be552847be2daad802ad608bcdfde439e71ba39ce4", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mixa.b.c"], "ok": "054b79a4e2f3f74cc29e5399fc9e679d57fbb7ab00c8e9a04b5f6626ab57a67a", "post": true}
+{"fn": "hash_secret", "args": ["straßeİstanbul"], "ok": "307edc58a7584faf5d1fdb5eb3b07f087865c2f07967dd20dbc5d1fad98c53f4", "post": true}
+{"fn": "hash_secret", "args": ["日本語のテキストsrc/a/b.ts"], "ok": "d7b98bf5000595b589b111f311c771e626e65d7e45be31ea31cf59e7b69ec407", "post": true}
+{"fn": "hash_secret", "args": ["./x/**/*.jsona"], "ok": "3ef16ba32d354289a13ec5e302c892d0695af37d36089c4ecb0b2504ad0d6d5b", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.tsé"], "ok": "e2f5de08dd60da3e3a71034c91acb36854a4914c17acf10611a12ceccbba86f1", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀ckey_name-1"], "ok": "b2e2f568db7333f026ff85abe776313114c3d31169462a400cab9929d12a1ce7", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mixHello World"], "ok": "95c1dbb7eeb8e541954b0b2e94f560f37a0f7c6af0b9498f86f089020aeaeada", "post": true}
+{"fn": "hash_secret", "args": ["Hello Worldé"], "ok": "391e153c160535dfa890f24219e11665ac5783f0fd1d51588b573d1ba811a230", "post": true}
+{"fn": "hash_secret", "args": [":line1\nline2"], "ok": "cefe3452c3f35607f3e666ca73c6f80663dd58ac7de4c37584e194f8f250b596", "post": true}
+{"fn": "hash_secret", "args": ["日本語のテキストkey_name-1"], "ok": "93a8b67984de5abd1928e49227246483cf3e03aa1d07af4c40d2c637bf1c6131", "post": true}
+{"fn": "hash_secret", "args": ["a..bstraße"], "ok": "96a265c9f9b195c7d4d2f3d3488bdc26bde1830a440d81f2ca91083d829bf0a5", "post": true}
+{"fn": "hash_secret", "args": ["line1\nline2a😀b😀c"], "ok": "b37ce1a0d7eae2e726b52ced7b94984d189ef1403f1a0fc9300019c544c41d33", "post": true}
+{"fn": "hash_secret", "args": ["a..b./x/**/*.json"], "ok": "446c6e277d96817e8d0c3ca3d9f37be3c08b094ee6a2667035dcdcb810464143", "post": true}
+{"fn": "hash_secret", "args": ["Hello WorldHELLO"], "ok": "03ab6e47a6ebfc5e5aa6b68c158e5830cf86cee39bb0eb29a8d5b4a2a1a30389", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.path😀"], "ok": "1b4618aad6f38ff8f5304d6b80702f9820c673683de6e2c0aa38d0f82d4f9808", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1a:b:c"], "ok": "0fb1451ace1da0b8d37ea2f3120b69c48449743722d440b2dd298ed4ab9003b7", "post": true}
+{"fn": "hash_secret", "args": ["日本語のテキストab"], "ok": "9365ccc75ca0363175df09009b2e006669e788b628833456d9230b6e2de8527a", "post": true}
+{"fn": "hash_secret", "args": ["İstanbula"], "ok": "4a8c18274d10060b59015d3ca20a2339e71577e3e64f9382ee96fa9decbc6036", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparatedab"], "ok": "93cbc1693813e3b02276c8cac30a2d9703d38686fa6210406d021211f3f1decf", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödé./x/**/*.json"], "ok": "6b3dd2fbb3338f324025b0860a021943c98caf5121731cd19f3f06135ad67ee7", "post": true}
+{"fn": "hash_secret", "args": ["hello{name} has {count} items"], "ok": "ec9e54a65d174be1aa28f2d0c51a24bd178946d22977dfd33facc72295829f4a", "post": true}
+{"fn": "hash_secret", "args": [".leadingsrc/a/b.ts"], "ok": "33faf3bbbeeec7d76eba45ae715f2b4859698aee7390e38a31c8d7cb3069a604", "post": true}
+{"fn": "hash_secret", "args": ["abtab\tseparated"], "ok": "1ab664e2cc7adffbc4d1071ef3aed1d94ac0a47bf87f28c60e20b96858d5ba6d", "post": true}
+{"fn": "hash_secret", "args": ["﻿bomHELLO"], "ok": "e6517b857159f93afc40fa092ae3afcff2f8453bf49718c021674960eee4a289", "post": true}
+{"fn": "hash_secret", "args": ["a:b:cemoji 👍🏽 mix"], "ok": "4d5b2e96a41d0f790844858c5e6db5e171f5787d4a68109518a12fdc8e9d3445", "post": true}
+{"fn": "hash_secret", "args": ["a😀b😀c.leading"], "ok": "51cc50dddb84e120febd5dc8ac57a666721458f1cdd2bc6d7d597f04b50d7259", "post": true}
+{"fn": "hash_secret", "args": ["Hello Worldsrc/a/b.ts"], "ok": "ddf2a43c32bbe44e982e35cddc6f7c5ac9b91cb93a1dfe23b01b5851b6956b71", "post": true}
+{"fn": "hash_secret", "args": ["aa"], "ok": "961b6dd3ede3cb8ecbaacbd68de040cd78eb2ed5889130cceb4c49268ea4d506", "post": true}
+{"fn": "hash_secret", "args": ["straßeline1\nline2"], "ok": "d378b3915b769c81e4d1ceb1127c19054ead5badbf7bd26be1b357f50ea100cb", "post": true}
+{"fn": "hash_secret", "args": ["HELLOünïcödé"], "ok": "c8af0c6e1a4f4fb59d8534cf579c829474d6771010c9d5b30d8e15599bd462ca", "post": true}
+{"fn": "hash_secret", "args": ["a..bemoji 👍🏽 mix"], "ok": "e2c8f6d56876f7ffc1e3cb0ce1a553a93549e6ee6370963abe7b78ffaedfd2a4", "post": true}
+{"fn": "hash_secret", "args": ["a:b:cab"], "ok": "6478aefec30b7ed34c61bd8204e1d4c988bb2d9b8c7f68ddc811f8f2b0baacd1", "post": true}
+{"fn": "hash_secret", "args": ["trailing.﻿bom"], "ok": "20cea9aeac432d67f22b14eb60e2df3792cad4bcedb7df4edf7e99c2f6f9586e", "post": true}
+{"fn": "hash_secret", "args": ["helloHELLO"], "ok": "e658ab82c025b91acde0c84d189a7b3fc6ce7326b839f661d085dd6c5c068416", "post": true}
+{"fn": "hash_secret", "args": ["./x/**/*.jsontrailing."], "ok": "673dac1c2f2dd1dcb6988362ec009dd13f73306854db8364badf671ff58683a4", "post": true}
+{"fn": "hash_secret", "args": ["a:b:c:"], "ok": "1e9965354977afcfd660b5d3988648af7c0f64f87eef904d5b1d59b863b8a7aa", "post": true}
+{"fn": "hash_secret", "args": ["src/a/b.tshello"], "ok": "5a36d16254d5fe4953484999a96ac3fd8e83fac1de009ad17a80c3da76589e59", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mixstraße"], "ok": "bd24d84eb4d9b70423748d9bf8647cb7782c925ef25cff2ac735463350d3daf8", "post": true}
+{"fn": "hash_secret", "args": ["./x/**/*.json./x/**/*.json"], "ok": "1b84180d1a1352274e3ab0b22c546d4f5daba4a5ccbc664b94ffc07087afbd5c", "post": true}
+{"fn": "hash_secret", "args": ["  padded  ab"], "ok": "d8834f712bf7dea5751fb060b0d81aac4903f93884ce1c632fb2db258702bd1c", "post": true}
+{"fn": "hash_secret", "args": ["a..bünïcödé"], "ok": "80e09be83bdc5d24d239e096d1c659b6137bd39cc83cc8d32ac7be50be2b6d13", "post": true}
+{"fn": "hash_secret", "args": ["İstanbulhello"], "ok": "2d2a0f1d01db018887e6aa1a7516101c78c112412f20b927ddb1b6049340f91c", "post": true}
+{"fn": "hash_secret", "args": ["hello worldns:key.path"], "ok": "a1d759f7d76b39e8e076237925cb57b6f8b9f9fe850088c2a0c4bb8fbfcf87e1", "post": true}
+{"fn": "hash_secret", "args": ["line1\nline2straße"], "ok": "e4497c6787d0ca6975d5d7472a040129ad872d2dff0a091753332dc250d5df46", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödéé"], "ok": "f2858344c7dad2c958bf99a348b47499b2f13ae13d0144d1a09b561f23ddffae", "post": true}
+{"fn": "hash_secret", "args": ["./x/**/*.jsonkey_name-1"], "ok": "459863676f27734e5e3d594e5b8064609818a62c3d8e2a3efab33712dfa60d0b", "post": true}
+{"fn": "hash_secret", "args": ["ns:key.pathline1\nline2"], "ok": "85144b9598b7a5008dae21786da289b2c105c1ad7029770b7adcbcb3a6aa4278", "post": true}
+{"fn": "hash_secret", "args": [":ns:key.path"], "ok": "9d531c4cfe83ff067786a2a758b1f2fe0e33074ad1c1fcccdc906fff07522261", "post": true}
+{"fn": "hash_secret", "args": ["trailing.a😀b😀c"], "ok": "983edbaca7f6ca6fa94233a4985466b77fa84ecfdf8932bf1fee9ce93304be31", "post": true}
+{"fn": "hash_secret", "args": ["{name} has {count} items:"], "ok": "64699bb29fefb4138f7ad93aea2c53a3e6944fda3fee503a5c37600213c76435", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödéa..b"], "ok": "91ae7278987a2d66d135c001c3ff409298a08d2cf32dcdc28a879fb8d45c81c9", "post": true}
+{"fn": "hash_secret", "args": ["{name} has {count} itemsab"], "ok": "a6c0c85f5f20335e892b52ab57dad9e97e3823163658c68fb852007efd9c6851", "post": true}
+{"fn": "hash_secret", "args": ["a﻿bom"], "ok": "68ebaf8f1db6bc9bbbbb10fbba351be19cc02419388adaf465380cba3a860b3b", "post": true}
+{"fn": "hash_secret", "args": ["ans:key.path"], "ok": "b00e51e382c1567ae1480e50af9f7a162f79d33fa1513647a84da41b689903d8", "post": true}
+{"fn": "hash_secret", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": "d36df45882e2dd1db8c54ff9f17e34aa4120af6a535a59387453158aa3b3acd1", "post": true}
+{"fn": "hash_secret", "args": ["HELLOé"], "ok": "834fd975f4974d1fc670bc592abfb447aa42a2a9304906f3c13ef5e26ff0b66d", "post": true}
+{"fn": "hash_secret", "args": ["hello日本語のテキスト"], "ok": "7c83a6936f60555f2a9022699bd11dad9e29c913e75f3579af7d2096e94d4c9f", "post": true}
+{"fn": "hash_secret", "args": ["straßetab\tseparated"], "ok": "81073c686bb4b509b071da021c0426a74c24e98790aee65dff50655915793b82", "post": true}
+{"fn": "hash_secret", "args": ["helloé"], "ok": "35e7419375f93de0cc05e08b8ffe8ff7a9a06bdf0a3b576f09cfd53217e41b0b", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparated  padded  "], "ok": "5866a4577221004ea98e5a98226d4ce3b9b279cb3c4850e23d500207199ab733", "post": true}
+{"fn": "hash_secret", "args": ["emoji 👍🏽 mixünïcödé"], "ok": "5019a9b9e93878e9c1c776254b7b9de04d538f9211be2f7ffd18cc81004fcdb9", "post": true}
+{"fn": "hash_secret", "args": ["trailing.a.b.c"], "ok": "451ffe9f9da872d95cc64d97d6137b91cb545186d1d21b58fdf9cbd1f63ea1d8", "post": true}
+{"fn": "hash_secret", "args": ["ΣΊΣΥΦΟΣ日本語のテキスト"], "ok": "615d2611ed830151d0e1a90e5f6b53a5cea0f536be2a57cafe104f28d2deb904", "post": true}
+{"fn": "hash_secret", "args": ["Hello Worldtab\tseparated"], "ok": "60cf65e68333c7f861ac20647a9774c59377194e40b8de80c6a659bf64cbf510", "post": true}
+{"fn": "hash_secret", "args": [".leadingé"], "ok": "d33d36a4fe2a44b93830500ee335d0feb6372925ac9cf4f130eac669b3343677", "post": true}
+{"fn": "hash_secret", "args": ["key_name-1:"], "ok": "dedc59ebc87fb14355162e6d4952d833ea18313493034547c04eea37a45a4b25", "post": true}
+{"fn": "hash_secret", "args": ["éé"], "ok": "ef4d3ff1dcdf3186b62261206933ec8590f7cd626828c336c366db14398f619b", "post": true}
+{"fn": "hash_secret", "args": ["line1\nline2./x/**/*.json"], "ok": "9ab80ad949fe65a67afd1b8996b26ea2a9b5f197febd8e57d4d5c807f6ee10e4", "post": true}
+{"fn": "hash_secret", "args": ["HELLOhello"], "ok": "621815fb2386d79d9715ccb458c91cb0fb6c4cb60b6fca9c334c5ec46be0f514", "post": true}
+{"fn": "hash_secret", "args": ["a..btrailing."], "ok": "519f79af59afab3b65cdacd1c2ff82531314148da655f7904821d8f78db68ede", "post": true}
+{"fn": "hash_secret", "args": ["tab\tseparatedHELLO"], "ok": "3b3c77449049601cd0782f6be973e66dcb1c0b95c40ae639e9f43832edf981d8", "post": true}
+{"fn": "hash_secret", "args": ["héllo wörld"], "ok": "a1003f7d04a4115711d0b48a2eaf1359ce565d2d2a6fd65098dfcffadeeef59f", "post": true}
+{"fn": "hash_secret", "args": ["👍🏽 thumbs"], "ok": "2752e65dacf50732034519d1b6d574545e020fd911220a407df26a724d4b3748", "post": true}
+{"fn": "hash_secret", "args": ["日本語"], "ok": "77710aedc74ecfa33685e33a6c7df5cc83004da1bdcef7fb280f5c2b2e97e0a5", "post": true}
+{"fn": "hash_secret", "args": ["ılık ırmak"], "ok": "60dc09d56c2ba920b1ecc799e47c00c8c4abbc670f861e1410b3952c42e0f7e8", "post": true}
+{"fn": "hash_secret", "args": ["👨‍👩‍👧 family"], "ok": "bb5f3770a5817fd95570670d8957256d8ee8edf3df5f80dba854595cf158e3b8", "post": true}
+{"fn": "hash_secret", "args": ["a b"], "ok": "9507017c6d887511a5a6ac28ea7e3a438882576e1bd76fe3df27a336f49c263b", "post": true}
+{"fn": "hash_secret", "args": ["a😀b"], "ok": "6fba5b2ea783ded096fc2444d540ffbdf49168df30993b155b7efb683313f110", "post": true}
+{"fn": "hash_secret", "args": ["a²b x½ y①"], "ok": "a950cdbd5ee7163254f5361d9a9ed901735e4b1afe7f9279e5af77c8f6380517", "post": true}
+{"fn": "hash_secret", "args": ["aⅠb Ⅻ"], "ok": "da9cf8ae08a9054643c590fa59cb714f8bfde7af8d23de73344b4000c7cac78b", "post": true}
+{"fn": "hash_secret", "args": ["a𐐀b 𝐀bc"], "ok": "abf46dba5dae8b506447b2206600726690aa1cc41b7e2b1b2b07c5c64f4dfb0c", "post": true}
+{"fn": "hash_secret", "args": ["कि ٣٤"], "ok": "9dc1759d14c77f7412fba6d5bb0642548a47c8dfe66c84ef88bf55fd6e30101b", "post": true}
+{"fn": "secret_matches", "args": ["c", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿boma😀b😀c", "HELLO"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", "ΣΊΣΥΦΟΣ:"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["Hello World", "asrc/a/b.ts"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["{name} has {count} items", ""], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["HELLO", "src/a/b.ts{name} has {count} items"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a..b", "./x/**/*.json"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀ca", "hello world:"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "straße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["İstanbula😀b😀c", "trailing."], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbul.leading", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキストa.b.c", "a..b"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello", "hello"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "ünïcödé"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["İstanbulstraße", "NBULSTRA"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ab", "./x/**/*.json"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["y_name-", "key_name-1"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["😀", "ab"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ünïcödéhello world", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbultrailing.", "n"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.tsa:b:c", "tab\tseparatedtrailing."], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ΣΊΣΥΦΟΣ", "helloa:b:c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "日本語のテキスト"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["HELLO", "hello"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ns:key.path", ".path"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["tab\tseparatedünïcödé", "Hello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [":", "a.b.c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["é", "HELLO"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["  padded  ", "ab"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["pa", "ns:key.path"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a..bHELLO", "  padded  "], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a..b", "﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a:b:c", "ns:key.path"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["1\nLI", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["trailing.İstanbul", "src/a/b.ts"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["é", "a"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [":", "a:b:c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ns:key.path", "tab\tseparated"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["./x/**/*.jsonemoji 👍🏽 mix", "emoji 👍🏽 mix"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキストünïcödé", "キストÜNÏ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "HELLO"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", "ΣΊΣΥΦΟΣ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "hello world"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["abc", "key_name-1"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["  padded  ", "  "], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [".", "a.b.c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "a.b.c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello world", "straße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": [".leadingé", "abc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello", "ns:key.pathünïcödé"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["straße", "E"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "./x/**/*.json"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "emoji 👍🏽 mix"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["Hello World", "😀a.b.c"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ト", "日本語のテキスト"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["./x/**/*.json", "日本語のテキスト./x/**/*.json"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["{name} has {count} items", "key_name-1"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ab", "a"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ns:key.path", "straße﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a.b.cHELLO", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a..b", "Hello Worldab"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["  padded  ", "a..b"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", "abHello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["Hello World", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["é", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["", "  padded  "], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ns:key.patha:b:c", "{name} has {count} items"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a.b.c", "trailing.key_name-1"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["😀", "éhello"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ünïcödé", "src/a/b.ts"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a.b.c", ":"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿bom:", "straße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ΣΊΣΥΦΟΣ", "ΣΊΣΥΦΟΣ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["éa😀b😀c", "a.b.c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["abcHello World", "a:b:c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a:b:c", "b:"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello worldtrailing.", "railing."], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["abc./x/**/*.json", "😀a.b.c"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["./x/**/*.json", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["HELLO", "ünïcödé"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["abc", "c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "Hello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["tab\tseparated", "tab\tseparated"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbulemoji 👍🏽 mix", "  padded  "], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ΣΊΣΥΦΟΣ", "😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": [":", "abc日本語のテキスト"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "abc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ab", "😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ix", "emoji 👍🏽 mix"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["line1\nline2", "ns:key.path"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["HELLOHello World", "Wor"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["Hello Worlda😀b😀c", "😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["hello worldİstanbul", "ab"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["B", "a:b:c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "ΣΊΣΥΦΟΣ  padded  "], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ünïcödé", "İstanbul"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ns:key.path", "p"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["😀﻿bom", "./x/**/*.json"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀cns:key.path", "straßea"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ünïcödé", "HELLO"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [".leading", "tab\tseparated"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", ""], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["", "abc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a", "﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["key_name-1a..b", "ΣΊΣΥΦΟΣstraße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["emoji 👍🏽 mix", "ΣΊΣΥΦΟΣ日本語のテキスト"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a.b.c", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a", "a"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["tab\tseparatedHELLO", "par"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["./x/**/*.json./x/**/*.json", "a..babc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c/a/b", "src/a/b.ts"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [".leading", "ading"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a.b.c", "c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ab", "key_name-1"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["{name} has {count} itemshello world", "hello w"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["line1\nline2", "NE"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["trailing.", "HELLO"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["😀C", "a😀b😀c"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["HELLO.leading", "ab"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["{name} has {count} itemssrc/a/b.ts", "﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["{name} has {count} items", "trailing."], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ms", "{name} has {count} items"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ékey_name-1", ":"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["HELLO", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ab", "ΣΊΣΥΦΟΣa.b.c"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["😀", "😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a", "A"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", "hello"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "HELLOΣΊΣΥΦΟΣ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ΣΊΣΥΦΟΣ", "{name} has {count} items"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello", "😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "trailing."], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["b:c", "a:b:c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["Hello Worldhello world", "hello world"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ünïcödé", "a..b"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["HELLO", "tab\tseparatedİstanbul"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["emoji 👍🏽 mix", "﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["BU", "İstanbul"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["ünïcödé.leading", "﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["", "./x/**/*.jsonsrc/a/b.ts"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "line1\nline2ünïcödé"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c{name} has {count} items", "Hello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", "b😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", "a.b.c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["line1\nline2", "İstanbul"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["hello", "line1\nline2abc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["trailing.", "日本語のテキスト"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["key_name-1", "n"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "hello worldİstanbul"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "hello"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["trailing.", "tab\tseparated"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ab", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a..b", "Hello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [":ünïcödé", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "﻿bom  padded  "], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a:b:c", ":"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["é", "日本語のテキストhello"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["line1\nline2", "src/a/b.ts"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", ".leading"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["tab\tseparated", "hello"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "abc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello world", "a:b:ca..b"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "bu"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["HELLO", "key_name-1"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", "Hello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["  padded  ", " PADD"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "  padded  "], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a.b.c", "hello world"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a..b", "﻿bom  padded  "], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["  padded  a..b", "hello world"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "{name} has {count} items"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["é", "Hello World"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b😀c", "tab\tseparatedstraße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["nïcö", "ünïcödé"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["line1\nline2key_name-1", "a😀b😀c"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "a:b:c"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": [":﻿bom", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["Hello World", "😀"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a:b:c", "line1\nline2"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ΣΊΣΥΦΟΣ", "a..b"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ünïcödé", "CÖDÉ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["abc", "  padded  "], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語のテキスト", "日本語のテキスト"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["src/a/b.ts", "b.t"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["abc", ".leading"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["x", "emoji 👍🏽 mix"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a", ".leading"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbul日本語のテキスト", "hello"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["tab\tseparated", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["abc", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["tab\tseparatedtab\tseparated", "p"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["hello world{name} has {count} items", "ld{name} has {count} ite"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", "ße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["a.b.c", ":.leading"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", ":"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["pa", "tab\tseparated"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["héllo wörld", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["👍🏽 thumbs", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["日本語", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["é", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["İstanbul", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["straße", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ılık ırmak", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["👨‍👩‍👧 family", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a b", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["ΣΊΣΥΦΟΣ", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a😀b", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["﻿bom", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a²b x½ y①", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["aⅠb Ⅻ", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["a𐐀b 𝐀bc", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["कि ٣٤", "{name} has {count} itemsabc"], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["c", "héllo wörld"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "👍🏽 thumbs"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "日本語"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", ""], "ok": false, "post": true}
+{"fn": "secret_matches", "args": ["c", "é"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "İstanbul"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "straße"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "ılık ırmak"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "👨‍👩‍👧 family"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "a b"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "ΣΊΣΥΦΟΣ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "a😀b"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "﻿bom"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "a²b x½ y①"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "aⅠb Ⅻ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "a𐐀b 𝐀bc"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "secret_matches", "args": ["c", "कि ٣٤"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true}
+{"fn": "hash_secret", "args": [""], "ok": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "post": true,"from":{"source":"inputs","line":1,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"], "ok": true, "post": true,"from":{"source":"inputs","line":2,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855"], "ok": true, "post": true,"from":{"source":"inputs","line":3,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b85"], "ok": false, "post": true,"from":{"source":"inputs","line":4,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", ""], "ok": false, "post": true,"from":{"source":"inputs","line":5,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b8550"], "ok": false, "post": true,"from":{"source":"inputs","line":6,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "ée3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":7,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "e3b0c44298fc1c149Afbf4c8996fb92427Ae41e4649b934cA495991b7852b855"], "ok": true, "post": true,"from":{"source":"inputs","line":8,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "K3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"], "ok": false, "post": true,"from":{"source":"inputs","line":9,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":10,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "hash_secret", "args": ["abc"], "ok": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", "post": true,"from":{"source":"inputs","line":11,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"], "ok": true, "post": true,"from":{"source":"inputs","line":12,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "BA7816BF8F01CFEA414140DE5DAE2223B00361A396177A9CB410FF61F20015AD"], "ok": true, "post": true,"from":{"source":"inputs","line":13,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015a"], "ok": false, "post": true,"from":{"source":"inputs","line":14,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", ""], "ok": false, "post": true,"from":{"source":"inputs","line":15,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad0"], "ok": false, "post": true,"from":{"source":"inputs","line":16,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "éba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":17,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "bA7816bf8f01cfeA414140de5dAe2223b00361A396177A9cb410ff61f20015Ad"], "ok": true, "post": true,"from":{"source":"inputs","line":18,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "Ka7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"], "ok": false, "post": true,"from":{"source":"inputs","line":19,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["abc", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":20,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "hash_secret", "args": ["hx_secret_0123456789abcdef"], "ok": "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4", "post": true,"from":{"source":"inputs","line":21,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4"], "ok": true, "post": true,"from":{"source":"inputs","line":22,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "EA364D3F199636EB79B30F1682F82964B726607226B013F15B69CC2EC85736A4"], "ok": true, "post": true,"from":{"source":"inputs","line":23,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a"], "ok": false, "post": true,"from":{"source":"inputs","line":24,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", ""], "ok": false, "post": true,"from":{"source":"inputs","line":25,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "ea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a40"], "ok": false, "post": true,"from":{"source":"inputs","line":26,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "éea364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":27,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "eA364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736A4"], "ok": true, "post": true,"from":{"source":"inputs","line":28,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "Ka364d3f199636eb79b30f1682f82964b726607226b013f15b69cc2ec85736a4"], "ok": false, "post": true,"from":{"source":"inputs","line":29,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["hx_secret_0123456789abcdef", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":30,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "hash_secret", "args": ["üñï"], "ok": "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923", "post": true,"from":{"source":"inputs","line":31,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923"], "ok": true, "post": true,"from":{"source":"inputs","line":32,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "53EE978406A897C843CBBBC548A1B18841E276C37114F9167DF0495108C55923"], "ok": true, "post": true,"from":{"source":"inputs","line":33,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c5592"], "ok": false, "post": true,"from":{"source":"inputs","line":34,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", ""], "ok": false, "post": true,"from":{"source":"inputs","line":35,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c559230"], "ok": false, "post": true,"from":{"source":"inputs","line":36,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "é53ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":37,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "53ee978406A897c843cbbbc548A1b18841e276c37114f9167df0495108c55923"], "ok": true, "post": true,"from":{"source":"inputs","line":38,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "K3ee978406a897c843cbbbc548a1b18841e276c37114f9167df0495108c55923"], "ok": false, "post": true,"from":{"source":"inputs","line":39,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["üñï", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":40,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "hash_secret", "args": ["😀"], "ok": "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9", "post": true,"from":{"source":"inputs","line":41,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9"], "ok": true, "post": true,"from":{"source":"inputs","line":42,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "F0443A342C5EF54783A111B51BA56C938E474C32324D90C3A60C9C8E3A37E2D9"], "ok": true, "post": true,"from":{"source":"inputs","line":43,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d"], "ok": false, "post": true,"from":{"source":"inputs","line":44,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", ""], "ok": false, "post": true,"from":{"source":"inputs","line":45,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "f0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d90"], "ok": false, "post": true,"from":{"source":"inputs","line":46,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "éf0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":47,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "f0443A342c5ef54783A111b51bA56c938e474c32324d90c3A60c9c8e3A37e2d9"], "ok": true, "post": true,"from":{"source":"inputs","line":48,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "K0443a342c5ef54783a111b51ba56c938e474c32324d90c3a60c9c8e3a37e2d9"], "ok": false, "post": true,"from":{"source":"inputs","line":49,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["😀", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":50,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "hash_secret", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"], "ok": "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5", "post": true,"from":{"source":"inputs","line":51,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"], "ok": true, "post": true,"from":{"source":"inputs","line":52,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "C2A908D98F5DF987ADE41B5FCE213067EFBCC21EF2240212A41E54B5E7C28AE5"], "ok": true, "post": true,"from":{"source":"inputs","line":53,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae"], "ok": false, "post": true,"from":{"source":"inputs","line":54,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", ""], "ok": false, "post": true,"from":{"source":"inputs","line":55,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae50"], "ok": false, "post": true,"from":{"source":"inputs","line":56,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "éc2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":57,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "c2A908d98f5df987Ade41b5fce213067efbcc21ef2240212A41e54b5e7c28Ae5"], "ok": true, "post": true,"from":{"source":"inputs","line":58,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "K2a908d98f5df987ade41b5fce213067efbcc21ef2240212a41e54b5e7c28ae5"], "ok": false, "post": true,"from":{"source":"inputs","line":59,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":60,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "hash_secret", "args": ["line\nbreak"], "ok": "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef", "post": true,"from":{"source":"inputs","line":61,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef"], "ok": true, "post": true,"from":{"source":"inputs","line":62,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "697AFFCA60D5D0DC96F00AAC4B2D833E3ADC0708A4EFD8B657ACC4229F4449EF"], "ok": true, "post": true,"from":{"source":"inputs","line":63,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449e"], "ok": false, "post": true,"from":{"source":"inputs","line":64,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", ""], "ok": false, "post": true,"from":{"source":"inputs","line":65,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef0"], "ok": false, "post": true,"from":{"source":"inputs","line":66,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "é697affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":67,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "697AffcA60d5d0dc96f00AAc4b2d833e3Adc0708A4efd8b657Acc4229f4449ef"], "ok": true, "post": true,"from":{"source":"inputs","line":68,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "K97affca60d5d0dc96f00aac4b2d833e3adc0708a4efd8b657acc4229f4449ef"], "ok": false, "post": true,"from":{"source":"inputs","line":69,"file":"rust/api-key-rs/inputs.jsonl"}}
+{"fn": "secret_matches", "args": ["line\nbreak", "İ"], "error": "TypeError: comparing strings with non-ASCII characters is not supported", "post": true,"from":{"source":"inputs","line":70,"file":"rust/api-key-rs/inputs.jsonl"}}
