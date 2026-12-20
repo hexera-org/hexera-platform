@@ -41,9 +41,15 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | --- | --- | --- | --- |
 | `artifact_keys.py` | `rust/artifact-keys-rs` | **done**: gate passed (4688/4688 recorded, 673 fresh + 1050 perturbed held-out) | `held_keys` kept in Python (unbounded on huge ints); port it with `application/privacy_service._erase_bytes` |
 | `errors.py` | `rust/errors-rs` | **parked**: diff 390/390 with messages compared, held-out 22 + 50 match, cargo test/fmt/clippy pass; gate fails only `literals` | Literal check false positive: Python writes the messages as adjacent literals it joins at compile time, and the check does not join them on the Python side. Waiting for a rust-anything fix (see "Tool issues"). `FailureClass`, `SystemFailure`, `classify_exception`, `classify_api_failure`, `is_database_busy`, `record_dead_letter` kept in Python |
+| `contracts/element_words.py` | `rust/element-words-rs` | **done**: gate passed (296 recorded, 65 held-out) | Pattern translated to Python `re` semantics: IGNORECASE classes (`i`~`ı`/`İ`, `s`~`ſ`, `k`~Kelvin), Python `\w`/`\b` |
+| `contracts/mesh_purpose.py` | `rust/mesh-purpose-rs` | **done**: gate passed (36 recorded) | |
+| `contracts/review_outcome.py` | `rust/review-outcome-rs` | **done**: gate passed (227 recorded, 64 held-out) | `ReviewVerdict`, `ReviewExecution` enums kept in Python |
+| `contracts/display_names.py` | `rust/display-names-rs` | **done**: gate passed (565 recorded, 165 held-out) | |
 
-Next leaves to take: `redis_keys.py` (reads `settings.providers.REDIS_KEY_PREFIX` at call time, so
-it ports with `settings`), `errors.py`, then `contracts/` files with no geometry imports.
+Next leaves to take: the remaining pure `contracts/` files (`true_size`, `body_names`, `engine_text`,
+`one_click`, `shell_thickness`, `geometry_units`, `api_key`), then `redis_keys.py` with `settings`.
+Shared Python-semantics helpers (whitespace, IGNORECASE classes, mapping markers) repeat per crate
+for now; fold them into one crate at the lift.
 
 ## Tool issues (rust-anything 6.3.0)
 

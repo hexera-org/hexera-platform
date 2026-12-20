@@ -1,0 +1,20 @@
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "fea"}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "cfd"}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "cfd", "fea": {"a": 1}}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "FEA"}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": ""}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": null, "fea": {"x": 1}}]}
+{"fn": "is_fea_mesh", "args": [{"fea": {}}]}
+{"fn": "is_fea_mesh", "args": [{"fea": {"elements": 10}}]}
+{"fn": "is_fea_mesh", "args": [{"fea": [1, 2]}]}
+{"fn": "is_fea_mesh", "args": [{"fea": "yes"}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": 0, "fea": {"k": 1}}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "fea", "fea": {}}]}
+{"fn": "is_fea_mesh", "args": [{}]}
+{"fn": "is_fea_mesh", "args": [{"other": 1}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": ["fea"]}]}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": " fea"}]}
+{"fn": "is_fea_mesh", "args": [null]}
+{"fn": "is_fea_mesh", "args": ["fea"]}
+{"fn": "is_fea_mesh", "args": [[]]}
+{"fn": "is_fea_mesh", "args": [1]}

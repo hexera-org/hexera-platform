@@ -1,0 +1,565 @@
+{"fn": "engine_builds", "args": ["./x/**/*.json"], "ok": "./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": ["a:b:c"], "ok": "a:b:c", "post": true}
+{"fn": "engine_builds", "args": ["straße"], "ok": "straße", "post": true}
+{"fn": "engine_builds", "args": ["line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "engine_builds", "args": ["İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["  padded  "], "ok": "padded", "post": true}
+{"fn": "engine_builds", "args": [":"], "ok": ":", "post": true}
+{"fn": "engine_builds", "args": ["key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "engine_builds", "args": ["ab"], "ok": "ab", "post": true}
+{"fn": "engine_builds", "args": ["a😀b😀c"], "ok": "a😀b😀c", "post": true}
+{"fn": "engine_builds", "args": [""], "ok": "", "post": true}
+{"fn": "engine_builds", "args": ["  padded  hello"], "ok": "padded  hello", "post": true}
+{"fn": "engine_builds", "args": ["﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödékey_name-1"], "ok": "ünïcödékey_name-1", "post": true}
+{"fn": "engine_builds", "args": ["  padded  a😀b😀c"], "ok": "padded  a😀b😀c", "post": true}
+{"fn": "engine_builds", "args": ["a..b"], "ok": "a..b", "post": true}
+{"fn": "engine_builds", "args": ["HELLOa..b"], "ok": "HELLOa..b", "post": true}
+{"fn": "engine_builds", "args": ["abemoji 👍🏽 mix"], "ok": "abemoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["trailing."], "ok": "trailing.", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.path"], "ok": "ns:key.path", "post": true}
+{"fn": "engine_builds", "args": ["HELLO"], "ok": "HELLO", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.pathtab\tseparated"], "ok": "ns:key.pathtab\tseparated", "post": true}
+{"fn": "engine_builds", "args": ["😀"], "ok": "😀", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "engine_builds", "args": ["é"], "ok": "é", "post": true}
+{"fn": "engine_builds", "args": ["é😀"], "ok": "é😀", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキスト😀"], "ok": "日本語のテキスト😀", "post": true}
+{"fn": "engine_builds", "args": ["Hello World"], "ok": "Hello World", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparated"], "ok": "tab\tseparated", "post": true}
+{"fn": "engine_builds", "args": ["abc"], "ok": "abc", "post": true}
+{"fn": "engine_builds", "args": ["a"], "ok": "a", "post": true}
+{"fn": "engine_builds", "args": ["./x/**/*.jsontrailing."], "ok": "./x/**/*.jsontrailing.", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.ts  padded  "], "ok": "src/a/b.ts  padded", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキストsrc/a/b.ts"], "ok": "日本語のテキストsrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "engine_builds", "args": ["İstanbulΣΊΣΥΦΟΣ"], "ok": "İstanbulΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": [".leading"], "ok": ".leading", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödéİstanbul"], "ok": "ünïcödéİstanbul", "post": true}
+{"fn": "engine_builds", "args": ["{name} has {count} items"], "ok": "{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["{name} has {count} itemsa..b"], "ok": "{name} has {count} itemsa..b", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.pathé"], "ok": "ns:key.pathé", "post": true}
+{"fn": "engine_builds", "args": [".leadingΣΊΣΥΦΟΣ"], "ok": ".leadingΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["a..b😀"], "ok": "a..b😀", "post": true}
+{"fn": "engine_builds", "args": ["hello world"], "ok": "hello world", "post": true}
+{"fn": "engine_builds", "args": ["abcΣΊΣΥΦΟΣ"], "ok": "abcΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["éabc"], "ok": "éabc", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparatedkey_name-1"], "ok": "tab\tseparatedkey_name-1", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキストhello"], "ok": "日本語のテキストhello", "post": true}
+{"fn": "engine_builds", "args": ["{name} has {count} itemsa.b.c"], "ok": "{name} has {count} itemsa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.pathİstanbul"], "ok": "ns:key.pathİstanbul", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödéline1\nline2"], "ok": "ünïcödéline1\nline2", "post": true}
+{"fn": "engine_builds", "args": ["a..b﻿bom"], "ok": "a..b﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödésrc/a/b.ts"], "ok": "ünïcödésrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["a..b./x/**/*.json"], "ok": "a..b./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": ["abc{name} has {count} items"], "ok": "abc{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["abca.b.c"], "ok": "abca.b.c", "post": true}
+{"fn": "engine_builds", "args": ["İstanbulünïcödé"], "ok": "İstanbulünïcödé", "post": true}
+{"fn": "engine_builds", "args": ["{name} has {count} itemsab"], "ok": "{name} has {count} itemsab", "post": true}
+{"fn": "engine_builds", "args": [":line1\nline2"], "ok": ":line1\nline2", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.tsab"], "ok": "src/a/b.tsab", "post": true}
+{"fn": "engine_builds", "args": ["line1\nline2a..b"], "ok": "line1\nline2a..b", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキストHello World"], "ok": "日本語のテキストHello World", "post": true}
+{"fn": "engine_builds", "args": ["ΣΊΣΥΦΟΣa.b.c"], "ok": "ΣΊΣΥΦΟΣa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["hello"], "ok": "hello", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキストline1\nline2"], "ok": "日本語のテキストline1\nline2", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparatedhello world"], "ok": "tab\tseparatedhello world", "post": true}
+{"fn": "engine_builds", "args": ["ab.leading"], "ok": "ab.leading", "post": true}
+{"fn": "engine_builds", "args": ["abc  padded  "], "ok": "abc  padded", "post": true}
+{"fn": "engine_builds", "args": ["trailing.emoji 👍🏽 mix"], "ok": "trailing.emoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["a.b.cns:key.path"], "ok": "a.b.cns:key.path", "post": true}
+{"fn": "engine_builds", "args": ["helloa"], "ok": "helloa", "post": true}
+{"fn": "engine_builds", "args": ["Hello Worldline1\nline2"], "ok": "Hello Worldline1\nline2", "post": true}
+{"fn": "engine_builds", "args": [".leadingkey_name-1"], "ok": ".leadingkey_name-1", "post": true}
+{"fn": "engine_builds", "args": ["./x/**/*.json😀"], "ok": "./x/**/*.json😀", "post": true}
+{"fn": "engine_builds", "args": ["a..btrailing."], "ok": "a..btrailing.", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparatedtrailing."], "ok": "tab\tseparatedtrailing.", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキスト.leading"], "ok": "日本語のテキスト.leading", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.patha.b.c"], "ok": "ns:key.patha.b.c", "post": true}
+{"fn": "engine_builds", "args": ["  padded  a.b.c"], "ok": "padded  a.b.c", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödé.leading"], "ok": "ünïcödé.leading", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödéab"], "ok": "ünïcödéab", "post": true}
+{"fn": "engine_builds", "args": ["key_name-1İstanbul"], "ok": "key_name-1İstanbul", "post": true}
+{"fn": "engine_builds", "args": ["aba"], "ok": "aba", "post": true}
+{"fn": "engine_builds", "args": ["﻿boma:b:c"], "ok": "﻿boma:b:c", "post": true}
+{"fn": "engine_builds", "args": ["ΣΊΣΥΦΟΣ./x/**/*.json"], "ok": "ΣΊΣΥΦΟΣ./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": ["a..bemoji 👍🏽 mix"], "ok": "a..bemoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["hello world  padded  "], "ok": "hello world  padded", "post": true}
+{"fn": "engine_builds", "args": ["HELLOé"], "ok": "HELLOé", "post": true}
+{"fn": "engine_builds", "args": ["emoji 👍🏽 mix{name} has {count} items"], "ok": "emoji 👍🏽 mix{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["aa.b.c"], "ok": "aa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["key_name-1a..b"], "ok": "key_name-1a..b", "post": true}
+{"fn": "engine_builds", "args": ["trailing.abc"], "ok": "trailing.abc", "post": true}
+{"fn": "engine_builds", "args": ["ahello world"], "ok": "ahello world", "post": true}
+{"fn": "engine_builds", "args": ["a😀b😀ckey_name-1"], "ok": "a😀b😀ckey_name-1", "post": true}
+{"fn": "engine_builds", "args": ["{name} has {count} items😀"], "ok": "{name} has {count} items😀", "post": true}
+{"fn": "engine_builds", "args": ["﻿bom{name} has {count} items"], "ok": "﻿bom{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["  padded  ﻿bom"], "ok": "padded  ﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["{name} has {count} itemssrc/a/b.ts"], "ok": "{name} has {count} itemssrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["éΣΊΣΥΦΟΣ"], "ok": "éΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["helloΣΊΣΥΦΟΣ"], "ok": "helloΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["a..bHELLO"], "ok": "a..bHELLO", "post": true}
+{"fn": "engine_builds", "args": ["./x/**/*.jsontab\tseparated"], "ok": "./x/**/*.jsontab\tseparated", "post": true}
+{"fn": "engine_builds", "args": ["emoji 👍🏽 mixa.b.c"], "ok": "emoji 👍🏽 mixa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödéa.b.c"], "ok": "ünïcödéa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.tsİstanbul"], "ok": "src/a/b.tsİstanbul", "post": true}
+{"fn": "engine_builds", "args": ["helloa.b.c"], "ok": "helloa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["a﻿bom"], "ok": "a﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["ab{name} has {count} items"], "ok": "ab{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["a:b:ca😀b😀c"], "ok": "a:b:ca😀b😀c", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.tsHELLO"], "ok": "src/a/b.tsHELLO", "post": true}
+{"fn": "engine_builds", "args": ["Hello Worldsrc/a/b.ts"], "ok": "Hello Worldsrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.ts😀"], "ok": "src/a/b.ts😀", "post": true}
+{"fn": "engine_builds", "args": ["abc./x/**/*.json"], "ok": "abc./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": [":日本語のテキスト"], "ok": ":日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": ["a:b:csrc/a/b.ts"], "ok": "a:b:csrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["😀line1\nline2"], "ok": "😀line1\nline2", "post": true}
+{"fn": "engine_builds", "args": ["é{name} has {count} items"], "ok": "é{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["a😀b😀c😀"], "ok": "a😀b😀c😀", "post": true}
+{"fn": "engine_builds", "args": ["ΣΊΣΥΦΟΣtrailing."], "ok": "ΣΊΣΥΦΟΣtrailing.", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.path﻿bom"], "ok": "ns:key.path﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["line1\nline2ab"], "ok": "line1\nline2ab", "post": true}
+{"fn": "engine_builds", "args": ["a.b.ca😀b😀c"], "ok": "a.b.ca😀b😀c", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparatedns:key.path"], "ok": "tab\tseparatedns:key.path", "post": true}
+{"fn": "engine_builds", "args": ["hello worldemoji 👍🏽 mix"], "ok": "hello worldemoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["﻿bomab"], "ok": "﻿bomab", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.ts{name} has {count} items"], "ok": "src/a/b.ts{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["Hello Worldkey_name-1"], "ok": "Hello Worldkey_name-1", "post": true}
+{"fn": "engine_builds", "args": [":😀"], "ok": ":😀", "post": true}
+{"fn": "engine_builds", "args": ["ab﻿bom"], "ok": "ab﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["hellons:key.path"], "ok": "hellons:key.path", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparatedHELLO"], "ok": "tab\tseparatedHELLO", "post": true}
+{"fn": "engine_builds", "args": ["a.b.ctab\tseparated"], "ok": "a.b.ctab\tseparated", "post": true}
+{"fn": "engine_builds", "args": ["aİstanbul"], "ok": "aİstanbul", "post": true}
+{"fn": "engine_builds", "args": ["é./x/**/*.json"], "ok": "é./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキストtab\tseparated"], "ok": "日本語のテキストtab\tseparated", "post": true}
+{"fn": "engine_builds", "args": ["a.b.c﻿bom"], "ok": "a.b.c﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["hello😀"], "ok": "hello😀", "post": true}
+{"fn": "engine_builds", "args": ["😀ab"], "ok": "😀ab", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparateda"], "ok": "tab\tseparateda", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.ts日本語のテキスト"], "ok": "src/a/b.ts日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.tsa😀b😀c"], "ok": "src/a/b.tsa😀b😀c", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödéΣΊΣΥΦΟΣ"], "ok": "ünïcödéΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["﻿bom.leading"], "ok": "﻿bom.leading", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparatedHello World"], "ok": "tab\tseparatedHello World", "post": true}
+{"fn": "engine_builds", "args": ["Hello Worldtab\tseparated"], "ok": "Hello Worldtab\tseparated", "post": true}
+{"fn": "engine_builds", "args": ["HELLOstraße"], "ok": "HELLOstraße", "post": true}
+{"fn": "engine_builds", "args": ["hello world日本語のテキスト"], "ok": "hello world日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": ["abcé"], "ok": "abcé", "post": true}
+{"fn": "engine_builds", "args": ["İstanbul:"], "ok": "İstanbul:", "post": true}
+{"fn": "engine_builds", "args": [".leadinga:b:c"], "ok": ".leadinga:b:c", "post": true}
+{"fn": "engine_builds", "args": ["a.b.cHello World"], "ok": "a.b.cHello World", "post": true}
+{"fn": "engine_builds", "args": ["HELLOa.b.c"], "ok": "HELLOa.b.c", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.tsΣΊΣΥΦΟΣ"], "ok": "src/a/b.tsΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.path😀"], "ok": "ns:key.path😀", "post": true}
+{"fn": "engine_builds", "args": ["😀ΣΊΣΥΦΟΣ"], "ok": "😀ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "engine_builds", "args": [".leading{name} has {count} items"], "ok": ".leading{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["😀日本語のテキスト"], "ok": "😀日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": ["HELLOtrailing."], "ok": "HELLOtrailing.", "post": true}
+{"fn": "engine_builds", "args": ["😀İstanbul"], "ok": "😀İstanbul", "post": true}
+{"fn": "engine_builds", "args": ["tab\tseparated./x/**/*.json"], "ok": "tab\tseparated./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": ["Hello World😀"], "ok": "Hello World😀", "post": true}
+{"fn": "engine_builds", "args": ["emoji 👍🏽 mixemoji 👍🏽 mix"], "ok": "emoji 👍🏽 mixemoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["  padded  ab"], "ok": "padded  ab", "post": true}
+{"fn": "engine_builds", "args": ["日本語のテキスト日本語のテキスト"], "ok": "日本語のテキスト日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödé:"], "ok": "ünïcödé:", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.pathtrailing."], "ok": "ns:key.pathtrailing.", "post": true}
+{"fn": "engine_builds", "args": ["./x/**/*.jsonns:key.path"], "ok": "./x/**/*.jsonns:key.path", "post": true}
+{"fn": "engine_builds", "args": ["abctab\tseparated"], "ok": "abctab\tseparated", "post": true}
+{"fn": "engine_builds", "args": [".leadingünïcödé"], "ok": ".leadingünïcödé", "post": true}
+{"fn": "engine_builds", "args": ["a.b.ca:b:c"], "ok": "a.b.ca:b:c", "post": true}
+{"fn": "engine_builds", "args": [":a😀b😀c"], "ok": ":a😀b😀c", "post": true}
+{"fn": "engine_builds", "args": ["hello worlda"], "ok": "hello worlda", "post": true}
+{"fn": "engine_builds", "args": ["ΣΊΣΥΦΟΣİstanbul"], "ok": "ΣΊΣΥΦΟΣİstanbul", "post": true}
+{"fn": "engine_builds", "args": ["a..b.leading"], "ok": "a..b.leading", "post": true}
+{"fn": "engine_builds", "args": ["😀hello world"], "ok": "😀hello world", "post": true}
+{"fn": "engine_builds", "args": ["trailing.İstanbul"], "ok": "trailing.İstanbul", "post": true}
+{"fn": "engine_builds", "args": ["a.b.csrc/a/b.ts"], "ok": "a.b.csrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["./x/**/*.json.leading"], "ok": "./x/**/*.json.leading", "post": true}
+{"fn": "engine_builds", "args": ["aa"], "ok": "aa", "post": true}
+{"fn": "engine_builds", "args": ["ab日本語のテキスト"], "ok": "ab日本語のテキスト", "post": true}
+{"fn": "engine_builds", "args": ["ns:key.pathkey_name-1"], "ok": "ns:key.pathkey_name-1", "post": true}
+{"fn": "engine_builds", "args": ["straßea:b:c"], "ok": "straßea:b:c", "post": true}
+{"fn": "engine_builds", "args": ["a😀b😀cİstanbul"], "ok": "a😀b😀cİstanbul", "post": true}
+{"fn": "engine_builds", "args": ["éHELLO"], "ok": "éHELLO", "post": true}
+{"fn": "engine_builds", "args": ["HELLO﻿bom"], "ok": "HELLO﻿bom", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.ts./x/**/*.json"], "ok": "src/a/b.ts./x/**/*.json", "post": true}
+{"fn": "engine_builds", "args": ["İstanbulHello World"], "ok": "İstanbulHello World", "post": true}
+{"fn": "engine_builds", "args": ["abca"], "ok": "abca", "post": true}
+{"fn": "engine_builds", "args": ["src/a/b.tsstraße"], "ok": "src/a/b.tsstraße", "post": true}
+{"fn": "engine_builds", "args": ["a{name} has {count} items"], "ok": "a{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["ünïcödéemoji 👍🏽 mix"], "ok": "ünïcödéemoji 👍🏽 mix", "post": true}
+{"fn": "engine_builds", "args": ["hello world{name} has {count} items"], "ok": "hello world{name} has {count} items", "post": true}
+{"fn": "engine_builds", "args": ["straßeHello World"], "ok": "straßeHello World", "post": true}
+{"fn": "engine_builds", "args": ["ΣΊΣΥΦΟΣhello"], "ok": "ΣΊΣΥΦΟΣhello", "post": true}
+{"fn": "engine_builds", "args": [".leadingsrc/a/b.ts"], "ok": ".leadingsrc/a/b.ts", "post": true}
+{"fn": "engine_builds", "args": ["a:b:ckey_name-1"], "ok": "a:b:ckey_name-1", "post": true}
+{"fn": "engine_builds", "args": ["héllo wörld"], "ok": "héllo wörld", "post": true}
+{"fn": "engine_builds", "args": ["👍🏽 thumbs"], "ok": "👍🏽 thumbs", "post": true}
+{"fn": "engine_builds", "args": ["日本語"], "ok": "日本語", "post": true}
+{"fn": "engine_builds", "args": ["ılık ırmak"], "ok": "ılık ırmak", "post": true}
+{"fn": "engine_builds", "args": ["👨‍👩‍👧 family"], "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "engine_builds", "args": ["a b"], "ok": "a b", "post": true}
+{"fn": "engine_builds", "args": ["a😀b"], "ok": "a😀b", "post": true}
+{"fn": "engine_builds", "args": ["a²b x½ y①"], "ok": "a²b x½ y①", "post": true}
+{"fn": "engine_builds", "args": ["aⅠb Ⅻ"], "ok": "aⅠb Ⅻ", "post": true}
+{"fn": "engine_builds", "args": ["a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc", "post": true}
+{"fn": "engine_builds", "args": ["कि ٣٤"], "ok": "कि ٣٤", "post": true}
+{"fn": "display_name", "args": [".leading", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["{name} has {count} items", ""], "ok": "", "post": true}
+{"fn": "display_name", "args": ["a", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["😀", "Hello World"], "ok": "Hello World", "post": true}
+{"fn": "display_name", "args": ["Hello World", ""], "ok": "", "post": true}
+{"fn": "display_name", "args": ["src/a/b.ts", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["trailing.ünïcödé", "G.ÜNÏC"], "ok": "G.ÜNÏC", "post": true}
+{"fn": "display_name", "args": ["trailing.", "./x/**/*.jsona"], "ok": "./x/**/*.jsona", "post": true}
+{"fn": "display_name", "args": ["HEL", "﻿bomHELLO"], "ok": "﻿bomHELLO", "post": true}
+{"fn": "display_name", "args": ["ld", "hello worlda"], "ok": "hello worlda", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": ["Hello World", "abc"], "ok": "abc", "post": true}
+{"fn": "display_name", "args": ["hello", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c", "c"], "ok": "c", "post": true}
+{"fn": "display_name", "args": ["  padded  ", "a"], "ok": "a", "post": true}
+{"fn": "display_name", "args": ["a", ":"], "ok": ":", "post": true}
+{"fn": "display_name", "args": ["  padded  ", "﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "display_name", "args": [".leading", "é"], "ok": "é", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix", "é"], "ok": "é", "post": true}
+{"fn": "display_name", "args": ["HELLO", "ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "display_name", "args": ["  padded  ", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["abc:", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": ["﻿bom", "m"], "ok": "m", "post": true}
+{"fn": "display_name", "args": [":.leadi", ":.leading"], "ok": ":.leading", "post": true}
+{"fn": "display_name", "args": ["a:b:c", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": ["ab", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": ["e", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": [".leading", "hello worlda.b.c"], "ok": "hello worlda.b.c", "post": true}
+{"fn": "display_name", "args": ["ünïcödé", "É"], "ok": "É", "post": true}
+{"fn": "display_name", "args": ["LO", "﻿bomhello"], "ok": "﻿bomhello", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": ["", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": ["ab", "B"], "ok": "B", "post": true}
+{"fn": "display_name", "args": ["./x/**/*.json", "./x/**/*.json"], "ok": "./x/**/*.json", "post": true}
+{"fn": "display_name", "args": ["😀", "a:b:c"], "ok": "a:b:c", "post": true}
+{"fn": "display_name", "args": ["key_name-1", ":"], "ok": ":", "post": true}
+{"fn": "display_name", "args": ["  padded  ünïcödé", "DDED  "], "ok": "DDED", "post": true}
+{"fn": "display_name", "args": ["a..b", "﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "display_name", "args": ["😀", "a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "display_name", "args": ["src/a/b.ts", "Hello World"], "ok": "Hello World", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "hello world"], "ok": "hello world", "post": true}
+{"fn": "display_name", "args": ["ns:key.path", "﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "display_name", "args": ["b", "a..b"], "ok": "a..b", "post": true}
+{"fn": "display_name", "args": ["ΣΊΣΥΦΟΣline1\nline2", ".leadingünïcödé"], "ok": ".leadingünïcödé", "post": true}
+{"fn": "display_name", "args": ["straße", "a:b:c"], "ok": "a:b:c", "post": true}
+{"fn": "display_name", "args": ["tab\tseparated", "tab\tseparated"], "ok": "tab\tseparated", "post": true}
+{"fn": "display_name", "args": [".", "a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "display_name", "args": [":a", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c", "src/a/b.tsa..b"], "ok": "src/a/b.tsa..b", "post": true}
+{"fn": "display_name", "args": ["straße", "abc"], "ok": "abc", "post": true}
+{"fn": "display_name", "args": ["Hello World", "Hello World"], "ok": "Hello World", "post": true}
+{"fn": "display_name", "args": ["abc", "abc﻿bom"], "ok": "abc﻿bom", "post": true}
+{"fn": "display_name", "args": ["ésrc/a/b.ts", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["y_na", "./x/**/*.jsonkey_name-1"], "ok": "./x/**/*.jsonkey_name-1", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "a..b"], "ok": "a..b", "post": true}
+{"fn": "display_name", "args": ["ünïcödékey_name-1", "{name} has {count} items"], "ok": "{name} has {count} items", "post": true}
+{"fn": "display_name", "args": ["é", "abc"], "ok": "abc", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "HELLOabc"], "ok": "HELLOabc", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c", "emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "display_name", "args": ["Hello World", "aa.b.c"], "ok": "aa.b.c", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix", "ΣΊΣΥΦΟΣa:b:c"], "ok": "ΣΊΣΥΦΟΣa:b:c", "post": true}
+{"fn": "display_name", "args": ["a:b:c", "aba..b"], "ok": "aba..b", "post": true}
+{"fn": "display_name", "args": ["HELLO", "HELL"], "ok": "HELL", "post": true}
+{"fn": "display_name", "args": ["{name} has {count} items", "t} item"], "ok": "t} item", "post": true}
+{"fn": "display_name", "args": ["line1\nline2", "ne2"], "ok": "ne2", "post": true}
+{"fn": "display_name", "args": ["D", "hello world"], "ok": "hello world", "post": true}
+{"fn": "display_name", "args": [":", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["HELLO", "  padded  ünïcödé"], "ok": "padded  ünïcödé", "post": true}
+{"fn": "display_name", "args": ["abünïcödé", "ö"], "ok": "ö", "post": true}
+{"fn": "display_name", "args": ["llo", "hello"], "ok": "hello", "post": true}
+{"fn": "display_name", "args": ["ïcödé", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["a", "./x/**/*.json😀"], "ok": "./x/**/*.json😀", "post": true}
+{"fn": "display_name", "args": ["Hello World", "./x/**/*.json"], "ok": "./x/**/*.json", "post": true}
+{"fn": "display_name", "args": ["HELLO", "  padded  "], "ok": "padded", "post": true}
+{"fn": "display_name", "args": [".leading", "  padded  "], "ok": "padded", "post": true}
+{"fn": "display_name", "args": ["abc", "straßetab\tseparated"], "ok": "straßetab\tseparated", "post": true}
+{"fn": "display_name", "args": ["hel", "hello"], "ok": "hello", "post": true}
+{"fn": "display_name", "args": ["ünïcödé", ".leadinga..b"], "ok": ".leadinga..b", "post": true}
+{"fn": "display_name", "args": ["./x/**/*.json", "trailing.ab"], "ok": "trailing.ab", "post": true}
+{"fn": "display_name", "args": ["n", "😀.leading"], "ok": "😀.leading", "post": true}
+{"fn": "display_name", "args": ["ünïcödé", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": ["./x/**/*.json", ":"], "ok": ":", "post": true}
+{"fn": "display_name", "args": ["straße", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["a:b:c", "😀"], "ok": "😀", "post": true}
+{"fn": "display_name", "args": ["a.b.c", "a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "display_name", "args": ["Hello World", "r"], "ok": "r", "post": true}
+{"fn": "display_name", "args": ["src/a/b.ts", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": ["ΣΊΣΥΦΟΣ", "a"], "ok": "a", "post": true}
+{"fn": "display_name", "args": ["src/a/b.ts.leading", "ns:key.path"], "ok": "ns:key.path", "post": true}
+{"fn": "display_name", "args": ["ab", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": [".leading", "lead"], "ok": "lead", "post": true}
+{"fn": "display_name", "args": ["ße", "abstraße"], "ok": "abstraße", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": ["ünïcödéΣΊΣΥΦΟΣ", "ünïcödé./x/**/*.json"], "ok": "ünïcödé./x/**/*.json", "post": true}
+{"fn": "display_name", "args": ["LO", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["ÜN", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["helloa..b", ".leading"], "ok": ".leading", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": ["a.b.cé", "tab\tseparated"], "ok": "tab\tseparated", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix./x/**/*.json", "ix./x/**"], "ok": "ix./x/**", "post": true}
+{"fn": "display_name", "args": ["straße", "ab"], "ok": "ab", "post": true}
+{"fn": "display_name", "args": ["ünïcödé", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["😀", "key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "display_name", "args": ["straße", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": ["é", ""], "ok": "", "post": true}
+{"fn": "display_name", "args": ["abc", "hello  padded  "], "ok": "hello  padded", "post": true}
+{"fn": "display_name", "args": ["HELLO", "L"], "ok": "L", "post": true}
+{"fn": "display_name", "args": ["é", "ab"], "ok": "ab", "post": true}
+{"fn": "display_name", "args": ["trailing.", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a:b:c", ":"], "ok": ":", "post": true}
+{"fn": "display_name", "args": ["İstanbul{name} has {count} items", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["hello world.leading", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["ΣΊΣΥΦΟΣ", "{name} has {count} items"], "ok": "{name} has {count} items", "post": true}
+{"fn": "display_name", "args": ["", "a..b"], "ok": "a..b", "post": true}
+{"fn": "display_name", "args": ["ΣΊΣΥ", "ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c", "a:b:cΣΊΣΥΦΟΣ"], "ok": "a:b:cΣΊΣΥΦΟΣ", "post": true}
+{"fn": "display_name", "args": ["é", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["﻿bom", ".leading😀"], "ok": ".leading😀", "post": true}
+{"fn": "display_name", "args": ["hello world", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": ["trailing.", "hello"], "ok": "hello", "post": true}
+{"fn": "display_name", "args": ["  padded  ", ":"], "ok": ":", "post": true}
+{"fn": "display_name", "args": ["﻿bom", "ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "display_name", "args": ["é", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": ["a:b:c", "é"], "ok": "é", "post": true}
+{"fn": "display_name", "args": ["ns:key.path", "tab\tseparated"], "ok": "tab\tseparated", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "  padded  "], "ok": "padded", "post": true}
+{"fn": "display_name", "args": ["ns:key.path", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": ["tab\tseparatedstraße", "RATEDSTRASS"], "ok": "RATEDSTRASS", "post": true}
+{"fn": "display_name", "args": ["日本語のテキスト", "key_name-1abc"], "ok": "key_name-1abc", "post": true}
+{"fn": "display_name", "args": ["ul", "a😀b😀cİstanbul"], "ok": "a😀b😀cİstanbul", "post": true}
+{"fn": "display_name", "args": ["", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": ["﻿boma..b", "é"], "ok": "é", "post": true}
+{"fn": "display_name", "args": ["line1\nline2", "😀"], "ok": "😀", "post": true}
+{"fn": "display_name", "args": ["ΣΊΣΥΦΟΣ", ""], "ok": "", "post": true}
+{"fn": "display_name", "args": ["ns:key.path.leading", "abca😀b😀c"], "ok": "abca😀b😀c", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix", "emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "display_name", "args": ["", ""], "ok": "", "post": true}
+{"fn": "display_name", "args": ["src/a/b.ts", "a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "display_name", "args": ["éHELLO", "O"], "ok": "O", "post": true}
+{"fn": "display_name", "args": ["key_name-1", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c:", "İstanbultab\tseparated"], "ok": "İstanbultab\tseparated", "post": true}
+{"fn": "display_name", "args": [":", "😀a😀b😀c"], "ok": "😀a😀b😀c", "post": true}
+{"fn": "display_name", "args": ["NAME} HAS {COUNT} I", "{name} has {count} itemskey_name-1"], "ok": "{name} has {count} itemskey_name-1", "post": true}
+{"fn": "display_name", "args": ["Hello Worldstraße", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": [":", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["tab\tseparated", "  padded  "], "ok": "padded", "post": true}
+{"fn": "display_name", "args": [".", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c", "﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "display_name", "args": ["﻿boma", "emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "display_name", "args": ["key_name-1", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["  padded  ", "abc"], "ok": "abc", "post": true}
+{"fn": "display_name", "args": [".leading", "tab\tseparated"], "ok": "tab\tseparated", "post": true}
+{"fn": "display_name", "args": ["Hello World", "key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "display_name", "args": ["abc", "bc"], "ok": "bc", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "ul"], "ok": "ul", "post": true}
+{"fn": "display_name", "args": ["tab\tseparated", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mix", "i 👍🏽"], "ok": "i 👍🏽", "post": true}
+{"fn": "display_name", "args": ["straße", "a..b"], "ok": "a..b", "post": true}
+{"fn": "display_name", "args": ["﻿boma..b", "emoji 👍🏽 mix"], "ok": "emoji 👍🏽 mix", "post": true}
+{"fn": "display_name", "args": ["line1\nline2", "a.b.c"], "ok": "a.b.c", "post": true}
+{"fn": "display_name", "args": ["abc", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": ["./x/**/*.json", "a"], "ok": "a", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mixa..b", "a😀b😀c"], "ok": "a😀b😀c", "post": true}
+{"fn": "display_name", "args": ["straße😀", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "./x/**/*.jsonabc"], "ok": "./x/**/*.jsonabc", "post": true}
+{"fn": "display_name", "args": ["abc", "key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "display_name", "args": ["nbu", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": ["N", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["line1\nline2", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": [".leading", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": ["ünïcödé", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": ["cöd", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["Hello Wor", "Hello Worlda..b"], "ok": "Hello Worlda..b", "post": true}
+{"fn": "display_name", "args": ["hello", "src/a/b.ts"], "ok": "src/a/b.ts", "post": true}
+{"fn": "display_name", "args": ["ünïcödé日本語のテキスト", "ünïcödé"], "ok": "ünïcödé", "post": true}
+{"fn": "display_name", "args": ["éünïcödé", "abc"], "ok": "abc", "post": true}
+{"fn": "display_name", "args": ["emoji 👍🏽 mixHELLO", "L"], "ok": "L", "post": true}
+{"fn": "display_name", "args": ["ünïcödé", "  padded  "], "ok": "padded", "post": true}
+{"fn": "display_name", "args": ["のテ", "a😀b😀c日本語のテキスト"], "ok": "a😀b😀c日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["HELLOΣΊΣΥΦΟΣ", "Σ"], "ok": "Σ", "post": true}
+{"fn": "display_name", "args": ["src/a/b.ts", "hello"], "ok": "hello", "post": true}
+{"fn": "display_name", "args": ["a😀b😀c  padded  ", "a😀b😀c"], "ok": "a😀b😀c", "post": true}
+{"fn": "display_name", "args": ["ns:key.path", "😀"], "ok": "😀", "post": true}
+{"fn": "display_name", "args": ["Ο", "ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "display_name", "args": ["", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["tab\tseparated", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": ["trailing.", "abc"], "ok": "abc", "post": true}
+{"fn": "display_name", "args": ["trailing.", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": ["line1\nline2", "{name} has {count} itemstab\tseparated"], "ok": "{name} has {count} itemstab\tseparated", "post": true}
+{"fn": "display_name", "args": ["İstanbul", ":"], "ok": ":", "post": true}
+{"fn": "display_name", "args": ["straße", "str"], "ok": "str", "post": true}
+{"fn": "display_name", "args": ["{name} has {count} items", "line1\nline2"], "ok": "line1\nline2", "post": true}
+{"fn": "display_name", "args": ["HELLO", "HELLO"], "ok": "HELLO", "post": true}
+{"fn": "display_name", "args": ["{name} has {count} items", "Hello World"], "ok": "Hello World", "post": true}
+{"fn": "display_name", "args": ["straße", "éa..b"], "ok": "éa..b", "post": true}
+{"fn": "display_name", "args": ["a.b.c", "a:b:chello world"], "ok": "a:b:chello world", "post": true}
+{"fn": "display_name", "args": ["﻿bom", "İstanbul"], "ok": "İstanbul", "post": true}
+{"fn": "display_name", "args": [".leading", "ab"], "ok": "ab", "post": true}
+{"fn": "display_name", "args": ["a:b:c", "key_name-1"], "ok": "key_name-1", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "日本語のテキスト"], "ok": "日本語のテキスト", "post": true}
+{"fn": "display_name", "args": ["héllo wörld", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["👍🏽 thumbs", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["日本語", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["é", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["İstanbul", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["straße", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["ılık ırmak", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["👨‍👩‍👧 family", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a b", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["ΣΊΣΥΦΟΣ", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a😀b", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["﻿bom", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a²b x½ y①", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["aⅠb Ⅻ", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["a𐐀b 𝐀bc", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": ["कि ٣٤", "trailing."], "ok": "trailing.", "post": true}
+{"fn": "display_name", "args": [".leading", "héllo wörld"], "ok": "héllo wörld", "post": true}
+{"fn": "display_name", "args": [".leading", "👍🏽 thumbs"], "ok": "👍🏽 thumbs", "post": true}
+{"fn": "display_name", "args": [".leading", "日本語"], "ok": "日本語", "post": true}
+{"fn": "display_name", "args": [".leading", ""], "ok": "", "post": true}
+{"fn": "display_name", "args": [".leading", "straße"], "ok": "straße", "post": true}
+{"fn": "display_name", "args": [".leading", "ılık ırmak"], "ok": "ılık ırmak", "post": true}
+{"fn": "display_name", "args": [".leading", "👨‍👩‍👧 family"], "ok": "👨‍👩‍👧 family", "post": true}
+{"fn": "display_name", "args": [".leading", "a b"], "ok": "a b", "post": true}
+{"fn": "display_name", "args": [".leading", "ΣΊΣΥΦΟΣ"], "ok": "ΣΊΣΥΦΟΣ", "post": true}
+{"fn": "display_name", "args": [".leading", "a😀b"], "ok": "a😀b", "post": true}
+{"fn": "display_name", "args": [".leading", "﻿bom"], "ok": "﻿bom", "post": true}
+{"fn": "display_name", "args": [".leading", "a²b x½ y①"], "ok": "a²b x½ y①", "post": true}
+{"fn": "display_name", "args": [".leading", "aⅠb Ⅻ"], "ok": "aⅠb Ⅻ", "post": true}
+{"fn": "display_name", "args": [".leading", "a𐐀b 𝐀bc"], "ok": "a𐐀b 𝐀bc", "post": true}
+{"fn": "display_name", "args": [".leading", "कि ٣٤"], "ok": "कि ٣٤", "post": true}
+{"fn": "engine_builds", "args": ["bodyfit"], "ok": "Hex core (wall layers + cube core)", "post": true,"from":{"source":"inputs","line":1,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["cfmesh"], "ok": "Cube mesh (even layer along the wall)", "post": true,"from":{"source":"inputs","line":2,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["gmsh"], "ok": "Tetrahedral or shell mesh", "post": true,"from":{"source":"inputs","line":3,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["netgen"], "ok": "Tetrahedral mesh with wall layers", "post": true,"from":{"source":"inputs","line":4,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["snappy"], "ok": "Cube mesh (cut and snapped to the wall)", "post": true,"from":{"source":"inputs","line":5,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["snappy_multiregion"], "ok": "Cube mesh, one per region", "post": true,"from":{"source":"inputs","line":6,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["snapgrid"], "ok": "Cube mesh, one per part (thermal model)", "post": true,"from":{"source":"inputs","line":7,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["vmtk"], "ok": "Tube mesh", "post": true,"from":{"source":"inputs","line":8,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": [" gmsh "], "ok": "Tetrahedral or shell mesh", "post": true,"from":{"source":"inputs","line":9,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["GMSH"], "ok": "GMSH", "post": true,"from":{"source":"inputs","line":10,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": ["unknown"], "ok": "unknown", "post": true,"from":{"source":"inputs","line":11,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "engine_builds", "args": [""], "ok": "", "post": true,"from":{"source":"inputs","line":12,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "bodyfit"], "ok": "hex core", "post": true,"from":{"source":"inputs","line":13,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "cfmesh"], "ok": "even-layer cube mesh", "post": true,"from":{"source":"inputs","line":14,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "gmsh"], "ok": "tetrahedral or shell mesh", "post": true,"from":{"source":"inputs","line":15,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "netgen"], "ok": "tetrahedral mesh with wall layers", "post": true,"from":{"source":"inputs","line":16,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "snappy"], "ok": "snapped cube mesh", "post": true,"from":{"source":"inputs","line":17,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "snappy_multiregion"], "ok": "cube mesh, one per region", "post": true,"from":{"source":"inputs","line":18,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "snapgrid"], "ok": "cube mesh, one per part", "post": true,"from":{"source":"inputs","line":19,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "vmtk"], "ok": "tube mesh", "post": true,"from":{"source":"inputs","line":20,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", " gmsh "], "ok": "tetrahedral or shell mesh", "post": true,"from":{"source":"inputs","line":21,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "GMSH"], "ok": "GMSH", "post": true,"from":{"source":"inputs","line":22,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "unknown"], "ok": "unknown", "post": true,"from":{"source":"inputs","line":23,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", ""], "ok": "", "post": true,"from":{"source":"inputs","line":24,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "structural"], "ok": "structural", "post": true,"from":{"source":"inputs","line":25,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "external_cfd"], "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":26,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "internal_cfd"], "ok": "internal_cfd", "post": true,"from":{"source":"inputs","line":27,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "conjugate_heat_transfer"], "ok": "conjugate_heat_transfer", "post": true,"from":{"source":"inputs","line":28,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "solid-body"], "ok": "solid-body", "post": true,"from":{"source":"inputs","line":29,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "fluid-domain"], "ok": "fluid-domain", "post": true,"from":{"source":"inputs","line":30,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "body-surface"], "ok": "body-surface", "post": true,"from":{"source":"inputs","line":31,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "solid-assembly"], "ok": "solid-assembly", "post": true,"from":{"source":"inputs","line":32,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", "planar-domain"], "ok": "planar-domain", "post": true,"from":{"source":"inputs","line":33,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["mesh_engine", " structural\n"], "ok": "structural", "post": true,"from":{"source":"inputs","line":34,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "bodyfit"], "ok": "bodyfit", "post": true,"from":{"source":"inputs","line":35,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "cfmesh"], "ok": "cfmesh", "post": true,"from":{"source":"inputs","line":36,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "gmsh"], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":37,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "netgen"], "ok": "netgen", "post": true,"from":{"source":"inputs","line":38,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "snappy"], "ok": "snappy", "post": true,"from":{"source":"inputs","line":39,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "snappy_multiregion"], "ok": "snappy_multiregion", "post": true,"from":{"source":"inputs","line":40,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "snapgrid"], "ok": "snapgrid", "post": true,"from":{"source":"inputs","line":41,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "vmtk"], "ok": "vmtk", "post": true,"from":{"source":"inputs","line":42,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", " gmsh "], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":43,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "GMSH"], "ok": "GMSH", "post": true,"from":{"source":"inputs","line":44,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "unknown"], "ok": "unknown", "post": true,"from":{"source":"inputs","line":45,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", ""], "ok": "", "post": true,"from":{"source":"inputs","line":46,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "structural"], "ok": "Structural / FEA", "post": true,"from":{"source":"inputs","line":47,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "external_cfd"], "ok": "External CFD", "post": true,"from":{"source":"inputs","line":48,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "internal_cfd"], "ok": "Internal CFD", "post": true,"from":{"source":"inputs","line":49,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "conjugate_heat_transfer"], "ok": "Conjugate heat transfer", "post": true,"from":{"source":"inputs","line":50,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "solid-body"], "ok": "solid-body", "post": true,"from":{"source":"inputs","line":51,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "fluid-domain"], "ok": "fluid-domain", "post": true,"from":{"source":"inputs","line":52,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "body-surface"], "ok": "body-surface", "post": true,"from":{"source":"inputs","line":53,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "solid-assembly"], "ok": "solid-assembly", "post": true,"from":{"source":"inputs","line":54,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", "planar-domain"], "ok": "planar-domain", "post": true,"from":{"source":"inputs","line":55,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["purpose", " structural\n"], "ok": "Structural / FEA", "post": true,"from":{"source":"inputs","line":56,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "bodyfit"], "ok": "bodyfit", "post": true,"from":{"source":"inputs","line":57,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "cfmesh"], "ok": "cfmesh", "post": true,"from":{"source":"inputs","line":58,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "gmsh"], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":59,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "netgen"], "ok": "netgen", "post": true,"from":{"source":"inputs","line":60,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "snappy"], "ok": "snappy", "post": true,"from":{"source":"inputs","line":61,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "snappy_multiregion"], "ok": "snappy_multiregion", "post": true,"from":{"source":"inputs","line":62,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "snapgrid"], "ok": "snapgrid", "post": true,"from":{"source":"inputs","line":63,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "vmtk"], "ok": "vmtk", "post": true,"from":{"source":"inputs","line":64,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", " gmsh "], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":65,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "GMSH"], "ok": "GMSH", "post": true,"from":{"source":"inputs","line":66,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "unknown"], "ok": "unknown", "post": true,"from":{"source":"inputs","line":67,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", ""], "ok": "", "post": true,"from":{"source":"inputs","line":68,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "structural"], "ok": "structural", "post": true,"from":{"source":"inputs","line":69,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "external_cfd"], "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":70,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "internal_cfd"], "ok": "internal_cfd", "post": true,"from":{"source":"inputs","line":71,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "conjugate_heat_transfer"], "ok": "conjugate_heat_transfer", "post": true,"from":{"source":"inputs","line":72,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "solid-body"], "ok": "Solid body", "post": true,"from":{"source":"inputs","line":73,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "fluid-domain"], "ok": "Fluid domain", "post": true,"from":{"source":"inputs","line":74,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "body-surface"], "ok": "Body surface", "post": true,"from":{"source":"inputs","line":75,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "solid-assembly"], "ok": "Solid assembly", "post": true,"from":{"source":"inputs","line":76,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", "planar-domain"], "ok": "Planar domain", "post": true,"from":{"source":"inputs","line":77,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["input_kind", " structural\n"], "ok": "structural", "post": true,"from":{"source":"inputs","line":78,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "bodyfit"], "ok": "bodyfit", "post": true,"from":{"source":"inputs","line":79,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "cfmesh"], "ok": "cfmesh", "post": true,"from":{"source":"inputs","line":80,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "gmsh"], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":81,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "netgen"], "ok": "netgen", "post": true,"from":{"source":"inputs","line":82,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "snappy"], "ok": "snappy", "post": true,"from":{"source":"inputs","line":83,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "snappy_multiregion"], "ok": "snappy_multiregion", "post": true,"from":{"source":"inputs","line":84,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "snapgrid"], "ok": "snapgrid", "post": true,"from":{"source":"inputs","line":85,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "vmtk"], "ok": "vmtk", "post": true,"from":{"source":"inputs","line":86,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", " gmsh "], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":87,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "GMSH"], "ok": "GMSH", "post": true,"from":{"source":"inputs","line":88,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "unknown"], "ok": "unknown", "post": true,"from":{"source":"inputs","line":89,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", ""], "ok": "", "post": true,"from":{"source":"inputs","line":90,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "structural"], "ok": "structural", "post": true,"from":{"source":"inputs","line":91,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "external_cfd"], "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":92,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "internal_cfd"], "ok": "internal_cfd", "post": true,"from":{"source":"inputs","line":93,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "conjugate_heat_transfer"], "ok": "conjugate_heat_transfer", "post": true,"from":{"source":"inputs","line":94,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "solid-body"], "ok": "solid-body", "post": true,"from":{"source":"inputs","line":95,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "fluid-domain"], "ok": "fluid-domain", "post": true,"from":{"source":"inputs","line":96,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "body-surface"], "ok": "body-surface", "post": true,"from":{"source":"inputs","line":97,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "solid-assembly"], "ok": "solid-assembly", "post": true,"from":{"source":"inputs","line":98,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", "planar-domain"], "ok": "planar-domain", "post": true,"from":{"source":"inputs","line":99,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["other", " structural\n"], "ok": "structural", "post": true,"from":{"source":"inputs","line":100,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "bodyfit"], "ok": "bodyfit", "post": true,"from":{"source":"inputs","line":101,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "cfmesh"], "ok": "cfmesh", "post": true,"from":{"source":"inputs","line":102,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "gmsh"], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":103,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "netgen"], "ok": "netgen", "post": true,"from":{"source":"inputs","line":104,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "snappy"], "ok": "snappy", "post": true,"from":{"source":"inputs","line":105,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "snappy_multiregion"], "ok": "snappy_multiregion", "post": true,"from":{"source":"inputs","line":106,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "snapgrid"], "ok": "snapgrid", "post": true,"from":{"source":"inputs","line":107,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "vmtk"], "ok": "vmtk", "post": true,"from":{"source":"inputs","line":108,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", " gmsh "], "ok": "gmsh", "post": true,"from":{"source":"inputs","line":109,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "GMSH"], "ok": "GMSH", "post": true,"from":{"source":"inputs","line":110,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "unknown"], "ok": "unknown", "post": true,"from":{"source":"inputs","line":111,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", ""], "ok": "", "post": true,"from":{"source":"inputs","line":112,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "structural"], "ok": "structural", "post": true,"from":{"source":"inputs","line":113,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "external_cfd"], "ok": "external_cfd", "post": true,"from":{"source":"inputs","line":114,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "internal_cfd"], "ok": "internal_cfd", "post": true,"from":{"source":"inputs","line":115,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "conjugate_heat_transfer"], "ok": "conjugate_heat_transfer", "post": true,"from":{"source":"inputs","line":116,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "solid-body"], "ok": "solid-body", "post": true,"from":{"source":"inputs","line":117,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "fluid-domain"], "ok": "fluid-domain", "post": true,"from":{"source":"inputs","line":118,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "body-surface"], "ok": "body-surface", "post": true,"from":{"source":"inputs","line":119,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "solid-assembly"], "ok": "solid-assembly", "post": true,"from":{"source":"inputs","line":120,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", "planar-domain"], "ok": "planar-domain", "post": true,"from":{"source":"inputs","line":121,"file":"rust/display-names-rs/inputs.jsonl"}}
+{"fn": "display_name", "args": ["", " structural\n"], "ok": "structural", "post": true,"from":{"source":"inputs","line":122,"file":"rust/display-names-rs/inputs.jsonl"}}

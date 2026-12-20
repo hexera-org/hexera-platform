@@ -1,0 +1,16 @@
+{"fn": "normalize_verdict", "args": ["PASS"]}
+{"fn": "normalize_verdict", "args": ["FAIL"]}
+{"fn": "normalize_verdict", "args": [" PASS "]}
+{"fn": "normalize_verdict", "args": ["\nFAIL\t"]}
+{"fn": "normalize_verdict", "args": ["pass"]}
+{"fn": "normalize_verdict", "args": ["Pass"]}
+{"fn": "normalize_verdict", "args": ["PASSED"]}
+{"fn": "normalize_verdict", "args": ["FAILURE"]}
+{"fn": "normalize_verdict", "args": [""]}
+{"fn": "normalize_verdict", "args": ["  "]}
+{"fn": "normalize_verdict", "args": ["PASS FAIL"]}
+{"fn": "normalize_verdict", "args": ["　PASS　"]}
+{"fn": "normalize_verdict", "args": ["\u001cFAIL\u001f"]}
+{"fn": "normalize_verdict", "args": ["PA SS"]}
+{"fn": "normalize_verdict", "args": [" PASS"]}
+{"fn": "normalize_verdict", "args": ["PASS​"]}

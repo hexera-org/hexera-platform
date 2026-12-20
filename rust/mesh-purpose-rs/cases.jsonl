@@ -1,0 +1,36 @@
+{"fn": "is_fea_mesh", "args": [["a", 1]], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [0], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": ["x"], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [true], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [null], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"a": "b"}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [[]], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"a": {"b": "c"}}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"zebra": 1, "apple": 2, "10": 3, "2": 4, "é": 5, "Apple": 6}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"n": 9007199254740993, "f": 1e+21, "t": 0.1, "neg": -7}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"extra": {"keep": "v1"}}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"extra": {"keep": "v1"}, "value": null}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"extra": {"keep": "v1"}, "value": false}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"extra": {"keep": "v1"}, "value": 0}], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [[3, 1, 2]], "ok": false, "post": true}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "fea"}], "ok": true, "post": true,"from":{"source":"inputs","line":1,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "cfd"}], "ok": false, "post": true,"from":{"source":"inputs","line":2,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "cfd", "fea": {"a": 1}}], "ok": false, "post": true,"from":{"source":"inputs","line":3,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "FEA"}], "ok": false, "post": true,"from":{"source":"inputs","line":4,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": ""}], "ok": false, "post": true,"from":{"source":"inputs","line":5,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": null, "fea": {"x": 1}}], "ok": true, "post": true,"from":{"source":"inputs","line":6,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"fea": {}}], "ok": false, "post": true,"from":{"source":"inputs","line":7,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"fea": {"elements": 10}}], "ok": true, "post": true,"from":{"source":"inputs","line":8,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"fea": [1, 2]}], "ok": false, "post": true,"from":{"source":"inputs","line":9,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"fea": "yes"}], "ok": false, "post": true,"from":{"source":"inputs","line":10,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": 0, "fea": {"k": 1}}], "ok": true, "post": true,"from":{"source":"inputs","line":11,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": "fea", "fea": {}}], "ok": true, "post": true,"from":{"source":"inputs","line":12,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{}], "ok": false, "post": true,"from":{"source":"inputs","line":13,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"other": 1}], "ok": false, "post": true,"from":{"source":"inputs","line":14,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": ["fea"]}], "ok": false, "post": true,"from":{"source":"inputs","line":15,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [{"quality_bar": " fea"}], "ok": false, "post": true,"from":{"source":"inputs","line":16,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [null], "ok": false, "post": true,"from":{"source":"inputs","line":17,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": ["fea"], "ok": false, "post": true,"from":{"source":"inputs","line":18,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [[]], "ok": false, "post": true,"from":{"source":"inputs","line":19,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}
+{"fn": "is_fea_mesh", "args": [1], "ok": false, "post": true,"from":{"source":"inputs","line":20,"file":"rust/mesh-purpose-rs/inputs.jsonl"}}

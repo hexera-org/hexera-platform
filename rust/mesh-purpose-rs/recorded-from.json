@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/contracts/mesh_purpose.py",
+  "files": 1,
+  "fingerprint": "3e4e731adeb7771b",
+  "file_sha256": {
+    "src/meshpipeline/contracts/mesh_purpose.py": "32c9ee15766451bdbe7cae85e6ac8d1f9832b029ee7cbb7568aae3e014134bfa"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 36,
+  "cases_hash": "633f9d0b55af1165",
+  "coverage": {
+    "lines": 14,
+    "reached": 14,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/mesh_purpose.py",
+        "lines": 14,
+        "reached": 14,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 36,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/mesh-purpose-rs",
+      "--messages",
+      "--inputs",
+      "rust/mesh-purpose-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

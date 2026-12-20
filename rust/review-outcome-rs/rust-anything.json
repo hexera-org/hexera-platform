@@ -1,0 +1,45 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/review_outcome.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "review-outcome-rs",
+  "exports": [
+    {
+      "name": "normalize_verdict",
+      "file": "src/meshpipeline/contracts/review_outcome.py",
+      "line": 22,
+      "params": [
+        {
+          "name": "verdict",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "ReviewVerdict",
+      "file": "src/meshpipeline/contracts/review_outcome.py",
+      "line": 9,
+      "reason": "class: inherits from str, enum.Enum, public class attribute `failed`, public class attribute `passed`"
+    },
+    {
+      "name": "ReviewExecution",
+      "file": "src/meshpipeline/contracts/review_outcome.py",
+      "line": 15,
+      "reason": "class: inherits from str, enum.Enum, public class attribute `completed`, public class attribute `failed_to_complete`, public class attribute `not_reached`"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

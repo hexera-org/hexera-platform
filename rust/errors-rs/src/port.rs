@@ -50,7 +50,7 @@ impl FailureClass {
 fn unhashable_type(v: &Value) -> Option<&'static str> {
     match v {
         Value::Array(_) => Some("list"),
-        Value::Object(map) if map.len() == 1 => {
+        Value::Object(map) if map.len() == 1 && map.keys().all(|k| k.starts_with('$')) => {
             let (key, inner) = map.iter().next()?;
             match key.as_str() {
                 "$tuple" => match inner {
@@ -58,9 +58,9 @@ fn unhashable_type(v: &Value) -> Option<&'static str> {
                     _ => None,
                 },
                 "$set" => Some("set"),
-                "$dict" => Some("dict"),
-                "$bytes" | "$int" | "$utf16" | "$codepoints" => None,
-                _ => Some("dict"),
+                "$dict" | "$object" | "$map" => Some("dict"),
+                // markers for hashable values: floats (NaN, -0), big ints, bytes, odd strings, paths
+                _ => None,
             }
         }
         Value::Object(_) => Some("dict"),
@@ -244,6 +244,11 @@ mod tests {
         );
         assert!(failed_reason_for(json!({"$tuple": [1, "a"]})).is_ok());
         assert!(failed_reason_for(json!({"$tuple": [[1]]})).is_err());
+        assert_eq!(
+            failed_reason_for(json!({"$num": "NaN"})).unwrap(),
+            "unhandled"
+        );
+        assert!(failed_reason_for(json!({"$object": {"$x": 1}})).is_err());
     }
 
     #[test]
