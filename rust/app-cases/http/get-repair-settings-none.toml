@@ -1,0 +1,16 @@
+[request]
+method = "GET"
+path = "/api/v1/organization/repair-settings"
+
+[request.headers]
+X-User-Id = "nobody@example.com"
+
+[response]
+status = 404
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

@@ -28,7 +28,7 @@ skill (`whole-app.md`).
 | 2 | Map the service/geometry boundary | done 2026-12-19 (findings in HANDOFF.md) |
 | 3 | Research dependencies into `research/` | open |
 | 4 | Record the app (`app record --http`) | done 2026-12-20: 516 cases, original replays 516/516 |
-| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 566/566; fallback 92.0% |
+| 5 | Front door (`app front-door`), replay 100% | done: `rust/app` (axum), replays 582/582; fallback 89.5% |
 | 6 | Port units wave by wave | in progress (leaf files first) |
 | 7 | Lift, prove, cut over | open |
 
@@ -37,7 +37,7 @@ skill (`whole-app.md`).
 `rust/app` owns the API entry point and proxies what is not ported to the Python API. Shared pieces every
 Rust route uses: `python_api.rs` (security headers, JSON responses, settings readers with Python's parsing)
 and `rate_limit.rs` (the Python middleware's buckets in the same Redis keys; Rust counts only what it
-answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`, the three API-key routes. `audit.rs` writes
+answers). Routes in Rust: `GET /api/v1/client-config`, `GET /api/v1/projects`, `GET` and `PATCH /api/v1/projects/{session_id}`, `GET /api/v1/credits`, `GET /api/v1/credits/history`, the three API-key routes, the organisation view and repair settings. `audit.rs` writes
 `application/audit.py`'s stdout line. Also `db.rs` (Postgres pool from the
 same settings) and `auth.rs` (`resolve_principal` for header credentials; bearer API keys still go to Python,
 decided before counting so nothing is counted twice). Replay: `rust/capped.sh rust-anything app replay .`
@@ -62,6 +62,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | `contracts/intake_formats.py` | `rust/intake-formats-rs` | **done + wired**: gate passed (1345 recorded, 332 held-out); answers `GET /api/v1/client-config` in the front door | Dataclass/enum-returning lookups kept in Python |
 | `application/projects.py` | `rust/projects-rs` | **done + wired**: gate passed with patches 0001-0005 (583 recorded, 168 held-out); answers `GET /api/v1/projects` | Glue `rust/app/src/units/projects.rs` holds the SQL (as SQLAlchemy compiles it), `group`/`run_item`/`mark`, `review_outcome_of`, `mesh_kind_of`; proven by replay against `rust/tools/seed.sql` |
 | `api/pagination.py` | `rust/pagination-rs` | **done + wired**: gate passed (132 recorded; `encode_cursor` recordings reach only its error paths because the recorder passes `$datetime` input markers as dicts); answers `GET /api/v1/credits`, `GET /api/v1/credits/history` | `decode_cursor` kept in Python; the glue decodes only cursors that re-encode identically and hands the rest to Python |
+| `persistence/repositories/tenant_scope.py` | `rust/tenant-scope-rs` | **done + wired**: gate passed (499 recorded, 157 held-out; Python `uuid.UUID` spellings incl. `+`, `_`, `urn:`, braces); answers `GET /api/v1/organization`, `GET`/`PUT /api/v1/organization/repair-settings` | `scope` kept in Python (a SQLAlchemy clause); glue writes the WHERE in SQL |
 
 Next leaves to take: the remaining pure `contracts/` files (`engine_text`,
 `one_click`, `shell_thickness`, `geometry_units`: needs py-compat, waits on decision 1), then `redis_keys.py` with `settings`.

@@ -1,0 +1,66 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/persistence/repositories/tenant_scope.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "tenant-scope-rs",
+  "exports": [
+    {
+      "name": "parsed_organization_id",
+      "file": "src/meshpipeline/persistence/repositories/tenant_scope.py",
+      "line": 9,
+      "params": [
+        {
+          "name": "organization_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "uuid.UUID | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "stamp",
+      "file": "src/meshpipeline/persistence/repositories/tenant_scope.py",
+      "line": 47,
+      "params": [
+        {
+          "name": "owner_id",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false,
+          "keyword_only": true
+        },
+        {
+          "name": "organization_id",
+          "ts_type": "string",
+          "optional": true,
+          "rest": false,
+          "default": "\"\"",
+          "keyword_only": true
+        }
+      ],
+      "returns": "dict",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "scope",
+      "file": "src/meshpipeline/persistence/repositories/tenant_scope.py",
+      "line": 31,
+      "reason": "builds a SQLAlchemy clause on a model; the front door's glue writes the same WHERE in SQL"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

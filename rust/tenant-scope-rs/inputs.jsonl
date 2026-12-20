@@ -1,0 +1,54 @@
+{"fn": "parsed_organization_id", "args": ["0a000000-0000-4000-8000-000000000001"]}
+{"fn": "parsed_organization_id", "args": ["0A000000-0000-4000-8000-000000000001"]}
+{"fn": "parsed_organization_id", "args": ["{0a000000-0000-4000-8000-000000000001}"]}
+{"fn": "parsed_organization_id", "args": ["0a000000000040008000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["urn:uuid:0a000000-0000-4000-8000-000000000001"]}
+{"fn": "parsed_organization_id", "args": ["0a00-0000-0000-4000-8000-000000000001"]}
+{"fn": "parsed_organization_id", "args": ["+a000000000040008000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["{{0a000000000040008000000000000001}}"]}
+{"fn": "parsed_organization_id", "args": ["uuid:urn:0a000000000040008000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["0a0000000000400080000000000000_1"]}
+{"fn": "parsed_organization_id", "args": ["0a0000000000400080000000000000__"]}
+{"fn": "parsed_organization_id", "args": ["_a000000000040008000000000000001"]}
+{"fn": "parsed_organization_id", "args": [""]}
+{"fn": "parsed_organization_id", "args": ["x"]}
+{"fn": "parsed_organization_id", "args": [" 0a000000-0000-4000-8000-000000000001 "]}
+{"fn": "parsed_organization_id", "args": ["0x00000000400080000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["0x0000000040008000000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["0x_000000400080000000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["-a000000000040008000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["g0000000000040008000000000000001"]}
+{"fn": "parsed_organization_id", "args": ["ffffffffffffffffffffffffffffffff"]}
+{"fn": "parsed_organization_id", "args": [" 0a00000000004000800000000000001"]}
+{"fn": "parsed_organization_id", "args": ["0a00000000004000800000000000001 "]}
+{"fn": "stamp", "args": ["recorder-user", "0a000000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["recorder-user", "0A000000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["recorder-user", "{0a000000-0000-4000-8000-000000000001}"]}
+{"fn": "stamp", "args": ["recorder-user", "0a000000000040008000000000000001"]}
+{"fn": "stamp", "args": ["recorder-user", "urn:uuid:0a000000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["recorder-user", "0a00-0000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["recorder-user", ""]}
+{"fn": "stamp", "args": ["recorder-user", "x"]}
+{"fn": "stamp", "args": ["", "0a000000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["", "0A000000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["", "{0a000000-0000-4000-8000-000000000001}"]}
+{"fn": "stamp", "args": ["", "0a000000000040008000000000000001"]}
+{"fn": "stamp", "args": ["", "urn:uuid:0a000000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["", "0a00-0000-0000-4000-8000-000000000001"]}
+{"fn": "stamp", "args": ["", ""]}
+{"fn": "stamp", "args": ["", "x"]}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "0a000000-0000-4000-8000-000000000001"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "0A000000-0000-4000-8000-000000000001"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "urn:uuid:0a000000-0000-4000-8000-000000000001"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "0a0000000000400080000000000000_1"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": ""}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "x"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "not-a-uuid"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "0a000000-0000-4000-8000-000000000001"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "0A000000-0000-4000-8000-000000000001"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "urn:uuid:0a000000-0000-4000-8000-000000000001"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "0a0000000000400080000000000000_1"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": ""}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "x"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "not-a-uuid"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user"}}

@@ -1,0 +1,17 @@
+[request]
+method = "GET"
+path = "/api/v1/organization"
+
+[request.headers]
+X-User-Id = "recorder@example.com"
+
+[response]
+status = 200
+literal = ["body"]
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

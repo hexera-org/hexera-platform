@@ -1,0 +1,499 @@
+{"fn": "parsed_organization_id", "args": ["a..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["日本語のテキスト"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["{name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ab"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2  padded  "], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["src/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abc:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["HELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["tab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a.b.ckey_name-1"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["  padded  "], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leading"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a😀b😀csrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldhello"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["trailing."], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["﻿bomab"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["étab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["é"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["Hello World"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straßens:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["helloa😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["tab\tseparatedstraße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a:b:c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["é日本語のテキスト"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["tab\tseparateda.b.c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":hello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["./x/**/*.jsonünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abline1\nline2"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a:b:cİstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a.b.c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["{name} has {count} itemsstraße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["Hello World:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ns:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["  padded  abc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ns:key.patha😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["helloabc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["日本語のテキスト{name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [""], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1hello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["./x/**/*.jsontab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1a:b:c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["﻿bom"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ab:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hellostraße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leadinga:b:c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["{name} has {count} itemshello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a.b.chello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["tab\tseparatedsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["Hello Worlda..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["HELLOsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leading日本語のテキスト"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello world😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["日本語のテキストhello"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leadingemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straßea😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["Hello Worldline1\nline2"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["éemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a:b:ctab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a😀b😀c:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":abc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aa😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["src/a/b.tsHELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["﻿bomhello"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a.b.ca"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2abc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aabc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a😀b😀cns:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["trailing.a"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["😀日本語のテキスト"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ns:key.pathİstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["  padded  ns:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbul😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["trailing.tab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["HELLOİstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello world{name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["tab\tseparatedtab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leadingΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ns:key.pathline1\nline2"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["{name} has {count} itemsİstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["helloemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abtrailing."], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["éé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbul.leading"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["src/a/b.ts{name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aab"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["éHello World"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abHello World"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leading.leading"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ΣΊΣΥΦΟΣünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abcab"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leadingHELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["😀a..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a😀b😀cHELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbul﻿bom"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldhello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abca..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["﻿bomİstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ΣΊΣΥΦΟΣhello world"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["😀./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ünïcödé.leading"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2HELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["src/a/b.tsa..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["./x/**/*.json.leading"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leading./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":{name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["trailing.  padded  "], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hellohello"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["日本語のテキスト😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["HELLOkey_name-1"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a..ba😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ns:key.pathstraße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["helloa..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abc./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abstraße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["emoji 👍🏽 mix  padded  "], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hellotab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["﻿bom😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abc😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a..bab"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abcemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["  padded  {name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["./x/**/*.json:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ünïcödéabc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["tab\tseparatedünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldHELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1ünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldkey_name-1"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a.b.ctrailing."], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["HELLOHELLO"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ünïcödé./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbulab"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2İstanbul"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["éline1\nline2"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ΣΊΣΥΦΟΣ﻿bom"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello  padded  "], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["{name} has {count} itemsns:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["﻿bom日本語のテキスト"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ΣΊΣΥΦΟΣstraße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [".leadingtab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbulünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aba"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straßeHello World"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straße😀"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ünïcödé{name} has {count} items"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbultab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["emoji 👍🏽 mixsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["helloünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["line1\nline2a"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["HELLO:"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straßea:b:c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ns:key.pathkey_name-1"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a..b日本語のテキスト"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":tab\tseparated"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a..ba:b:c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aa"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["{name} has {count} itemsHello World"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hellons:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["::"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldns:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abc.leading"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1é"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aba😀b😀c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":ΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbula"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": [":straße"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["é﻿bom"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a..bsrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["éünïcödé"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello worldΣΊΣΥΦΟΣ"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["éns:key.path"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straßea..b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["hello world./x/**/*.json"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["straßesrc/a/b.ts"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["key_name-1emoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["src/a/b.tsemoji 👍🏽 mix"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["helloa:b:c"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["İstanbulabc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["abchello"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["héllo wörld"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["👍🏽 thumbs"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["日本語"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["ılık ırmak"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["👨‍👩‍👧 family"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a😀b"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a²b x½ y①"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["aⅠb Ⅻ"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["a𐐀b 𝐀bc"], "ok": null, "post": true}
+{"fn": "parsed_organization_id", "args": ["कि ٣٤"], "ok": null, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "hello world"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": ":", "organization_id": "straße"}, "ok": {"owner_id": ":"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ab", "organization_id": "ab"}, "ok": {"owner_id": "ab"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a  padded  "}, "ok": {"owner_id": "a  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "tab\tseparated", "organization_id": "ns:key.path"}, "ok": {"owner_id": "tab\tseparated"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é", "organization_id": "e"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello world", "organization_id": "😀"}, "ok": {"owner_id": "hello world"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a", "organization_id": "a"}, "ok": {"owner_id": "a"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ", "organization_id": "﻿bomns:key.path"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b", "organization_id": "  padded    padded  "}, "ok": {"owner_id": "a..b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a", "organization_id": "Hello Worldtab\tseparated"}, "ok": {"owner_id": "a"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "ELLO"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀c", "organization_id": "日本語のテキスト"}, "ok": {"owner_id": "a😀b😀c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a:b:c", "organization_id": "c"}, "ok": {"owner_id": "a:b:c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ékey_name-1", "organization_id": "hello"}, "ok": {"owner_id": "ékey_name-1"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "b", "organization_id": "abc"}, "ok": {"owner_id": "b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ab", "organization_id": "{name} has {count} items"}, "ok": {"owner_id": "ab"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "a😀b😀chello"}, "ok": {"owner_id": ""}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  straße"}, "ok": {"owner_id": "  padded  straße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path", "organization_id": "ns:key.path"}, "ok": {"owner_id": "ns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "line1\nline2a:b:c", "organization_id": ""}, "ok": {"owner_id": "line1\nline2a:b:c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "straßeΣΊΣΥΦΟΣ", "organization_id": "Hello World"}, "ok": {"owner_id": "straßeΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキストé"}, "ok": {"owner_id": "日本語のテキストé"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello world"}, "ok": {"owner_id": "hello world"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "İstanbul", "organization_id": "abc"}, "ok": {"owner_id": "İstanbul"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキスト", "organization_id": "スト"}, "ok": {"owner_id": "日本語のテキスト"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀", "organization_id": "a"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "organization_id": "a.b.c"}, "ok": {"owner_id": "./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "İstanbul", "organization_id": "ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "İstanbul"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキスト", "organization_id": "tab\tseparated"}, "ok": {"owner_id": "日本語のテキスト"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "{name} has {count} items", "organization_id": "ns:key.path"}, "ok": {"owner_id": "{name} has {count} items"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.jsonünïcödé"}, "ok": {"owner_id": "./x/**/*.jsonünïcödé"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path", "organization_id": "é"}, "ok": {"owner_id": "ns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  ", "organization_id": "a😀b😀c"}, "ok": {"owner_id": "  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "emoji 👍🏽 mix", "organization_id": "./x/**/*.json"}, "ok": {"owner_id": "emoji 👍🏽 mix"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b"}, "ok": {"owner_id": "a..b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.cHELLO", "organization_id": "😀"}, "ok": {"owner_id": "a.b.cHELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b"}, "ok": {"owner_id": "a..b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a:b:ca"}, "ok": {"owner_id": "a:b:ca"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "İstanbul", "organization_id": "日本語のテキスト"}, "ok": {"owner_id": "İstanbul"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "LD", "organization_id": "Hello World"}, "ok": {"owner_id": "LD"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abc"}, "ok": {"owner_id": "abc"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀", "organization_id": "hellohello world"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "key_name-1"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a", "organization_id": "éline1\nline2"}, "ok": {"owner_id": "a"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello", "organization_id": "ab"}, "ok": {"owner_id": "hello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ünïcödé", "organization_id": "emoji 👍🏽 mix"}, "ok": {"owner_id": "ünïcödé"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "organization_id": "line1\nline2"}, "ok": {"owner_id": "./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "emoji 👍🏽 mix"}, "ok": {"owner_id": "emoji 👍🏽 mix"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "key_name-1", "organization_id": "ey_name-1"}, "ok": {"owner_id": "key_name-1"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ünïcödé", "organization_id": "emoji 👍🏽 mixa😀b😀c"}, "ok": {"owner_id": "ünïcödé"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "LO", "organization_id": "HELLO"}, "ok": {"owner_id": "LO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "straße./x/**/*.json"}, "ok": {"owner_id": "straße./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b", "organization_id": "straße"}, "ok": {"owner_id": "a..b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "ab"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a:b:cline1\nline2", "organization_id": "a😀b😀c"}, "ok": {"owner_id": "a:b:cline1\nline2"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ab😀", "organization_id": ":"}, "ok": {"owner_id": "ab😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキスト", "organization_id": ".leading"}, "ok": {"owner_id": "日本語のテキスト"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "é"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "trailing../x/**/*.json"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "a😀b😀c"}, "ok": {"owner_id": ""}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "src/a/b.ts", "organization_id": "a"}, "ok": {"owner_id": "src/a/b.ts"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "a.b.c"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "Hello World"}, "ok": {"owner_id": "Hello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  line1\nline2", "organization_id": "ünïcödé"}, "ok": {"owner_id": "  padded  line1\nline2"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "{name} has {count} items", "organization_id": "s"}, "ok": {"owner_id": "{name} has {count} items"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path", "organization_id": "trailing."}, "ok": {"owner_id": "ns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキスト日本語のテキスト", "organization_id": "{name} has {count} items"}, "ok": {"owner_id": "日本語のテキスト日本語のテキスト"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ", "organization_id": "line1\nline2"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./", "organization_id": "./x/**/*.jsona😀b😀c"}, "ok": {"owner_id": "./"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "straße", "organization_id": "Hello Worldhello"}, "ok": {"owner_id": "straße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é", "organization_id": "emoji 👍🏽 mix"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello world", "organization_id": "Hello World"}, "ok": {"owner_id": "hello world"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path", "organization_id": "  padded  "}, "ok": {"owner_id": "ns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a", "organization_id": "key_name-1"}, "ok": {"owner_id": "a"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  hello", "organization_id": "d "}, "ok": {"owner_id": "  padded  hello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "B", "organization_id": "tab\tseparated﻿bom"}, "ok": {"owner_id": "B"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abc", "organization_id": "﻿bom"}, "ok": {"owner_id": "abc"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path"}, "ok": {"owner_id": "ns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "RA", "organization_id": "tab\tseparated"}, "ok": {"owner_id": "RA"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": ""}, "ok": {"owner_id": ""}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ab\tsepar", "organization_id": "tab\tseparated"}, "ok": {"owner_id": "ab\tsepar"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキスト", "organization_id": "a:b:cline1\nline2"}, "ok": {"owner_id": "日本語のテキスト"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "a.b.c"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.patha", "organization_id": "😀./x/**/*.json"}, "ok": {"owner_id": "ns:key.patha"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "Hello World"}, "ok": {"owner_id": "Hello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "{name} has {count} items", "organization_id": "as {count} ite"}, "ok": {"owner_id": "{name} has {count} items"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path日本語のテキスト", "organization_id": "hello"}, "ok": {"owner_id": "ns:key.path日本語のテキスト"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "key_name-1"}, "ok": {"owner_id": "key_name-1"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ul", "organization_id": "İstanbul"}, "ok": {"owner_id": "ul"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abcstraße", "organization_id": "ünïcödé"}, "ok": {"owner_id": "abcstraße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..bΣΊΣΥΦΟΣ", "organization_id": "tab\tseparated"}, "ok": {"owner_id": "a..bΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b", "organization_id": "a"}, "ok": {"owner_id": "a..b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello world", "organization_id": "a"}, "ok": {"owner_id": "hello world"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀cHello World", "organization_id": "a"}, "ok": {"owner_id": "a😀b😀cHello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello", "organization_id": "😀"}, "ok": {"owner_id": "hello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "é"}, "ok": {"owner_id": ""}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "line1\nline2", "organization_id": "ne2"}, "ok": {"owner_id": "line1\nline2"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": ":", "organization_id": ":"}, "ok": {"owner_id": ":"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  ΣΊΣΥΦΟΣ", "organization_id": "abc"}, "ok": {"owner_id": "  padded  ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "c", "organization_id": "a😀b😀c"}, "ok": {"owner_id": "c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ", "organization_id": "{name} has {count} items"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "straße", "organization_id": "日本語のテキスト"}, "ok": {"owner_id": "straße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "trailing."}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": ".leadingHello World", "organization_id": "ünïcödé"}, "ok": {"owner_id": ".leadingHello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "trailing.", "organization_id": "key_name-1:"}, "ok": {"owner_id": "trailing."}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "İstanbultab\tseparated"}, "ok": {"owner_id": "İstanbultab\tseparated"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "line1\nline2", "organization_id": "é"}, "ok": {"owner_id": "line1\nline2"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "{name} has {count} items", "organization_id": "ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "{name} has {count} items"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é", "organization_id": "é"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀c", "organization_id": "hello"}, "ok": {"owner_id": "a😀b😀c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b", "organization_id": "key_name-1"}, "ok": {"owner_id": "a..b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "organization_id": ".jso"}, "ok": {"owner_id": "./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.ca😀b😀c", "organization_id": "{name} has {count} items"}, "ok": {"owner_id": "a.b.ca😀b😀c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "ns:key.path"}, "ok": {"owner_id": ""}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a:b:c", "organization_id": "日本語のテキストΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "a:b:c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ab", "organization_id": "a..b"}, "ok": {"owner_id": "ab"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abc", "organization_id": "hello"}, "ok": {"owner_id": "abc"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "key_name-1"}, "ok": {"owner_id": "key_name-1"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é", "organization_id": "́"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "straße"}, "ok": {"owner_id": "straße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀", "organization_id": ":ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀cİstanbul", "organization_id": "ns:key.path"}, "ok": {"owner_id": "a😀b😀cİstanbul"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "./x/**/*.json"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "straße"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語のテキストHello World"}, "ok": {"owner_id": "日本語のテキストHello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..bstraße"}, "ok": {"owner_id": "a..bstraße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "src/a/b.ts", "organization_id": "ts"}, "ok": {"owner_id": "src/a/b.ts"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "a.b.c"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "Hello Worlda"}, "ok": {"owner_id": "Hello Worlda"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a..b﻿bom", "organization_id": "key_name-1"}, "ok": {"owner_id": "a..b﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ", "organization_id": "ünïcödé"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello worldHello World", "organization_id": "a"}, "ok": {"owner_id": "hello worldHello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.json"}, "ok": {"owner_id": "./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abcünïcödé", "organization_id": ".leading"}, "ok": {"owner_id": "abcünïcödé"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "emoji 👍🏽 mix", "organization_id": "abc"}, "ok": {"owner_id": "emoji 👍🏽 mix"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  ", "organization_id": "trailing."}, "ok": {"owner_id": "  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀c", "organization_id": "😀c"}, "ok": {"owner_id": "a😀b😀c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "organization_id": "Hello World./x/**/*.json"}, "ok": {"owner_id": "./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "aa:b:c", "organization_id": "atrailing."}, "ok": {"owner_id": "aa:b:c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "emoji 👍🏽 mix"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀c./x/**/*.json", "organization_id": "a😀b😀c./"}, "ok": {"owner_id": "a😀b😀c./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abc", "organization_id": "😀"}, "ok": {"owner_id": "abc"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  ", "organization_id": ":"}, "ok": {"owner_id": "  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "line1\nline2", "organization_id": "﻿bom"}, "ok": {"owner_id": "line1\nline2"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ns:key.path", "organization_id": "S:KEY.PA"}, "ok": {"owner_id": "ns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "Hello World", "organization_id": "﻿bom"}, "ok": {"owner_id": "Hello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": ":", "organization_id": "a..b"}, "ok": {"owner_id": ":"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ey_n", "organization_id": "key_name-1"}, "ok": {"owner_id": "ey_n"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "Hello World", "organization_id": "a.b.c"}, "ok": {"owner_id": "Hello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "emoji 👍🏽 mix", "organization_id": "HELLO"}, "ok": {"owner_id": "emoji 👍🏽 mix"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "line1\nline2HELLO", "organization_id": "  padded  "}, "ok": {"owner_id": "line1\nline2HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ", "organization_id": "ns:key.pathhello"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c{name} has {count} items"}, "ok": {"owner_id": "a.b.c{name} has {count} items"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hellosrc/a/b.ts", "organization_id": ".ts"}, "ok": {"owner_id": "hellosrc/a/b.ts"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "tab\tseparated", "organization_id": "é"}, "ok": {"owner_id": "tab\tseparated"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "ns:key.path"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "b😀", "organization_id": "a😀b😀c"}, "ok": {"owner_id": "b😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a:b:c"}, "ok": {"owner_id": "a:b:c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "line1\nline2hello", "organization_id": "hello日本語のテキスト"}, "ok": {"owner_id": "line1\nline2hello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  "}, "ok": {"owner_id": "  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  ", "organization_id": "ns:key.path"}, "ok": {"owner_id": "  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "src/a/b.ts", "organization_id": "ab"}, "ok": {"owner_id": "src/a/b.ts"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀", "organization_id": "日本語のテキスト"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "trailing."}, "ok": {"owner_id": "trailing."}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀chello", "organization_id": "src/a/b.ts"}, "ok": {"owner_id": "a😀b😀chello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "abhello", "organization_id": "./x/**/*.json"}, "ok": {"owner_id": "abhello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "emoji 👍🏽 mix"}, "ok": {"owner_id": "emoji 👍🏽 mix"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "ΣΊΣΥΦΟΣns:key.path"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "tab\tseparated"}, "ok": {"owner_id": "tab\tseparated"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "tab\tseparated"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀", "organization_id": "Hello World"}, "ok": {"owner_id": "😀"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "d", "organization_id": "ünïcödé"}, "ok": {"owner_id": "d"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "😀hello", "organization_id": "./x/**/*.json"}, "ok": {"owner_id": "😀hello"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": ":", "organization_id": "日本語のテキスト"}, "ok": {"owner_id": ":"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "éHELLO"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "  padded  ", "organization_id": "  padd"}, "ok": {"owner_id": "  padded  "}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "./x/**/*.json", "organization_id": "ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "./x/**/*.json"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "Hello WorldHello World"}, "ok": {"owner_id": "Hello WorldHello World"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ab", "organization_id": "😀"}, "ok": {"owner_id": "ab"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "{name} has {count} items"}, "ok": {"owner_id": "{name} has {count} items"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a", "organization_id": "İstanbul"}, "ok": {"owner_id": "a"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "tab\tseparatedünïcödé", "organization_id": "nïcöd"}, "ok": {"owner_id": "tab\tseparatedünïcödé"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "src/a/b.ts", "organization_id": "abc  padded  "}, "ok": {"owner_id": "src/a/b.ts"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "trailing."}, "ok": {"owner_id": "trailing."}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "line1\nline2"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "hello world"}, "ok": {"owner_id": "hello world"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b😀c", "organization_id": "İstanbul"}, "ok": {"owner_id": "a😀b😀c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "pat", "organization_id": "ns:key.path"}, "ok": {"owner_id": "pat"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a:b:cns:key.path", "organization_id": "a😀b😀c"}, "ok": {"owner_id": "a:b:cns:key.path"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "HELLO", "organization_id": "hello"}, "ok": {"owner_id": "HELLO"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "héllo wörld", "organization_id": "hello world"}, "ok": {"owner_id": "héllo wörld"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "👍🏽 thumbs", "organization_id": "hello world"}, "ok": {"owner_id": "👍🏽 thumbs"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "日本語", "organization_id": "hello world"}, "ok": {"owner_id": "日本語"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "hello world"}, "ok": {"owner_id": ""}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "é", "organization_id": "hello world"}, "ok": {"owner_id": "é"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "İstanbul", "organization_id": "hello world"}, "ok": {"owner_id": "İstanbul"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "straße", "organization_id": "hello world"}, "ok": {"owner_id": "straße"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ılık ırmak", "organization_id": "hello world"}, "ok": {"owner_id": "ılık ırmak"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "👨‍👩‍👧 family", "organization_id": "hello world"}, "ok": {"owner_id": "👨‍👩‍👧 family"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a b", "organization_id": "hello world"}, "ok": {"owner_id": "a b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "ΣΊΣΥΦΟΣ", "organization_id": "hello world"}, "ok": {"owner_id": "ΣΊΣΥΦΟΣ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a😀b", "organization_id": "hello world"}, "ok": {"owner_id": "a😀b"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "﻿bom", "organization_id": "hello world"}, "ok": {"owner_id": "﻿bom"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a²b x½ y①", "organization_id": "hello world"}, "ok": {"owner_id": "a²b x½ y①"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "aⅠb Ⅻ", "organization_id": "hello world"}, "ok": {"owner_id": "aⅠb Ⅻ"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a𐐀b 𝐀bc", "organization_id": "hello world"}, "ok": {"owner_id": "a𐐀b 𝐀bc"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "कि ٣٤", "organization_id": "hello world"}, "ok": {"owner_id": "कि ٣٤"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "héllo wörld"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "👍🏽 thumbs"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "日本語"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": ""}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "é"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "İstanbul"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "straße"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "ılık ırmak"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "👨‍👩‍👧 family"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "a b"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "ΣΊΣΥΦΟΣ"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "a😀b"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "﻿bom"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "a²b x½ y①"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "aⅠb Ⅻ"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "a𐐀b 𝐀bc"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "a.b.c", "organization_id": "कि ٣٤"}, "ok": {"owner_id": "a.b.c"}, "post": true}
+{"fn": "parsed_organization_id", "args": ["0a000000-0000-4000-8000-000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":1,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0A000000-0000-4000-8000-000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":2,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["{0a000000-0000-4000-8000-000000000001}"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":3,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0a000000000040008000000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":4,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["urn:uuid:0a000000-0000-4000-8000-000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":5,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0a00-0000-0000-4000-8000-000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":6,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["+a000000000040008000000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":7,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["{{0a000000000040008000000000000001}}"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":8,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["uuid:urn:0a000000000040008000000000000001"], "ok": {"$uuid": "0a000000-0000-4000-8000-000000000001"}, "post": true,"from":{"source":"inputs","line":9,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0a0000000000400080000000000000_1"], "ok": {"$uuid": "00a00000-0000-0400-0800-000000000001"}, "post": true,"from":{"source":"inputs","line":10,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0a0000000000400080000000000000__"], "ok": null, "post": true,"from":{"source":"inputs","line":11,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["_a000000000040008000000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":12,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": [""], "ok": null, "post": true,"from":{"source":"inputs","line":13,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["x"], "ok": null, "post": true,"from":{"source":"inputs","line":14,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": [" 0a000000-0000-4000-8000-000000000001 "], "ok": null, "post": true,"from":{"source":"inputs","line":15,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0x00000000400080000000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":16,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0x0000000040008000000000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":17,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0x_000000400080000000000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":18,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["-a000000000040008000000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":19,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["g0000000000040008000000000000001"], "ok": null, "post": true,"from":{"source":"inputs","line":20,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["ffffffffffffffffffffffffffffffff"], "ok": {"$uuid": "ffffffff-ffff-ffff-ffff-ffffffffffff"}, "post": true,"from":{"source":"inputs","line":21,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": [" 0a00000000004000800000000000001"], "ok": {"$uuid": "00a00000-0000-0400-0800-000000000001"}, "post": true,"from":{"source":"inputs","line":22,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "parsed_organization_id", "args": ["0a00000000004000800000000000001 "], "ok": {"$uuid": "00a00000-0000-0400-0800-000000000001"}, "post": true,"from":{"source":"inputs","line":23,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "0a000000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":24,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "0A000000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":25,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "{0a000000-0000-4000-8000-000000000001}"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":26,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "0a000000000040008000000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":27,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "urn:uuid:0a000000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":28,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "0a00-0000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":29,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", ""], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":30,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["recorder-user", "x"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":31,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "0a000000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":32,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "0A000000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":33,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "{0a000000-0000-4000-8000-000000000001}"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":34,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "0a000000000040008000000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":35,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "urn:uuid:0a000000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":36,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "0a00-0000-0000-4000-8000-000000000001"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":37,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", ""], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":38,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": ["", "x"], "error": "TypeError: stamp() takes 0 positional arguments but 2 were given", "post": true,"from":{"source":"inputs","line":39,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "0a000000-0000-4000-8000-000000000001"}, "ok": {"owner_id": "recorder-user", "organization_id": {"$uuid": "0a000000-0000-4000-8000-000000000001"}}, "post": true,"from":{"source":"inputs","line":40,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "0A000000-0000-4000-8000-000000000001"}, "ok": {"owner_id": "recorder-user", "organization_id": {"$uuid": "0a000000-0000-4000-8000-000000000001"}}, "post": true,"from":{"source":"inputs","line":41,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "urn:uuid:0a000000-0000-4000-8000-000000000001"}, "ok": {"owner_id": "recorder-user", "organization_id": {"$uuid": "0a000000-0000-4000-8000-000000000001"}}, "post": true,"from":{"source":"inputs","line":42,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "0a0000000000400080000000000000_1"}, "ok": {"owner_id": "recorder-user", "organization_id": {"$uuid": "00a00000-0000-0400-0800-000000000001"}}, "post": true,"from":{"source":"inputs","line":43,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": ""}, "ok": {"owner_id": "recorder-user"}, "post": true,"from":{"source":"inputs","line":44,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "x"}, "ok": {"owner_id": "recorder-user"}, "post": true,"from":{"source":"inputs","line":45,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user", "organization_id": "not-a-uuid"}, "ok": {"owner_id": "recorder-user"}, "post": true,"from":{"source":"inputs","line":46,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "0a000000-0000-4000-8000-000000000001"}, "ok": {"owner_id": "", "organization_id": {"$uuid": "0a000000-0000-4000-8000-000000000001"}}, "post": true,"from":{"source":"inputs","line":47,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "0A000000-0000-4000-8000-000000000001"}, "ok": {"owner_id": "", "organization_id": {"$uuid": "0a000000-0000-4000-8000-000000000001"}}, "post": true,"from":{"source":"inputs","line":48,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "urn:uuid:0a000000-0000-4000-8000-000000000001"}, "ok": {"owner_id": "", "organization_id": {"$uuid": "0a000000-0000-4000-8000-000000000001"}}, "post": true,"from":{"source":"inputs","line":49,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "0a0000000000400080000000000000_1"}, "ok": {"owner_id": "", "organization_id": {"$uuid": "00a00000-0000-0400-0800-000000000001"}}, "post": true,"from":{"source":"inputs","line":50,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": ""}, "ok": {"owner_id": ""}, "post": true,"from":{"source":"inputs","line":51,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "x"}, "ok": {"owner_id": ""}, "post": true,"from":{"source":"inputs","line":52,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "", "organization_id": "not-a-uuid"}, "ok": {"owner_id": ""}, "post": true,"from":{"source":"inputs","line":53,"file":"rust/tenant-scope-rs/inputs.jsonl"}}
+{"fn": "stamp", "args": [], "kwargs": {"owner_id": "recorder-user"}, "ok": {"owner_id": "recorder-user"}, "post": true,"from":{"source":"inputs","line":54,"file":"rust/tenant-scope-rs/inputs.jsonl"}}

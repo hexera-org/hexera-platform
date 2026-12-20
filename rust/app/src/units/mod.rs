@@ -13,6 +13,7 @@ mod api_key;
 mod intake_formats;
 mod pagination;
 mod projects;
+mod tenant_scope;
 
 /// `RUST_ANYTHING_UNIT_<NAME>=original` sends that unit back to the original.
 fn sent_to_original(unit: &str) -> bool {
@@ -106,6 +107,14 @@ pub fn router() -> Router<Original> {
             "/api/v1/credits/history",
             get(route_5).fallback(original::proxy),
         )
+        .route(
+            "/api/v1/organization",
+            get(route_9).fallback(original::proxy),
+        )
+        .route(
+            "/api/v1/organization/repair-settings",
+            get(route_10).put(route_11).fallback(original::proxy),
+        )
         .route("/api/v1/projects", get(route_1).fallback(original::proxy))
         .route(
             "/api/v1/projects/{session_id}",
@@ -187,6 +196,37 @@ async fn route_8(State(original): State<Original>, req: Request) -> Response {
     api_key::handle(
         "DELETE /api/v1/api-keys/{key_id}",
         path_params("/api/v1/api-keys/{key_id}", req.uri().path()),
+        req,
+    )
+    .await
+}
+
+async fn route_9(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TENANT_SCOPE") {
+        return original::proxy(State(original), req).await;
+    }
+    tenant_scope::handle("GET /api/v1/organization", HashMap::new(), req).await
+}
+
+async fn route_10(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TENANT_SCOPE") {
+        return original::proxy(State(original), req).await;
+    }
+    tenant_scope::handle(
+        "GET /api/v1/organization/repair-settings",
+        HashMap::new(),
+        req,
+    )
+    .await
+}
+
+async fn route_11(State(original): State<Original>, req: Request) -> Response {
+    if sent_to_original("TENANT_SCOPE") {
+        return original::proxy(State(original), req).await;
+    }
+    tenant_scope::handle(
+        "PUT /api/v1/organization/repair-settings",
+        HashMap::new(),
         req,
     )
     .await

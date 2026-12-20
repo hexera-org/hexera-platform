@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/persistence/repositories/tenant_scope.py",
+  "files": 1,
+  "fingerprint": "943ec52a0053fd1a",
+  "file_sha256": {
+    "src/meshpipeline/persistence/repositories/tenant_scope.py": "b6d29efbcae24fbd30e9c5ef84e9af6faa02dfb1d2f90bd9e4b37735ac54d42a"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 499,
+  "cases_hash": "86514eda6e844641",
+  "coverage": {
+    "lines": 20,
+    "reached": 16,
+    "files": [
+      {
+        "file": "src/meshpipeline/persistence/repositories/tenant_scope.py",
+        "lines": 20,
+        "reached": 16,
+        "missed": "41-44"
+      }
+    ]
+  },
+  "generated": 499,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/tenant-scope-rs",
+      "--messages",
+      "--inputs",
+      "rust/tenant-scope-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}

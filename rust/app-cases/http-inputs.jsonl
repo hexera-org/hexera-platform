@@ -252,6 +252,22 @@
 {"name": "post-api-key-name-number", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": 7}"}
 {"name": "post-api-key-bearer", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json", "Authorization": "Bearer hx_live_AbCdEf123456_notthesecret"}, "body": "{}"}
 {"name": "post-api-key-no-org", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "nobody@example.com", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-organization-member", "method": "GET", "path": "/api/v1/organization", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-repair-settings-member", "method": "GET", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-organization-owner", "method": "GET", "path": "/api/v1/organization", "headers": {"X-User-Id": "recorder@example.com"}}
+{"name": "get-repair-settings-owner", "method": "GET", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com"}}
+{"name": "get-organization-other", "method": "GET", "path": "/api/v1/organization", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-repair-settings-other", "method": "GET", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "get-organization-none", "method": "GET", "path": "/api/v1/organization", "headers": {"X-User-Id": "nobody@example.com"}}
+{"name": "get-repair-settings-none", "method": "GET", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "nobody@example.com"}}
+{"name": "put-repair-settings-owner-on", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": true}"}
+{"name": "put-repair-settings-owner-off", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": false}"}
+{"name": "put-repair-settings-member", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": true}"}
+{"name": "put-repair-settings-none", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "nobody@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": true}"}
+{"name": "put-repair-settings-owner-yes-string", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": \"yes\"}"}
+{"name": "put-repair-settings-owner-missing", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "put-repair-settings-owner-number", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": 5}"}
+{"name": "put-repair-settings-owner-extra", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder@example.com", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": true, \"x\": 1}"}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

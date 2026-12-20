@@ -47,6 +47,18 @@
         "DELETE /api/v1/api-keys/{key_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_API_KEY"
+    },
+    {
+      "name": "tenant-scope",
+      "crate": "tenant-scope-rs",
+      "path": "../tenant-scope-rs",
+      "commands": [],
+      "routes": [
+        "GET /api/v1/organization",
+        "GET /api/v1/organization/repair-settings",
+        "PUT /api/v1/organization/repair-settings"
+      ],
+      "switch": "RUST_ANYTHING_UNIT_TENANT_SCOPE"
     }
   ],
   "kind": "http",

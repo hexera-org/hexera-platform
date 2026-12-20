@@ -1,0 +1,1 @@
+{"detail":[{"type":"bool_parsing","loc":["body","auto_accept_repairs"],"msg":"Input should be a valid boolean, unable to interpret input","input":5}]}
