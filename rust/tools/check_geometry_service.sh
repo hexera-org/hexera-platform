@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at and
 # POST /api/v1/simulation/{job}/faces/at (a finished run's face pick), GET .../check/thickness and .../check/plan-sizes (with the check on; wall_map.payload, plan_sizes.next_payload) and
-# GET .../check/model (the "Your model" panel, model_spec.view) asked of
+# GET .../check/model (the "Your model" panel, model_spec.view) and GET .../check (the stage's main read) asked of
 # the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
 # (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
 # s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
@@ -32,6 +32,9 @@ UPDATE chat_sessions SET messages = '[{"role": "user", "content": "Static load o
   {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a solid part for structural analysis (FEA)."}]'
  WHERE id IN ('0a5e0000-0000-4000-8000-000000000008', '0a5e0000-0000-4000-8000-000000000002');
 UPDATE chat_sessions SET purpose = 'structural', dimensionality = '2D' WHERE id = '0a5e0000-0000-4000-8000-000000000002';
+UPDATE chat_sessions SET messages = '[{"role": "user", "content": "Air flows through the heat exchanger"},
+  {"role": "assistant", "content": "GEOMETRY CHECK (confirmed by the user): a fluid domain for internal flow."}]'
+ WHERE id = '0a5e0000-0000-4000-8000-000000000004';
 SQL
 "$ROOT/.venv/bin/python" -I - <<'PY'
 import json, sys
@@ -79,6 +82,25 @@ for n, size in (("8", [100.0, 50.0, 3.0]), ("2", [40.0, 20.0, 2.0])):
         get_object_store().upload_file(local_path=path, object_key=check_object_key(other, "scout.json"))
     SPEC.save(other, {"read": read, "edits": [{"path": "bodies.Part_1.material", "value": "aluminium"}], "key": "x"})
 print("model panels kept for s8, s2")
+# the stage's main read (GET .../check): a scout queued long ago with no worker (time-boxed to failed), a failed
+# check, and a ready flow part with a picture (presigned) and its skin
+def put(sid_n, name, record):
+    other = "0a5e0000-0000-4000-8000-00000000000" + sid_n
+    with tempfile.TemporaryDirectory() as tmp:
+        path = pathlib.Path(tmp) / "f"
+        path.write_text(json.dumps(record))
+        get_object_store().upload_file(local_path=path, object_key=check_object_key(other, name))
+    return other
+put("3", "scout.json", {"status": "pending", "written_at": 1000.0, "source": {"kind": "upload"}})
+put("7", "scout.json", {"status": "failed", "reason": "The file could not be read.", "step": "scout"})
+s4 = "0a5e0000-0000-4000-8000-000000000004"
+put("4", "scout.json", {"status": "ready", "written_at": 1000.0, "check_mode": "flow",
+                        "proposal": {"part": "Heat exchanger", "size_mm": [120.0, 80.0, 40.0], "up_axis": "+z"},
+                        "snapshots": [{"name": "iso", "facing": [1, 1, 1], "object_key": check_object_key(s4, "iso.png")}],
+                        "skin_key": check_object_key(s4, "skin.json"),
+                        "facts": {"scale_to_m": 0.001, "upload_name": "Wärmetauscher.step", "solids": 1}})
+put("4", "confirmed.json", {"repair_goal": "fidelity", "repair_auto_accept": True})
+print("stage checks kept for s3, s4, s7")
 PY
 
 "$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/gs-python.log" 2>&1 & PY=$!
@@ -89,7 +111,7 @@ wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/heal
 for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/18300) 2>/dev/null && break; sleep 1; done
 
 FALLBACKS="$FALLBACKS" "$ROOT/.venv/bin/python" -I - <<'PY'
-import json, os, sys, urllib.error, urllib.request
+import json, os, re, sys, urllib.error, urllib.request
 G = "/api/v1/geometry/"
 S5, S6, S1 = ("0a5e0000-0000-4000-8000-00000000000" + n for n in "561")
 SB = "0b5e0000-0000-4000-8000-000000000001"
@@ -108,15 +130,17 @@ RUN = [(J5, {"point_m": [0.005, 0.005, 0.0]}), (J5, {"point_m": [0.005, 0.005, 0
 CASES += [("run:" + j, b) for j, b in RUN]
 S8, S2 = "0a5e0000-0000-4000-8000-000000000008", "0a5e0000-0000-4000-8000-000000000002"
 CASES += [(sid, "model") for sid in (S8, S2, S5, S6, S1, SB, "0a5e0000-0000-4000-8000-000000000003", "x" + S5)]
+CASES += [(sid, "check") for sid in (S5, S6, S1, SB, S8, S2) + tuple("0a5e0000-0000-4000-8000-00000000000" + n
+                                                                   for n in "347")]
 LEFT = 4  # the two bodies pydantic judges, and the two the finished-run pick leaves to Python (a string, a list)
 def ask(port, sid, body):
     if sid.startswith("run:"):
         req = urllib.request.Request(f"http://127.0.0.1:{port}/api/v1/simulation/{sid[4:]}/faces/at",
                                      data=json.dumps(body).encode(),
                                      headers={"X-User-Id": "recorder-user", "Content-Type": "application/json"})
-    elif body is None or body in ("sizes", "model"):
-        view = {None: "thickness", "sizes": "plan-sizes", "model": "model"}[body]
-        req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/{view}",
+    elif body is None or body in ("sizes", "model", "check"):
+        view = {None: "check/thickness", "sizes": "check/plan-sizes", "model": "check/model", "check": "check"}[body]
+        req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/{view}",
                                      headers={"X-User-Id": "recorder-user"})
     else:
         req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/faces/at", data=json.dumps(body).encode(),
@@ -125,7 +149,8 @@ def ask(port, sid, body):
         r = urllib.request.urlopen(req)
     except urllib.error.HTTPError as e:
         r = e
-    return r.status, r.read().decode()
+    # a presigned picture link is signed at the second it is made: its query is not compared
+    return r.status, re.sub(r'(https?://[^"?]+)\?[^"]*', r"\1?<signed>", r.read().decode())
 bad = 0
 for sid, body in CASES:
     py, rs = ask(18100, sid, body), ask(18200, sid, body)

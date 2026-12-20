@@ -360,6 +360,32 @@ pub async fn plan_sizes(session_id: uuid::Uuid, req: Request) -> Response {
     .await
 }
 
+/// The prelude of a route the geometry service answers: the rate limit, the credential, then the session must be the
+/// caller's (`_owned_session`'s 404). The caller's principal, or the response that ends the request.
+async fn owned_caller(session_id: uuid::Uuid, req: Request) -> Result<auth::Principal, Response> {
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return Err(limited);
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return Err(res),
+        Credential::Proxy => {
+            return Err(python_api::server_error(
+                "geometry_files",
+                "unexpected credential",
+            ));
+        }
+    };
+    match owned(&p, session_id).await {
+        Ok(true) => Ok(p),
+        Ok(false) => Err(refused(StatusCode::NOT_FOUND, "Session not found")),
+        Err(e) => Err(python_api::server_error("geometry_files", e)),
+    }
+}
+
 /// A stage view the geometry service computes for an owned session: its value, or the route's 404 for None.
 async fn stage_view(
     session_id: uuid::Uuid,
@@ -367,23 +393,8 @@ async fn stage_view(
     function: &str,
     missing: &str,
 ) -> Response {
-    let counted = crate::rate_limit::plan(&req);
-    let headers = req.headers().clone();
-    drop(req);
-    if let Some(limited) = crate::rate_limit::enforce(counted).await {
-        return limited;
-    }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => {
-            return python_api::server_error("geometry_files", "unexpected credential");
-        }
-    };
-    match owned(&p, session_id).await {
-        Ok(true) => {}
-        Ok(false) => return refused(StatusCode::NOT_FOUND, "Session not found"),
-        Err(e) => return python_api::server_error("geometry_files", e),
+    if let Err(res) = owned_caller(session_id, req).await {
+        return res;
     }
     let args = json!({ "session_id": session_id.hyphenated().to_string() });
     match crate::geometry::call(function, &args).await {
@@ -396,27 +407,28 @@ async fn stage_view(
 /// `GET /api/v1/geometry/{session_id}/check/model` (`get_check_model`): the "Your model" panel, drawn by the geometry
 /// service (`model_spec.view`, and `_panel_for`'s engineer rule). The caller has checked a service is configured.
 pub async fn model_panel(session_id: uuid::Uuid, req: Request) -> Response {
-    let counted = crate::rate_limit::plan(&req);
-    let headers = req.headers().clone();
-    drop(req);
-    if let Some(limited) = crate::rate_limit::enforce(counted).await {
-        return limited;
-    }
-    let p = match auth::resolve(&headers).await {
-        Credential::Resolved(p) => p,
-        Credential::Refused(res) => return res,
-        Credential::Proxy => {
-            return python_api::server_error("geometry_files", "unexpected credential");
-        }
-    };
-    match owned(&p, session_id).await {
-        Ok(true) => {}
-        Ok(false) => return refused(StatusCode::NOT_FOUND, "Session not found"),
-        Err(e) => return python_api::server_error("geometry_files", e),
+    if let Err(res) = owned_caller(session_id, req).await {
+        return res;
     }
     let args = json!({ "session_id": session_id.hyphenated().to_string() });
     match crate::geometry::call("model_panel", &args).await {
         Ok(panel) => python_api::json(StatusCode::OK, &panel),
+        Err(e) => python_api::server_error("geometry_files", e),
+    }
+}
+
+/// `GET /api/v1/geometry/{session_id}/check` with the check on (`get_check`): the stage's main read, as the geometry
+/// service builds it for the caller (the stored check, its time box, the FEA view, the live line, the repair choice).
+/// The caller has checked a service is configured and the switch is on.
+pub async fn stage_check(session_id: uuid::Uuid, req: Request) -> Response {
+    let p = match owned_caller(session_id, req).await {
+        Ok(p) => p,
+        Err(res) => return res,
+    };
+    let args = json!({ "session_id": session_id.hyphenated().to_string(), "owner_id": p.owner_id,
+                       "organization_id": p.organization_id });
+    match crate::geometry::call("stage_check", &args).await {
+        Ok(payload) => python_api::json(StatusCode::OK, &payload),
         Err(e) => python_api::server_error("geometry_files", e),
     }
 }

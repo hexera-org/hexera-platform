@@ -40,10 +40,12 @@ step at a time through `rust/capped.sh`).
      build-ledger-data. When repair-report passes, wire `/repair/report.html`; when build-ledger-data passes, the
      builds outputs/fields/series/spreads/histogram/surface/grid-surface/compare routes.
   2. The geometry service (ADR-012, accepted): served by runtime/geometry_service.py, called by rust/app/src/geometry.rs,
-     each function checked against the in-process call by check_geometry_service.sh (39 requests). Done: face_at and
+     each function checked against the in-process call by check_geometry_service.sh (48 requests). Done: face_at and
      face_among (both faces/at routes), wall_map.payload (Thickness), plan_sizes.next_payload (Sizes), model_spec.view
-     ("Your model", GET .../check/model). Next: the stage's fea view (GET .../check, .../check/parts), cad unit evidence
-     for upload finalize and step-file. Putting the service in the worker image and deploying it is a human's step.
+     ("Your model", GET .../check/model), and the stage's main read GET .../check with the check on (the service runs
+     get_check's own body for the caller Rust resolved; its pure pieces - time_boxed, progress_view, stage_route,
+     fea_view, unit_suggestion - are still Python and are units to port). Next: cad unit evidence for upload finalize
+     and step-file. GET .../check/parts waits for the intake agent (step 3): it writes the reply owed. Putting the service in the worker image and deploying it is a human's step.
   3. The agents over rust/model-inference (ADR-004: plain Rust state machines): the intake agent first (chat
      message, card, history), then the engineer; each checked against canned provider answers.
   4. Before the lift: present the obligation registry's out-of-scope families (engines/, cad/, the frontend,

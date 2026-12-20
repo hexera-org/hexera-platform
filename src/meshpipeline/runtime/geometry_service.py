@@ -116,10 +116,20 @@ async def _model_panel(args: dict):
     return got
 
 
+async def _stage_check(args: dict):
+    """`api/v1/geometry.get_check`, the stage's main read, for the caller the backend resolved and found owns the
+    session: the route's own body, called with its arguments (one definition of the check as served)."""
+    import uuid
+
+    from meshpipeline.api.v1.geometry import get_check
+    return await get_check(uuid.UUID(str(args["session_id"])), str(args["owner_id"]), str(args["organization_id"]))
+
+
 #: The functions served, by name: each takes the decoded arguments and returns a JSON-able value (None included).
 #: An async one is awaited; a plain one runs in a thread, as the API route runs it.
 FUNCTIONS = {"face_at": _face_at, "face_among": _face_among, "wall_map": _wall_map, "plan_sizes": _plan_sizes,
-             "finished_face": _finished_face, "model_panel": _model_panel}
+             "finished_face": _finished_face, "model_panel": _model_panel,
+             "stage_check": _stage_check}
 
 
 def _token() -> str:

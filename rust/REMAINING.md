@@ -79,7 +79,8 @@ ordering, float sums. They need careful units of their own (application/face_pic
 - (the Thickness and Sizes views are in Rust through the geometry service when it is configured; the Sizes view's
   check covers its no-plan and ownership answers only, as no seeded session holds a plan face by face; the "Your
   model" panel, `GET .../check/model`, is in Rust the same way: model_spec.view and the engineer's solid-path rule),
-  `.../check/parts`, `GET /api/v1/geometry/{session_id}/check` (the stage's main read).
+  `.../check/parts` (the intake agent's owed reply: step 3). `GET /api/v1/geometry/{session_id}/check` is in Rust
+  through the service (get_check's body run there; its pure pieces are units still to port).
 
 ## Scale
 
