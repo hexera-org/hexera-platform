@@ -2,7 +2,7 @@ From 7ecc19c2a60e5204e7989d6bf04030e98bcb9db2 Mon Sep 17 00:00:00 2001
 From: Raymond-dev-546730
  <201197031+Raymond-dev-546730@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 06:04:01 -0800
-Subject: [PATCH 3/3] cache: a crate whose path dependency builds a cdylib
+Subject: [PATCH 1/2] cache: a crate whose path dependency builds a cdylib
  never shares the target folder with that dependency's owner
 
 ---
@@ -125,6 +125,256 @@ index 72c7b21..37b2a5c 100644
 +        );
 +        assert!(target_in(&shared, &other).unwrap().shared);
 +        std::fs::remove_dir_all(root).unwrap();
++    }
++
+     #[test]
+     fn a_crate_taking_over_a_name_never_reuses_the_last_owners_build() {
+         let root = scratch("takeover");
+-- 
+2.53.0
+
+From 3a035934429071f687481fa1a1d2772fc27fc142 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:12:58 -0800
+Subject: [PATCH 2/2] review fixes for 0014: transitive path dependencies, an
+ unreadable manifest builds alone, a taken-over dependency name forgets the
+ last owner's units; staticlib is hashed
+
+---
+ src/cache.rs | 183 ++++++++++++++++++++++++++++++++++++++++++---------
+ 1 file changed, 152 insertions(+), 31 deletions(-)
+
+diff --git a/src/cache.rs b/src/cache.rs
+index 37b2a5c..85c2ab3 100644
+--- a/src/cache.rs
++++ b/src/cache.rs
+@@ -99,6 +99,13 @@ pub fn target_in(shared: &Path, crate_dir: &Path) -> Result<Target> {
+         if !owners.contains_key(&keys[0]) {
+             forget_builds(shared, &keys[0]);
+         }
++        // a dependency's library name newly taken: its last owner's units (built with that
++        // owner's features) must not look fresh to this crate's build
++        for (package, lib) in dependency_names(&me) {
++            if !owners.contains_key(&lib) {
++                forget_builds(shared, &package);
++            }
++        }
+         for n in keys {
+             owners.insert(n, me.clone());
+         }
+@@ -207,16 +214,14 @@ fn names(crate_dir: &Path) -> Option<Vec<String>> {
+     if lib != names[0] {
+         names.push(lib);
+     }
+-    // A path dependency that builds a cdylib, dylib or staticlib is written to `release/deps`
++    // A path dependency that builds a cdylib or dylib, at any depth, is written to `release/deps`
+     // under its library name alone, with no hash for the features it was built with: this crate's
+     // build of it (without the dependency's `python-module`, say) lands on the file the
+     // dependency's own build left there, and cargo, finding that unit fresh, copies the wrong
+     // library up for the dependency's next build. So that name is this crate's too, and a crate
+-    // whose dependency owns it builds in its own `target/`.
+-    for dep in path_dependencies(&doc, crate_dir) {
+-        let Some(dep_lib) = unhashed_library(&dep) else {
+-            continue;
+-        };
++    // whose dependency owns it builds in its own `target/`. A dependency whose manifest cannot be
++    // read is one this cannot rule out: the crate then names nothing and builds in its own.
++    for (_, dep_lib) in unhashed_dependencies(&doc, crate_dir)? {
+         if !names.contains(&dep_lib) {
+             names.push(dep_lib);
+         }
+@@ -224,31 +229,60 @@ fn names(crate_dir: &Path) -> Option<Vec<String>> {
+     Some(names)
+ }
+ 
+-/// The library name of a crate whose `crate-type` builds a cdylib, dylib or staticlib.
+-fn unhashed_library(crate_dir: &Path) -> Option<String> {
+-    let text = std::fs::read_to_string(crate_dir.join("Cargo.toml")).ok()?;
+-    let doc: toml_edit::DocumentMut = text.parse().ok()?;
+-    let package = doc.get("package")?.get("name")?.as_str()?;
+-    let lib = doc.get("lib");
+-    let unhashed = lib
+-        .and_then(|l| l.get("crate-type"))
+-        .and_then(|t| t.as_array())
+-        .is_some_and(|types| {
+-            types
+-                .iter()
+-                .filter_map(|t| t.as_str())
+-                .any(|t| matches!(t, "cdylib" | "dylib" | "staticlib"))
+-        });
+-    unhashed.then(|| {
+-        lib.and_then(|l| l.get("name"))
+-            .and_then(|n| n.as_str())
+-            .map_or_else(|| package.replace('-', "_"), str::to_string)
+-    })
++/// `unhashed_dependencies` of the crate's manifest; none when it cannot be read.
++fn dependency_names(crate_dir: &Path) -> Vec<(String, String)> {
++    std::fs::read_to_string(crate_dir.join("Cargo.toml"))
++        .ok()
++        .and_then(|text| text.parse::<toml_edit::DocumentMut>().ok())
++        .and_then(|doc| unhashed_dependencies(&doc, crate_dir))
++        .unwrap_or_default()
++}
++
++/// `(package, library)` of every path dependency, direct or through other path dependencies,
++/// whose `crate-type` builds a cdylib or dylib (the kinds cargo files without a hash). `None` when
++/// a path dependency's manifest cannot be read or names no package.
++fn unhashed_dependencies(
++    doc: &toml_edit::DocumentMut,
++    crate_dir: &Path,
++) -> Option<Vec<(String, String)>> {
++    let mut found = Vec::new();
++    let mut seen = std::collections::BTreeSet::new();
++    let mut todo = path_dependencies(doc, crate_dir, true);
++    while let Some(dep) = todo.pop() {
++        if !seen.insert(dep.clone()) {
++            continue;
++        }
++        let text = std::fs::read_to_string(dep.join("Cargo.toml")).ok()?;
++        let dep_doc: toml_edit::DocumentMut = text.parse().ok()?;
++        let package = dep_doc.get("package")?.get("name")?.as_str()?.to_string();
++        let lib = dep_doc.get("lib");
++        let unhashed = lib
++            .and_then(|l| l.get("crate-type"))
++            .and_then(|t| t.as_array())
++            .is_some_and(|types| {
++                types
++                    .iter()
++                    .filter_map(|t| t.as_str())
++                    .any(|t| matches!(t, "cdylib" | "dylib"))
++            });
++        if unhashed {
++            let lib = lib
++                .and_then(|l| l.get("name"))
++                .and_then(|n| n.as_str())
++                .map_or_else(|| package.replace('-', "_"), str::to_string);
++            found.push((package, lib));
++        }
++        // a dependency's own dev-dependencies are not built for this crate
++        todo.extend(path_dependencies(&dep_doc, &dep, false));
++    }
++    Some(found)
+ }
+ 
+-/// The folders of the crate's path dependencies, of every kind and target.
+-fn path_dependencies(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> Vec<PathBuf> {
+-    const KINDS: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
++/// The folders of the crate's path dependencies, of every target; dev-dependencies only with
++/// `dev`.
++fn path_dependencies(doc: &toml_edit::DocumentMut, crate_dir: &Path, dev: bool) -> Vec<PathBuf> {
++    const KINDS: [&str; 3] = ["dependencies", "build-dependencies", "dev-dependencies"];
++    let kinds = if dev { &KINDS[..] } else { &KINDS[..2] };
+     let targets = doc
+         .get("target")
+         .and_then(|t| t.as_table_like())
+@@ -257,7 +291,7 @@ fn path_dependencies(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> Vec<Path
+     std::iter::once(doc.as_item())
+         .chain(targets)
+         .flat_map(|item| {
+-            KINDS
++            kinds
+                 .iter()
+                 .filter_map(|kind| item.get(kind)?.as_table_like())
+         })
+@@ -271,7 +305,7 @@ fn path_dependencies(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> Vec<Path
+ }
+ 
+ fn has_inner_path_dependency(doc: &toml_edit::DocumentMut, crate_dir: &Path) -> bool {
+-    path_dependencies(doc, crate_dir)
++    path_dependencies(doc, crate_dir, true)
+         .iter()
+         .any(|dep| dep.starts_with(crate_dir))
+ }
+@@ -537,6 +571,93 @@ mod tests {
+         std::fs::remove_dir_all(root).unwrap();
+     }
+ 
++    fn manifest(dir: &Path, text: &str) {
++        std::fs::create_dir_all(dir).unwrap();
++        std::fs::write(dir.join("Cargo.toml"), text).unwrap();
++    }
++
++    const CDYLIB: &str = "[package]\nname = \"plain-rs\"\nversion = \"0.1.0\"\n\n[lib]\nname = \"plainlib\"\ncrate-type = [\"cdylib\", \"rlib\"]\n";
++
++    #[test]
++    fn a_cdylib_reached_through_other_path_dependencies_is_claimed_too() {
++        let root = scratch("cdylib-transitive");
++        let shared = root.join("shared");
++        manifest(&root.join("plain"), CDYLIB);
++        manifest(
++            &root.join("mid"),
++            "[package]\nname = \"mid-rs\"\nversion = \"0.1.0\"\n\n[target.'cfg(unix)'.build-dependencies]\nrenamed = { package = \"plain-rs\", path = \"../plain\" }\n",
++        );
++        manifest(
++            &root.join("top"),
++            "[package]\nname = \"top-rs\"\nversion = \"0.1.0\"\n\n[dependencies]\nmid-rs = { path = \"../mid\" }\n",
++        );
++        assert!(target_in(&shared, &root.join("plain")).unwrap().shared);
++        assert!(
++            !target_in(&shared, &root.join("top")).unwrap().shared,
++            "top-rs builds plainlib through mid-rs"
++        );
++        assert!(
++            !target_in(&shared, &root.join("mid")).unwrap().shared,
++            "mid-rs builds it directly"
++        );
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
++    #[test]
++    fn a_dependency_whose_manifest_cannot_be_read_never_lets_the_crate_share() {
++        let root = scratch("cdylib-unreadable");
++        let shared = root.join("shared");
++        manifest(&root.join("plain"), "[package\nname = ");
++        manifest(
++            &root.join("report"),
++            "[package]\nname = \"report-rs\"\nversion = \"0.1.0\"\n\n[dependencies]\nplain-rs = { path = \"../plain\" }\n",
++        );
++        let got = target_in(&shared, &root.join("report")).unwrap();
++        assert_eq!(
++            (got.dir, got.shared),
++            (root.join("report").join("target"), false)
++        );
++        std::fs::remove_dir_all(root).unwrap();
++    }
++
++    #[test]
++    fn the_first_of_a_cdylib_and_its_dependent_keeps_the_folder_and_a_takeover_forgets() {
++        let root = scratch("cdylib-order");
++        let shared = root.join("shared");
++        let (plain, report) = (root.join("plain"), root.join("report"));
++        manifest(&plain, CDYLIB);
++        manifest(
++            &report,
++            "[package]\nname = \"report-rs\"\nversion = \"0.1.0\"\n\n[dependencies]\nplain-rs = { path = \"../plain\" }\n",
++        );
++        // the dependent first: it holds the dependency's library name, the dependency builds alone
++        assert!(target_in(&shared, &report).unwrap().shared);
++        assert!(!target_in(&shared, &plain).unwrap().shared);
++
++        // another owner of plainlib had built here; once the name is free and the dependent takes
++        // it, those units are forgotten
++        let root2 = scratch("cdylib-takeover");
++        let shared2 = root2.join("shared");
++        let (plain2, report2) = (root2.join("plain"), root2.join("report"));
++        manifest(&plain2, CDYLIB);
++        assert!(target_in(&shared2, &plain2).unwrap().shared);
++        let stale = shared2.join("release/.fingerprint/plain-rs-0123abcd");
++        std::fs::create_dir_all(&stale).unwrap();
++        std::fs::remove_dir_all(&plain2).unwrap();
++        manifest(&root2.join("other-plain"), CDYLIB);
++        manifest(
++            &report2,
++            "[package]\nname = \"report-rs\"\nversion = \"0.1.0\"\n\n[dependencies]\nplain-rs = { path = \"../other-plain\" }\n",
++        );
++        assert!(target_in(&shared2, &report2).unwrap().shared);
++        assert!(
++            !stale.exists(),
++            "the gone owner's build of plainlib was forgotten"
++        );
++        std::fs::remove_dir_all(root).unwrap();
++        std::fs::remove_dir_all(root2).unwrap();
 +    }
 +
      #[test]

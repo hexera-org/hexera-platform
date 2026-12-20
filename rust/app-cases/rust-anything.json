@@ -19,6 +19,12 @@
     "db_reset": "/home/raymondl/hexera-platform/rust/tools/db_reset.sh"
   },
   "recorded": [
+    "cors-decide-blank-actor",
+    "cors-get-projects",
+    "cors-get-simulation-missing",
+    "cors-get-surface-gzip",
+    "cors-options-no-acrm",
+    "cors-preflight",
     "delete-api-key-active",
     "delete-api-key-already-revoked",
     "delete-api-key-other-org",

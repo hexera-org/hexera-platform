@@ -2,8 +2,8 @@
 
 Build: `/home/raymondl/hexera-platform/rust/app/target/debug/run_api`
 
-Passed: 870/870
+Passed: 876/876
 
-Fallback rate: 58.4% (508/870 cases answered by the original)
+Fallback rate: 23.7% (208/876 cases answered by the original)
 
 Every case matches.

@@ -24,6 +24,11 @@ pub fn with_security_headers(mut res: Response) -> Response {
 #[derive(Clone, Copy)]
 pub struct AnsweredHere;
 
+/// Marks the blameless 500: Starlette sends it from its outermost layer, outside the CORS
+/// middleware as well as the app's own, so it carries neither's headers.
+#[derive(Clone, Copy)]
+struct Blameless;
+
 /// How a float is written in a JSON body. FastAPI renders a route that has a return annotation or
 /// a `response_model` with pydantic-core (`1e-5` -> `0.00001`, `1.5e-7`, `1e16`), and every other
 /// body (`JSONResponse`, an unannotated route, an error) with `json.dumps` (`1e-05`, `1.5e-07`,
@@ -154,6 +159,57 @@ pub fn server_error(route: &str, e: impl std::fmt::Display) -> Response {
     )
         .into_response();
     res.extensions_mut().insert(AnsweredHere);
+    res.extensions_mut().insert(Blameless);
+    res
+}
+
+/// `CORSMiddleware` as `api/app.py` adds it (`allow_origins=CORS_ORIGINS.split(",")`, credentials
+/// unless `*` is among them, every method and header) for the answers given here; it is the
+/// outermost middleware, so a 429 gets its headers too. A preflight (`OPTIONS` with
+/// `Access-Control-Request-Method`) is never answered here: every unit leaves `OPTIONS` to Python.
+pub async fn cors_like_starlette(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let origin = req.headers().get(header::ORIGIN).cloned();
+    let mut res = next.run(req).await;
+    let Some(origin) = origin else {
+        return res;
+    };
+    if res.extensions().get::<AnsweredHere>().is_none()
+        || res.extensions().get::<Blameless>().is_some()
+    {
+        return res;
+    }
+    let configured = optional_env("CORS_ORIGINS", "*");
+    let allowed: Vec<&str> = configured.split(',').collect();
+    let headers = res.headers_mut();
+    if allowed.contains(&"*") {
+        headers.insert(
+            header::ACCESS_CONTROL_ALLOW_ORIGIN,
+            HeaderValue::from_static("*"),
+        );
+        return res;
+    }
+    headers.insert(
+        header::ACCESS_CONTROL_ALLOW_CREDENTIALS,
+        HeaderValue::from_static("true"),
+    );
+    // Starlette reads a header as latin-1 and compares it with the configured text
+    let text: String = origin.as_bytes().iter().map(|&b| char::from(b)).collect();
+    if allowed.contains(&text.as_str()) {
+        headers.insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+        // `add_vary_header`: appended to a Vary already there (gzip's `Accept-Encoding`)
+        let vary = match headers.get(header::VARY) {
+            Some(existing) => {
+                let mut v = existing.as_bytes().to_vec();
+                v.extend_from_slice(b", Origin");
+                HeaderValue::from_bytes(&v).unwrap_or(HeaderValue::from_static("Origin"))
+            }
+            None => HeaderValue::from_static("Origin"),
+        };
+        headers.insert(header::VARY, vary);
+    }
     res
 }
 

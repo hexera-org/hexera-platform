@@ -13,7 +13,7 @@ MERGED="$(mktemp -p /tmp/claude-1000/s/762642848952/scratchpad rl-env.XXXX)"
 { cat "$ENV_FILE"; printf '\nRATE_LIMIT_PER_MINUTE=7\nRATE_LIMIT_ADDRESS_CEILING_PER_MINUTE=2400\nRATE_LIMIT_GLOBAL_PER_MINUTE=12000\n'; } > "$MERGED"
 export HEXERA_RECORD_ENV="$MERGED" HEXERA_RECORD_LIMITS=0
 set -a; . "$MERGED"; set +a
-PATHS=(/api/v1/client-config /api/v1/organization/meshing-standard /api/v1/projects /api/v1/credits \
+PATHS=(/api/v1/client-config /api/v1/no-such-route /api/v1/organization/meshing-standard /api/v1/projects /api/v1/credits \
        /api/v1/organization/meshing-standard /api/v1/client-config /api/v1/api-keys /api/v1/organization \
        /api/v1/organization/meshing-standard /api/v1/credits/history /api/v1/projects)
 

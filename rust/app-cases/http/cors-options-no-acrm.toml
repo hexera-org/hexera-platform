@@ -1,0 +1,19 @@
+[request]
+method = "OPTIONS"
+path = "/api/v1/projects"
+
+[request.headers]
+Origin = "http://console.example.com"
+X-User-Id = "recorder-user"
+
+[response]
+status = 405
+optional_headers = []
+
+[response.headers]
+access-control-allow-origin = "*"
+allow = "GET"
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

@@ -1,8 +1,10 @@
 mod audit;
 mod auth;
 mod db;
+mod not_found;
 mod original;
 mod python_api;
+mod python_routes;
 mod queue;
 mod rate_limit;
 mod storage;
@@ -19,7 +21,9 @@ async fn main() {
     let original = original::Original::start().await;
     python_api::set_original(original.clone());
     let app = units::router()
+        .layer(axum::middleware::from_fn(not_found::unknown_path))
         .layer(axum::middleware::from_fn(python_api::gzip_like_starlette))
+        .layer(axum::middleware::from_fn(python_api::cors_like_starlette))
         .with_state(original.clone());
     let port = std::env::var("PORT")
         .ok()
