@@ -36,13 +36,51 @@ fn uuid_item(loc: Value, input: Value, error: &str) -> Value {
     })
 }
 
-/// `Uuid::parse_str` of pydantic-core's `uuid` crate (1.16.0, the version its wheel is built with;
-/// later versions accept more, an upper-case `URN:UUID:`, and word refusals differently): the
 /// Whether pydantic-core takes this string for a `uuid.UUID` (its uuid 1.16 parser).
 pub fn accepts_uuid(text: &str) -> bool {
     parse_uuid_1_16(text).is_ok()
 }
 
+/// `uuid.UUID(text)` as CPython 3.12's uuid module reads a string a handler parses itself (not a
+/// pydantic field): `urn:` and `uuid:` removed, `{}` stripped from the ends, every `-` removed, 32
+/// characters left, then `int(text, 16)` (surrounding whitespace, a `+`, a `0x` prefix and single
+/// underscores between digits allowed). `Some(Some(_))` taken, `Some(None)` its ValueError, `None`
+/// for a string with non-ASCII characters (int() reads Unicode digits and spaces): Python's to judge.
+pub fn stdlib_uuid(text: &str) -> Option<Option<uuid::Uuid>> {
+    if !text.is_ascii() {
+        return None;
+    }
+    let text = text.replace("urn:", "").replace("uuid:", "");
+    let text = text.trim_matches(|c| c == '{' || c == '}').replace('-', "");
+    if text.len() != 32 {
+        return Some(None);
+    }
+    // int(): Py_ISSPACE around, an optional sign (no `-` is left), `0x` with one optional `_` after it, then
+    // digits with single underscores between them
+    let space = |c: char| matches!(c, ' ' | '\t' | '\n' | '\x0b' | '\x0c' | '\r');
+    let body = text.trim_matches(space);
+    let body = body.strip_prefix('+').unwrap_or(body);
+    let body = match body.strip_prefix("0x").or_else(|| body.strip_prefix("0X")) {
+        Some(rest) => rest.strip_prefix('_').unwrap_or(rest),
+        None => body,
+    };
+    let groups: Vec<&str> = body.split('_').collect();
+    if groups
+        .iter()
+        .any(|g| g.is_empty() || !g.bytes().all(|b| b.is_ascii_hexdigit()))
+    {
+        return Some(None);
+    }
+    // at most 32 hex digits: always below 1 << 128
+    Some(
+        u128::from_str_radix(&groups.concat(), 16)
+            .ok()
+            .map(uuid::Uuid::from_u128),
+    )
+}
+
+/// `Uuid::parse_str` of pydantic-core's `uuid` crate (1.16.0, the version its wheel is built with;
+/// later versions accept more, an upper-case `URN:UUID:`, and word refusals differently): the
 /// shapes `try_parse` takes, then the refused slice's error text.
 fn parse_uuid_1_16(input: &str) -> Result<uuid::Uuid, String> {
     let hex = |s: &[u8]| s.iter().all(u8::is_ascii_hexdigit);
@@ -1243,7 +1281,9 @@ pub fn spec(route: &str) -> Option<&'static Spec> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BodySpec, Checked, Val, Values, check, parse_uuid_1_16, spec, uuid_1_16_error};
+    use super::{
+        BodySpec, Checked, Val, Values, check, parse_uuid_1_16, spec, stdlib_uuid, uuid_1_16_error,
+    };
     use serde_json::{Map, Value, json};
 
     #[test]
@@ -1293,6 +1333,77 @@ mod tests {
             cases.len(),
             &wrong[..wrong.len().min(5)]
         );
+    }
+
+    /// `uuid.UUID(text)`'s verdict on every string rust/tools/check_stdlib_uuid.sh had CPython judge (`STDLIB_UUID_CASES`
+    /// names the file: the string and the UUID it read, or null for its ValueError) is the same here, where judged.
+    #[test]
+    #[ignore = "needs the cases rust/tools/check_stdlib_uuid.sh writes"]
+    fn every_stdlib_uuid_verdict_is_the_same_here() {
+        let path = std::env::var("STDLIB_UUID_CASES").expect("STDLIB_UUID_CASES");
+        let cases: Vec<(String, Option<String>)> =
+            serde_json::from_str(&std::fs::read_to_string(path).expect("cases")).expect("json");
+        let (mut judged, mut wrong) = (0, Vec::new());
+        for (input, expected) in &cases {
+            let Some(got) = stdlib_uuid(input) else {
+                continue;
+            };
+            judged += 1;
+            let got = got.map(|u| u.hyphenated().to_string());
+            if &got != expected {
+                wrong.push((input.clone(), expected.clone(), got));
+            }
+        }
+        eprintln!("{judged} of {} judged here", cases.len());
+        assert!(
+            wrong.is_empty(),
+            "{} of {judged}: {:?}",
+            wrong.len(),
+            &wrong[..wrong.len().min(5)]
+        );
+    }
+
+    #[test]
+    fn stdlib_uuid_reads_what_uuid_module_reads() {
+        let u = "0a10b000-0000-4000-8000-000000000001";
+        for text in [
+            u,
+            "0A10B000-0000-4000-8000-000000000001",
+            "{0a10b000000040008000000000000001}",
+            "urn:uuid:0a10b000-0000-4000-8000-000000000001",
+            "-0a10b000000040008000000000000001-",
+        ] {
+            assert_eq!(
+                stdlib_uuid(text)
+                    .flatten()
+                    .map(|v| v.hyphenated().to_string())
+                    .as_deref(),
+                Some(u),
+                "{text}"
+            );
+        }
+        // 32 characters once the dashes go, read by int(_, 16): a sign, a prefix, underscores, spaces
+        assert_eq!(
+            stdlib_uuid("+0x_00000000000000000000000000ab").flatten(),
+            Some(uuid::Uuid::from_u128(0xab))
+        );
+        assert_eq!(
+            stdlib_uuid("\t00000000_000000000000000000000a").flatten(),
+            Some(uuid::Uuid::from_u128(10))
+        );
+        for text in [
+            "not-an-id",
+            "",
+            "0x",
+            "0000000000__000000000000000000ab",
+            "_0000000000000000000000000000000",
+            "0000000000000000000000000000000_",
+            "000000000000000000000000000000g1",
+            "+ 000000000000000000000000000001",
+        ] {
+            assert_eq!(stdlib_uuid(text), Some(None), "{text}");
+        }
+        assert_eq!(stdlib_uuid("０a10b000000040008000000000000001"), None);
     }
 
     fn tag(v: &Val) -> Value {

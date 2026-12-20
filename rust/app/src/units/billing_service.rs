@@ -148,6 +148,10 @@ async fn read_subscription(organization_id: &str) -> Result<Value, String> {
     }))
 }
 
+/// `admin_ops._parse_job`'s refusal (all three job reads say it, the run log and trace included), and the
+/// why read's own 404, in the dispatch's `__404__` form.
+const NO_WHY: &str = "__404__no why record for this run";
+
 pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     match route {
         "POST /api/v1/webhooks/stripe" => return billing_stripe::webhook(req).await,
@@ -301,25 +305,27 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         }
         _ => (crate::validation::Values::default(), req),
     };
+    let job = if req.uri().path().contains('%') {
+        None
+    } else {
+        _params
+            .get("job_id")
+            .and_then(|raw| crate::validation::stdlib_uuid(raw))
+    };
     let limit = match route {
         "GET /api/v1/admin/billing/usage" => Ok(v.int("months").unwrap_or_default()),
-        // `_parse_job` (in the handler, after validation): uuid.UUID reads other spellings too;
-        // Python answers those
+        // `_parse_job` (in the handler, after validation): uuid.UUID as the stdlib reads it; a
+        // string only Python can judge (non-ASCII, an escaped path) is Python's
         "GET /api/v1/admin/ops/jobs/{job_id}/why"
-        | "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => {
-            if super::projects::canonical_param(&_params, "job_id").is_some() {
-                Ok(0)
-            } else {
-                Err(())
-            }
-        }
+        | "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => match job {
+            Some(_) => Ok(0),
+            None => Err(()),
+        },
         // `after` here; `limit` is read below
-        "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
-            match super::projects::canonical_param(&_params, "job_id") {
-                Some(_) => Ok(v.int("after").unwrap_or_default()),
-                None => Err(()),
-            }
-        }
+        "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => match job {
+            Some(_) => Ok(v.int("after").unwrap_or_default()),
+            None => Err(()),
+        },
         "GET /api/v1/admin/ops/activity"
         | "GET /api/v1/admin/ops/organizations"
         | "GET /api/v1/admin/billing/organizations"
@@ -362,33 +368,25 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
             read_ledger(_params.get("organization_id").map_or("", String::as_str), n).await
         }
-        "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => {
-            match super::projects::canonical_param(&_params, "job_id") {
-                Some(job) => admin_repair_trace::read(job).await.and_then(|b| {
-                    b.ok_or_else(|| "__404__no investigation trace for this run".to_owned())
-                }),
-                None => Err("a trace read without its job".to_owned()),
-            }
-        }
-        "GET /api/v1/admin/ops/jobs/{job_id}/why" => {
-            match super::projects::canonical_param(&_params, "job_id") {
-                Some(job) => admin_why::read(job)
-                    .await
-                    .and_then(|b| b.ok_or_else(|| "__404__no why record for this run".to_owned())),
-                None => Err("a why read without its job".to_owned()),
-            }
-        }
-        "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
-            match (
-                super::projects::canonical_param(&_params, "job_id"),
-                run_log_limit,
-            ) {
-                (Some(job), Some(limit)) => admin_run_log::read(job, n, limit)
-                    .await
-                    .and_then(|b| b.ok_or_else(|| "__404__job not found".to_owned())),
-                _ => Err("a run-log read without its job".to_owned()),
-            }
-        }
+        "GET /api/v1/admin/ops/jobs/{job_id}/repair-trace" => match job.flatten() {
+            Some(job) => admin_repair_trace::read(job).await.and_then(|b| {
+                b.ok_or_else(|| "__404__no investigation trace for this run".to_owned())
+            }),
+            None => Err(NO_WHY.to_owned()),
+        },
+        "GET /api/v1/admin/ops/jobs/{job_id}/why" => match job.flatten() {
+            Some(job) => admin_why::read(job)
+                .await
+                .and_then(|b| b.ok_or_else(|| NO_WHY.to_owned())),
+            None => Err(NO_WHY.to_owned()),
+        },
+        "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => match (job.flatten(), run_log_limit) {
+            (Some(job), Some(limit)) => admin_run_log::read(job, n, limit)
+                .await
+                .and_then(|b| b.ok_or_else(|| "__404__job not found".to_owned())),
+            (None, _) => Err(NO_WHY.to_owned()),
+            (Some(_), None) => Err("a run-log read without its limit".to_owned()),
+        },
         _ => read_activity(n).await,
     };
     match got {

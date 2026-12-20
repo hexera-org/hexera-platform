@@ -56,8 +56,8 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return write(route, params, req).await;
     }
     let job = if route == "GET /api/v1/admin/repair/jobs/{job_id}" {
-        // `_parse`: uuid.UUID reads other spellings too; Python answers those (and refuses the rest)
-        match super::projects::canonical_param(&params, "job_id") {
+        // `_parse`: uuid.UUID as the stdlib reads it (its refusal is the 404, after the admin check)
+        match job_param(&params, &req) {
             Some(id) => Some(id),
             None => return to_python(req).await,
         }
@@ -90,7 +90,8 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         return refused;
     }
     let got = match (job, queue) {
-        (Some(id), _) => read_job(id).await,
+        (Some(Some(id)), _) => read_job(id).await,
+        (Some(None), _) => Ok(not_found()),
         (None, Some(q)) => read_queue(&q).await,
         (None, None) => throughput()
             .await
@@ -438,14 +439,23 @@ fn read_body(b: &Map<String, Value>) -> bool {
     text("goal", 32) && text("actor", 256) && deviation
 }
 
+/// `_parse(job_id)`'s reading of the path's id (`validation::stdlib_uuid`): `Some(None)` its 404, `None` a
+/// string only Python judges (non-ASCII, or an escaped path, whose decoding is Python's).
+fn job_param(params: &HashMap<String, String>, req: &Request) -> Option<Option<uuid::Uuid>> {
+    if req.uri().path().contains('%') {
+        return None;
+    }
+    crate::validation::stdlib_uuid(params.get("job_id")?)
+}
+
 /// `POST .../assign` and `/decide`: the body validated as FastAPI validates it (after the admin
-/// check), then the job id the handler parses (`_parse`: other spellings are Python's).
+/// check), then the job id the handler parses (`_parse`; its refusal is the 404).
 async fn validated_write(route: &str, params: HashMap<String, String>, req: Request) -> Response {
     let (req, v) = match super::billing_service::admin_values(route, req, &params).await {
         Ok(checked) => checked,
         Err(answer) => return answer,
     };
-    let Some(id) = super::projects::canonical_param(&params, "job_id") else {
+    let Some(id) = job_param(&params, &req) else {
         return to_python(req).await;
     };
     let text = |name: &str| v.str(name).unwrap_or_default().to_owned();
@@ -458,6 +468,10 @@ async fn validated_write(route: &str, params: HashMap<String, String>, req: Requ
     if let Some(refused) = admin_refused(check) {
         return refused;
     }
+    let Some(id) = id else {
+        let (status, body) = not_found();
+        return respond(status, &body);
+    };
     let got = if route.ends_with("/assign") {
         assign(id, &text("operator"), v.bool("claim"), &text("holder")).await
     } else {
@@ -482,10 +496,7 @@ async fn write(route: &str, params: HashMap<String, String>, req: Request) -> Re
     if !route.ends_with("/standalone") {
         return validated_write(route, params, req).await;
     }
-    // `_parse`: uuid.UUID reads other spellings too; Python answers those
-    if super::projects::canonical_param(&params, "job_id").is_none() {
-        return to_python(req).await;
-    }
+    // the id is not read here: `run_standalone` answers its 409 before `_parse`, and the live path is Python's
     let (parts, body) = req.into_parts();
     let Ok(bytes) = axum::body::to_bytes(body, 16 * 1024 * 1024).await else {
         return respond(
