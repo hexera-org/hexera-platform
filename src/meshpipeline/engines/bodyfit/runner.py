@@ -113,7 +113,7 @@ WALL_STOPPED_RC = 124
 STAGE_KIND = {"surface": "cad_surface", "isurface": "cad_surface", "icore": "cad_surface", "wrap": "wrap",
               "P": "plan", "P1": "plan", "iP": "plan", "iP1": "plan", "A": "fill", "A2": "fill", "iA": "fill",
               "B": "layers", "iB": "layers", "iBprobe": "layers",
-              # LAD-cfd-tmp60 / tmp69: the last rung's plain fills (fill_watch.STAGE_KIND)
+              # LAD-cfd-tmp60 / tmp69: the last rung's plain fills
               "T": "fill", "T1": "fill"}
 #: INT-tmp48 / WATCH-1: THE STAGES WHOSE PROGRAM IS WATCHED INSIDE THEM - the wrap stage runs the wrap program under its
 #: own watch (cad/alpha_wrap/wrap.run_alphawrap, kind "wrap": a stuck size takes the next planned coarser one, said).

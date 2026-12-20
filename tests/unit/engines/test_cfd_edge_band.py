@@ -102,10 +102,3 @@ def test_no_edge_in_the_section_changes_nothing_and_says_so(tmp_path):
     assert not res.ok and "no wall edge" in res.note and not (tmp_path / "out").exists()
     bad = EB.edge_band(tmp_path / "missing", {"box": [[0, 0, 0], [1, 1, 1]]}, tmp_path / "o2", lambda c, d: (0, ""))
     assert not bad.ok and bad.note
-
-
-def test_the_menu_offers_the_band_for_cfd():
-    from meshpipeline.engines import volume_ai_decide as VD
-    menu = VD.menu_for("cfd")
-    assert "edge_band" in menu and VD.status_of(menu, "edge_band") == "truly local today"
-    assert set(menu["edge_band"]["args"]) == {"levels", "reach_mm", "whole_edge"}

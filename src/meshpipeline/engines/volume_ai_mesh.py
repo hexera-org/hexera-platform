@@ -1,7 +1,7 @@
 # Responsibility: AIVOL-1 - a finished volume mesh (a solid FEA tetrahedral mesh from gmsh .msh, or an OpenFOAM polyMesh) in ONE face-based form, in millimetres, so the AI fix loop's finder and pictures read solids and flow meshes alike.
 # Owns: reading the two formats into VolumeMesh, the derived figures every finder needs (face centres and area vectors, cell centres and volumes, each face's and cell's edge size, the wall faces).
 # Boundaries: reads files, never writes; no meshing. The face layout is engines/cfd_cell_measures.read's ({points, verts, start, size, owner, neighbour, n_cells}), so its per-cell measures run on either kind.
-# Collaborates with: engines/volume_ai_find (the finder), engines/volume_ai_pictures (the pictures), engines/cfd_cell_measures (reading + per-cell figures), engines/cfd_picked._boundary (the patches).
+# Collaborates with: engines/cfd_cell_measures (reading + per-cell figures), engines/cfd_picked._boundary (the patches).
 """AIVOL-1: ONE FORM FOR A FINISHED VOLUME MESH.
 
 A solid's tetrahedra become faces the way OpenFOAM keeps cells: every face once, owned by one cell (its area vector

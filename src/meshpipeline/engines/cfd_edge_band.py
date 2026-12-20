@@ -8,7 +8,7 @@
 # within limits). New wall points stay on the wall's flat faces: it does not sharpen a rounded edge. Never raises:
 # unchanged + a plain reason.
 # Collaborates with: engines/cfd_local_refine.py (local_refine, LocalResult, region_cells' "edge" region),
-# engines/volume_ai_mesh.py (VolumeMesh, from_polymesh), engines/volume_ai_decide.py (the CFD menu's edge_band).
+# engines/volume_ai_mesh.py (VolumeMesh, from_polymesh).
 from __future__ import annotations
 
 import logging

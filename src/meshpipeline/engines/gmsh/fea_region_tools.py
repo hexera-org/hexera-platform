@@ -2829,7 +2829,7 @@ EDGE_WHOLE_SHARE = 0.5
 #: the lines across the wall the bands are sized on (wall_layers reads WALL_RAYS for one figure; bands need a few each)
 EDGE_WALL_LINES = 600
 #: a band counts as having its n layers at this share of n - the AI finder's own bar for "too few through a wall"
-#: (volume_ai_find: under 0.95 of the count needed), so a wall the finder flags is never "already met" here
+#: (under 0.95 of the count needed), so a wall the finder flags is never "already met" here
 EDGE_MET = 0.95
 #: ...and a second try is never finer than this share of the first's sizes
 EDGE_RETRY_MIN = 0.6
