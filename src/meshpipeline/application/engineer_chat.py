@@ -58,7 +58,10 @@ def owns(session) -> bool:
     a run. False only on the routes with no Opus path, and only when Opus or the file says so - never a word table over
     the user's words (decision 3, 20 Dec): Opus's set_route with opus_meshes false (a shell or shell + solid, 2D plane
     stress, a drawing), a shell or shell + solid the stage settled (shell_check.stage_choice), an ECXML thermal model or
-    a drawing file, or no upload yet. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
+    a drawing file, or no upload yet. ONE WORD READER sits in this check, and only off Opus's parts: on a part Opus said
+    is not its (OPUS_OFF), the kept route's own word table hands a later ask for a flow or a solid back to Opus
+    (purpose_map._route_back_to_opus) - the kept route has no other way back, and Opus then reads that message and
+    sets the route itself. No word is read while the part is Opus's. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
     (Two checks, each call site reading one, let the older routes' card sync take Opus's card back before the plan
     step, 19 Dec.) Never raises: unknown is the older route."""
     try:
@@ -334,8 +337,14 @@ def _has_card(row: dict) -> bool:
     return bool(row.get("card") or row.get("plan") or (row.get("status") == "done" and row.get("proceed")))
 
 
+#: how long after it was asked a thinking turn counts as lost: the turn's own clock (TURN_STOP_S) and some slack for its
+#: queue and its write. Before (TALK_LIMIT_S + 120 = 720 s) a turn still inside its 900 s clock was read as lost, its
+#: NO_ANSWER kept once, and a real late reply dropped (re-audit #2 side note).
+OVERDUE_S = TURN_STOP_S + 120
+
+
 def overdue(row: dict) -> bool:
-    return time.time() - float(row.get("since") or 0.0) > TALK_LIMIT_S + 120
+    return time.time() - float(row.get("since") or 0.0) > OVERDUE_S
 
 
 def card_state(session_id: str) -> str:
@@ -1170,6 +1179,6 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
 
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OPUS_DOWN", "OWED", "PART_READ_KIND",
-           "TALK_LIMIT_S", "UNSAID_LINE", "WAKE", "applies", "ask", "collect", "early_route", "keep_unasked",
+           "OVERDUE_S", "TALK_LIMIT_S", "UNSAID_LINE", "WAKE", "applies", "ask", "collect", "early_route", "keep_unasked",
            "mark_early", "owed", "owns", "plan_of", "purpose_unsaid", "requirement_rows", "run_talk", "solid_path",
            "turn_route", "wake_reading"]

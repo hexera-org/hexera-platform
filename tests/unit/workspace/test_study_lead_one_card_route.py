@@ -39,7 +39,7 @@ async def test_a_study_put_up_in_anothers_place_stops_the_old_one_quietly(route)
     old = await route.card()
     b = _study(route, 4, name="Bracket, 4 builds")
     assert b != a and SS.get_study(a).status == "stopped" and _replaced(route) == [("study", a, [])]
-    assert route.lead.woken == [] and route.lead.notices == []
+    assert route.lead.woken == []
     with pytest.raises(HTTPException):
         await route.press(old["id"], old["revision"])
     assert (await route.press()).study_id == b and SS.get_study(a).status == "stopped"

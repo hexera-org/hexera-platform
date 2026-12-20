@@ -159,9 +159,8 @@ def test_a_study_runs_on_the_real_engine_from_card_to_best(real):
     st = SS.get_study(sid)
     assert st.status == "ended" and st.best.build == b and st.best.value == 0.23
     # 04's end_study ran hook study_ended at once (no worker out): it does not wake a lead that ended the study
-    # itself, and the phone notice goes once
+    # itself
     assert real.woken == []
-    assert len(real.notices) == 1 and "has ended" in real.notices[0][1]
 
 
 def test_the_swarm_trial_brief_is_taken_by_04s_worker_onto_its_base(real, tmp_path, monkeypatch):

@@ -352,6 +352,13 @@ def count_words(n: float) -> str:
     return f"{n:,.0f}"
 
 
+def _cells_without_asking() -> int:
+    """The most cells a mesh is built with before the user's own words ask for more (settings/policy, read each time:
+    the setting can be changed from the environment)."""
+    import meshpipeline.settings.policy as polcfg
+    return int(polcfg.CELL_BUILD_WITHOUT_ASKING)
+
+
 def value_words(key: str, value: Any) -> str:
     """A fact as the page shows it: "3.4 M", "0.23", "4 mm", "97.2 %"."""
     x = _num(value)
@@ -1193,10 +1200,12 @@ async def propose_family(session_id: str, *, base_build: int | None = None, rati
                                    "payload": payload, "version_id": None, "created_at": now, "updated_at": now})
     warnings = [probe_words] if probe_words and not count_fit else []
     if r < G.RECOMMENDED_RATIO:
-        warnings.append(f"the ratio {r:.2f} is below the 1.3 Celik et al. recommend; the GCI will be less reliable")
-    fine = plan[-1]["cells"]
-    if fine > 20_000_000:
-        warnings.append(f"the fine mesh is about {count_words(fine)} cells, above 20 M: it needs the user's own words")
+        warnings.append(f"the ratio {r:.2f} is below the {G.RECOMMENDED_RATIO:g} Celik et al. recommend; the GCI will "
+                        "be less reliable")
+    fine, most = plan[-1]["cells"], _cells_without_asking()
+    if fine > most:
+        warnings.append(f"the fine mesh is about {count_words(fine)} cells, above {count_words(most)}: it needs the "
+                        "user's own words")
     return {"study": study_id, "card": family_card_proposed(study_id, payload), "warnings": warnings,
             "budget_words": family_budget_words(payload), "spare": FAMILY_FIXES, "mode": mode,
             **({"count_test": probe_words} if count_fit else {})}
@@ -1859,8 +1868,9 @@ async def propose_extension(session_id: str, study_id: str, *, members: Iterable
         raise VersionError("name the mesh to add: its size_mm (the user's number) or its scale")
     pay["extend"] = {"members": adds}
     await store().update_proposal(p["id"], payload=pay, updated_at=_now())
-    warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above 20 M: it needs the user's own "
-                "words" for a in adds if a["cells"] > 20_000_000]
+    most = _cells_without_asking()
+    warnings = [f"the {a['role']} mesh is about {count_words(a['cells'])} cells, above {count_words(most)}: it needs "
+                "the user's own words" for a in adds if a["cells"] > most]
     return {"study": str(study_id), "card": family_card_extend(str(study_id), pay, real), "warnings": warnings}
 
 

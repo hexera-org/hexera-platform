@@ -197,7 +197,7 @@ def _waiting_studies(session_id: str) -> list[dict[str, Any]]:
 
 
 def _retire(study: dict[str, Any]) -> None:
-    """A study or family replaced before it started: stopped, with no wake and no phone notice."""
+    """A study or family replaced before it started: stopped, with no wake."""
     from meshpipeline.application import study_lead as LEAD
     try:
         LEAD.retire(str(study.get("id")))

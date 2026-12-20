@@ -661,7 +661,10 @@ def with_route_set(messages, analysis: str, *, opus: bool = True) -> list:
 def _route_back_to_opus(text: str) -> bool:
     """On a part an older route answers (Opus said OPUS_OFF), whether a later message of the user's asks for what Opus
     meshes: a flow named outright, or a solid mesh ("make it a solid instead"). Read only off Opus's parts (the older
-    route reads words by rule there); the next message is then Opus's again, and Opus reads it."""
+    route reads words by rule there); the next message is then Opus's again, and Opus reads it. KEPT ON PURPOSE (wave 3,
+    re-audit #2 application R9): it never decides anything on Opus's part - it only hands a message back, and Opus
+    decides; without it a kept-route part whose user asks for a flow mesh would be answered by the older intake. A
+    word-free way back needs Opus to read every message on a kept route (owner's call)."""
     return named_analysis(text).route == ROUTE_FLOW or mesh_as_of(text).value == MESH_SOLID
 
 

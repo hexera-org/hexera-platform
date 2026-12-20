@@ -993,10 +993,6 @@ async def _run_async(req: JobRequest) -> dict:
         # first) and its VM released; where the stage's sizing ran is cited in the why record
         from meshpipeline.application.big_sizing import at_run_start as _sizing_at_run_start
         await asyncio.to_thread(_sizing_at_run_start, str(session_id or ""), str(job_id or ""))
-        # NOTE-4: the notes tied to parts on the request card before approval, with the parts the user picked
-        from meshpipeline.application.part_matches import for_run as _part_matches
-        initial_state["part_matches"] = await asyncio.to_thread(
-            _part_matches, str(session_id or ""), req.user_notes, request_txt)
         # SHSTAGE-5: SHELL OR SOLID, as settled on the stage at Proceed (solid when nothing says). ON OPUS'S RUN
         # (pipeline/opus_run.owns on the stage's choice, decision 3) nothing else: the notes are Opus's to read, and a
         # shell asked in them is its hand-off. On a kept route, a shell the user asked for in a note on the request card
@@ -1004,9 +1000,12 @@ async def _run_async(req: JobRequest) -> dict:
         # fea_mesh_as_why)
         initial_state["fea_mesh_as"], initial_state["fea_mesh_as_why"], _opus_run = await asyncio.to_thread(
             mesh_as_for_run, str(session_id or ""), initial_state, req.user_notes)
-        # (application R17: a notes reading kept while the part was on an older route never steers Opus's run)
-        if _opus_run:
-            initial_state["part_matches"] = None
+        # NOTE-4: the notes tied to parts on the request card before approval, with the parts the user picked - on a
+        # kept route only (application R17: a notes reading kept while the part was on an older route never steers
+        # Opus's run, and is not read for it)
+        from meshpipeline.application.part_matches import for_run as _part_matches
+        initial_state["part_matches"] = None if _opus_run else await asyncio.to_thread(
+            _part_matches, str(session_id or ""), req.user_notes, request_txt)
         # SHSTAGE-8: a shell's elements as the user clicked them on the stage ("" when they left the control as it
         # started: the notes and settings decide, STD-4)
         from meshpipeline.application.shell_elements import confirmed as _confirmed_elements

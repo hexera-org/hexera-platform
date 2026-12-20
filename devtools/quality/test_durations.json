@@ -292,8 +292,6 @@
 "tests/unit/application/test_lease_keeper.py": 52.1,
 "tests/unit/application/test_measured_opening_area.py": 0.0,
 "tests/unit/application/test_mesh_abandonment_watch.py": 0.0,
-"tests/unit/application/test_mesh_execution_profiles.py": 0.1,
-"tests/unit/application/test_mesh_execution_shadow.py": 0.0,
 "tests/unit/application/test_metering_service.py": 0.1,
 "tests/unit/application/test_physical_scale_caveat.py": 0.0,
 "tests/unit/application/test_pipeline_budget.py": 0.0,

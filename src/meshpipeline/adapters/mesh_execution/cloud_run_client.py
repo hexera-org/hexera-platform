@@ -45,11 +45,7 @@ class CloudRunMeshExecutor:
     # thing that may call this one.
 
     def run(self, workspace, *, engine: str, timeout: int, operation_key: str) -> dict:
-        from meshpipeline.application.mesh_execution_shadow import run_with_shadow_profile
-        return run_with_shadow_profile(
-            workspace, engine,
-            lambda: run_mesh_remote(workspace, engine=engine, timeout=timeout,
-                                    operation_key=operation_key))
+        return run_mesh_remote(workspace, engine=engine, timeout=timeout, operation_key=operation_key)
 
     def remote_state(self, operation_key: str) -> str | None:
         """What became of the run under `operation_key`, read from its exchange (RUN-4, for a new

@@ -449,8 +449,12 @@ def approved_card(session) -> dict | None:
     """THE PLAN CARD AS IT WAS APPROVED, kept with the dispatched approval: the session's own card cannot be built once
     the run starts (request_txt is cleared below), and a reopened run still shows it in the conversation, under the plan
     line, where it stood (owner, 2026-12-01: "everything that was in the chat must stay in the chat"). None when no card
-    can be built; never fails an approval."""
+    can be built; never fails an approval. None on a part Opus owns (engineer_chat.owns; re-audit #2 application R7):
+    its card is Opus's plan, and the older routes' rule card is neither built nor kept for its run."""
     try:
+        from meshpipeline.application import engineer_chat as EC
+        if EC.owns(session):
+            return None
         from meshpipeline.application.intake_brief import build_brief
         brief = build_brief(session)
     except Exception:  # noqa: BLE001 - a card is a picture of the plan; the run never waits on it

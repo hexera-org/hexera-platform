@@ -160,7 +160,7 @@ def test_a_study_with_no_passing_build_ends_saying_so_with_the_closest(lead):
     assert lead.engine.get_study(study)["best"] is None
 
 
-def test_the_users_stop_wakes_the_lead_once_and_sends_the_notice(lead):
+def test_the_users_stop_wakes_the_lead_once(lead):
     from meshpipeline.application import study_lead as LEAD
     s = lead.s
     study = _propose(s, n=1)["study"]
@@ -172,7 +172,6 @@ def test_the_users_stop_wakes_the_lead_once_and_sends_the_notice(lead):
     assert len(lead.woken) == 1 and "stopped" in lead.woken[0][1]
     ctx = LEAD.turn_context(says(s, lead.woken[0][1]))
     assert "WAS STOPPED" in ctx and "end_study" in ctx
-    assert lead.notices and "has ended" in lead.notices[0][1]
 
 
 def test_the_lead_ending_itself_is_not_woken_again(lead):
@@ -184,7 +183,6 @@ def test_the_lead_ending_itself_is_not_woken_again(lead):
     T.end_study(says(s, "study round"), {"best": got["builds"][0], "why": "only one"})
     LEAD.on_study_ended(study)
     assert lead.woken == []
-    assert lead.notices == [(lead.sid, f"Study “Best shape under 20 M” has ended. Best: #{got['builds'][0]}.")]
 
 
 def test_sample_points_are_spread_repeatable_and_inside_the_ranges():
