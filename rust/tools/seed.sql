@@ -488,3 +488,19 @@ INSERT INTO organization_meshing_standards (organization_id, text, reading, upda
 ('0a000000-0000-4000-8000-000000000001', E'  Global size 10 mm.\n', NULL, 'recorder@example.com', '2026-11-10 09:00:00.5+00', 'Triangles ', false),
 ('0b000000-0000-4000-8000-000000000001', 'Aspect ratio under 4.', '{"arguments": "{\"rows\": []}", "key": "k1"}', '', '2026-11-10 10:00:00+00', 'quads', true);
 COMMIT;
+
+-- job status (rust port recordings): j4 restarted by the reaper, j8 a second look's rebuild of j1, j11 cancelled with
+-- an artifact a worker stored before the cancel committed
+BEGIN;
+UPDATE simulation_jobs SET pipeline_dispatch_state = 'rerun_worker_lost' WHERE id = '0a10b000-0000-4000-8000-000000000004';
+UPDATE simulation_jobs SET dispatch_payload = dispatch_payload || '{"user_dispute": {"mode": "rebuild", "of_job_id": "0a10b000-0000-4000-8000-000000000001"}, "repair_goal": {"goal": "standalone", "auto_accept_repairs": true}}'
+ WHERE id = '0a10b000-0000-4000-8000-000000000008';
+INSERT INTO simulation_jobs (id, owner_id, organization_id, status, created_at, updated_at, started_at, ended_at,
+                             current_attempt, workspace_purged, failed_reason, geometry_source_id,
+                             dispatch_payload, final_result, pipeline_backend, dispute_operation_key, cancel_reason) VALUES
+('0a10b000-0000-4000-8000-000000000011', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'cancelled',
+ '2026-03-10 09:00:00+00', '2026-03-10 09:05:00.5+00', '2026-03-10 09:01:00+00', '2026-03-10 09:05:00+00', 1, false, NULL,
+ '0a90e000-0000-4000-8000-000000000001', '{"purpose": "structural"}', NULL, 'celery', NULL, 'wrong file');
+INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
+('0aa00000-0000-4000-8000-000000000111', '0a10b000-0000-4000-8000-000000000011', 'mesh', 'mesh', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000011/mesh.msh', 64, NULL, '2026-03-10 09:04:00+00', '2026-03-10 09:04:00+00');
+COMMIT;

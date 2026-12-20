@@ -24,14 +24,20 @@ ROUTES = [
     ("/api/v1/admin/ops/organizations", ADMIN), ("/api/v1/admin/repair/throughput", ADMIN),
     ("/api/v1/admin/repair/queue", ADMIN), ("/api/v1/admin/repair/jobs/0ac7e000-0000-4000-8000-000000000002", ADMIN),
     (f"/api/v1/admin/ops/jobs/{J1}/run-log", ADMIN),
+    (f"/api/v1/simulation/{J1}", USER), ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000002", USER),
+    ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000008", USER),
+    ("/api/v1/simulation/0a10b000-0000-4000-8000-000000000011", USER),
 ]
 MINTED = re.compile(r'"(generated_at|download_url|url|ticket|expires_at)":"[^"]*"')
+# a signed link's own text: its date and signature are minted per request
+SIGNED = re.compile(r"(X-Amz-Date=|X-Amz-Signature=|X-Amz-Credential=minioadmin%2F)[0-9A-Za-z]+")
 
 
 def canonical(text: str) -> str:
     # numbers as their literal text; keys sorted; per-request values masked
     value = json.loads(text, parse_float=lambda s: f"<num {s}>", parse_int=lambda s: f"<num {s}>")
-    return MINTED.sub(r'"\1":"[..]"', json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":")))
+    text = json.dumps(value, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    return SIGNED.sub(r"\1[..]", MINTED.sub(r'"\1":"[..]"', text))
 
 
 def get(port: int, path: str, headers: dict) -> tuple[int, str]:

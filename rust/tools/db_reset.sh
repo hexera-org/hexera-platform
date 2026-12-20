@@ -54,6 +54,11 @@ put("traces/j2/transcript.jsonl", "\n".join([json.dumps({"turn": 1, "said": "loo
 put("jobs/0a10b000-0000-4000-8000-000000000003/repair_report.json", json.dumps({
     "repair_attempt": {"detail": {"measurements": {"investigation_trace": {"outcomes": [], "transcript": {"object_key": 5}}}}}}).encode())
 put("jobs/0a10b000-0000-4000-8000-000000000007/repair_report.json", b"{not json")
+put("jobs/0a10b000-0000-4000-8000-000000000001/viewer.json", json.dumps({
+    "engine": "snappy", "mesh_available": True,
+    "review": {"verdict": "FAIL", "reasoning": "The $y^+$ estimate is high on the inlet: $k$-$\\omega$ needs $y^+ < 5$.",
+               "axis_findings": [{"axis_key": "surface_staircasing_adequacy", "passed": False},
+                                 {"axis_key": "no_such_axis", "passed": False}, {"axis_key": "x", "passed": True}]}}).encode())
 for o in c.list_objects(bucket, prefix="studies/st-2/", recursive=True):
     c.remove_object(bucket, o.object_name)
 png = b"\x89PNG\r\n\x1a\n" + bytes(range(64))

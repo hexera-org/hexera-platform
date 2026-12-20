@@ -13,6 +13,11 @@ use serde_json::{Map, Value, json};
 use sqlx::Row;
 
 use crate::auth::{self, Credential};
+
+#[path = "engine_tables.rs"]
+mod engine_tables;
+#[path = "job_status.rs"]
+mod job_status;
 use crate::original;
 use crate::python_api::{self, json as respond};
 
@@ -63,6 +68,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         "GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download" => {
             download_link(params, req).await
         }
+        "GET /api/v1/simulation/{job_id}" => job_status_route(params, req).await,
         _ => one(route, params, req).await,
     }
 }
@@ -956,4 +962,30 @@ async fn fresh_link(
         "expires_in_seconds": ttl,
         "size_bytes": recorded,
     })))
+}
+
+/// `GET /api/v1/simulation/{job_id}` (`units/job_status.rs`).
+async fn job_status_route(params: HashMap<String, String>, req: Request) -> Response {
+    let Some(job) = canonical_param(&params, "job_id") else {
+        return to_python(req).await;
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    match job_status::read(&principal, job).await {
+        Ok(Some(body)) => respond(StatusCode::OK, &body),
+        Ok(None) => respond(StatusCode::NOT_FOUND, &json!({ "detail": "Job not found" })),
+        Err(e) => python_api::server_error("job_status", e),
+    }
 }

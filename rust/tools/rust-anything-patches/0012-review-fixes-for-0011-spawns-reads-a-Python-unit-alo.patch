@@ -1,0 +1,267 @@
+From 4da67776d38cbca9c40de3f0171a66d7a4198a52 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 04:23:33 -0800
+Subject: [PATCH] review fixes for 0011: spawns reads a Python unit alone;
+ installed code filtered in the driver; an end-to-end test
+
+---
+ src/gate.rs        | 43 ++++++++++++++++++++++++++++++++++--
+ src/harness.rs     |  9 +++++++-
+ src/harness_py.rs  | 19 ++++++++++++++--
+ src/recording.rs   | 25 ++++++++++++++-------
+ tests/recording.rs | 54 ++++++++++++++++++++++++++++++++++++++++++++++
+ 5 files changed, 137 insertions(+), 13 deletions(-)
+
+diff --git a/src/gate.rs b/src/gate.rs
+index 139dd7b..6fa0064 100644
+--- a/src/gate.rs
++++ b/src/gate.rs
+@@ -450,7 +450,8 @@ pub(crate) fn source_rs(crate_dir: &Path) -> Vec<PathBuf> {
+ /// recorded cases ran when `record` saved them from V8 coverage, else [`source_files`].
+ fn size_sources(crate_dir: &Path, manifest: &Manifest) -> (Vec<PathBuf>, &'static str) {
+     // A Python unit's ran files (the modules it imports) say what its port may spell, never how
+-    // large it may be: its size stays measured against the unit itself.
++    // large it may be: its size stays measured against the unit itself. (Python's ran list leaves
++    // the unit's own files out, where TS/JS's has them: a measure from it would drop the unit.)
+     if let Some(ran) = crate::recording::ran_files(crate_dir, manifest)
+         .filter(|r| !r.is_empty() && manifest.language == crate::lang::Lang::Ts)
+     {
+@@ -1801,7 +1802,14 @@ fn unexcused_spawns(text: &str, original_spawns: bool) -> Vec<(usize, &'static s
+ /// process where the original does stays possible, marked `// SPAWNS: <why>`, and only counts
+ /// when the original's source starts processes too. Path dependencies are read like the port.
+ pub fn spawns_check(crate_dir: &Path, manifest: &Manifest) -> Check {
+-    let original: String = original_files(crate_dir, manifest)
++    // A Python unit's ran files (every project module its cases imported) say what its port may
++    // spell, never that it may start processes: that excuse comes from the unit itself.
++    let sources = if manifest.language == crate::lang::Lang::Python {
++        source_files(manifest)
++    } else {
++        original_files(crate_dir, manifest)
++    };
++    let original: String = sources
+         .iter()
+         .filter_map(|p| std::fs::read_to_string(p).ok())
+         .collect::<Vec<_>>()
+@@ -6288,6 +6296,37 @@ mod tests {
+         std::fs::remove_dir_all(dir).unwrap();
+     }
+ 
++    #[test]
++    fn a_python_units_ran_files_never_excuse_a_spawn() {
++        let dir = crate::app::temp_dir("gate-spawns-py-ran").unwrap();
++        std::fs::create_dir_all(dir.join("src")).unwrap();
++        std::fs::write(dir.join("unit.py"), "def f(x):\n    return x\n").unwrap();
++        // an imported module that only mentions subprocess in a comment
++        std::fs::write(
++            dir.join("errors.py"),
++            "# a subprocess that dies is retried\nX = 1\n",
++        )
++        .unwrap();
++        std::fs::write(
++            dir.join(crate::recording::RECORDED_FROM),
++            r#"{"ran": ["errors.py"]}"#,
++        )
++        .unwrap();
++        std::fs::write(
++            dir.join("src/port.rs"),
++            "pub fn f() {\n    // SPAWNS: runs the tool\n    let _ = std::process::Command::new(\"true\").status();\n}\n",
++        )
++        .unwrap();
++        let manifest: crate::bridge::Manifest = serde_json::from_value(serde_json::json!({
++            "schema": crate::bridge::SCHEMA, "root": dir, "unit": "unit.py", "language": "python",
++            "crate_name": "demo", "kind": "pyo3", "exports": [],
++        }))
++        .unwrap();
++        let check = super::spawns_check(&dir, &manifest);
++        std::fs::remove_dir_all(dir).unwrap();
++        assert!(!check.passed, "{check:?}");
++    }
++
+     #[test]
+     fn python_concatenated_strings_decode_like_python() {
+         let src = "A = (\"x \" 'y'\n     \"\\tz\\x41\\u00e9\\101\")\nB = r\"\\d\" \"+\"\nC = \"single\"\nD = b\"no\" b\"bytes\"\nE = f\"{x}\" \"skip\"\nF = \"\\N{BULLET}\" \"skip\"\nG = f\"{{a}}\" \"!\"\nH = f\"\\x7b\\x7b\" \"!\"\nI = t\"tmpl\" \"x\"\nJ = (\"cont \" \\\n     \"inued\")\nK = f\"{'in ' 'ner'}\" \"o\"\nL = (\"crlf \"\r\n    \"ok\")\nM = \"not \"\n\"joined\"\n";
+diff --git a/src/harness.rs b/src/harness.rs
+index 9b6210d..2e750a1 100644
+--- a/src/harness.rs
++++ b/src/harness.rs
+@@ -1305,7 +1305,14 @@ pub fn record_exploring(
+         crate::lang::Lang::Python => crate::recording::python_ran(&coverage_dir, &manifest),
+         _ => Vec::new(),
+     };
+-    let unwalked = crate::recording::unwalked(&manifest, &ran);
++    // Python's import walk does not follow packages (`import pkg.mod` from a src layout), so
++    // naming what it missed would warn on nearly every record; its ran files only feed the
++    // literals check and the fingerprint
++    let unwalked = if manifest.language == crate::lang::Lang::Ts {
++        crate::recording::unwalked(&manifest, &ran)
++    } else {
++        Vec::new()
++    };
+     if !unwalked.is_empty() {
+         eprintln!(
+             "warning: the recorded cases ran {} that the import walk does not reach from {} ({}): \
+diff --git a/src/harness_py.rs b/src/harness_py.rs
+index 22c2b18..ffc0e20 100644
+--- a/src/harness_py.rs
++++ b/src/harness_py.rs
+@@ -1221,14 +1221,29 @@ def coverage_start():
+     hit = {f: set() for f in files}
+     names = {}
+     # the other files code ran in (the modules the unit takes its constants and helpers from):
+-    # `record` keeps the project's own among them, as V8 coverage gives them for TS/JS
++    # `record` keeps the project's own among them, as V8 coverage gives them for TS/JS. The
++    # interpreter's own library and installed packages are left out here, wherever they live.
+     ran = set()
++    import site
++    import sysconfig
++
++    installed = set()
++    for key in ("stdlib", "platstdlib", "purelib", "platlib"):
++        path = sysconfig.get_paths().get(key)
++        if path:
++            installed.add(os.path.realpath(path))
++    try:
++        installed.update(os.path.realpath(p) for p in site.getsitepackages())
++        installed.add(os.path.realpath(site.getusersitepackages()))
++    except Exception:  # noqa: BLE001 - a virtualenv's site module may lack them
++        pass
++    installed = tuple(p.rstrip(os.sep) + os.sep for p in installed)
+ 
+     def watched(filename):
+         if filename not in names:
+             real = os.path.realpath(filename) if filename and filename[0] != "<" else None
+             names[filename] = real if real in files else None
+-            if real is not None and real not in files:
++            if real is not None and real not in files and real.endswith(".py") and not real.startswith(installed):
+                 ran.add(real)
+         return names[filename]
+ 
+diff --git a/src/recording.rs b/src/recording.rs
+index e2b1c96..d76a6a2 100644
+--- a/src/recording.rs
++++ b/src/recording.rs
+@@ -61,8 +61,9 @@ pub fn fingerprint(m: &Manifest) -> Option<(String, usize)> {
+ }
+ 
+ /// Key in `recorded-from.json`: the original's files the recorded cases ran, by their path from
+-/// the repository root, from V8 coverage (TS/JS). The fingerprint covers them with the files the
+-/// import walk finds, and `gate`'s `size` counts them.
++/// the repository root: from V8 coverage for TS/JS (the unit included), from the Python driver's
++/// tracer for Python (the unit's other modules). The fingerprint covers them with the files the
++/// import walk finds and the literals check reads them; for TS/JS `gate`'s `size` counts them.
+ pub(crate) const RAN: &str = "ran";
+ 
+ /// What `record` keeps of the original's unit: the FNV-1a `fingerprint`, which recordings have
+@@ -157,9 +158,11 @@ pub fn node_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
+     ran_in_reports(node_reports(dir), m)
+ }
+ 
+-/// The files of the original the Python driver saw code run in (`ran-python-*.json` in `dir`):
+-/// under the repository root, Python, not in a Rust crate (the driver, another unit's bindings) or
+-/// an installed package. Real paths, sorted.
++/// The files of the original the Python driver saw code run in (`ran-python-*.json` in `dir`;
++/// the driver already leaves out the interpreter's library and installed packages): under the
++/// repository root, Python, not in a Rust crate (the driver, another unit's bindings) or an
++/// installed-package folder. Real paths, sorted. They feed the literals check and the fingerprint
++/// only (`size` and `spawns` read the unit alone for Python).
+ pub fn python_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
+     let root = m.root.canonical().unwrap_or_else(|_| m.root.clone());
+     let mut out = std::collections::BTreeSet::new();
+@@ -173,11 +176,12 @@ pub fn python_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
+         }
+         let Some(list) = std::fs::read_to_string(entry.path())
+             .ok()
+-            .and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok())
++            .and_then(|t| serde_json::from_str::<Vec<Value>>(&t).ok())
+         else {
+             continue;
+         };
+-        for file in list {
++        // a path JSON cannot carry as text (a lone surrogate) is one entry skipped, not the list
++        for file in list.iter().filter_map(Value::as_str) {
+             let Ok(path) = Path::new(&file).canonical() else {
+                 continue;
+             };
+@@ -189,7 +193,12 @@ pub fn python_ran(dir: &Path, m: &Manifest) -> Vec<std::path::PathBuf> {
+                 .skip(1)
+                 .take_while(|a| *a != root && a.starts_with(&root))
+                 .any(|a| a.join("Cargo.toml").is_file());
+-            let installed = rel.components().any(|c| c.as_os_str() == "site-packages");
++            let installed = rel.components().any(|c| {
++                matches!(
++                    c.as_os_str().to_str(),
++                    Some("site-packages" | "dist-packages" | "__pypackages__" | ".eggs")
++                )
++            });
+             let python = path.extension().is_some_and(|e| e == "py");
+             if python && path.is_file() && !in_crate && !installed {
+                 out.insert(path);
+diff --git a/tests/recording.rs b/tests/recording.rs
+index 1d48a8d..3a7e38e 100644
+--- a/tests/recording.rs
++++ b/tests/recording.rs
+@@ -1650,6 +1650,60 @@ fn a_changed_helper_makes_the_recording_stale() {
+     }
+ }
+ 
++/// A Python unit takes its constants from another module of the project: `record` saves that
++/// module as ran (not the unit, the driver or the bindings), and a change to it makes the
++/// recording stale.
++#[test]
++fn a_python_units_imported_modules_are_saved_as_ran_and_fingerprinted() {
++    if !common::have("python3") {
++        return;
++    }
++    let root = project(
++        "ran-py",
++        &[
++            (
++                "pkg/words.py",
++                "LOST = \"the repair was lost on the way\"\n",
++            ),
++            (
++                "unit.py",
++                "from pkg.words import LOST\n\n\ndef why(n: int) -> str:\n    return LOST if n else \"\"\n",
++            ),
++        ],
++    );
++    let crate_dir = root.join("port");
++    let run = |args: &[&std::ffi::OsStr]| {
++        let out = common::cli().args(args).output().unwrap();
++        assert!(out.status.success(), "{out:?}");
++        String::from_utf8_lossy(&out.stderr).into_owned()
++    };
++    run(&[
++        "bridge".as_ref(),
++        root.as_os_str(),
++        "unit.py".as_ref(),
++        "--out".as_ref(),
++        crate_dir.as_os_str(),
++    ]);
++    let warned = run(&["record".as_ref(), crate_dir.as_os_str()]);
++    let saved: serde_json::Value = serde_json::from_str(
++        &std::fs::read_to_string(crate_dir.join(recording::RECORDED_FROM)).unwrap(),
++    )
++    .unwrap();
++    let manifest = Manifest::load(&crate_dir).unwrap();
++    let fresh = recording::stale(&crate_dir, &manifest);
++    std::fs::write(root.join("pkg/words.py"), "LOST = \"gone\"\n").unwrap();
++    let changed = recording::stale(&crate_dir, &manifest);
++    std::fs::remove_dir_all(&root).unwrap();
++    assert_eq!(saved["ran"], serde_json::json!(["pkg/words.py"]), "{saved}");
++    assert!(saved["cases"].as_u64().is_some_and(|n| n > 0), "{saved}");
++    assert!(!warned.contains("import walk does not reach"), "{warned}");
++    assert_eq!(fresh, None);
++    assert!(
++        changed.is_some_and(|why| why.contains("pkg/words.py")),
++        "stale after the edit"
++    );
++}
++
+ /// Issue #1884 (I34): a file the original loads in a way the import walk does not follow (here a
+ /// `package.json` subpath import) was neither
+ /// fingerprinted nor counted by `size`. `record` now takes the files the cases ran from V8
+-- 
+2.53.0
+

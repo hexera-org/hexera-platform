@@ -36,6 +36,10 @@ version-service-rs = { path = "../version-service-rs", default-features = false 
 repair-job-state-rs = { path = "../repair-job-state-rs", default-features = false }
 triage-rs = { path = "../triage-rs", default-features = false }
 decision-record-rs = { path = "../decision-record-rs", default-features = false }
+final-result-rs = { path = "../final-result-rs", default-features = false }
+delivery-manifest-rs = { path = "../delivery-manifest-rs", default-features = false }
+repair-goal-rs = { path = "../repair-goal-rs", default-features = false }
+change-request-rs = { path = "../change-request-rs", default-features = false }
 build-ledger-record-rs = { path = "../build-ledger-record-rs", default-features = false }
 
 [workspace]
