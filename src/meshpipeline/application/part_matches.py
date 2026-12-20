@@ -1163,12 +1163,18 @@ def read_kept(session: Any, *, owner_id: str = "", standard: Mapping | None = No
 def read_owed(session_id: str) -> bool:
     """CHAT-N13: THE PART IS MEASURED - notes kept while it was still measured (read_kept) are read now, with the same
     owner and standard, once. Called where the check lands (geometry_check._land_named). True when a reading was
-    queued. Never raises."""
+    queued. On a part Opus owns now (the OPUS_STAGE marker, kept in step with engineer_chat.owns: this runs on a
+    worker with no session row, so opus_reads on a stand-in could not see it) the owed reading is dropped, never
+    run: Opus reads the user's words itself (clean-out intake R2, 20 Dec). Never raises."""
     try:
         owed = _read(session_id, OWED)
         if not owed or not owed.get("user_notes"):
             return False
-        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.application.geometry_check import read_check, read_opus_stage
+        if read_opus_stage(session_id) is not None:
+            _write(session_id, OWED, {})
+            logger.info("part matches: the kept notes are not read - the part is Opus's now - session=%s", session_id)
+            return False
         if parts_seen(read_check(session_id)) is None:
             return False                            # not measured yet: kept for the landing that measures it
         _write(session_id, OWED, {})

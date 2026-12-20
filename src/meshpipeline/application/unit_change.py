@@ -80,6 +80,29 @@ class UnitChange:
             said += " Tell me when to go on."
         return said
 
+    def facts(self) -> str:
+        """THE CHANGE AS FACTS, for Opus (its set_unit): what changed and what was done, in the third person - never the
+        older intake's sentence in the assistant's voice, nor a promise ("I'll set it up again as soon as you answer",
+        "tell me when to go on") that nothing acts on: Opus says it in its own words (clean-out intake R4, decision 3,
+        20 Dec)."""
+        new = LengthUnit(self.new_unit)
+        said = f"The file is now read in {UNIT_WORDS[new]}"
+        if self.longest_new_m:
+            said += f": the part is {length_in(self.longest_new_m, new)} long"
+            if self.longest_old_m and self.old_unit:
+                said += f" (it was {length_in(self.longest_old_m, LengthUnit(self.old_unit))})"
+        said += "."
+        if self.sizes_dropped:
+            said += (" The sizes confirmed on the stage could not be carried over (their unit was not known), so they "
+                     "were taken out; the names, roles and flow direction confirmed there stand.")
+        elif self.reread:
+            said += (f" Every size confirmed on the stage was re-read in {UNIT_WORDS[new]}"
+                     + (f"; the reference length is now {length_words(self.reference_length_m)}"
+                        if self.reference_length_m else "") + ".")
+        if self.approval_withdrawn:
+            said += " The run proposed in the old unit was withdrawn."
+        return said
+
 
 def withdraw_live_approval(gate: dict | None) -> tuple[dict, bool]:
     """The intake gate with a live run proposal withdrawn: its numbers were the old unit's, so it
@@ -113,6 +136,14 @@ class UnitFixed(RuntimeError):
         if self.longest_m:
             said += f" The sizes are already right: the part is {length_in(self.longest_m, self.unit)} long."
         return said + " Tell me when to go on."
+
+    def facts(self) -> str:
+        """Nothing changed, as facts for Opus (its set_unit): why, and the part's length as it stands - no reply in the
+        assistant's voice (clean-out intake R4, 20 Dec)."""
+        said = f"Nothing changed: the file's unit is fixed ({self.reason})."
+        if self.longest_m:
+            said += f" The part is {length_in(self.longest_m, self.unit)} long as it stands."
+        return said
 
 
 #: docs/RULES.md id: a unit typed in the chat never re-reads a file that states its own unit

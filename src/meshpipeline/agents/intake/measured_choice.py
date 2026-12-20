@@ -160,12 +160,15 @@ def upload_form(staged: str, source_ref, session_id: str = "") -> str:
     return ""
 
 
-def able_engines(engines: Iterable[str], purpose: str, input_kind: str, form: str) -> list[str]:
+def able_engines(engines: Iterable[str], purpose: str, input_kind: str, form: str,
+                 dimensionality: str = "") -> list[str]:
     """The engines that can take this file for this confirmed case (the capability filter, read
-    through the intake's own admission preview)."""
+    through the intake's own admission preview), at the case's dimensionality: a 2D case never ranks
+    a 3D-only engine (clean-out, 20 Dec). Unset is 3D, as before."""
     from meshpipeline.agents.intake.validation import preview_admission
+    dim = "2D" if str(dimensionality or "").strip().upper() == "2D" else "3D"
     return [e for e in engines
-            if preview_admission(e, purpose, input_kind, dimensionality="3D",
+            if preview_admission(e, purpose, input_kind, dimensionality=dim,
                                  geometry_form=form or None).get("verdict") != "impossible"]
 
 
@@ -196,11 +199,12 @@ def own_format_engines(engines: Iterable[str], source_format: str) -> list[str]:
 
 def rank(*, path: str, purpose: str, input_kind: str, form: str, engines: Sequence[str],
          patches: Sequence[Mapping] = (), said: str = "", region_count: int | None = None,
-         source_format: str = "", traits=None, measure: bool = True):
+         source_format: str = "", traits=None, measure: bool = True, dimensionality: str = ""):
     """The recommendation for this upload and case, or None when nothing can be ranked (no flow,
     no engine that takes the file). An unmeasurable file is still ranked, on its flow alone, and
     its reasons say how little that is. An engine that reads the upload's own format itself ranks
-    first (fitness.recommend); the format is the staged file's, unless the caller states it."""
+    first (fitness.recommend); the format is the staged file's, unless the caller states it.
+    `dimensionality`: the case's ("2D" ranks only the engines that mesh 2D; unset is 3D)."""
     from meshpipeline.cad.shape_traits import ShapeTraits, measure_file
     from meshpipeline.engines.capability import flow_of
     from meshpipeline.engines.fitness import brief_facts, recommend
@@ -208,7 +212,7 @@ def rank(*, path: str, purpose: str, input_kind: str, form: str, engines: Sequen
     flow = flow_of(purpose)
     if not flow:
         return None
-    able = able_engines(engines, purpose, input_kind, form)
+    able = able_engines(engines, purpose, input_kind, form, dimensionality)
     if not able:
         return None
     if traits is None:

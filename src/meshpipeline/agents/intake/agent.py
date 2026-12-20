@@ -1480,7 +1480,7 @@ async def _measured_recommendation(state, state_messages):
             patches=list(state.get("intake_patches") or []), said="\n".join(turn.user_texts(state_messages)),
             source_format=measured_choice.source_format_of(getattr(ref, "suffix_hint", ""),
                                                            getattr(ref, "original_filename", "")),
-            traits=traits, measure=False)
+            traits=traits, measure=False, dimensionality=str(state.get("dimensionality") or ""))
     except Exception as exc:  # noqa: BLE001 - advice never breaks a turn
         logger.warning("Intake: engine recommendation unavailable (%s: %s)", type(exc).__name__, str(exc)[:200])
         return None

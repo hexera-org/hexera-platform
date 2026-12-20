@@ -727,8 +727,8 @@ ACROSS_WHY = ("kept in your model's settings; the mesher has no count for one fe
               "from your other sizes")
 
 
-#: NOTE-48: the settings that size the whole mesh - never the next best for a place that was not found
-RULE_PLACE_NOT_WHOLE = "NOTE-48"
+#: NOTE-48 (cad/part_words.RULE_PLACE_NOT_WHOLE): the settings that size the whole mesh - never the next best for a
+#: place that was not found
 WHOLE_MODEL_SIZES = ("options.global_size_mm",)
 
 

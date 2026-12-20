@@ -23,6 +23,7 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import flow_steps as FS
 
 import meshpipeline.agents.intake.approval as ap
 from meshpipeline.agents.intake import flow
@@ -41,7 +42,7 @@ from meshpipeline.contracts import user_notes as un
 
 SID = uuid.UUID("5eed0000-1111-4222-8333-444455556666")
 P, S, C, A, F, PL, ST, ANS, PC, FK = (flow.PURPOSE, flow.STAGE, flow.CONFIRMED, flow.ANALYSIS, flow.FLOW_QUESTION,
-                                      flow.PLAN, flow.STARTED, flow.ANSWER, flow.PURPOSE_CLARIFY, flow.FLOW_KIND)
+                                      flow.PLAN, flow.STARTED, FS.ANSWER, FS.PURPOSE_CLARIFY, flow.FLOW_KIND)
 
 FEA_DECL = fea_confirmation_message(SimpleNamespace(
     part="Bracket", bodies=1, fea_connection="", clean_summary="The geometry is clean.",
@@ -179,7 +180,7 @@ class _Model:
             return _resp("propose_engine_selection", {"engine": "Gmsh"})
         # CFD (and before any route): the model only answers what was asked
         if flow.asks_something(user_said) and not nudged:
-            planned = any(flow.PLAN in flow.step_of(m.get("content")) for m in convo if m.get("role") == "assistant")
+            planned = any(flow.PLAN in FS.step_of(m.get("content")) for m in convo if m.get("role") == "assistant")
             if planned:
                 return _resp(text="The run sizes the mesh from the part; the plan shows what it will be.")
             if not decl:
@@ -356,6 +357,15 @@ class World:
             return SimpleNamespace(status=None, ok=True, message="Mesh generation started.", job_id=uuid.uuid4())
         monkeypatch.setattr(ap, "confirm_pending_approval", _dispatch)
         monkeypatch.setattr(llm_router, "call_intake_model", model)
+        # the session's upload, as the press reads it when it makes Opus's own record of a plan the older intake made
+        # on a part that is Opus's at the press (agents/intake/message.arm_for_press, clean-out intake R5)
+        from tests._geometry_support import source_ref
+
+        from meshpipeline.application import geometry_materializer as gm
+
+        async def _source(db, session, owner_id):
+            return source_ref(owner_id="alice", filename="part.step", source_id=str(session.geometry_source_id))
+        monkeypatch.setattr(gm, "source_ref_for_session", _source)
 
     # the user's two inputs
     async def say(self, text: str):
@@ -443,7 +453,7 @@ class World:
                                             owner_id="alice", organization_id="", plan="")
 
     def steps(self) -> list[str]:
-        read = flow.steps(self.session.messages[:self.read_to])
+        read = FS.steps(self.session.messages[:self.read_to])
         return [*read, ST] if self.dispatched else read
 
 
@@ -657,7 +667,7 @@ async def test_no_chat_shows_a_retired_line_the_stages_words_as_the_users_or_a_c
         # every line the APPLICATION wrote on an FEA chat speaks FEA (the model's own answers are checked by
         # fea_wording; a declaration is the stage's card)
         # (from the FEA stage on: a chat that came from CFD said CFD words while it was CFD)
-        read = flow.read_messages(world.session.messages)
+        read = FS.read_messages(world.session.messages)
         start = max((i for i, (_m, st_) in enumerate(read) if C in st_), default=0)
         for got, steps in read[start:]:
             # (the purpose questions come before any route: they name both)
@@ -691,12 +701,12 @@ async def test_a_repair_only_plan_is_a_repair_plan_and_asks_nothing_a_mesh_needs
     assert "No mesh is made" in world.session.request_txt and world.session.intake_patches in ([], None)
     # nothing after the confirmation asks about flow, openings, labels or the analysis
     msgs = world.session.messages
-    at = [flow.step_of(m["content"]) for m in msgs].index((C,))
+    at = [FS.step_of(m["content"]) for m in msgs].index((C,))
     after = [str(m["content"]) for m in msgs[at + 1:] if m.get("role") == "assistant"]
     # ...and the plan's own line asks for no mesh requirements: it is the repair's
     assert after == [ap.REPAIR_PROCEED_ASK], after
     assert "mesh" not in ap.REPAIR_PROCEED_ASK.lower()
-    assert flow.step_of(ap.REPAIR_PROCEED_ASK) == (PL,)
+    assert FS.step_of(ap.REPAIR_PROCEED_ASK) == (PL,)
     assert flow.plan_line(msgs) == ap.REPAIR_PROCEED_ASK and flow.plan_line() == ap.PROCEED_ASK
     # the card is a repair plan: what we check, what we may change, when a change waits, what you get
     brief = build_brief(world.session)
@@ -768,7 +778,7 @@ async def test_a_reload_mid_intake_serves_the_conversation_and_its_open_step(mon
     world = await _run(monkeypatch, script, kept="shell")
     assert not EC.owns(world.session)
     history = await chatmod.get_chat_history(SID, owner_id="alice", organization_id="")
-    assert flow.steps(history["messages"])[-1] == open_step
+    assert FS.steps(history["messages"])[-1] == open_step
     assert bool(history["choices"]) is buttons
     assert (history["brief"] or {}).get("proceed_ask") == (ap.PROCEED_ASK if plan else None)
     assert history["job_id"] is None
@@ -844,7 +854,7 @@ async def test_the_plan_card_carries_its_proceed_and_the_history_never_shows_the
 @pytest.mark.asyncio
 async def test_the_stage_turn_needs_no_model_so_a_model_failure_cannot_silence_it(monkeypatch):
     world = await _run(monkeypatch, [("say", SHELL), ("stage", SHELL_DECL)], bad="fails", kept="shell")
-    assert world.errors == [] and flow.steps(world.session.messages) == [P, ANS, C, PL]
+    assert world.errors == [] and FS.steps(world.session.messages) == [P, ANS, C, PL]
 
 
 def test_the_stage_turn_is_the_applications_in_every_reader():
@@ -855,15 +865,15 @@ def test_the_stage_turn_is_the_applications_in_every_reader():
 def test_every_application_step_has_one_fixed_line():
     assert gh.WAIT_REPLY == gh.HOLD_REPLY == gh.FEA_WAIT_REPLY
     assert gh.HOLD_REPLY.endswith(pm.FEA_HOLD)
-    assert flow.step_of(ap.PROCEED_ASK) == (PL,)
-    assert flow.step_of("Changed from the last summary: analysis.\n\n" + ap.PROCEED_ASK) == (PL,)
-    assert flow.step_of("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == (ANS, A)
-    assert flow.step_of("A short answer.\n\n" + pm.DOMAIN_QUESTION) == (ANS, PC)
-    assert flow.step_of(flow.FLOW_KIND_QUESTION) == (FK,)
+    assert FS.step_of(ap.PROCEED_ASK) == (PL,)
+    assert FS.step_of("Changed from the last summary: analysis.\n\n" + ap.PROCEED_ASK) == (PL,)
+    assert FS.step_of("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == (ANS, A)
+    assert FS.step_of("A short answer.\n\n" + pm.DOMAIN_QUESTION) == (ANS, PC)
+    assert FS.step_of(flow.FLOW_KIND_QUESTION) == (FK,)
     # render first (10 Dec): through or around is one plain sentence, no buttons; the old wording still reads as asked
     assert flow.FLOW_KIND_QUESTION == "Is the flow through it or around it?"
     assert pm.choices_for(flow.FLOW_KIND_QUESTION) == []
-    assert flow.step_of("Is the flow through the inside or around the outside?") == (FK,)
+    assert FS.step_of("Is the flow through the inside or around the outside?") == (FK,)
     assert pm.choices_for("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == pm.choices_for(pm.ANALYSIS_QUESTION)
 
 

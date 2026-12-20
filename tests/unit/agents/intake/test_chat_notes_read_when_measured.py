@@ -152,3 +152,18 @@ def test_the_owed_notes_are_in_the_privacy_sweep():
 
     from meshpipeline.application import privacy_service
     assert "_pm.OWED" in Path(privacy_service.__file__).read_text(encoding="utf-8")
+
+
+def test_notes_owed_on_a_part_that_became_opus_s_are_never_read_when_it_lands(queued):
+    """Clean-out intake R2 (20 Dec): notes kept for the reading on an older route while the part was measured, then the
+    part became Opus's before the plan step (its set_route; the OPUS_STAGE marker follows engineer_chat.owns): the
+    landing reads none of the user's words by rule - the owed reading is dropped, Opus reads the words itself."""
+    s = _session()
+    _measuring(s.id)
+    _confirm_turn(s)
+    assert PM.view(s)["status"] == "waiting" and PM._read(s.id, PM.OWED)
+    assert GC.keep_opus_stage(s.id, {})                         # the part is Opus's now
+    GC._land_named(s.id, _landing(s.id), {})
+    assert not queued
+    assert not PM._read(s.id, PM.OWED)                          # dropped, never read later either
+    assert not PM.read_owed(s.id)

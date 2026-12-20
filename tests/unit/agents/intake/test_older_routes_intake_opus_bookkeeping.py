@@ -205,7 +205,8 @@ async def test_the_press_on_opus_part_keeps_no_asks_by_rule(monkeypatch):
     world = _world(monkeypatch, "bracket.step")
     await _accept(world, "stress analysis of this bracket")
     snap = ap.create(owner_id="alice", session_id=str(SID), selection_id="sel", token_id="engineer", canonical={},
-                     fingerprint="fp", payload={"mesh_engine": "gmsh"}, summary="s", proposal_revision="r",
+                     fingerprint="fp", payload={"mesh_engine": "gmsh", "request_txt": ap.ENGINEER_REQUEST}, summary="s",
+                     proposal_revision="r",
                      proposal_msg_count=1)
     world.session.intake_gate = {"approval": snap}
 

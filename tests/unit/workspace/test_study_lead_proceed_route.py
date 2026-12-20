@@ -34,7 +34,7 @@ JOB = uuid.UUID("dddd0000-1111-4222-8333-444455556666")
 def _plan() -> dict:
     # (offered for the user's next message - the 3rd: the plan card's Proceed answers exactly that one)
     now = time.time()
-    return {"id": "a1", "status": ap.AWAITING, "payload": {"mesh_engine": "gmsh"}, "summary": ap.PROCEED_ASK,
+    return {"id": "a1", "status": ap.AWAITING, "payload": {"mesh_engine": "gmsh", "request_txt": ap.ENGINEER_REQUEST}, "summary": ap.PROCEED_ASK,
             "expires_at": now + 600, "created_at": now, "expected_confirmation_msg_count": 3}
 
 

@@ -334,7 +334,7 @@ async def test_the_press_on_no_route_of_opus_still_says_there_is_no_plan(monkeyp
     monkeypatch.setattr(EC, "early_route", lambda s: None)
     monkeypatch.setattr(msg, "_last_run", no_run)
     why, held = await msg.arm_for_press(SID, "alice", session_repo=Repo(row), db_factory=db)
-    assert why == msg.NO_PLAN_REPLY and held is None and row.intake_gate == {}
+    assert why == msg.NO_PLAN_AT_PRESS and held is None and row.intake_gate == {}
 
 
 # ----------------------------------------------------------------------- flow through a part before the plan step

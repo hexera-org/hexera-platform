@@ -9,6 +9,7 @@ before any route - Opus's from the upload on; their sentence pieces keep the uni
 from __future__ import annotations
 
 import pytest
+from tests.unit.agents.intake import flow_steps as FS
 from tests.unit.agents.intake.test_standard_questionnaire import (
     EXTERNAL_DECL,
     SHELL,
@@ -67,7 +68,7 @@ async def test_a_typed_analysis_is_said_back_before_the_plan_line(monkeypatch):
     assert "vibration (modal) analysis" in world.session.request_txt
     # RENDER FIRST: the analysis is typed at the plan (nothing asked it) - the plan changes and says so
     assert _last(world).endswith("\n\nOkay, a vibration (modal) analysis.\n\n" + ap.PROCEED_ASK)
-    assert flow.steps(world.session.messages)[-1] == flow.PLAN
+    assert FS.steps(world.session.messages)[-1] == flow.PLAN
 
 
 @pytest.mark.asyncio

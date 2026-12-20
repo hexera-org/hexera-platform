@@ -249,7 +249,7 @@ async def _change_unit(session_id: str, unit: Any) -> dict[str, Any]:
     if change is None:
         return {"changed": False, "unit": unit.value,
                 "says": f"the file was read in {unit.value} already; it is now recorded as the user's unit"}
-    out: dict[str, Any] = {"changed": True, "from": change.old_unit, "to": change.new_unit, "says": change.reply()}
+    out: dict[str, Any] = {"changed": True, "from": change.old_unit, "to": change.new_unit, "says": change.facts()}
     if change.longest_new_m:
         out["longest_now_mm"] = round(change.longest_new_m * 1000.0, 4)
     if change.approval_withdrawn:

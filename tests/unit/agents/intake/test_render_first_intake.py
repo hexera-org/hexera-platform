@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import pytest
+from tests.unit.agents.intake import flow_steps as FS
 
 from meshpipeline.agents.intake import flow
 from meshpipeline.agents.intake import message as M
@@ -27,7 +28,7 @@ def _plate(pid: str, z0: float) -> dict:
 def test_the_upload_asks_nothing_and_its_greeting_is_the_purpose_step():
     assert "?" not in UPLOAD_ACKNOWLEDGEMENT
     assert "click" in UPLOAD_ACKNOWLEDGEMENT.lower()
-    assert flow.step_of(UPLOAD_ACKNOWLEDGEMENT) == (flow.PURPOSE,)
+    assert FS.step_of(UPLOAD_ACKNOWLEDGEMENT) == (flow.PURPOSE,)
 
 
 @pytest.mark.parametrize("words", [

@@ -597,12 +597,6 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
                     status=MessageStatus.plan_question, awaiting_confirmation=True,
                     transition=GateTransition(change=GateChange.approval_deferred, revision=revision,
                                               approval_status=ap.AWAITING))
-            if talk in (PT.ASK, PT.HOLD) and _engineer_session(locked):
-                # ONE VOICE: whether to start, or "wait" - nothing starts and nothing is kept; the engineer answers
-                await session_repo.set_intake_gate(db, inbound.session_id, gate)
-                logger.info("intake message: %s at the plan step - the engineer answers - session=%s", talk,
-                            inbound.session_id)
-                return _to_engineer(revision)
             if talk in (PT.ASK, PT.HOLD):
                 # asked once whether to start; or "wait": nothing starts, nothing is kept, and we say so
                 line = PT.ASK_LINE if talk == PT.ASK else PT.HOLD_LINE
@@ -654,9 +648,6 @@ async def _settle(inbound: InboundMessage, db, *, gate: dict, locked, messages: 
             # user's next clear answer still lands on it.
             gate["approval"] = ap.defer(approval)
             await session_repo.set_intake_gate(db, inbound.session_id, gate)
-            if _engineer_session(locked):
-                # ONE VOICE: the engineer asks what they meant (nothing starts)
-                return _to_engineer(revision)
             ask = _plan_line(messages, approval)
             await session_repo.append_message(db, inbound.session_id, "assistant", ask)
             return MessageOutcome(
@@ -769,6 +760,10 @@ DID_NOT_START_REPLY = "That run did not start: {why}. Press Proceed to try again
 #: the plain reason a run refused at dispatch is told by (its own error is the application's, not the user's)
 DID_NOT_START_WHY = "the plan could not be handed to the mesher"
 NO_PLAN_REPLY = "There is no plan to start yet. Tell me what you are meshing, and I'll show the plan."
+#: THE CARD'S PROCEED WITH NO PLAN BEHIND IT (arm_for_press): a plain system fact, on every route - never the older
+#: intake's question in the assistant's voice on a part Opus owns, whose plan is Opus's to make (clean-out intake R3,
+#: decision 3, 20 Dec)
+NO_PLAN_AT_PRESS = "Nothing started: there is no plan to start yet."
 #: how many words a reply may have and still be a bare yes ("Proceed", "yes", "go", "ok please")
 _BARE_YES_WORDS = 3
 
@@ -1347,13 +1342,16 @@ async def _settle_geometry_hold(inbound: InboundMessage, db, *, locked, messages
 
 def _file_fact(session_id: str, messages) -> dict | None:
     """SURF-20: the part check's reading of a file with no closed solid (application/surface_check.chat_fact), from the
-    check as it stands (the scout's record is there before the naming). None for any other file. Never raises."""
+    check as it stands (the scout's record is there before the naming). None for any other file. On a part Opus owns (the
+    OPUS_STAGE marker, engineer_chat.owns' session-less twin) the user's words are never read for shell / thickness:
+    the facts are the file's alone (clean-out group B note, 20 Dec; this runs on the older routes only). Never raises."""
     try:
         from meshpipeline.application import surface_check
         from meshpipeline.application.fea_check import check_live
-        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.application.geometry_check import read_check, read_opus_stage
         check = read_check(str(session_id)) or {}
-        return surface_check.chat_fact(check.get("facts") or {}, messages, live=check_live(check))
+        words = None if read_opus_stage(str(session_id)) is not None else messages
+        return surface_check.chat_fact(check.get("facts") or {}, words, live=check_live(check))
     except Exception:  # noqa: BLE001 - said without it
         return None
 
@@ -1724,11 +1722,17 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         run = await _last_run(db, locked=locked, gate=gate, job_repo=job_repo)
         if run is not None and run.live:
             return "This part's mesh is still being made. Proceed opens when it ends.", None
-        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED):
-            # A PLAN OPUS MADE BEFORE THE INTAKE'S PLAN STEP (18 Dec): the record is made now, from its route
+        from meshpipeline.application import engineer_chat as EC
+        owns = await asyncio.to_thread(EC.owns, locked)
+        if not approval or not approval.get("payload") or approval.get(ap.PART_REOPENED) \
+                or (owns and _intake_submission(approval)):
+            # A PLAN OPUS MADE BEFORE THE INTAKE'S PLAN STEP (18 Dec): the record is made now, from its route. So is
+            # the record of a part that became Opus's on the turn the older intake submitted its plan (Opus said "not
+            # mine", then the stage settled a solid): its request, engine and parameters are the older intake's, and
+            # Proceed on Opus's card never dispatches them (clean-out intake R5, 20 Dec)
             approval = await _engineer_approval(db, locked, str(owner_id), gate, session_repo=session_repo)
             if approval is None:
-                return NO_PLAN_REPLY, None
+                return NO_PLAN_AT_PRESS, None
         if run is not None and getattr(locked, "job_id", None):
             await session_repo.release_job(db, session_id)
         inbound = InboundMessage(session_id=session_id, owner_id=str(owner_id), content="Proceed",
@@ -1739,8 +1743,7 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         # NOTE-53: words asked after the last run reach this one - on the routes our word rules read. On Opus's part
         # (engineer_chat.owns) no regex or side model sorts its words into run notes: Opus read every one of them in the
         # conversation, and its run builds from its own record of it (clean-out R3, 20 Dec)
-        from meshpipeline.application import engineer_chat as EC
-        if not await asyncio.to_thread(EC.owns, locked):
+        if not owns:
             await keep_asks_since_run(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
                                       logger=log)
         users = sum(1 for m in messages if isinstance(m, dict) and m.get("role") == "user")
@@ -1759,24 +1762,37 @@ async def arm_for_press(session_id, owner_id: str, *, organization_id: str = "",
         return "", await session_repo.get_for_owner(db, session_id, owner_id, organization_id=organization_id)
 
 
+def _intake_submission(approval: dict | None) -> bool:
+    """An approval whose payload the older intake submitted (its own request), not the engineer's routing payload
+    (approval.engineer_payload). Pure."""
+    payload = (approval or {}).get("payload")
+    return isinstance(payload, dict) and payload.get("request_txt") != ap.ENGINEER_REQUEST
+
+
 async def _engineer_approval(db, locked, owner_id: str, gate: dict, *, session_repo) -> dict | None:
     """THE APPROVAL RECORD OF A PLAN OPUS MADE BEFORE THE INTAKE'S PLAN STEP (18 Dec): made at the press, under its lock,
-    for the route the words chose (an FEA solid, or flow round a CAD body), with the confirmed engine selection beside
-    it in `gate`; the session's purpose and dimensionality are written as the intake writes them. None when the
-    session is not on such a route or its file is not there (the press then says there is no plan)."""
+    for the route Opus set (an FEA solid, or flow round or through a body) - or, at the plan step, the route the
+    session is on (an older intake's submission on a part that became Opus's, intake R5) - with the confirmed engine
+    selection beside it in `gate`; the session's purpose and dimensionality are written as the intake writes them.
+    None when the session is not on such a route or its file is not there (the press then says there is no plan)."""
     import asyncio
     import logging
 
     from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application.geometry_materializer import source_ref_for_session
     route = await asyncio.to_thread(EC.early_route, locked)
+    through = route == EC.EARLY_CFD and EC.early_through(locked)
+    if route is None and await asyncio.to_thread(EC.applies, locked):
+        cfd = await asyncio.to_thread(EC.cfd_path, locked)
+        route = EC.EARLY_CFD if cfd else EC.EARLY_FEA
+        from meshpipeline.engines import cfd_engineer as CE
+        through = cfd and CE.internal_flow({"purpose": getattr(locked, "purpose", None) or ""})
     if route not in (EC.EARLY_FEA, EC.EARLY_CFD):
         return None
     source_ref = await source_ref_for_session(db, locked, owner_id)
     if source_ref is None:
         return None
     ref = getattr(locked, "geometry_source", None)
-    through = route == EC.EARLY_CFD and EC.early_through(locked)
     if through and not EC.through_confirmed(locked):
         return None             # (the card says so first: card_press.OPENINGS_FIRST)
     payload = ap.engineer_payload(route, domain=str(getattr(ref, "original_filename", "") or ""),
@@ -1827,7 +1843,7 @@ async def engineer_unit_change(session_id, unit, *, session_repo, db_factory) ->
             return {"refused": "the file states its own unit, so its sizes stay: " + kept.reply()}
         except UnitFixed as fixed:
             await db.rollback()
-            return {"refused": fixed.reply()}
+            return {"refused": fixed.facts()}
         except UnitChangeError as exc:
             await db.rollback()
             return {"refused": f"nothing changed: {exc}"}

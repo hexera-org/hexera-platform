@@ -2007,13 +2007,16 @@ ROUTES_KEY = "what_each_analysis_does_with_this_file"
 
 
 def route_facts(session_id: str, messages: Sequence[Any] = ()) -> dict:
-    """What each analysis will do with this session's file, from the stored check. {} when it cannot be read."""
+    """What each analysis will do with this session's file, from the stored check. {} when it cannot be read. On a part
+    Opus owns (the OPUS_STAGE marker, engineer_chat.owns' session-less twin) the user's words are never read for shell /
+    gap / thickness: the file's facts alone (clean-out group B note, 20 Dec; this runs on the older routes only)."""
     try:
         from meshpipeline.application import surface_check
         from meshpipeline.application.fea_check import check_live
-        from meshpipeline.application.geometry_check import read_check
+        from meshpipeline.application.geometry_check import read_check, read_opus_stage
         check = read_check(str(session_id)) or {}
-        return surface_check.routes_for_chat(check.get("facts") or {}, list(messages), live=check_live(check))
+        words = None if read_opus_stage(str(session_id)) is not None else list(messages)
+        return surface_check.routes_for_chat(check.get("facts") or {}, words, live=check_live(check))
     except Exception:  # noqa: BLE001 - said without it
         return {}
 

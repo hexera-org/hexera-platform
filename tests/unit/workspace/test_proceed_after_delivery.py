@@ -30,7 +30,7 @@ def _after_mesh_1(row, *, confirmed_ago_s: float) -> None:
     now = time.time()
     row.intake_gate = {
         "approval": {"id": "a1", "status": ap.DISPATCHED, "owner": "alice", "session": str(SID), "selection_id": "sel1",
-                     "payload": {"mesh_engine": "gmsh", "purpose": "fea"}, "summary": ap.PROCEED_ASK,
+                     "payload": {"mesh_engine": "gmsh", "purpose": "fea", "request_txt": ap.ENGINEER_REQUEST}, "summary": ap.PROCEED_ASK,
                      "created_at": now - confirmed_ago_s, "expires_at": now - confirmed_ago_s + 600,
                      "expected_confirmation_msg_count": 2, "job_id": "job-1", "dispatched_at": now - confirmed_ago_s},
         "selection": {"id": "sel1", "engine": "gmsh", "state": es.CONFIRMED, "session_id": str(SID),
