@@ -26,8 +26,10 @@ run() {  # $1 port -> the status of each request, space separated
 }
 wait_ready() { for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:$1/health" >/dev/null && return 0; sleep 1; done; return 1; }
 # a server left listening on a check port would answer in place of the one this run starts
+# (a server a check before this one stopped gets ten seconds to let its port go)
 for port in 18100 18200; do
-  if (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; then echo "port $port is already in use: stop that server first" >&2; exit 2; fi
+  for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
+  echo "port $port is already in use: stop that server first" >&2; exit 2
 done
 same_minute_start() { while [ "$(date +%S)" -gt 40 ]; do sleep 1; done; }  # leave room inside one window
 

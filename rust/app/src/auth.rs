@@ -77,7 +77,10 @@ pub fn needs_python(h: &HeaderMap) -> bool {
 fn compare_raises(h: &HeaderMap) -> bool {
     let set = |name: &str| !crate::python_api::optional_env(name, "").is_empty();
     let non_ascii = |name: &str| header(h, name).is_some_and(|v| !v.is_empty() && !v.is_ascii());
-    (set("MESH_API_KEY") && non_ascii("x-api-key"))
+    // a configured key that is not ASCII makes every compare raise
+    let key = crate::python_api::optional_env("MESH_API_KEY", "");
+    (!key.is_empty() && !key.is_ascii())
+        || (set("MESH_API_KEY") && non_ascii("x-api-key"))
         || (set("USER_TOKEN_SECRET")
             && header(h, "x-user-id").is_some_and(|v| !py_strip(&v).is_empty())
             && non_ascii("x-user-sig"))

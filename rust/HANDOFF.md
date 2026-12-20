@@ -63,3 +63,12 @@ step at a time through `rust/capped.sh`).
 - `make lint`: 21 ruff errors in 13 files (`tests/ui/*`, two `src` files).
 - `make typecheck` with the full venv: 3 new errors (`runtime/shell_ai_entry.py`,
   `render/user_look.py`, `render/surface_extras.py`).
+
+## Security notes for the audit (found while porting; behaviour kept as Python's)
+
+- Sign-in, the uid path (`account_service.resolve_or_provision`, ported in `units/auth_session.rs`): when a
+  token's uid is already known, the answer's `owner_id` is the token's email and the organisation is looked up
+  from it; neither the stored row's email nor `email_verified` is compared. In a Firebase project that allows
+  an unverified email change, a signed-in user could change their Firebase email to someone else's and be
+  answered as that tenant; today only the console's own `emailVerified` check stops it. Fix in both languages
+  (require `token.email == user.email`, or `email_verified`), as its own change after the port.

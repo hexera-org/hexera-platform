@@ -54,11 +54,9 @@ fn refused(status: StatusCode, detail: &str) -> Response {
 
 /// `hmac.compare_digest` on two ASCII `str`: time independent of where they differ.
 fn compare_digest(a: &[u8], b: &[u8]) -> bool {
-    let mut diff = u8::from(a.len() != b.len());
-    for (i, &y) in b.iter().enumerate() {
-        diff |= a.get(i).copied().unwrap_or(!y) ^ y;
-    }
-    diff == 0
+    use subtle::ConstantTimeEq;
+    // the lengths are compared first, as CPython's `_tscmp` lets them show; the bytes in constant time
+    a.len() == b.len() && bool::from(a.ct_eq(b))
 }
 
 /// The settings the route reads, as Python parses them at import.

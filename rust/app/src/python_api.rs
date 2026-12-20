@@ -269,9 +269,14 @@ pub async fn gzip_like_starlette(
     }
 }
 
-/// `optional_env(name, default)`: the variable as set (even empty), else the default.
+/// `optional_env(name, default)`: the variable as set (even empty), else the default. A value that is
+/// not UTF-8 is still set: Python reads it (surrogateescape) as a non-empty string, so it is read here
+/// with its bad bytes replaced, never as absent (a key would otherwise fall back to "no gate").
 pub fn optional_env(name: &str, default: &str) -> String {
-    std::env::var(name).unwrap_or_else(|_| default.to_owned())
+    match std::env::var_os(name) {
+        Some(value) => value.to_string_lossy().into_owned(),
+        None => default.to_owned(),
+    }
 }
 
 /// Python `str.strip()` whitespace.
