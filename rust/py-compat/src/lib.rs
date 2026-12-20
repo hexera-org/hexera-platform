@@ -180,12 +180,21 @@ pub fn parse_float(s: &str) -> Option<f64> {
 // Values in the recording encoding
 // ---------------------------------------------------------------------------------------------
 
-/// The marker name and payload of a one-key `$` object, or `None` for any other value.
+/// The keys the bridge writes as markers (`MARKERS` in the generated `pyconv.rs`): a dict with
+/// one other `$` key (`{"$note": "x"}`) crosses as the dict it is.
+const MARKERS: &str = "$bytes $codepoints $complex $cycle $date $datetime $decimal $dict $float \
+                       $fraction $int $num $numpy $object $path $range $repr $set $time $timedelta \
+                       $tuple $undefined $utf16 $uuid";
+
+/// The marker name and payload of a one-key marker object, or `None` for any other value.
 pub fn marker(v: &Value) -> Option<(&str, &Value)> {
     match v {
         Value::Object(m) if m.len() == 1 => {
             let (k, inner) = m.iter().next()?;
-            k.starts_with('$').then_some((k.as_str(), inner))
+            MARKERS
+                .split(' ')
+                .any(|n| n == k)
+                .then_some((k.as_str(), inner))
         }
         _ => None,
     }

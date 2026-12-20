@@ -15,6 +15,7 @@ serde = "1"
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip", "unbounded_depth"] }
 mimalloc = { version = "0.1", features = ["local_dynamic_tls"] }
 fancy-regex = "0.14"
+num-bigint = "0.4"
 unicode-general-category = "=0.6.0"
 py-compat = { version = "0.1.0", path = "../py-compat" }
 py-re = { version = "0.1.0", path = "../py-re" }

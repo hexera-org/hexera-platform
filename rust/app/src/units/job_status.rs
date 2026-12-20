@@ -551,12 +551,12 @@ async fn own_job(
     .transpose()
 }
 
-/// A stored payload of the caller's job, read as `_viewer_data` / `_repair_viewer` read it.
-pub async fn stored_payload(
+/// The stored bytes of one of the caller's job's payloads (the job, not cancelled, its row, the store).
+pub async fn stored_bytes(
     p: &Principal,
     job: uuid::Uuid,
     r: &Refusals,
-) -> Result<Result<Value, Refused>, String> {
+) -> Result<Result<Vec<u8>, Refused>, String> {
     let Some((status, _, _)) = own_job(p, job).await? else {
         return Ok(Err((404, "Job not found".into())));
     };
@@ -579,14 +579,36 @@ pub async fn stored_payload(
         return Ok(Err((404, r.missing.into())));
     };
     let key: String = row.try_get("storage_key").map_err(|e| e.to_string())?;
-    let Ok(raw) = crate::storage::read_object(&key).await else {
-        return Ok(Err((503, r.unavailable.into())));
+    Ok(crate::storage::read_object(&key)
+        .await
+        .map_err(|_| (503, r.unavailable.into())))
+}
+
+/// A stored payload of the caller's job, read as `_viewer_data` / `_repair_viewer` read it.
+pub async fn stored_payload(
+    p: &Principal,
+    job: uuid::Uuid,
+    r: &Refusals,
+) -> Result<Result<Value, Refused>, String> {
+    let raw = match stored_bytes(p, job, r).await? {
+        Ok(raw) => raw,
+        Err(refused) => return Ok(Err(refused)),
     };
     match serde_json::from_slice::<Value>(&raw) {
         Ok(v) if !r.dict_only || matches!(v, Value::Object(_)) => Ok(Ok(v)),
         _ => Ok(Err((500, r.corrupt.into()))),
     }
 }
+
+/// `get_section_volume`'s refusals (an FEA solid's inside, stored gzipped).
+pub const SECTION: Refusals = Refusals {
+    logical_key: "viewer_section",
+    cancelled: "This run was cancelled; it has no delivered mesh",
+    missing: "No section view was stored for this job",
+    unavailable: "The section view is temporarily unavailable",
+    corrupt: "",
+    dict_only: false,
+};
 
 /// `stored_up_axis`: what the user confirmed on the geometry check, else what it proposed.
 async fn stored_up_axis(session_id: &str) -> Option<String> {

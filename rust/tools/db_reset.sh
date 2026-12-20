@@ -68,6 +68,10 @@ put("sessions/0a5e0000-0000-4000-8000-000000000002/geometry_check/scout.json", j
 put("jobs/0a10b000-0000-4000-8000-000000000002/repair_viewer.json", json.dumps({"version": 2, "original": {"points": [1.5, 2e-06]},
     "repaired": None, "pins": [], "deviation": {"by_face": {"F1": 0.125}}}).encode())
 put("jobs/0a10b000-0000-4000-8000-000000000003/repair_viewer.json", b"{not json")
+import gzip
+section = gzip.compress(bytes(range(200)) * 3, mtime=0)
+c.put_object(bucket, "jobs/0a10b000-0000-4000-8000-000000000001/viewer_section.bin.gz", io.BytesIO(section), len(section),
+             content_type="application/octet-stream")
 put("jobs/0a10b000-0000-4000-8000-000000000006/repair_viewer.json", b"[1, 2]")
 for o in c.list_objects(bucket, prefix="studies/st-2/", recursive=True):
     c.remove_object(bucket, o.object_name)

@@ -28,7 +28,8 @@
         "GET /api/v1/simulation/{job_id}",
         "GET /api/v1/simulation/{job_id}/surface",
         "GET /api/v1/simulation/{job_id}/repair/surfaces",
-        "GET /api/v1/simulation/{job_id}/repair/report.json"
+        "GET /api/v1/simulation/{job_id}/repair/report.json",
+        "GET /api/v1/simulation/{job_id}/section.bin"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },

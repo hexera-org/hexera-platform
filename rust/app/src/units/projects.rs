@@ -5,8 +5,8 @@
 use std::collections::HashMap;
 
 use axum::extract::{Request, State};
-use axum::http::StatusCode;
-use axum::response::Response;
+use axum::http::{HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Timelike, Utc};
 use py_compat::{Mapping, to_str, truthy};
 use serde_json::{Map, Value, json};
@@ -71,9 +71,8 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         "GET /api/v1/simulation/{job_id}" => job_status_route(params, req).await,
         "GET /api/v1/simulation/{job_id}/surface"
         | "GET /api/v1/simulation/{job_id}/repair/surfaces"
-        | "GET /api/v1/simulation/{job_id}/repair/report.json" => {
-            stored_route(route, params, req).await
-        }
+        | "GET /api/v1/simulation/{job_id}/repair/report.json"
+        | "GET /api/v1/simulation/{job_id}/section.bin" => stored_route(route, params, req).await,
         _ => one(route, params, req).await,
     }
 }
@@ -1014,6 +1013,31 @@ async fn stored_route(route: &str, params: HashMap<String, String>, req: Request
         Credential::Refused(res) => return res,
         Credential::Proxy => unreachable_proxy(),
     };
+    if route.ends_with("/section.bin") {
+        return match job_status::stored_bytes(&principal, job, &job_status::SECTION).await {
+            Ok(Ok(raw)) => {
+                // served gzipped as stored: the browser unpacks it
+                let mut res = (StatusCode::OK, axum::body::Body::from(raw)).into_response();
+                let h = res.headers_mut();
+                h.insert(
+                    header::CONTENT_TYPE,
+                    HeaderValue::from_static("application/octet-stream"),
+                );
+                h.insert(header::CONTENT_ENCODING, HeaderValue::from_static("gzip"));
+                h.insert(
+                    header::CACHE_CONTROL,
+                    HeaderValue::from_static("private, max-age=3600"),
+                );
+                res.extensions_mut().insert(python_api::AnsweredHere);
+                python_api::with_security_headers(res)
+            }
+            Ok(Err((status, detail))) => python_api::json_dumps(
+                StatusCode::from_u16(status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR),
+                &json!({ "detail": detail }),
+            ),
+            Err(e) => python_api::server_error("job_status", e),
+        };
+    }
     let got = if route.ends_with("/surface") {
         job_status::surface(&principal, job).await
     } else if route.ends_with("/repair/surfaces") {

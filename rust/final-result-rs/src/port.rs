@@ -12,6 +12,7 @@ use std::cmp::Ordering;
 use std::sync::LazyLock;
 
 use fancy_regex::{Captures, Regex};
+use num_bigint::BigInt;
 use py_compat::{Mapping, iterate, marker, repr, repr_str, to_str, truthy, type_name};
 use serde_json::{Map, Value, json};
 
@@ -215,7 +216,7 @@ fn py_float(v: &Value) -> R<f64> {
         ));
     }
     match v {
-        Value::String(t) => py_compat::parse_float(t).ok_or_else(|| {
+        Value::String(t) => parse_float(t).ok_or_else(|| {
             format!(
                 "ValueError: could not convert string to float: {}",
                 repr_str(t)
@@ -234,10 +235,37 @@ fn num(v: &Value) -> R<Option<f64>> {
     }
 }
 
+/// `v` against 0 the way Python compares an int or float: a big int by its sign, never through a
+/// float (`-10**400 <= 0` is true where `float(-10**400)` raises).
+fn cmp_zero(v: &Value) -> Option<std::cmp::Ordering> {
+    match marker(v) {
+        Some(("$int", Value::String(d))) => Some(if d.starts_with('-') {
+            std::cmp::Ordering::Less
+        } else if d == "0" {
+            std::cmp::Ordering::Equal
+        } else {
+            std::cmp::Ordering::Greater
+        }),
+        _ => real(v).ok()?.partial_cmp(&0.0),
+    }
+}
+
+/// `int(round(x))` of a float, with Python's errors for NaN and infinity.
+fn round_int_text(x: f64) -> R<String> {
+    if x.is_nan() {
+        Err("ValueError: cannot convert float NaN to integer".into())
+    } else if x.is_infinite() {
+        Err("OverflowError: cannot convert float infinity to integer".into())
+    } else {
+        Ok(float_int_text(x.round_ties_even()))
+    }
+}
+
 /// A Python int: its exact decimal text, and its value (saturated past i128) for arithmetic.
 #[derive(Clone, Debug, PartialEq)]
 struct PInt {
     v: i128,
+    big: BigInt,
     text: String,
 }
 
@@ -245,6 +273,7 @@ impl PInt {
     fn of(v: i128) -> Self {
         Self {
             v,
+            big: BigInt::from(v),
             text: v.to_string(),
         }
     }
@@ -254,7 +283,19 @@ impl PInt {
         let v = text
             .parse::<i128>()
             .unwrap_or(if neg { i128::MIN } else { i128::MAX });
-        Self { v, text }
+        // INFALLIBLE: `text` is always the canonical digits of an int read above.
+        let big = text.parse::<BigInt>().unwrap_or_default();
+        Self { v, big, text }
+    }
+
+    /// `float(n)`: Python's OverflowError past the largest float.
+    fn float(&self) -> R<f64> {
+        let f: f64 = self.text.parse().unwrap_or(f64::INFINITY);
+        if f.is_finite() {
+            Ok(f)
+        } else {
+            Err("OverflowError: int too large to convert to float".into())
+        }
     }
 
     fn truthy(&self) -> bool {
@@ -338,19 +379,40 @@ fn decimal(c: char) -> Option<u32> {
 /// `int(s)` for a str: CPython first turns each non-ASCII decimal digit into its ASCII digit and
 /// each non-ASCII space into a space (a character it can do neither with cannot be read).
 fn parse_int(t: &str) -> R<Option<PInt>> {
+    match ascii_number(t) {
+        Some(ascii) => read_int(&ascii),
+        None => Ok(None),
+    }
+}
+
+/// The text CPython's `int()` and `float()` read a str as: each non-ASCII decimal digit as its
+/// ASCII digit, each non-ASCII space as a space; `None` when another non-ASCII character is in it.
+fn ascii_number(t: &str) -> Option<String> {
     let mut ascii = String::with_capacity(t.len());
     for c in t.chars() {
         if u32::from(c) < 127 {
             ascii.push(c);
         } else if py_compat::is_space(c) {
             ascii.push(' ');
-        } else if let Some(d) = decimal(c) {
-            ascii.push(char::from_digit(d, 10).unwrap_or('?'));
         } else {
-            return Ok(None);
+            ascii.push(char::from_digit(decimal(c)?, 10)?);
         }
     }
-    read_int(&ascii)
+    Some(ascii)
+}
+
+/// `float(s)` for a str: the ASCII text above, ASCII whitespace round it, `_` only between digits.
+fn parse_float(t: &str) -> Option<f64> {
+    let ascii = ascii_number(t)?;
+    let body = ascii.trim_matches([' ', '\t', '\n', '\r', '\u{b}', '\u{c}']);
+    let b = body.as_bytes();
+    for (i, &c) in b.iter().enumerate() {
+        let digit = |j: Option<usize>| j.and_then(|j| b.get(j)).is_some_and(u8::is_ascii_digit);
+        if c == b'_' && (!digit(i.checked_sub(1)) || !digit(Some(i + 1))) {
+            return None;
+        }
+    }
+    body.replace('_', "").parse::<f64>().ok()
 }
 
 /// CPython's base-10 reader over ASCII text: ASCII whitespace round it, a sign, digits with single
@@ -1665,18 +1727,19 @@ fn normal_cells() -> i128 {
         .map_or(8_000_000, |p| p.v)
 }
 
-/// `engines/mesh_requirements.asks_missed_words(missed, total, unchecked)`.
-fn asks_missed_words(missed: i128, total: i128, unchecked: i128) -> String {
+/// `engines/mesh_requirements.asks_missed_words(missed, total, unchecked)`, over exact ints.
+fn asks_missed_words(missed: &BigInt, total: &BigInt, unchecked: &BigInt) -> String {
     let (n, of) = (missed, total);
-    let u = unchecked.min(missed).max(0);
-    let s_ = |k: i128| if k == 1 { "" } else { "s" };
-    if n <= 0 {
+    let (zero, one) = (BigInt::from(0), BigInt::from(1));
+    let u = unchecked.min(missed).max(&zero).clone();
+    let s_ = |k: &BigInt| if *k == one { "" } else { "s" };
+    if *n <= zero {
         return String::new();
     }
-    if u != 0 {
-        if u == n {
+    if u != zero {
+        if u == *n {
             if of == n {
-                return if n == 1 {
+                return if *n == one {
                     "the one thing you asked for could not be checked".into()
                 } else {
                     format!("the {n} things you asked for could not be checked")
@@ -1688,19 +1751,19 @@ fn asks_missed_words(missed: i128, total: i128, unchecked: i128) -> String {
                 format!("{n} thing{} you asked for could not be checked", s_(n))
             };
         }
-        let miss = n - u;
+        let miss = n - &u;
         let head = if of >= n {
             format!("{miss} of the {of} things you asked for")
         } else {
-            format!("{miss} thing{} you asked for", s_(miss))
+            format!("{miss} thing{} you asked for", s_(&miss))
         };
         return format!(
             "{head} {} not met and {u} could not be checked",
-            if miss == 1 { "was" } else { "were" }
+            if miss == one { "was" } else { "were" }
         );
     }
-    let verb = if n == 1 { "was" } else { "were" };
-    if of == 1 && n == 1 {
+    let verb = if *n == one { "was" } else { "were" };
+    if *of == one && *n == one {
         return "the one thing you asked for was not met".into();
     }
     if of >= n {
@@ -1754,7 +1817,7 @@ fn attempts_account(record: &Value) -> R<Vec<String>> {
     if rows.len() < 2 {
         return Ok(Vec::new());
     }
-    rows.sort_by_key(|x| x.0.v);
+    rows.sort_by(|x, y| x.0.big.cmp(&y.0.big));
     let mut out = vec!["What each attempt did:".to_string()];
     for (_, a) in rows {
         let reason = mget(&a, "reason");
@@ -1925,17 +1988,17 @@ fn fill_cubes_pct(c: &Value) -> R<Option<f64>> {
     for k in KINDS {
         rows.push(int_or0(or_get(or_get(c, k)?, "count")?)?);
     }
-    let fill: f64 = rows
+    let fill: BigInt = rows
         .iter()
         .enumerate()
         .filter(|(i, _)| *i != 1)
-        .map(|(_, r)| r.v as f64)
+        .map(|(_, r)| &r.big)
         .sum();
-    Ok(Some(if fill > 0.0 {
-        100.0 * rows[0].v as f64 / fill
-    } else {
-        0.0
-    }))
+    if fill <= BigInt::from(0) {
+        return Ok(Some(0.0));
+    }
+    let hexa = 100.0 * rows[0].float()?;
+    Ok(Some(hexa / PInt::from_text(fill.to_string()).float()?))
 }
 
 fn volume_cubes_pct(volume: &Value) -> R<Option<f64>> {
@@ -2040,8 +2103,14 @@ fn wrap_mm_of(m: f64) -> String {
 }
 
 /// `cfd_wrap._mm(m)`: a TypeError or ValueError reads as an unmeasured distance.
-fn wrap_mm(m: &Value) -> String {
-    py_float(m).map_or_else(|_| "an unmeasured distance".into(), wrap_mm_of)
+fn wrap_mm(m: &Value) -> R<String> {
+    match py_float(m) {
+        Ok(f) => Ok(wrap_mm_of(f)),
+        Err(e) if e.starts_with("TypeError") || e.starts_with("ValueError") => {
+            Ok("an unmeasured distance".into())
+        }
+        Err(e) => Err(e),
+    }
 }
 
 fn wrap_caveat_lines(c: &Value) -> R<Vec<String>> {
@@ -2118,17 +2187,17 @@ fn wrap_caveat_lines(c: &Value) -> R<Vec<String>> {
             "    Bridged at ({}) mm on {}: the wrap lies up to {} from your CAD there.",
             at.join(", "),
             s(mget(sp, "patch")),
-            wrap_mm(mget(sp, "max_m"))
+            wrap_mm(mget(sp, "max_m"))?
         ));
     }
     let bridged = int_or0(mget(c, "bridged_spots"))?;
     let spots_v = mget(c, "spots");
     let shown = if truthy(spots_v) { py_len(spots_v)? } else { 0 };
-    let more = bridged.v - i128::try_from(shown.min(3)).unwrap_or(3);
-    if more > 0 {
+    let more = &bridged.big - BigInt::from(shown.min(3));
+    if more > BigInt::from(0) {
         lines.push(format!(
             "    ...and {more} more bridged spot{}, listed in the mesh report.",
-            if more == 1 { "" } else { "s" }
+            if more == BigInt::from(1) { "" } else { "s" }
         ));
     }
     for m in items_of(mget(c, "openings_moved"))? {
@@ -2136,7 +2205,7 @@ fn wrap_caveat_lines(c: &Value) -> R<Vec<String>> {
             lines.push(format!(
                 "    CONCERN - {}: no wrap distance tried kept the way to this opening open (it narrows below what the wrap can draw, or leads only into a dead end), so the opening is placed on the wrap's wall nearest where it is drawn, {} from it, with the same area. Check the flow there before trusting results near it.",
                 s(mget(&m, "opening")),
-                wrap_mm(mget(&m, "moved_m"))
+                wrap_mm(mget(&m, "moved_m"))?
             ));
         }
     }
@@ -3165,12 +3234,10 @@ fn render_message(fr: &Fr) -> R<String> {
 }
 
 fn mm_text(metres: &Value) -> R<Option<String>> {
-    let Some(m) = num(metres)? else {
-        return Ok(None);
-    };
-    if m <= 0.0 {
+    if !is_real(metres) || is_bool(metres) || cmp_zero(metres).is_some_and(|o| o.is_le()) {
         return Ok(None);
     }
+    let m = real(metres)?;
     let mm = m * 1000.0;
     Ok(Some(if mm >= 10.0 {
         format!("{} mm", fmt_f(mm, 0))
@@ -3490,7 +3557,11 @@ fn closing(fr: &Fr, kinds: &Kinds) -> R<Option<String>> {
         let asks = asks_tally(&fr.record())?;
         Some(match asks {
             Some((missed, total, unchecked)) if missed.truthy() => {
-                let w = asks_missed_words(missed.v, total.v, unchecked.map_or(0, |u| u.v));
+                let w = asks_missed_words(
+                    &missed.big,
+                    &total.big,
+                    &unchecked.map_or_else(|| BigInt::from(0), |u| u.big),
+                );
                 tell(&format!(", but {w}: each is listed above. Weigh them"))
             }
             _ => tell(". The figures above are past the limits we aim for: weigh them"),
@@ -3541,34 +3612,28 @@ fn engine_line(fr: &Fr) -> R<String> {
 fn mesh_size_line(fr: &Fr) -> R<String> {
     let sz = &fr.mesh_size;
     let cells = mget(sz, "cells");
-    if is_bool(cells) || !is_real(cells) || real(cells)? <= 0.0 {
+    if is_bool(cells) || !is_real(cells) || cmp_zero(cells).is_some_and(|o| o.is_le()) {
         return Ok(String::new());
     }
-    let c = real(cells)?.round_ties_even();
-    if c.is_nan() {
-        return Err("ValueError: cannot convert float NaN to integer".into());
-    }
-    if c.is_infinite() {
-        return Err("OverflowError: cannot convert float infinity to integer".into());
-    }
+    let c = round_int_text(real(cells)?)?;
     let machine = s_or(mget(sz, "machine"));
     let on = if machine.is_empty() {
         String::new()
     } else {
         format!(", built on {machine}")
     };
-    let mut line = format!(
-        "Size: {} {}{on}.",
-        commas(&float_int_text(c)),
-        fr.count_noun()
-    );
+    let mut line = format!("Size: {} {}{on}.", commas(&c), fr.count_noun());
     let need = mget(sz, "needs_cells");
-    if is_real(need) && !is_bool(need) && real(need)? > 0.0 && !truthy(mget(sz, "held")) {
+    if is_real(need)
+        && !is_bool(need)
+        && cmp_zero(need).is_some_and(|o| o.is_gt())
+        && !truthy(mget(sz, "held"))
+    {
         let m = real(need)? / 1e6;
         let millions = if m < 10.0 {
             format!("{} million", fmt_g(m, 2))
         } else {
-            format!("{} million", float_int_text(m.round_ties_even()))
+            format!("{} million", round_int_text(m)?)
         };
         line += &format!(" This part needs about {millions} cells for a good mesh.");
     }
@@ -3771,7 +3836,11 @@ fn render_success(fr: &Fr) -> R<String> {
         if let Some((missed, total, unchecked)) = asks {
             verdict = format!(
                 "delivered, but {}",
-                asks_missed_words(missed.v, total.v, unchecked.map_or(0, |u| u.v))
+                asks_missed_words(
+                    &missed.big,
+                    &total.big,
+                    &unchecked.map_or_else(|| BigInt::from(0), |u| u.big)
+                )
             );
         } else if let Some(m) =
             measured.filter(|m| mget(m, "outcome") == "concerns" && !all_kinds.has(GATE_CONCERN))
@@ -4024,17 +4093,28 @@ mod tests {
     }
 
     #[test]
+    fn big_counts_stay_exact() {
+        let big = BigInt::from(10).pow(40);
+        assert_eq!(
+            asks_missed_words(&big, &big, &BigInt::from(0)),
+            format!("{big} of the {big} things you asked for were not met")
+        );
+        assert_eq!(parse_float("\u{ff10}.\u{ff10}1"), Some(0.01));
+        assert_eq!(parse_float("\u{1c}1.5"), None);
+    }
+
+    #[test]
     fn asks_words() {
         assert_eq!(
-            asks_missed_words(1, 3, 0),
+            asks_missed_words(&BigInt::from(1), &BigInt::from(3), &BigInt::from(0)),
             "1 of the 3 things you asked for was not met"
         );
         assert_eq!(
-            asks_missed_words(2, 0, 0),
+            asks_missed_words(&BigInt::from(2), &BigInt::from(0), &BigInt::from(0)),
             "2 things you asked for were not met"
         );
         assert_eq!(
-            asks_missed_words(3, 4, 1),
+            asks_missed_words(&BigInt::from(3), &BigInt::from(4), &BigInt::from(1)),
             "2 of the 4 things you asked for were not met and 1 could not be checked"
         );
     }

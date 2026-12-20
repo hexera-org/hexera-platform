@@ -515,3 +515,9 @@ INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt,
 UPDATE simulation_jobs SET final_result = final_result || '{"repair": {"choice": "meshing", "ran": true, "outcome": "repaired", "max_change_mm": 0.05, "problems": []}}'
  WHERE id = '0a10b000-0000-4000-8000-000000000006';
 COMMIT;
+
+-- the section view (rust port recordings): j1 stored one (gzipped bytes in the store)
+BEGIN;
+INSERT INTO artifacts (id, job_id, artifact_type, logical_key, delivery_attempt, execution_generation, storage_key, size_bytes, checksum, created_at, updated_at) VALUES
+('0aa00000-0000-4000-8000-000000000005', '0a10b000-0000-4000-8000-000000000001', 'viewer_data', 'viewer_section', 1, 0, 'jobs/0a10b000-0000-4000-8000-000000000001/viewer_section.bin.gz', 300, NULL, '2026-11-02 10:00:04+00', '2026-11-02 10:00:04+00');
+COMMIT;
