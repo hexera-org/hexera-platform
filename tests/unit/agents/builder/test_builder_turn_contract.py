@@ -137,6 +137,10 @@ def test_4_an_attempt_carries_only_the_tools_its_engine_declares(engine, tmp_pat
     prepared = attempt_mod.prepare(_state(tmp_path, engine=engine), job_id="j", mode="initial")
     declared = set(get_spec(engine).tool_names)
     offered = [t["function"]["name"] for t in prepared.tools]
+    if not declared:
+        # an engine no builder model drives (bodyfit: every attempt is the AI mesh engineer's) is offered nothing
+        assert not offered, f"{engine} declares no builder tool but was offered {offered}"
+        return
     assert offered, f"{engine}: no tools were assembled"
     assert set(offered) <= declared, (
         f"{engine} was offered undeclared tools: {sorted(set(offered) - declared)}")
@@ -341,16 +345,15 @@ def test_13_an_absent_engine_falls_back_to_the_declared_default_never_an_inferen
 
     prepared = attempt_mod.prepare(_state(tmp_path, engine="", purpose="internal_cfd"),
                                    job_id="j", mode="initial")
-    assert prepared.engine == default_engine(), "an absent engine was inferred, not defaulted"
+    assert prepared.engine == default_engine("internal_cfd"), "an absent engine was inferred, not defaulted"
 
 
-def test_purpose_never_selects_the_engine(tmp_path):
-    from meshpipeline.engines.registry import default_engine
-
-    seen = {attempt_mod.prepare(_state(tmp_path / p, engine="", purpose=p),
-                                job_id="j", mode="initial").engine
+def test_an_absent_engine_takes_the_catalog_default_for_the_purpose(tmp_path):
+    # the engineer's catalog (engineer/catalog.default_engine): hex core for flow, gmsh for structural FEA - the one
+    # default, never a word read from the notes
+    seen = {p: attempt_mod.prepare(_state(tmp_path / p, engine="", purpose=p), job_id="j", mode="initial").engine
             for p in ("internal_cfd", "external_cfd", "structural")}
-    assert seen == {default_engine()}, f"purpose changed the engine: {seen}"
+    assert seen == {"internal_cfd": "bodyfit", "external_cfd": "bodyfit", "structural": "gmsh"}
 
 
 def test_14_an_unknown_engine_is_never_silently_replaced(tmp_path):

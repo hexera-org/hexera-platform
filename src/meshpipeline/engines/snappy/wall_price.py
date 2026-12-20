@@ -81,29 +81,6 @@ def feature_length(stl: Path, included_angle: float = DEFAULT_INCLUDED_ANGLE) ->
     return float(np.linalg.norm(pts[ue[:, 0]] - pts[ue[:, 1]], axis=1).sum())
 
 
-def emesh_length(path: Path) -> float:
-    """The total edge length of an OpenFOAM featureEdgeMesh (.eMesh) - for checking feature_length against what
-    surfaceFeatureExtract wrote. 0 when it cannot be read."""
-    try:
-        text = Path(path).read_text(errors="replace")
-    except OSError:
-        return 0.0
-    body = text.split("FoamFile", 1)[-1].split("}", 1)[-1]
-    pts, edges = [], []
-    for item in re.findall(r"\(([^()]*)\)", body):
-        vals = item.split()
-        if len(vals) == 3:
-            pts.append([float(x) for x in vals])
-        elif len(vals) == 2:
-            edges.append([int(x) for x in vals])
-    if not pts or not edges:
-        return 0.0
-    p, ed = np.array(pts), np.array(edges)
-    if ed.max() >= len(p):
-        return 0.0
-    return float(np.linalg.norm(p[ed[:, 0]] - p[ed[:, 1]], axis=1).sum())
-
-
 def band_faces(length: float, *, wall_cell: float, surface_level: int, feature_level: int,
                n_between: int = 3) -> float:
     """The wall faces the feature level's band adds over the plain wall at the surface level, for `length` metres
@@ -146,5 +123,5 @@ def priced_face_factor(stl: Path, *, area: float | None, wall_cell: float, surfa
     return max(1.0, (plain + extra) / plain), length
 
 
-__all__ = ["WALL_PRICE_RULE", "DEFAULT_INCLUDED_ANGLE", "FEATURE_TUBE_CELLS", "SIDES", "band_faces", "emesh_length",
+__all__ = ["WALL_PRICE_RULE", "DEFAULT_INCLUDED_ANGLE", "FEATURE_TUBE_CELLS", "SIDES", "band_faces",
            "feature_length", "included_angle_of", "priced_face_factor"]

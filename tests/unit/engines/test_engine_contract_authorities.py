@@ -114,6 +114,10 @@ def test_6b_criteria_rows_carry_their_bar_and_gating_flag(engine):
 def test_7_driver_and_tool_authorities_are_this_engines_own(engine):
     spec = get_spec(engine)
     names = set(spec.tool_names)
+    if engine == "bodyfit":
+        # the hex core is the engineer's only (engines/cfd_engineer): no builder loop, so no builder tool
+        assert not names and not spec.authoring_tool, "the hex core declares builder tools again"
+        return
     assert names, f"{engine} declares no tools"
     if spec.authoring_tool:
         assert "configure_mesh" in names, (

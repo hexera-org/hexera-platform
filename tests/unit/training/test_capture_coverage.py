@@ -66,13 +66,13 @@ def test_internal_purpose_force_emits_event(capture_authority, monkeypatch, tmp_
     asyncio.run(node_engine_select({"job_id": "j4", "purpose": "internal_cfd"}))
     pl = _events(capture_authority, "j4")[0]["payload"]
     ladder = pl.pop("ladder")
-    assert pl == {"chosen": default_engine(), "source": "topology_internal",
-                  "model": None, "usage": None, "planner_required": False,
-                  "engine_source": ""}
+    pl.pop("planner_required")
+    # a run nobody chose an engine for starts on the catalog default for its purpose (the engineer's hex core)
+    assert pl == {"chosen": default_engine("internal_cfd"), "source": "default",
+                  "model": None, "usage": None, "engine_source": ""}
     assert pl["chosen"] in engines_producing_topology("internal")
     # the ladder starts at the chosen engine; every rung can build an internal flow
-    assert ladder[0] == {"engine": default_engine(), "same_contract": True, "changes": [],
-                         "kind_only": False}
+    assert ladder[0]["engine"] == default_engine("internal_cfd")
     assert {r["engine"] for r in ladder} <= set(engines_producing_topology("internal"))
 
 

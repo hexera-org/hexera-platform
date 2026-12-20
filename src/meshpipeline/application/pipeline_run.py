@@ -915,10 +915,12 @@ async def _run_async(req: JobRequest) -> dict:
         _engine_why = ""
         _asked_engine = str(req.mesh_engine or "")
         _engine_src0 = engine_provenance(req.intake_events, _asked_engine, dispute=bool(req.user_dispute))
-        # EXTERNAL CFD ON THE AI MESH ENGINEER (engines/cfd_engineer): its route is the hex core, so the run starts
-        # there unless the user named another engine themself (then the user's engine meshes, as before)
+        # CFD ON THE AI MESH ENGINEER (engines/cfd_engineer): the run starts on the hex core unless the user named
+        # another engine themself - then Opus builds with theirs where it has a route for it (said as their choice),
+        # else that engine's own driver meshes it, as before
         from meshpipeline.engines import cfd_engineer as _CE
-        _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0)
+        _start = _CE.start_engine(str(purpose or ""), req.geometry_source, _asked_engine, _engine_src0,
+                                  dimensionality=str(getattr(req, "dimensionality", "") or ""))
         if _start is not None:
             _asked_engine, _engine_why = _start
         _pinned_engine = await pin_selected_engine(initial_state, _asked_engine, jlog=jlog,
@@ -932,8 +934,10 @@ async def _run_async(req: JobRequest) -> dict:
         # `flow_topology` state field, keeping engine_params to engine-native knobs only.
         from meshpipeline.engines.purposes import topology_of
         from meshpipeline.engines.registry import resolve_engine_params
-        # (the engine the engineer's run starts on takes its own defaults: the parameters asked were another engine's)
-        initial_state["engine_params"] = resolve_engine_params(_pinned_engine, {} if _engine_why else req.engine_params)
+        # (the hex core the engineer's run starts on takes its own defaults: the parameters asked were another
+        # engine's; the user's own typed engine keeps theirs)
+        _moved = bool(_engine_why) and _pinned_engine != str(req.mesh_engine or "")
+        initial_state["engine_params"] = resolve_engine_params(_pinned_engine, {} if _moved else req.engine_params)
         initial_state["flow_topology"] = topology_of(getattr(req, "purpose", "") or "")
         # THE LEAK SIZE the user confirmed on the stage (INS-8): every leak of the surface up to it
         # is closed for the mesh by each route's staging; read off the stored confirmation
@@ -1116,7 +1120,7 @@ async def _run_async(req: JobRequest) -> dict:
         initial_state["engine_source"] = engine_provenance(
             req.intake_events, _pinned_engine, dispute=bool(req.user_dispute))
         if _engine_why and not req.user_dispute:
-            # an engine chosen for the notes' asks is still the system's pick (the ladder may move it), never the user's
+            # the hex core the run starts on is the system's pick, never the user's; a typed engine stays theirs
             initial_state["engine_source"] = _engine_src0
 
         initial_state["schema_version"] = STATE_SCHEMA_VERSION

@@ -468,13 +468,6 @@ def _abs(ws: Path, p: str) -> Path:
     return q if q.is_absolute() else ws / q
 
 
-def space_files(plan: dict) -> list[str]:
-    """INS-53: the solid (or, INT-tmp2, the triangle wall) of each separate space the plan meshes one by one
-    (internal_run.run_spaces)."""
-    return [str(sp.get("brep") or sp.get("stl")) for sp in plan.get("spaces") or []
-            if isinstance(sp, dict) and (sp.get("brep") or sp.get("stl"))]
-
-
 def centre_body_openings(rec: dict) -> list[str]:
     """INT-tmp47: the staged openings that are a ring round a centre body standing in their bore (a fan's hub): the
     staging measured flat faces of the part inside the opening's bore ("filled")."""

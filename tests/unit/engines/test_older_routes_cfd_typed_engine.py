@@ -1,0 +1,201 @@
+# Responsibility: Verify A TYPED ENGINE GOES THROUGH OPUS (clean-out, 20 Dec): a CFD run starts on the hex core unless the
+#   user named another engine; a typed snappyHexMesh or cfMesh round a body is built by Opus in the engineer's run (its
+#   own route, engineer/routes/foam_cfd), settled at intake or with Opus in the chat; an engine Opus has no route for
+#   here keeps its own driver; a run nobody chose an engine for starts on the catalog default, said with why.
+# Boundaries: engines/cfd_engineer, engineer/catalog.connected, engineer/routes/foam_cfd strategies (no mesher run),
+#   engines/{snappy,cfmesh}/spec run drivers, pipeline/engine_select's unpinned line; fakes only.
+from __future__ import annotations
+
+import asyncio
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from meshpipeline.engines import cfd_engineer as CE
+
+EXT = {"purpose": "external_cfd"}
+INT = {"purpose": "internal_cfd"}
+
+
+# ----------------------------------------------------------------------------------------------------- start_engine
+def test_an_automatic_run_starts_on_the_hex_core_with_why():
+    assert CE.start_engine("external_cfd", None, "", "") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
+    # a system recommendation the user confirmed is not their own choice: the hex core
+    assert CE.start_engine("external_cfd", None, "cfmesh", "suggested_confirmed") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
+    assert CE.start_engine("internal_cfd", None, "", "") == (CE.ROUTE_ENGINE, CE.ENGINE_LINE)
+
+
+@pytest.mark.parametrize("engine,source", [("snappy", "user_direct"), ("cfmesh", "user_direct"),
+                                           ("snappy", "dispute")])
+def test_a_typed_engine_round_a_body_goes_to_opus_with_that_engine(engine, source):
+    got = CE.start_engine("external_cfd", None, engine, source)
+    assert got == (engine, CE.typed_line(engine))
+    # the user is told which mesher, that it was theirs, and that Opus builds it - never a tool name (WORD-tmp9)
+    from meshpipeline.contracts.display_names import engine_builds
+    assert got[1].startswith(f"Mesh engine: {engine_builds(engine)} - you asked for this mesher")
+    st = {**EXT, "engine": engine}
+    assert CE.driver_for(st) is CE.drive and CE.engineer_reads_words(engine, st)
+    assert CE.job_for(st).route_name == engine
+
+
+@pytest.mark.parametrize("engine,state", [("gmsh", EXT), ("vmtk", EXT), ("snappy", INT), ("cfmesh", INT),
+                                          ("snappy", {**EXT, "dimensionality": "2D"})])
+def test_a_typed_engine_opus_has_no_route_for_keeps_its_own_driver(engine, state):
+    assert CE.start_engine(state["purpose"], None, engine, "user_direct",
+                           dimensionality=state.get("dimensionality", "")) is None
+    st = {**state, "engine": engine}
+    assert CE.driver_for(st) is None and not CE.engineer_reads_words(engine, st)
+
+
+def test_the_typed_engines_spec_drives_through_opus_round_a_body_only():
+    from meshpipeline.engines.registry import get_spec
+    for engine in ("snappy", "cfmesh"):
+        assert get_spec(engine).build_driver_for({**EXT, "engine": engine}) is CE.drive
+        assert get_spec(engine).build_driver_for({**INT, "engine": engine}) is not CE.drive
+
+
+def test_through_a_part_is_the_hex_core_job():
+    assert isinstance(CE.job_for({**INT, "engine": "bodyfit"}), CE.InternalCfdJob)
+    assert CE.job_for({**EXT, "engine": "bodyfit"}).route_name == "bodyfit"
+
+
+def test_a_typed_job_says_its_own_mesher_when_it_makes_no_mesh():
+    job = CE.CfdJob("snappy")
+    assert "you asked for" in job.no_mesh and "hex core" in job.no_mesh
+    assert CE.CfdJob().no_mesh.startswith("The hex core")
+
+
+# ------------------------------------------------------------------------------------------ settled with Opus in chat
+class _HexCoreLike:
+    also_builds = ("snappy", "cfmesh")
+
+
+def test_the_chat_can_settle_a_typed_mesher_the_run_builds(tmp_path):
+    from meshpipeline.engineer import catalog as CAT
+    from meshpipeline.engineer.session import EngineerSession
+    assert {"bodyfit", "snappy", "cfmesh", "shell"} <= CAT.connected({"bodyfit": _HexCoreLike()})
+    assert CAT.connected({"bodyfit": object()}) == {"bodyfit", "shell"}
+    s = EngineerSession(tmp_path / "run", purpose="cfd", routes={"bodyfit": _HexCoreLike()}, engineer=None,
+                        checker=None)
+    got = s._t_set_engine({"engine": "snappy", "as_asked": True}, {})
+    assert got.get("engine") == "snappy" and s.s["engine"] == "snappy" and s.s["engine_as_asked"] is True
+
+
+def _record(ws, engine, as_asked=True):
+    from meshpipeline.engines.fea_engineer import ENGINEER_DIR
+    here = ws / ENGINEER_DIR
+    here.mkdir(parents=True)
+    (here / "session.json").write_text(json.dumps({"engine": engine, "engine_as_asked": as_asked}))
+
+
+def test_the_engine_settled_in_the_chat_is_the_one_the_run_builds(tmp_path):
+    _record(tmp_path / "a", "snappy")
+    assert CE.asked_in_record(tmp_path / "a", EXT) == "snappy"
+    _record(tmp_path / "b", "cfmesh", as_asked=False)          # proposed by Opus, not asked for: the hex core stays
+    assert CE.asked_in_record(tmp_path / "b", EXT) == ""
+    _record(tmp_path / "c", "snappy")                          # through a part: the hex core is Opus's only route
+    assert CE.asked_in_record(tmp_path / "c", INT) == ""
+    assert CE.asked_in_record(tmp_path / "none", EXT) == ""
+
+
+def test_the_run_builds_on_the_route_of_the_engine_settled_in_the_chat(tmp_path, monkeypatch):
+    import meshpipeline.engines.cfd_engineer as mod
+    import meshpipeline.pipeline.engine_select as ES
+    _record(tmp_path, "cfmesh")
+    seen: dict = {}
+
+    async def _drive_with(ws, state, *, kind, **_k):
+        seen["route"] = kind.route_name
+        return "done"
+
+    async def _say(job_id, name, why, *, op_id):
+        seen["said"] = (name, why, op_id)
+
+    monkeypatch.setattr(mod, "drive_with", _drive_with)
+    monkeypatch.setattr(ES, "say_chosen", _say)
+    got = asyncio.run(CE.drive(tmp_path, {**EXT, "engine": "bodyfit"}, job_id="j", publish=object(), run=None))
+    assert got == "done" and seen["route"] == "cfmesh"
+    assert "you asked for this mesher" in seen["said"][1] and seen["said"][2] == "pinned"
+
+
+# ---------------------------------------------------------------------------------- the routes' commands -> settings
+SCENE = {"parts": [{"id": "P1"}, {"id": "P2"}]}
+
+
+def _strategy(cls, controls, monkeypatch):
+    import meshpipeline.cad.analysis as A
+    monkeypatch.setattr(A, "recommend_refinement", lambda analysis, max_cells=0: {"base_cell": 0.016})
+    applied: list = []
+    notes: list = []
+    route = cls.__new__(cls)
+    return route.strategy(controls, SCENE, {}, applied, notes), {r["id"]: r for r in applied}, notes
+
+
+def test_snappy_sets_what_it_has_a_setting_for_and_says_the_rest(monkeypatch):
+    from meshpipeline.engineer.routes.foam_cfd import SnappyCfd
+    s, rows, _ = _strategy(SnappyCfd, [
+        {"id": "C1", "op": "size", "size_mm": 2.0, "where": ["all"]},
+        {"id": "C2", "op": "size", "size_mm": 1.0, "where": ["P1"]},
+        {"id": "C3", "op": "size", "size_mm": 1.0, "where": [{"box": [0, 0, 0, 1, 1, 1]}]},
+        {"id": "C4", "op": "layers", "count": 4, "first_mm": 0.1, "growth": 1.2, "where": ["all"]},
+        {"id": "C5", "op": "count_target", "elements": 2_000_000},
+        {"id": "C6", "op": "quality_limits", "max_skewness": 4}], monkeypatch)
+    assert s["max_cells"] == 2_000_000 and s["surface_level"] == [3, 3]        # 16 mm halved 3 times is 2 mm
+    assert s["n_layers"] == 4 and s["last_layer_rel"] == round(0.1e-3 * 1.2 ** 3 / 2e-3, 4)
+    assert s["quality"] == "strict"
+    assert rows["C1"]["done"] and rows["C4"]["done"] and rows["C5"]["done"] and rows["C6"]["done"]
+    assert not rows["C2"]["done"] and not rows["C3"]["done"]                   # single faces, a region: said, not set
+
+
+def test_cfmesh_sets_wall_size_regions_and_layers(monkeypatch):
+    from meshpipeline.engineer.routes.foam_cfd import CfMeshCfd
+    s, rows, notes = _strategy(CfMeshCfd, [
+        {"id": "C1", "op": "size", "size_mm": 3.0, "where": ["P1", "P2"]},
+        {"id": "C2", "op": "size", "size_mm": 5.0, "where": [{"point": [0, 0, 0], "radius_mm": 50}]},
+        {"id": "C3", "op": "layers", "count": 3, "growth": 1.15, "first_mm": 0.05, "where": ["P1"]}], monkeypatch)
+    assert s["wall_cell"] == pytest.approx(3e-3)
+    assert s["features"][0]["type"] == "sphere" and s["features"][0]["radius"] == pytest.approx(0.05)
+    assert (s["n_layers"], s["thickness_ratio"], s["first_layer_thickness"]) == (3, 1.15, pytest.approx(5e-5))
+    assert rows["C1"]["done"] and rows["C2"]["done"] and rows["C3"]["done"]
+    assert "whole wall" in rows["C3"]["note"]                                  # layers go on the whole wall
+    assert not notes                                                           # a wall size was set
+
+
+def test_no_size_leaves_the_mesher_its_own_rule_said(monkeypatch):
+    from meshpipeline.engineer.routes.foam_cfd import CfMeshCfd, SnappyCfd
+    assert "own level" in _strategy(SnappyCfd, [], monkeypatch)[2][0]
+    assert "own size" in _strategy(CfMeshCfd, [], monkeypatch)[2][0]
+
+
+# ------------------------------------------------------------------------------------- unpinned: the catalog default
+def test_a_run_nobody_chose_an_engine_for_says_the_default_with_why(monkeypatch, tmp_path):
+    import meshpipeline.pipeline.engine_select as ES
+    import meshpipeline.settings.runtime as rtcfg
+    from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
+    monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
+    said: list = []
+
+    async def _pub(job_id, text, op_id):
+        said.append(text)
+
+    monkeypatch.setattr(ES, "_publish", _pub)
+    monkeypatch.setattr(ES, "_log_selection", lambda *a, **k: None)
+    for purpose, engine in (("external_cfd", "bodyfit"), ("structural", "gmsh")):
+        assert asyncio.run(ES.node_engine_select({"job_id": "j", "purpose": purpose}))["engine"] == engine
+        assert said[-1] == f"Mesh engine: {engine_builds(engine)} - {MESH_ENGINE_WHY[engine]}"
+
+
+# ------------------------------------------------------------------- a typed engine before the plan step: Opus's part
+def test_a_typed_engine_before_the_plan_step_leaves_the_part_opus_s():
+    pytest.importorskip("meshpipeline.application.study_service")
+    from tests._geometry_support import source_ref, source_row
+
+    from meshpipeline.application import engineer_chat as EC
+    step = source_ref(owner_id="alice", filename="wing.step", source_id="22222222-2222-4222-8222-222222222222")
+    s = SimpleNamespace(id="33333333-3333-4333-8333-333333333333", owner_id="alice", job_id=None,
+                        purpose="external_cfd", geometry_source=source_row(step), intake_patches=[],
+                        dimensionality="", user_notes=[], request_txt=None,
+                        messages=[{"role": "user", "content": "External CFD round this wing, use snappyHexMesh"}],
+                        intake_gate={"mesh_engine": "snappy", "engine_source": "user_direct"})
+    assert EC.owns(s)

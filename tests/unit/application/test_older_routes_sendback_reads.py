@@ -29,7 +29,8 @@ def test_opus_s_runs_read_the_change_themselves():
 def test_the_kept_routes_keep_their_own_reading():
     assert not CS.opus_reads({**SOLID, "fea_mesh_as": "shell"})                         # a shell
     assert not CS.opus_reads({**SOLID, "fea_mesh_as": "mixed"})                         # shell + solid
-    assert not CS.opus_reads({"purpose": "external_cfd"}, engine="snappy")              # a typed engine
+    assert not CS.opus_reads({"purpose": "external_cfd"}, engine="vmtk")                # a typed engine Opus has no route for
+    assert CS.opus_reads({"purpose": "external_cfd"}, engine="snappy")                  # typed snappy: Opus builds it
     assert not CS.opus_reads({"purpose": "thermal"}) and not CS.opus_reads(None)
 
 

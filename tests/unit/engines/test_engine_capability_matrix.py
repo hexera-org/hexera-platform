@@ -270,7 +270,7 @@ def test_a_cad_file_keeps_every_internal_engine_on_the_ladder():
     assert rungs[0] == "snappy" and {"cfmesh", "vmtk", "gmsh"} & set(rungs[1:])
 
 
-@pytest.mark.parametrize("form,engine", [("surface", "cfmesh"), ("cad", "cfmesh")])
+@pytest.mark.parametrize("form,engine", [("surface", "bodyfit"), ("cad", "bodyfit")])
 def test_the_start_of_run_choice_reads_the_declarations(monkeypatch, tmp_path, form, engine):
     from tests.execution_publisher_double import install
 
@@ -281,9 +281,9 @@ def test_the_start_of_run_choice_reads_the_declarations(monkeypatch, tmp_path, f
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
     st = _state("", "internal", form)
     st.pop("engine")
-    # with no engine taking an STL for internal flow, the default stays the candidate and
-    # admission refuses it honestly; with a STEP the declared first choice is taken
-    assert asyncio.run(node_engine_select(st)) == {"engine": engine}
+    # a run nobody chose an engine for starts on the catalog default for its purpose (the engineer's hex core),
+    # whatever the file's form; the engineer reads the file from there
+    assert asyncio.run(node_engine_select(st))["engine"] == engine
 
 
 # surface internal flow (the shared staging, cad/internal_surface): only the declarations changed

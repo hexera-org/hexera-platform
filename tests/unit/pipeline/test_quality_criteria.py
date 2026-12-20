@@ -37,8 +37,9 @@ def test_historical_thresholds_are_preserved():
     assert "wall_faces" not in cf
 
 
-def test_unknown_engine_falls_back_to_cfmesh():
-    assert criteria_for("does-not-exist") == criteria_for("cfmesh")
+def test_unknown_engine_falls_back_to_the_catalog_default():
+    from meshpipeline.engines.registry import default_engine
+    assert criteria_for("does-not-exist") == criteria_for(default_engine())
 
 
 def test_production_grade_clean_mesh_passes():

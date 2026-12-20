@@ -9,7 +9,6 @@ from dataclasses import dataclass
 from meshpipeline.contracts.mesh_execution import MESH_CONTRACT_ENV
 from meshpipeline.settings.env import ConfigurationError
 
-DEFAULT_ENGINE = "cfmesh"
 DEFAULT_TIMEOUT_SECONDS = 1800
 
 
@@ -26,9 +25,11 @@ class MeshJobInvocation:
 
 def from_environment(env: dict[str, str] | None = None) -> MeshJobInvocation:
     # The dispatcher sets these per execution as container overrides. They are arguments to ONE
-    # run, so a missing one is a broken dispatch, not a configuration the operator can fix in .env.
+    # run, so a missing one is a broken dispatch, not a configuration the operator can fix in .env. The engine is
+    # one of them: every dispatcher names it (adapters/mesh_execution), and a mesh job guessing one would mesh the
+    # case with an engine nobody chose.
     src = os.environ if env is None else env
-    missing = [n for n in ("INPUT_URI", "OUTPUT_URI") if not (src.get(n) or "").strip()]
+    missing = [n for n in ("INPUT_URI", "OUTPUT_URI", "ENGINE") if not (src.get(n) or "").strip()]
     if missing:
         raise ConfigurationError(
             f"the mesh job was invoked without {', '.join(missing)}. These are per-run container "
@@ -46,7 +47,7 @@ def from_environment(env: dict[str, str] | None = None) -> MeshJobInvocation:
     return MeshJobInvocation(
         input_uri=src["INPUT_URI"].strip(),
         output_uri=src["OUTPUT_URI"].strip(),
-        engine=(src.get("ENGINE") or "").strip() or DEFAULT_ENGINE,
+        engine=src["ENGINE"].strip(),
         timeout_seconds=timeout,
         contract=(src.get(MESH_CONTRACT_ENV) or "").strip(),
     )

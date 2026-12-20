@@ -120,6 +120,13 @@ def _viewer_surface():
     return polymesh_viewer
 
 
+def _run_driver():
+    # A TYPED cfMesh ROUND A BODY is the AI mesh engineer's (engines/cfd_engineer: Opus builds with it, looks and
+    # fixes); flow through a part and 2D keep this engine's builder loop
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
+
+
 
 # WHERE cfMesh IS AT HOME (engines/home_turf.py reads these; thresholds from the HOME-TURF lab
 # sweep, 2026-10-05). An octree of cartesian cells fitted to a watertight surface, with
@@ -282,6 +289,7 @@ SPEC = EngineSpec(
         _load_criteria=_criteria,
         _load_workspace_scaffold=_workspace_scaffold,
         _load_viewer_surface=_viewer_surface,
+        _load_run_driver=_run_driver,
         _load_review_renderer=_review_renderer,
         render_artifacts=_RENDER_ARTIFACTS,
         inspection_targets=_INSPECTION_TARGETS,

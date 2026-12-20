@@ -504,11 +504,6 @@ def _fluid(ws: Path) -> dict:
     return json.loads((ws / "bodyfit_fluid.json").read_text())
 
 
-#: INS-54 + LAD-cfd-25 ON A WRAPPED FLUID WALL: the inside wrap's wall (fluid_boundary.stl, one named solid per
-#: patch) remeshed by mmgs to the plan's own sizes (its growth law at each point), its patches kept, gated (WRAP-5)
-WRAPPED_REMESH_SHARE = 0.5
-
-
 #: INT-tmp17: a closed piece of a triangle wall under this share of the main piece's volume, with no opening on it,
 #: is dropped (cad/fluid_passages.POCKET_SHARE: not a passage anyone meant to mesh)
 RULE_SMALL_PIECES = "INT-tmp17"

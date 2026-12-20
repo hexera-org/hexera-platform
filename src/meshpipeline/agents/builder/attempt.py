@@ -498,7 +498,7 @@ def prepare(state, *, job_id: str, mode: str) -> BuilderAttempt:
     # about which file this run is meshing.
     geometry = _materialized(state)
     source_path = geometry.path if geometry else ""
-    engine = state.get("engine") or default_engine()
+    engine = state.get("engine") or default_engine(str(state.get("purpose") or ""))
     # every attempt directory is namespaced by the durable execution generation, so a
     # superseded generation's files can never be read or clobbered by the current one.
     generation = int(state.get("execution_generation", 0) or 0)

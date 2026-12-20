@@ -250,26 +250,6 @@ def layers_for_time(wall_triangles: int, layers: int, minutes_left: float) -> di
             "minutes_left": round(left, 1), "predicted_min": round(need, 1), "go": bool(go)}
 
 
-def layers_for_by_plan(wall_triangles: int, layers: int, planned_min: float, real_min: float) -> dict:
-    """WALL-tmp8 by the plan (WALL-tmp21): the layers PLANNED from the planned minutes (a count from counts - the same
-    job gives the same count on any load); only when the run really has less than that does its safety stop take the
-    next planned steps down - halves of the planned count, down to one layer - recorded "by_clock" and said. (b001_039,
-    5 Dec: 15 asked layers cut to 2 because 7.8 minutes were read off the clock.)"""
-    plan = layers_for_time(wall_triangles, layers, planned_min)
-    fit = {**plan, "planned_min": round(float(planned_min), 1), "layers_planned": int(plan["layers_used"]),
-           "by_clock": False}
-    if float(real_min) >= float(planned_min):
-        return fit
-    real = layers_for_time(wall_triangles, layers, real_min)
-    if real["go"] and int(real["layers_used"]) >= int(plan["layers_used"]) and plan["go"]:
-        return fit
-    n = int(plan["layers_used"]) if plan["go"] else int(layers)
-    while n > 1 and n > int(real["layers_used"]):
-        n = max(1, n // 2)
-    return {**fit, "layers_used": n if real["go"] else 0, "go": bool(real["go"]),
-            "minutes_left": real["minutes_left"], "by_clock": True}
-
-
 #: WALL-tmp35, THE WRAPPED ATTEMPT'S LAYERS AND ROUNDS COME FROM COUNTS (the owner, 5 Dec: no planned minutes refuse,
 #: thin or end a step). Under the progress watch the layer count is the plan's and the user's: it is never lowered for
 #: predicted or measured minutes, and the bare rounds are the plan's fixed BARE_ROUNDS. Only two things lower it, each

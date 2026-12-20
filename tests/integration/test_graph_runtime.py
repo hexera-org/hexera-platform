@@ -45,7 +45,7 @@ def test_the_real_compiled_graph_has_no_terminal_response_node():
 def test_engine_seam_resolves_to_real_runner():
     # The mesh-engine seam must forward to the concrete cfMesh runner at runtime.
     from meshpipeline.engines.runtime import get_engine
-    eng = get_engine()
+    eng = get_engine("cfmesh")
     assert eng.name == "cfmesh"
     assert callable(eng.inspect_stl)      # __getattr__ → openfoam.cfmesh_runner
     assert callable(eng.run_cartesian_mesh)
@@ -77,14 +77,15 @@ def test_engine_resolution_runs_on_real_code_without_crashing(monkeypatch):
 
     out = asyncio.run(node_engine_select({"job_id": "it", "purpose": "internal_cfd"}))
     _internal = engines_producing_topology(ENGINE_CATALOG, "internal")
-    _expected = default_engine() if default_engine() in _internal else sorted(_internal)[0]
-    assert out == {"engine": _expected}
+    # a run nobody chose an engine for starts on the catalog default for its purpose (the engineer's hex core)
+    assert out["engine"] == default_engine("internal_cfd") and out["engine"] in _internal
     out = asyncio.run(node_engine_select({"job_id": "it"}))
-    assert out == {"engine": default_engine()}
+    assert out["engine"] == default_engine()
 
-    assert [a["op_id"] for a in announced] == ["forced", "resolved"], announced
-    assert [a["text"] for a in announced] == [es.engine_choice_words(_expected, "topology_internal"),
-                                              es.engine_choice_words(default_engine(), "default")], announced
+    from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
+    line = f"Mesh engine: {engine_builds('bodyfit')} - {MESH_ENGINE_WHY['bodyfit']}"
+    assert [a["op_id"] for a in announced] == ["resolved", "resolved"], announced
+    assert [a["text"] for a in announced] == [line, line], announced
 
 
 def test_a_stalled_review_of_a_mesh_the_gates_passed_ends_the_run(monkeypatch):

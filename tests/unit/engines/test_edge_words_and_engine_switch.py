@@ -44,7 +44,6 @@ def test_an_edge_ask_never_moves_the_hex_core_to_another_engine():
     got = CR.steer(sec, "bodyfit", LADDER, regions=[])
     assert got["engine"] == "bodyfit" and got["words"] == ""
     assert got["unlocated"] == ["fine at the leading and trailing edges"] or got["unlocated"]
-    assert CR.engine_that_can(sec, "bodyfit", LADDER, regions=[]) == ("bodyfit", "")
 
 
 def test_a_place_not_on_a_one_body_model_never_moves_the_engine_but_a_named_part_does():

@@ -8,8 +8,11 @@ def test_implemented_roster():
     import pytest
     assert set(ec.engine_names()) == {"cfmesh", "snappy", "gmsh", "snappy_multiregion", "vmtk",
                                       "snapgrid", "netgen", "bodyfit"}
-    assert ec.default_engine() == "cfmesh"
-    assert ec.get_spec("").name == "cfmesh"              # UNSET → default
+    # the one default is the engineer's catalog, per purpose (engineer/catalog.default_engine)
+    assert ec.default_engine() == "bodyfit" and ec.default_engine("external_cfd") == "bodyfit"
+    assert ec.default_engine("structural") == "gmsh"
+    assert ec.default_engine("conjugate_heat_transfer") == "snappy_multiregion"
+    assert ec.get_spec("").name == "bodyfit"             # UNSET → default
     with pytest.raises(ec.UnknownEngineError):           # UNKNOWN → raises, never substituted
         ec.get_spec("bogus")
     # TWO-STATE CONTRACT: the registry contains ONLY implemented (supported) rows -

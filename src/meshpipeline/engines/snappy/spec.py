@@ -125,6 +125,12 @@ def _build_driver():
     return drive
 
 
+def _run_driver():
+    # A TYPED snappyHexMesh ROUND A BODY is the AI mesh engineer's (engines/cfd_engineer: Opus builds with it, looks
+    # and fixes); flow through a part and 2D keep this engine's own driver (_build_driver)
+    from meshpipeline.engines.cfd_engineer import driver_for
+    return driver_for
+
 
 # WHERE snappyHexMesh IS AT HOME (engines/home_turf.py reads these; thresholds from the HOME-TURF lab
 # sweep, 2026-10-05). Castellate, snap, then add layers: it wraps any closed or nearly closed
@@ -349,4 +355,5 @@ SPEC = EngineSpec(
         ),
         _load_run_enricher=_run_enricher,
         _load_build_driver=_build_driver,
+        _load_run_driver=_run_driver,
 )

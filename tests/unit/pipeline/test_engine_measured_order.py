@@ -93,8 +93,10 @@ def test_a_run_with_no_geometry_or_no_flow_gets_no_order(tmp_path, gmsh_best):
     assert lad.measure_order({**_tube_state(tmp_path), "purpose": ""}) == {}
 
 
-def test_a_run_nobody_chose_an_engine_for_takes_the_measured_recommendation(tmp_path, gmsh_best,
-                                                                           monkeypatch):
+def test_a_run_nobody_chose_an_engine_for_starts_on_the_default_and_keeps_the_measured_order(tmp_path, gmsh_best,
+                                                                                          monkeypatch):
+    # the measured recommendation no longer picks the engine (the engineer's hex core is the catalog default, and
+    # the engineer chooses from there); the measured order is still recorded for the ladder
     events = []
 
     async def _pub(job_id, text, op_id):
@@ -103,9 +105,9 @@ def test_a_run_nobody_chose_an_engine_for_takes_the_measured_recommendation(tmp_
     monkeypatch.setattr(select_mod, "_publish", _pub)
     monkeypatch.setattr(select_mod, "_log_selection", lambda j, p, op_id="engine-select": events.append(p))
     out = asyncio.run(select_mod.node_engine_select(_tube_state(tmp_path)))
-    assert out["engine"] == "gmsh"
-    assert out["engine_ladder"]["order"][0] == "gmsh"
-    assert events[0]["source"] == "measured" and events[0]["chosen"] == "gmsh"
+    assert out["engine"] == "bodyfit"
+    assert "gmsh" in out["engine_ladder"]["order"]
+    assert events[0]["source"] == "default" and events[0]["chosen"] == "bodyfit"
 
 
 def test_the_users_engine_stays_first_and_the_measured_order_follows_it(tmp_path, gmsh_best, monkeypatch):

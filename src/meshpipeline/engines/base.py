@@ -498,7 +498,7 @@ class EngineSpec:
     # actual request - the retired RAG/playbook system is not coming back).
     intake_advisories: tuple[str, ...] = ()
     # Declared intake parameters (consumers: intake mechanical validation,
-    # worker resolve_engine_params, engine resolution via engines_allowing).
+    # worker resolve_engine_params).
     intake_params: tuple = ()
     # (Region-contract vocabulary moved OFF the engine - it is owned by the
     #  user-declared Purpose now; see engines.purposes. Engines are physical tools.)

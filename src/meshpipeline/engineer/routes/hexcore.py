@@ -56,18 +56,23 @@ def plan_state(state: Any) -> dict[str, Any]:
     return out
 
 
-def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1) -> dict[str, Any]:
-    """One planned case meshed where the CFD mesher runs: the mesh machine when the run has one (a pass of its own,
-    and off its wall to a bigger machine as the platform's driver does), else here (the lab, the tests)."""
+def run_case(ws: Path, *, job_id: str = "", pass_no: int = 1, engine: str = "bodyfit") -> dict[str, Any]:
+    """One planned case meshed by `engine` where the CFD mesher runs: the mesh machine when the run has one (a pass of
+    its own, and off its wall to a bigger machine as the platform's driver does), else here (the lab, the tests) - by
+    the mesh image's own local runner."""
     from meshpipeline.contracts.mesh_execution import mesh_executor_bound, note_native_pass
     if not mesh_executor_bound():
-        from meshpipeline.engines.bodyfit.runner import _run_bodyfit_local
-        return dict(_run_bodyfit_local(ws) or {})
+        if engine == "bodyfit":
+            from meshpipeline.engines.bodyfit.runner import _run_bodyfit_local
+            return dict(_run_bodyfit_local(ws) or {})
+        from meshpipeline.contracts.native_time import wall_for
+        from meshpipeline.engines.dispatch import run_engine_local
+        return dict(run_engine_local(ws, engine=engine, timeout=int(wall_for(ws))) or {})
     from meshpipeline.contracts.native_time import run_off_the_wall
     from meshpipeline.engines.runtime import get_engine
     note_native_pass(ws, pass_no)
-    engine = get_engine("bodyfit")
-    return dict(run_off_the_wall(ws, lambda cap: engine.run_cartesian_mesh(ws, timeout=cap), engine="bodyfit",
+    runner = get_engine(engine)
+    return dict(run_off_the_wall(ws, lambda cap: runner.run_cartesian_mesh(ws, timeout=cap), engine=engine,
                                  job_id=job_id) or {})
 
 
@@ -79,6 +84,9 @@ class HexCore(GmshCfd):
     name = "bodyfit"
     purpose = "cfd"
     module = MODULE
+    #: the engines the run builds round a body when the user asks for them (engines/cfd_engineer.ROUTE_OF): a chat on
+    #: this route may settle them (engineer/catalog.connected); a run's own route builds only itself
+    also_builds: tuple[str, ...] = ("snappy", "cfmesh")
 
     def __init__(self, cad_path: str | Path, unit_to_mm: float = 1.0, threads: int = 2, *, base: str | Path = "",
                  state: Any = None, job_id: str = ""):
@@ -958,16 +966,21 @@ def _stage(job: dict[str, Any], ws: Path, scene_npz: Path) -> None:
     write_stl_binary(ws / "input.stl", tris)
 
 
-def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path, wall: str) -> tuple[dict[str, Any], dict[str, Any]]:
-    """Sizes on the wall as built (each wall face's mean edge length, mm), given to the CAD face it lies on."""
+def _wall_facts(ws: Path, scene: dict[str, Any], scene_npz: Path,
+                wall: str | list[str]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Sizes on the wall as built (each wall face's mean edge length, mm), given to the CAD face it lies on. `wall`:
+    the wall patch, or every patch of the body's wall."""
     import numpy as np
 
     from meshpipeline.engines.bodyfit.polymesh_surface import read_boundary_faces, read_boundary_patches, read_points
 
     pm = ws / "constant" / "polyMesh"
-    patch = next(p for p in read_boundary_patches(pm) if p["name"] == wall)
+    names = [wall] if isinstance(wall, str) else list(wall)
+    patches = [p for p in read_boundary_patches(pm) if p["name"] in names]
+    if not patches:
+        raise ValueError(f"no wall patch named {', '.join(names)}")
     P = np.asarray(read_points(pm), dtype=float) * 1e3
-    faces = read_boundary_faces(pm, patch["start_face"], patch["n_faces"])
+    faces = [f for p in patches for f in read_boundary_faces(pm, p["start_face"], p["n_faces"])]
     C = np.zeros((len(faces), 3))
     H = np.zeros(len(faces))
     tri_rows: list[list[int]] = []

@@ -884,7 +884,7 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
     async def _tell(words: str, op_id: str) -> None:
         await _say(publish, words, op_id, [])
 
-    async def _stop(words: str, why: str):
+    async def _stop(words: str, why: str, marker: str = ""):
         logger.warning("%s engineer: no mesh (%s) - job_id=%s", kind.purpose, why, job_id)
         await _say(publish, words, OP_STOPPED, [])
         try:
@@ -893,8 +893,8 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         except Exception:  # noqa: BLE001
             logger.info("fea engineer: the reason was not kept as a remark", exc_info=True)
         await run.fence("deliver builder outcome")
-        outcome = run.outcome(produced_deliverable=False, exhausted=True, failure_marker=kind.failure_marker)
-        return False, (outcome.terminal_value or kind.failure_marker), outcome
+        outcome = run.outcome(produced_deliverable=False, exhausted=True, failure_marker=marker or kind.failure_marker)
+        return False, (outcome.terminal_value or marker or kind.failure_marker), outcome
 
     ws = Path(workspace)
     # FEA FROM A TRIANGLE FILE (18 Dec): an STL, OBJ, GLB or mesh 3DM is closed and made a solid here, never refused
@@ -986,6 +986,10 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
                               final_check=with_named_check(kind.final_check, named), session_id=sid)
     # (the job this run's builds belong to: the workspace's after_build hook reads it)
     session.job_id = str(job_id or "")
+    if not kind.picks_engine and session.s.get("engine") != kind.route_name:
+        # A CFD RUN'S ENGINE IS SETTLED BEFORE IT STARTS (engines/cfd_engineer: the hex core, or the engine the user
+        # asked for): the record builds on that route
+        session.s["engine"], session.s["engine_as_asked"] = kind.route_name, kind.route_name != "bodyfit"
     if read_again:
         session.s["scene_from"] = read_again
     words, picks = turn_input(state, list(session.s.get("said") or []))
@@ -1100,7 +1104,8 @@ async def drive_with(workspace, state, *, job_id: str, publish, run, source_path
         if out.asked:
             # OPUS ASKED BEFORE IT BUILT (a mark it could not place, words it could not read): its question is what
             # the run says - never "the CAD has a defect" over a part nobody tried to mesh - and the last mesh stays
-            return await _stop(asked_words(session), "the engineer asked the user")
+            from meshpipeline.agents.builder.invoke import STOP_ASKED_USER
+            return await _stop(asked_words(session), "the engineer asked the user", STOP_ASKED_USER)
         return await _stop(kind.no_mesh, "the engineer delivered no mesh")
     build = session.s["builds"].get(str(out.delivered), {})
     report = "\n".join(out.messages[1:]) if len(out.messages) > 1 else (out.messages[0] if out.messages else "")

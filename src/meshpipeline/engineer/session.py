@@ -1277,7 +1277,7 @@ class EngineerSession:
     def _t_look_engines(self, a, out):
         rows = []
         for e in CAT.describe(self.purpose):
-            row = {**e, "connected": e["engine"] in self.routes or e["engine"] == "shell"}
+            row = {**e, "connected": e["engine"] in CAT.connected(self.routes)}
             route = self.routes.get(e["engine"])
             if route is not None and hasattr(route, "defaults"):
                 # WHAT IT DOES WITH ANYTHING LEFT UNSET (the audit, 16 Dec): known before deciding, never a hidden rule
@@ -1694,7 +1694,7 @@ class EngineerSession:
         # CONSENT IS YOURS TO READ (the audit, 16 Dec): no word list decides whether the user agreed to what you
         # proposed - the proposal is given back with the choice, and you judge their reply
         proposed = self.t.get("proposed_engine")
-        routes = set(self.routes) | {"shell"}
+        routes = CAT.connected(self.routes)
         ok, why = CAT.check_choice(name, self.purpose, routes)
         if not ok:
             return {"refused": why}

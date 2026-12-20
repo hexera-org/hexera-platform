@@ -36,6 +36,8 @@ class HexCoreInternal(HexCore):
     itself once, under its run folder, from its CAD and the openings in its state."""
 
     module = MODULE
+    #: flow through a part is the hex core's alone (engines/cfd_engineer.THROUGH_A_PART)
+    also_builds: tuple[str, ...] = ()
 
     def job_words(self) -> str:
         """The header's line for this job: what kind of CFD it is (engineer/session's header)."""

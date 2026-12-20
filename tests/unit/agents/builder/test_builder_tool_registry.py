@@ -244,10 +244,17 @@ def test_the_package_is_shaped_so_the_wheel_build_will_find_it():
 
 def test_every_builder_prompt_names_only_registered_tools():
     import importlib
+    import importlib.util
     import re
+
+    from meshpipeline.engines.registry import get_spec
 
     registered = set(T._ROUTES)
     for engine in engine_names():
+        if not get_spec(engine).system_prompt.strip():
+            # no builder model drives this engine (bodyfit: the AI mesh engineer's), so it ships no pack
+            assert importlib.util.find_spec(f"meshpipeline.engines.{engine}.pack") is None, engine
+            continue
         pack = importlib.import_module(f"meshpipeline.engines.{engine}.pack")
         text = next(v for k, v in vars(pack).items() if k.endswith("_SYSTEM"))
         tools_line = [ln for ln in text.splitlines() if ln.startswith("TOOLS:")]

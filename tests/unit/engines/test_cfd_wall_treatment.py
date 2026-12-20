@@ -263,10 +263,11 @@ def test_wall_functions_keep_vmtk_a_resolved_wall_moves_it():
     ladder = ["vmtk", "snappy", "cfmesh"]
     ok = CR.with_conditions(MR.section("none"), {"request_txt": OK_INTERNAL, "intake_patches": PATCHES,
                                                  "purpose": "internal_cfd"})
-    assert CR.engine_that_can(ok, "vmtk", ladder) == ("vmtk", "")
+    got = CR.steer(ok, "vmtk", ladder)
+    assert (got["engine"], got["words"]) == ("vmtk", "")
     res = CR.with_conditions(MR.section("none"), {"request_txt": RESOLVED_INTERNAL, "intake_patches": PATCHES,
                                                   "purpose": "internal_cfd"})
-    assert CR.engine_that_can(res, "vmtk", ladder, conditions_y_plus=True)[0] == "snappy"
+    assert CR.steer(res, "vmtk", ladder, conditions_y_plus=True)["engine"] == "snappy"
 
 
 def test_external_flow_uses_the_body_length_and_the_flat_plate():

@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from meshpipeline.engines.purposes import flow_topology
 from meshpipeline.engines.registry import (
     default_engine,
-    engines_producing_topology,
     get_spec,
 )
 
@@ -46,27 +45,6 @@ def _ladder_facts(state, chosen: str) -> dict:
     except Exception as exc:  # noqa: BLE001
         logger.debug("engine_select: could not compute the ladder: %s", exc)
         return {}
-
-
-#: Why an engine was chosen, in a few plain words, by who chose it.
-_WHY = {
-    "measured": "it did best in our lab on shapes like this one",
-    "topology_internal": "the usual engine for flow through a part",
-    "default": "the usual engine for this kind of run",
-}
-
-
-def engine_choice_words(engine: str, source: str) -> str:
-    """The engine and why, in one line: "Mesh engine: cfMesh - it did best in our lab on shapes
-    like this one"."""
-    try:
-        # WORD-tmp5: what the engine builds, in the words the result's "Engine:" line uses
-        from meshpipeline.contracts.display_names import engine_builds
-        name = engine_builds(engine)
-    except Exception:  # noqa: BLE001 - a label we cannot read is the engine's own name
-        name = engine
-    why = _WHY.get(source, "")
-    return f"Mesh engine: {name}" + (f" - {why}" if why else "")
 
 
 async def _publish(job_id: str, text: str, op_id: str) -> None:
@@ -244,49 +222,17 @@ async def node_engine_select(state: PipelineState) -> dict:
             return asks
         return {"engine_ladder": seeded} if seeded else {}
 
-    # Topology is DERIVED from the declared purpose, not read back out of engine_params
-    # (which is where the two could disagree).
-    _topology = flow_topology(state.get("purpose", "")) if state.get("purpose") else ""
-    if _topology == "internal":
-        # The engines DECLARED to take this file for internal flow, in their declared ladder
-        # order (engines/capability.py). When none takes it, every internal engine stays a
-        # candidate so admission refuses with the honest account rather than this node guessing.
-        from meshpipeline.engines.capability import engines_for, geometry_form_of_state
-        candidates = (list(engines_for("internal", geometry_form_of_state(state)))
-                      or sorted(engines_producing_topology("internal")))
-        # Prefer the default engine when it qualifies, else the first in a STABLE order (the
-        # declared ladder order, or by name). Was a raw `candidates[0]` - whichever engine
-        # happened to come first in the catalog dict, so opening internal on another engine
-        # silently re-pointed this branch.
-        forced = (default_engine() if default_engine() in candidates
-                  else (candidates[0] if candidates else default_engine()))
-        # A run nobody chose an engine for takes the MEASURED recommendation for its geometry
-        # when there is one (the engine with the best lab record on shapes like it).
-        seeded = await _measured_ladder(state, forced)
-        measured = str(seeded.get("order_recommended") or "") if seeded else ""
-        source = "topology_internal"
-        if measured and measured in candidates:
-            forced, source = measured, "measured"
-        logger.info("node_engine_select: topology=internal → %s (spec: %s) - job_id=%s",
-                    forced, candidates, job_id)
-        st = {**state, "engine_ladder": seeded} if seeded else state
-        # ENG-10: the system's own pick moves to the engine that sets what the user asked (said in its own line)
-        asks = await engine_for_asks({**st, "engine": forced, "engine_source": st.get("engine_source") or "system"},
-                                     forced)
-        if not asks:
-            # THE ENGINE, BY NAME AND WHY: the run's live line shows this one sentence
-            await _publish(job_id, engine_choice_words(forced, source), "forced")
-        forced = str(asks.get("engine") or forced)
-        st = {**st, **asks}
-        _log_selection(job_id, {"chosen": forced, "source": source,
-                                "model": None, "usage": None, **_ladder_facts(st, forced)})
-        return {"engine": forced, **({"engine_ladder": seeded} if seeded else {}), **asks}
-
-    # direct dispatch without any declaration: the deterministic default
-    engine = default_engine()
-    logger.info("node_engine_select: no pin, no declaration → default %s - job_id=%s",
-                engine, job_id)
-    await _publish(job_id, engine_choice_words(engine, "default"), "resolved")
+    # NOBODY PINNED AN ENGINE (a direct dispatch): the engineer's catalog default for the purpose (engines/registry
+    # default_engine - hex core for flow, gmsh for structural FEA), said with why. No rule picks another engine here:
+    # the engineer chooses on its own run, and the ladder's measured order only orders what follows a failure.
+    engine = default_engine(str(state.get("purpose") or ""))
+    seeded = await _measured_ladder(state, engine)
+    logger.info("node_engine_select: no pin -> default %s for purpose %r - job_id=%s",
+                engine, state.get("purpose"), job_id)
+    from meshpipeline.contracts.display_names import MESH_ENGINE_WHY, engine_builds
+    why = MESH_ENGINE_WHY.get(engine, "")
+    await _publish(job_id, f"Mesh engine: {engine_builds(engine)}" + (f" - {why}" if why else ""), "resolved")
+    st = {**state, "engine_ladder": seeded} if seeded else state
     _log_selection(job_id, {"chosen": engine, "source": "default",
-                            "model": None, "usage": None, **_ladder_facts(state, engine)})
-    return {"engine": engine}
+                            "model": None, "usage": None, **_ladder_facts(st, engine)})
+    return {"engine": engine, **({"engine_ladder": seeded} if seeded else {})}

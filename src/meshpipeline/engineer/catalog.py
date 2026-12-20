@@ -3,6 +3,7 @@
 # Collaborates with: engineer/tools.py (set_engine, look_engines), engineer/prompts.py, engineer/session.py (routes).
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 #: name -> what the model reads. `purposes`: the jobs it can do. `name_user_reads`: what the one plan line says.
@@ -94,6 +95,16 @@ def describe(purpose: str | None = None) -> list[dict[str, Any]]:
 
 def default_engine(purpose: str) -> str:
     return next((n for n, e in ENGINES.items() if e.get("default_for") == purpose), "gmsh")
+
+
+def connected(routes: Mapping[str, Any]) -> set[str]:
+    """The engines a session can settle: its own routes, the shell hand-off, and the engines its routes say the run
+    builds (`also_builds`: the CFD chat builds nothing, so a typed snappyHexMesh or cfMesh it settles is built by the
+    run, engines/cfd_engineer)."""
+    out = set(routes) | {"shell"}
+    for route in routes.values():
+        out |= {str(e) for e in getattr(route, "also_builds", ()) or ()}
+    return out
 
 
 def check_choice(name: str, purpose: str, routes: set[str]) -> tuple[bool, str]:

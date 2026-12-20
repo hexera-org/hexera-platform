@@ -3841,15 +3841,6 @@ def _steer_words(before: str, chosen: str, missing_before: list[dict], missing_a
     return words
 
 
-def engine_that_can(sec: Mapping | None, engine: str, ladder, *, conditions_y_plus: bool = False,
-                    regions=None, notes=None) -> tuple[str, str]:
-    """CFDREQ-10 (the request card's reading, before the run) through ENG-10's pick: (the engine to mesh with, the
-    plain line that says why - "" when it is `engine`). Nothing asked, or no engine of `ladder` that sets more of it:
-    `engine` itself, as always. ENG-tmp1: asks not located on the part never count (steer)."""
-    got = steer(sec, engine, ladder, conditions_y_plus=conditions_y_plus, regions=regions, notes=notes)
-    return str(got["engine"]), str(got["words"])
-
-
 def stack_count(first_m: float, wall_cell_m: float, g: float) -> int:
     """CFDREQ-13: the layers a wall-function stack gets - from its first layer, growing `g`, until the last one is
     about STACK_TOP_REL of the wall cell (a smooth step into the core); one when the first layer is that thick."""

@@ -751,21 +751,6 @@ def test_round_zero_runs_past_the_attempts_share_with_fewer_layers_when_it_must(
     assert "more than the hex core's planned share of the time" in said and "with 5 wall layers instead of the 10" in said
 
 
-def test_the_layer_count_past_the_share_is_planned_and_the_clock_only_takes_planned_steps_down():
-    # WALL-tmp21 on WALL-tmp8: the count comes from the PLANNED minutes - the same on a quiet run and a loaded one
-    need = WRP.predict_minutes(1_000_000, 0)
-    planned = need + WRP.TIME_SAFETY_MIN + 1.0
-    for real in (planned, planned + 30.0):
-        fit = WRP.layers_for_by_plan(1_000_000, 15, planned, real)
-        assert fit["layers_used"] == fit["layers_planned"] == 15 and not fit["by_clock"]
-    # ...a run really slower than planned takes halves of the planned count (15 -> 7 -> 3 -> 1), said
-    rnd = WRP.ROUND_MIN + WRP.ROUND_MIN2
-    slow = WRP.layers_for_by_plan(1_000_000, 15, planned, need - 0.75 * rnd + WRP.TIME_SAFETY_MIN)
-    assert slow["by_clock"] and slow["go"] and slow["layers_used"] in (7, 3, 1) and slow["layers_planned"] == 15
-    said = WRP.delivered({"wrap": {"clock": {"over_share": slow}}})["words"]
-    assert "slower than planned" in said and f"built {slow['layers_used']} layers instead of the 15" in said
-
-
 # ------------------------------------------------- WALL-tmp9: one retry a wrap size coarser ----
 def test_a_wrapped_wall_not_meshed_is_made_once_more_one_size_coarser(tmp_path, monkeypatch):
     import time as _t
