@@ -14,6 +14,10 @@ LOGS=/tmp/claude-1000/s/762642848952/scratchpad/stack
 OUT="$(mktemp -d -p /tmp/claude-1000/s/762642848952/scratchpad erasure.XXXX)"
 PG=(docker exec -i hexera-record-postgres-1 psql -q -At -v ON_ERROR_STOP=1 -U meshpipeline -d meshpipeline)
 wait_ready() { for _ in $(seq 1 90); do curl -sf "http://127.0.0.1:$1/health" >/dev/null && return 0; sleep 1; done; return 1; }
+# a server left listening on a check port would answer in place of the one this run starts
+for port in 18100 18200; do
+  if (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null; then echo "port $port is already in use: stop that server first" >&2; exit 2; fi
+done
 
 run_all() {  # $1 port $2 label
   INPUTS="$ROOT/rust/app-cases/http-inputs.jsonl" PORT="$1" python3 -I - > "$OUT/$2.answers" <<'EOF'
