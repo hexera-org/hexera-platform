@@ -14,7 +14,9 @@
               - each finer size grows away at the growth rate and stops where it reaches the size around it
 
 Automatic refinement (on unless the engineer switches it off, anywhere): a curved face gets 2 pi r / points_per_circle,
-a thin face half its measured thickness (two elements through it), never finer than a tenth of its part's size.
+a thin face half its measured thickness (two elements through it), never finer than a tenth of its part's size; a face
+whose own size would be within 5% of the size around it keeps that size. Every one of these numbers, the growth rate
+and the size a part with none set grows back to, is told to the engineer before it decides (defaults_said).
 
 A GRADED RAMP OWNS THE FACES IT CROSSES (live run 4, 16 Dec: a propeller tip graded smoothly to x=147, then stepped
 0.20 -> 0.12 mm in a straight line at the CAD face seam, because the tip faces carried their own flat size): a size held
@@ -86,10 +88,17 @@ def region_field(f, ref: dict, inside: float, outside: float, thickness: float) 
 #: automatic refinement's defaults (the engineer can change both with an auto_refinement command)
 POINTS_PER_CIRCLE = 12
 THROUGH_THICKNESS = 2
-#: automatic refinement never asks finer than this share of its part's size
+#: automatic refinement never asks finer than this share of its part's size (a face set finer by name goes finer: the
+#: route's defaults() tells the engineer so, with the size it means on this part)
 AUTO_FLOOR_SHARE = 0.1
-#: the growth rate when the engineer sets none (sizes grow about 1.2-1.5x per element)
+#: ... and leaves a face to the size around it when its own would be at least this share of it (no real refinement)
+AUTO_SKIP_SHARE = 0.95
+#: the growth rate when the engineer sets none (sizes grow about 1.2-1.5x per element; set_growth changes it, and the
+#: route's defaults() states it)
 DEFAULT_GROWTH = 1.3
+#: with no part size set, a finer size grows back to the part's diagonal over this (the route's defaults() says the
+#: size it is on this part; set_size on 'all' or a part replaces it)
+BASE_DIVISIONS = 10
 HUGE = 1.0e9
 #: a ramp from a face this many of its own elements across is flat long enough to show as a line where it ends
 PLATEAU_ROWS = 20
@@ -107,6 +116,35 @@ def _ref_kind(ref: Any) -> tuple[str, Any]:
     if len(s) > 1 and s[0] in "PFE" and s[1:].isdigit():
         return {"P": "part", "F": "face", "E": "edge"}[s[0]], int(s[1:])
     return "unknown", ref
+
+
+def unset_base_mm(diag_mm: Any) -> float:
+    """The size a finer size grows back to on a part with no size of its own: its diagonal / BASE_DIVISIONS (mm)."""
+    return float(diag_mm or 1.0) / BASE_DIVISIONS
+
+
+def defaults_said(diag_mm: Any) -> dict[str, Any]:
+    """WHAT THE SIZER DOES WITH WHAT IS LEFT UNSET, as the routes tell the engineer before it decides (look_engines:
+    defaults_when_unset; re-audit end_to_end R8): every number the sizer uses of its own, with the size it means on
+    this part and the command that changes it."""
+    base = unset_base_mm(diag_mm) if diag_mm else None
+    here = f"{base:.4g} mm here (the part's diagonal / {BASE_DIVISIONS})" if base else \
+        f"the part's diagonal / {BASE_DIVISIONS}"
+    return {
+        "automatic_refinement": {
+            "on": True, "points_per_circle": POINTS_PER_CIRCLE, "elements_through_thickness": THROUGH_THICKNESS,
+            "finest_share_of_part_size": AUTO_FLOOR_SHARE, "skips_face_at_share_of_size_around": AUTO_SKIP_SHARE,
+            "words": (f"a curved face gets 2 pi r / {POINTS_PER_CIRCLE}, a thin face its wall / {THROUGH_THICKNESS}, "
+                      f"never finer than {AUTO_FLOOR_SHARE:g} of its part's size (set_size on the face goes finer); a "
+                      f"face whose own size would be {AUTO_SKIP_SHARE:g} or more of the size around it keeps that "
+                      "size. set_automatic_refinement changes points_per_circle and elements_through_thickness, or "
+                      "switches it off")},
+        "growth": {"rate": DEFAULT_GROWTH, "words": f"sizes grow {DEFAULT_GROWTH:g}x per element away from a finer "
+                                                     "place unless set_growth sets another rate"},
+        "base_size": {"value_mm": round(base, 4) if base else None, "words": (
+            "no part size unless set_size sets one ('all' or a part): with none, a finer size and automatic "
+            f"refinement grow back to {here}")},
+    }
 
 
 class Sizer:
@@ -145,7 +183,7 @@ class Sizer:
         sizes = [self.base[v][0] for v in owners if v in self.base]
         if sizes:
             return max(sizes)
-        return max((b for b, _ in self.base.values()), default=float(self.scene.get("diag_mm") or 1.0) / 10)
+        return max((b for b, _ in self.base.values()), default=unset_base_mm(self.scene.get("diag_mm")))
 
     def _sampling(self, dim: int, tags: list[int], size: float) -> int:
         span = 0.0
@@ -505,7 +543,7 @@ class Sizer:
             if not want:
                 continue
             size = max(min(want), under * AUTO_FLOOR_SHARE)
-            if size >= under * 0.95:
+            if size >= under * AUTO_SKIP_SHARE:
                 continue
             owned = None if s in self.auto_said_on else self._owner(s, size)
             if owned:

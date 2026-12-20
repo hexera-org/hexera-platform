@@ -27,6 +27,10 @@ FAR_CELL_SHARE = 0.5
 #: (1.33-1.40; 18 Dec lab, the wing on this route, Delaunay 3D + Optimize). A region's field asks this much finer so
 #: the size the engineer asked is the size that lands - and the row says what was measured.
 TET_EDGE_PER_FIELD = 1.345
+#: a layers command with no growth grows its layers this much; with no first_mm or total_mm the first layer is this
+#: share of the wall cell (route defaults, told in defaults() and in the build's notes)
+LAYER_GROWTH = 1.2
+FIRST_LAYER_SHARE = 0.05
 
 
 def flow_of(controls: list[dict[str, Any]], extent) -> tuple[int, int, str]:
@@ -46,6 +50,26 @@ class GmshCfd(GmshFea):
     name = "gmsh_cfd"
     purpose = "cfd"
     module = MODULE
+
+    def defaults(self, scene) -> dict[str, Any]:
+        """What this route does with anything left unset, told to the engineer before it decides (look_engines). Not
+        the FEA route's: no element order or volume mesher command is read here (the air is always gmsh's Delaunay),
+        and the far field and layers have their own route defaults."""
+        from meshpipeline.engineer import gmsh_sizes as GS
+        from meshpipeline.engineer.routes.gmsh_fea import _diag
+        return {**GS.defaults_said(_diag(scene)),
+                "volume_mesher": {"value": "delaunay", "words": "gmsh's Delaunay fills the air (this route takes no "
+                                  "set_volume_mesher)"},
+                "flow": "along +x, +y or +z, the body's longest side, unless set_flow sets the direction",
+                "far_field": {"upstream_body_lengths": UPSTREAM, "downstream_body_lengths": DOWNSTREAM,
+                              "side_body_lengths": SIDES, "far_cell_share_of_body_length": FAR_CELL_SHARE,
+                              "words": f"a box {UPSTREAM:g} body lengths upstream, {DOWNSTREAM:g} downstream and "
+                                       f"{SIDES:g} to each side; far cells {FAR_CELL_SHARE:g} of the body length (at "
+                                       "least 4 wall cells); a size on a region box refines the air there"},
+                "layers": {"count": 0, "growth": LAYER_GROWTH, "first_share_of_wall_cell": FIRST_LAYER_SHARE,
+                           "words": f"no boundary layers unless set_layers sets a count; set, they grow "
+                                    f"{LAYER_GROWTH:g}x and the first is {FIRST_LAYER_SHARE:g} of the wall cell "
+                                    "unless first_mm or total_mm is given; always on the whole wall"}}
 
     @staticmethod
     def floor_lines() -> list[dict[str, Any]]:
@@ -175,7 +199,7 @@ def _layers(controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> di
             got = None
             applied.append({"id": c.get("id"), "op": "layers", "done": True, "note": "no boundary layers"})
             continue
-        got = {"count": int(c["count"]), "first_mm": c.get("first_mm"), "growth": float(c.get("growth") or 1.2),
+        got = {"count": int(c["count"]), "first_mm": c.get("first_mm"), "growth": float(c.get("growth") or LAYER_GROWTH),
                "total_mm": c.get("total_mm"), "id": c.get("id")}
         applied.append({"id": c.get("id"), "op": "layers", "done": True,
                         "note": f"{got['count']} layers on the whole wall" + (
@@ -252,7 +276,8 @@ def _build(job: dict[str, Any]) -> None:
                    for r in c.get("where") or [] if isinstance(r, dict) and any(k in r for k in REGION_KINDS)]
         result["notes"].append(f"far field: a box {UPSTREAM:g} body lengths upstream, {DOWNSTREAM:g} downstream, "
                                f"{SIDES:g} to each side; far cells {far:.3g} mm (route defaults)")
-        growth = next((float(c["rate"]) for c in reversed(controls) if c.get("op") == "growth"), 1.3)
+        from meshpipeline.engineer.gmsh_sizes import DEFAULT_GROWTH
+        growth = next((float(c["rate"]) for c in reversed(controls) if c.get("op") == "growth"), DEFAULT_GROWTH)
         layers = _layers(controls, result["applied"])
         gmsh.initialize(["-noenv"])
         gmsh.option.setNumber("General.Terminal", 1)
@@ -273,8 +298,9 @@ def _build(job: dict[str, Any]) -> None:
             elif layers.get("total_mm"):
                 h1 = float(layers["total_mm"]) * (g - 1) / (g ** n - 1) if g != 1 else float(layers["total_mm"]) / n
             else:
-                h1 = 0.05 * wall_cell
-                result["notes"].append(f"first layer {h1:.3g} mm: a twentieth of the wall cell (route default)")
+                h1 = FIRST_LAYER_SHARE * wall_cell
+                result["notes"].append(f"first layer {h1:.3g} mm: {FIRST_LAYER_SHARE:g} of the wall cell (route "
+                                       "default)")
             hs = np.cumsum(h1 * g ** np.arange(n))
             gmsh.option.setNumber("Geometry.ExtrudeReturnLateralEntities", 0)
             scale_rec: dict[str, Any] = {}

@@ -41,10 +41,11 @@ PART_NOT_READ_TEXT = ("[Nobody typed this. The part could not be read; the user 
 NO_ANSWER = "I couldn't answer that just now. Please send it again, or press Proceed to build the plan as it stands."
 #: the same before any plan was given: there is nothing to press Proceed on
 NO_PLAN_YET = "I couldn't finish that just now, so there is no plan yet. Send me any message and I'll try again."
-#: said when Opus's turn could not be queued, even asked twice, and the message is kept for it (hold): the next read of
-#: the chat - the user's next message, or the page opened again - sends it to Opus (api/v1/chat._send_waiting)
-OPUS_DOWN = ("Opus isn't answering right now. Your message is kept: Opus reads it with your next message, or when this "
-             "page is opened again.")
+#: said when Opus's turn could not be queued, even asked twice, and the message is kept for it (hold(down=True)): the
+#: page polls the kept message's key, and each poll tries Opus again (api/v1/chat._send_waiting; R15, 20 Dec); the
+#: user's next message, or the page opened again, sends it too
+OPUS_DOWN = ("Opus isn't answering right now. Your message is kept, and it is sent to Opus again by itself while this "
+             "page is open; it also goes with your next message.")
 #: the engineer's first turn at the plan step, when the conversation has no talk yet (its words are the user's own)
 FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply with your plan, as targets.]"
 
@@ -379,6 +380,8 @@ def no_card_yet(session_id: str) -> bool:
 WAITING = "waiting.json"
 #: the status line of a message that waits
 WAITING_WORDS = "Finishing my answer to your last message, then I'll read this…"
+#: ... and of one kept because Opus could not be reached (hold(down=True)): each read of the chat tries again
+DOWN_WORDS = "Opus isn't answering yet. Trying again…"
 #: how long a message taken out of the wait may be on its way to the queue before it counts as lost
 HANDED_S = 60.0
 
@@ -408,19 +411,23 @@ def _image_rows(images) -> list[dict]:
             if isinstance(r, dict) and r.get("kind") == "image"]
 
 
-def hold(session_id: str, *, text: str, faces=(), images=(), context: dict | None = None) -> str:
+def hold(session_id: str, *, text: str, faces=(), images=(), context: dict | None = None, down: bool = False) -> str:
     """Keep this message until Opus's answer in progress is in; the key the console polls. More than one goes to Opus
-    together, in order. '' when it could not be kept."""
+    together, in order. `down`: Opus could not be reached (OPUS_DOWN) - the message waits for no answer, and each read
+    of the chat tries Opus again (put_back when that try fails too). '' when it could not be kept."""
     from meshpipeline.application import chat_extras as CX
     sid = str(session_id)
     row = {"text": str(text or ""), "faces": [dict(f) for f in faces or ()], "images": _image_rows(images),
            "context": CX.clean_context(context)}
     before = waiting(sid)
-    going = str((owed(sid) or {}).get("key") or "")
-    rows = [*(before["rows"] if before and not before.get("sent") and before.get("after") == going else []), row]
+    going = "" if down else str((owed(sid) or {}).get("key") or "")
+    # (one kept while Opus was down is never dropped for a later one: both go, in order)
+    keep_before = bool(before) and not before.get("sent") and (before.get("after") == going or before.get("down"))
+    rows = [*(before["rows"] if keep_before else []), row]
     key = uuid.uuid4().hex
     try:
-        _write_waiting(sid, {"key": key, "after": going, "rows": rows, "at": time.time()})
+        _write_waiting(sid, {"key": key, "after": going, "rows": rows, "at": time.time(),
+                             **({"down": True} if down else {})})
     except Exception:  # noqa: BLE001 - the caller answers plainly
         logger.warning("engineer chat: a message sent before the first answer was not kept - session=%s", sid,
                        exc_info=True)
@@ -449,6 +456,23 @@ def take_waiting(session_id: str) -> dict | None:
     before = owed(session_id) or {}
     _write_waiting(session_id, {**got, "sent": time.time(), "answer": before})
     return got
+
+
+def put_back(session_id: str, key: str) -> None:
+    """THE TRY ON A KEPT MESSAGE COULD NOT BE QUEUED EITHER (R15): it waits again, marked down, and the reply slot is
+    what it was before the try, so the page's poll of the message keeps waiting and tries once more. Never raises."""
+    sid = str(session_id)
+    try:
+        got = waiting(sid) or {}
+        if got.get("key") != key:
+            return
+        now = owed(sid) or {}
+        if now.get("key") == key and isinstance(got.get("answer"), dict) and got["answer"]:
+            _write_owed(sid, dict(got["answer"]))
+        _write_waiting(sid, {**{k: v for k, v in got.items() if k not in ("sent", "answer")}, "down": True,
+                             "tried": time.time()})
+    except Exception:  # noqa: BLE001 - the next message carries it (its words are in the conversation)
+        logger.warning("engineer chat: a kept message was not put back to wait - session=%s", sid, exc_info=True)
 
 
 def waited_for_answer(session_id: str, key: str) -> bool:
@@ -666,7 +690,8 @@ FOLLOWUP_GIVE_UP_S = 15 * 60
 async def followup(session_id, key: str, *, messages, db_factory) -> dict | str | None:
     """What became of the run a message was sent during (review 4: the console asks on the reply's own poll until it
     is settled, never a separate timer): "waiting" while the run goes, is parked on a question, or its end has not
-    dealt with the message yet; the line the end said about it ({"line", "job_id", "change_of"}) once it has; None
+    dealt with the message yet; the line the end said about it ({"line", "job_id", "change_of"}) once it has, or the
+    key of the turn Opus was asked at the end ({"reply_key"}: engineer_followup.after_run); None
     when there is nothing to wait for (not a mid-run message, nothing kept, or the message went into the run's own
     mesh)."""
     got = await asyncio.to_thread(owed, str(session_id)) or {}
@@ -682,6 +707,11 @@ async def followup(session_id, key: str, *, messages, db_factory) -> dict | str 
                 and note in [str(i) for i in m.get("followup") or []]):
             return {"line": str(m.get("content") or ""), "job_id": m.get("job_id") or None,
                     "change_of": m.get("change_of") or None}
+    from meshpipeline.application import engineer_followup as FU
+    opus = await asyncio.to_thread(FU.asked, str(session_id), job)
+    if opus and note in [str(i) for i in opus.get("notes") or []]:
+        # (Opus was asked about it at the run's end, R5: the page waits for that turn's reply - its words and its card)
+        return {"line": "", "reply_key": str(opus["key"]), "job_id": None, "change_of": None}
     from meshpipeline.engineer import record as REC
     if await asyncio.to_thread(REC.settled, str(session_id), job):
         return None
@@ -707,7 +737,7 @@ async def collect(session_id, key: str, *, session_repo, db_factory) -> dict:
         held = await asyncio.to_thread(waiting, str(session_id)) or {}
         if held.get("key") == key and (not held.get("sent") or time.time() - float(held["sent"]) < HANDED_S) \
                 and not held.get("dropped"):
-            return {"status": "thinking", "doing": WAITING_WORDS}
+            return {"status": "thinking", "doing": DOWN_WORDS if held.get("down") else WAITING_WORDS}
         answered = held.get("answer") or {}
         mine = bool(held.get("sent")) and answered.get("key") == key
         un = answered if mine else await asyncio.to_thread(CX.unasked, str(session_id), key)

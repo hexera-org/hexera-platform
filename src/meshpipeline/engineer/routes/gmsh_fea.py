@@ -61,11 +61,13 @@ class GmshFea:
     def defaults(self, scene) -> dict[str, Any]:
         """What gmsh does with anything left unset, told to the engineer before it decides."""
         from meshpipeline.engineer import gmsh_sizes as GS
+        # (the sizer's own numbers, sized on this part: re-audit end_to_end R8; the volume mesher the build really
+        # uses when none is set, R11 - it said "hxt" while the build ran Delaunay)
         return {"element_order": {"value": DEFAULT_ORDER, "words": "quadratic (10-node tetrahedra) unless set "
                                   "linear"},
-                "automatic_refinement": {"on": True, "points_per_circle": GS.POINTS_PER_CIRCLE,
-                                         "elements_through_thickness": GS.THROUGH_THICKNESS},
-                "volume_mesher": "hxt",
+                **GS.defaults_said(_diag(scene)),
+                "volume_mesher": {"value": DEFAULT_VOLUME_MESHER, "words": "gmsh's Delaunay fills the volume unless "
+                                  "set_volume_mesher picks hxt or frontal"},
                 "shape_pass": "none unless set (set_optimise: netgen, relocate, untangle, gmsh, mmg); the build "
                               "says the worst linear shape before any pass"}
 
@@ -169,6 +171,16 @@ DEFAULT_ORDER = 2
 TINY_SHARE_WORDS = f"{TINY_SHARE * 100:g}% of the element size"
 #: the volume meshers by the engineer's name -> gmsh's Mesh.Algorithm3D
 VOLUME_MESHERS = {"delaunay": 1, "frontal": 4, "hxt": 10}
+#: the one the build uses when the engineer sets none (gmsh's own default), as defaults() tells it
+DEFAULT_VOLUME_MESHER = "delaunay"
+
+
+def _diag(scene: Any) -> float | None:
+    """The part's diagonal (mm) from the scene the session holds (engineer/scene.Scene), None when it has none."""
+    try:
+        return float(scene.diag) if scene is not None else None
+    except Exception:      # noqa: BLE001 - a scene with no diagonal: the sizer's own fallback is said
+        return None
 #: gmsh's tetrahedra come out coarser than its size field (a thick block's median element size - each element's mean
 #: edge, the product's measure - was 1.31x the size asked with Delaunay, 1.26x frontal, 1.35x HXT). The faces land at
 #: their sizes, so only the volume is meshed this much finer, by Mesh.Algorithm3D: with these a 100 x 40 x 40 mm block
@@ -240,7 +252,7 @@ def _worst_linear(gmsh) -> float | None:
 
 
 def _volume_mesher(gmsh, controls: list[dict[str, Any]], applied: list[dict[str, Any]]) -> str:
-    """The volume mesher the engineer chose (the last one set), set on gmsh. "" = gmsh's default (Delaunay)."""
+    """The volume mesher the engineer chose (the last one set), set on gmsh. "" = DEFAULT_VOLUME_MESHER (Delaunay)."""
     c = next((c for c in reversed(controls) if c.get("op") == "volume_mesher"), None)
     if c is None:
         return ""
@@ -250,7 +262,7 @@ def _volume_mesher(gmsh, controls: list[dict[str, Any]], applied: list[dict[str,
                         "note": f"{name or 'that'} is not a volume mesher here (" + ", ".join(VOLUME_MESHERS)
                                 + "); gmsh's Delaunay filled the volume"})
         return ""
-    gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS.get(name, 1))
+    gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[name])
     applied.append({"id": c.get("id"), "op": "volume_mesher", "done": True,
                     "note": {"delaunay": "gmsh's Delaunay filled the volume", "frontal": "gmsh's Frontal mesher "
                              "filled the volume", "hxt": "gmsh's HXT (parallel Delaunay) filled the volume"}
@@ -879,7 +891,7 @@ def _build(job: dict[str, Any]) -> None:
                 asked = [float(c["size_mm"]) for c in controls if isinstance(c.get("size_mm"), int | float)]
                 gmsh.option.setNumber("Mesh.MeshSizeMax", max([float(sizer._owner_base()), *asked]))
             gmsh.option.setNumber("Mesh.Algorithm", 6)
-            gmsh.option.setNumber("Mesh.Algorithm3D", 1)
+            gmsh.option.setNumber("Mesh.Algorithm3D", VOLUME_MESHERS[DEFAULT_VOLUME_MESHER])
             gmsh.option.setNumber("Mesh.Optimize", 1)
             # curved (second order) elements: the elastic + optimisation pass that untangles midside nodes moved
             # onto the CAD

@@ -108,12 +108,15 @@ async def _send_waiting(session_id, repo, owner_id: str, organization_id: str = 
         text = _users_words(held) if got.get("status") == "failed" else "\n".join(str(r.get("text") or "") for r in rows)
         context = next((r["context"] for r in reversed(rows) if r.get("context")), None)
         # (the answer it waited for opened the part check again: Opus reads the message knowing it - 19 Dec)
-        await asyncio.to_thread(EC.ask, held, owner_id=owner_id, text=text, key=str(row["key"]),
+        asked = await asyncio.to_thread(EC.ask, held, owner_id=owner_id, text=text, key=str(row["key"]),
                                 faces=[f for r in rows for f in r.get("faces") or []],
                                 images=[i for r in rows for i in r.get("images") or []],
                                 **({"told": REOPENED_NOTE} if done.get("restage") else {}),
                                 **({"context": context} if context else {}),
                                 **({"running": True, "job_id": job} if job else {}))
+        if not asked:
+            # (Opus is still not answering, R15: the message waits again and the page's next poll tries once more)
+            await asyncio.to_thread(EC.put_back, sid, str(row["key"]))
     except Exception:  # noqa: BLE001
         logger.warning("chat: the message that waited was not sent on - session=%s", session_id, exc_info=True)
 
@@ -713,10 +716,10 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
             wait = await asyncio.to_thread(EC.answering, str(session_id))
     from meshpipeline.application import chat_attachments as ca
     images = [r for r in ca.resolve(session, attachments or ()) if r.get("kind") == "image"]
-    def keep_for_opus() -> str:
+    def keep_for_opus(down: bool = False) -> str:
         # (what the app did is told with the message: one that waits carries it in its own words)
         return EC.hold(str(session_id), text="\n\n".join(t for t in (text, told) if t), faces=list(faces or ()),
-                       images=images, context=context)
+                       images=images, context=context, down=down)
     key, kept = "", ""
     if wait:
         key = await asyncio.to_thread(keep_for_opus)
@@ -732,7 +735,7 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
                 break
         if not key:
             # OPUS IS NOT ANSWERING (19 Dec): the message is kept for Opus - the next read sends it - and that is said
-            kept = await asyncio.to_thread(keep_for_opus)
+            kept = await asyncio.to_thread(keep_for_opus, True)
             logger.warning("chat: Opus's turn could not be queued - the message %s - session=%s",
                            "is kept for Opus" if kept else "could not be kept", session_id)
     async with get_db() as db:
@@ -749,10 +752,11 @@ async def _engineer_reply(session_repo, owner_id: str, session_id, organization_
         await asyncio.to_thread(CX.keep_context, str(session_id), users, context)
     if running:
         # a run is going: the engineer answers from the record as it stands; the run's own box is untouched
-        return ChatResponse(session_id=session_id, reply="" if key else failed, reply_later=bool(key),
-                            engineer_reply=key or None, done=True, job_id=job_id)
+        return ChatResponse(session_id=session_id, reply="" if key else failed, reply_later=bool(key or kept),
+                            engineer_reply=key or kept or None, done=True, job_id=job_id)
     if not key:
-        return ChatResponse(session_id=session_id, reply=failed,
+        # (a message kept for Opus: the page shows the line and polls its key, and each poll tries Opus again - R15)
+        return ChatResponse(session_id=session_id, reply=failed, reply_later=bool(kept), engineer_reply=kept or None,
                             brief=await _brief(held, owner_id))
     return ChatResponse(session_id=session_id, reply="", reply_later=True, engineer_reply=key,
                         brief=await _brief(held, owner_id))

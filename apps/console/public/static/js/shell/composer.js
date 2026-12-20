@@ -579,6 +579,10 @@ function engineerLater(sessionId, key, waiting) {
       // (what the run's end said about a message sent during it: nothing is started here - a change it asked for is on
       // the card and starts with its Proceed, application/engineer_followup)
       if (f && typeof f === "object" && f.line) { deps.chat("assistant", f.line); refreshCard(sessionId); }
+      // (on Opus's part the run's end asked Opus about it: its reply and its plan's card are waited for as for a message)
+      if (f && typeof f === "object" && f.reply_key && !_awaited.has(String(f.reply_key))) {
+        engineerLater(sessionId, String(f.reply_key), deps.pending());
+      }
       end();
       return;
     }
