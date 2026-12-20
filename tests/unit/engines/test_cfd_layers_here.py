@@ -1,4 +1,4 @@
-# Responsibility: Verify CFDREQ-64/65 (engines/cfd_layers_here): boundary layers typed with faces picked are read for those faces (never every wall), the staged wall is split on them into a region of its own with its own count on snappyHexMesh (outside and inside a part) and cfMesh, folded back into the wall after meshing, told as the nearest on the meshers with one stack for every wall, steered to the meshers that take them, and judged on the built mesh.
+# Responsibility: Verify CFDREQ-64/65 (engines/cfd_layers_here): boundary layers typed with faces picked are read for those faces (never every wall), the staged wall is split on them into a region of its own with its own count on snappyHexMesh inside a part and cfMesh, folded back into the wall after meshing, told as the nearest on the meshers with one stack for every wall, steered to the meshers that take them, and judged on the built mesh.
 # Boundaries: requirement sets, one box's face map and staged surfaces built in the test (numpy, pyvista); the dictionaries are rendered, no mesher runs (the real meshes are the lab's proof).
 from __future__ import annotations
 
@@ -138,78 +138,10 @@ def test_a_big_face_of_two_triangles_is_sampled_as_finely_as_a_small_one():
     assert d.max() <= 0.0005 and np.allclose(np.abs(nrm[:, 2]), 1.0)
 
 
-def _snappy_case(ws, req: dict, fm: FM.FaceMap, n_layers: int = 3) -> str:
-    from meshpipeline.engines.snappy import snappy_runner as R
-    _ready(ws, req, fm)
-    (ws / "system").mkdir(parents=True, exist_ok=True)
-    _staged_box(ws / "constant" / "triSurface" / "body.stl")
-    (ws / "system" / "surfaceFeatureExtractDict").write_text(R._feature_extract_dict("body.stl", 150.0))
-    ext = [h - a for a, h in zip(LO, HI, strict=True)]
-    analysis = {"bbox_min": list(LO), "bbox_max": list(HI), "L": max(ext), "extent": ext,
-                "surface_area": 2.0 * (ext[0] * ext[1] + ext[1] * ext[2] + ext[0] * ext[2])}
-    rec = {"base_cell": 0.008, "surface_level": [3, 3], "feature_level": 4, "afford_level": 5,
-           "distance_bands": [(0.01, 3), (0.03, 2)], "resolve_feature_angle": 30.0}
-    R.render_snappy_case(ws, surface_name="body", feature_file="body.eMesh", analysis=analysis, recommendation=rec,
-                         domain_min=[-0.2, -0.2, -0.2], domain_max=[0.3, 0.2, 0.2],
-                         strategy={"n_layers": n_layers, "max_cells": 2_000_000}, class_regions=False,
-                         requirements=CR.Ask.of(ws, "snappy"))
-    return (ws / "system" / "snappyHexMeshDict").read_text()
-
-
 def _picked_req(words: str, layers: list[dict] | None, face: dict) -> dict:
     req, na = _read(layers, words)
     LH.scope(req, [{"text": words, "faces": [face]}], na)
     return req
-
-
-def test_snappy_outside_a_body_gives_the_picked_face_its_own_count_and_folds_it_back(tmp_path):
-    fm = _box_map()
-    req = _picked_req("5 wall layers here", [{"what": "count", "value": 5, "unit": "none",
-                                               "quote": "5 wall layers here"}], _face(fm))
-    ws = tmp_path / "a"
-    shm = _snappy_case(ws, req, fm)
-    assert 'file "layers_here/body.stl"' in shm
-    assert "body { nSurfaceLayers 3; }" in shm and "body_lay1 { nSurfaceLayers 5; }" in shm
-    assert "addLayers true" in shm
-    # the review surface and the feature edges stay the uncut wall's; the split surface names both regions
-    assert list(read_stl_solids(ws / "constant" / "triSurface" / "body.stl")) == ["body"]
-    assert set(read_stl_solids(ws / "constant" / "triSurface" / "layers_here" / "body.stl")) == {"body", "body_lay1"}
-    cp = (ws / "system" / "createPatchDict").read_text()
-    assert "name body;" in cp and "patches (body body_lay1)" in cp
-    plan = json.loads((ws / CR.PLAN_FILE).read_text())["rows"]
-    (e,) = req[LH.KEY]
-    assert plan[e["id"]]["status"] == "applied" and plan[e["id"]]["count"] == 5 and plan[e["id"]]["rest"] == 3
-    assert plan[e["id"]]["picked"] == "picked_1"
-
-
-def test_snappy_no_layers_here_and_layers_only_here(tmp_path):
-    fm = _box_map()
-    shm = _snappy_case(tmp_path / "none", _picked_req("no layers here", None, _face(fm)), fm)
-    assert "body_lay1 { nSurfaceLayers 0; }" in shm and "body { nSurfaceLayers 3; }" in shm
-    shm = _snappy_case(tmp_path / "only", _picked_req("6 layers only on this face", None, _face(fm)), fm, n_layers=0)
-    assert "body_lay1 { nSurfaceLayers 6; }" in shm and "body { nSurfaceLayers 0; }" in shm
-    assert "addLayers true" in shm
-
-
-def test_snappy_with_nothing_picked_writes_the_case_it_always_did(tmp_path):
-    fm = _box_map()
-    req, _na = _read([{"what": "count", "value": 5, "unit": "none", "quote": "5 wall layers"}], "5 wall layers")
-    shm = _snappy_case(tmp_path / "w", req, fm)
-    assert "layers_here" not in shm and "body { nSurfaceLayers" in shm and "_lay" not in shm
-    assert not (tmp_path / "w" / "system" / "createPatchDict").exists()
-
-
-def test_a_face_that_is_not_on_the_staged_wall_is_told_never_every_wall(tmp_path):
-    fm = _box_map()
-    face = _face(fm)
-    moved = {**face, "sig": {**face["sig"], "centroid_m": [0.001, 0.001, 0.0]}}      # not the face picked
-    req = _picked_req("5 wall layers here", None, moved)
-    ws = tmp_path / "g"
-    shm = _snappy_case(ws, req, fm)
-    assert "_lay" not in shm
-    (e,) = req[LH.KEY]
-    plan = json.loads((ws / CR.PLAN_FILE).read_text())["rows"]
-    assert plan[e["id"]]["status"] == "not_applied"
 
 
 def test_cfmesh_cuts_geom_stl_and_writes_the_picked_patch_its_own_layers(tmp_path):

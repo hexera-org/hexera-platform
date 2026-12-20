@@ -92,21 +92,6 @@ def test_the_users_count_is_the_plans_limit_so_our_gap_boxes_never_raise_past_it
 # ------------------------------------------------------------------ the snappy seam ------------------------
 
 
-def test_the_body_gap_plan_holds_to_the_users_count():
-    from tests.unit.engines.test_gap_sizing import _two_blocks
-
-    from meshpipeline.cad.shape_traits import body_gap_field
-    from meshpipeline.engines import gap_sizing as G
-    from meshpipeline.engines.snappy.snappy_runner import _plan_body_gaps
-    field = body_gap_field(_two_blocks(0.002), samples=4000)
-    # ours: the gap boxes raise the ceiling past the plan's own budget, within the standard machine
-    ours, raised = _plan_body_gaps(field, wall_cell=0.005, budget=2_000, base_cells=1_500.0)
-    assert ours.status == G.RAISED and ours.limit == 8_000_000 and raised > 3_000
-    # the user asked for about 3,000: the boxes never take the plan past it
-    theirs, ceiling = _plan_body_gaps(field, wall_cell=0.005, budget=2_000, base_cells=1_500.0, limit=3_000)
-    assert theirs.limit == 3_000 and ceiling <= 3_000 and theirs.status != G.RAISED
-
-
 def test_cfmesh_runs_a_users_count_past_the_standard_machine_on_a_vm(tmp_path):
     from meshpipeline.engines.cfmesh import cfmesh_runner as R
     plan = {"estimated_cells": 15_000_000, "estimated_seconds": 60.0}

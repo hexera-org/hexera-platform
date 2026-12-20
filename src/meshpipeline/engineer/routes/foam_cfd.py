@@ -122,10 +122,10 @@ class FoamCfd(GmshCfd):
         raise NotImplementedError
 
     def defaults(self, scene) -> dict[str, Any]:
-        return {"sizes": f"{self.makes}; sized by the mesher's own rule from the part's wetted area and the cells it "
-                         "may spend when no size is set",
-                "far_field": "the platform's far-field margins in body lengths along the flow",
-                "layers": "the mesher's own standard stack when no layers are set"}
+        # the mesher's own numbers and what it adds by itself, from the runner that uses them (never copied here)
+        from meshpipeline.engines.runtime import get_engine
+        return {"far_field": "the platform's far-field margins in body lengths along the flow",
+                **get_engine(self.name).external_defaults()}
 
     # ------------------------------------------------------------------ the build
     def _surface(self, case: Path):
@@ -226,6 +226,8 @@ class FoamCfd(GmshCfd):
         for key in ("size_floor_note", "layers_note"):
             if got.get(key):
                 notes.append(str(got[key]))
+        # what the mesher's own plan decided by itself (wake, thin parts, budget raises and cuts), told with the build
+        notes += [str(x) for x in got.get("told") or [] if str(x).strip()]
         write_json(out / "plan.json", {**plan, "configured": {k: v for k, v in got.items() if k not in ("next",)}})
         try:
             from meshpipeline.engineer.routes.hexcore import run_case
@@ -280,7 +282,8 @@ class SnappyCfd(FoamCfd):
         s: dict[str, Any] = {}
         count = next((c for c in reversed(controls) if c.get("op") == "count_target" and c.get("elements")), None)
         if count is not None:
-            s["max_cells"] = int(count["elements"])
+            from meshpipeline.engines.snappy.snappy_runner import COUNT_SET
+            s["max_cells"], s[COUNT_SET] = int(count["elements"]), True
             _rows(applied, count, True, f"the case is planned for about {int(count['elements']):,} cells (max_cells; "
                                         "snappyHexMesh may build more where the wall needs it - the built count is "
                                         "measured)")
@@ -310,8 +313,13 @@ class SnappyCfd(FoamCfd):
             n = int(c.get("count") or 0)
             s["n_layers"] = n
             words = f"{n} layers on the wall" if n else "no boundary layers"
+            from meshpipeline.engines.snappy.snappy_runner import EXTERNAL_EXPANSION
+            g = max(float(c.get("growth") or EXTERNAL_EXPANSION), 1.0)
+            if n and c.get("growth"):
+                s["expansion_ratio"] = g          # snappyHexMesh's expansionRatio: the engineer's growth, as built
+                if not (c.get("first_mm") and wall_m):
+                    words += f", growing {g:g}"
             if n and c.get("first_mm") and wall_m:
-                g = float(c.get("growth") or 1.2)
                 s["last_layer_rel"] = round(float(c["first_mm"]) * 1e-3 * g ** (n - 1) / wall_m, 4)
                 words += (f", the last {s['last_layer_rel']:g} of the wall cell (from a first layer of "
                           f"{float(c['first_mm']):g} mm growing {g:g})")
@@ -735,6 +743,8 @@ def _measure(job: dict[str, Any]) -> None:
         result.update(ok=True, elements=facts["elements"], mesh_path=str(ws / "constant" / "polyMesh"),
                       facts_path=str(out / "mesh_facts.json"), arrays_path=str(out / "mesh_facts.npz"))
         result["notes"].append("checkMesh: " + ("Mesh OK" if q.get("mesh_ok") else "see the failed checks"))
+        # what the mesher did by itself inside this build (a count drive, a near-edge rescue, its own warnings)
+        result["notes"] += [str(x) for x in q.get("told") or [] if str(x).strip()]
     except Exception as exc:      # noqa: BLE001 - one bad build is reported, never fatal to the run
         result["error"] = f"{type(exc).__name__}: {exc}"
     finally:

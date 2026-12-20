@@ -1,7 +1,6 @@
-# Responsibility: Verify the internal snappy case sizes its near-wall band for the passage and the
-# budget, measures its local refinements against the cell AT the wall, and answers a mesh short of the
+# Responsibility: Verify the internal snappy case writes its near-wall band, measures its local refinements against the cell AT the wall, and answers a mesh short of the
 # resolution floor by raising its narrow passages first.
-# Boundaries: snappy_runner's band planner and case renderer, the driver's retry arithmetic, and the
+# Boundaries: snappy_runner's case renderer, the driver's retry arithmetic, and the
 # driver after an under-resolved attempt with the mesher, the staging and the planner model stubbed.
 """annular_001 (a 13.2 mm gap between a 151 mm bore and a centre rod, 820 mm long): the near-wall band
 - every cell within eight wall cells (or 2% of the part) of the wall one level finer - is deeper than
@@ -22,60 +21,6 @@ import numpy as np
 import pytest
 
 import meshpipeline.engines.snappy.snappy_runner as R
-
-# the band planner
-
-
-def _pipe(D=0.1, L=1.0, n=400):
-    """A round pipe's wall, per point: (areas, radius)."""
-    return np.full(n, math.pi * D * L / n), np.full(n, D / 2.0)
-
-
-def test_a_round_pipe_at_its_planned_resolution_keeps_the_band_it_always_had():
-    D = 0.1
-    areas, radius = _pipe(D, L=0.6)
-    h = D / 24
-    default = R.default_near_band_depth(h, (0, 0, 0), (0.6, D, D))
-    depth, note = R.plan_near_band(wall_cell=h, default_depth=default, budget_cells=2_000_000,
-                                   areas=areas, radius=radius, n_layers=5)
-    assert depth == default and note == ""
-
-
-def test_an_annulus_thinner_than_the_band_gets_no_band():
-    # annular_001: 151 mm bore, 124.8 mm rod, 820 mm long, sized at 24 across its 26.4 mm Dh
-    wall = math.pi * (0.1512 + 0.1248) * 0.82
-    areas, radius = np.full(100, wall / 100), np.full(100, 0.0066)
-    h = 0.0264 / 24
-    default = R.default_near_band_depth(h, (0, -0.081, -0.081), (0.82, 0.081, 0.081))
-    assert default > 0.0132, "the default band is deeper than the whole gap"
-    full = R.near_band_cost(default, wall_cell=h, areas=areas, radius=radius, n_layers=5)
-    assert full > 20e6                                       # the ~30 M the lab saw, and layers
-    depth, note = R.plan_near_band(wall_cell=h, default_depth=default, budget_cells=2_000_000,
-                                   areas=areas, radius=radius, n_layers=5, hard_cells=8_000_000)
-    assert depth == 0.0 and "no near-wall band" in note
-
-
-def test_a_band_the_budget_cannot_carry_but_the_limit_can_keeps_its_wall_cell():
-    # one wall cell of band is over half the budget but well within the hard limit: the wall
-    # keeps its finer cells (its cells across), only the depth goes
-    areas, radius = _pipe(D=0.02, L=0.3)
-    h = 0.02 / 24
-    one = R.near_band_cost(h, wall_cell=h, areas=areas, radius=radius, n_layers=5)
-    depth, note = R.plan_near_band(wall_cell=h, default_depth=8 * h, budget_cells=one,
-                                   areas=areas, radius=radius, n_layers=5, hard_cells=8_000_000)
-    assert depth == pytest.approx(h) and "one wall cell" in note
-
-
-def test_a_band_over_its_share_is_made_shallower_to_fit():
-    areas, radius = _pipe(D=0.02, L=0.3)
-    h = 0.02 / 24
-    default = 8 * h
-    budget = 1.2 * R.near_band_cost(default, wall_cell=h, areas=areas, radius=radius, n_layers=5)
-    depth, note = R.plan_near_band(wall_cell=h, default_depth=default, budget_cells=budget,
-                                   areas=areas, radius=radius, n_layers=5)
-    assert h <= depth < default and "held to" in note
-    assert R.near_band_cost(depth, wall_cell=h, areas=areas, radius=radius,
-                            n_layers=5) <= 0.5 * budget + 1
 
 
 def _render(tmp_path, **kw):

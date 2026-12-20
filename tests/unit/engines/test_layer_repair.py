@@ -132,20 +132,6 @@ def test_fatal_points_are_capped_to_a_sample(tmp_path, monkeypatch):
 # -- the repair --------------------------------------------------------------------------------
 
 
-def test_the_repair_region_is_folded_back_into_the_declared_wall(tmp_path):
-    (tmp_path / "system").mkdir()
-    out = R.render_snappy_case(tmp_path, surface_name="car", feature_file="car.eMesh",
-                               analysis=ANALYSIS, recommendation=REC,
-                               domain_min=[-4.0, -3.0, -3.0], domain_max=[7.0, 4.0, 4.0],
-                               strategy=STRATEGY, surface_regions=["car", "car_repair"],
-                               layer_counts={"car": 3, "car_repair": 0}, class_regions=True)
-    d = (tmp_path / "system" / "snappyHexMeshDict").read_text()
-    assert "car { nSurfaceLayers 3; } car_repair { nSurfaceLayers 0; }" in d
-    cp = (tmp_path / "system" / "createPatchDict").read_text()
-    assert "patches (car car_repair)" in cp
-    assert out["merged_regions"] == ["car_repair"]
-
-
 def test_the_reviewer_is_told_exactly_what_the_repair_left_out():
     line = layer_policy_line({"mode": "split", "requested_layers": 3, "repair_stage": 1,
                               "classes": {"normal": {"n_layers": 3, "area_frac": 0.9},

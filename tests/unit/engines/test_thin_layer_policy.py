@@ -56,28 +56,12 @@ ANALYSIS = {"bbox_min": [0.0, 0.0, 0.0], "bbox_max": [1.0, 1.0, 1.0],
             "surface_area": 6.0, "min_feature": 0.05, "curvature_hi": 0.05}
 
 
-def test_escalated_overrides_reach_the_dict(tmp_path):
+def test_a_zero_layer_count_turns_the_layer_stage_off(tmp_path):
     ws = _workspace(tmp_path)
     R.render_snappy_case(
         ws, surface_name="body", feature_file="body.eMesh", analysis=ANALYSIS,
         recommendation=REC, domain_min=[-4, -3, -3], domain_max=[7, 4, 4],
-        strategy=STRATEGY, surface_regions=["body", "body_razor"],
-        layer_counts={"body": 5, "body_razor": 0},
-        layer_overrides={"min_thickness_rel": 0.01, "max_thickness_to_medial": 0.3})
-    text = (ws / "system" / "snappyHexMeshDict").read_text()
-    assert "body { nSurfaceLayers 5; }" in text
-    assert "body_razor { nSurfaceLayers 0; }" in text
-    assert "minThickness 0.01;" in text
-    assert "maxThicknessToMedialRatio 0.3;" in text
-    assert "addLayers true;" in text, "one region still requests layers"
-
-
-def test_an_all_zero_count_table_turns_the_layer_stage_off(tmp_path):
-    ws = _workspace(tmp_path)
-    R.render_snappy_case(
-        ws, surface_name="body", feature_file="body.eMesh", analysis=ANALYSIS,
-        recommendation=REC, domain_min=[-4, -3, -3], domain_max=[7, 4, 4],
-        strategy=STRATEGY, layer_counts={"body": 0})
+        strategy={**STRATEGY, "n_layers": 0})
     assert "addLayers false;" in (ws / "system" / "snappyHexMeshDict").read_text()
 
 
@@ -127,6 +111,6 @@ def test_no_thin_features_authors_the_byte_identical_historical_dict(tmp_path):
     assert (ws / "system" / "snappyHexMeshDict").read_text() == GOLDEN_SNAPPY_DICT
     assert summary == {"divisions": [66, 42, 42], "surface_level": [4, 4], "feature_level": 5,
                        "location_in_mesh": [-3.78, -2.86, -2.86], "max_cells": 2000000,
-                       "n_layers": 5, "domain_min": [-4.0, -3.0, -3.0],
-                       "domain_max": [7.0, 4.0, 4.0]}, (
+                       "n_layers": 5, "expansion_ratio": 1.2, "domain_min": [-4.0, -3.0, -3.0],
+                       "domain_max": [7.0, 4.0, 4.0], "told": []}, (
         "the no-policy summary carries exactly the historical keys - no layer_counts leak")

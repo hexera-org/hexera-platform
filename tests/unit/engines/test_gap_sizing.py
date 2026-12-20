@@ -244,22 +244,6 @@ def _two_blocks(gap: float):
     return np.asarray(block(0.0) + block(0.1 + gap))
 
 
-def test_the_gap_between_two_bodies_is_boxed_and_one_body_alone_is_not():
-    from meshpipeline.cad.shape_traits import body_gap_field
-    from meshpipeline.engines.snappy.snappy_runner import _plan_body_gaps
-    field = body_gap_field(_two_blocks(0.002), samples=4000)
-    assert field is not None
-    _pts, half, _areas = field
-    assert float(half[np.isfinite(half)].min()) == pytest.approx(0.001, rel=0.05)
-    plan, ceiling = _plan_body_gaps(field, wall_cell=0.005, budget=2_000_000, base_cells=1e6)
-    assert plan is not None and plan.regions, "a 2 mm slot at a 5 mm wall cell is boxed"
-    for b in plan.regions:                    # only between the blocks
-        assert 0.09 < b["min"][0] and b["max"][0] < 0.115
-    assert ceiling >= 2_000_000
-    assert "Gaps between parts" in plan.words(0.005, auto=True)
-    assert body_gap_field(_two_blocks(0.002)[:12], samples=2000) is None, "one body: no gap"
-
-
 # SNAPPY REFINES A NARROW SPOT BY DISTANCE FROM ITS OWN WALL, NOT BY A BOX ROUND IT
 
 
@@ -296,14 +280,3 @@ def test_the_fewer_cells_choice_is_never_offered():
     assert "NEVER ask this" in G.NARROW_GAPS_PARAM_SPEC.ask and "Leave it out" in G.NARROW_GAPS_PARAM_SPEC.ask
 
 
-def test_the_external_gap_plan_prices_the_wall_layers_too():
-    from meshpipeline.cad.shape_traits import body_gap_field
-    from meshpipeline.engines.snappy.snappy_runner import _plan_body_gaps
-    field = body_gap_field(_two_blocks(0.002), samples=4000)
-    bare, _ = _plan_body_gaps(field, wall_cell=0.005, budget=2_000_000, base_cells=1e6)
-    plan, ceiling = _plan_body_gaps(field, wall_cell=0.005, budget=2_000_000, base_cells=1e6,
-                                    n_layers=5, wall_area=0.12)
-    assert bare.base_after == 0.0 and plan.base_after == pytest.approx(5 * 0.12 / 0.005 ** 2)
-    assert plan.regions and all(b.get("layer_cells", 0.0) > 0.0 for b in plan.regions)
-    assert ceiling >= 2_000_000
-    assert ceiling + plan.after_cells <= plan.limit / G.BUDGET_HEADROOM + 1 or ceiling == 2_000_000

@@ -88,8 +88,9 @@ CONSUMERS: dict[str, str] = {
                          "quality limits, a cell count, boundary layers, sizes in a named place - read into one "
                          "checked set (NOTE-7, NOTE-10), applied by the shell and solid FEA meshes and by every CFD "
                          "engine (engines/cfd_requirements.py), and told asked against delivered",
-    "snappy_part_levels": "engines/snappy/part_levels.py: the same reading on the flow route; each part's size "
-                          "becomes its own snappyHexMesh level against the background cell",
+    "snappy_part_levels": "application/part_matches.py: the same reading on the flow route (the parts checklist, "
+                          "under engines/snappy/part_levels.CONSUMER), shown before the plan step; Opus sizes the "
+                          "3D flow mesh itself",
     "reviewer": "agents/reviewer/visual.py: shown as context, never as criteria",
     "delivery": "application/final_result.py: a step's 'From your notes' line on the result",
     "chat": "agents/intake/chat_facts.py: every chat answer, before and after the run, is given "

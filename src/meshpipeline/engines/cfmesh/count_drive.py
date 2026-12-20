@@ -23,8 +23,9 @@ though, and is read off the mesher's own log long before its slow steps: the cel
 So when the prediction lands outside the band around the plan (mesh_requirements.COUNT_BAND), the mesher is stopped
 there (a few per cent of its run), every cell size is scaled by (predicted / planned) ^ (1 / SIZE_EXPONENT) - an
 external flow's cells sit on its walls and in its wake, a count that goes with the size squared - and it runs ONCE more.
-Only an external flow whose sizes the user did not type is driven: a typed size is applied as typed, and an internal
-flow's sizes are held by its passages (a finer gap is a measured need, not a count). Whatever is built, a mesh outside
+Only an external flow whose sizes nobody set is driven: a size the user typed, or one the engineer (Opus) set in its
+build (sizes_given), is applied as set, and an internal flow's sizes are held by its passages (a finer gap is a
+measured need, not a count). A drive that ran is told with the build (native._with_told), never silent. Whatever is built, a mesh outside
 the band says so with both numbers - never a silent miss.
 """
 from __future__ import annotations
@@ -88,7 +89,7 @@ def factor(predicted: float, plan: float) -> float:
 
 def drivable(workspace) -> bool:
     """Whether this case's count may be driven: an external flow, one case (no further passages), 3D, not a wrapped skin,
-    and no size the user typed (typed_size)."""
+    no size the user typed (typed_size) and no size the caller set in the case (sizes_given)."""
     ws = Path(workspace)
     try:
         from meshpipeline.engines.workspace_facts import read_flow_topology
@@ -99,7 +100,49 @@ def drivable(workspace) -> bool:
     from meshpipeline.cad.fluid_passages import PASSAGES_FILE
     from meshpipeline.engines.cfmesh.native import TWO_D_MARKER
     return (not any((ws / f).exists() for f in (TWO_D_MARKER, PASSAGES_FILE))
-            and not typed_size(ws))
+            and not typed_size(ws) and not sizes_given(ws))
+
+
+#: The run plan's key for a case whose cell sizes the caller set (the engineer's wall cell or regions).
+SIZES_GIVEN = "sizes_given"
+
+
+def mark_sizes_given(workspace) -> None:
+    """Record on the case's run plan (cfmesh_runner.RUN_PLAN_FILE) that its cell sizes were set by the caller, so the
+    count drive leaves them as set. A case with no run plan is not driven anyway (nothing to drive to)."""
+    import json
+
+    from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
+    path = Path(workspace) / RUN_PLAN_FILE
+    try:
+        plan = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return
+    if isinstance(plan, dict):
+        path.write_text(json.dumps({**plan, SIZES_GIVEN: True}))
+
+
+def sizes_given(workspace) -> bool:
+    """Whether the case's run plan says its cell sizes were set by the caller (mark_sizes_given)."""
+    import json
+
+    from meshpipeline.engines.cfmesh.cfmesh_runner import RUN_PLAN_FILE
+    try:
+        plan = json.loads((Path(workspace) / RUN_PLAN_FILE).read_text())
+    except (OSError, ValueError):
+        return False
+    return bool(isinstance(plan, dict) and plan.get(SIZES_GIVEN))
+
+
+def driven_line(driven: dict | None, typed: bool = False) -> str:
+    """The drive, told: 'The mesher's first count read about N cells against the M planned (asked for, when the user
+    typed the count), so every cell size was scaled by f and it meshed once more.' - '' when no drive ran."""
+    if not isinstance(driven, dict) or not driven.get("factor"):
+        return ""
+    from meshpipeline.engines.cfmesh.budgets import cells_words
+    return (f"The mesher's first count read {cells_words(float(driven.get('predicted') or 0))} against the "
+            f"{int(driven.get('planned') or 0):,} {'asked for' if typed else 'planned'}, so every cell size was scaled "
+            f"by {float(driven['factor']):.3g} and it meshed once more (no cell size had been set).")
 
 
 def typed_size(workspace) -> bool:
@@ -189,5 +232,6 @@ def told_line(built: float, plan: float, typed: bool = False) -> str:
     return (f"This mesh has {cells_words(built).removeprefix('about ')}; {asked} {want} ({share:.0f}% {more}).")
 
 
-__all__ = ["CFMESH_MIN_LAYERS", "COUNT_RULE", "CountWatch", "FACTOR_MAX", "FACTOR_MIN", "SIZE_EXPONENT", "band",
-           "drivable", "factor", "goal", "layers_built", "outside", "predict", "told_line", "typed_count"]
+__all__ = ["CFMESH_MIN_LAYERS", "COUNT_RULE", "CountWatch", "FACTOR_MAX", "FACTOR_MIN", "SIZES_GIVEN", "SIZE_EXPONENT",
+           "band", "drivable", "driven_line", "factor", "goal", "layers_built", "mark_sizes_given", "outside", "predict",
+           "sizes_given", "told_line", "typed_count"]

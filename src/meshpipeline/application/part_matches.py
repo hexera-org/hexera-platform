@@ -960,8 +960,16 @@ def run_reading(*, session_id: str, key: str, user_notes=None, request_txt: str 
                         pictures.append(dest)
                     except Exception as exc:  # noqa: BLE001 - one picture fewer
                         logger.info("part matches: picture %s not read (%s)", p.get("name"), type(exc).__name__)
-                section = asyncio.run(PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer=consumer,
-                                             purpose=purpose, job_id=f"parts-{session_id}"))
+                # the flow route's parts are read here and only here (the run's own per-part reading went with
+                # PLAN-cfd-4), so the read names its consumer itself
+                job = f"parts-{session_id}"
+                if route == ROUTE_CFD:
+                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer="snappy_part_levels",
+                                   purpose=purpose, job_id=job)
+                else:
+                    asked = PW.ask(Path(tmp), list(seen["table"]), pictures, state, consumer=consumer,
+                                   purpose=purpose, job_id=job)
+                section = asyncio.run(asked)
                 section["pictures"] = [p["object_key"] for p in seen.get("pictures") or []]
         except Exception as exc:  # noqa: BLE001 - nothing read; the run asks again
             logger.warning("part matches: the reading failed (%s) - session=%s", type(exc).__name__, session_id)
