@@ -9,10 +9,9 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
 
 SID = "11111111-1111-4111-8111-111111111111"
 SID2 = "22222222-2222-4222-8222-222222222222"

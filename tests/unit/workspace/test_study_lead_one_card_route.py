@@ -6,17 +6,15 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import HTTPException
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import version_service as VS
+from meshpipeline.engineer import ws_registry as WR
 
-from fastapi import HTTPException  # noqa: E402
-
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import version_service as VS  # noqa: E402
-from meshpipeline.engineer import ws_registry as WR  # noqa: E402
-
-from .test_study_lead_proceed_route import SID, _study, plan_up, route  # noqa: E402,F401
+from .test_study_lead_proceed_route import SID, _study, plan_up, route  # noqa: F401
 
 START_GATE = True        # (the real gate: tests/unit/conftest)
 
@@ -32,10 +30,10 @@ async def test_each_kinds_card_title_starts_with_its_kind(route):  # noqa: F811
     assert v["title"] == "Version · Wing v1.2"
     assert CR.title("family", "Wing") == "Mesh family · Wing" and CR.title("plan") == "Single mesh"
     assert CR.title("change", "the delivered mesh") == "Change · the delivered mesh"
-    # the plan step's card is shown as replaced while a study waits, without a Proceed of its own
+    # the plan step's card is shown as replaced while a study waits, without a Proceed of its own (Opus's brief is
+    # the engineer flag alone: the one live card carries the title)
     got = await route.send("how long will it take?")
-    assert got.brief["title"] == "Single mesh" and got.brief["mesh_plan"] == {"engineer": True}
-    assert "proceed_ask" not in got.brief and got.awaiting_confirmation is False
+    assert got.brief == {"mesh_plan": {"engineer": True}} and got.awaiting_confirmation is False
 
 
 async def test_a_study_put_up_in_anothers_place_stops_the_old_one_quietly(route):  # noqa: F811

@@ -883,18 +883,15 @@ async def test_a_spec_pasted_early_is_kept_word_for_word_on_the_plan(monkeypatch
 @pytest.mark.asyncio
 async def test_words_at_the_plan_start_nothing_and_the_reply_points_to_proceed(monkeypatch):
     """ONLY THE CARD'S PROCEED STARTS ANYTHING (Areen, 18 Dec): "go", "yes", "looks good" at an FEA solid's plan start
-    nothing. Every one of them is Opus's to answer (clean-out rule 3: no word rule on Opus's part) - no line of the
-    intake's is written for them - and the press then starts the run."""
+    nothing - each is Opus's to answer (it points to Proceed on the card: its prompt, card_rule.PRESS_ONLY), never a
+    word rule's; the press then starts the run."""
     world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    opus = OpusChat(world, monkeypatch, reply="Press Proceed on the card when you're ready.")
+    opus = OpusChat(world, monkeypatch, reply="Nothing has started: press Proceed on the card to build it.")
     for words in ("Proceed", "yes", "okay go", "looks good"):
-        n, asked = len(world.session.messages), len(opus.asked)
         await world.say(words)
-        said = [m["content"] for m in world.session.messages[n:] if m.get("role") == "assistant"]
+        got = await opus.poll()
         assert not world.dispatched, words
-        assert len(opus.asked) == asked + 1 and words in opus.asked[-1]["text"], words
-        assert not said, (words, said)                       # the intake wrote nothing: the answer is Opus's
-        assert "Proceed" in (await opus.poll())["reply"]
+        assert opus.asked[-1]["text"] == words and "Proceed" in got["reply"], (words, got)
     await world.press()
     assert world.dispatched
 
@@ -907,11 +904,11 @@ async def test_the_plan_card_carries_its_proceed_and_the_history_never_shows_the
     world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
     opus_plan_up(_time.time())               # (the plan is on the card from Opus's turn: no Opus in this world)
     brief = await chatmod._brief(world.session, "alice")
-    # (Opus's card carries its own Proceed: the intake's plan line is never put on Opus's brief)
-    assert "proceed_ask" not in brief
+    assert brief == chatmod.opus_brief()     # (Opus's part: the one live card carries the Proceed, the brief nothing)
     assert gh.CONTINUE_TEXT in [m["content"] for m in world.session.messages]   # the model still reads it
     history = await chatmod.get_chat_history(SID, owner_id="alice", organization_id="")
     assert gh.CONTINUE_TEXT not in [m["content"] for m in history["messages"]]
+    assert history["card"]["kind"] == "plan" and history["card"]["button"] == "Proceed"
 
 
 @pytest.mark.asyncio

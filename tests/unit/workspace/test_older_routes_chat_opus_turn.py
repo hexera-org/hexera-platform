@@ -15,17 +15,15 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests._geometry_support import source_ref, source_row
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from tests._geometry_support import source_ref, source_row  # noqa: E402
-
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import chat_attachments as CA  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import purpose_map as pm  # noqa: E402
-from meshpipeline.application import shell_check  # noqa: E402
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import chat_attachments as CA
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import purpose_map as pm
+from meshpipeline.application import shell_check
 
 SID = uuid.UUID("44444444-4444-4444-8444-444444444444")
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="55555555-5555-4555-8555-555555555555")
@@ -210,7 +208,7 @@ async def test_opus_s_brief_before_the_plan_step_is_the_engineer_flag_alone(part
     waits = {"kind": "plan", "state": "waiting", "can_approve": True}
     monkeypatch.setattr(chat, "build_brief", lambda *a, **k: (_ for _ in ()).throw(AssertionError("older card built")))
     got = await chat._brief(part.row, "alice", waits)
-    assert got == {"mesh_plan": {"engineer": True}, "title": "Single mesh"}
+    assert got == {"mesh_plan": {"engineer": True}}                    # (all the console reads of it: Stage.brief)
     assert await chat._history_brief(part.row, "alice", waits) == got
 
 
@@ -288,7 +286,7 @@ async def test_the_check_goes_on_by_itself_on_an_early_cfd_part_and_not_on_a_kep
     part.row = _session(messages=[{"role": "user", "content": "CFD, air around this car"}])
     assert EC.early_route(part.row) == EC.EARLY_CFD and not EC.solid_path(part.row)
     assert await chat._go_on_by_itself(SID, "alice", "", _repo(part)) is True and went.await_count == 1
-    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_ELECTRONICS))
+    part.row = _session(geometry_source=SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml"))
     assert await chat._go_on_by_itself(SID, "alice", "", _repo(part)) is False and went.await_count == 1
 
 

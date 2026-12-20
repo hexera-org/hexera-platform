@@ -11,21 +11,19 @@ from __future__ import annotations
 import copy
 
 import pytest
+from fastapi import HTTPException
+from tests._geometry_support import source_ref, source_row
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.agents.intake import plan_go as PG
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import shell_check
 
-from fastapi import HTTPException  # noqa: E402
-from tests._geometry_support import source_ref, source_row  # noqa: E402
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.agents.intake import plan_go as PG  # noqa: E402
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import shell_check  # noqa: E402
-
-from .test_live_card_rule import GO  # noqa: E402
-from .test_study_lead_proceed_route import JOB, SID, route  # noqa: E402,F401
+from .test_live_card_rule import GO
+from .test_study_lead_proceed_route import JOB, SID, route  # noqa: F401
 
 START_GATE = True
 #: the real check (the harness switches it on for Opus's sessions; the older routes read it as production does)

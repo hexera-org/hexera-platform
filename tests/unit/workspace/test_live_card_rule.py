@@ -9,24 +9,22 @@ from __future__ import annotations
 import time
 
 import pytest
+from fastapi import HTTPException
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import engineer_followup as FU
+from meshpipeline.application import pipeline_run as PR
+from meshpipeline.application import study_lead as LEAD
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import version_service as VS
+from meshpipeline.contracts import start_gate
+from meshpipeline.engineer.ws_tools import study_lead as T
+from meshpipeline.engineer.ws_tools import versions as V
 
-from fastapi import HTTPException  # noqa: E402
-
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import engineer_followup as FU  # noqa: E402
-from meshpipeline.application import pipeline_run as PR  # noqa: E402
-from meshpipeline.application import study_lead as LEAD  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import version_service as VS  # noqa: E402
-from meshpipeline.contracts import start_gate  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
-from meshpipeline.engineer.ws_tools import versions as V  # noqa: E402
-
-from .test_study_lead_proceed_route import JOB, POINTS, SID, _study, plan_up, route  # noqa: E402,F401
+from .test_study_lead_proceed_route import JOB, POINTS, SID, _study, plan_up, route  # noqa: F401
 
 START_GATE = True
 

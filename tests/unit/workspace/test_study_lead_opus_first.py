@@ -2,8 +2,9 @@
 #   chat route and message authority (api/v1/chat -> agents/intake/message.accept) on an engineer session. One case per
 #   rule of the clean-out's rows: a "yes" with no plan live (C2), a unit (C3), the other analysis named (C4), "go ahead"
 #   to the plan (C6-C8), "ok" to the conditions (C10), conditions typed at the plan (C11) - each reaches Opus, and no
-#   word rule runs; a typed Proceed is a message like any other; while Opus is not reachable "go ahead" still starts
-#   nothing; and on a session that is not the engineer's the older route reads the message.
+#   word rule runs; a typed Proceed is a message like any other; after a failed turn the next message still goes to
+#   Opus (no word-rule fallback) and starts nothing; and on a session that is not the engineer's the older route reads
+#   the message.
 #   Opus's turns are scripted; the word rules are made to fail loudly if any runs.
 from __future__ import annotations
 
@@ -12,14 +13,13 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
 
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-
-from .test_study_lead_proceed_route import SID, plan_up, route  # noqa: E402,F401
+from .test_study_lead_proceed_route import SID, plan_up, route  # noqa: F401
 
 START_GATE = True        # (the real gate: tests/unit/conftest)
 
@@ -88,12 +88,14 @@ async def test_a_turn_that_leaves_no_plan_takes_its_card_back(eng):
     assert await eng.card() is None and eng.jobs == []
 
 
-async def test_while_opus_is_not_reachable_a_go_in_words_still_starts_nothing(route, monkeypatch):  # noqa: F811
-    # the last turn failed a minute ago: "go ahead" is read by the plan step's rules, which point at the card
+async def test_after_a_failed_turn_the_next_message_still_goes_to_opus_and_starts_nothing(eng, monkeypatch):
+    # (19 Dec, no old-intake fallback: Opus's last turn failed a minute ago - the old code gave the plan step's word
+    # rules the chat for 15 minutes; now Opus is asked again, and no word rule runs - eng makes any fail loudly)
     plan_up()
     monkeypatch.setattr(EC, "owed", lambda sid: {"key": "k0", "status": "failed", "since": time.time() - 60})
-    got = await route.send("go ahead")
-    assert route.jobs == [] and got.job_id is None and (await route.card())["can_approve"] is True
+    got = await eng.send("go ahead")
+    assert eng.asked[-1]["text"] == "go ahead" and got.engineer_reply == "key1"
+    assert eng.jobs == [] and got.job_id is None and (await eng.card())["can_approve"] is True
 
 
 async def test_on_a_session_that_is_not_the_engineers_nothing_changes(route, monkeypatch):  # noqa: F811

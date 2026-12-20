@@ -7,15 +7,13 @@ import time
 import uuid
 
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-deps = pytest.importorskip("meshpipeline.api.v1.workspace.deps")
-
-from fastapi import FastAPI  # noqa: E402
-from fastapi.testclient import TestClient  # noqa: E402
-
-from meshpipeline.api.v1.workspace import studies as API  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.api.v1.workspace import deps
+from meshpipeline.api.v1.workspace import studies as API
+from meshpipeline.application import study_service as SS
 
 SID = uuid.UUID("11111111-1111-4111-8111-111111111111")
 OTHER = uuid.UUID("22222222-2222-4222-8222-222222222222")

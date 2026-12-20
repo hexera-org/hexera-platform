@@ -12,15 +12,14 @@ from typing import Any
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
+from meshpipeline.engineer.ws_tools import region_swarm as RT
+from meshpipeline.engineer.ws_tools import study_lead as T
+from meshpipeline.engineer.ws_tools import worker as WT
 
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
-from meshpipeline.engineer.ws_tools import region_swarm as RT  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
-from meshpipeline.engineer.ws_tools import worker as WT  # noqa: E402
-
-from .test_study_lead_fakes import Lead, check, says  # noqa: E402
+from .test_study_lead_fakes import Lead, check, says
 
 LIMITS = [{"field": "cells", "op": "<=", "value": 20_000_000}, {"field": "worst_shape", "op": ">=", "value": 0.1}]
 AIM = {"field": "worst_shape", "better": "high", "tolerance": 0.01}

@@ -16,19 +16,18 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from tests.unit.agents.intake.test_standard_questionnaire import FEA_DECL, SID, OpusChat, _run
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.agents.intake import reply_writer as RW  # noqa: E402
-from meshpipeline.agents.intake import unit_clarification as uc  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import fea_check  # noqa: E402
-from meshpipeline.application import geometry_hold as gh  # noqa: E402
-from meshpipeline.application import surface_check as SC  # noqa: E402
-from meshpipeline.contracts.geometry_units import LengthUnit  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.agents.intake import reply_writer as RW
+from meshpipeline.agents.intake import unit_clarification as uc
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import fea_check
+from meshpipeline.application import geometry_hold as gh
+from meshpipeline.application import surface_check as SC
+from meshpipeline.contracts.geometry_units import LengthUnit
+from meshpipeline.engineer.ws_tools import study_lead as T
 
 FAMILY = "FEA. Give me a mesh family of this bracket: coarse, medium and fine."
 WHY_SLOW = "why do u take so long to reply, what r u doing"
@@ -60,7 +59,8 @@ async def test_no_proceed_is_shown_until_a_card_is_up(monkeypatch):
     assert h["awaiting_confirmation"] is False and not h["brief"].get("proceed_ask") and h["engineer_reply"] == opus.key
     opus.finish()
     got = await opus.poll()
-    assert got["awaiting_confirmation"] is True and got["brief"]["proceed_ask"]
+    # (the card's own Proceed is the press; Opus's brief carries no Proceed line - the console reads only its flag)
+    assert got["awaiting_confirmation"] is True and got["brief"] == chat.opus_brief()
     assert got["card"]["kind"] == "plan" and got["card"]["can_approve"] is True
     await world.say("Proceed")                                            # a typed word starts nothing
     assert world.dispatched is False
@@ -152,17 +152,24 @@ async def test_an_answer_with_no_plan_leaves_nothing_to_start(monkeypatch):
     assert world.dispatched is False and opus.asked[-1]["text"] == "Proceed"
 
 
-async def test_a_turn_no_worker_took_is_failed_at_once(monkeypatch):
+async def test_a_turn_no_worker_took_is_asked_again_then_kept_for_opus_and_said_plainly(monkeypatch):
+    # (19 Dec, no old-intake fallback: Opus is asked once more; then the message is kept for Opus - the next read sends
+    # it - and the user is told so in plain words, never an older route's line)
     from meshpipeline.contracts import geometry_check as seam
     world, opus, _ = await _thinking(monkeypatch, reply="Plan.", proceed=True)
     opus.finish()
     await opus.poll()
+    tries = []
 
     def gone(**kw):
+        tries.append(kw["text"])
         raise RuntimeError("no queue")
     monkeypatch.setattr(seam, "_engineer_talk_enqueuer", gone)
     out = await world.say("why 2 mm?")
-    assert out.reply == EC.NO_ANSWER and EC.owed(str(SID))["status"] == "failed"
+    assert out.reply == EC.OPUS_DOWN and EC.owed(str(SID))["status"] == "failed" and tries == ["why 2 mm?"] * 2
+    kept = EC.waiting(str(SID))
+    assert kept and kept["rows"][0]["text"] == "why 2 mm?" and not kept.get("sent")
+    assert [w for r, w in _said(world) if r == "assistant"][-1] == EC.OPUS_DOWN
 
 
 # --------------------------------------------------------------------------------- 2. true facts about itself

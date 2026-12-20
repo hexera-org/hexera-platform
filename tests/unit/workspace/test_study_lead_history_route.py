@@ -10,12 +10,11 @@ import time
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import engineer_chat as EC
 
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-
-from .test_study_lead_proceed_route import SID, _study, route  # noqa: E402,F401
+from .test_study_lead_proceed_route import SID, _study, route  # noqa: F401
 
 START_GATE = True        # (the real gate: tests/unit/conftest)
 

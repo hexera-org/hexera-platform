@@ -12,17 +12,15 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import engine_selection as es
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.engineer.ws_tools import words_start_nothing as WSN
 
-from fastapi import HTTPException  # noqa: E402
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import engine_selection as es  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.application import started_claims as SC  # noqa: E402
-
-from .test_study_lead_proceed_route import JOB, SID, plan_up, route  # noqa: E402,F401
+from .test_study_lead_proceed_route import JOB, SID, plan_up, route  # noqa: F401
 
 START_GATE = True
 RING = "a finer ring around the 66 mm flange hole: about 1.2 mm, coarsening to 2.4 mm over 10 mm"
@@ -86,9 +84,17 @@ async def test_proceed_on_a_change_to_a_delivered_mesh_starts_it_however_long_ag
     "The build has started: a 1.2 mm ring around the hole.",
     "On it. I'll start the mesh with the finer ring.",
 ])
-def test_a_reply_that_says_a_run_started_is_held_to_the_card(reply):
-    out = SC.held_to_the_card(reply)
-    assert "start" not in out.lower().replace("nothing has started", "") and out.endswith(SC.PRESS_LINE), out
+def test_a_reply_that_says_a_run_started_is_sent_back_to_opus_to_rewrite(reply):
+    # (application.md 17: Opus's words are never cut by regex - the reply goes back to Opus with the plain reason, as
+    # the other reply checks do, and past SEND_BACKS it goes as Opus wrote it, noted in the turn's record)
+    lead = SimpleNamespace(role="lead", t={})
+    for _ in range(WSN.SEND_BACKS):
+        got = WSN.reply_check(lead, reply)
+        assert got and "Proceed" in got["refused"] and "message" not in got, got
+    assert WSN.reply_check(lead, reply) is None and lead.t["unchecked_started"][0]["message"] == reply
+    # while a run is going, a run did start: nothing to send back; a study worker never talks to the user
+    assert WSN.reply_check(SimpleNamespace(role="lead", t={"running": True}), reply) is None
+    assert WSN.reply_check(SimpleNamespace(role="worker", t={}), reply) is None
 
 
 @pytest.mark.parametrize("reply", [
@@ -97,4 +103,10 @@ def test_a_reply_that_says_a_run_started_is_held_to_the_card(reply):
     "I'll build it as soon as you press Proceed.",
 ])
 def test_a_reply_that_claims_nothing_is_kept_as_it_is(reply):
-    assert SC.held_to_the_card(reply) == reply
+    assert WSN.reply_check(SimpleNamespace(role="lead", t={}), reply) is None
+
+
+def test_the_send_back_hook_is_registered_for_the_reply_check():
+    from meshpipeline.engineer import ws_registry as WR
+    WR.load_all()
+    assert WSN.reply_check in WR._ordered("reply_check")

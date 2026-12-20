@@ -9,10 +9,9 @@ from pathlib import Path
 
 import pytest
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
 
 SID = "44444444-4444-4444-8444-444444444444"
 

@@ -14,7 +14,7 @@ from meshpipeline.application import chat_extras as CX
 from meshpipeline.application import engineer_chat as EC
 from meshpipeline.application import purpose_map as pm
 from meshpipeline.engineer import ws_registry as WR
-from meshpipeline.engineer.ws_tools import _route_set as RS
+from meshpipeline.engineer.ws_tools import route_set as RS
 
 WORDS = "análisis estructural de esta pieza"
 
@@ -41,7 +41,7 @@ def test_opus_s_route_is_kept_for_the_turn_and_applied_to_the_user_s_message(tur
     row = RS.pending(turn.sid, turn.key)
     assert row is not None and row["analysis"] == "fea" and row["opus"] is True
     assert RS.pending(turn.sid, "another-turn") is None
-    kept = RS.applied([{"role": "user", "content": WORDS}], row)
+    kept = pm.with_route_set([{"role": "user", "content": WORDS}], row["analysis"], opus=row["opus"])
     assert pm.opus_route(kept)[0] == pm.OPUS_FEA
     assert "an FEA solid" in RS.follow_text(row)
     RS.settled(turn.sid, row, RS.DONE)
@@ -53,7 +53,8 @@ def test_a_route_opus_does_not_mesh_is_kept_with_no_follow_up_turn(turn):
     assert got.get("kept") is True
     row = RS.pending(turn.sid, turn.key)
     assert row["opus"] is False and RS.follow_text(row) == ""
-    assert pm.opus_route(RS.applied([{"role": "user", "content": WORDS}], row))[0] == pm.OPUS_NOT
+    kept = pm.with_route_set([{"role": "user", "content": WORDS}], row["analysis"], opus=row["opus"])
+    assert pm.opus_route(kept)[0] == pm.OPUS_NOT
 
 
 @pytest.mark.parametrize(("args", "why"), [

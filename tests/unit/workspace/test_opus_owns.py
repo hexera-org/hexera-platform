@@ -10,19 +10,17 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from tests._geometry_support import source_ref, source_row
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from tests._geometry_support import source_ref, source_row  # noqa: E402
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import chat_attachments as CA  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import purpose_map as pm  # noqa: E402
-from meshpipeline.application import shell_check  # noqa: E402
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import chat_attachments as CA
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import purpose_map as pm
+from meshpipeline.application import shell_check
 
 SID = uuid.UUID("33333333-3333-4333-8333-333333333333")
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
@@ -60,8 +58,19 @@ def test_the_routes_with_no_opus_path_are_not_owned(solid, monkeypatch):
     solid.mesh_as = "solid"
     assert not EC.owns(_session(geometry_source=ECXML))                 # a whole thermal model
     assert not EC.owns(_session(geometry_source=None))                  # no upload yet
+    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FEA))
+    assert not EC.owns(_session(messages=[{"role": "user", "content": "a 2D plane stress model of it"}]))  # 2D
+    monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_FLOW))
+    kept = pm.with_route_set([{"role": "user", "content": "Schalenmodell"}], "fea", opus=False)
+    assert not EC.owns(_session(messages=kept))                         # a route Opus said it does not mesh
+
+
+def test_cooling_words_on_an_uploaded_part_are_opus_s_flow(solid, monkeypatch):
+    # (19 Dec route wiring: the patterns call it electronics cooling; on CAD the stage checks it as a flow and the run
+    # is CFD - so it is Opus's, with the purpose open until the words say through or around)
     monkeypatch.setattr(pm, "reading_for", lambda messages: pm.PurposeReading(route=pm.ROUTE_ELECTRONICS))
-    assert not EC.owns(_session())                                      # electronics cooling
+    assert EC.owns(_session()) and EC.early_route(_session()) == EC.EARLY_UNSAID
+    assert not EC.owns(_session(geometry_source=ECXML))                 # (an ECXML model keeps its own pipeline)
 
 
 def test_an_opus_kind_whose_part_check_was_opened_again_after_a_run_stays_opus_s(solid):

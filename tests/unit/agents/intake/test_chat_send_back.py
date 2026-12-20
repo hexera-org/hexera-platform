@@ -131,13 +131,11 @@ def _route(monkeypatch, *, send_change):
         return [dict(f) for f in FACES[:1]]
     monkeypatch.setattr(C, "_picked_faces", picked)
 
-    async def not_opus(*a, **k):
+    async def not_opus_s(*a, **k):
         return None
-
-    async def nothing(*a, **k):
-        return False
-    monkeypatch.setattr(C, "_opus_turn", not_opus)
-    monkeypatch.setattr(C, "_go_on_by_itself", nothing)
+    # (the chat's send-back way is a kept route's - a shell, ECXML: on a part Opus owns the change is Opus's turn)
+    monkeypatch.setattr(C, "_opus_turn", not_opus_s)
+    monkeypatch.setattr(C, "_go_on_by_itself", not_opus_s)
 
     async def accept(inbound, **kw):
         return SimpleNamespace(status=None, write_reply="", answered=False, previous_run=None,

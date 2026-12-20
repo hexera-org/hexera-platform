@@ -13,21 +13,21 @@ from types import SimpleNamespace
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
 
 START_GATE = True        # (the real gate: tests/unit/conftest)
 
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat, chat_card  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import version_service as VS  # noqa: E402
-from meshpipeline.contracts import start_gate  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat, chat_card
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import version_service as VS
+from meshpipeline.contracts import start_gate
+from meshpipeline.engineer.ws_tools import study_lead as T
 
-from .test_study_lead_fakes import Lead, says  # noqa: E402
+from .test_study_lead_fakes import Lead, says
 
 SID = uuid.UUID("cccc0000-1111-4222-8333-444455556666")
 #: the run a dispatch starts (the approval authority, faked)

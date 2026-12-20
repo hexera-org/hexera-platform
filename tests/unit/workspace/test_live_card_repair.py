@@ -11,18 +11,16 @@ from contextlib import asynccontextmanager
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.api.v1 import chat_card
+from meshpipeline.application import card_rule as CR
+from meshpipeline.engineer.ws_tools import card_repair as TOOL
 
-from fastapi import HTTPException  # noqa: E402
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.api.v1 import chat_card  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.engineer.ws_tools import card_repair as TOOL  # noqa: E402
-
-from .test_live_card_rule import KINDS, _up, live  # noqa: E402,F401
-from .test_study_lead_proceed_route import JOB, SID, route  # noqa: E402,F401
+from .test_live_card_rule import KINDS, _up, live  # noqa: F401
+from .test_study_lead_proceed_route import JOB, SID, route  # noqa: F401
 
 START_GATE = True
 

@@ -641,6 +641,12 @@ OPUS_OFF = "opus_off"
 OPUS_FEA, OPUS_CFD, OPUS_UNSAID, OPUS_NOT = "fea", "cfd", "unsaid", "off"
 
 
+#: A 2D PLANE-STRESS (OR PLANE-STRAIN) MODEL: the FEA builder loop's (engines/fea_driver.applies keeps 2D there), never
+#: Opus's solid until a 2D route moves onto Opus - so the pre-filter does not hand it to Opus (Opus's own set_route,
+#: when it read the words otherwise, still wins)
+_PLANE_2D = _rx(r"\bplane[- ]?(stress|strain)\b")
+
+
 def _latest_user(messages) -> int | None:
     return next((i for i in range(len(messages) - 1, -1, -1)
                  if isinstance(messages[i], Mapping) and messages[i].get("role") == "user"), None)
@@ -676,17 +682,21 @@ def opus_route(messages) -> tuple[str, PurposeReading]:
     """THE PRE-FILTER BEFORE THE PLAN STEP: which of Opus's routes the conversation is on (OPUS_*), with the reading
     it stands on. What Opus set (set_route, reopen_part_check) wins: OPUS_OFF on its message is not Opus's, an FEA it
     kept is its FEA solid whatever shell words the patterns find. With nothing set, the word patterns decide as before -
-    an FEA solid, a shell (not Opus's), a flow with its kind said or not - except cooling words on an uploaded part: the
-    stage checks those as a flow and the run is CFD (application/geometry_hold.hold_reply), so they are a flow here too,
-    their kind read as any flow's; a whole thermal model is told apart by its file, before this is read. Anything else
-    is Opus's with the purpose open: it reads the words itself and asks only if they do not say."""
+    an FEA solid, a shell or a 2D plane-stress model (not Opus's), a flow with its kind said or not - except cooling
+    words on an uploaded part: the stage checks those as a flow and the run is CFD (application/geometry_hold
+    .hold_reply), so they are a flow here too, their kind read as any flow's; a whole thermal model is told apart by its
+    file, before this is read. Anything else is Opus's with the purpose open: it reads the words itself and asks only if
+    they do not say."""
     msgs = [m for m in messages or [] if isinstance(m, Mapping)]
     reading = reading_for(msgs)
     kept = _set_in_force(msgs)
     if kept is not None and kept.get(OPUS_OFF):
         return OPUS_NOT, reading
     if reading.route == ROUTE_FEA:
-        return (OPUS_FEA if kept is not None or solid_fea(reading, msgs) else OPUS_NOT), reading
+        if kept is not None:
+            return OPUS_FEA, reading
+        words = "\n".join(_user_texts(msgs))
+        return (OPUS_FEA if solid_fea(reading, msgs) and not _PLANE_2D.search(words) else OPUS_NOT), reading
     if reading.route == ROUTE_ELECTRONICS:
         words = "\n".join(t for t in _user_texts(msgs) if not general_question(t))
         reading = PurposeReading(route=ROUTE_FLOW, topology=_topology(words), why="cooling, read as a flow: " + reading.why)

@@ -8,11 +8,10 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-pytest.importorskip("meshpipeline.contracts.workspace")
-
-from meshpipeline.application import study_pick as PICK  # noqa: E402
-from meshpipeline.application import study_service as SS  # noqa: E402
-from meshpipeline.application import study_workers as SW  # noqa: E402
+import meshpipeline.contracts.workspace  # noqa: F401
+from meshpipeline.application import study_pick as PICK
+from meshpipeline.application import study_service as SS
+from meshpipeline.application import study_workers as SW
 
 SID = "33333333-3333-4333-8333-333333333333"
 LIMITS = [{"field": "cells", "op": "<=", "value": 20_000_000}]

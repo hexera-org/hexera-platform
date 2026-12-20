@@ -1,6 +1,3 @@
-# NOT LOADED YET (the leading "_": ws_registry.load_all skips it): nothing applies its request until
-#   engineer_chat.early_route / early_through read purpose_map.opus_route and api/v1/chat._after_reply applies a
-#   kept request (HANDOVER.md, open item route-wire). Rename to route_set.py in the same commit as that wiring.
 # Responsibility: OPUS SETS THE ROUTE BEFORE THE PLAN STEP (older-routes clean-out, 19 Dec): the word patterns of
 #   application/purpose_map are a first guess of what the mesh is for; Opus reads the user's words itself and its
 #   set_route wins - FEA solid, CFD around, CFD through, or not its to mesh (an older route answers).
@@ -8,9 +5,10 @@
 #   tool leaves for the API (route_set.json beside the engineer's chat state): kept, then applied once the turn's reply
 #   is collected.
 # Boundaries: the worker never touches the database: the tool only keeps the request. The API applies it to the user's
-#   message (purpose_map.with_route_set), where every reader of the route - the part check's stage, the intake,
-#   engineer_chat.early_route - reads it. After the part check is confirmed, a change of analysis is reopen_part_check's
-#   (engineer/ws_tools/study_lead), never this tool's.
+#   message (purpose_map.with_route_set) once the turn's reply is collected (api/v1/chat._route_set, through
+#   application/engineer_chat.keep_route_set under the session's lock), where every reader of the route - the part
+#   check's stage, the intake, engineer_chat.early_route / early_through - reads it. After the part check is
+#   confirmed, a change of analysis is reopen_part_check's (engineer/ws_tools/study_lead), never this tool's.
 # Collaborates with: engineer/ws_registry.py (loaded by load_all), application/purpose_map.py, application/card_rule.py
 #   (quoted), application/chat_extras.py (the turn), application/engineer_chat.py (the early route kept for the turn).
 from __future__ import annotations
@@ -87,12 +85,6 @@ def pending(session_id: str, key: str | None = None) -> dict[str, Any] | None:
 def settled(session_id: str, row: dict[str, Any], state: str) -> None:
     """The request applied (DONE) or dropped (FAILED: the user wrote again first, or the part check was confirmed)."""
     _write(session_id, {**row, "state": state, "settled_at": time.time()})
-
-
-def applied(messages: list, row: dict[str, Any]) -> list:
-    """The conversation with the route Opus set kept on the user's latest message (purpose_map.with_route_set)."""
-    from meshpipeline.application import purpose_map as pm
-    return pm.with_route_set(messages, str(row.get("analysis") or ""), opus=bool(row.get("opus", True)))
 
 
 def follow_text(row: dict[str, Any]) -> str:
@@ -175,8 +167,10 @@ def route_guessed(session) -> str | None:
         return None
     return (f"WHAT THE MESH IS FOR, BEFORE THE PART CHECK IS CONFIRMED: code's word patterns guessed "
             f"{_GUESS[early]}. A guess only: read the user's words yourself, in any language and any phrasing. When "
-            "they say what the mesh is for and it is not that guess, call set_route with their words.")
+            "they say what the mesh is for and it is not that guess, call set_route with their words. When they ask "
+            "for a mesh you do not make - a shell or mid-surface model, shell + solid, a 2D plane-stress or "
+            "plane-strain model, a drawing - call set_route with opus_meshes false, even when the guess was FEA.")
 
 
-__all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "ROUTE_SET", "applied", "follow_text", "keep", "pending",
+__all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "ROUTE_SET", "follow_text", "keep", "pending",
            "route_guessed", "set_route", "settled"]

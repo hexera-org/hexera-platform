@@ -21,22 +21,21 @@ from tests.unit.agents.intake.test_standard_questionnaire import (
     _run,
 )
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import flow  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import card_rule as CR  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import fea_check  # noqa: E402
-from meshpipeline.application import geometry_hold as gh  # noqa: E402
-from meshpipeline.application import geometry_materializer as GM  # noqa: E402
-from meshpipeline.application import purpose_map as pm  # noqa: E402
-from meshpipeline.application.geometry_check import is_fea_purpose  # noqa: E402
-from meshpipeline.contracts.user_notes import without_lead  # noqa: E402
-from meshpipeline.engineer import ws_registry as WR  # noqa: E402
-from meshpipeline.engineer.ws_tools import study_lead as T  # noqa: E402
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import flow
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import card_rule as CR
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import fea_check
+from meshpipeline.application import geometry_hold as gh
+from meshpipeline.application import geometry_materializer as GM
+from meshpipeline.application import purpose_map as pm
+from meshpipeline.application.geometry_check import is_fea_purpose
+from meshpipeline.contracts.user_notes import without_lead
+from meshpipeline.engineer import ws_registry as WR
+from meshpipeline.engineer.ws_tools import study_lead as T
 
 
 def _reopens(analysis="", said=None, why="what the mesh is for changes"):

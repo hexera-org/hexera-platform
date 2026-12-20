@@ -13,22 +13,20 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from fastapi import HTTPException
+from tests._geometry_support import source_ref, source_row
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import message as msg
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import purpose_map as pm
+from meshpipeline.engineer.ws_tools import early_turn
 
-from fastapi import HTTPException  # noqa: E402
-from tests._geometry_support import source_ref, source_row  # noqa: E402
-
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import message as msg  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import purpose_map as pm  # noqa: E402
-from meshpipeline.engineer.ws_tools import early_turn  # noqa: E402
-
-from .test_live_card_rule import _up, live  # noqa: E402,F401
-from .test_study_lead_proceed_route import SID, route  # noqa: E402,F401
+from .test_live_card_rule import _up, live  # noqa: F401
+from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
 START_GATE = True
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
@@ -69,7 +67,8 @@ class _Store:
     (pm.PurposeReading(route=pm.ROUTE_FLOW, topology="external"), {"geometry_source": STL}, EC.EARLY_CFD),
     (pm.PurposeReading(route=pm.ROUTE_FLOW), {"geometry_source": STL}, EC.EARLY_UNSAID),
     (pm.PurposeReading(), {"geometry_source": STL}, EC.EARLY_UNSAID),
-    (pm.PurposeReading(route=pm.ROUTE_ELECTRONICS), {}, None),
+    # cooling words on an uploaded part: a flow the stage checks as one, Opus's with the purpose open (19 Dec wiring)
+    (pm.PurposeReading(route=pm.ROUTE_ELECTRONICS), {}, EC.EARLY_UNSAID),
     (pm.PurposeReading(), {"job_id": uuid.uuid4()}, None),
     (pm.PurposeReading(), {"geometry_source": None}, None),
     (pm.PurposeReading(), {"geometry_source": SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml")},
@@ -111,12 +110,17 @@ class _Repo:
 
 @pytest.fixture
 def early(monkeypatch):
+    """The route on the REAL reading (engineer_chat.owns over purpose_map's own patterns, no stand-in): the session's
+    words decide whose part it is; Opus's turn and the authority's take-back are recorded."""
     from contextlib import asynccontextmanager
+
+    from meshpipeline.application import shell_check
 
     @asynccontextmanager
     async def db():
         yield None
-    got = SimpleNamespace(taken=[], asked=[], owns=True)
+    got = SimpleNamespace(taken=[], asked=[])
+    monkeypatch.setattr(shell_check, "confirmed_choice", lambda sid, notes=None: ("solid", ""))
 
     async def take_back(sid, texts, **kw):
         got.taken.extend(texts)
@@ -126,17 +130,17 @@ def early(monkeypatch):
         got.asked.append(kw)
         return chat.ChatResponse(session_id=SID, reply="", reply_later=True, engineer_reply="k1")
     monkeypatch.setattr(chat, "get_db", db)
-    monkeypatch.setattr(EC, "owns", lambda s: got.owns)
     monkeypatch.setattr(msg, "take_back_turn_reply", take_back)
     monkeypatch.setattr(chat, "_engineer_reply", reply)
     return got
 
 
-async def _send(status, reply: str = "", write_reply: str = "", **kw):
+async def _send(status, reply: str = "", write_reply: str = "", row=None, **kw):
     outcome = SimpleNamespace(status=status, reply=reply, write_reply=write_reply, restage=False, stage_flow=None,
                               job_id=None, **kw)
     body = SimpleNamespace(content="what is this part?", attachments=(), context=None)
-    return await chat._opus_turn(outcome, body, _Repo(_session()), "alice", SID, "", [])
+    row = row or _session(messages=[{"role": "user", "content": "what is this part?"}])
+    return await chat._opus_turn(outcome, body, _Repo(row), "alice", SID, "", [])
 
 
 @pytest.mark.parametrize("status", [msg.MessageStatus.geometry_hold, msg.MessageStatus.purpose_question,
@@ -165,10 +169,24 @@ async def test_a_message_while_opus_s_run_goes_is_opus_s_with_the_run(early):
     assert got.engineer_reply == "k1" and early.asked[0]["job_id"] == job and early.taken == []
 
 
-async def test_a_part_with_no_opus_path_keeps_its_own_route(early):
-    early.owns = False
-    assert await _send(msg.MessageStatus.geometry_hold, reply="x") is None
+@pytest.mark.parametrize("words", ["a shell model with CQUAD4 for Femap", "2D plane stress model of this bracket"])
+async def test_a_part_with_no_opus_path_keeps_its_own_route(early, words):
+    row = _session(messages=[{"role": "user", "content": words}])
+    assert await _send(msg.MessageStatus.geometry_hold, reply="x", row=row) is None
+    assert await _send(msg.MessageStatus.geometry_hold, reply="x", row=_session(
+        geometry_source=SimpleNamespace(suffix_hint=".ecxml", original_filename="b.ecxml"))) is None
     assert early.asked == [] and early.taken == []
+
+
+@pytest.mark.parametrize("words", ["CFD, air flowing around this car", "Mesh the water flowing through this pipe for CFD",
+                                   "coolant flow through this manifold"])
+async def test_a_message_on_an_opus_cfd_part_before_the_plan_step_reaches_opus(early, words):
+    # (no intake approval, no job: the stage before the plan step, where the card bug hid)
+    row = _session(messages=[{"role": "user", "content": words}], geometry_source=STL)
+    assert EC.early_route(row) == EC.EARLY_CFD and not EC.applies(row)
+    got = await _send(msg.MessageStatus.geometry_hold, reply="checking your part.", row=row)
+    assert got is not None and got.engineer_reply == "k1" and early.asked[0]["text"] == "what is this part?"
+    assert early.taken == ["checking your part."]
 
 
 # --------------------------------------------------------------------------------------- Proceed off while it is read
@@ -199,10 +217,10 @@ async def test_the_card_opus_put_up_before_the_plan_step_stays_up_on_every_read(
         assert card is not None and card["kind"] == "plan" and card["can_approve"] is True, card
 
 
-async def test_off_opus_s_route_the_older_sync_still_takes_a_stale_plan_card_back(live, monkeypatch):
+async def test_on_the_kept_shell_route_the_older_sync_still_takes_a_stale_plan_card_back(live, monkeypatch):
+    # (card_press.sync_plan serves only the routes with no Opus path: a shell here)
     live.repo.row.intake_gate = {}
-    monkeypatch.setattr(EC, "applies", lambda s: False)
-    monkeypatch.setattr(EC, "early_route", lambda s: None)
+    monkeypatch.setattr(EC, "owns", lambda s: False)
     await _up(live, "plan")
     assert await live.card() is None
 

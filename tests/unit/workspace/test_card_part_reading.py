@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import pytest
 
-pytest.importorskip("meshpipeline.application.study_service")
+import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
+from meshpipeline.application import card_press as CP
+from meshpipeline.application import engineer_chat as EC
 
-from meshpipeline.application import card_press as CP  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-
-from .test_live_card_rule import _up, live  # noqa: E402,F401
-from .test_study_lead_proceed_route import route  # noqa: E402,F401
+from .test_live_card_rule import _up, live  # noqa: F401
+from .test_study_lead_proceed_route import route  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
