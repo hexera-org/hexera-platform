@@ -228,7 +228,8 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         }
         "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
         "GET /api/v1/admin/billing/plans"
-        | "GET /api/v1/admin/ops/organizations/{organization_id}" => Ok::<i64, ()>(0),
+        | "GET /api/v1/admin/ops/organizations/{organization_id}"
+        | "GET /api/v1/admin/billing/organizations/{organization_id}" => Ok::<i64, ()>(0),
         _ => return to_python(req).await,
     };
     let counted = crate::rate_limit::plan(&req);
@@ -258,6 +259,9 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         "GET /api/v1/admin/billing/organizations" => billing_organizations(n).await,
         "GET /api/v1/admin/billing/plans" => read_plans(),
         "GET /api/v1/admin/billing/usage" => read_usage(n).await,
+        "GET /api/v1/admin/billing/organizations/{organization_id}" => {
+            billing_organization(_params.get("organization_id").map_or("", String::as_str)).await
+        }
         "GET /api/v1/admin/ops/organizations/{organization_id}" => {
             ops_organization(_params.get("organization_id").map_or("", String::as_str)).await
         }
@@ -637,4 +641,14 @@ async fn ops_organization(organization_id: &str) -> Result<Value, String> {
         "traces": traces,
         "usage_periods": usage_periods,
     }))
+}
+
+/// `admin_billing.read_organization`: the subscription answer for any organisation (`_parse`: an id
+/// `uuid.UUID` refuses is "organisation not found").
+async fn billing_organization(organization_id: &str) -> Result<Value, String> {
+    let parsed = tenant_scope_rs::port::parsed_organization_id(organization_id.to_owned())?;
+    let Some(org) = parsed.and_then(|v| v["$uuid"].as_str().map(str::to_owned)) else {
+        return Err("__404__organisation not found".into());
+    };
+    read_subscription(&org).await
 }
