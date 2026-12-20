@@ -1,0 +1,24 @@
+{"fn": "sentences", "args": [{"decisions": [{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}, {"stage": "first_pick", "value": 3, "rule": "", "words": ""}, {"decided": "", "stage": "", "value": null}, {"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}, {"decided": "\u0391\u03a3", "value": [1, "a"], "rule": 5, "words": ":: "}, {"decided": "\u01c6 x", "value": {"k": true}}, {"decided": "\u00dftage", "value": "\u00e9"}, {"decided": "\ufb01nal \u03a3\u0391\u03a3", "value": 1e+16}, "not a decision", 5, null, {"decided": true, "value": false, "rule": 0, "words": 0}]}]}
+{"fn": "sentences", "args": [[{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}, {"stage": "first_pick", "value": 3, "rule": "", "words": ""}, {"decided": "", "stage": "", "value": null}, {"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}, {"decided": "\u0391\u03a3", "value": [1, "a"], "rule": 5, "words": ":: "}, {"decided": "\u01c6 x", "value": {"k": true}}, {"decided": "\u00dftage", "value": "\u00e9"}, {"decided": "\ufb01nal \u03a3\u0391\u03a3", "value": 1e+16}, "not a decision", 5, null, {"decided": true, "value": false, "rule": 0, "words": 0}]]}
+{"fn": "sentences", "args": [{"decisions": []}]}
+{"fn": "sentences", "args": [{"decisions": null}]}
+{"fn": "sentences", "args": [{}]}
+{"fn": "sentences", "args": [null]}
+{"fn": "sentences", "args": [[]]}
+{"fn": "sentences", "args": ["abc"]}
+{"fn": "sentences", "args": [{"decisions": "xy"}]}
+{"fn": "sentences", "args": [{"decisions": 5}]}
+{"fn": "sentences", "args": [{"decisions": {"a": 1}}]}
+{"fn": "sentences", "args": [{"other": [{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}, {"stage": "first_pick", "value": 3, "rule": "", "words": ""}, {"decided": "", "stage": "", "value": null}, {"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}, {"decided": "\u0391\u03a3", "value": [1, "a"], "rule": 5, "words": ":: "}, {"decided": "\u01c6 x", "value": {"k": true}}, {"decided": "\u00dftage", "value": "\u00e9"}, {"decided": "\ufb01nal \u03a3\u0391\u03a3", "value": 1e+16}, "not a decision", 5, null, {"decided": true, "value": false, "rule": 0, "words": 0}]}]}
+{"fn": "sentences", "args": [[{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}]]}
+{"fn": "sentences", "args": [[{"stage": "first_pick", "value": 3, "rule": "", "words": ""}]]}
+{"fn": "sentences", "args": [[{"decided": "", "stage": "", "value": null}]]}
+{"fn": "sentences", "args": [[{"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}]]}
+{"fn": "sentences", "args": [[{"decided": "\u0391\u03a3", "value": [1, "a"], "rule": 5, "words": ":: "}]]}
+{"fn": "sentences", "args": [[{"decided": "\u01c6 x", "value": {"k": true}}]]}
+{"fn": "sentences", "args": [[{"decided": "\u00dftage", "value": "\u00e9"}]]}
+{"fn": "sentences", "args": [[{"decided": "\ufb01nal \u03a3\u0391\u03a3", "value": 1e+16}]]}
+{"fn": "sentences", "args": [["not a decision"]]}
+{"fn": "sentences", "args": [[5]]}
+{"fn": "sentences", "args": [[null]]}
+{"fn": "sentences", "args": [[{"decided": true, "value": false, "rule": 0, "words": 0}]]}

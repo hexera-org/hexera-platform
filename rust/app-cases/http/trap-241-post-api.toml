@@ -1,8 +1,10 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/upload/step-file"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/upload/direct"
+body = '{"filename": "x", "size_bytes": 1}'
 
 [request.headers]
+Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]

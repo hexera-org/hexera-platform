@@ -17,6 +17,8 @@ use crate::python_api::{self, int_env, json as respond, optional_env};
 
 #[path = "admin_run_log.rs"]
 mod admin_run_log;
+#[path = "admin_why.rs"]
+mod admin_why;
 
 async fn to_python(req: Request) -> Response {
     match python_api::original() {
@@ -255,6 +257,14 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
             int_query(&req, "limit", 50)
         }
         "GET /api/v1/admin/billing/usage" => int_query(&req, "months", 6),
+        // `_parse_job`: uuid.UUID reads other spellings too; Python answers those
+        "GET /api/v1/admin/ops/jobs/{job_id}/why" => {
+            if super::projects::canonical_param(&_params, "job_id").is_some() {
+                Ok(0)
+            } else {
+                Err(())
+            }
+        }
         // `after` here; `limit` is read below the same way
         "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
             match (
@@ -300,6 +310,14 @@ async fn admin(route: &str, _params: HashMap<String, String>, req: Request) -> R
         }
         "GET /api/v1/admin/billing/organizations/{organization_id}/ledger" => {
             read_ledger(_params.get("organization_id").map_or("", String::as_str), n).await
+        }
+        "GET /api/v1/admin/ops/jobs/{job_id}/why" => {
+            match super::projects::canonical_param(&_params, "job_id") {
+                Some(job) => admin_why::read(job)
+                    .await
+                    .and_then(|b| b.ok_or_else(|| "__404__no why record for this run".to_owned())),
+                None => Err("a why read without its job".to_owned()),
+            }
         }
         "GET /api/v1/admin/ops/jobs/{job_id}/run-log" => {
             match (
@@ -667,7 +685,7 @@ async fn ops_organization(organization_id: &str) -> Result<Value, String> {
         traces.push(json!({
             "attempt": r.try_get::<Option<i32>, _>("attempt").map_err(col)?,
             "created_at": iso_opt(r.try_get("created_at").map_err(col)?),
-            "execution_generation": r.try_get::<Option<i64>, _>("execution_generation").map_err(col)?,
+            "execution_generation": r.try_get::<Option<i32>, _>("execution_generation").map_err(col)?,
             "job_id": r.try_get::<uuid::Uuid, _>("job_id").map_err(col)?.to_string(),
             "kind": r.try_get::<Option<String>, _>("kind").map_err(col)?,
             "name": r.try_get::<Option<String>, _>("name").map_err(col)?,

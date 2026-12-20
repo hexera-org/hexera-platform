@@ -429,3 +429,22 @@ INSERT INTO cad_repair_decisions (id, repair_job_id, decision, from_status, acto
 ('0ac9e000-0000-4000-8000-000000000002', '0ac7e000-0000-4000-8000-000000000002', 'retry', 'repair_review', 'ops-ana', 'one more', NULL, '2026-03-06 09:30:00+00'),
 ('0ac9e000-0000-4000-8000-000000000003', '0ac7e000-0000-4000-8000-000000000004', 'block', 'awaiting_strategy', 'ops-ben', 'surface only', 'asked for a solid', '2026-03-07 09:10:00+00');
 COMMIT;
+
+-- the why record (rust port recordings): j1's terminal capture record carries one, j2's carries none; j1 also has an
+-- older record that the newest (by seq) supersedes
+BEGIN;
+INSERT INTO capture_operations (id, seq, owner_id, job_id, execution_generation, op_key, record_type, name, kind, attempt,
+                                payload, payload_sha256, conflicted, conflict_evidence, created_at, organization_id) VALUES
+('0ac0e000-0000-4000-8000-000000000001', 901, 'recorder-user', '0a10b000-0000-4000-8000-000000000001', 0, 'k1', 'terminal',
+ 'final_result_built', 'record', 1, '{"agent_model_configs": {"reproducibility": {"why": {"rules_version": "old"}}}}', '00', false, NULL,
+ '2026-03-05 10:19:00+00', '0a000000-0000-4000-8000-000000000001'),
+('0ac0e000-0000-4000-8000-000000000002', 902, 'recorder-user', '0a10b000-0000-4000-8000-000000000001', 0, 'k2', 'terminal',
+ 'final_result_built', 'record', 1, '{"agent_model_configs": {"reproducibility": {"why": {"rules_version": 3, "decisions": [
+   {"stage": "engine_pick", "decided": "engine", "value": "gmsh", "rule": "ENG-4", "words": "a solid part for FEA"},
+   {"stage": "delivered", "value": 1, "rule": "DEL-1", "words": ""}, "not a decision",
+   {"decided": "switch", "value": 2.5e-05, "rule": null}]}}}}', '00', false, NULL,
+ '2026-03-05 10:20:00.125+00', '0a000000-0000-4000-8000-000000000001'),
+('0ac0e000-0000-4000-8000-000000000003', 903, 'recorder-user', '0a10b000-0000-4000-8000-000000000002', 0, 'k3', 'terminal',
+ 'final_result_built', 'record', 1, '{"agent_model_configs": {"reproducibility": {}}}', '00', false, NULL,
+ '2026-03-05 11:40:00+00', '0a000000-0000-4000-8000-000000000001');
+COMMIT;

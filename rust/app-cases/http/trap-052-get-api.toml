@@ -3,7 +3,7 @@ method = "GET"
 path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/jobs/0ac7e000-0000-4000-8000-000000000002"
 
 [request.headers]
-X-Admin-Key = "wrong"
+X-Admin-Key = "recording-admin-key-example"
 X-User-Id = "recorder-user"
 
 [response]

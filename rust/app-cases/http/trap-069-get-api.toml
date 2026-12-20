@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/queue?limit=2&offset=4"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/queue?status=,received,,"
 
 [request.headers]
 X-Admin-Key = "recording-admin-key-example"

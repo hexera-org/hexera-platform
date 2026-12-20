@@ -329,6 +329,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "decision-record-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "py-compat",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "der"
 version = "0.7.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1632,6 +1643,7 @@ dependencies = [
  "billing-service-rs",
  "build-ledger-record-rs",
  "chrono",
+ "decision-record-rs",
  "flate2",
  "getrandom 0.3.4",
  "hmac",

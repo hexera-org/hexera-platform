@@ -1,0 +1,224 @@
+{"fn": "sentences", "args": [{"$undefined": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"ünï": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"ünï": "x", "b": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"b": "x", "title": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a": 0}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"a": {"a": "b"}}, {}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[]], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": "b"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"2": {"a": {"b": "c"}}, "home": {}, "title": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": {}}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"nav": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"title": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"nav": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [0], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"10": []}, {"a": []}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"a": {"a": {"b": "c"}}, "10": 0, "2": ["a", 1]}, {"title": null, "2": {}, "nav": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [null], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"title": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {}, {"ünï": {}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"😀": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"home": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"😀": ["a", 1], "a": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"10": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"ünï": {}, "a": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"title": {"a": "b"}, "2": {"a": {"b": "c"}}, "b": {"a": {"b": "c"}}}, {"title": 0, "10": "x", "a": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"2": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"title": null, "ünï": 0, "😀": {"a": {"b": "c"}}}, {"ünï": 0, "title": "x"}, {"nav": {"a": "b"}, "a.b": null, "2": 0}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": 0, "a": {"a": "b"}}, {"a": 0, "title": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"home": ["a", 1]}, {"😀": [], "title": null}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"home": 0, "10": []}, {"ünï": {}}, {"title": {}, "2": {}, "home": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": ["x"], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"😀": 0, "10": []}, {"a": {"a": "b"}, "😀": {}, "10": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": ["a", 1], "a.b": {}, "10": {}}, {"😀": [], "nav": {"a": "b"}, "a": []}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"title": {}, "a.b": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"ünï": {"a": "b"}, "nav": true}, {}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [["a", 1]], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"😀": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": {"b": "c"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"2": [], "home": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"😀": {}, "nav": "x", "b": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"home": ["a", 1], "title": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"nav": [], "a": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"b": {"a": "b"}, "😀": ["a", 1]}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"home": true, "2": {}}, {"b": {"a": {"b": "c"}}}, {"ünï": []}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"10": {"a": {"b": "c"}}, "2": {}, "title": true}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a": ["a", 1], "😀": [], "title": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a": 0}, {"a.b": 0}, {"10": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [true], "error": "TypeError: 'bool' object is not iterable", "post": true}
+{"fn": "sentences", "args": [{"b": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"home": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": 0, "2": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": "x"}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"10": ["a", 1]}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"a": true, "nav": {"a": "b"}}, {"title": [], "a.b": 0}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"a": [], "2": true}, {}, {"10": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"a.b": {"a": "b"}, "😀": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"b": true, "10": {"a": "b"}}, {"2": {"a": {"b": "c"}}, "a": "x", "nav": ["a", 1]}, {"10": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"home": {}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"ünï": true, "10": {}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": {}, "nav": 0}, {"title": [], "a.b": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"title": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"title": 0}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"title": [], "😀": {}}, {"10": {}, "title": {"a": "b"}, "2": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"a": true, "title": {"a": {"b": "c"}}}, {"😀": true, "2": {"a": {"b": "c"}}}, {"a.b": true, "b": 0}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"b": [], "ünï": true, "a": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {}, {"home": []}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a.b": 0, "nav": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"b": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a.b": "x", "10": {"a": {"b": "c"}}, "home": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"nav": "x"}, {"a.b": null}, {"title": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"ünï": null, "a": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"ünï": null, "10": null, "2": "x"}, {"a.b": {"a": "b"}, "title": {"a": {"b": "c"}}, "😀": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"b": {"a": "b"}, "ünï": [], "nav": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"nav": "x", "home": true}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"2": {"a": {"b": "c"}}, "a": ["a", 1], "😀": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"ünï": true, "title": true, "10": true}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"home": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"ünï": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a.b": {}, "b": null}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"10": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"home": null, "2": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"😀": "x", "ünï": null}, {}, {"title": "x"}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"b": "x", "nav": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"10": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a": []}, {"2": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": true, "title": {"a": {"b": "c"}}}, {"a.b": {"a": "b"}, "b": 0, "home": []}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"title": null, "home": {}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"a.b": {"a": {"b": "c"}}, "a": true}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"nav": true, "ünï": "x"}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"home": "x"}, {"title": []}, {"home": true}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"a": {"a": "b"}, "home": "x", "10": []}, {"nav": {}, "a.b": {"a": "b"}, "b": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {}, {"home": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"home": [], "2": 0, "a.b": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"😀": "x", "a": {}}, {"ünï": 0, "nav": {"a": "b"}}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"2": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a.b": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"title": {"a": {"b": "c"}}}, {"a": {}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"home": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"nav": ["a", 1]}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"😀": 0, "b": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"10": null, "b": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"b": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"home": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"10": [], "ünï": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": null, "nav": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"😀": "x", "a": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"10": {}}, {"10": null, "home": true}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"b": 0, "10": "x", "ünï": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"title": ["a", 1], "b": ["a", 1], "10": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"ünï": 0}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"nav": true, "b": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"nav": [], "title": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": {}, "a": []}, {"ünï": true, "b": {}, "home": {}}, {"a.b": {"a": {"b": "c"}}, "b": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"2": null, "ünï": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"ünï": "x", "10": null, "😀": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"2": "x", "10": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"10": 0, "nav": ["a", 1]}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"nav": null}, {"a": {}, "b": [], "😀": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"b": true}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"title": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a.b": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a.b": null, "nav": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"home": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"😀": ["a", 1], "title": []}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": []}, {"a.b": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"a": {"a": "b"}, "home": {"a": {"b": "c"}}}, {"10": 0, "ünï": null}, {"ünï": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a.b": ["a", 1], "10": {"a": {"b": "c"}}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"ünï": {}}, {"a": 0, "10": {}}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"2": 0}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a": "x", "home": true, "ünï": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"10": {"a": {"b": "c"}}, "nav": [], "a": {"a": "b"}}, {"2": 0, "a": {}}, {"b": {"a": {"b": "c"}}, "title": null, "10": "x"}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"title": [], "nav": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a.b": [], "nav": {}, "ünï": 0}, {"2": "x", "😀": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a.b": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a.b": {}, "10": [], "title": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a": true, "nav": true}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"nav": true, "😀": {}, "home": {"a": "b"}}, {"b": "x"}, {"home": [], "title": null, "ünï": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"title": true, "a.b": {"a": "b"}, "b": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"😀": 0}, {"title": []}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"10": ["a", 1], "a": null, "home": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"ünï": 0, "10": true}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {}, {"home": 0}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": {}, "a": true, "home": {"a": "b"}}, {}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"home": {"a": {"b": "c"}}, "b": {"a": "b"}, "nav": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"2": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"title": null, "a": {"a": "b"}, "home": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"a": {}, "a.b": []}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"title": "x"}, {"title": ["a", 1]}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"title": []}, {"b": [], "10": []}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"nav": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"nav": true}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"2": true, "a": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"b": [], "ünï": null}, {"title": ["a", 1], "a": true, "😀": ["a", 1]}, {"ünï": {"a": "b"}, "nav": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"nav": null}, {"b": ["a", 1], "ünï": "x"}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {}, {"title": null, "2": 0, "😀": 0}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"title": {"a": {"b": "c"}}, "ünï": "x"}, {"a.b": {}, "😀": {"a": "b"}}, {"10": 0, "2": []}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"2": [], "10": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"title": 0, "a": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"b": 0, "2": null}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a": {}, "b": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"a.b": {}}, {"title": "x"}, {"title": {}, "10": {"a": {"b": "c"}}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"😀": null}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"2": [], "10": true}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"title": {}, "2": null, "a": 0}, {"home": {"a": "b"}}, {"a": 0, "2": null, "a.b": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a.b": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"2": "x", "ünï": ["a", 1], "title": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"nav": [], "a.b": {}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"ünï": null, "10": []}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": ["a", 1], "home": null, "😀": {"a": "b"}}, {"nav": null}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"2": {"a": "b"}}, {"ünï": true, "home": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a.b": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"10": ["a", 1], "😀": "x", "2": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"😀": {"a": {"b": "c"}}, "ünï": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {"title": true}, {"b": [], "2": {"a": "b"}}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": {"a": {"b": "c"}}, "2": []}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a": 0, "2": "x"}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"nav": {"a": "b"}}, {}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"a.b": 0, "b": {"a": "b"}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"a.b": {}}], "ok": [], "post": true}
+{"fn": "sentences", "args": [{"2": 0, "home": true, "a": ["a", 1]}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": []}, {"b": {}}, {"10": {"a": {"b": "c"}}, "title": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"a": {}, "10": "x"}, {"10": "x", "😀": {}, "a": {}}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"ünï": 0}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{}, {}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"home": {"a": {"b": "c"}}}, {"nav": ["a", 1], "ünï": {"a": "b"}}, {}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"b": null, "nav": 0, "a.b": true}, {"10": {"a": {"b": "c"}}, "title": 0}, {"a": null}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{}, {"😀": true}, {"😀": ["a", 1], "a.b": true, "nav": 0}]], "ok": [" None, rule no rule", " None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"title": 0, "a.b": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"2": ["a", 1], "title": {}}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"ünï": {"a": {"b": "c"}}, "nav": null}], "ok": [], "post": true}
+{"fn": "sentences", "args": [[{"😀": "x", "ünï": "x", "b": 0}, {}]], "ok": [" None, rule no rule", " None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [[{"ünï": [], "title": []}]], "ok": [" None, rule no rule"], "post": true}
+{"fn": "sentences", "args": [{"decisions": [{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}, {"stage": "first_pick", "value": 3, "rule": "", "words": ""}, {"decided": "", "stage": "", "value": null}, {"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}, {"decided": "ΑΣ", "value": [1, "a"], "rule": 5, "words": ":: "}, {"decided": "ǆ x", "value": {"k": true}}, {"decided": "ßtage", "value": "é"}, {"decided": "ﬁnal ΣΑΣ", "value": 1e+16}, "not a decision", 5, null, {"decided": true, "value": false, "rule": 0, "words": 0}]}], "ok": ["Engine snappy, rule ENG-4: flow through a pipe", "First_pick 3, rule no rule", " None, rule no rule", "Switch 1.5e-05, rule no rule: a word", "Ας [1, 'a'], rule 5", "ǅ x {'k': True}, rule no rule", "Sstage é, rule no rule", "Final σας 1e+16, rule no rule", "True False, rule no rule"], "post": true,"from":{"source":"inputs","line":1,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}, {"stage": "first_pick", "value": 3, "rule": "", "words": ""}, {"decided": "", "stage": "", "value": null}, {"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}, {"decided": "ΑΣ", "value": [1, "a"], "rule": 5, "words": ":: "}, {"decided": "ǆ x", "value": {"k": true}}, {"decided": "ßtage", "value": "é"}, {"decided": "ﬁnal ΣΑΣ", "value": 1e+16}, "not a decision", 5, null, {"decided": true, "value": false, "rule": 0, "words": 0}]], "ok": ["Engine snappy, rule ENG-4: flow through a pipe", "First_pick 3, rule no rule", " None, rule no rule", "Switch 1.5e-05, rule no rule: a word", "Ας [1, 'a'], rule 5", "ǅ x {'k': True}, rule no rule", "Sstage é, rule no rule", "Final σας 1e+16, rule no rule", "True False, rule no rule"], "post": true,"from":{"source":"inputs","line":2,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{"decisions": []}], "ok": [], "post": true,"from":{"source":"inputs","line":3,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{"decisions": null}], "ok": [], "post": true,"from":{"source":"inputs","line":4,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{}], "ok": [], "post": true,"from":{"source":"inputs","line":5,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [null], "ok": [], "post": true,"from":{"source":"inputs","line":6,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[]], "ok": [], "post": true,"from":{"source":"inputs","line":7,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": ["abc"], "ok": [], "post": true,"from":{"source":"inputs","line":8,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{"decisions": "xy"}], "ok": [], "post": true,"from":{"source":"inputs","line":9,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{"decisions": 5}], "error": "TypeError: 'int' object is not iterable", "post": true,"from":{"source":"inputs","line":10,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{"decisions": {"a": 1}}], "ok": [], "post": true,"from":{"source":"inputs","line":11,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [{"other": [{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}, {"stage": "first_pick", "value": 3, "rule": "", "words": ""}, {"decided": "", "stage": "", "value": null}, {"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}, {"decided": "ΑΣ", "value": [1, "a"], "rule": 5, "words": ":: "}, {"decided": "ǆ x", "value": {"k": true}}, {"decided": "ßtage", "value": "é"}, {"decided": "ﬁnal ΣΑΣ", "value": 1e+16}, "not a decision", 5, null, {"decided": true, "value": false, "rule": 0, "words": 0}]}], "ok": [], "post": true,"from":{"source":"inputs","line":12,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "engine", "value": "snappy", "rule": "ENG-4", "words": "flow through a pipe"}]], "ok": ["Engine snappy, rule ENG-4: flow through a pipe"], "post": true,"from":{"source":"inputs","line":13,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"stage": "first_pick", "value": 3, "rule": "", "words": ""}]], "ok": ["First_pick 3, rule no rule"], "post": true,"from":{"source":"inputs","line":14,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "", "stage": "", "value": null}]], "ok": [" None, rule no rule"], "post": true,"from":{"source":"inputs","line":15,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "switch", "value": 1.5e-05, "rule": null, "words": "a word: "}]], "ok": ["Switch 1.5e-05, rule no rule: a word"], "post": true,"from":{"source":"inputs","line":16,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "ΑΣ", "value": [1, "a"], "rule": 5, "words": ":: "}]], "ok": ["Ας [1, 'a'], rule 5"], "post": true,"from":{"source":"inputs","line":17,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "ǆ x", "value": {"k": true}}]], "ok": ["ǅ x {'k': True}, rule no rule"], "post": true,"from":{"source":"inputs","line":18,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "ßtage", "value": "é"}]], "ok": ["Sstage é, rule no rule"], "post": true,"from":{"source":"inputs","line":19,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": "ﬁnal ΣΑΣ", "value": 1e+16}]], "ok": ["Final σας 1e+16, rule no rule"], "post": true,"from":{"source":"inputs","line":20,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [["not a decision"]], "ok": [], "post": true,"from":{"source":"inputs","line":21,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[5]], "ok": [], "post": true,"from":{"source":"inputs","line":22,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[null]], "ok": [], "post": true,"from":{"source":"inputs","line":23,"file":"rust/decision-record-rs/inputs.jsonl"}}
+{"fn": "sentences", "args": [[{"decided": true, "value": false, "rule": 0, "words": 0}]], "ok": ["True False, rule no rule"], "post": true,"from":{"source":"inputs","line":24,"file":"rust/decision-record-rs/inputs.jsonl"}}

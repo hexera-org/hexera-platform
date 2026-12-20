@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/jobs/0ac7e000-0000-4000-8000-0000000000ff"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/admin/repair/jobs/not-an-id"
 
 [request.headers]
 X-Admin-Key = "recording-admin-key-example"

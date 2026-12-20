@@ -1,0 +1,153 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../..",
+  "unit": "src/meshpipeline/contracts/decision_record.py",
+  "language": "python",
+  "kind": "pyo3",
+  "crate_name": "decision-record-rs",
+  "exports": [
+    {
+      "name": "sentences",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 494,
+      "params": [
+        {
+          "name": "why",
+          "ts_type": "Record<string, unknown> | Record<string, unknown>[] | undefined",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string[]",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "Entry",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 62,
+      "reason": "class: decorated with `@dataclass`, public class attribute `also`, public class attribute `alternatives`, public class attribute `decided`, public class attribute `inputs`, public class attribute `rule`, public class attribute `rules_version`, public class attribute `source`, public class attribute `stage`, public class attribute `value`, public class attribute `words`"
+    },
+    {
+      "name": "engine_pick",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 92,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "engine_pick_source",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 128,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "first_pick",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 157,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "switch_rule",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 217,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "switch",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 232,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "switch_source",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 246,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "delivery_rule",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 266,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "delivered",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 274,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "limit_met",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 330,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "missed_limits",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 360,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "failed_gating",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 366,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "verdict",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 372,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "work_limit",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 402,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "guard",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 408,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "replay",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 428,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "cited_rules",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 444,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "cite",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 463,
+      "reason": "returns nothing: the recording only compares return values, so a port that does nothing would pass"
+    },
+    {
+      "name": "cited_for",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 485,
+      "reason": "no ported route calls it yet"
+    },
+    {
+      "name": "record",
+      "file": "src/meshpipeline/contracts/decision_record.py",
+      "line": 507,
+      "reason": "no ported route calls it yet"
+    }
+  ],
+  "messages": true,
+  "end_state": "scaffold"
+}

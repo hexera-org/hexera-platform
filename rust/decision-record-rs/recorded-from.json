@@ -1,0 +1,58 @@
+{
+  "unit": "src/meshpipeline/contracts/decision_record.py",
+  "files": 1,
+  "fingerprint": "dbe579e6461da2bd",
+  "file_sha256": {
+    "src/meshpipeline/contracts/decision_record.py": "7cf89abd4a21f2a5ec0667200787ec57ab43207bfe6fec823b5bee2d9f8a0750"
+  },
+  "closure": 2,
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false,
+    "messages": true,
+    "no_messages": false
+  },
+  "time_zone": {
+    "TZ": null,
+    "localtime": "America/Los_Angeles"
+  },
+  "locale": {
+    "LC_ALL": null,
+    "LC_CTYPE": null,
+    "LC_MESSAGES": null,
+    "LANG": "en_US.UTF-8"
+  },
+  "cases": 224,
+  "cases_hash": "e43692518a452774",
+  "coverage": {
+    "lines": 266,
+    "reached": 118,
+    "files": [
+      {
+        "file": "src/meshpipeline/contracts/decision_record.py",
+        "lines": 266,
+        "reached": 118,
+        "missed": "76-80, 100-109, 113-116, 119, 129, 141-150, 165-174, 178-181, 219-223, 237-243, 247, 263, 268-271, 276-283, 287-290, 327, 333-353, 357, 362-363, 368-369, 379-386, 404-405, 411-412, 432-441, 446-450, 468-482, 486-487, 509-510"
+      }
+    ]
+  },
+  "generated": 224,
+  "dropped": 0,
+  "inapplicable": 0,
+  "explored": [],
+  "sources": true,
+  "runtime": {
+    "program": "python3",
+    "version": "Python 3.12.14"
+  },
+  "invocation": {
+    "args": [
+      "record",
+      "rust/decision-record-rs",
+      "--messages",
+      "--inputs",
+      "rust/decision-record-rs/inputs.jsonl"
+    ],
+    "cwd": "../.."
+  }
+}
