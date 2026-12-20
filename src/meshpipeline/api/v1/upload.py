@@ -222,9 +222,6 @@ class StepFileOut(BaseModel):
     session_id:      str
     step_filename:   str
     intake_greeting: str
-    # The greeting turn's public trace, re-projected for the mode running NOW - the
-    # same contract the chat turn returns, so the browser has one renderer.
-    trace: list[dict] = []
 
 
 
@@ -468,7 +465,6 @@ async def upload_step_file(
     # fixed is said (Opus answers from the part's reading), and on one no Opus path owns the acknowledgement is a
     # fixed server-owned sentence (upload_greeting).
     greeting = upload_greeting(session_id, suffix=suffix, filename=filename)
-    _greeting_trace: list = []   # no node executed on this path, so there is no turn to project
 
     if greeting:
         try:
@@ -483,7 +479,6 @@ async def upload_step_file(
         session_id=str(session_id),
         step_filename=step_filename,
         intake_greeting=greeting,
-        trace=_project_trace(_greeting_trace),
     )
 
 
@@ -517,7 +512,3 @@ def _declared_unit_evidence(staged: Path):
                        "the scale will be confirmed in conversation", exc)
         return None
 
-
-def _project_trace(events: list) -> list:
-    from meshpipeline.trace.sink import project_all
-    return project_all(events)

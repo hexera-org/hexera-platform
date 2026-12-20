@@ -5,9 +5,9 @@
 
 {"ordinal": n, "where": {"center_m", "radius_m", "faces": [labels]},
  "asked": {"kind", "size_mm", "metric", "words"},
- "status": "done" | "partly" | "not_done", "said": plain words,
+ "status": "done" | "partly" | "not_done" | "unconfirmed", "said": plain words,
  "measured": [{"what", "before", "after", "unit"}], "why_not": plain words when not done,
- "try": what the user can try when not (fully) done, "elsewhere": {"said", "moved", "measured", "elements"} - what the
+ "try": what the user can try when not (fully) done (never on Opus's run: Opus says what to try itself), "elsewhere": {"said", "moved", "measured", "elements"} - what the
  run measured away from the marks (VER-mark23), only when it measured it}
 
 VER-mark24: each sentence once, as a sentence (capital, full stop); the reason only when the line does not hold it.
@@ -23,7 +23,10 @@ from collections.abc import Mapping
 from typing import Any
 
 RULE = "VER-mark12"
-STATUSES = ("done", "partly", "not_done")
+#: "unconfirmed": ON OPUS'S RUN, a mark (or words) no structured row of Opus's speaks of - not claimed done, nor
+#: claimed not made (final_result.marks_not_made_words counts only "not_done" and "partly"); Opus's report says
+STATUSES = ("done", "partly", "not_done", "unconfirmed")
+UNCONFIRMED = "unconfirmed"
 #: the lead every result line for an ask the user made starts with ("You asked for finer elements on your part: ...")
 ASKED_LEAD = "you asked for"
 
@@ -66,12 +69,12 @@ def _words_row(state: Mapping, lines: list[str]) -> list[dict]:
         # VER-any4: what the words set in the model, each with its own status (next best is "partly", never "done")
         row.update(_from_told(told, said))
     elif _opus_run(state):
-        row.update(status="partly", said="", why_not=OPUS_UNMEASURED)
+        row.update(status=UNCONFIRMED, said="", why_not=OPUS_UNMEASURED)
     elif said:
         row.update(status="done", said=" ".join(said))
     else:
         row.update(status="not_done", said="", why_not="Nothing in this run acted on these words.")
-    return [_tidy(row)]
+    return [_tidy(row, opus=_opus_run(state))]
 
 
 def _told(state: Mapping, words: str = "") -> list[dict]:
@@ -142,21 +145,15 @@ def _unconfirmed(row: dict, *, local: bool = False) -> None:
 
 
 def _opus_run(state: Mapping) -> bool:
-    """The run Opus built and reviewed (an FEA solid on engines/fea_engineer, a flow on cfd_engineer's hex core), read
-    from its workspace as pipeline/graph.engineer_delivered reads it. Never raises."""
-    ws = str((state or {}).get("openfoam_workspace") or "")
-    if not ws:
-        return False
-    try:
-        from meshpipeline.engines.cfd_engineer import is_engineer_cfd
-        from meshpipeline.engines.fea_engineer import is_engineer_workspace
-        return bool(is_engineer_workspace(ws) or is_engineer_cfd(ws))
-    except Exception:  # noqa: BLE001 - unknown: the older route's rows
-        return False
+    """The run is Opus's (pipeline/opus_run.owns, the one run check, read from the payload): every CFD run and every
+    FEA solid, a failed or refused one included - so our own result sentences are never read back for a status on it.
+    Never raises (owns does not)."""
+    from meshpipeline.pipeline.opus_run import owns
+    return owns(state or {})
 
 
 #: ON OPUS'S RUN, a mark (or words) its own rows say nothing of: its result's sentences are never read back for a
-#: status (reviewer_render 15). Not claimed done, nor claimed not done ("partly", the unconfirmed status), and why
+#: status (reviewer_render 15). Not claimed done, nor claimed not made (UNCONFIRMED), and why
 OPUS_UNMEASURED = "Nothing measured in this run confirms this change; Opus's report says what it did."
 
 
@@ -242,8 +239,10 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
                 row.update(_from_told(_told(state or {}, str(n.get("text") or "")), []), measured=[])
             elif _opus_run(state or {}):
                 # OPUS'S RUN: a mark is judged by Opus's structured rows only (engines/fea_engineer.tell_change, the
-                # checker's verdict with the numbers measured before and after) - never by our own sentence read back
-                row.update(status="partly", said="", measured=[], why_not=OPUS_UNMEASURED)
+                # checker's verdict with the numbers measured before and after) - never by our own sentence read back.
+                # With none, the mark is "unconfirmed": neither claimed done nor claimed not made (Opus's CFD runs
+                # write no structured rows yet: wave2_known 9)
+                row.update(status=UNCONFIRMED, said="", measured=[], why_not=OPUS_UNMEASURED)
             else:
                 # VER-mark36: a line is this mark's only when its faces are this mark's alone (two marks on faces of
                 # the same name cannot be told apart by a line), and it is "done" only when it says a measured change
@@ -257,7 +256,7 @@ def rows(state: Mapping, *, remarks: list[str] | None = None) -> list[dict]:
             # VER-any6: what the model understood at the mark said first; words it could map to nothing said so
             from meshpipeline.application.mark_intent import with_understood
             with_understood(row, m.get("ask") if isinstance(m.get("ask"), Mapping) else None)
-            out.append(_tidy(row))
+            out.append(_tidy(row, opus=_opus_run(state or {})))
         return _with_elsewhere(state or {}, out)
     except Exception:  # noqa: BLE001 - best effort (NOTE-3)
         return []
@@ -348,9 +347,10 @@ def _once(parts: list[str]) -> str:
     return " ".join(seen)
 
 
-def _tidy(row: dict) -> dict:
+def _tidy(row: dict, *, opus: bool = False) -> dict:
     """VER-mark24: a row says each thing once - the reason only when the line does not already hold it - and a row
-    that is not done says what the user can try."""
+    that is not done says what the user can try. Not on Opus's run (`opus`): no fixed tip is put on its rows - Opus
+    says in the chat what can be tried."""
     said = _sentence(row.get("said") or "") if "said" in row else ""
     why = _sentence(row.get("why_not") or "")
     if why and said and (why.rstrip(".").lower() in said.lower() or said.rstrip(".").lower() in why.lower()):
@@ -361,7 +361,7 @@ def _tidy(row: dict) -> dict:
         row["said"] = said
     if why:
         row["why_not"] = why
-    if row.get("status") in ("not_done", "partly"):
+    if row.get("status") in ("not_done", "partly") and not opus:
         kind = str((row.get("asked") or {}).get("kind") or "words")
         row["try"] = row.get("try") or try_words(kind, row)
     else:
@@ -383,4 +383,4 @@ def _with_elsewhere(state: Mapping, out: list[dict]) -> list[dict]:
     return out
 
 
-__all__ = ["RULE", "STATUSES", "rows"]
+__all__ = ["RULE", "STATUSES", "UNCONFIRMED", "rows"]

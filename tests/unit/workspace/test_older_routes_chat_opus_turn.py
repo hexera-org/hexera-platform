@@ -112,12 +112,14 @@ async def test_a_restage_before_the_plan_step_is_opus_s_turn_and_the_stage_still
     assert part.asked[0]["told"] == chat.REOPENED_NOTE                  # (Opus knows the check is open again)
 
 
-async def test_the_stage_s_flow_set_before_the_plan_step_is_opus_s_turn_and_the_form_is_still_set(part):
+async def test_a_flow_read_from_the_words_is_neither_told_to_opus_nor_put_on_the_form(part):
+    # (clean-out wave 2, api.md ROUTE-1: before the plan step Opus reads "through it" itself and sets the stage's flow
+    # with its own tool - engineer/ws_tools/stage_flow; a code reading of the words is never told back to it)
     flow = {"flow": "internal", "input_kind": "solid"}
     part.outcome = _outcome(stage_flow=flow)
     got = await _turn(part, "through it")
-    assert got.engineer_reply == "k1" and got.stage_flow == flow and part.taken == [HOLD_LINE]
-    assert "flows through the part" in part.asked[0]["told"] and "solid" in part.asked[0]["told"]
+    assert got.engineer_reply == "k1" and got.stage_flow is None and part.taken == [HOLD_LINE]
+    assert not part.asked[0].get("told")
 
 
 async def test_on_a_kept_route_the_restage_keeps_its_own_line(part):

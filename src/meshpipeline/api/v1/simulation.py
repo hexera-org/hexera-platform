@@ -794,10 +794,12 @@ _DISPATCH_FAILED = "Failed to enqueue dispute job"
 
 
 async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id: str, *,
-                           needs_the_mesh: bool = True):
+                           needs_the_mesh: bool = True, failed_ok: bool = False):
     """The finished run a dispute or a change request is made on, or the HTTP refusal that says why not.
     `needs_the_mesh`: a second look (VER-11) looks at the delivered mesh; a change (VER-9) is a new run
-    from the upload and the settings, so a mesh no longer kept never stops it."""
+    from the upload and the settings, so a mesh no longer kept never stops it. `failed_ok`: a failed run with no
+    reviewed mesh goes through too (a send-back on Opus's part: Opus reads the run's record and answers in the chat,
+    as it does for the same words typed there - never a 409 dead end)."""
     from meshpipeline.application.review_seed import SEED_LOGICAL_KEY
     from meshpipeline.persistence.models import JobStatus as _JS
 
@@ -813,7 +815,7 @@ async def _finished_parent(db, job_id: uuid.UUID, owner_id: str, organization_id
                                  "start a new run in the chat instead")
     if parent.status not in (_JS.succeeded, _JS.failed):
         raise HTTPException(409, "This job has not finished yet")
-    if parent.status == _JS.failed:
+    if parent.status == _JS.failed and not failed_ok:
         # A failed run is disputable ONLY if its final mesh actually reached the
         # reviewer - which is proof the EXECUTOR GATES PASSED (route_after_executor
         # sends a gate-failing mesh straight to the outcome, never to the reviewer).
@@ -1220,7 +1222,7 @@ async def _to_opus(job_id: uuid.UUID, body: DisputeIn, *, mode: str, owner_id: s
 
     repo = SessionRepository()
     async with get_db() as db:
-        parent = await _finished_parent(db, job_id, owner_id, organization_id, needs_the_mesh=False)
+        parent = await _finished_parent(db, job_id, owner_id, organization_id, needs_the_mesh=False, failed_ok=True)
         payload = parent.dispatch_payload if isinstance(parent.dispatch_payload, dict) else {}
         session = await repo.get_by_job_id(db, job_id)
         if session is None and payload.get("session_id"):

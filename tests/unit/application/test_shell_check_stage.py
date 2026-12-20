@@ -273,7 +273,8 @@ def test_the_naming_starts_the_check_for_a_said_shell_or_any_fea_part(store):
 
     src = inspect.getsource(gc)
     i = src.index("shell_check.start(session_id, owner_id")
-    assert "if shell_check.wants_shell(facts) or shell_check.BACKGROUND_ON_FEA:" in src[i - 200:i]
+    # (never on Opus's solid - the naming's marker, read_opus_stage: clean-out wave 2)
+    assert "if opus is None and (shell_check.wants_shell(facts) or shell_check.BACKGROUND_ON_FEA):" in src[i - 200:i]
     assert sc.BACKGROUND_ON_FEA
     assert sc.view_for(SID, {}, []) is None                # (nothing on the stage for a part no shell was said for)
 

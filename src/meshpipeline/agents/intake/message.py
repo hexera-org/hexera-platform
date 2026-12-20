@@ -901,13 +901,14 @@ async def _settle_route_change(inbound: InboundMessage, db, *, locked, messages:
 
 
 async def _restage(inbound: InboundMessage, db, *, locked, messages: list, session_repo, gate: dict,
-                   why: str, analysis: str = "") -> str | None:
+                   why: str, analysis: str = "", say: bool = True) -> str | None:
     """THE STAGE OPENS AGAIN on the part the check already read: the confirmation and its naming withdrawn and the
     naming queued again (application/geometry_hold.reopen_stage, queue_naming), the stage's declarations and openings
     taken off the session, the plan withdrawn (`why`; its request text too, so no reload draws its card), and the stage
     line stored as the reply. `analysis` (purpose_map.SET_ANALYSES): the analysis Opus read in the user's words, kept
     on their message, so the route is that one whatever the words. Returns that reply; None when the naming could not
-    be queued (nothing else changed)."""
+    be queued (nothing else changed). `say` False (Opus's own reopen_part_check): no stage line is stored or
+    returned ("" instead) - Opus says what happens in its own words, never a canned line beside them."""
     from meshpipeline.application import geometry_hold as gh
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import _is_declaration
@@ -928,6 +929,8 @@ async def _restage(inbound: InboundMessage, db, *, locked, messages: list, sessi
         await session_repo.set_intake_gate(db, inbound.session_id, gate)
     if getattr(locked, "request_txt", None):
         await session_repo.set_request_txt(db, inbound.session_id, "")
+    if not say:
+        return ""
     _reading = pm.reading_for(kept)
     reply = gh.hold_reply(False, "", _reading, solid=pm.solid_fea(_reading, kept))
     await session_repo.append_message(db, inbound.session_id, "assistant", reply)
@@ -956,8 +959,8 @@ async def reopen_part_check(session_id, owner_id: str, *, said: str, analysis: s
                             organization_id: str = "", session_repo, db_factory) -> tuple[str, str]:
     """OPUS OPENED THE PART CHECK AGAIN (its reopen_part_check: code found `said` in the user's message): on another
     analysis (`analysis`, FEA to CFD or back) or on the same one to mark the openings again ("" - the confirmed
-    analysis stands). The same restage as the word rules' (_restage), under the session's lock. (PART_REOPENED, the
-    stage line kept in the conversation); (PART_OPEN, "") when the check is open already; (PART_NOT_REOPENED, our line
+    analysis stands). The same restage as the word rules' (_restage), under the session's lock. (PART_REOPENED, "": no
+    canned stage line - Opus says it in its own words); (PART_OPEN, "") when the check is open already; (PART_NOT_REOPENED, our line
     with the way on), with nothing changed, when no check can show the part again."""
     from meshpipeline.agents.intake import flow
     from meshpipeline.application import geometry_hold as gh
@@ -984,7 +987,7 @@ async def reopen_part_check(session_id, owner_id: str, *, said: str, analysis: s
                                  organization_id=organization_id)
         reply = await _restage(inbound, db, locked=locked, messages=messages, session_repo=session_repo,
                                gate=dict(getattr(locked, "intake_gate", None) or {}),
-                               why=why or "the part check was opened again", analysis=to)
+                               why=why or "the part check was opened again", analysis=to, say=False)
         if reply is None:
             return PART_NOT_REOPENED, line
         try:

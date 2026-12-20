@@ -383,8 +383,7 @@ async def finalize_direct_upload(
         except Exception as exc:
             logger.warning("finalize_direct_upload: failed to persist greeting to session: %s", exc)
     return _multipart.StepFileOut(session_id=str(session_id), step_filename=filename,
-                                  intake_greeting=greeting,
-                                  trace=_multipart._project_trace([]))
+                                  intake_greeting=greeting)
 
 
 async def _adopt(repo, scope: _Scope, *, filename: str, suffix: str, digest: str, counted: int,
@@ -464,7 +463,7 @@ async def _replay(source_id, filename: str, owner_id: str,
         raise HTTPException(status_code=409, detail="This upload was already finished.")
     greeting = _multipart.upload_greeting(session.id, suffix=PurePath(filename).suffix.lower(), filename=filename)
     return _multipart.StepFileOut(session_id=str(session.id), step_filename=filename,
-                                  intake_greeting=greeting, trace=[])
+                                  intake_greeting=greeting)
 
 
 async def _discard(store, scope: _Scope, detail: str) -> None:

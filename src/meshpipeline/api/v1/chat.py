@@ -630,28 +630,21 @@ async def _go_on_by_itself(session_id, owner_id: str, organization_id: str, sess
 #: not show the part check's state); never kept as the user's words
 REOPENED_NOTE = ("[The app did this for the user's message: the part check is open again on the part beside the chat. "
                  "The user confirms the part there before a new plan can be built.]")
-FLOW_SET_NOTE = ("[The app did this for the user's message: the part check's form now says the fluid flows {flow} the "
-                 "part{kind}. The user confirms it there with the check's Proceed.]")
 
 
 def _told(outcome) -> str:
-    """What the authority's bookkeeping did for this message, for Opus ("" when nothing Opus needs to be told)."""
-    if getattr(outcome, "restage", False):
-        return REOPENED_NOTE
-    flow = getattr(outcome, "stage_flow", None)
-    if isinstance(flow, dict) and flow.get("flow"):
-        way = {"internal": "through", "external": "around"}.get(str(flow["flow"]), str(flow["flow"]))
-        kind = f" (the file is: {flow['input_kind']})" if flow.get("input_kind") else ""
-        return FLOW_SET_NOTE.format(flow=way, kind=kind)
-    return ""
+    """What the authority's bookkeeping did for this message, for Opus ("" when nothing Opus needs to be told). Only
+    the part check opened again (Opus's own reopen_part_check, or the button): a flow the user stated is Opus's to read
+    and set on the stage (engineer/ws_tools/stage_flow), never a code reading of the words told back to it."""
+    return REOPENED_NOTE if getattr(outcome, "restage", False) else ""
 
 
 async def _opus_turn(outcome, body, session_repo, owner_id: str, session_id, organization_id, faces):
     """OPUS GOVERNS EVERY STEP ON ITS PART (Areen, 19 Dec): on a part Opus owns (engineer_chat.owns) every message goes
     to Opus - before the plan step, at it, while a run goes and after it. The authority has done its bookkeeping (the
-    part check queued or opened again, a unit recorded, the stage's flow set, the plan kept untouched) and its own line
-    for the turn is taken back; Opus is told what that bookkeeping did when it changed what the user sees (the part
-    check opened again, the stage's flow set), and the console still reopens the stage or presets its form. Nothing
+    part check queued or opened again, a unit recorded, the plan kept untouched) and its own line for the turn is taken
+    back; Opus is told when the part check opened again, and the console still reopens the stage. No flow read from
+    the words is put on the stage's form here: Opus sets it with its own tool (engineer/ws_tools/stage_flow). Nothing
     starts here. Opus not answering is said plainly and the message kept for it (_engineer_reply) - never an older
     route's line. None only when the part is not Opus's (the routes with no Opus path answer then)."""
     import asyncio
@@ -666,16 +659,16 @@ async def _opus_turn(outcome, body, session_repo, owner_id: str, session_id, org
     if said and not getattr(outcome, "write_reply", "") and not running:
         # (a line the route writes - write_reply - was never kept, nor is the running line)
         await msg.take_back_turn_reply(session_id, (said,), session_repo=session_repo, db_factory=get_db)
-    restage, stage_flow = bool(getattr(outcome, "restage", False)), getattr(outcome, "stage_flow", None)
+    restage = bool(getattr(outcome, "restage", False))
     logger.info("chat: Opus owns the part - the message is Opus's (%s%s) - session=%s",
                 getattr(getattr(outcome, "status", None), "value", ""), ", the part check opened again" if restage
-                else ", the stage's flow set" if stage_flow else "", session_id)
+                else "", session_id)
     out = await _engineer_reply(session_repo, owner_id, session_id, organization_id, text=body.content, faces=faces,
                                 session=session, attachments=getattr(body, "attachments", None) or (),
                                 context=getattr(body, "context", None), told=_told(outcome),
                                 job_id=getattr(outcome, "job_id", None) if running else None)
-    # (the console reopens the stage, or sets its form, as it does for the authority's own line)
-    out.restage, out.stage_flow = restage, stage_flow
+    # (the console reopens the stage, as it does for the authority's own line)
+    out.restage = restage
     return out
 
 

@@ -31,13 +31,15 @@ DEFAULT_GAP_JOINS = True
 STAGE_FLOW, STAGE_FEA, STAGE_THERMAL = "flow", "fea", "thermal"
 
 
-def stage_route(stored: dict | None, messages) -> str:
+def stage_route(stored: dict | None, messages, *, opus: str | None = None) -> str:
     """Which stage the check opens on: "thermal" for a whole thermal model (its file decides),
-    "fea" or "flow" once the user's words settle the purpose (application/purpose_map), and ""
-    while they do not - no answer yet, or the one purpose question still open. A stage opened
-    before the purpose is known would show an FEA part the flow form and its stickers. A part confirmed on its stage
-    keeps that stage, as the intake's route does (agents/intake/flow.route_of): a question that merely mentions the
-    other analysis changes nothing; only the part check opened again does (it takes the confirmation away)."""
+    "fea" or "flow" once the purpose is settled, and "" while it is not - no answer yet, or the one purpose question
+    still open. A stage opened before the purpose is known would show an FEA part the flow form and its stickers. A
+    part confirmed on its stage keeps that stage, as the intake's route does (agents/intake/flow.route_of): a question
+    that merely mentions the other analysis changes nothing; only the part check opened again does (it takes the
+    confirmation away). ON A PART OPUS OWNS the caller passes `opus` (opus_stage: the route ownership itself stands on,
+    with what Opus set winning), and no word pattern is read here; off Opus's part the user's words decide
+    (application/purpose_map)."""
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import _is_declaration, fea_declared
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
@@ -46,10 +48,29 @@ def stage_route(stored: dict | None, messages) -> str:
         return STAGE_THERMAL
     if any(isinstance(m, dict) and _is_declaration(m) for m in messages or ()):
         return STAGE_FEA if fea_declared(messages) else STAGE_FLOW
+    if opus is not None:
+        return opus if opus in (STAGE_FEA, STAGE_FLOW) else ""
     reading = pm.reading_for(messages)
     if not reading.settled:
         return ""
     return STAGE_FEA if reading.route == pm.ROUTE_FEA else STAGE_FLOW
+
+
+def opus_stage(session) -> str:
+    """THE STAGE OF A PART OPUS OWNS (clean-out, 20 Dec): the route the one ownership check stands on
+    (engineer_chat.early_route before the plan step - what Opus set with set_route / reopen_part_check wins there -,
+    the session's own route at it and after), so the stage, who answers and the card agree; never a second reading of
+    the words. "" while the purpose is still open (Opus asks). Never raises: unknown is "" (no stage yet)."""
+    try:
+        from meshpipeline.application import engineer_chat as EC
+        early = EC.early_route(session)
+        if early is not None:
+            return {EC.EARLY_FEA: STAGE_FEA, EC.EARLY_CFD: STAGE_FLOW}.get(early, "")
+        if EC.cfd_path(session):
+            return STAGE_FLOW
+        return STAGE_FEA if EC.solid_path(session) else ""
+    except Exception:  # noqa: BLE001
+        return ""
 
 
 def body_count(facts: dict | None) -> int | None:
@@ -201,18 +222,11 @@ def not_solid_message(facts: dict | None) -> str:
     return NOT_SOLID.format(why=why)
 
 
-#: A BODY THAT CROSSES ITSELF is a CAD defect (Areen, 23 Oct): found, named and stopped at the stage,
-#: never healed here - the CAD repair stage owns healing.
-SELF_OVERLAP = "{who} overlaps itself – it needs CAD repair before it can be meshed."
-WAY_OUT_REPAIR = "Fix it in your CAD and upload it again."
-
-
 def _part_label(pid: str, name: str) -> str:
     return f"Part {name} ({pid})" if name else pid
 
 
 #: MESH-1: what the stage says beside a possible defect (Areen, 24 Oct: mesh first).
-MESH_RULE = "MESH-1"
 TRY_ANYWAY = ("The mesh will be tried anyway: if it fails at that spot, the part needs CAD repair there; "
               "if it succeeds, the result notes the spot.")
 
@@ -1034,9 +1048,9 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
     return out
 
 
-__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "SELF_OVERLAP", "WAY_OUT_REPAIR", "CONNECTION_OPTIONS", "CONNECTION_QUESTION", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
+__all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "CONNECTION_QUESTION", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
            "QUESTION", "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
            "PAIR_NOTE", "confirmed_pairs", "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
            "gap_joins_answer", "confirmed_gap_joins", "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "assembly_view",
            "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "confirmed_connection", "connection_answer", "fea_view",
-           "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "stage_route"]
+           "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "opus_stage", "stage_route"]

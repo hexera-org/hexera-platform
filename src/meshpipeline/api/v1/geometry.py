@@ -409,9 +409,11 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
     from meshpipeline.application import fea_check
     from meshpipeline.contracts.geometry_fields import form_spec
     from meshpipeline.contracts.intake_formats import THERMAL_CHECK
-    # WHICH STAGE THE PART OPENS ON, from what the user said the mesh is for (application/
-    # purpose_map): "" until the words settle it, so an FEA part never sees the flow form first
-    payload["route"] = fea_check.stage_route(payload, getattr(session, "messages", None))
+    # WHICH STAGE THE PART OPENS ON: "" until the purpose is settled, so an FEA part never sees the flow form first. On
+    # Opus's part from the route the one ownership check stands on (fea_check.opus_stage: what Opus set wins), never
+    # a second reading of the words; off it, from what the user said the mesh is for (application/purpose_map)
+    _opus_route = await asyncio.to_thread(fea_check.opus_stage, session) if _owned else None
+    payload["route"] = fea_check.stage_route(payload, getattr(session, "messages", None), opus=_opus_route)
     if payload["route"] == fea_check.STAGE_FEA:
         # the part, its unit and size (the proposal), its bodies and the clean check - no flow form
         # SURF-18: a file with no solid still being read as a surface waits while the check runs (`live`)
@@ -440,13 +442,15 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # on - a poll without the key changes nothing): null takes the drawn line away (fea_form.dropPlan)
             payload["fea"]["plan"] = None
         # SHSTAGE-2: A SHELL ONLY WHEN THE USER'S WORDS ASKED FOR ONE - the shell check as it stands (started now when
-        # it was asked for after the naming); nothing at all for a solid, the stage from before shell existed
+        # it was asked for after the naming); nothing at all for a solid, the stage from before shell existed. NOT ON
+        # OPUS'S PART: no word rule reads "shell" there - Opus reads the words, and a shell it does not mesh is its
+        # set_route with opus_meshes false, after which the part is the older route's and this runs (clean-out, 20 Dec)
         from meshpipeline.application import shell_check
         _msgs = getattr(session, "messages", None)
         # SURF-6: A FILE THAT IS A SURFACE is a shell by what it is: its one line, and no mid-surface to extract
         from meshpipeline.application import surface_check
         _shell = surface_check.view(payload.get("facts"), _msgs, live=_live)
-        if _shell is None:
+        if _shell is None and not _owned:
             try:
                 await asyncio.to_thread(shell_check.start_if_asked, str(session_id), owner_id,
                                         facts=payload.get("facts"), messages=_msgs, interpretation=interpretation)
@@ -509,9 +513,12 @@ async def get_check(session_id: uuid.UUID, owner_id: str = Depends(owner_dep),
             # wind turbine blade, a 1 mm car from a triangle file: both lengths in plain words,
             # for the user to pick one before Proceed. Never once the user has named the unit,
             # and never for a unit the converter fixed.
+            # On Opus's part the size is judged without the user's words (no table of named things read from them):
+            # Opus reads them, and raises a doubtful unit in its own words (its set_unit settles it)
             from meshpipeline.application.geometry_check import unit_suggestion
             suggestion = None if fixing is not None else unit_suggestion(
-                payload["proposal"], interpretation, purpose_from(getattr(session, "messages", None)))
+                payload["proposal"], interpretation,
+                "" if _owned else purpose_from(getattr(session, "messages", None)))
             if suggestion is not None:
                 payload["proposal"]["unit_suggestion"] = suggestion
         if payload.get("status") == "ready":
@@ -1098,11 +1105,15 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
     # reading (re-read), and is held with one plain line while it is still to land (the stage holds it too)
     from meshpipeline.application import fea_check as _fc
     from meshpipeline.application.geometry_confirmation import preview_hold
+    # OPUS'S PART (engineer_chat.owns): the stage is the route ownership stands on, no word rule reads shell, a flow
+    # said in words or a missing inside here - Opus reads the words and asks itself (clean-out, 20 Dec)
+    _owned = await _opus_reads(session)
+    _opus_route = await asyncio.to_thread(_fc.opus_stage, session) if _owned else None
+    _stage = _fc.stage_route(_stored_check, session.messages, opus=_opus_route)
 
     def _held_now() -> str:
         # CHAT-N8: the words for this route - an FEA part has walls to measure, no openings
-        return preview_hold(_stored_check, time.time(),
-                            fea=_fc.stage_route(_stored_check, session.messages) == _fc.STAGE_FEA)
+        return preview_hold(_stored_check, time.time(), fea=_stage == _fc.STAGE_FEA)
     for _ in range(5):
         if not _held_now():
             break
@@ -1110,10 +1121,10 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
         _stored_check = await asyncio.to_thread(_read_json, check_object_key(str(session_id), "scout.json")) or {}
     if (_held := _held_now()):
         raise HTTPException(409, _held)
-    # AN FEA PART is the user's words' to say (application/purpose_map), never the form's: the
+    # AN FEA PART is the route's to say (Opus's on its part, the user's words otherwise), never the form's: the
     # part itself is meshed, so there is no fluid, no opening and no flow to confirm
     from meshpipeline.application import fea_check
-    _fea = fea_check.stage_route(_stored_check, session.messages) == fea_check.STAGE_FEA
+    _fea = fea_check.stage_route(_stored_check, session.messages, opus=_opus_route) == fea_check.STAGE_FEA
     body = body.model_copy(update={
         "check_mode": THERMAL_CHECK if _stored_check.get("check_mode") == THERMAL_CHECK
         else fea_check.STAGE_FEA if _fea else ""})
@@ -1140,7 +1151,8 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
         from meshpipeline.application import shell_check, surface_check
         # SURF-6: a surface file is a shell by what it is, at the thickness the user's words gave (None: not set)
         _view = surface_check.view(facts, session.messages, live=_live)
-        if _view is None:
+        if _view is None and not _owned:
+            # (not on Opus's part: a shell Opus does not mesh is its set_route, and the part is then not its own)
             try:
                 await asyncio.to_thread(shell_check.start_if_asked, str(session_id), owner_id, facts=facts,
                                         messages=session.messages, interpretation=interpretation)
@@ -1199,17 +1211,20 @@ async def confirm_measured(session_id: uuid.UUID, body: ConfirmIn, owner_id: str
     elif body.input_kind is None or body.flow is None:
         raise HTTPException(422, "Say what the file is (input_kind) and whether the fluid flows "
                                  "through it or around it (flow).")
-    if not body.check_mode:
+    if not body.check_mode and not _owned:
         # FLOW-said: a flow the user stated in words is never replaced by the preview's default, nor declared
-        # through the part with its ends unknown - one plain line, the way on in it
+        # through the part with its ends unknown - one plain line, the way on in it. Off Opus's part only: Opus
+        # reads "through it" itself, sets the stage's flow (engineer/ws_tools/stage_flow) and asks for the ends
         from meshpipeline.application.geometry_confirmation import said_flow_held
         held = said_flow_held(body.flow, body.openings, _stored_check, session.messages)
         if held:
             raise HTTPException(409, held)
-    if not body.check_mode and body.flow == "internal":
+    if not body.check_mode and body.flow == "internal" and not _owned:
         # THE FLOW KIND BY RULE (INS-3): "through it" on a part with no inside to flow through, and
         # fewer than two openings on it, is asked about here - one plain question, with flowing
-        # around it the one-click way out - never a job that can only fail
+        # around it the one-click way out - never a job that can only fail. Off Opus's part only: there the
+        # measured inside and openings are Opus's to read (the turn's part facts), and its card holds Proceed until
+        # the inlet and outlet are known (card_press OPENINGS_FIRST) - no fixed question, no 409 dead end
         from meshpipeline.application.geometry_confirmation import flow_question
         _facts = _stored_check.get("facts") or {}
         question = flow_question(_facts.get("inside"), body.openings, _facts.get("surface"))

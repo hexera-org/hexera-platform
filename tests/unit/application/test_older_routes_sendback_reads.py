@@ -61,8 +61,10 @@ def test_a_kept_route_reads_its_own_measured_line():
 
 
 def test_on_opus_s_run_our_own_sentence_is_never_read_back_for_a_status(tmp_path):
-    rows = MRS.rows({"user_notes": _notes(), "openfoam_workspace": str(_opus_ws(tmp_path))}, remarks=[LINE])
-    assert rows[0]["status"] == "partly" and rows[0]["why_not"] == MRS.OPUS_UNMEASURED
+    # (whose run it is: pipeline/opus_run.owns, from the payload - an FEA solid; unconfirmed, never "not made")
+    rows = MRS.rows({**SOLID, "user_notes": _notes(), "openfoam_workspace": str(_opus_ws(tmp_path))}, remarks=[LINE])
+    assert rows[0]["status"] == MRS.UNCONFIRMED and rows[0]["why_not"] == MRS.OPUS_UNMEASURED
+    assert "try" not in rows[0]                                        # no fixed tip on Opus's row
     assert rows[0]["measured"] == [] and rows[0]["said"] == ""
 
 
@@ -81,5 +83,5 @@ def test_on_opus_s_run_words_with_no_row_of_opus_s_are_not_read_from_the_lines(t
     lines = ["You asked for finer elements on your part: its own size is halved."]
     kept = MRS.rows({"user_notes": notes}, remarks=lines)
     assert kept[0]["status"] == "done"                                 # a kept route: its own lines, as before
-    opus = MRS.rows({"user_notes": notes, "openfoam_workspace": str(_opus_ws(tmp_path))}, remarks=lines)
-    assert opus[0]["status"] == "partly" and opus[0]["why_not"] == MRS.OPUS_UNMEASURED
+    opus = MRS.rows({**SOLID, "user_notes": notes, "openfoam_workspace": str(_opus_ws(tmp_path))}, remarks=lines)
+    assert opus[0]["status"] == MRS.UNCONFIRMED and opus[0]["why_not"] == MRS.OPUS_UNMEASURED

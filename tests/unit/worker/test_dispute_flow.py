@@ -298,7 +298,13 @@ async def test_worker_dispute_with_purged_parent_is_told_never_failed_as_ours(tm
 
 # API endpoint  #
 
-def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: bool = True):
+#: THE PARENT'S UPLOAD IN THESE OLDER-PATH TESTS: an ECXML thermal model - a kept route with no Opus path (its own
+#: multi-region pipeline), so the older send-back path below is the one production runs for it. A CAD or triangle
+#: upload of the same flow is Opus's part (engineer_chat.owns) and never reaches it (test_an_owned_flow_part_...).
+KEPT_UPLOAD = SimpleNamespace(suffix_hint=".ecxml", original_filename="board.ecxml")
+
+
+def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: bool = True, upload=KEPT_UPLOAD):
     from contextlib import asynccontextmanager
 
     from fastapi import FastAPI
@@ -362,10 +368,14 @@ def _client(monkeypatch, parent_job, quota_error: str = "", *, linked_session: b
             return SimpleNamespace(id=_uuid.uuid4(), review_brief_txt="brief",
                                    intake_patches=[{"name": "aircraft", "type": "wall"}],
                                    dimensionality="3D", purpose="external_cfd",
-                                   input_kind="body-surface")
+                                   input_kind="body-surface", geometry_source=upload, job_id=job_id,
+                                   messages=[], user_notes=[], intake_gate={})
 
         async def get_for_owner(self, db, session_id, owner_id, *, organization_id=""):
             # (the send-back's look for Opus's part by the payload's session: none here, so the older path answers)
+            return None
+
+        async def append_message(self, db, session_id, role, content, **kw):
             return None
     monkeypatch.setattr(sr, "SessionRepository", FakeSessionRepo)
 
@@ -423,6 +433,33 @@ def _succeeded_job():
                            # the run's own record of what it was approved with; the route reads
                            # it only when the session has moved on from this run
                            dispatch_payload=None)
+
+
+def test_an_owned_flow_part_never_reaches_the_older_send_back_path(monkeypatch):
+    """The same flow parent from a STEP upload is Opus's part (the real engineer_chat.owns): the send-back is Opus's
+    turn (api/v1/simulation._to_opus) - no run is dispatched by the older path and no word rule reads the marks."""
+    from unittest.mock import AsyncMock
+
+    import meshpipeline.api.v1.chat as chat
+    import meshpipeline.api.v1.simulation as sim
+    from meshpipeline.application import change_request as CR
+    parent = _succeeded_job()
+    client, dispatched, _ = _client(monkeypatch, parent,
+                                    upload=SimpleNamespace(suffix_hint=".step", original_filename="wing.step"))
+    asked = AsyncMock(return_value=SimpleNamespace(reply="", engineer_reply="k1"))
+    monkeypatch.setattr(chat, "_engineer_reply", asked)
+    monkeypatch.setattr(sim, "_tied_marks", lambda sid, flags: ([], False))
+    monkeypatch.setattr(sim, "_card_of", AsyncMock(return_value=None))
+
+    def _refused(*a, **k):
+        raise AssertionError("a word rule read the send-back on Opus's part")
+    for name in ("asks_change", "size_step", "one_place_words", "card_rows"):
+        monkeypatch.setattr(CR, name, _refused)
+    r = client.post(f"/api/v1/simulation/{parent.id}/dispute", headers={"X-User-Id": "user-1"},
+                    json={"flags": [{"x": 1.0, "y": 2.0, "z": 3.0, "note": "finer here"}], "comment": ""})
+    assert r.status_code in (200, 202), r.text
+    assert r.json()["kind"] == sim.KIND_OPUS
+    assert asked.await_count == 1 and not dispatched
 
 
 def test_dispute_endpoint_dispatches_with_parent_context(monkeypatch):

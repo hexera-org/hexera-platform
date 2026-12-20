@@ -302,7 +302,7 @@ async def test_finish_checks_the_stored_bytes_and_answers_what_step_file_answers
     resp = await _finish(upload_id)
     assert resp.status_code == 200, resp.text
     out = resp.json()
-    assert set(out) == {"session_id", "step_filename", "intake_greeting", "trace"}
+    assert set(out) == {"session_id", "step_filename", "intake_greeting"}
     assert out["step_filename"] == "wing.step"
     assert out["intake_greeting"] == upload_mod.UPLOAD_ACKNOWLEDGEMENT
 
