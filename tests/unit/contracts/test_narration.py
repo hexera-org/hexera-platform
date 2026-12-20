@@ -147,13 +147,6 @@ def test_the_plans_group_names_are_not_said_twice_plural():
         "2 capped corner areas, the finest 0.7 mm.", "4 round areas, the finest 0.7 mm."]
 
 
-def test_a_retry_says_why_and_never_a_leaky_reason():
-    assert N.retry_line(2, {"words": "a degenerate element, so the next pass grows sizes more gently."}) == \
-        "The last try missed a quality check · trying again: a degenerate element, so the next pass grows sizes more gently"
-    line = N.retry_line(3, {"words": "the next pass uses gmsh's other 3D algorithm (HXT)."})
-    assert line.startswith("The last try missed a quality check") and not N.leaks(line)
-
-
 def test_astep_publishes_only_plain_lines_of_a_known_kind():
     rec = _Rec()
 
@@ -225,18 +218,6 @@ def test_a_beat_before_any_stage_says_nothing():
         await asyncio.sleep(0.01)
     asyncio.run(go())
     assert rec.said == []
-
-
-def test_a_retry_says_the_pass_records_own_reason_in_plain_words():
-    from meshpipeline.contracts import narration as N
-    line = N.retry_line(2, {"words": "Smaller elements where 40 elements in the ribs fell short."},
-                        "5 flat or inside-out element(s) could not be mended in place")
-    assert line == ("5 flat or inside-out elements could not be mended in place · trying again: smaller elements "
-                    "where 40 elements in the ribs fell short")
-    # no measure's name, no exit code; no reason keeps the plain fact
-    assert N.reason_words("its worst element (SICN -0.01) is not above 0") == "An element came out flat or inside-out"
-    assert N.reason_words("no mesh came back (exit 3)") == "No mesh came back"
-    assert N.retry_line(2, None).startswith("The last try missed a quality check · trying again")
 
 
 def test_a_mended_pass_says_how_many_and_where():

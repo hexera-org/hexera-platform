@@ -13,7 +13,7 @@ import pytest
 from meshpipeline.cad.shape_traits import ShapeTraits
 from meshpipeline.contracts import decision_record as dr
 from meshpipeline.engines import fitness as F
-from meshpipeline.engines.home_turf import first_pick_holds, row_problems
+from meshpipeline.engines.home_turf import first_pick_group, row_problems
 from meshpipeline.engines.registry import get_spec
 from meshpipeline.pipeline import engine_fallback as lad
 
@@ -92,7 +92,7 @@ def test_a_fluid_domain_upload_stays_on_todays_meshers():
     tube = {**PART, "input_kind": "fluid-domain"}
     rec = _rec(tube, engines=["snappy", "cfmesh", "bodyfit"])
     assert rec.engine != "bodyfit" and rec.fit_of("bodyfit").rule not in ("ENG-12", "ENG-16")
-    assert not first_pick_holds(get_spec("bodyfit"), "internal", tube)
+    assert first_pick_group(get_spec("bodyfit"), "internal", tube) < 0
 
 
 def test_flow_through_a_cad_part_goes_to_hex_core_first_and_todays_meshers_follow():

@@ -49,7 +49,8 @@ STAGES: dict[str, tuple[str, str]] = {
     "patches":      ("export",  "Naming the boundaries"),
     "checking":     ("check",   "Checking the cells"),
     "returning":    ("export",  "Sending the finished mesh back"),
-    # the FEA ladder's last rung (engines/fea_tetwild): its fill, its improvement rounds, its face names
+    # fTetWild's stages (engines/fea_tetwild.mesh_into): its fill, its improvement rounds, its face names. No product
+    # route runs mesh_into since the FEA ladder's last rung (LAD-fea-9) went on 20 Dec; the CAD repair runs only its binary
     "ftetwild":           ("fill",   "Filling the volume a second way"),
     "ftetwild_improving": ("check",  "Improving the elements, round by round"),
     "ftetwild_sizing":    ("check",  "Refining the elements to the sizes asked for"),
@@ -242,33 +243,6 @@ def plan_lines(decisions: list[dict] | None, *, limit: int = 3) -> list[str]:
         if len(out) >= limit:
             break
     return out
-
-
-def retry_line(n: int, lever: dict | None, reason: str = "") -> str:
-    """Why the next attempt runs, and what it does: "<why the last try was thrown away> · trying again: <the lever's own
-    sentence>" - the pass record's own reason (engines/fea_ladder.retry_reason) when it has one, else "The last try
-    missed a quality check". No attempt numbers: the run box numbers its attempts."""
-    why = reason_words(reason) or "The last try missed a quality check"
-    words = plain(soften(str((lever or {}).get("words") or "")))
-    if words:
-        return f"{why} · trying again: {words[:1].lower()}{words[1:].rstrip('.')}"
-    return f"{why} · trying again with smaller sizes where it fell short"
-
-
-def reason_words(reason: str | None) -> str:
-    """A pass record's `retry_reason` as the run box says it: one plain clause, capitalised - no exit code, no measure's
-    name ("its worst element (SICN -0.02) is not above 0" reads "An element came out flat or inside-out"). '' when
-    there is none, or it does not read plainly."""
-    r = " ".join(str(reason or "").split())
-    if not r:
-        return ""
-    r = re.sub(r"\s*\(exit [^)]*\)", "", r)
-    if re.match(r"^its worst element\b", r, re.I):
-        r = "an element came out flat or inside-out"
-    r = r.replace("element(s)", "elements").replace(" - too many", ", too many")
-    r = re.sub(r"^1 flat or inside-out elements\b", "1 flat or inside-out element", r)
-    line = plain(soften(r))
-    return f"{line[:1].upper()}{line[1:]}".rstrip(".") if line else ""
 
 
 #: a CAD face's OWN name, never said to the user: "Face_12", "Part_2_Face_14", "Region_3" (owner, 10 Dec: "next near
@@ -718,8 +692,8 @@ def pass_words(n: int, most: int) -> str:
 
 
 __all__ = ["ATTEMPTS_UNIT", "KINDS", "MAX_CHARS", "MENDED_UNIT", "QUALITY_TITLE", "amended", "atry", "mended_line",
-           "reason_words", "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
+           "review_notes", "where_words", "wrap_note", "quality_facts", "STAGES", "UNKNOWN_STAGE", "again_words", "asay", "astep", "count_noun", "leaks",
            "machine_words",
-           "pass_words", "plain", "plan_lines", "quality_line", "retry_line", "review_line", "cfd_plan_lines",
+           "pass_words", "plain", "plan_lines", "quality_line", "review_line", "cfd_plan_lines",
            "grid_plan_lines", "layer_cover_words", "length_words", "soften",
            "stage_words", "still_words"]

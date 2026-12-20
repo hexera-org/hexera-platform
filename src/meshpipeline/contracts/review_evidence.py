@@ -106,13 +106,6 @@ class SpatialInspectionRequirement:
     kind: TargetKind
 
 
-# The union an axis may declare. Closed: a new requirement kind is a visible contract change.
-EvidenceRequirement = (
-    HardGateRequirement | MetricRequirement | RenderViewRequirement
-    | RenderTargetRequirement | SpatialInspectionRequirement
-)
-
-
 class CommandKind(str, Enum):
 
  # rendering commands: each MUST return a validated EvidenceItem
@@ -133,15 +126,9 @@ class CommandKind(str, Enum):
     CONFIGURE_SESSION = "configure_session"
 
 
-RENDERING_COMMANDS: frozenset[CommandKind] = frozenset({
-    CommandKind.SELECT_VIEW, CommandKind.INSPECT_TARGET, CommandKind.TOGGLE_ENTITY,
-    CommandKind.GO_TO_COORDINATES, CommandKind.CAMERA_OP, CommandKind.APPLY_CLIP,
-    CommandKind.CAPTURE,
-})
-"""Commands that MUST produce a validated image. The lifecycle refuses a non-evidence result
-from any of these - otherwise a failed render could hide behind a "successful" session update."""
-
 NON_RENDERING_COMMANDS: frozenset[CommandKind] = frozenset({CommandKind.CONFIGURE_SESSION})
+"""Commands that produce no image. Every OTHER command MUST produce a validated image: the lifecycle refuses a
+non-evidence result from any of them - otherwise a failed render could hide behind a "successful" session update."""
 
 
 @dataclass(frozen=True)

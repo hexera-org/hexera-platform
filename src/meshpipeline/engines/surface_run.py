@@ -536,7 +536,6 @@ def sizing_wall(size_mm: float) -> float:
 #: close" by one share (cad/surface_model.CLOSED_HOLD_SHARE), one sewing unit (MESH-1e) and one face test (MESH-1d);
 #: should the two still disagree - the solid route made no solid and sent the file here, and here its faces close -
 #: the part is not handed back: with a shell asked for, its faces are meshed as the part's skin, and the user is told
-BETWEEN_ROUTES_RULE = "SURF-19"
 BETWEEN_ROUTES_WHY = ("its faces close, but no solid could be made of them, and a shell was asked for: the faces are "
                       "meshed as the part's skin")
 
@@ -547,7 +546,6 @@ BETWEEN_ROUTES_WHY = ("its faces close, but no solid could be made of them, and 
 #: a sheet's volume, the mid-faces of the paired skins are meshed as a surface (SURF-20b: sewn, cleaned and closed
 #: as any surface). The thickness is the measured distance between the two sides, unless the user gave one.
 TWO_SKINS = True
-TWO_SKINS_RULE = "SURF-20"
 ROUTE_SOLID, ROUTE_MIDS = "sewn into a solid", "mid-faces of the pairs"
 #: the solid file SURF-20a writes into the workspace (the shell run reads it)
 SKINS_SOLID = "two_skins_solid.brep"

@@ -107,11 +107,6 @@ def test_the_tool_work_marker_counts_each_call_until_its_thread_really_ends(tmp_
     assert not executor.tool_work_running(tmp_path)
 
 
-def test_the_rules_are_listed_with_the_time_rules():
-    assert "TIME-26" in set(W.TIME_RULES)
-    assert bcfg.BUILDER_LOOP_TIMEOUT > 0
-
-
 # #
 # TIME-27: with a kept mesh in hand, the whole attempt ends by the hand-back time
 # #

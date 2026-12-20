@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.engineer.ports import Recorded, last_tool_result, reply
+from meshpipeline.engineer.ports import Recorded, reply
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea
 from meshpipeline.engineer.session import Caps, EngineerSession
 
@@ -79,4 +79,11 @@ def session(folder: Path, cad: Path, engineer: Recorded, checker: Recorded, **ca
 
 
 def result(messages: list[dict[str, Any]], tool: str) -> dict[str, Any]:
-    return last_tool_result(messages, tool)
+    """The newest result of a tool in the conversation, parsed (recorded replies read numbers from it)."""
+    for m in reversed(messages):
+        if m.get("role") == "tool" and m.get("name") == tool:
+            try:
+                return json.loads(m.get("content") or "{}")
+            except json.JSONDecodeError:
+                return {}
+    return {}

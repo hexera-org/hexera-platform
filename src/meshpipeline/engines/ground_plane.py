@@ -14,8 +14,8 @@ GROUND_ROLE = "wall"
 #: The axis the ground lies across when nothing says which way is up: a file drawn +z up, whose
 #: floor is the box's z-min face.
 VERTICAL_AXIS = 2
-#: The rule the floor's place answers to (docs/RULES.md).
 FLOOR_RULE = "INS-9"
+#: The floor's place answers to INS-9 (docs/RULES.md).
 #: The floor of a +z-up file: (axis, side) of the far-field box face the ground is.
 DEFAULT_FLOOR = (VERTICAL_AXIS, "min")
 
@@ -124,5 +124,5 @@ def manifest_is_grounded(manifest: dict | None) -> bool:
     return any(is_ground(n, r) for n, r in (m.get("patch_types") or {}).items())
 
 
-__all__ = ["DEFAULT_FLOOR", "FLOOR_RULE", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "from_up_frame", "ground_patch_name", "to_up_frame", "up_word",
+__all__ = ["DEFAULT_FLOOR", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "from_up_frame", "ground_patch_name", "to_up_frame", "up_word",
            "ground_rule", "is_ground", "is_ground_word", "manifest_is_grounded"]

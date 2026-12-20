@@ -26,8 +26,6 @@ from meshpipeline.engineer.ws_tools import versions as V
 
 from .test_study_lead_proceed_route import JOB, POINTS, SID, _study, plan_up, route  # noqa: F401
 
-START_GATE = True
-
 #: ten ways of saying go
 GO = ["okay go", "looks good", "yes", "start", "mesh it now", "Proceed", "go ahead and build it", "yep, do all three",
       "approved", "I press proceed, start the mesh right now"]

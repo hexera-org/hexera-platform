@@ -8,8 +8,8 @@ The hex core's result said "The air away from the body is filled with cubes, wit
 layers" on meshes with 4.8% cubes (the car with wheels) and none at all (the Windsor body on the ground, the cube fill
 having stopped), and the internal meshes - no cubes ever - were shown under the same engine name (lab, 3 Dec: tee 0%
 hexahedra, 81% prisms, 19% tetrahedra; reducer 0 / 36 / 64; Windsor on the ground 0 / 49 / 50). The result now carries
-the census by cell kind and says it in one line; the cubes are named only when they are CUBES_SHARE_MIN of the cells
-or more.
+the census by cell kind and says it in one line; the cubes are named only when the mesh has a cube core
+(has_cube_core, below).
 
 LAD-cfd-tmp3 (placeholder id): a layered mesh is shown under the hex core's name only when it has a cube core - by
 what a person sees in a cut through it: its cubes fill CORE_VOLUME_MIN of the mesh's volume (where the engine measured
@@ -26,9 +26,6 @@ KINDS = ("hexahedra", "prisms", "tetrahedra", "pyramids", "polyhedra")
 #: the plain word for each kind
 WORDS = {"hexahedra": "hexahedra", "prisms": "prisms", "tetrahedra": "tetrahedra", "pyramids": "pyramids",
          "polyhedra": "polyhedra"}
-#: the hex core's cubes are named (the cubes sentence, the engine line) only when they are at least this share of the
-#: cells (%): under it the mesh is its layer prisms and tetrahedra, whatever volume the few large cubes fill
-CUBES_SHARE_MIN = 10.0
 
 
 def census(quality: Mapping | None) -> dict:
@@ -48,11 +45,6 @@ def census(quality: Mapping | None) -> dict:
 def pct(c: Mapping | None, kind: str) -> float:
     row = (c or {}).get(kind) or {}
     return float(row.get("pct") or 0.0)
-
-
-def has_cubes(c: Mapping | None) -> bool:
-    """Whether the hex core's cubes are a real share of the cells (CUBES_SHARE_MIN)."""
-    return pct(c, "hexahedra") >= CUBES_SHARE_MIN
 
 
 RULE_NAMING = "LAD-cfd-tmp3"
@@ -156,8 +148,6 @@ def line(c: Mapping | None, *, layered: bool = False, volume: Mapping | None = N
 
 
 RULE_NO_CORE = "LAD-cfd-tmp23"
-
-
 def no_core_reason(filler: Mapping) -> str:
     """LAD-cfd-tmp23: why a hex core run ended with no cubes, in plain words (the filler record's own words, else what
     its reason says)."""
@@ -169,6 +159,6 @@ def no_core_reason(filler: Mapping) -> str:
     return "the cube fill could not be built for this part"
 
 
-__all__ = ["CORE_VOLUME_MIN", "volume_cubes_pct", "RULE_NO_CORE", "no_core_reason", "CUBES_SHARE_MIN", "FILL_CUBES_MIN", "KINDS", "NO_CORE_WORDS", "RULE", "RULE_NAMING", "census", "engine_words",
-           "fill_cubes_pct", "has_cube_core", "has_cubes", "line", "pct", "plan_lead", "planned_engine_words",
+__all__ = ["CORE_VOLUME_MIN", "volume_cubes_pct", "no_core_reason", "FILL_CUBES_MIN", "KINDS", "NO_CORE_WORDS", "RULE", "census", "engine_words",
+           "fill_cubes_pct", "has_cube_core", "line", "pct", "plan_lead", "planned_engine_words",
            "NO_CORE_PURPOSES"]

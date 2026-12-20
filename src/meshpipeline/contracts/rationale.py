@@ -112,15 +112,6 @@ async def ageometry_admission(publish: ExecutionEventPublisher, *, accepted: boo
                     detail or "the input could not be used as a meshing surface")
 
 
-def builder_configuration(publish: Any, *, ready: bool, detail: str = "") -> None:
-    if ready:
-        _say(publish, "The mesh configuration is complete and ready to run.",
-             detail or "every value the engine requires is present and self-consistent")
-    else:
-        _say(publish, "The mesh configuration needs a correction before it can run.",
-             detail or "a required value is missing or inconsistent")
-
-
 async def abuilder_configuration(publish: ExecutionEventPublisher, *, ready: bool,
                                  detail: str = "") -> None:
     if ready:
@@ -132,11 +123,6 @@ async def abuilder_configuration(publish: ExecutionEventPublisher, *, ready: boo
 
 
 # reviewer
-
-
-def reviewer_evidence_incomplete(publish: Any, *, detail: str = "") -> None:
-    _say(publish, "The review could not be completed, so no verdict was reached.",
-         detail or "the reviewer did not gather enough evidence to judge the mesh")
 
 
 async def areviewer_evidence_incomplete(publish: ExecutionEventPublisher, *,

@@ -64,8 +64,6 @@ def test_each_step_is_noted_in_order_with_its_own_numbers(tmp_path):
     assert [s["key"] for s in got] == ["midsurface", "sizing", "shell_faces"]
     assert got[1]["words"] == "Setting the element sizes: about 2,430 elements planned"
     assert (got[2]["n"], got[2]["of"], got[2]["unit"]) == (93, 93, "faces")
-    # the newest is also the stage now, for the readers that look only at that
-    assert mesher_stage.read_noted(tmp_path)["key"] == "shell_faces"
 
 
 def test_steps_are_read_on_from_where_the_last_look_stopped(tmp_path):

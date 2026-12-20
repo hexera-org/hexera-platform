@@ -16,8 +16,6 @@ from meshpipeline.engineer import ws_registry as WR
 
 from .test_study_lead_proceed_route import SID, _study, plan_up, route  # noqa: F401
 
-START_GATE = True        # (the real gate: tests/unit/conftest)
-
 
 def _replaced(route) -> list[tuple]:  # noqa: F811
     return [(c["kind"], c["ref"], c["buttons"]) for c in route.lead.cards if c.get("state") == "replaced"]

@@ -7,7 +7,6 @@ from pathlib import Path
 import pytest
 
 from meshpipeline.sandbox.foam_case_guard import (
-    FOAM_GUARD_REJECT_RC,
     scan_case_dicts,
 )
 
@@ -131,11 +130,6 @@ def test_reason_never_leaks_scanned_file_contents(tmp_path):
     reason = scan_case_dicts(tmp_path)
     assert reason is not None
     assert secret not in reason, "the refusal reason leaked the included-file target/contents"
-
-
-def test_reject_rc_is_negative_safe_sentinel():
-    assert FOAM_GUARD_REJECT_RC == -2
-    assert FOAM_GUARD_REJECT_RC < 0
 
 
 # ONE implementation, shared by every OpenFOAM engine (no drift)

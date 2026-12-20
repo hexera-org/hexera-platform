@@ -25,7 +25,6 @@ from meshpipeline.application import shell_check
 from .test_live_card_rule import GO
 from .test_study_lead_proceed_route import JOB, SID, route  # noqa: F401
 
-START_GATE = True
 #: the real check (the harness switches it on for Opus's sessions; the older routes read it as production does)
 APPLIES = EC.applies
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")

@@ -19,7 +19,6 @@ from tests.unit.training._capture_corpus import (
 
 from meshpipeline.capture.events import (
     EventLog,
-    format_report,
 )
 
 CAPTURE_OWNER = "owner-training-tests"
@@ -243,21 +242,6 @@ def test_is_export_ready_false_even_with_five_phases_complete(capture_authority,
     seed_events(capture_authority, CAPTURE_OWNER, "job-nf", _all_phases_retry_job("job-nf"))
     report = EventLog("job-nf", owner_id=CAPTURE_OWNER).validate_completeness()
     assert report.is_export_ready is False
-
-
-def test_format_report_shows_reviewer_complete(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr", _successful_job_full_reviewer("job-fr"))
-    report = EventLog("job-fr", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "reviewer" in text
-    assert "complete" in text
-
-
-def test_format_report_shows_correct_remaining_gap_count(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fc", _all_phases_retry_job("job-fc"))
-    report = EventLog("job-fc", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert str(len(report.gaps)) in text
 
 
 def test_node_reviewer_return_still_contains_reviewer_result():

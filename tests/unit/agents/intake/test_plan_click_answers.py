@@ -49,7 +49,7 @@ def _click(face, text=""):
 
 
 def test_the_rule_id_is_cited():
-    assert PT.CLICK_RULE == UN.RULE_CLICK_ANSWERS == "NOTE-22"
+    assert PT.CLICK_RULE == "NOTE-22"
 
 
 @pytest.mark.parametrize("text", ["", "this one", "here", "that hole", "these", "this one please", "That's the one",

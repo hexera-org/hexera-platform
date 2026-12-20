@@ -66,22 +66,6 @@ def test_the_once_per_run_rule_holds_on_the_execution_route(monkeypatch):
     assert len(inner.calls) == 1, "the same conclusion was narrated twice on one publisher"
 
 
-def test_the_synchronous_route_is_unchanged_for_its_existing_callers():
-    inner = _Recorder()
-    R.builder_configuration(inner, ready=True)
-    R.builder_configuration(inner, ready=True)
-    assert inner.calls == [("rationale", "The mesh configuration is complete and ready to run.",
-                           "every value the engine requires is present and self-consistent")]
-
-
-def test_a_publisher_that_cannot_publish_never_breaks_the_synchronous_route():
-    class _Broken(_Recorder):
-        def rationale(self, *a, **k):
-            raise RuntimeError("redis is down")
-
-    R.builder_configuration(_Broken(), ready=True)          # observability never costs a mesh
-
-
 # authorization
 
 
@@ -165,29 +149,12 @@ def test_only_the_builder_closure_has_adopted_the_execution_route():
 def test_every_existing_say_caller_still_uses_the_synchronous_route():
     callers = [n for n in ast.walk(TREE)
                if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_say"]
-    assert len(callers) == 13, (  # 13 since builder_mesh_ready left with its one producer (20 Dec)
-        f"the synchronous rationale surface changed: {len(callers)} _say calls, expected 13")
+    assert len(callers) == 10, (
+        f"the synchronous rationale surface changed: {len(callers)} _say calls, expected 10")
     assert isinstance(EventPublisher, type) or True
 
 
 # builder configuration - the second template the builder-publisher closure reaches
-
-
-@pytest.mark.parametrize("ready", [True, False])
-@pytest.mark.parametrize("detail", ["", "the far-field is too small"])
-def test_both_configuration_routes_say_exactly_the_same_thing(monkeypatch, ready, detail):
-    sync_inner = _Recorder()
-    R.builder_configuration(sync_inner, ready=ready, detail=detail)
-
-    async_inner = _Recorder()
-    _bind(monkeypatch, own=_Own(job_id=async_inner.job_id))
-    asyncio.run(R.abuilder_configuration(OwnershipCheckedPublisher(async_inner),
-                                         ready=ready, detail=detail))
-
-    assert len(sync_inner.calls) == 1 and len(async_inner.calls) == 1
-    assert sync_inner.calls == async_inner.calls, (
-        f"the two configuration routes differ\n  sync : {sync_inner.calls}\n"
-        f"  async: {async_inner.calls}")
 
 
 def test_the_configuration_once_per_run_rule_holds_on_the_execution_route(monkeypatch):

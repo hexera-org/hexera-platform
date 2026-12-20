@@ -4947,19 +4947,6 @@
   "roots": []
  },
  {
-  "context": "cad/ingest/surface.py::_looks_ascii::search#1|NotAPublisher|not-a-publisher|",
-  "path": "cad/ingest/surface.py",
-  "qualname": "_looks_ascii",
-  "semantic": "search",
-  "method": "search",
-  "ordinal": 1,
-  "receiver": "re",
-  "authority": "NotAPublisher",
-  "lifecycle": "not-a-publisher",
-  "gated_required": false,
-  "roots": []
- },
- {
   "context": "cad/ingest/units.py::_3mf_unit::search#1|NotAPublisher|not-a-publisher|",
   "path": "cad/ingest/units.py",
   "qualname": "_3mf_unit",

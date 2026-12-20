@@ -141,15 +141,15 @@ def test_user_limit_stops_only_at_the_users_own_limit():
         "The volume fill was stopped at the 60-minute limit you set, so the mesh made so far was kept.")
 
 
-def test_step_stuck_carries_the_record_and_plain_words():
+def test_a_stuck_step_is_said_in_plain_words():
     clk = FakeClock()
     w = pw.Watch("wrap", clock=clk)
     clk.advance(w.window_s)
     assert w.stuck() is pw.Verdict.stalled
-    err = pw.StepStuck(w.record())
-    assert err.record.verdict == "stalled"
+    rec = w.record()
+    assert rec.verdict == "stalled"
     for word in ("snappy", "gmsh", "Netgen", "HXT", "OpenCASCADE", "Traceback", "Error"):
-        assert word not in str(err)
+        assert word not in rec.sentence()
 
 
 # ------------------------------------------------------------------------------------ child processes (ChildWatch)

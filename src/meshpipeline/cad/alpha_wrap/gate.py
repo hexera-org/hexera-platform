@@ -57,8 +57,6 @@ REDO_ROUNDS = 6
 #: past it. INT-tmp48: the hex core's own callers pass none - the passes are bounded by their COUNTS of moves and
 #: watched (a stall or a crawl stops them, never a clock)
 GATE_SECONDS = 1200.0
-#: INT-tmp48: the gate is a step of the wrap (progress_watch "wrap": the gate's longest single step was measured there)
-GATE_KIND = "wrap"
 GATE_PLAIN = "clean-up of the wall"
 #: REPEATABLE: the undersize pass is bounded by a COUNT of moves, never by the clock (a pass cut by its deadline gave
 #: two different glider walls from the same file on a busy and a quiet machine: 31,941 and 32,359 collapses); about 6

@@ -28,7 +28,6 @@ from meshpipeline.engineer.ws_tools import early_turn
 from .test_live_card_rule import _up, live  # noqa: F401
 from .test_study_lead_proceed_route import SID, route  # noqa: F401
 
-START_GATE = True
 STEP = source_ref(owner_id="alice", filename="bracket.step", source_id="22222222-2222-4222-8222-222222222222")
 
 

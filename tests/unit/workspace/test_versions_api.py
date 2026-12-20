@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests import _press as press
 
 from meshpipeline.api.security import org_dep, owner_dep
 from meshpipeline.application import version_service as VS
@@ -66,7 +67,8 @@ def _tag(env, n, number, facts=None):
     async def go():
         env.build(n, facts=facts or S.CAR_FACTS, files=S.CAR_FILES)
         got = await VS.propose(SID, name="Wing", build=n, number=number, bundle=["all"], key_numbers=["cells"])
-        return await VS.make(SID, got["proposal"])
+        with press.version(got["proposal"]):
+            return await VS.make(SID, got["proposal"])
     return asyncio.run(go())
 
 

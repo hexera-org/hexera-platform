@@ -208,8 +208,7 @@ def facts(workspace) -> dict:
         "resolution_short": list(fea.get("resolution_short") or []),
         "limit": fea.get("limit"),
         "set_aside": {"elements": aside.get("elements"), "cusp": aside.get("cusp_elements"),
-                      "micro": aside.get("micro_elements"),
-                      "ftetwild_slivers": _m(aside.get("ftetwild_slivers")).get("elements")},
+                      "micro": aside.get("micro_elements")},
         "straightened": q.get("fea_straightened"),
         # PLAN-fea-6 measured: how smoothly the size changes between neighbours (engines/fea_grading.py)
         "size_jump": dict(_m(q.get("fea_size_jump"))) or None,

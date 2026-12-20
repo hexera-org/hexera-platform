@@ -12,6 +12,12 @@ from meshpipeline.engines.gates import GateCtx
 from meshpipeline.engines.snappy import flow_gates as SG
 
 
+def _passage_of_stls(paths, **kw) -> dict:
+    """The radius statistics of a staged wall, read the way the sizing reads it ({} when nothing reads)."""
+    field = P.passage_field_of_stls(paths, **kw)
+    return {} if field is None else P.radius_stats(field[2])
+
+
 def _cylinder(radius=0.05, length=1.0, n_around=24, n_along=40):
     th = np.linspace(0, 2 * np.pi, n_around, endpoint=False)
     xs = np.linspace(0, length, n_along)
@@ -59,16 +65,16 @@ def test_the_staged_wall_is_read_open_from_a_point_found_via_the_ports(tmp_path)
     deep = P.interior_from_ports(np.asarray(tube.points), np.asarray(cap.points),
                                  [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
     assert np.linalg.norm(deep[1:]) < 0.005 and 0.05 < deep[0] < 0.95, deep
-    r = P.passage_of_stls([tmp_path / "wall.stl"], cap_paths=[tmp_path / "caps.stl"],
-                          port_centroids=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    r = _passage_of_stls([tmp_path / "wall.stl"], cap_paths=[tmp_path / "caps.stl"],
+                         port_centroids=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
     assert 0.04 < r["p05"] <= r["median"] < 0.06, r  # half the 100 mm bore, end to end
     # a point inside the WALL MATERIAL (what the tessellation hands a hollow solid) must not
     # be what orients the chords: the ports win over it
-    r2 = P.passage_of_stls([tmp_path / "wall.stl"], interior_point=[0.5, 0.0501, 0.0],
-                           cap_paths=[tmp_path / "caps.stl"],
-                           port_centroids=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    r2 = _passage_of_stls([tmp_path / "wall.stl"], interior_point=[0.5, 0.0501, 0.0],
+                          cap_paths=[tmp_path / "caps.stl"],
+                          port_centroids=[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
     assert r2 == r
-    assert P.passage_of_stls([tmp_path / "missing.stl"], interior_point=[0, 0, 0]) == {}
+    assert _passage_of_stls([tmp_path / "missing.stl"], interior_point=[0, 0, 0]) == {}
 
 
 def test_a_wall_of_separately_wound_pieces_is_oriented_before_the_chords_are_cast(tmp_path):
@@ -95,7 +101,7 @@ def test_a_wall_of_separately_wound_pieces_is_oriented_before_the_chords_are_cas
     radial = centres[:, 1:] / np.linalg.norm(centres[:, 1:], axis=1, keepdims=True)
     assert (np.einsum("ij,ij->i", cn[:, 1:], radial) > 0.9).all(), "every piece must point out"
     pv.PolyData(P2, np.hstack([np.full((len(F2), 1), 3), F2]).ravel()).save(str(tmp_path / "wall.stl"))
-    r = P.passage_of_stls([tmp_path / "wall.stl"], port_centroids=ports)
+    r = _passage_of_stls([tmp_path / "wall.stl"], port_centroids=ports)
     assert 0.04 < r["p05"] <= r["median"] < 0.06, r
 
 
@@ -111,7 +117,7 @@ def test_a_flanged_wall_is_read_on_its_bore_skin_only(tmp_path):
     caps = pv.PolyData(pts_in, np.hstack([np.full((2 * 48, 1), 3), faces_in[-(2 * 48):]]).ravel())
     caps.save(str(tmp_path / "caps.stl"))
     ports = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]]
-    r = P.passage_of_stls([tmp_path / "wall.stl"], cap_paths=[tmp_path / "caps.stl"], port_centroids=ports)
+    r = _passage_of_stls([tmp_path / "wall.stl"], cap_paths=[tmp_path / "caps.stl"], port_centroids=ports)
     assert 0.04 < r["p05"] <= r["median"] < 0.06, r    # half the bore, not the 9 mm skin gap
     skin_pts, skin_faces = P.cavity_skin(wall_pts, wall_faces, [caps])
     radii = np.linalg.norm(skin_pts[np.unique(skin_faces)][:, 1:], axis=1)
@@ -274,7 +280,7 @@ def test_the_polymesh_boundary_is_read_from_its_files_alone(tmp_path):
     from tests.foam_fixtures import write_row_of_hexes
     pm = tmp_path / "constant" / "polyMesh"
     write_row_of_hexes(pm)
-    pts, faces = P.boundary_triangles_of_polymesh(pm)
+    pts, faces = P.boundary_of_polymesh(pm)[:2]
     assert len(pts) == 16, "a row of three unit hexes has every point on its boundary"
     assert len(faces) == 2 * 14, "fourteen boundary quads, fanned into two triangles each"
     assert faces.min() == 0 and faces.max() == 15
@@ -283,7 +289,7 @@ def test_the_polymesh_boundary_is_read_from_its_files_alone(tmp_path):
     # every wall point of a one-cell duct is a corner, whose chord runs the diagonal: half of
     # a unit cross-section, up to sqrt(2)/2
     assert 0.3 < out["passage_radius"]["median"] <= 0.7072, "half of a unit cross-section"
-    wpts, wfaces = P.boundary_triangles_of_polymesh(pm, wall_only=True)
+    wpts, wfaces = P.boundary_of_polymesh(pm, wall_only=True)[:2]
     assert len(wfaces) == 2 * 12 and len(wpts) == 16, "the twelve side quads are the wall"
 
 

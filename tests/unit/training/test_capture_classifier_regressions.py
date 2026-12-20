@@ -15,7 +15,6 @@ from tests.unit.training._capture_corpus import (
 
 from meshpipeline.capture.events import (
     EventLog,
-    format_report,
 )
 
 CAPTURE_OWNER = "owner-training-tests"
@@ -218,25 +217,3 @@ def test_is_export_ready_false_even_with_four_phases_complete(capture_authority,
     report = EventLog("job-nf", owner_id=CAPTURE_OWNER).validate_completeness()
     assert report.is_export_ready is False
     assert len(report.gaps) > 0
-
-
-def test_format_report_shows_classifier_complete(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr", _retry_job_full("job-fr"))
-    report = EventLog("job-fr", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "classifier" in text
-    assert "complete" in text
-
-
-def test_format_report_shows_correct_remaining_gap_count(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fc", _retry_job_full("job-fc"))
-    report = EventLog("job-fc", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert str(len(report.gaps)) in text
-
-
-def test_format_report_shows_na_for_no_retry_job(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fna", _successful_no_retry_job("job-fna"))
-    report = EventLog("job-fna", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "n/a" in text

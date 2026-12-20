@@ -1172,10 +1172,9 @@ def _file_safe(name: str) -> str:
 
 # ------------------------------------------------------------------- a bounded child run ----
 #: How long the geometry check waits for the split before it keeps its face-by-face reading (seconds; VER-25's
-#: check, not the hex core's). STAGE_BUDGET_S: kept for a caller that passes it; INT-tmp48: the internal staging
-#: (stage_bounded) passes none - its split runs under its progress watch, stopped only on a stall or a crawl.
+#: check, not the hex core's). INT-tmp48: the internal staging
+#: (stage_bounded) passes no budget - its split runs under its progress watch, stopped only on a stall or a crawl.
 CHECK_BUDGET_S = 120.0
-STAGE_BUDGET_S = 600.0
 #: INT-tmp48: the split is a CAD step (progress_watch "cad_surface")
 SPLIT_KIND = "cad_surface"
 SPLIT_PLAIN = "finding of the fluid inside the parts"
@@ -1443,7 +1442,7 @@ def main(argv: list[str]) -> int:
     return 0
 
 
-__all__ = ["CHECK_BUDGET_S", "MAX_FACES", "MAX_TRIANGLES", "STAGE_BUDGET_S", "Extraction", "ExtractionError",
+__all__ = ["CHECK_BUDGET_S", "MAX_FACES", "MAX_TRIANGLES", "Extraction", "ExtractionError",
            "Passage", "Port", "candidate_caps", "closed_pieces", "part_pieces", "extract", "from_triangles", "match_declared", "parts_of",
            "run_bounded", "stage", "stage_bounded", "touching_parts"]
 

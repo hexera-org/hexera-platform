@@ -360,14 +360,10 @@ def verdict(inputs: Mapping[str, Any]) -> tuple[str, str]:
     return OUTCOME_CLEAN, VER_CLEAN
 
 
-#: the rules a verdict can name, by outcome
-VERDICT_RULES = {OUTCOME_CLEAN: VER_CLEAN, OUTCOME_CONCERNS: VER_CONCERNS,
-                 OUTCOME_FAIL: VER_FAIL, OUTCOME_WRONG_PROBLEM: VER_WRONG_PROBLEM}
-
-
 # #
 # the replay
 # #
+
 
 # #
 # TIME: the guards (contracts/work_limits decides; these name and replay it)
@@ -491,7 +487,7 @@ __all__ = ["DELIVERY_ONLY_ONE", "DELIVERY_RULES", "REPLAYERS", "RULES_VERSION", 
            "engine_pick_source", "record", "replay", "sentences", "switch", "switch_rule",
            "switch_source",
            "OUTCOME_CONCERNS", "OUTCOME_FAIL", "OUTCOME_CLEAN", "OUTCOME_WRONG_PROBLEM",
-           "STAGE_VERDICT", "VERDICT_RULES", "VER_CONCERNS", "VER_FAIL", "VER_CLEAN",
+           "STAGE_VERDICT", "VER_CONCERNS", "VER_FAIL", "VER_CLEAN",
            "VER_WRONG_PROBLEM", "WRONG_PROBLEM_CHECKS", "WRONG_PROBLEM_GATES", "failed_gating",
            "limit_met", "missed_limits", "verdict",
            "STAGE_GUARD", "STAGE_WORK_LIMIT", "guard", "work_limit"]

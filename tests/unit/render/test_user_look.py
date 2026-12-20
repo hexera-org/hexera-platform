@@ -78,7 +78,6 @@ def test_a_wall_takes_the_body_copper_first_and_the_other_patches_follow_in_orde
 def test_the_copy_sits_beside_its_picture(tmp_path):
     assert UL.user_path(tmp_path / "004.png") == tmp_path / "004.user.png"
     assert UL.user_path(tmp_path / "cad_compare_body.png").name == "cad_compare_body.user.png"
-    assert UL.is_user_copy(UL.user_path("a/b.png")) and not UL.is_user_copy("a/b.png")
 
 
 def test_the_gradient_runs_near_black_charcoal_at_the_top_to_warm_charcoal_at_the_foot():

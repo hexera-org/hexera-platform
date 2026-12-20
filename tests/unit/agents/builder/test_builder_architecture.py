@@ -84,8 +84,8 @@ def test_builder_package_does_not_import_terminal_or_scheduling_authority():
 
 
 def test_active_tools_are_a_subset_of_the_dispatchable_set():
-    from meshpipeline.engines.registry import all_engine_names
-    for engine in all_engine_names():
+    from meshpipeline.engines.registry import ENGINE_CATALOG
+    for engine in ENGINE_CATALOG:
         for t in tools._active_tools(engine):
             name = t.get("function", {}).get("name")
             # configure_mesh's engine palette IS configure_mesh (same dispatch name)

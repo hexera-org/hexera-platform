@@ -8,7 +8,6 @@ from types import SimpleNamespace
 import pytest
 from PIL import Image
 
-from meshpipeline.api.schemas.chat import MAX_ATTACHMENTS
 from meshpipeline.application import chat_attachments as ca
 
 SID = uuid.UUID("abab1111-2222-4222-b222-abababababab")
@@ -51,10 +50,6 @@ def _pdf(text: str | None = "Bore cell size 2 mm", pages: int = 1, password: str
     out = io.BytesIO()
     w.write(out)
     return out.getvalue()
-
-
-def test_the_limit_per_message_is_the_schemas():
-    assert ca.MAX_PER_MESSAGE == MAX_ATTACHMENTS
 
 
 @pytest.mark.parametrize("data,what", [

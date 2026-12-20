@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests import _press as press
 
 from meshpipeline.application import version_service as VS
 
@@ -37,7 +38,8 @@ async def _tag(env, n=14, *, name="Wing", number="1.0", facts=None, bundle=("all
         env.build(n, facts=facts or S.CAR_FACTS, files=S.CAR_FILES)
     got = await VS.propose(SID, name=name, build=n, number=number, note="Study best.", bundle=list(bundle),
                            key_numbers=list(keys))
-    return await VS.make(SID, got["proposal"])
+    with press.version(got["proposal"]):
+        return await VS.make(SID, got["proposal"])
 
 
 async def test_a_proposal_alone_tags_nothing(env):
@@ -85,7 +87,8 @@ async def test_the_files_survive_the_builds_clean_up(env):
 async def test_making_twice_gives_the_one_version(env):
     env.build(14, facts=S.CAR_FACTS, files=S.CAR_FILES)
     got = await VS.propose(SID, name="Wing", build=14, number="1.0", bundle=["mesh"])
-    a = await VS.make(SID, got["proposal"])
+    with press.version(got["proposal"]):
+        a = await VS.make(SID, got["proposal"])
     b = await VS.make(SID, got["proposal"])
     assert a["id"] == b["id"] and len(env.records.versions) == 1
 

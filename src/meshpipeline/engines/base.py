@@ -41,17 +41,7 @@ logger = logging.getLogger(__name__)
 #                          shipped as the mesh_bundle artifact.
 # Enforcement points, in code: (1) pipeline.executor + run_gates; (2) agents.
 # reviewer / reviewer_metric via llm_router.call_reviewer_with_tools; (3) the
-# delivery gate guarded by executor_success. This constant is the WRITTEN source
-# of truth those points implement; it is not a second implementation.
-VALIDATED_STANDARD = (
-    "A mesh is validated & ready iff: (1) executor_success - every applicable "
-    "validation axis (integrity, quality, solvability, conformance) passed; AND "
-    "(2) the reviewer's accepted findings derived PASS (same submit_findings "
-    "protocol for every engine; modality is engine-declared and justified); AND "
-    "(3) the engine's declared deliverable was produced and shipped. The bar is "
-    "identical across engines; only the CONCRETE check per axis, the applicable "
-    "quality metrics, and the review modality vary by mesh type."
-)
+# delivery gate guarded by executor_success.
 
 
 class ValidationAxis(str, Enum):

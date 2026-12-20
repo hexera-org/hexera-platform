@@ -53,7 +53,6 @@ logger = logging.getLogger(__name__)
 
 # the rule IDs (docs/RULES.md); cited where each decision is made
 PLAN_GAP_LOCAL = "PLAN-cfd-1"
-PLAN_PORTS = "PLAN-cfd-2"
 PLAN_ROUTE_BIG = "PLAN-cfd-3"
 LAD_RUNG = "LAD-cfd-1"
 LAD_AFTER_SWITCH = "LAD-cfd-2"
@@ -903,7 +902,7 @@ def note_lines(c: Mapping) -> list[str]:
 __all__ = ["CELL_LIMIT_PROVES", "ROOM_SHARE", "cite_plan", "ENGINE_BETTER_OF_TWO", "GATES_THAT_ARE_ROWS", "MISS_TIE",
            "attempt_choice", "choice_line", "engine_choice", "near_misses", "standing_order", "verdict_context", "verdict_standing",
            "gate_cell_limit", "LADDER_FILE", "LAD_AFTER_SWITCH", "LAD_CELL_LIMIT", "LAD_DELIVER_SOUND", "LAD_RUNG",
-           "NOTE_GATES", "NOTE_KINDS", "OVER_CELL_LIMIT", "PLAN_GAP_LOCAL", "PLAN_PORTS",
+           "NOTE_GATES", "NOTE_KINDS", "OVER_CELL_LIMIT", "PLAN_GAP_LOCAL",
            "PLAN_ROUTE_BIG", "PORT_CELLS_ACROSS", "RESOLUTION_SHORT", "RUNG_CAP", "RUNG_FACTORS",
            "HELD_PLANS", "SOUND_KEY", "STATE_KEY", "better_earlier_sound", "caveat", "current_rung", "deliverable_sound", "fact_for",
            "factor_of", "is_note_gate", "ladder_of", "next_ladder", "note_caveats", "note_lines",

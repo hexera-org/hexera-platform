@@ -21,8 +21,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 RULE = "INT-tmp45"
-#: INT-tmp46: the rule of the intake's answer to a click
-ANSWER_RULE = "INT-tmp46"
+# INT-tmp46: the rule of the intake's answer to a click
 #: the send text of the one click back to the openings (the stage shows the part again, its openings to mark)
 REMARK_SEND = "mark the openings again"
 #: every send text this build's ways use - each answered by the intake (agents/intake/message._settle_remark)
@@ -94,5 +93,5 @@ def answered_send(text: str) -> str:
     return said if said in SENDS else ""
 
 
-__all__ = ["ANSWER_RULE", "OFFER_KIND", "REMARK_SEND", "RULE", "SENDS", "WAY_KEY", "answered_send", "click",
+__all__ = ["OFFER_KIND", "REMARK_SEND", "RULE", "SENDS", "WAY_KEY", "answered_send", "click",
            "offer_of", "sentence", "way", "way_of"]

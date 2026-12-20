@@ -263,14 +263,9 @@ def test_a_criterion_refuses_to_judge_a_non_finite_measurement():
 
 
 def test_the_engine_spec_validates_its_own_declared_parameters():
-    from meshpipeline.engines.registry import validate_engine_params
-
     for engine in EXPECTED_ENGINES:
         spec = get_spec(engine)
-        assert spec.param_problems({}) == validate_engine_params(engine, {}), (
-            f"{engine}: the by-name entry point disagrees with the spec's own check")
         bogus = {"definitely_not_a_param": "x"}
-        assert spec.param_problems(bogus) == validate_engine_params(engine, bogus)
         assert any("unknown param" in p for p in spec.param_problems(bogus))
 
 

@@ -50,7 +50,7 @@ _CFMESH = [
      "improving", "improving cell quality"),
     (re.compile(r"^(Renumbering the mesh|Renaming boundary patches)", re.M), "balancing", "finishing up"),
 ]
-#: TIME-29 (engines/cfmesh/budgets.PROGRESS_RULE): A RUNNING cfMESH STEP SAYS HOW FAR IT IS, from the tool's own log -
+#: TIME-29 (engines/cfmesh/budgets.py): A RUNNING cfMESH STEP SAYS HOW FAR IT IS, from the tool's own log -
 #: which part of the wall layers it is on, the optimiser's pass of its passes, and the bad faces still left. The wing
 #: of 4 Dec sat 22 minutes in its layer step with the line saying only "Building boundary layers".
 _CFMESH_LAYER_PARTS = [
@@ -195,18 +195,6 @@ def read_steps(workspace, offset: int = 0) -> tuple[list[dict], int]:
     return out, int(offset) + end
 
 
-def read_noted(workspace) -> dict | None:
-    """The step the mesher in `workspace` noted itself (`note`), with its count and words; None when it noted none.
-    For a run whose every step is noted (the shell route: engines/shell_progress), so an older log in the workspace
-    is never taken for its stage."""
-    import json
-    try:
-        step = json.loads((Path(workspace) / STAGE_FILE).read_text())
-    except (OSError, ValueError):
-        return None
-    return _noted(step) if isinstance(step, dict) else None
-
-
 def _noted(step: dict) -> dict | None:
     if not step.get("key"):
         return None
@@ -284,4 +272,4 @@ def read_stage(workspace) -> dict | None:
         return None
 
 
-__all__ = ["STAGE_FILE", "STEPS_FILE", "note", "read_noted", "read_stage", "read_steps"]
+__all__ = ["STAGE_FILE", "STEPS_FILE", "note", "read_stage", "read_steps"]

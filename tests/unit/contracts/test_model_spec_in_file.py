@@ -34,7 +34,7 @@ def nothing_written(monkeypatch):
 
 @pytest.fixture
 def all_written(monkeypatch):
-    monkeypatch.setattr(MS, "DECK_WRITTEN", frozenset(MS.DECK_PIECES))
+    monkeypatch.setattr(MS, "DECK_WRITTEN", frozenset({"bolts", "contact", "supports", "gravity", "forces", "loads", "analysis", "materials"}))
 
 
 def test_deck_rows_are_not_applied_while_the_file_holds_the_mesh_only(nothing_written):

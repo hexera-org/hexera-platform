@@ -14,9 +14,6 @@ from types import SimpleNamespace
 import pytest
 
 import meshpipeline.application.study_service  # noqa: F401 - the card and Opus suite needs it
-
-START_GATE = True        # (the real gate: tests/unit/conftest)
-
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
 from meshpipeline.api.v1 import chat, chat_card

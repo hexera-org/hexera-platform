@@ -36,7 +36,7 @@ _PRICES: dict[str, tuple[float, float, float]] = {
 # prompt cache, above the fresh-input rate. Read 2026-11-23 from the standard-tier table of
 # developers.openai.com/api/docs/pricing (columns "30m write" / "12h write"): gpt-6-astra $12.50 / $25.00
 # against $10.00 input, i.e. 1.25x and 2.5x. A model that reports cache writes but has no row here is
-# UNPRICED FOR WRITES (see `cache_write_unpriced`): the current page no longer lists gpt-5.6-sol/terra/luna
+# UNPRICED FOR WRITES (`_CACHE_WRITE_UNPRICED`): the current page no longer lists gpt-5.6-sol/terra/luna
 # at all, so their write rates are not discoverable and are deliberately NOT inferred from the astra ratio.
 #
 # The two columns are (SHORT-TTL write, LONG-TTL write), whatever the provider calls them: Anthropic's are the
@@ -115,11 +115,6 @@ def price_for(provider: str, model: str) -> tuple[float, float, float]:
 def cache_write_prices(provider: str, model: str) -> tuple[float, float] | None:
     """(30-minute, 12-hour) cache-write USD per 1M tokens, or None when none is confirmed."""
     return _CACHE_WRITE_PRICES.get(f"{provider}:{model}")
-
-
-def cache_write_unpriced() -> list[str]:
-    """Models that report cache writes and have no confirmed write rate: their spend is under-counted."""
-    return sorted(_CACHE_WRITE_UNPRICED - set(_CACHE_WRITE_PRICES))
 
 
 def estimate_cost(provider: str, model: str, *, input_tokens: int, output_tokens: int,

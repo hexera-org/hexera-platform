@@ -150,9 +150,19 @@ def test_a_failed_review_names_its_typed_axes_in_readable_words():
 
 
 def test_a_review_that_could_not_conclude_implies_no_verdict():
+    import asyncio
+
     from meshpipeline.contracts import rationale as R
-    s = _Sink()
-    R.reviewer_evidence_incomplete(s)
+
+    class _Execution:
+        def __init__(self):
+            self.events = []
+
+        async def arationale(self, conclusion, because):
+            self.events.append({"conclusion": conclusion, "because": because})
+
+    s = _Execution()
+    asyncio.run(R.areviewer_evidence_incomplete(s))
     said = s.events[-1]
     assert "no verdict" in said["conclusion"].lower()
     for forbidden in ("PASS", "FAIL", "passed", "failed the"):

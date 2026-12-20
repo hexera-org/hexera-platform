@@ -717,9 +717,8 @@ def confirmed_reference_length_typed(session_id: str) -> bool | None:
     return True if isinstance(record, dict) and record.get("reference_length_typed") is True else None
 
 
-#: WRAP-7 / INS-54: the holes the user marked "not an opening" on the stage reach the run, so a run that builds the
-#: fluid by the inside wrap closes the ones that open into it (the staging seals every opening not declared already)
-CLOSED_HOLES_RULE = "INS-54"
+# WRAP-7 / INS-54: the holes the user marked "not an opening" on the stage reach the run, so a run that builds the
+# fluid by the inside wrap closes the ones that open into it (the staging seals every opening not declared already)
 
 
 def closed_holes_of(record) -> list[dict]:
@@ -980,7 +979,6 @@ PREVIEW_HOLD_S = 60.0
 #: about 4 minutes, not a few seconds. The words name what is still measured ON THIS ROUTE and how long Proceed can be
 #: held at most; the hold is counted from when the preview was first stored (`preview_at`), never from the check's
 #: latest write (a naming landed on the preview, the size choice stored on it: each rewrite restarted the minute)
-RULE_HOLD_WORDS = "CHAT-N8"
 STILL_MEASURING = ("Still measuring your part: its openings and the clean check are not in yet. It goes on by itself "
                    "in {s} s at most, with or without them.")
 STILL_MEASURING_FEA = ("Still measuring your part: its walls and the clean check are not in yet. It goes on by itself "

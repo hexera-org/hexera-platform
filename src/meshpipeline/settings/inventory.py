@@ -125,6 +125,44 @@ REMOVED: dict[str, str] = {
     "UPLOAD_STAGING_ROOT": _RETIRED_DATA_LAYOUT,
     "RUNTIME_DATA_ROOT": _RETIRED_DATA_LAYOUT,
     "RUNTIME_SAMPLES_DIR": _RETIRED_DATA_LAYOUT,
+    # The older-routes clean-out (20 Dec). Each switched or tuned a path that is gone; a stale value is dropped at
+    # deploy (create-api-service.sh OPT_IN_DROPPABLE) and named here at startup, never silently ignored.
+    "DEEPSEEK_API_KEY":
+        "deleted with the DeepSeek provider. No route can resolve to it; set the key of the provider your routes use.",
+    "DEEPSEEK_BASE_URL":
+        "deleted with the DeepSeek provider.",
+    "DEEPSEEK_MODEL":
+        "deleted. It was intake's capture provenance under an old name; the job record takes intake's model from "
+        "its route (INTAKE_MODEL).",
+    "REVIEWER_MODEL":
+        "deleted. The job record takes the reviewer's model from its route (VISUAL_REVIEWER_MODEL).",
+    "GEOMETRY_CHECK_ENABLED":
+        "deleted. Every upload is read; there is no switch to turn the part check off.",
+    "CFD_WRAP_ENABLED":
+        "deleted with the CFD wrap rung (LAD-cfd-5). A flow part's wrapped wall is the hex core's own attempt "
+        "(BODYFIT_WRAPPED_ATTEMPT_MAX_S).",
+    "CFD_WRAP_TIME_S":
+        "deleted with the CFD wrap rung (LAD-cfd-5).",
+    "LAYER_CAVEAT_FLOOR_PCT_EXTERNAL":
+        "deleted with the external snappy caveated-delivery rule. The AI mesh engineer reviews an external flow "
+        "mesh's layers itself.",
+    "LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT":
+        "deleted with the external snappy caveated-delivery rule.",
+    "FEA_AI":
+        "deleted. The user's notes on an FEA part are read by the model; no flag switches in a rules reading.",
+    "FEA_MMG":
+        "deleted. The FEA quality post-pass (MESH-mmg-1) always runs where it applies; it had no off switch "
+        "worth keeping.",
+    "FEA_SHAPE_MEND":
+        "deleted. The FEA stretched-element mend (LAD-fea-20) always runs where it applies.",
+    "FEA_SHORT_ALONG":
+        "deleted. A narrow CAD face is always held against the size planned along it (MESH-24).",
+    "BUILDER_NULL_CHOICES_SLEEP":
+        "deleted. Nothing waited on it any more.",
+    "PLANNER_TOTAL_TIMEOUT_SECONDS":
+        "deleted. Nothing read it; a run's whole time is PIPELINE_TOTAL_TIMEOUT_SECONDS.",
+    "INTAKE_GREETING_ON_UPLOAD":
+        "deleted. What is said after an upload is the AI mesh engineer's, not a fixed greeting.",
 }
 
 

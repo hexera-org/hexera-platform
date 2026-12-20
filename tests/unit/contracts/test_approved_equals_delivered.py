@@ -420,7 +420,7 @@ def world(monkeypatch, tmp_path):
                         lambda *_a, **_k: LengthUnit.metre)
     monkeypatch.setattr("meshpipeline.cad.thin_features.thin_refinement_boxes",
                         lambda *_a, **_k: [])
-    for fn in ("passage_of_stls", "choose_passage_radius", "port_radius_stats"):
+    for fn in ("choose_passage_radius", "port_radius_stats"):
         monkeypatch.setattr(f"meshpipeline.engines.passage.{fn}", lambda *_a, **_k: {})
     monkeypatch.setattr("meshpipeline.engines.passage.staged_passage_field",
                         lambda *_a, **_k: None)

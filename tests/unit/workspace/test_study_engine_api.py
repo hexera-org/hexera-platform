@@ -9,6 +9,7 @@ import uuid
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests import _press as press
 
 import meshpipeline.contracts.workspace  # noqa: F401
 from meshpipeline.api.v1.workspace import deps
@@ -66,7 +67,8 @@ def test_a_part_with_no_study_lists_an_empty_list(client):
 
 def test_a_study_comes_with_its_rounds_and_workers(client):
     st = _study()
-    SS.start_round(st.id, why="A map of 2.", briefs=[{"commands": [], "mode": "as_set"}] * 2)
+    with press.study(st.id):
+        SS.start_round(st.id, why="A map of 2.", briefs=[{"commands": [], "mode": "as_set"}] * 2)
     r = client.get(f"/api/v1/parts/{SID}/studies/{st.id}")
     assert r.status_code == 200
     d = r.json()
@@ -103,7 +105,8 @@ def test_a_picture_name_that_is_not_a_kept_picture_is_refused(client):
 def test_the_list_answers_quickly_for_many_studies(client):
     for i in range(40):
         st = _study(name=f"Study {i} with a long name to read cleanly at 1280 px wide")
-        SS.start_round(st.id, why="map", briefs=[{"commands": [], "mode": "as_set"}] * 2)
+        with press.study(st.id):
+            SS.start_round(st.id, why="map", briefs=[{"commands": [], "mode": "as_set"}] * 2)
     t0 = time.perf_counter()
     r = client.get(f"/api/v1/parts/{SID}/studies")
     assert r.status_code == 200 and len(r.json()["studies"]) == 40

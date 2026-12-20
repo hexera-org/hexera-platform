@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import meshpipeline.events as E
-from meshpipeline.trace.labels import GENERIC, SAFE_LABELS, known_tools, public_label
+from meshpipeline.trace.labels import DETERMINISTIC_LABELS, GENERIC, SAFE_LABELS, public_label
 from meshpipeline.trace.policy import (
     RAW,
     SAFE,
@@ -255,7 +255,7 @@ def test_every_production_tool_has_an_approved_public_label():
         "submit_requirements", "propose_engine_selection", "confirm_engine_selection",
         "recommend_compatible_engines", "preview_selected_admission", "submit_findings",
     }
-    missing = sorted(roster - known_tools())
+    missing = sorted(roster - set(SAFE_LABELS) - set(DETERMINISTIC_LABELS))
     assert not missing, f"production tools with no safe public label: {missing}"
 
 

@@ -23,11 +23,11 @@ def test_capabilities_declare_their_flow_topologies():
 
 def test_validate_rejects_topology_now_that_it_is_not_a_param():
     assert any("unknown param 'topology'" in p for p in
-               ec.validate_engine_params("cfmesh", {"topology": "internal"}))
+               ec.get_spec("cfmesh").param_problems({"topology": "internal"}))
     assert any("unknown param 'topology'" in p for p in
-               ec.validate_engine_params("snappy", {"topology": "external"}))
+               ec.get_spec("snappy").param_problems({"topology": "external"}))
     # an engine with no declared params validates an empty dict cleanly
-    assert ec.validate_engine_params("cfmesh", {}) == []
+    assert ec.get_spec("cfmesh").param_problems({}) == []
 
 
 def test_resolve_engine_params_returns_engine_native_only_never_topology():

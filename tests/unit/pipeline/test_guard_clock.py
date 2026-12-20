@@ -221,4 +221,3 @@ def test_a_passage_rescue_trip_does_not_stop_the_attempt_s_finished_mesh_being_j
                         guard_s=316.0, same_on_replay=True)
     assert X._guard_trip({"engine": "cfmesh"}, tmp_path) == {}
     assert not W.ends_attempt({"rule": "TIME-14"}) and W.ends_attempt({"rule": "TIME-3"})
-    assert "TIME-14" in W.TIME_RULES

@@ -27,10 +27,8 @@ from typing import Any
 RULE_CHANGE_RUN = "VER-9"
 #: VER-10: each mark is tied to the CAD face(s) under it, in the upload's own frame and unit
 RULE_MARK_FACES = "VER-10"
-#: VER-11: words that only doubt the mesh keep the reviewer's re-inspection, with marks it can show
-RULE_DOUBT_REVIEW = "VER-11"
-#: VER-12: the reply to a change request is written by the model, under the plan step's guard
-RULE_REPLY = "VER-12"
+# VER-11: words that only doubt the mesh keep the reviewer's re-inspection, with marks it can show
+# VER-12: the reply to a change request is written by the model, under the plan step's guard
 
 #: what a request is, as the route answers it
 KIND_CHANGE = "change"      # a new run with the requirement added
@@ -63,9 +61,8 @@ SMALL_FACE_SHARE = 4.0
 #: the most faces one request ties (face_pick.MAX_PICKS, the plan step's own cap)
 MAX_FACES = 20
 
-#: VER-any1: with "rebuild", any words that are not plainly a doubt or a question about the mesh start a change run -
-#: no list of words decides what counts as a change (application/mark_asks.plainly_doubt)
-RULE_ANY_WORDS = "VER-any1"
+# VER-any1: with "rebuild", any words that are not plainly a doubt or a question about the mesh start a change run -
+# no list of words decides what counts as a change (application/mark_asks.plainly_doubt)
 # words that name ONE place, in the singular (NOTE-21's sense)
 _ONE_PLACE = re.compile(r"\b(?:this|that|the)\s+(?:\w+\s+)?(?:hole|bore|fillet|edge|face|notch|corner|spot|area|"
                         r"region|slot|boss|rib|wall|groove|chamfer)\b(?!s)", re.I)
@@ -221,8 +218,7 @@ def resolve_marks(fm, flags: Sequence[Mapping], *, scale: float = 1.0, span_fact
     return out
 
 
-#: CHAT-llm13: a change asked in the chat goes as one mark per picked face, as the Changes box sends a picked face
-RULE_CHAT_CHANGE = "CHAT-llm13"
+# CHAT-llm13: a change asked in the chat goes as one mark per picked face, as the Changes box sends a picked face
 
 
 def flags_of_picked(faces: Sequence[Mapping], *, span_factor: float, limit: int = 20) -> list[dict]:
@@ -835,10 +831,10 @@ def said_in_chat(comment: Any, *, marks: int, where: str = "") -> str:
     return f"{words}\n\n{note}" if words else note
 
 
-__all__ = ["RULE_CHAT_CHANGE", "flags_of_picked", "RULE_PICKED_FACES", "RULE_PIN_ENGINE", "delivered_engine", "mark_notes", "picked_faces",
+__all__ = ["flags_of_picked", "RULE_PICKED_FACES", "RULE_PIN_ENGINE", "delivered_engine", "mark_notes", "picked_faces",
            "ACCEPT_REPLY", "BUILT_MESH_KINDS", "KIND_ASK", "KIND_CANNOT", "KIND_CHANGE", "KIND_REVIEW", "MAX_FACES",
-           "REWORK_ENGINES", "RULE_CANNOT_HERE", "cannot_here", "nothing_else_asked", "RULE_CHANGE_RUN", "RULE_DOUBT_REVIEW",
-           "RULE_MARK_FACES", "RULE_REPLY", "SIZE_STEP_COARSER", "SIZE_STEP_FINER", "SMALL_FACE_SHARE", "UPLOAD_GONE",
+           "REWORK_ENGINES", "RULE_CANNOT_HERE", "cannot_here", "nothing_else_asked", "RULE_CHANGE_RUN",
+           "RULE_MARK_FACES", "SIZE_STEP_COARSER", "SIZE_STEP_FINER", "SMALL_FACE_SHARE", "UPLOAD_GONE",
            "CHANGE_BRIEF_HEAD", "ChangeFacts", "MarkFaces", "brief_line", "changed_from",
            "change_note", "change_payload", "faces_of", "is_change", "marks_of", "minutes_of", "one_place_words",
            "plain_reply", "radius_of", "resolve_marks", "review_payload", "said_in_chat", "separate_spots", "size_step",

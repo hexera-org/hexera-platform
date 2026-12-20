@@ -52,9 +52,6 @@ WALL_TARGET = 1_200_000
 
 #: the second budget pass's wall against the target, measured (the Camaro: 1,579,258 for 1,200,000)
 SECOND_PASS_FACTOR = 1.3
-#: WALL-tmp21: the coarser second pass is run only with at least this much of the re-mesh's time left (else the first
-#: pass's wall is kept, as when the second pass fails)
-SECOND_PASS_MIN_S = 20.0
 #: WALL-tmp2 (engines/bodyfit/wrapped_run.RULE_FIT): the second pass aims under the largest wall the caller's time can
 #: layer and fill - never a step-aside on size alone; a wall more than this many times coarser than mmgs's first pass
 #: (the plan's own coarsening limit, engines/bodyfit/plan.MAX_COARSEN) is said as much coarser than planned
@@ -97,9 +94,6 @@ class StepAside(RuntimeError):
 
 #: triangles per unit of (size**2) of area: an equilateral triangle of side s has area 0.433 s**2
 TRI_AREA = 0.433
-#: INT-tmp48: mmgs is a step of the wrap (progress_watch "wrap": its single steps were measured inside the wrap stage)
-REMESH_KIND = "wrap"
-REMESH_PLAIN = "remeshing of the wall"
 SMOOTH_ROUNDS = 20
 MMGS = ("mmgs_O3", "/opt/mmg/bin/mmgs_O3")
 

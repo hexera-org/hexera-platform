@@ -1054,18 +1054,6 @@ def remark(sec: Mapping | None, line: str) -> str:
     return f"From your notes: {line}{tail}" if off else line
 
 
-def size_remark(sec: Mapping | None, line: str) -> str:
-    """The plan's line about a size for the whole mesh ("You asked for 4-12 mm elements on the whole mesh: ..."), led
-    by where the sizes came from; unchanged with no standard, for any other line, or when the notes set them all."""
-    if not line or "the whole mesh" not in line or not isinstance(sec, Mapping) or not sec.get("standard"):
-        return line
-    rows = ((sec.get("requirements") or {}).get("rows") or []) if isinstance(sec.get("requirements"), Mapping) else []
-    got = {str(r.get("from")) for r in rows if r.get("field") in ("global", "min_edge", "max_edge")}
-    if got == {"settings"}:
-        return f"From your settings: {line}"
-    return f"From your settings and notes: {line}" if "settings" in got else line
-
-
 def decisions(sec: Mapping | None, stage: str = "notes") -> list[dict]:
     """The why-record entry of the merge (contracts/decision_record.cite shape): [] with no standard."""
     std = (sec or {}).get("standard") if isinstance(sec, Mapping) else None
@@ -1224,5 +1212,5 @@ __all__ = ["ELSEWHERE_WORDS", "MAX_CHARS", "OFF_WORDS", "PICKS", "QUADS", "RULE_
            "RULE_STAGE", "SAVE_WAIT_S", "SOURCE", "STAGE_KEY", "STATE_KEY", "TRIANGLES", "UNREAD_WORDS", "checked",
            "switch_chosen", "switch_of",
            "decide", "decide_and_base", "decisions", "elements_of", "kept_reading", "key_of", "lines", "merge", "messages", "pick_of",
-           "read", "read_at_save", "remark", "size_remark", "snapshot", "snapshot_key", "stage", "stage_decisions", "standard_of",
+           "read", "read_at_save", "remark", "snapshot", "snapshot_key", "stage", "stage_decisions", "standard_of",
            "understood", "words_read"]

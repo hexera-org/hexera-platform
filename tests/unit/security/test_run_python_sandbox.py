@@ -49,7 +49,6 @@ def test_run_python_uses_jail_and_scan():
 
 def test_sandbox_has_landlock_fs_confinement():
     from meshpipeline.sandbox import sandbox_exec
-    assert isinstance(sandbox_exec.landlock_supported(), bool)
     assert hasattr(sandbox_exec, "_apply_landlock")
     # jail_preexec accepts a workspace_fd for Landlock confinement
     import inspect

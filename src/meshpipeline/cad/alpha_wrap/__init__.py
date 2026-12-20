@@ -26,11 +26,6 @@ every refusal says why and what to do (WRAP-6).
 """
 from __future__ import annotations
 
-RULE_CAPS = "WRAP-1"
-RULE_WRAP = "WRAP-2"
-RULE_PROJECT = "WRAP-3"
-RULE_REMESH = "WRAP-4"
-RULE_GATE = "WRAP-5"
 RULE_WORDS = "WRAP-6"
 
-__all__ = ["RULE_CAPS", "RULE_GATE", "RULE_PROJECT", "RULE_REMESH", "RULE_WORDS", "RULE_WRAP"]
+__all__ = ["RULE_WORDS"]

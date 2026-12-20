@@ -7,10 +7,9 @@ from tests.capture_authority import seed_events
 from tests.unit.training._jsonl_projection import log_from_path
 
 from meshpipeline.capture.events import (
+    _UNCONDITIONALLY_REQUIRED_EVENT_TYPES,
     EXPORT_FIELD_GAPS,
-    REQUIRED_EVENT_TYPES,
     EventLog,
-    format_report,
 )
 
 CAPTURE_OWNER = "owner-training-tests"
@@ -333,7 +332,7 @@ def test_empty_log_has_all_required_types_missing(tmp_path):
     path.parent.mkdir()
     path.write_text("")
     report = EventLog("job-empty", owner_id=CAPTURE_OWNER).validate_completeness()
-    assert set(report.missing_event_types) == REQUIRED_EVENT_TYPES
+    assert set(report.missing_event_types) == _UNCONDITIONALLY_REQUIRED_EVENT_TYPES | {"reviewer_run"}
 
 
 
@@ -419,32 +418,3 @@ def test_gaps_include_builder_fields(capture_authority, tmp_path):
     gap_text = "\n".join(report.gaps)
     assert "message history" in gap_text
     assert "tool call records" in gap_text
-
-
-
-def test_format_report_returns_non_empty_string(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr", _successful_job("job-fr"))
-    report = EventLog("job-fr", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert isinstance(text, str)
-    assert len(text) > 0
-
-
-def test_format_report_contains_job_id(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr2", _successful_job("job-fr2"))
-    report = EventLog("job-fr2", owner_id=CAPTURE_OWNER).validate_completeness()
-    assert "job-fr2" in format_report(report)
-
-
-def test_format_report_contains_export_ready_line(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr3", _successful_job("job-fr3"))
-    report = EventLog("job-fr3", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert "Export-ready: False" in text
-
-
-def test_format_report_lists_gap_count(capture_authority, tmp_path):
-    seed_events(capture_authority, CAPTURE_OWNER, "job-fr4", _successful_job("job-fr4"))
-    report = EventLog("job-fr4", owner_id=CAPTURE_OWNER).validate_completeness()
-    text = format_report(report)
-    assert str(len(EXPORT_FIELD_GAPS)) in text

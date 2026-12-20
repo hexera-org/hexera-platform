@@ -31,8 +31,6 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 RULE = "VER-any6"
-RULE_EVEN = "VER-any7"
-RULE_SMOOTH = "VER-any8"
 MODEL_NAME = "MarkIntent"
 #: the model's answer is waited for this long at most; past it the word rules' reading stands
 TIMEOUT_S = 90.0
@@ -494,6 +492,6 @@ SMOOTH_NEXT_BEST = ("This kind of mesh has no tool to smooth the sizes at a spot
 EVEN_SAID = "The size asked there was the size measured round it on the last mesh, {mm:.2g} mm."
 
 
-__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "ROUTES", "RULE", "RULE_EVEN", "RULE_SMOOTH", "SAY_INSTEAD",
+__all__ = ["CAN", "CANNOT", "EVEN_SAME", "MODEL_NAME", "ROUTES", "RULE", "SAY_INSTEAD",
            "checked", "fold", "items_of", "messages", "parse", "read", "read_sync", "resolve", "size_around_mm",
            "understood", "with_understood"]

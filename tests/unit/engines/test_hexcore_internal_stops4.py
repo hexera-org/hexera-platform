@@ -15,7 +15,6 @@ def test_a_wrap_started_late_holds_no_clock_at_all():
 
     from meshpipeline.cad.alpha_wrap import inside as IW
     from meshpipeline.cad.alpha_wrap import inside_stage as S
-    assert S.RULE_LATE_WRAP == "INT-tmp33"
     for gone in ("clocked", "CLOCK_FILE", "CLOCK_MIN_S", "LATE_WRAP_SHARE", "STAGE_SECONDS"):
         assert not hasattr(S, gone), gone
     assert "timeout_s" not in inspect.signature(S.stage_by_inside_wrap).parameters

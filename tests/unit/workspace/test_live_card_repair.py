@@ -22,8 +22,6 @@ from meshpipeline.engineer.ws_tools import card_repair as TOOL
 from .test_live_card_rule import KINDS, _up, live  # noqa: F401
 from .test_study_lead_proceed_route import JOB, SID, route  # noqa: F401
 
-START_GATE = True
-
 
 async def _choose(live, choice: str, card_id: str | None = None, revision: int | None = None):
     now = await live.card() or {}

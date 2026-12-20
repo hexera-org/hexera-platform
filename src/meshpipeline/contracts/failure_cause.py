@@ -193,16 +193,6 @@ _STOP_CLASS: dict[FailureCause, StopClass] = {
     FailureCause.REVIEW_INCOMPLETE: StopClass.INFRASTRUCTURE,
 }
 
-#: The words a user reads for each class - the half-sentence the attempt record carries.
-STOP_CLASS_WORDS: dict[StopClass, str] = {
-    StopClass.REFUSED_BY_DESIGN: "refused before building",
-    StopClass.MESHER_CRASHED: "the mesher stopped without a mesh",
-    StopClass.OUT_OF_BUDGET: "ran out of time or cells",
-    StopClass.CHECK_FAILED: "the mesh failed a check",
-    StopClass.REVIEW_REBUILD: "the review asked for a rebuild",
-    StopClass.INFRASTRUCTURE: "a failure on our side",
-}
-
 
 def stop_class_of(cause: object, *, review: bool = False,
                   infrastructure: bool = False) -> StopClass | None:
@@ -795,6 +785,6 @@ def _describe(cause: object, facts: Mapping | None = None, *,
     return "", ""
 
 
-__all__ = ["not_run_kind", "RETRY_SKIPPED_NOTE", "SEAM_CAUSES", "STOP_CLASS_WORDS", "FailureCause", "StopClass",
+__all__ = ["not_run_kind", "RETRY_SKIPPED_NOTE", "SEAM_CAUSES", "FailureCause", "StopClass",
            "as_cause", "clean_reason", "describe", "engine_who", "rebuild_over_limit", "retry_can_help",
            "review_stopped_reason", "stop_class_of"]

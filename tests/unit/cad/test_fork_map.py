@@ -103,16 +103,16 @@ def test_the_answer_is_the_same_to_the_last_bit_on_one_core_or_many(monkeypatch,
         return {"face": _tilted_face(i)}
 
     many = fmod.fork_map(made, list(range(30)), n_workers=3)
-    monkeypatch.setenv(fmod.WORKERS_ENV, "1")
+    monkeypatch.setenv("HEXERA_SHELL_WORKERS", "1")
     one = fmod.fork_map(made, list(range(30)))
     for i, (a, b) in enumerate(zip(many, one, strict=True)):
         assert _text(a["face"], tmp_path / f"a{i}.brep") == _text(b["face"], tmp_path / f"b{i}.brep")
 
 
 def test_one_worker_or_few_pieces_make_everything_here(monkeypatch):
-    monkeypatch.setenv(fmod.WORKERS_ENV, "1")
+    monkeypatch.setenv("HEXERA_SHELL_WORKERS", "1")
     assert fmod.workers(1000) == 1
-    monkeypatch.delenv(fmod.WORKERS_ENV)
+    monkeypatch.delenv("HEXERA_SHELL_WORKERS")
     assert fmod.workers(fmod.MIN_ITEMS - 1) == 1
 
 
@@ -129,8 +129,8 @@ def _container(monkeypatch, tmp_path, *, cpus: float | None, mem_gib: float | No
     """A fake container: the host has 32 cores and 128 GB (what /proc says inside one); its cgroup files - or none -
     in tmp_path."""
     real = fmod._read
-    monkeypatch.delenv(fmod.WORKERS_ENV, raising=False)
-    monkeypatch.delenv(fmod.MEMORY_ENV, raising=False)
+    monkeypatch.delenv("HEXERA_SHELL_WORKERS", raising=False)
+    monkeypatch.delenv("HEXERA_SHELL_MEMORY_MB", raising=False)
     monkeypatch.setattr(fmod, "CGROUP_ROOT", str(tmp_path))
     monkeypatch.setattr(fmod, "_available_mb", lambda: 128 * 1024.0)
     monkeypatch.setattr(fmod, "_cores", lambda: 32)
@@ -176,7 +176,7 @@ def test_no_cgroup_and_no_stated_memory_makes_no_pool(monkeypatch, tmp_path):
 
 def test_a_stated_memory_sizes_the_pool_where_no_cgroup_can_be_read(monkeypatch, tmp_path):
     _container(monkeypatch, tmp_path, cpus=None, mem_gib=None)
-    monkeypatch.setenv(fmod.MEMORY_ENV, "4096")
+    monkeypatch.setenv("HEXERA_SHELL_MEMORY_MB", "4096")
     assert fmod.limits()["known"]
     assert fmod.workers(1000) == 4                      # (4096 - 300 MB held - 2048 kept) / 400
 

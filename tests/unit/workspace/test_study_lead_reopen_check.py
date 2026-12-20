@@ -319,10 +319,9 @@ def test_each_of_the_other_words_has_a_tool_that_carries_it_out(tmp_path):
     from meshpipeline.engineer.session import EngineerSession
     WR.load_all()
     lead = {t["function"]["name"] for t in WR.tools("lead")}
-    engine = {t["function"]["name"] for t in TOOLS.TOOLS} if hasattr(TOOLS, "TOOLS") else set()
+    engine = {t["function"]["name"] for t in TOOLS.EVERY}
     assert "reopen_part_check" in lead and "start_plan" not in lead         # (nothing Opus has starts a plan)
-    if engine:
-        assert {"set_unit", "look_y_plus", "set_layers", "set_flow"} <= engine
+    assert {"set_unit", "look_y_plus", "set_layers", "set_flow"} <= engine
     prompt = WR.prompt_text("lead")
     for name in ("set_unit", "reopen_part_check", "look_y_plus", "set_layers", "set_flow"):
         assert name in prompt, name

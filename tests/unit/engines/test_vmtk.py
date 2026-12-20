@@ -33,9 +33,9 @@ def test_engine_is_the_tool_the_domain_is_the_purpose():
     assert "centerline" in desc and "tetrahedral" in desc   # capability leads
     assert not desc.startswith("biomedical") and "vascular meshing" not in desc
     # it serves the ordinary CFD purposes - no bespoke 'vascular' purpose was invented
-    from meshpipeline.engines.purposes import PURPOSES, compatible_purposes
+    from meshpipeline.engines.purposes import PURPOSES, is_compatible
     assert "vascular" not in PURPOSES
-    assert "internal_cfd" in compatible_purposes(sp)
+    assert is_compatible(sp, "internal_cfd")
 
 
 def test_configure_mesh_palette_keys_are_taught_in_the_prompt():

@@ -95,10 +95,6 @@ def user_path(path: str | Path) -> Path:
     return p.with_name(p.stem + SUFFIX)
 
 
-def is_user_copy(path: str | Path) -> bool:
-    return str(path).endswith(SUFFIX)
-
-
 def part_key(name: str) -> str:
     """The part a patch belongs to, as the viewport colours it (viewer.js colourSlot): every CAD face of a part
     (Part_k_Face_j) takes its part's colour, Face_j on one part is the one part; an analysis model's plates and its
@@ -387,5 +383,5 @@ def png_bytes(array) -> bytes:
 __all__ = ["AMBIENT", "BACKGROUND_FOOT", "BACKGROUND_TOP", "BAR", "CONTEXT_COLOUR", "CONTEXT_ROLES", "DIFFUSE",
            "EDGE", "ENABLED", "LABEL_PLATE", "LABEL_TEXT", "LINE_WIDTH", "LOOK", "PART_COLOURS", "RULE",
            "SLICE_COLOUR", "SPECULAR", "SPECULAR_POWER", "SUFFIX", "assign", "clear_background", "dressed", "gradient",
-           "headlight", "is_user_copy", "label", "on_background", "part_key", "png_bytes", "report_png", "see_through",
+           "headlight", "label", "on_background", "part_key", "png_bytes", "report_png", "see_through",
            "style", "unit", "unpremultiply", "use_headlight", "user_path"]

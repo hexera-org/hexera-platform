@@ -64,13 +64,6 @@ class CategoryCount:
     count: int
 
 
-def count_for(counts: tuple[CategoryCount, ...], category: str) -> int | None:
-    for c in counts:
-        if c.category == category:
-            return c.count
-    return None
-
-
 @dataclass(frozen=True)
 class LoopLimits:
 
@@ -184,22 +177,7 @@ class AgentRunRecord(Generic[E]):
     failure_marker: str = ""     # the application-owned marker (errors.py), "" on a clean exit
 
 
-@runtime_checkable
-class AgentLoopPolicy(Protocol):
-
-    role: AgentRole
-
-    def limits(self) -> LoopLimits: ...
-
-    def category_of(self, tool: str) -> str: ...
-
-    def observe(self, tally: LoopTally) -> ProgressObservation: ...
-
-    def extension(self) -> RunExtension: ...
-
-
 __all__ = [
-    "AgentLoopPolicy",
     "AgentRole",
     "AgentRunRecord",
     "CategoryCount",
@@ -212,5 +190,4 @@ __all__ = [
     "RoundRecord",
     "RunExtension",
     "ToolCallRecord",
-    "count_for",
 ]

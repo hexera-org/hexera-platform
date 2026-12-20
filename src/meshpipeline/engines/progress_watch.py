@@ -56,7 +56,6 @@ from typing import Any
 
 #: The rules this module makes (docs/RULES.md WATCH family).
 RULE = "WATCH-1"            # no clock ends a step that still makes progress; stalled / crawling only
-WINDOW_RULE = "WATCH-2"     # the stall windows, measured from healthy logs
 CRAWL_RULE = "WATCH-3"      # crawling: measured pace, counted plan, absolute floor
 STOP_RULE = "WATCH-4"       # the stuck child's whole process group is stopped, the user told in plain words
 
@@ -226,7 +225,7 @@ class Watch:
             ...work...
             w.tick(i + 1)
             if w.stuck():
-                raise StepStuck(w.record())
+                stop(w.record().sentence())
 
     tick(done) is a token only when `done` is past the most seen so far; a tick that repeats a count is not.
     tick() with no count is a token (a step that only knows it moved on)."""
@@ -332,14 +331,6 @@ class Watch:
                            elapsed_s=now - self.started, window_s=self.window_s, why=self._why, done=self.done,
                            total=self.total, projected_left_s=self._projected, stopped=stopped,
                            plain=self.plain)
-
-
-class StepStuck(RuntimeError):
-    """Raised by an in-process loop its Watch found stuck; carries the record (and its plain sentence)."""
-
-    def __init__(self, record: WatchRecord) -> None:
-        super().__init__(record.sentence())
-        self.record = record
 
 
 # ---------------------------------------------------------------------------------------------- child processes
@@ -615,6 +606,6 @@ def run_watched(cmd: Sequence[str], kind: str | StageKind, *, cwd: str | os.Path
 
 
 __all__ = ["COUNTERS", "CRAWL_FLOOR_S", "CRAWL_MULTIPLE", "CRAWL_PACE_S", "CRAWL_RULE", "FLOOR_S", "IDLE_WINDOW_S",
-           "LONGEST_WINDOW_S", "RULE", "STAGE_KINDS", "STOP_RULE", "WINDOW_MULTIPLE", "WINDOW_RULE", "ChildOutcome",
-           "ChildWatch", "StageKind", "StepStuck", "Verdict", "Watch", "WatchRecord", "kill_group", "kind_of",
+           "LONGEST_WINDOW_S", "RULE", "STAGE_KINDS", "STOP_RULE", "WINDOW_MULTIPLE", "ChildOutcome",
+           "ChildWatch", "StageKind", "Verdict", "Watch", "WatchRecord", "kill_group", "kind_of",
            "new_group", "run_watched", "user_sentence"]

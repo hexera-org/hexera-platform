@@ -259,13 +259,6 @@ def engines_covering(engines: Iterable[str], flow: str, passages: int | None,
     return [n for n in engines if n not in cat or covers_passages(cat[n], flow, passages)]
 
 
-def capability_table(specs: Mapping | None = None) -> dict[tuple[str, str, str], bool]:
-    """(engine, flow, form) -> can it - the whole declared matrix, for tests and reports."""
-    cat = _catalog(specs)
-    return {(n, flow, form): bool(accepts(s, flow, form))
-            for n, s in sorted(cat.items()) for flow in FLOW_KINDS for form in GEOMETRY_FORMS}
-
-
 # #
 # the words
 # #
@@ -378,8 +371,7 @@ def delivers_line(spec) -> str:
 
 
 __all__ = ["FLOW_EXTERNAL", "FLOW_INTERNAL", "FLOW_KINDS", "FLOW_MULTI_REGION",
-           "FLOW_STRUCTURAL", "FORM_CAD", "FORM_SURFACE", "GEOMETRY_FORMS", "accepts",
-           "capability_table", "covers_passages", "delivers_line", "designed_for", "engine_words",
+           "FLOW_STRUCTURAL", "FORM_CAD", "FORM_SURFACE", "GEOMETRY_FORMS", "accepts", "covers_passages", "delivers_line", "designed_for", "engine_words",
            "engines_covering", "engines_for", "flow_of", "flow_words", "form_words",
            "geometry_form", "geometry_form_of_state", "ladder_order", "refusal",
            "takes_line", "way_on", "who_can"]

@@ -89,9 +89,8 @@ def spec_for(role: str) -> SamplingSpec:
                             min_p=icfg.INTAKE_MIN_P, thinking_off=True,
                             effort=provcfg.INTAKE_EFFORT)
     if role == "summarizer":
-        # Reading provcfg rather than the role's own settings module is not an oversight:
-        # agent_tools.shared.settings defines SUMMARIZER_TEMPERATURE/SUMMARIZER_MAX_TOKENS from
-        # the SAME env names, so the two can never diverge and neither is the "real" one.
+        # The summarizer's sampling settings live in settings.providers (the one reader of
+        # SEARCH_SUMMARIZER_TEMPERATURE / SEARCH_SUMMARIZER_MAX_TOKENS).
         return SamplingSpec(max_tokens=provcfg.SEARCH_SUMMARIZER_MAX_TOKENS,
                             temperature=provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                             thinking_off=True, effort=provcfg.SEARCH_SUMMARIZER_EFFORT)

@@ -138,8 +138,12 @@ def test_exporter_records_engine_and_ships_only_images_not_video():
 
 
 def test_completeness_requires_engine_and_conditionally_planner():
-    from meshpipeline.capture.events import _SECTION_FIELD_CHECKS, REQUIRED_EVENT_TYPES, _planner_required_for
-    assert "engine_select_run" in REQUIRED_EVENT_TYPES
+    from meshpipeline.capture.events import (
+        _SECTION_FIELD_CHECKS,
+        _UNCONDITIONALLY_REQUIRED_EVENT_TYPES,
+        _planner_required_for,
+    )
+    assert "engine_select_run" in _UNCONDITIONALLY_REQUIRED_EVENT_TYPES
     assert "classifier_rag_fix_chunks" not in _SECTION_FIELD_CHECKS["classifier"][1]
 
     class _E:

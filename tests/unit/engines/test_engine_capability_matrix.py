@@ -128,11 +128,10 @@ def test_the_declared_flows_agree_with_the_capabilities():
 
 
 def test_the_matrix_is_the_true_one_on_main():
-    table = cap.capability_table()
     for engine, flow, form in _cells():
         want = form in EXPECTED.get((engine, flow), set())
-        assert table[(engine, flow, form)] is want, (
-            f"{engine} x {flow} x {form}: declared {table[(engine, flow, form)]}, true {want}")
+        got = bool(cap.accepts(get_spec(engine), flow, form))
+        assert got is want, f"{engine} x {flow} x {form}: declared {got}, true {want}"
 
 
 def test_a_purpose_names_its_flow():
@@ -363,7 +362,7 @@ def test_a_future_engine_is_offered_from_its_spec_alone():
     specs = {**{n: get_spec(n) for n in engine_names()}, "tubemesh": fake}
     assert cap.ladder_order("internal", specs)[0] == "tubemesh"
     assert cap.engines_for("internal", "surface", specs)[0] == "tubemesh"
-    assert cap.capability_table(specs)[("tubemesh", "internal", "surface")] is True
+    assert cap.accepts(fake, "internal", "surface") is True
     assert "tubemesh" in cap.who_can("internal", "surface", specs=specs)
 
 

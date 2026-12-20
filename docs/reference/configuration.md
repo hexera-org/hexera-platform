@@ -44,7 +44,7 @@ without telling anyone.
 
 Which provider serves a role is a per-role setting: every role declares twelve of them,
 `<ROLE>_PROVIDER` and `<ROLE>_MODEL` among them, and they are listed in `.env.example` and in the
-roster at the end of this document. The shipped routes are:
+roster at the end of this document. The shipped routes (six roles) are:
 
 | Role | Prefix | Provider | Model |
 |---|---|---|---|
@@ -53,9 +53,10 @@ roster at the end of this document. The shipped routes are:
 | builder | `BUILDER` | `openai` | `gpt-5.6-terra` |
 | planner | `PLANNER` | `openai` | `gpt-5.6-terra` |
 | visual reviewer | `VISUAL_REVIEWER` | `openai` | `gpt-5.6-terra` |
+| shell fixer | `SHELL_FIXER` | `openai` | `gpt-5.6-terra` |
 
 Each role also owns a circuit breaker, named for the role and never for its vendor: `intake`,
-`summarizer`, `builder`, `planner`, `reviewer`. Those names appear in the readiness probe's
+`summarizer`, `builder`, `planner`, `reviewer`, `shell_fixer`. Those names appear in the readiness probe's
 `circuits` map, and an open one there names the role whose model is unwell — not the provider.
 
 The tables below are the per-provider connection settings.
@@ -111,8 +112,8 @@ never DeepSeek.)
 ### Agent models and sampling
 
 Every setting here is **live**, whichever provider serves the role. Capture provenance records each
-role's model from its route (`INTAKE_MODEL`, `VISUAL_REVIEWER_MODEL`); the old `DEEPSEEK_MODEL`
-and `REVIEWER_MODEL` copies were removed on 20 Dec.
+role's model from its route (`INTAKE_MODEL`, `VISUAL_REVIEWER_MODEL`); the old provider-named copies were removed on 20 Dec
+(see the removed settings below).
 
 | Key | Default | Notes |
 |---|---|---|
@@ -418,15 +419,31 @@ Setting one of these makes the process refuse to start, naming the variable and 
 
 | Retired | Refused at startup | Replacement | Why |
 |---|---|---|---|
+| `BUILDER_NULL_CHOICES_SLEEP` | yes | see guidance | deleted. Nothing waited on it any more. |
+| `CFD_WRAP_ENABLED` | yes | see guidance | deleted with the CFD wrap rung (LAD-cfd-5). A flow part's wrapped wall is the hex core's own attempt (BODYFIT_WRAPPED_ATTEMPT_MAX_S). |
+| `CFD_WRAP_TIME_S` | yes | see guidance | deleted with the CFD wrap rung (LAD-cfd-5). |
 | `DEBUG_ENDPOINTS_ENABLED` | yes | see guidance | deleted with the /api/v1/debug routes it guarded. Nothing consumed them. |
+| `DEEPSEEK_API_KEY` | yes | see guidance | deleted with the DeepSeek provider. No route can resolve to it; set the key of the provider your routes use. |
+| `DEEPSEEK_BASE_URL` | yes | see guidance | deleted with the DeepSeek provider. |
+| `DEEPSEEK_MODEL` | yes | see guidance | deleted. It was intake's capture provenance under an old name; the job record takes intake's model from its route (INTAKE_MODEL). |
 | `EVENTS_LOG_TTL_HOURS` | yes | see guidance | deleted with the sweep it configured, which expired a file nothing wrote any more. |
 | `EXPORT_CONVERSATION_DATA` | yes | see guidance | deleted. It gated the whole corpus sample rather than the conversation, and only ever applied behind DATA_COLLECTION_ENABLED. |
+| `FEA_AI` | yes | see guidance | deleted. The user's notes on an FEA part are read by the model; no flag switches in a rules reading. |
+| `FEA_MMG` | yes | see guidance | deleted. The FEA quality post-pass (MESH-mmg-1) always runs where it applies; it had no off switch worth keeping. |
+| `FEA_SHAPE_MEND` | yes | see guidance | deleted. The FEA stretched-element mend (LAD-fea-20) always runs where it applies. |
+| `FEA_SHORT_ALONG` | yes | see guidance | deleted. A narrow CAD face is always held against the size planned along it (MESH-24). |
+| `GEOMETRY_CHECK_ENABLED` | yes | see guidance | deleted. Every upload is read; there is no switch to turn the part check off. |
+| `INTAKE_GREETING_ON_UPLOAD` | yes | see guidance | deleted. What is said after an upload is the AI mesh engineer's, not a fixed greeting. |
+| `LAYER_CAVEAT_FLOOR_PCT_EXTERNAL` | yes | see guidance | deleted with the external snappy caveated-delivery rule. The AI mesh engineer reviews an external flow mesh's layers itself. |
+| `LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT` | yes | see guidance | deleted with the external snappy caveated-delivery rule. |
 | `MESH_BACKEND` | yes | see guidance | deleted. The application always delegates meshing to the Cloud Run mesh job; it never meshes on the machine serving the UI. The native test tiers bind the local runner themselves and need no deployment setting. |
 | `MINIO_USE_SSL` | yes | see guidance | deleted. The object store is a service on the local stack, reached over plain HTTP. |
 | `OBJECT_STORE_BACKEND` | yes | see guidance | deleted. 'minio' was the only accepted value. The mesh-job exchange on GCS is addressed by the mesh adapter, not by this setting. |
 | `OUTPUTS_BASE` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `PLANNER_TIMEOUT_SECONDS` | yes | see guidance | removed. The planner's per-attempt ceiling is PLANNER_TIMEOUT, one of the twelve declared settings of the planner model route. The old name briefly survived as the route's default and now controls nothing, so it is refused rather than read and discarded. |
+| `PLANNER_TOTAL_TIMEOUT_SECONDS` | yes | see guidance | deleted. Nothing read it; a run's whole time is PIPELINE_TOTAL_TIMEOUT_SECONDS. |
 | `REVIEWER_MAX_TOOL_CALLS` | yes | see guidance | renamed to REVIEWER_MAX_ROUNDS: it limits provider ROUNDS, not tool calls. The old name is not reused: a value set for a round budget must not silently become a tool-call budget. |
+| `REVIEWER_MODEL` | yes | see guidance | deleted. The job record takes the reviewer's model from its route (VISUAL_REVIEWER_MODEL). |
 | `RUNTIME_DATA_ROOT` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `RUNTIME_SAMPLES_DIR` | yes | see guidance | retired. The data layout is DATA_ROOT (default ./data) with jobs/<job-id>/ (always) and corpus/<job-id>/ (DATA_COLLECTION_ENABLED only): set DATA_ROOT / JOBS_DIR / CORPUS_DIR. |
 | `TRACE_CAPTURE_ENABLED` | yes | see guidance | deleted. It gated a trace.jsonl file nothing read, and because it wrapped the durable write it silenced capture entirely: so a deployment that had collection on got no records. DATA_COLLECTION_ENABLED is the one switch. |
@@ -660,7 +677,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (379 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (373 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -910,7 +927,6 @@ Every supported setting (379 entries). `template` settings are the ones `.env.ex
 | `DEEPINFRA_READ_TIMEOUT` | template | app |  |
 | `DEEPINFRA_WRITE_TIMEOUT` | template | app |  |
 | `MAX_BUILDER_RETRIES` | template | app |  |
-| `MAX_SNAPPY_ATTEMPTS` | template | app |  |
 | `REVIEWER_RERUN_BACKOFF_S` | template | app |  |
 | `REVIEWER_RERUN_MAX` | template | app |  |
 | `TAVILY_API_KEY` | template | app | yes |
@@ -949,11 +965,6 @@ Every supported setting (379 entries). `template` settings are the ones `.env.ex
 | `MAX_TOOL_OUTPUT_CHARS` | internal | app |  |
 | `MODEL_DEFAULT_CONCURRENCY_BUDGET` | internal | app |  |
 | `REVIEWER_TOTAL_TIMEOUT_SECONDS` | internal | app |  |
-| `SNAPPY_RAZOR_CELL_FACTOR` | internal | app |  |
-| `SNAPPY_SEAL_CAVITIES` | internal | app |  |
-| `SNAPPY_THIN_AREA_FLOOR` | internal | app |  |
-| `SNAPPY_THIN_LAYER_POLICY` | internal | app |  |
-| `SNAPPY_THIN_STACK_FACTOR` | internal | app |  |
 | `ALEMBIC_CONFIG` | external | app |  |
 | `CLOUD_RUN_EXECUTION` | external | app |  |
 | `GOOGLE_APPLICATION_CREDENTIALS` | external | app |  |

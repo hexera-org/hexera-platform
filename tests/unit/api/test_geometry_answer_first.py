@@ -64,7 +64,7 @@ def test_every_confirmable_field_in_the_registry_is_on_the_confirm_model():
 def test_the_form_spec_carries_what_the_console_needs():
     spec = gf.form_spec()
     keys = [s["key"] for s in spec]
-    assert keys == list(gf.FIELD_KEYS)
+    assert keys == [f.key for f in gf.FIELDS]
     axis = next(s for s in spec if s["key"] == "flow_axis")
     assert axis["applies"] == "external" and ["unknown", "not sure"] in axis["options"]
 

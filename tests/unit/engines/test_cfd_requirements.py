@@ -481,15 +481,14 @@ def test_a_multi_region_case_is_measured_region_by_region(tmp_path):
         (tmp_path / "case" / "constant" / name).mkdir(parents=True)
         shutil.move(str(tmp_path / name / "constant" / "polyMesh"), str(tmp_path / "case" / "constant" / name))
     f = CM.measure(tmp_path / "case")
-    assert f["n_cells"] == 54 and 20.0 < CM.worst_of(f)["non_orthogonality"] < 30.0
+    assert f["n_cells"] == 54 and 20.0 < float(f["non_orthogonality"].max()) < 30.0
 
 
 def test_a_sheared_grid_reads_its_angle(tmp_path):
     _box_mesh(tmp_path, shear=0.5)
     f = CM.measure(tmp_path)
-    worst = CM.worst_of(f)
-    assert 20.0 < worst["non_orthogonality"] < 30.0        # atan(0.5) = 26.6 degrees between centres and normal
-    assert worst["orthogonal_quality"] < 0.95 and np.allclose(f["min_volume"], 1.0)
+    assert 20.0 < float(f["non_orthogonality"].max()) < 30.0        # atan(0.5) = 26.6 degrees between centres and normal
+    assert float(f["orthogonal_quality"].min()) < 0.95 and np.allclose(f["min_volume"], 1.0)
 
 
 # ------------------------------------------------------------------ CFDREQ-6: asked against delivered ---------------

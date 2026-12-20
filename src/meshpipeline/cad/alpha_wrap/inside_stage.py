@@ -41,7 +41,6 @@ RULE_LEFT_OUT = "INT-tmp19"
 #: and its wall gate runs to its end while it makes progress and is stopped only on a stall or a crawl - never cut to a
 #: staging deadline or a share of the job's time (a wrap started late was once given a minute and timed out)
 RULE_CLOCK = "INT-tmp21"
-RULE_LATE_WRAP = "INT-tmp33"
 
 
 def _report_path(ws: Path) -> Path:

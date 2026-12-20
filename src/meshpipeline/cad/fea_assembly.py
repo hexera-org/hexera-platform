@@ -50,7 +50,6 @@ VERSION = 1
 FACT_KEY = "assembly"
 #: THE CONNECTION: how the parts are joined (the stage's one question for an assembly).
 BONDED, CONTACT = "bonded", "contact"
-CONNECTIONS = (BONDED, CONTACT)
 #: The pairs a mesh writes: bonded and conformal (shared nodes), bonded but not conformal (a tie:
 #: the fuse could not be made), or contact (separate meshes, a contact pair).
 PAIR_BONDED, PAIR_TIE, PAIR_CONTACT = "bonded", "tie", "contact"
@@ -1391,7 +1390,7 @@ def match_body_names(named: list[tuple[str, np.ndarray, float]], parts: list) ->
     return out
 
 
-__all__ = ["skin_pair", "skin_pairs", "BONDED", "CONNECTIONS", "CONTACT", "FACT_KEY", "SIDECAR", "STAGED", "interfaces_of", "stage", "FUZZY_SHARE", "Fused", "PAIR_BONDED", "PAIR_CONTACT",
+__all__ = ["skin_pair", "skin_pairs", "BONDED", "CONTACT", "FACT_KEY", "SIDECAR", "STAGED", "interfaces_of", "stage", "FUZZY_SHARE", "Fused", "PAIR_BONDED", "PAIR_CONTACT",
            "PAIR_TIE", "VERSION", "compound", "face_name", "fuse", "global_face_names", "loose_face_indices", "match_body_names", "measure_assembly", "pairwise_interfaces",
            "part_id", "part_of_face", "read_body_names", "read_body_names_here", "readable_body_name", "record", "rename_record",
            "solids"]

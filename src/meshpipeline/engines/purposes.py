@@ -103,10 +103,6 @@ INPUT_KINDS = ("solid-body", "fluid-domain", "body-surface", "solid-assembly",
                "planar-domain")
 
 
-def get_purpose(key: str) -> Purpose:
-    return PURPOSES[key]
-
-
 def purpose_label(key: str) -> str:
     from meshpipeline.contracts.display_names import display_name
     return display_name("purpose", key)
@@ -119,15 +115,6 @@ def input_kind_label(key: str) -> str:
 
 def purpose_keys() -> tuple:
     return tuple(PURPOSES)
-
-
-def roles_for_purposes(keys) -> tuple:
-    seen: list[str] = []
-    for k in keys:
-        for r in PURPOSES[k].boundary_roles:
-            if r not in seen:
-                seen.append(r)
-    return tuple(seen)
 
 
 # #
@@ -219,5 +206,3 @@ def engines_producing_topology(specs: dict, topo: str) -> list[str]:
     )
 
 
-def compatible_purposes(spec, input_kind: str | None = None) -> tuple:
-    return tuple(k for k in PURPOSES if is_compatible(spec, k, input_kind))

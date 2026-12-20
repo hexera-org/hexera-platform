@@ -32,7 +32,6 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field
-from pathlib import Path
 
 import numpy as np
 
@@ -1013,50 +1012,6 @@ def _mm(m: float) -> str:
     return f"{mm:.2g} mm"
 
 
-# ---------------------------------------------------------------------------- the files ----
-def read_named_stl(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """(triangles (n, 3, 3), name per triangle) of an STL; a binary or nameless file is one name,
-    the file's stem."""
-    from meshpipeline.cad.stl_io import read_stl_solids
-    solids = read_stl_solids(Path(path))
-    tris, names = [], []
-    for name, ts in solids.items():
-        if not ts:
-            continue
-        tris.append(np.asarray(ts, dtype=np.float64).reshape(-1, 3, 3))
-        names.append(np.full(len(ts), str(name) or Path(path).stem, dtype=object))
-    if not tris:
-        return np.zeros((0, 3, 3)), np.zeros(0, dtype=object)
-    return np.concatenate(tris), np.concatenate(names)
-
-
-def write_named_stl(path: Path, V: np.ndarray, F: np.ndarray, labels: np.ndarray, *,
-                    names: list[str] | None = None, binary_single: bool = False) -> None:
-    """The skin as an STL: one ASCII solid per name (in `names` order), or - for a single-solid
-    binary original - binary, as the original was."""
-    from meshpipeline.cad.stl_io import write_stl_binary
-    T = V[F]
-    if binary_single:
-        write_stl_binary(Path(path), T)
-        return
-    order = names or sorted({str(x) for x in labels.tolist()})
-    with Path(path).open("w", encoding="utf-8") as fh:
-        for name in order:
-            fh.write(f"solid {name}\n")
-            fh.write(_facets_text(T[labels == name]))
-            fh.write(f"endsolid {name}\n")
-
-
-def _facets_text(T: np.ndarray) -> str:
-    if not len(T):
-        return ""
-    v = np.char.mod("%.9g", np.asarray(T, dtype=np.float64).reshape(-1, 3))
-    rows = np.char.add(np.char.add(np.char.add("  vertex ", v[:, 0]), np.char.add(" ", v[:, 1])),
-                       np.char.add(" ", v[:, 2])).reshape(-1, 3)
-    return "".join(f"facet normal 0 0 0\n outer loop\n{a}\n{b}\n{c}\n endloop\nendfacet\n"
-                   for a, b, c in rows.tolist())
-
-
 #: LAD-cfd-14: a stranded opening the wrap puts on a wall farther than its own size from where it is drawn
 RULE_OPENING_LOST = "LAD-cfd-14"
 
@@ -1088,5 +1043,5 @@ def moved_beyond_own_size(report: dict) -> list[dict]:
 
 
 __all__ = ["MAX_SPOTS", "RULE_DISTANCE", "RULE_OPENING_LOST", "RULE_REPORT", "SurfaceDistance", "WrapError",
-           "WrapResult", "edge_counts", "grid_for", "moved_beyond_own_size", "opening_lost_words", "read_named_stl",
-           "wrap_distance", "wrap_surface", "write_named_stl"]
+           "WrapResult", "edge_counts", "grid_for", "moved_beyond_own_size", "opening_lost_words",
+           "wrap_distance", "wrap_surface"]

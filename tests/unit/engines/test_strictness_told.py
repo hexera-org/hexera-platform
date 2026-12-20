@@ -38,7 +38,7 @@ def test_no_model_remark_is_kept_beside_a_strictness(tmp_path):
     """A6: the FEA AI's "Treated the flexible note as guidance; all geometry remains present ..." reached the result.
     A strictness is the rules': the reading is kept, so no AI step's remark speaks for it."""
     sec = _no_limit_section()
-    assert not MR.ai_remark_kept_for(sec) and not MR.ai_remark_kept_for(sec, skip=MR.COUNT_FIELDS)
+    assert not MR.ai_remark_kept_for(sec) and not MR.ai_remark_kept_for(sec, skip=("cells:",))
     assert MR.write(tmp_path, sec) and not MR.ai_remark_kept(tmp_path)
     assert any("how strict the limits are" in a for a in MR.decided_asks(sec))
 

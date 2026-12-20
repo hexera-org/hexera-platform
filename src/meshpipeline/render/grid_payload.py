@@ -238,10 +238,6 @@ def grid_of(surface: Mapping, *, cap: int = GRID_MAX_FACES) -> dict:
 GRID_NAME = "viewer_grid.json"
 
 
-def grid_key(job_id: str) -> str:
-    return f"jobs/{job_id}/{GRID_NAME}"
-
-
 async def viewer_payload(job_id: str, db=None) -> dict | None:
     """The job's stored viewer payload (application/viewer_payload's artifact), or None when it has none. Raises
     only on a store that cannot be read (the caller says so)."""
@@ -296,10 +292,6 @@ def _put_json(key: str, body: dict) -> None:
 # GET /parts/{sid}/builds/{n}/compare/{name}.png, so a card carries a link, not the image.
 
 PICTURE_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
-
-
-def compare_picture_key(job_id: str, name: str) -> str:
-    return compare_picture_key_at(f"jobs/{job_id}", name)
 
 
 def compare_picture_key_at(prefix: str, name: str) -> str:
@@ -379,6 +371,6 @@ async def stored_grid_at(prefix: str, load, *, label: str = "") -> dict | None:
     return grid
 
 
-__all__ = ["GRID_MAX_FACES", "GRID_NAME", "compare_picture_key", "compare_picture_key_at", "get_compare_picture",
-           "get_compare_picture_at", "grid_key", "grid_of", "put_compare_picture", "put_compare_picture_at", "put_json_at",
+__all__ = ["GRID_MAX_FACES", "GRID_NAME", "compare_picture_key_at", "get_compare_picture",
+           "get_compare_picture_at", "grid_of", "put_compare_picture", "put_compare_picture_at", "put_json_at",
            "stored_grid", "stored_grid_at", "viewer_payload"]

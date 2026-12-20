@@ -16,24 +16,21 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from tests._geometry_support import source_ref, source_row
+from tests.unit.application.test_change_request import _mark, _plate
 
-pytest.importorskip("meshpipeline.application.study_service")
-
-from tests._geometry_support import source_ref, source_row  # noqa: E402
-from tests.unit.application.test_change_request import _mark, _plate  # noqa: E402
-
-import meshpipeline.api.v1.simulation as SIM  # noqa: E402
-from meshpipeline.agents.intake import approval as ap  # noqa: E402
-from meshpipeline.agents.intake import change_reply  # noqa: E402
-from meshpipeline.api.schemas.job import DisputeIn, DisputeOut  # noqa: E402
-from meshpipeline.api.v1 import chat  # noqa: E402
-from meshpipeline.application import change_request as CR  # noqa: E402
-from meshpipeline.application import dispute_operation, face_pick, shell_check  # noqa: E402
-from meshpipeline.application import engineer_chat as EC  # noqa: E402
-from meshpipeline.application import mark_asks as MA  # noqa: E402
-from meshpipeline.application import purpose_map as pm  # noqa: E402
-from meshpipeline.persistence.models import JobStatus  # noqa: E402
-from meshpipeline.persistence.repositories.session_repository import SessionRepository  # noqa: E402
+import meshpipeline.api.v1.simulation as SIM
+from meshpipeline.agents.intake import approval as ap
+from meshpipeline.agents.intake import change_reply
+from meshpipeline.api.schemas.job import DisputeIn, DisputeOut
+from meshpipeline.api.v1 import chat
+from meshpipeline.application import change_request as CR
+from meshpipeline.application import dispute_operation, face_pick, shell_check
+from meshpipeline.application import engineer_chat as EC
+from meshpipeline.application import mark_asks as MA
+from meshpipeline.application import purpose_map as pm
+from meshpipeline.persistence.models import JobStatus
+from meshpipeline.persistence.repositories.session_repository import SessionRepository
 
 OWNER = "alice"
 SID = uuid.UUID("33333333-3333-4333-8333-333333333333")

@@ -84,8 +84,8 @@ def test_terminal_states_are_never_a_legal_transition_source():
 # 3. no engine-policy conditional outside engines/
 
 def _engine_names() -> set[str]:
-    from meshpipeline.engines.registry import all_engine_names
-    return set(all_engine_names())
+    from meshpipeline.engines.registry import ENGINE_CATALOG
+    return set(ENGINE_CATALOG)
 
 
 # Files OUTSIDE engines/ permitted to COMPARE against an engine name, each with a reason. A branch

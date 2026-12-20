@@ -27,5 +27,3 @@ def test_worker_wires_metrics_signals():
     assert "worker_ready" in src and "worker_init" in src
     assert "start_worker_metrics_server" in src
     assert "worker_process_shutdown" in src and "mark_process_dead" in src
-    # the circuit gauge is multiprocess-safe
-    assert 'multiprocess_mode="max"' in (APP / "metrics.py").read_text()

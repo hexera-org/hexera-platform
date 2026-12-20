@@ -274,7 +274,6 @@ def shape_kind(flow: str, size, *, grounded: bool = False, up_axis: str | None =
 #: (an artist's model is often drawn at any size), so the shape can overrule it.
 FORMAT_UNIT = {"glb": LengthUnit.metre, "gltf": LengthUnit.metre}
 
-CONFIDENCE = ("low", "medium", "high")
 _PREFERENCE = (LengthUnit.metre, LengthUnit.millimetre, LengthUnit.centimetre, LengthUnit.inch)
 _PASSAGE_PREFERENCE = (LengthUnit.millimetre, LengthUnit.centimetre, LengthUnit.metre, LengthUnit.inch)
 
@@ -466,7 +465,7 @@ def scale_concern(longest_m: float, *, kind: ExpectedSize | None,
     return ScaleConcern(L, kind.what, too, other, other_m)
 
 
-__all__ = ["CANDIDATES", "COMFORTABLE_M", "CONFIDENCE", "DECLARED_BELIEVABLE_M", "EXTERNAL_BODY",
+__all__ = ["CANDIDATES", "COMFORTABLE_M", "DECLARED_BELIEVABLE_M", "EXTERNAL_BODY",
            "FLAT_LIFTING", "FORMAT_UNIT", "GROUND_VEHICLE", "INTERNAL_PASSAGE", "SCALE_MARGIN",
            "UNDECLARED_FLOOR_M", "UNIT_WORDS", "ExpectedSize", "ScaleConcern", "UnitInference",
            "UnitSuggestion", "expected_from_estimate", "expected_from_words", "infer_unit",

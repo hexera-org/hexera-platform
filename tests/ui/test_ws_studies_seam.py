@@ -1,20 +1,15 @@
 # Responsibility: Verify the study and version screens (package 08) on the real workspace seam (B1's registry, the
 # chat's own card drawing and mock_push) on ?mock=1: both packages load and register their card kinds, windows and
 # panel, and the two-round study played through mock_push lands in the chat in time order with its counts.
-# Boundaries: the shipped page, the shipped mock layer, the shipped seam. Skipped, saying so, until the B1 seam has been
-# merged into this branch (`git merge integ-workspace`).
+# Boundaries: the shipped page, the shipped mock layer, the shipped seam.
 from __future__ import annotations
 
 import pytest
-from conftest import REPO
 
 pytestmark = pytest.mark.ui
 
-SEAM = REPO / "apps" / "console" / "public" / "static" / "js" / "workspace" / "registry.js"
-need_seam = pytest.mark.skipif(not SEAM.exists(), reason="the B1 seam (apps/console/public/static/js/workspace/registry.js) is not merged here yet")
 
 
-@need_seam
 def test_both_packages_load_and_register_on_the_seam(page, base_url):
     from test_ws_frame_seam import _mock
     _mock(page, base_url)
@@ -33,7 +28,6 @@ def test_both_packages_load_and_register_on_the_seam(page, base_url):
     assert got["panels"] >= 1 and got["css"] == [True, True], got
 
 
-@need_seam
 def test_a_two_round_study_through_mock_push_lands_in_time_order(page, base_url):
     from test_ws_frame_seam import _mock, _session
     _mock(page, base_url)

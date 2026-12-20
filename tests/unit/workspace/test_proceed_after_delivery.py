@@ -22,7 +22,6 @@ from meshpipeline.engineer.ws_tools import words_start_nothing as WSN
 
 from .test_study_lead_proceed_route import JOB, SID, plan_up, route  # noqa: F401
 
-START_GATE = True
 RING = "a finer ring around the 66 mm flange hole: about 1.2 mm, coarsening to 2.4 mm over 10 mm"
 
 

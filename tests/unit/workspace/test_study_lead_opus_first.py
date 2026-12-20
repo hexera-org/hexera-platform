@@ -21,8 +21,6 @@ from meshpipeline.application import engineer_chat as EC
 
 from .test_study_lead_proceed_route import SID, plan_up, route  # noqa: F401
 
-START_GATE = True        # (the real gate: tests/unit/conftest)
-
 
 def _boom(name):
     def fail(*a, **k):

@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests import _press as press
 
 from meshpipeline.application import family_probe as FP
 from meshpipeline.application import study_service as SS
@@ -133,7 +134,8 @@ async def test_round_one_of_a_family_steps_by_the_ratio_and_the_card_shows_the_p
     rows = dict(got["card"]["rows"])
     coarse = next(m for m in pay["plan"] if m["role"] == "coarse")
     assert rows["Coarse"].startswith(f"{4.0 * coarse['scale']:.3g} mm") and coarse["scale"] > 1.3
-    await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        await VS.start_family(SID, got["study"])
     assert steps(_round_one(env, got["study"])) == [pytest.approx(1.3, abs=0.005)] * 2
 
 
@@ -193,7 +195,8 @@ async def test_the_rebuild_with_the_shared_fix_is_sized_by_a_count_test_with_tha
         return FP.run(build, scaled, ratio, guess, at)
     VS.use_count_probe(probe)
     got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Shaft", cells=8_000)
-    b = (await VS.start_family(SID, got["study"]))["builds"]
+    with press.study(got["study"]):
+        b = (await VS.start_family(SID, got["study"]))["builds"]
     # only the medium's worker fixed its bad spot, with a local size: its count rose, the others' did not
     _deliver(env, got["study"], b["coarse"], under=2)
     _deliver(env, got["study"], b["medium"], [{"op": "size", "where": ["F12"], "size_mm": 1.0}])
@@ -223,7 +226,8 @@ async def test_the_rebuild_with_the_shared_fix_is_sized_by_a_count_test_with_tha
 
 async def test_a_failed_count_test_in_a_fix_round_resizes_from_the_real_counts_and_says_so(env):
     got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Block", cells=8_000)
-    b = (await VS.start_family(SID, got["study"]))["builds"]
+    with press.study(got["study"]):
+        b = (await VS.start_family(SID, got["study"]))["builds"]
     for role in VS.ROLES:
         _deliver(env, got["study"], b[role], under=1)
 
@@ -274,7 +278,8 @@ def test_a_family_levels_try_far_off_its_planned_count_is_not_kept(planned, cell
 
 async def test_each_family_levels_brief_carries_its_planned_count_and_the_band(env):
     got = await VS.propose_family(SID, ratio=1.3, commands=PLAN, name="Shaft", cells=8_000)
-    await VS.start_family(SID, got["study"])
+    with press.study(got["study"]):
+        await VS.start_family(SID, got["study"])
     pay = (await VS._family_of(SID, got["study"]))["payload"]
     planned = {m["role"]: m["cells"] for m in pay["plan"]}
     for w in env.study_store.rounds(got["study"])[0]["workers"]:

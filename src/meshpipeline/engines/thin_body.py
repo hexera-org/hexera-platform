@@ -62,13 +62,11 @@ REGION_PERCENTILE = 25.0
 #: bands less cells without them, over the plan's band cells): abc 00054680 1.26 (levels 1-4), 00046824 1.62 (levels
 #: 3-4) and, on its full-rule retry, 1.87 (levels 1-4: 3.69 M planned, the mesh came to 9.24 M over the 8 M limit)
 CFMESH_BAND_SCALE = 1.9
-RULE_CFMESH_BANDS = "CFDREQ-47"
 #: CFDREQ-49: snappyHexMesh's bands, measured the same way on the lab's snappyHexMesh meshes: abc 00111789 0.72,
 #: 00046824 0.83, 00054680 1.00, 00116175 1.14 (each against the same body without bands), 00049962 1.20 (its two
 #: attempts, 1.23 M and 6.00 M planned) and the aircraft of 30 Nov 0.82 (1.58 M and 6.26 M planned, 4.88 M and 8.73 M
 #: built). Priced at the highest, so a plan that fits by its price fits as built.
 SNAPPY_BAND_SCALE = 1.2
-RULE_BUILT_BASE = "CFDREQ-49"
 #: the most levels a region is refined past the wall (each halves the cell: 16 times finer at 4)
 MAX_LEVEL_BUMP = 4
 #: the refinement reaches this many of the region's own cells off its faces (CFDREQ-34's picked-face band)
@@ -96,7 +94,6 @@ RULE_READING = "CFDREQ-53"
 SMOOTH_CELLS = 3.0
 SMOOTH_NEIGHBOURS = 24
 SMOOTH_SPREAD = 0.25
-RULE_SMOOTH = "CFDREQ-tmp21"
 #: the share of the wall's area the reading is taken on: its thinnest 5%
 THIN5_SHARE = 0.05
 
@@ -660,6 +657,6 @@ def typed_words(ask, wall_cell: float, path) -> str:
             "them followed more closely")
 
 
-__all__ = ["RULE_READING", "THIN5_SHARE", "thin5_reading", "SHARE_OF_LIMIT", "SHARE_OF_LIMIT_FLOOR", "SHARE_OF_PLAN", "across_words", "RULE_FULL", "THIN_SHORT", "CFMESH_BAND_SCALE", "RULE_CFMESH_BANDS", "full_budget",
+__all__ = ["RULE_READING", "THIN5_SHARE", "thin5_reading", "SHARE_OF_LIMIT", "SHARE_OF_LIMIT_FLOOR", "SHARE_OF_PLAN", "across_words", "RULE_FULL", "THIN_SHORT", "CFMESH_BAND_SCALE", "full_budget",
            "full_rule_asked", "full_rule_short", "retry_caveat", "thin_budget", "BAND_CELLS", "CELLS_ACROSS", "FILE", "RULE_EDGES", "RULE_REGIONS", "Region", "SURFACE_PREFIX",
            "ROOM_GAIN", "ThinPlan", "cfmesh_surfaces", "for_stl", "plan", "sizes_typed", "snappy_regions", "typed_words"]

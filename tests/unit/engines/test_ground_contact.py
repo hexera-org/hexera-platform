@@ -197,13 +197,6 @@ class TestThePenetrationIsBounded:
 
 
 class TestTheContactLine:
-    def test_the_line_is_the_bodys_section_at_the_floor(self):
-        segments, angles = G.contact_line(_box(), 0.1)
-        length = float(np.linalg.norm(segments[:, 1] - segments[:, 0], axis=1).sum())
-        assert length == pytest.approx(2 * (1.0 + 0.4))
-        assert np.allclose(angles, 90.0)
-        assert np.allclose(segments[..., 2], 0.1)
-
     def test_the_footprint_is_where_the_body_meets_the_floor(self):
         c = G.measure_contact(_wheel(0.3, width=0.2))
         (x0, y0), (x1, y1) = c.footprint

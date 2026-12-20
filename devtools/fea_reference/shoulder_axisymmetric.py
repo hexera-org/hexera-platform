@@ -1,6 +1,8 @@
 # Responsibility: Reproduce the stepped shaft's reference stress concentration (Kt) used by the FEA accuracy suite: a fine 2D axisymmetric CalculiX model of the shoulder fillet, independent of the product's own meshing path, refined at the fillet until it converges.
 # Boundaries: a developer tool; nothing in the product imports it. Needs gmsh (the pinned wheel) and a CalculiX executable (HEXERA_CCX, or ccx on PATH).
-# Collaborates with: tests/unit/engines/test_fea_textbook.py (SHAFT["kt"] is this script's converged answer).
+# Collaborates with: nothing in the repo since 20 Dec, when the FEA accuracy suite that read its converged Kt
+#   (tests/unit/engines/test_fea_textbook.py, SHAFT["kt"]) went with the rules solid route; kept as the reference for
+#   an accuracy suite on the AI mesh engineer's FEA route.
 """THE SHOULDER FILLET REFERENCE, BY A CONVERGED AXISYMMETRIC MODEL.
 
 The textbook suite's stepped shaft, as drawn there: d = 40 mm for the first 80 mm, D = 60 mm for the next 80 mm,

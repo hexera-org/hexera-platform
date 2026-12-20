@@ -54,7 +54,7 @@ from meshpipeline.engines.passage import (
 logger = logging.getLogger(__name__)
 
 #: A reading is on a SIDE passage when its radius is under this fraction of the main way's narrowest
-#: section (read as a lower bound, main_way_radius). A passage the flow must go through is never
+#: section (read as a lower bound, FluidCopy.main_way). A passage the flow must go through is never
 #: narrower than that section, so it can never be set aside; below 1.0 so a parallel passage only a
 #: little narrower than the main way is judged with it.
 SIDE_FRACTION = 0.9
@@ -106,18 +106,14 @@ def _check(deadline: float | None) -> None:
 # the boundary, by patch
 # #
 
-def boundary_by_patch(polymesh) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[dict]]:
-    """(points, triangles, patch index of each triangle, patches) of a polyMesh boundary, read from
-    its `points`, `faces` and `boundary` files. Polygons are fanned from their first vertex, which
-    keeps OpenFOAM's winding: every boundary face normal points OUT of the fluid."""
-    pts, tri, owner, patches, _e, _eo = boundary_by_patch_with_edges(polymesh)
-    return pts, tri, owner, patches
-
 
 def boundary_by_patch_with_edges(polymesh) -> tuple[np.ndarray, np.ndarray, np.ndarray,
                                                      list[dict], np.ndarray, np.ndarray]:
-    """boundary_by_patch, plus the polygons' own edges and the patch index of each edge: the
-    edges a cell size is read from (engines/passage.measure_passage says why not the fan's)."""
+    """(points, triangles, patch index of each triangle, patches, the polygons' own edges, the patch
+    index of each edge) of a polyMesh boundary, read from its `points`, `faces` and `boundary` files.
+    Polygons are fanned from their first vertex, which keeps OpenFOAM's winding: every boundary face
+    normal points OUT of the fluid. The edges are what a cell size is read from
+    (engines/passage.measure_passage says why not the fan's)."""
     from meshpipeline.engines.cfmesh.polymesh_surface import (
         read_boundary_faces,
         read_boundary_patches,
@@ -387,15 +383,6 @@ def fluid_copy(points, tris, port_of_tri, *, narrow_width: float,
     dist = ndimage.distance_transform_edt(~wall, sampling=h)
     at_port = [ndimage.binary_dilation(m) & fluid for m in ports]
     return FluidCopy(fluid, dist, at_port, origin, h, deadline)
-
-
-def main_way_radius(points, tris, port_of_tri, *, narrow_width: float,
-                    max_voxels: int = MAX_VOXELS,
-                    deadline: float | None = None) -> MainWay | None:
-    """The main way of a closed boundary's fluid (FluidCopy.main_way), or None."""
-    copy = fluid_copy(points, tris, port_of_tri, narrow_width=narrow_width,
-                      max_voxels=max_voxels, deadline=deadline)
-    return None if copy is None else copy.main_way()
 
 
 # #
@@ -741,7 +728,6 @@ def refuse_under_resolved(verdict: ResolutionVerdict, advice: str, **facts):
 
 __all__ = ["EVIDENCE_BUDGET_S", "MAX_VOXELS", "NECK_MIN_POINTS", "REACH_CELLS", "VOXEL_SLACK",
            "SAMPLE_POINTS", "SIDE_FRACTION", "SIDE_SHARE_MAX", "FluidCopy", "MainWay",
-           "ResolutionVerdict", "fluid_copy",
-           "boundary_by_patch", "boundary_by_patch_with_edges", "flow_evidence",
-           "judge_resolution", "main_way_radius",
+           "ResolutionVerdict", "fluid_copy", "boundary_by_patch_with_edges", "flow_evidence",
+           "judge_resolution",
            "own_readings", "passage_flow_of_polymesh", "refuse_under_resolved"]

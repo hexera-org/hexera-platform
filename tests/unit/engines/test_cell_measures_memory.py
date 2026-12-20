@@ -78,7 +78,7 @@ def test_the_figures_are_the_same_a_block_at_a_time_as_all_at_once(tmp_path, mon
     assert whole is not None and blocks is not None and whole["n_cells"] == blocks["n_cells"] == 315
     for k in ("non_orthogonality", "skewness", "aspect_ratio", "determinant", "min_volume", "orthogonal_quality"):
         assert np.allclose(whole[k], blocks[k], rtol=1e-10, atol=1e-12), k
-    assert CM.worst_of(whole)["non_orthogonality"] > 10.0     # the shear and jitter are measured, not zero
+    assert float(whole["non_orthogonality"].max()) > 10.0     # the shear and jitter are measured, not zero
 
 
 def test_cfmesh_s_padded_neighbour_list_is_read(tmp_path):

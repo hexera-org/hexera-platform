@@ -38,10 +38,6 @@ def engine_names() -> list[str]:
     return [n for n, sp in ENGINE_CATALOG.items() if sp.implemented]
 
 
-def all_engine_names() -> list[str]:
-    return list(ENGINE_CATALOG.keys())
-
-
 #: purposes the engineer's catalog does not describe, and the engine made for them
 _OUTSIDE_CATALOG = {"conjugate_heat_transfer": "snappy_multiregion"}
 
@@ -110,10 +106,6 @@ def catalog_menu() -> str:
 
 
 # engine_params: the declared-parameter machinery
-
-
-def validate_engine_params(engine: str, given: dict) -> list[str]:
-    return get_spec(engine).param_problems(given)
 
 
 def resolve_engine_params(engine: str, given: dict | None) -> dict:

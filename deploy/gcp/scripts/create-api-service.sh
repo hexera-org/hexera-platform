@@ -360,10 +360,14 @@ OPT_IN_DROPPABLE=()
 for _name in "${AI_MODEL_SETTINGS[@]}"; do
   [ -n "${!_name:-}" ] || OPT_IN_DROPPABLE+=("${_name}")
 done
-# RETIRED NAMES (clean-out, 20 Dec): nothing reads them any more - the DeepSeek provider is gone, and the job record
-# takes intake's and the reviewer's models from their routes. A live revision that still carries one drops it on
-# this rollout rather than stopping it.
+# RETIRED NAMES (clean-out, 20 Dec): every setting the clean-out deleted, the same list as settings/inventory.REMOVED
+# (which names them at startup). Nothing reads them any more - the DeepSeek provider is gone, the job record takes
+# intake's and the reviewer's models from their routes, and the switches went with their paths. A live revision that
+# still carries one drops it on this rollout rather than stopping it.
 OPT_IN_DROPPABLE+=(DEEPSEEK_API_KEY DEEPSEEK_MODEL REVIEWER_MODEL)
+OPT_IN_DROPPABLE+=(DEEPSEEK_BASE_URL GEOMETRY_CHECK_ENABLED CFD_WRAP_ENABLED CFD_WRAP_TIME_S
+  LAYER_CAVEAT_FLOOR_PCT_EXTERNAL LAYER_CAVEAT_PATCH_MIN_THICKNESS_PCT FEA_AI FEA_MMG FEA_SHAPE_MEND FEA_SHORT_ALONG
+  BUILDER_NULL_CHOICES_SLEEP PLANNER_TOTAL_TIMEOUT_SECONDS INTAKE_GREETING_ON_UPLOAD)
 # The database this deployment migrated. POSTGRES_* and not DATABASE_URL: a DSN carries the
 # password, and DATABASE_URL is declared secret precisely because it does.
 if [ -n "${MIGRATE_DB_HOST:-}" ]; then

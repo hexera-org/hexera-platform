@@ -48,17 +48,11 @@ def test_the_smaller_body_keeps_its_shape_and_the_same_size_leaves_it_with_the_f
     assert rows[0]["keep"] == "Part_1" and rows[0]["keep_default"] == "Part_4" and rows[0]["keep_source"] == "user"
 
 
-def test_what_the_stage_sends_is_checked_and_only_changes_are_kept():
+def test_what_the_stage_sends_is_checked():
     raw = {"Part_2|Part_1": {"type": "OFF", "keep": "Part_9", "reach_mm": "0.4"}, "nonsense": {"type": "bonded"},
            "Part_1|Part_4": {"type": "glued"}, "Part_5|Part_6": {"reach_mm": -1}}
     assert P.clean_overrides(raw) == {"Part_1|Part_2": {"type": "off", "reach_mm": 0.4}}
-    rows = [{"key": "Part_1|Part_2", "parts": ["Part_1", "Part_2"], "type": "bonded"}]
     assert P.clean_overrides([{"parts": ["Part_2", "Part_1"], "type": "contact"}]) == {"Part_1|Part_2": {"type": "contact"}}
-    # a pair left as the rule has it is not stored: it follows the rule when the run stages it
-    assert P.changes_only({"Part_1|Part_2": {"type": "bonded"}}, rows) == {}
-    assert P.changes_only({"Part_1|Part_2": {"type": "contact"}}, rows) == {"Part_1|Part_2": {"type": "contact"}}
-    # a pair the assembly does not have is dropped
-    assert P.changes_only({"Part_7|Part_8": {"type": "off"}}, rows) == {}
 
 
 def test_every_pair_and_every_owner_is_a_decision_with_its_reason():

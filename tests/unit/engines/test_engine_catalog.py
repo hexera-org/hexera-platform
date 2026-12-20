@@ -17,7 +17,7 @@ def test_implemented_roster():
         ec.get_spec("bogus")
     # TWO-STATE CONTRACT: the registry contains ONLY implemented (supported) rows -
     # planned/experimental rows are forbidden (future work lives in backlog prose)
-    assert set(ec.all_engine_names()) == set(ec.engine_names())
+    assert set(ec.ENGINE_CATALOG) == set(ec.engine_names())
     assert all(sp.implemented for sp in ec.ENGINE_CATALOG.values())
 
 
@@ -42,12 +42,12 @@ def test_implemented_rows_declare_the_full_contract():
         assert sp.deliverable is not None, f"{name} declares no deliverable recipe"
         assert sp.run_policy is not None, f"{name} declares no run policy"
         assert sp.run_policy.run_timeout() > 0
-        # VALIDATED_STANDARD pillar (2): the review modality must be JUSTIFIED, so
+        # the validated standard's pillar (engines/base.py) (2): the review modality must be JUSTIFIED, so
         # visual-vs-metric is never a silent asymmetry in rigor.
         assert sp.review_rationale, (
             f"{name} declares no review-modality rationale - every implemented "
             f"engine must justify its visual_review choice")
-        # VALIDATED_STANDARD pillar (1): the mesh is validated to the FULLEST extent
+        # the validated standard's pillar (engines/base.py) (1): the mesh is validated to the FULLEST extent
         # no matter the engine - every ValidationAxis must be covered (a concrete
         # check, or a justified applicable=False). No axis may be silently absent.
         from meshpipeline.engines.base import ValidationAxis
@@ -133,15 +133,6 @@ def test_every_engine_has_a_solvability_check_specialized_to_it():
         ValidationAxis.SOLVABILITY].check.lower()
 
 
-def test_validated_standard_is_written_once_and_names_all_three_pillars():
-    from meshpipeline.engines.base import VALIDATED_STANDARD
-    s = VALIDATED_STANDARD.lower()
-    assert "executor_success" in s          # pillar 1: gates
-    assert "reviewer" in s and "pass" in s   # pillar 2: same reviewer LLM + PASS bar
-    assert "deliverable" in s or "shipped" in s  # pillar 3: delivery
-    assert "identical" in s                  # the bar does NOT vary by engine
-
-
 def test_every_engine_finalize_accepts_the_executors_exact_call_shape():
     import inspect
 
@@ -162,9 +153,9 @@ def test_every_engine_finalize_accepts_the_executors_exact_call_shape():
 def test_every_identifier_a_user_can_see_has_a_declared_name():
     from meshpipeline.contracts.display_names import VOCABULARIES
     from meshpipeline.engines.purposes import INPUT_KINDS, purpose_keys
-    from meshpipeline.engines.registry import all_engine_names
+    from meshpipeline.engines.registry import ENGINE_CATALOG
 
-    declared = {"mesh_engine": set(all_engine_names()),
+    declared = {"mesh_engine": set(ENGINE_CATALOG),
                 "purpose": set(purpose_keys()),
                 "input_kind": set(INPUT_KINDS)}
     assert set(VOCABULARIES) == set(declared), "a vocabulary is missing from the word list"

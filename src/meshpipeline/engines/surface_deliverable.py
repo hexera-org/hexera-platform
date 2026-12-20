@@ -8,8 +8,8 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 SURFACE_MSH = "surface_mesh.msh"
-#: The rule that reads the mesh on disk from the case written last (docs/RULES.md).
 VER_NEWEST_CASE = "VER-8"
+# VER-8 (docs/RULES.md): the mesh on disk is read from the case written last.
 
 
 def _patch_files(ws: Path) -> list[Path]:
@@ -137,7 +137,6 @@ def build_surface_msh(workspace) -> str | None:
         return None
     finally:
         gmsh.finalize()
-
 
 
 def _pin_gmsh(gmsh) -> None:

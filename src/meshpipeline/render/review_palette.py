@@ -140,11 +140,6 @@ def assign(patch_names: Sequence[str] | None,
     return out
 
 
-def assign_hex(patch_names: Sequence[str] | None,
-               roles: Mapping[str, str] | None = None) -> dict[str, str]:
-    return {n: to_hex(rgb) for n, rgb in assign(patch_names, roles).items()}
-
-
 def derive_patch_views(patch_bounds: Mapping[str, Sequence[float]],
                        roles: Mapping[str, str] | None = None) -> dict[str, dict]:
     role_map = {str(k): str(v).strip().lower() for k, v in (roles or {}).items()}
@@ -175,5 +170,5 @@ __all__ = [
     "CONTEXT_ROLES", "REVIEW_EDGE_COLOR", "REVIEW_EDGE_VISIBLE", "REVIEW_LINE_WIDTH",
     "REVIEW_OPACITY", "REVIEW_LIGHTING", "REVIEW_DEFAULT_PRESET", "REVIEW_AMBIENT", "REVIEW_DIFFUSE", "REVIEW_LIGHT_FROM",
     "REVIEW_EDGE_DARK", "REVIEW_EDGE_LIGHT", "RULE_LOOK", "edge_rgb_for",
-    "contrast_ratio", "to_hex", "assign", "assign_hex", "derive_patch_views",
+    "contrast_ratio", "to_hex", "assign", "derive_patch_views",
 ]
