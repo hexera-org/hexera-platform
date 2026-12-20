@@ -2,7 +2,7 @@ From 580600e4fef05b5471f58b9e1822bb1384c4bc5f Mon Sep 17 00:00:00 2001
 From: Raymond-dev-546730
  <201197031+Raymond-dev-546730@users.noreply.github.com>
 Date: Sun, 20 Dec 2026 06:38:29 -0800
-Subject: [PATCH] front door: a parameter with text after it in its segment
+Subject: [PATCH 1/2] front door: a parameter with text after it in its segment
  ({name}.png) is registered bare and checked in the path's dispatcher
 
 ---
@@ -264,6 +264,249 @@ index 77be277..56e7754 100644
 +    }
 +    true
 +}
+-- 
+2.53.0
+
+From 45acd3a8010019b39af34eef9cbc111d3689e294 Mon Sep 17 00:00:00 2001
+From: Raymond-dev-546730
+ <201197031+Raymond-dev-546730@users.noreply.github.com>
+Date: Sun, 20 Dec 2026 06:45:53 -0800
+Subject: [PATCH 2/2] review fixes for 0015: lifted HEAD arms carry their GET's
+ template check, a wrong method on a checked lifted path is a 405, an escape
+ cut by the suffix falls back, two parameters in a segment and a bare
+ parameter beside a checked template are refused, no arm after an unguarded
+ one
+
+---
+ src/front_door_http.rs | 161 +++++++++++++++++++++++++++++++++++++----
+ src/path_params.rs     |   9 ++-
+ 2 files changed, 154 insertions(+), 16 deletions(-)
+
+diff --git a/src/front_door_http.rs b/src/front_door_http.rs
+index baed067..01d6421 100644
+--- a/src/front_door_http.rs
++++ b/src/front_door_http.rs
+@@ -78,6 +78,41 @@ pub(crate) fn check_routes(state: &State, unit: &str, routes: &[String]) -> Resu
+         })
+         .collect();
+     for route in &parsed {
++        // `/{name}.{ext}`: one parameter per segment is all the dispatcher can check
++        for part in route.path.split('/') {
++            if let Some((_, _, suffix)) = segment_param(part)
++                && segment_param(suffix).is_some()
++            {
++                bail!(
++                    "`{}`: the segment `{part}` has two parameters; a wired route may have one parameter per segment",
++                    route.key()
++                );
++            }
++        }
++        for (owner, other) in all.iter().chain(
++            parsed
++                .iter()
++                .filter(|p| !std::ptr::eq(*p, route))
++                .map(|p| (unit.to_string(), p.clone()))
++                .collect::<Vec<_>>()
++                .iter(),
++        ) {
++            // a bare parameter and a template checked after it, one registered path: which takes a
++            // request both match is the original's declaration order, which is not known here
++            if axum_path(&route.path) == axum_path(&other.path)
++                && route.path != other.path
++                && needs_template_check(&route.path) != needs_template_check(&other.path)
++                && (other.method == route.method
++                    || other.method.is_none()
++                    || route.method.is_none())
++            {
++                bail!(
++                    "`{}` and `{}` ({owner}) are one path to axum, and which of them answers a request both match depends on the order the original declares them in: wire only one of them",
++                    route.key(),
++                    other.key()
++                );
++            }
++        }
+         for (owner, other) in &all {
+             // axum sees the registered paths (`{name}.png` registers as `{name}`)
+             let (registered, other_registered) = (axum_path(&route.path), axum_path(&other.path));
+@@ -798,33 +833,83 @@ pub(crate) fn units_rs(state: &State, lifted: bool) -> String {
+                 "\n/// The methods of `{path}` a unit answers; every other method goes on as it came.\n\
+                  async fn path_{k}({state_param}req: Request) -> Response {{\n    match req.method().as_str() {{\n"
+             );
++            // a segment axum registered as the bare parameter: the rest of it must be there
++            let guard_of = |r: &Route| {
++                if needs_template_check(&r.path) {
++                    format!(" if template_matches({:?}, req.uri().path())", r.path)
++                } else {
++                    String::new()
++                }
++            };
++            // once an arm takes every method unguarded, nothing after it is reached
++            let mut closed = false;
+             for (i, r) in routes {
+                 let method = match r.method.as_deref() {
+                     Some(m) => format!("{:?}", m.to_ascii_uppercase()),
+                     None => "_".to_string(),
+                 };
+-                // a segment axum registered as the bare parameter: the rest of it must be there
+-                let guard = if needs_template_check(&r.path) {
+-                    format!(" if template_matches({:?}, req.uri().path())", r.path)
+-                } else {
+-                    String::new()
+-                };
++                let guard = guard_of(r);
+                 dispatchers +=
+                     &format!("        {method}{guard} => route_{i}({state_arg}req).await,\n");
++                closed |= r.method.is_none() && guard.is_empty();
++                if closed {
++                    break;
++                }
+             }
+             // A lifted app has no original to ask: HEAD is its GET, as axum's `get` served it (the
+-            // server drops the body). In front of the original, HEAD goes on to it.
+-            if lifted
+-                && !routes
++            // server drops the body), each GET with its own template check. In front of the
++            // original, HEAD goes on to it.
++            if lifted && !closed {
++                for (i, r) in routes
+                     .iter()
+-                    .any(|(_, r)| r.method.as_deref() == Some("HEAD"))
+-                && let Some((i, _)) = routes
++                    .filter(|(_, r)| r.method.as_deref() == Some("GET"))
++                {
++                    let has_head = routes
++                        .iter()
++                        .any(|(_, h)| h.method.as_deref() == Some("HEAD") && h.path == r.path);
++                    if !has_head {
++                        let guard = guard_of(r);
++                        dispatchers +=
++                            &format!("        \"HEAD\"{guard} => route_{i}(req).await,\n");
++                    }
++                }
++            }
++            // Lifted, a path a template matches with a method no route of it takes is a 405, as the
++            // original's router and axum's method router answer it, with the methods it takes.
++            if lifted && !closed && fallback.is_none() {
++                let checked_templates: Vec<&str> = routes
+                     .iter()
+-                    .find(|(_, r)| r.method.as_deref() == Some("GET"))
+-            {
+-                dispatchers += &format!("        \"HEAD\" => route_{i}(req).await,\n");
++                    .filter(|(_, r)| needs_template_check(&r.path))
++                    .map(|(_, r)| r.path.as_str())
++                    .collect();
++                if !checked_templates.is_empty() {
++                    let mut allow: Vec<String> = Vec::new();
++                    for (_, r) in routes {
++                        if let Some(m) = r.method.as_deref() {
++                            let m = m.to_ascii_uppercase();
++                            if !allow.contains(&m) {
++                                allow.push(m.clone());
++                            }
++                            if m == "GET" && !allow.iter().any(|a| a == "HEAD") {
++                                allow.push("HEAD".to_string());
++                            }
++                        }
++                    }
++                    let test = checked_templates
++                        .iter()
++                        .map(|t| format!("template_matches({t:?}, req.uri().path())"))
++                        .collect::<Vec<_>>()
++                        .join(" || ");
++                    dispatchers += &format!(
++                        "        _ if {test} => axum::response::IntoResponse::into_response((axum::http::StatusCode::METHOD_NOT_ALLOWED, [(axum::http::header::ALLOW, {:?})])),\n",
++                        allow.join(",")
++                    );
++                }
++            }
++            if !closed {
++                dispatchers += &format!("        _ => {otherwise},\n");
+             }
+-            dispatchers += &format!("        _ => {otherwise},\n    }}\n}}\n");
++            dispatchers += "    }\n}\n";
+             continue;
+         }
+         let mut chain: Vec<String> = routes
+@@ -1085,6 +1170,42 @@ mod tests {
+         // lifted: no original to fall back to, a path the template refuses is not found
+         let lifted = units_rs(&s, true);
+         assert!(lifted.contains("_ => axum::response::IntoResponse::into_response(axum::http::StatusCode::NOT_FOUND)"), "{lifted}");
++        // HEAD is each GET with its own check, and a method no route takes is a 405 where a template matches
++        assert!(
++            lifted.contains("\"HEAD\" if template_matches(\"/g/{sid}/parts/{name}.png\", req.uri().path()) => route_0(req).await,"),
++            "{lifted}"
++        );
++        assert!(
++            lifted.contains("_ if template_matches(\"/g/{sid}/parts/{name}.png\", req.uri().path()) => axum::response::IntoResponse::into_response((axum::http::StatusCode::METHOD_NOT_ALLOWED, [(axum::http::header::ALLOW, \"GET,HEAD\")])),"),
++            "{lifted}"
++        );
++        // an any-method bare route closes the match: nothing unreachable follows it
++        let bare = units_rs(&state(&["/h/{n}", "GET /h/{n}.png"]), false);
++        let arms = bare
++            .split("async fn path_")
++            .find(|f| f.contains("template_matches(\"/h/{n}.png\""))
++            .unwrap_or_default();
++        assert!(arms.contains("_ => route_0("), "{bare}");
++        assert!(
++            !arms.contains("_ => original::proxy"),
++            "nothing follows an unguarded `_` arm: {bare}"
++        );
++        // two parameters in one segment, and a bare parameter with a template checked on its path, are refused
++        assert!(check_routes(&s, "other", &["GET /x/{a}.{b}".into()]).is_err());
++        assert!(check_routes(&s, "other", &["GET /x/{a}-{b}".into()]).is_err());
++        assert!(
++            check_routes(&s, "other", &["POST /g/{sid}/parts/{name}".into()]).is_ok(),
++            "methods apart"
++        );
++        assert!(check_routes(&s, "other", &["GET /g/{sid}/parts/{name}".into()]).is_err());
++        assert!(
++            check_routes(
++                &state(&[]),
++                "u",
++                &["GET /y/{n}".into(), "/y/{n}.png".into()]
++            )
++            .is_err()
++        );
+         // registered alike, `{other}.jpg` and `{name}.png` clash on the parameter's name
+         assert!(check_routes(&s, "other", &["GET /g/{sid}/parts/{other}.jpg".into()]).is_err());
+         assert!(check_routes(&s, "other", &["GET /g/{sid}/parts/{name}.jpg".into()]).is_ok());
+@@ -1108,6 +1229,16 @@ mod tests {
+         assert!(template_matches("/p/id{n}.jpg", "/p/id7.jpg"));
+         assert!(!template_matches("/p/id{n}.jpg", "/p/7.jpg"));
+         assert!(template_matches("/f/{*rest}", "/f/a/b"));
++        // an escape cut by the suffix is not the route's text once decoded (`x%2` + `b.png` is `x+.png`)
++        assert!(!template_matches("/img/{n}b.png", "/img/x%2b.png"));
++        assert!(!template_matches("/img/{n}.png", "/img/x%.png"));
++        assert!(
++            template_matches("/img/{n}b.png", "/img/x%2Bb.png"),
++            "a whole escape before the text"
++        );
++        // the value is the segment without its text, decoded
++        let got = crate::path_params::path_params("/p/{n}.png", "/p/a%20b.png.png");
++        assert_eq!(got.get("n").map(String::as_str), Some("a b.png"));
+     }
+ 
+     #[test]
+diff --git a/src/path_params.rs b/src/path_params.rs
+index 56e7754..600e691 100644
+--- a/src/path_params.rs
++++ b/src/path_params.rs
+@@ -79,7 +79,14 @@ pub(crate) fn template_matches(route: &str, path: &str) -> bool {
+         let kept = segment
+             .strip_prefix(&prefix)
+             .and_then(|v| v.strip_suffix(&suffix));
+-        if !kept.is_some_and(|v| !v.is_empty()) {
++        // an escape cut by the suffix (`x%2` + `b.png` is `x+.png` decoded): the app's own router
++        // reads the decoded path, so this is not the route's text
++        let cut = |v: &str| {
++            let b = v.as_bytes();
++            b.last() == Some(&b'%')
++                || (b.len() >= 2 && b[b.len() - 2] == b'%' && b[b.len() - 1].is_ascii_hexdigit())
++        };
++        if !kept.is_some_and(|v| !v.is_empty() && !cut(v)) {
+             return false;
+         }
+     }
 -- 
 2.53.0
 
