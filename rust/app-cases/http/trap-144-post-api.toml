@@ -1,7 +1,7 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/not-an-id/check/parts"
-body = '{"phrase": 1}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/not-an-id/check/model"
+body = '{"edits": []}'
 
 [request.headers]
 Content-Type = "application/json"

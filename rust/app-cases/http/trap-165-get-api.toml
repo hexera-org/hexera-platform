@@ -1,9 +1,9 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/organization/meshing-standard"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/not-an-id/check/skin"
 
 [request.headers]
-X-User-Id = "nobody@example.com"
+X-User-Id = "recorder-user"
 
 [response]
 status = 404

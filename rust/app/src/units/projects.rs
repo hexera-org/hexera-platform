@@ -65,6 +65,7 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
     match route {
         "GET /api/v1/projects" => list(req).await,
         "GET /api/v1/simulation" => list_runs(req).await,
+        "GET /api/v1/chat" => list_chats(req).await,
         "GET /api/v1/simulation/{job_id}/artifacts/{artifact_id}/download" => {
             download_link(params, req).await
         }
@@ -1053,4 +1054,116 @@ async fn stored_route(route: &str, params: HashMap<String, String>, req: Request
         ),
         Err(e) => python_api::server_error("job_status", e),
     }
+}
+
+/// `GET /api/v1/chat` (`api/v1/chat.py` `list_sessions`): the caller's conversations, one page,
+/// newest first by creation (`session_repository.list_for_owner`, `listing.page`).
+async fn list_chats(req: Request) -> Response {
+    let Some(pairs) = super::pagination::query_pairs(req.uri().query()) else {
+        return to_python(req).await;
+    };
+    let (Ok(limit), Ok(cursor)) = (
+        super::pagination::single(&pairs, "limit"),
+        super::pagination::single(&pairs, "cursor"),
+    ) else {
+        return to_python(req).await;
+    };
+    let limit = match limit {
+        None => 25,
+        Some(v) if !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()) => match v.parse::<i64>()
+        {
+            Ok(n) => n,
+            Err(_) => return to_python(req).await,
+        },
+        Some(_) => return to_python(req).await,
+    };
+    let before = match cursor.filter(|c| !c.is_empty()) {
+        None => None,
+        Some(c) => match super::pagination::canonical_cursor(c) {
+            Some(b) => Some(b),
+            None => return to_python(req).await,
+        },
+    };
+    if auth::needs_python(req.headers()) {
+        return to_python(req).await;
+    }
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let principal = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => unreachable_proxy(),
+    };
+    match chats_page(&principal, limit, before).await {
+        Ok(body) => respond(StatusCode::OK, &body),
+        Err(e) => python_api::server_error("projects", e),
+    }
+}
+
+/// `len(row.messages or [])`: a list's items, a dict's keys, a string's characters.
+fn message_count(v: Option<&Value>) -> usize {
+    match v {
+        Some(Value::Array(a)) => a.len(),
+        Some(Value::Object(m)) => m.len(),
+        Some(Value::String(s)) => s.chars().count(),
+        _ => 0,
+    }
+}
+
+async fn chats_page(
+    p: &auth::Principal,
+    limit: i64,
+    before: Option<(DateTime<Utc>, uuid::Uuid)>,
+) -> Result<Value, String> {
+    let bounded = pagination_rs::port::clamp_limit(limit)?;
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = scope("chat_sessions", p);
+    let base = format!(
+        "SELECT chat_sessions.id, chat_sessions.domain, chat_sessions.job_id, chat_sessions.messages, \
+         chat_sessions.created_at, chat_sessions.updated_at FROM chat_sessions WHERE {where_}"
+    );
+    let order = " ORDER BY chat_sessions.created_at DESC, chat_sessions.id DESC";
+    let rows = match before {
+        None => sqlx::query(&format!("{base}{order} LIMIT $2")).bind(arg).bind(bounded + 1).fetch_all(pool).await,
+        Some((t, id)) => {
+            sqlx::query(&format!("{base} AND (chat_sessions.created_at, chat_sessions.id) < ($2, $3::uuid){order} LIMIT $4"))
+                .bind(arg)
+                .bind(t)
+                .bind(id)
+                .bind(bounded + 1)
+                .fetch_all(pool)
+                .await
+        }
+    }
+    .map_err(|e| e.to_string())?;
+    let has_more = i64::try_from(rows.len()).unwrap_or(i64::MAX) > bounded;
+    let window = &rows[..rows
+        .len()
+        .min(usize::try_from(bounded).unwrap_or(usize::MAX))];
+    let col = |e: sqlx::Error| e.to_string();
+    let mut items = Vec::with_capacity(window.len());
+    for r in window {
+        let messages: Option<Value> = r.try_get("messages").map_err(col)?;
+        items.push(json!({
+            "id": r.try_get::<uuid::Uuid, _>("id").map_err(col)?.hyphenated().to_string(),
+            "task_label": r.try_get::<Option<String>, _>("domain").map_err(col)?,
+            "job_id": r.try_get::<Option<uuid::Uuid>, _>("job_id").map_err(col)?.map(|j| j.hyphenated().to_string()),
+            "message_count": message_count(messages.as_ref()),
+            "created_at": iso(r.try_get("created_at").map_err(col)?),
+            "updated_at": iso(r.try_get("updated_at").map_err(col)?),
+        }));
+    }
+    let next_cursor = match window.last() {
+        Some(last) if has_more => {
+            let t: DateTime<Utc> = last.try_get("created_at").map_err(col)?;
+            let id: uuid::Uuid = last.try_get("id").map_err(col)?;
+            Value::String(super::pagination::cursor_for(t, id)?)
+        }
+        _ => Value::Null,
+    };
+    Ok(json!({ "items": items, "next_cursor": next_cursor }))
 }

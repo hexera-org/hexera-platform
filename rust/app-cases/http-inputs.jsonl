@@ -96,6 +96,13 @@
 {"name": "get-api-v1-billing-plans", "method": "GET", "path": "/api/v1/billing/plans", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "post-api-v1-billing-portal", "method": "POST", "path": "/api/v1/billing/portal", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-chat", "method": "GET", "path": "/api/v1/chat", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-limit-3", "method": "GET", "path": "/api/v1/chat?limit=3", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-limit-0", "method": "GET", "path": "/api/v1/chat?limit=0", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-limit-big", "method": "GET", "path": "/api/v1/chat?limit=1000", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-limit-word", "method": "GET", "path": "/api/v1/chat?limit=x", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-cursor", "method": "GET", "path": "/api/v1/chat?cursor=MjAyNi0wMy0wM1QxMDowMTowMCswMDowMHwwYTVlMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDU=&limit=2", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-bad-cursor", "method": "GET", "path": "/api/v1/chat?cursor=nope", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-chat-as-other", "method": "GET", "path": "/api/v1/chat", "headers": {"X-User-Id": "other@example.com"}}
 {"name": "post-api-v1-chat-attachments", "method": "POST", "path": "/api/v1/chat/attachments", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-chat-attachments-session-id-attachment-id", "method": "GET", "path": "/api/v1/chat/attachments/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-api-v1-chat-attachments-session-id-attachment-id-bad-id", "method": "GET", "path": "/api/v1/chat/attachments/not-an-id/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

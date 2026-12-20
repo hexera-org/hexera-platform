@@ -1,8 +1,10 @@
 [request]
 method = "POST"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/00000000-0000-4000-8000-000000000001/check/model/read"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/geometry/00000000-0000-4000-8000-000000000001/check/faces/at"
+body = "{}"
 
 [request.headers]
+Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]

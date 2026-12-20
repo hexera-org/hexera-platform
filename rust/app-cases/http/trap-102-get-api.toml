@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/chat/attachments/not-an-id/not-an-id"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/chat?limit=1000"
 
 [request.headers]
 X-User-Id = "recorder-user"
