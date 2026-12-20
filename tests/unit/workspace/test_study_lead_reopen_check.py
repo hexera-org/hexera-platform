@@ -31,6 +31,7 @@ from meshpipeline.application import card_rule as CR  # noqa: E402
 from meshpipeline.application import engineer_chat as EC  # noqa: E402
 from meshpipeline.application import fea_check  # noqa: E402
 from meshpipeline.application import geometry_hold as gh  # noqa: E402
+from meshpipeline.application import geometry_materializer as GM  # noqa: E402
 from meshpipeline.application import purpose_map as pm  # noqa: E402
 from meshpipeline.application.geometry_check import is_fea_purpose  # noqa: E402
 from meshpipeline.contracts.user_notes import without_lead  # noqa: E402
@@ -59,29 +60,42 @@ def named(monkeypatch):
     return watch
 
 
+async def _plan_step(monkeypatch, said: str, declaration: str, early: str, job: str, turn, **kw):
+    """THE PLAN STEP AS PRODUCTION REACHES IT on a part uploaded as CAD: Opus answers from the upload on and puts its
+    plan on the card (18 Dec), and the card's Proceed makes the approval record (message.arm_for_press)."""
+    from meshpipeline.contracts.geometry_source import GeometrySourceRef
+    world = await _run(monkeypatch, [("say", said)])
+    world.session.geometry_source = SimpleNamespace(suffix_hint=".step", original_filename="part.step")
+    part = GeometrySourceRef.from_payload({
+        "source_id": "src-1", "owner_id": "alice", "object_key": "geometry/src-1/part.step", "sha256": "0" * 64,
+        "size_bytes": 10, "original_filename": "part.step", "suffix_hint": ".step", "detected_format": "step"})
+    monkeypatch.setattr(GeometrySourceRef, "from_row", classmethod(lambda cls, row: part))
+
+    async def uploaded(db, session, owner_id):
+        return part
+    monkeypatch.setattr(GM, "source_ref_for_session", uploaded)          # (the database's row of the upload)
+    opus = OpusChat(world, monkeypatch, None, reply="Here is the plan.")
+    await world.proceed_on_stage(declaration)
+    assert EC.early_route(world.session) == early and not EC.applies(world.session)
+    assert len(opus.asked) == 1 and opus.asked[0].get("purpose", "fea") == job
+    await world.press()
+    assert world.dispatched and EC.applies(world.session) and EC.purpose_of(world.session) == job
+    world.dispatched = False                                    # (that press's run: each test watches for another)
+    opus.turn, opus.reply = turn, kw.get("reply", "Opening the part check again.")
+    return world, opus
+
+
 async def _fea(monkeypatch, turn=None, **kw):
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    assert EC.applies(world.session) and EC.purpose_of(world.session) == "fea"
-    return world, OpusChat(world, monkeypatch, turn, **kw)
+    return await _plan_step(monkeypatch, "FEA", FEA_DECL, EC.EARLY_FEA, "fea", turn, **kw)
 
 
 async def _cfd(monkeypatch, turn=None):
-    from meshpipeline.contracts.geometry_source import GeometrySourceRef
-    world = await _run(monkeypatch, [("say", "CFD, air flowing around this car")])
-    world.session.geometry_source = SimpleNamespace(suffix_hint=".step", original_filename="car.step")
-    part = GeometrySourceRef.from_payload({
-        "source_id": "src-1", "owner_id": "alice", "object_key": "geometry/src-1/car.step", "sha256": "0" * 64,
-        "size_bytes": 10, "original_filename": "car.step", "suffix_hint": ".step", "detected_format": "step"})
-    monkeypatch.setattr(GeometrySourceRef, "from_row", classmethod(lambda cls, row: part))
-    opus = OpusChat(world, monkeypatch, None, reply="Here is the plan.")
-    # (this plan step is reached the intake's way: before it, Opus would answer from the upload on - 18 Dec)
-    early = EC.early_route
-    monkeypatch.setattr(EC, "early_route", lambda s: None)
-    await world.proceed_on_stage(EXTERNAL_DECL)
-    monkeypatch.setattr(EC, "early_route", early)
-    assert EC.applies(world.session) and EC.purpose_of(world.session) == "cfd"
-    opus.turn, opus.reply = turn, "Opening the part check again."
-    return world, opus
+    return await _plan_step(monkeypatch, "CFD, air flowing around this car", EXTERNAL_DECL, EC.EARLY_CFD, "cfd", turn)
+
+
+def _no_plan(brief) -> bool:
+    """Nothing to press on the brief: no plan on it, no Proceed line (an Opus part's brief keeps its empty plan)."""
+    return not ((brief or {}).get("mesh_plan") or {}).get("plan") and "proceed_ask" not in (brief or {})
 
 
 async def _history():
@@ -233,14 +247,14 @@ async def test_the_old_plan_and_a_waiting_card_are_withdrawn(monkeypatch):
     world, opus = await _fea(monkeypatch, _reopens("cfd"))
     CR.put_up(str(SID), "version", "vp_1", "Version \u00b7 Bracket v1.2")
     old = await world.card()
-    assert world.session.request_txt
+    assert ap.is_live(world.session.intake_gate["approval"])
     await world.say("actually it is CFD")
     got = await opus.poll()
     assert old.kind == "version" and await world.card() is None                # nothing is left to press
     assert CR.front(str(SID))["state"] == CR.WITHDRAWN
     approval = world.session.intake_gate["approval"]
     assert approval["status"] == ap.INVALIDATED and approval[ap.PART_REOPENED] is True
-    assert got["awaiting_confirmation"] is False and not got["brief"] and not world.session.request_txt
+    assert got["awaiting_confirmation"] is False and _no_plan(got["brief"]) and not world.session.request_txt
     # nothing offers the old plan again, whatever the record's flag says: not a second read, not a bare yes
     assert not EC.applies(world.session)
     await world.say("Proceed")
@@ -254,17 +268,20 @@ async def test_a_reload_opens_the_part_check_again_whoever_collected_the_reply(m
     # the page was reloaded before it polled: the history does it, once
     h = await _history()
     assert h["restage"] is True and h["engineer_reply"] is None and world.restaged == 1
-    assert h["brief"] is None and h["awaiting_confirmation"] is False
+    assert _no_plan(h["brief"]) and h["awaiting_confirmation"] is False
     # (the history the page reads carries no app mark: contracts/user_notes.for_browser)
     assert [m["content"] for m in h["messages"][-2:]] == ["Opening the part check again.", without_lead(gh.HOLD_REPLY)]
     # read again, and a late poll of the same reply: the stage is open, nothing is done twice
     assert (await _history())["restage"] is True
     assert (await opus.poll())["restage"] is True
     assert world.restaged == 1
-    # confirmed on its new stage: no reload opens it again
+    # confirmed on its new stage: no reload opens it again, and Opus plans the flow through the part (its press writes
+    # the purpose, as on the first route)
+    opus.turn = None
     await world.proceed_on_stage(INTERNAL_DECL)
     assert (await _history())["restage"] is False
-    assert flow.route_of(world.session.messages) == flow.ROUTE_CFD and world.session.purpose == "internal_cfd"
+    assert flow.route_of(world.session.messages) == flow.ROUTE_CFD
+    assert EC.early_route(world.session) == EC.EARLY_CFD and EC.purpose_of(world.session) == "cfd"
 
 
 async def test_the_plan_after_the_new_check_is_opus_s_on_the_new_route(monkeypatch):
