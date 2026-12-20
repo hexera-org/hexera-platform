@@ -116,9 +116,10 @@ Consequences: Replay no longer exercises the 429 path; the limiter needs its own
 (listed in MAP.md until it exists).
 
 
-## ADR-012: Cutting the service/geometry tangle (proposed, owner review wanted)
-Status: proposed (2026-12-20). The policy half proceeds; the geometry service needs the owner's yes before it
-is built, because it adds a deployed service.
+## ADR-012: Cutting the service/geometry tangle
+Status: accepted (2026-12-20). The owner left it to the original intent: ADR-001 (accepted) already decides that
+the geometry core stays Python behind one defined interface, and this is that interface. Deploying the geometry
+service is still a human's step (AGENTS.md: agents deploy only to a personal slug, and none is assigned).
 Context: ADR-001 keeps the geometry core (engines/, cad/) in Python behind "one defined interface" and says the
 tangle must be cut along that boundary. 108 service-layer files (api, application, agents, engineer,
 contracts, pipeline) import engines or cad today, in process. The imports are of two kinds: pure policy over
@@ -138,3 +139,17 @@ Decision:
 Consequences: the lift needs the geometry service deployed beside the Rust binary (a new Cloud Run service,
 an infra change for the owner to approve); until then, routes that need it stay proxied to Python. Policy
 modules ported to Rust shrink what the seam must carry.
+
+## ADR-013: Python 3.12 is the reference
+Status: accepted (2026-12-20, owner: "This is fine" to moving production to 3.12).
+Context: production runs CPython 3.11.17 (Dockerfile PYTHON_VERSION); the repo venv, and so every recording and
+gate, runs 3.12.14. The two differ in float sum(), Unicode tables and some error texts.
+Decision: 3.12 stays the reference. Production moves to 3.12 in its own change (the Dockerfile's
+PYTHON_VERSION and its python-build-standalone release), proven by a dev deploy before it merges.
+Consequences: no re-recording. The Dockerfile change is a follow-up for a human to deploy.
+
+## ADR-014: No size allowances
+Status: accepted (2026-12-20). The owner left the parked units to the original intent, which was that the
+agent never loosens a check itself (an earlier self-written allowance was rejected).
+Decision: no [[size]] entry is written. A unit over its size limit is made smaller (shared helpers folded, the
+unit cut along its own seams) or kept in Python, and stays listed in MAP.md until one of those happens.
