@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from test_geometry_stage_external import SESSION, _check, _open_stage, _skin
+from test_geometry_stage_external import SESSION, _check, _open_stage
 
 pytestmark = pytest.mark.ui
 
