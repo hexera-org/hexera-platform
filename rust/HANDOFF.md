@@ -30,7 +30,7 @@ step at a time through `rust/capped.sh`).
   renders that route: `python_api::json` (pydantic-core floats: annotated routes, nearly all) or `json_dumps`
   (`json.dumps` floats: JSONResponse and unannotated routes; classify a route by its OpenAPI 200 schema: empty means
   dumps). The recorder compares numbers by value; rust/tools/check_raw_bodies.py compares their text.
-- Every check script and run_api.sh need `HEXERA_RECORD_ENV` (the recording stack env file) and write their logs and evidence under `${CHECK_TMP:-${TMPDIR:-/tmp}}`; none names a session folder.
+- Every check script and run_api.sh need `HEXERA_RECORD_ENV` (the recording stack env file) and write their logs and evidence under `${CHECK_TMP:-${TMPDIR:-/tmp}}`; none names a session folder. /tmp on the owner's machine is RAM (tmpfs): set `CHECK_TMP=~/.cache/hexera-port/checks` and keep cargo targets on disk (rust-anything's build is in `~/.cache/hexera-port/ra-src`).
 - Recording env: `stack-record.env` = stack.env without `MINIO_SECRET_KEY` (the settings default `minioadmin` signs the
   same; the recorder refuses a recording holding a secret's value). Export it and point `HEXERA_RECORD_ENV` at it.
 - Pattern: when Python's side effects depend on stored state (a reap, a stop), peek at the row BEFORE counting and
