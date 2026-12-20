@@ -76,16 +76,6 @@ ENGINES: dict[str, dict[str, Any]] = {
         "good_for": "internal passages of any shape - housings, plenums, ducts - sized from the local passage width",
         "limits": "no far field (never round a body); one layer stack for the whole wall",
     },
-    "snapgrid": {
-        "name_user_reads": "snapgrid",
-        "purposes": ["thermal"],
-        "cells": "an electronics-cooling case's placed parts: a cartesian grid of hexahedra snapped to the boards and "
-                 "components of an ECXML model",
-        "layers": "none",
-        "speed": "fast",
-        "good_for": "ECXML electronics-thermal models (their own pipeline)",
-        "limits": "ECXML thermal models only; not a mesher the engineer builds CFD with",
-    },
     "shell": {
         "name_user_reads": "the shell mesher",
         "purposes": ["fea"],
@@ -123,11 +113,21 @@ def connected(routes: Mapping[str, Any]) -> set[str]:
     return out
 
 
+#: The reason Opus reads when it sets gmsh on a CFD part (end_to_end R3, wave 6): the fact, never "gmsh does not make
+#: CFD meshes" - a typed gmsh CFD run IS built, by gmsh's own plan, and said as not Opus's and not reviewed
+#: (engines/cfd_engineer.GMSH_TYPED_LINE).
+GMSH_CFD_NO_ROUTE = ("gmsh has no Opus CFD route yet: a gmsh CFD mesh is built by gmsh's own plan, never by you, and "
+                     "nobody reviews it. Build with the closest connected CFD engine and say plainly that gmsh is not "
+                     "the one building it, and why")
+
+
 def check_choice(name: str, purpose: str, routes: set[str]) -> tuple[bool, str]:
     """Whether the engine can do this job here; the reason the model reads when it cannot."""
     e = ENGINES.get(name)
     if e is None:
         return False, f"no engine called {name!r}; choose one of {', '.join(ENGINES)}"
+    if name == "gmsh" and purpose == "cfd":
+        return False, GMSH_CFD_NO_ROUTE
     if purpose not in e["purposes"]:
         return False, f"{e['name_user_reads']} does not make {purpose.upper()} meshes; do the closest and say so"
     if name not in routes:

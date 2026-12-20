@@ -2,13 +2,26 @@
 # Boundaries: an in-memory stand-in honouring the durable authority's contract, including how it reconciles a conflict.
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from meshpipeline.capture import scope as _scope
 from meshpipeline.persistence.repositories.capture_repository import (
     RecordResult,
     payload_sha256,
 )
+
+
+@contextlib.contextmanager
+def capture_scope(owner_id: str, job_id: str):
+    """Capture records belong to (owner_id, job_id) for the block, as a run's scope.bind makes them, and the scope
+    before it comes back after (production binds once per run and never unwinds, so this lives with the tests)."""
+    token = _scope._SCOPE.set(_scope.CaptureScope(owner_id=owner_id, job_id=job_id))
+    try:
+        yield
+    finally:
+        _scope._SCOPE.reset(token)
 
 
 @dataclass

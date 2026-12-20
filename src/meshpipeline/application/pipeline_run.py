@@ -8,7 +8,7 @@ import asyncio
 import logging
 import os
 import uuid
-from collections.abc import MutableMapping
+from collections.abc import Mapping, MutableMapping
 from pathlib import Path
 from typing import Any
 
@@ -604,6 +604,12 @@ def _remarks_of_notes(final_state) -> list:
         if said or not final_state.get("user_notes"):
             # a run with the team's meshing standard and no notes: only what a step said of it
             return said
+        from meshpipeline.pipeline import opus_run
+        if opus_run.owns(final_state):
+            # OPUS'S RUN (an Opus CFD run: cfd_engineer leaves no remark): Opus read the notes and says in the chat
+            # what it did with them; "they went to every attempt ... no step reported a change" describes the older
+            # rule steps' handling of notes, so it is not said here (application R7)
+            return []
         # NO STEP SAID WHAT IT DID WITH THEM: the result still says they were given to every attempt,
         # so the line never just vanishes (the exhaust header of the 2 Nov dry run: VMTK -> snappy,
         # and "From your notes" was gone from the result)
@@ -664,8 +670,26 @@ def mesh_as_for_run(session_id: str, state, notes) -> tuple[str, str, bool]:
 
 
 def _planner_model() -> str:
-    from meshpipeline.engines.snappy.settings import PLANNER_MODEL
-    return PLANNER_MODEL
+    from meshpipeline.engines.snappy.settings import PLANNER_ROUTE
+    return PLANNER_ROUTE.primary.model
+
+
+def _model_configs_of(state: Mapping) -> dict:
+    """The models that shaped this run, for its terminal record. The run's start records the older steps' models
+    (agent_model_configs) before its owner is known; on OPUS'S RUN (pipeline/opus_run.owns, application R12) the
+    record names Opus's own route and its checker's instead (engineer/ports.router_engineer / router_checker), never
+    the intake, builder, planner and reviewer steps it never asks."""
+    configs = dict(state.get("agent_model_configs") or {})
+    from meshpipeline.pipeline import opus_run
+    if not opus_run.owns(state):
+        return configs
+    from meshpipeline.application.run_reproducibility import ai_provenance
+    return {step: {"model": got["model"]} for step, got in ai_provenance(opus=True).items()}
+
+
+def _summarizer_model() -> str:
+    from meshpipeline.agent_tools.shared.settings import SUMMARIZER_ROUTE
+    return SUMMARIZER_ROUTE.primary.model
 
 
 register_run_entry(run_pipeline)      # (the dispatch backend enters the pipeline through it)
@@ -876,17 +900,17 @@ async def _run_async(req: JobRequest) -> dict:
             user_notes=req.user_notes,
             meshing_standard=req.meshing_standard,
             agent_model_configs={
-                "builder":    {"model": bcfg.BUILDER_MODEL,  "temperature": bcfg.BUILDER_TEMPERATURE,    "max_tokens": bcfg.BUILDER_MAX_TOKENS},
+                "builder":    {"model": bcfg.BUILDER_ROUTE.primary.model,  "temperature": bcfg.BUILDER_TEMPERATURE,    "max_tokens": bcfg.BUILDER_MAX_TOKENS},
                 "reviewer":   {"model": rcfg.VISUAL_REVIEWER_ROUTE.primary.model, "temperature": rcfg.REVIEWER_TEMPERATURE,   "max_tokens": rcfg.REVIEWER_MAX_TOKENS},
                 # No terminal-response entry: the run's final verdict is rendered by application
                 # code from durable facts, so no model shapes it and there is no provenance to record.
                 # capture provenance for the OTHER LLM surfaces too - the corpus
                 # must record every model that shaped the sample
                 "intake":     {"model": icfg.INTAKE_ROUTE.primary.model, "temperature": icfg.INTAKE_TEMPERATURE, "max_tokens": icfg.INTAKE_MAX_TOKENS},
-                # the planner's OWN model (engines/snappy/settings.PLANNER_MODEL), not the builder's
+                # the planner's OWN model (engines/snappy/settings.PLANNER_ROUTE), not the builder's
                 "planner":           {"model": _planner_model()},
                 "engine_selector":   {"model": None},
-                "search_summarizer": {"model": provcfg.SEARCH_SUMMARIZER_MODEL,
+                "search_summarizer": {"model": _summarizer_model(),
                                       "temperature": provcfg.SEARCH_SUMMARIZER_TEMPERATURE,
                                       "max_tokens": provcfg.SEARCH_SUMMARIZER_MAX_TOKENS},
             },
@@ -976,15 +1000,8 @@ async def _run_async(req: JobRequest) -> dict:
         from meshpipeline.application.geometry_confirmation import confirmed_reference_length_typed
         initial_state["reference_length_typed"] = await asyncio.to_thread(confirmed_reference_length_typed,
                                                                           str(session_id or ""))
-        # AN FEA ASSEMBLY'S JOINTS, as the user confirmed them on the stage (bonded unless they said
-        # contact); read off the stored confirmation, never the event loop's to wait on
-        from meshpipeline.application.fea_check import confirmed_connection
-        initial_state["fea_connection"] = await asyncio.to_thread(confirmed_connection, str(session_id or ""))
-        from meshpipeline.application.fea_check import confirmed_gap_joins
-        initial_state["fea_gap_joins"] = await asyncio.to_thread(confirmed_gap_joins, str(session_id or ""))
-        # PLAN-fea-19/20: the single pairs the user set on the stage (each pair's type, an overlap's owner)
-        from meshpipeline.application.fea_check import confirmed_pairs
-        initial_state["fea_pairs"] = await asyncio.to_thread(confirmed_pairs, str(session_id or ""))
+        # (an FEA assembly's joints: the stage no longer confirms a connection, gap switch or pair - clean-out 20 Dec -
+        # so fea_connection / fea_gap_joins / fea_pairs are left unset and engines/fea_driver reads its own defaults)
         # NOTE-26: where the stage kept its plans: the shell count's AI answer is read beside them
         # (engines/fea_driver.plan_step_ai, STAND_FILE)
         from meshpipeline.application.fea_check import plans_object_key
@@ -1380,9 +1397,6 @@ async def _run_async(req: JobRequest) -> dict:
         # asking, or the user's own count - says what it needs, roughly how long, what is short and what to type
         from meshpipeline.application.final_result import part_needs_more_caveat
         _need_caveat = part_needs_more_caveat(_run_outcome)
-        # and a real gap of the fluid left unresolved, named (CFDREQ-58)
-        from meshpipeline.application.final_result import fluid_gap_named_caveat
-        _gap_named_caveat = fluid_gap_named_caveat(_run_outcome)
         # and the measured limits' verdict, which decides, and the AI reviewer's notes - the notes
         # shown, labelled, deciding nothing (docs/RULES.md VER-1..7)
         from meshpipeline.application.final_result import (
@@ -1424,6 +1438,8 @@ async def _run_async(req: JobRequest) -> dict:
         # RUN-19: the delivered mesh's cells, the machine it was built on and what the part needs - in the record and
         # the message, on every delivery, never only in a live note
         from meshpipeline.application.final_result import mesh_size_record
+        from meshpipeline.application.final_result import without_fixed_way_on as _FR_plain
+        from meshpipeline.pipeline.opus_run import owns as _opus_run_of
         _mesh_size = mesh_size_record(_run_outcome, final_state.get("openfoam_workspace", "") or "")
         verdict, api_failure = _run_outcome.reviewer_verdict, _run_outcome.api_failure
 
@@ -1756,14 +1772,15 @@ async def _run_async(req: JobRequest) -> dict:
                 engine_ladder=_ladder_record(
                     final_state, succeeded=final_status == JobStatus.succeeded,
                     system_failure=bool(api_failure) or _timed_out, jlog=jlog),
-                requirement_caveats=(list(final_state.get("requirement_caveats") or [])
+                # (on Opus's run a check's refusal keeps its finding, never the rule ladder's way on: pipeline R1)
+                requirement_caveats=(_FR_plain(list(final_state.get("requirement_caveats") or []),
+                                               opus=_opus_run_of(final_state))
                                      + ([_review_caveat] if _review_caveat else [])
                                      + ([_narrow_caveat] if _narrow_caveat else [])
                                      + ([_scale_caveat] if _scale_caveat else [])
                                      + ([_wrap_caveat] if _wrap_caveat else [])
                                      + ([_loose_caveat] if _loose_caveat else [])
                                      + ([_need_caveat] if _need_caveat else [])
-                                     + ([_gap_named_caveat] if _gap_named_caveat else [])
                                      + ([_fidelity_caveat] if _fidelity_caveat else [])
                                      + ([_verdict_caveat] if _verdict_caveat else [])
                                      + ([_notes_caveat] if _notes_caveat else [])),
@@ -1867,8 +1884,7 @@ async def _run_async(req: JobRequest) -> dict:
         _pt.capture_terminal_record(
             job_id, generation=_generation, final_result=_result.to_dict(),
             terminal_message=_final_closing, geometry_source=_geometry_provenance(final_state),
-            agent_model_configs={**(final_state.get("agent_model_configs", {}) or {}),
-                                 "reproducibility": _repro_record}, jlog=jlog)
+            agent_model_configs={**_model_configs_of(final_state), "reproducibility": _repro_record}, jlog=jlog)
 
         _pt.copy_viewer_preview(job_id, final_state.get("openfoam_workspace", ""), jlog=jlog)
         _pt.enqueue_conversation_export(job_id, final_state, created_at=_job_created_at,

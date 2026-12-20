@@ -149,14 +149,14 @@ def test_a_row_with_the_last_size_known_is_judged_not_said_unknown():
 
 def test_the_try_example_is_worked_out_from_the_size_measured_there():
     coarse = {"status": "partly", "asked": {"kind": "coarser"}, "measured": _row(0.084, 0.1667)["measured"]}
-    assert MRS.try_words("coarser", coarse) == 'You can try typing a size here, for example "0.33 mm on this face".'
+    assert MRS.try_words("coarser", coarse) == "A mark that names a larger size, for example 0.33 mm on this face, sets it directly."
     fine = {"status": "partly", "asked": {"kind": "finer"}, "measured": _row(0.22, 0.12)["measured"]}
-    assert MRS.try_words("finer", fine) == 'You can try typing a size here, for example "0.06 mm here".'
+    assert MRS.try_words("finer", fine) == "A mark that names a smaller size, for example 0.06 mm here, sets it directly."
     # nothing measured there: no made-up number
     bare = {"status": "partly", "asked": {"kind": "coarser"}, "measured": []}
     assert MRS.try_words("coarser", bare) == MRS.TRY["coarser"] and not any(c.isdigit() for c in MRS.TRY["coarser"])
     # through the row's tidy: a partly row gets the worked-out tip, a done row none
-    assert MRS._tidy(dict(coarse, said="x"))["try"].endswith('"0.33 mm on this face".')
+    assert MRS._tidy(dict(coarse, said="x"))["try"].endswith("0.33 mm on this face, sets it directly.")
     assert "try" not in MRS._tidy(dict(coarse, status="done", said="x"))
 
 

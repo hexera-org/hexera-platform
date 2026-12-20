@@ -27,11 +27,17 @@
 #              so a personal environment mints its own and they are isolated by construction -
 #              a slug environment cannot sign a token another environment accepts.
 #
-#   COPIED     DEEPINFRA_API_KEY.
-#              These address a THIRD PARTY that issued them. They cannot be generated, and a
-#              personal environment that does not have them cannot run a single job. They are read
+#   COPIED     OPENAI_API_KEY, DEEPINFRA_API_KEY, and ANTHROPIC_API_KEY when the source has one.
+#              These address a THIRD PARTY that issued them. They cannot be generated. They are read
 #              from the environment named by SEED_SOURCE_PROJECT, under the operator's own
 #              credentials, and written straight through - never logged, never written to a file.
+#              OPENAI_API_KEY is the shipped routes' provider (settings/inventory.ROUTE_MATRIX).
+#              DEEPINFRA_API_KEY no shipped route calls, but the API and the worker fleet bind its
+#              container by default (create-api-service.sh, create-worker-fleet.sh), and a bound
+#              container with no version stops the revision and the worker - so it is still filled.
+#              ANTHROPIC_API_KEY is the AI mesh engineer's provider wherever a slug routes its roles
+#              to anthropic (AI_MODEL_ALL_<SLUG> / PLANNER_*_<SLUG>); its container is bound only
+#              once ANTHROPIC_API_KEY_SECRET_<SLUG> names it, so an empty one is reported, not fatal.
 #
 # IDEMPOTENT, AND THAT IS THE SAFETY PROPERTY. A container that already holds an ENABLED version is
 # left exactly as it is. Rerunning this after a partial failure fills only what is still empty; it
@@ -39,7 +45,7 @@
 # operator deliberately set by hand.
 #
 # INPUTS   SLUG (or GCP_PROJECT_ID + DEPLOYMENT_ID), SEED_SOURCE_PROJECT (default hexera-dev).
-#          DEEPINFRA_API_KEY in the environment overrides the copy.
+#          OPENAI_API_KEY / DEEPINFRA_API_KEY / ANTHROPIC_API_KEY in the environment override the copy.
 # MUTATES  Secret Manager containers and their FIRST version. Nothing else.
 set -euo pipefail
 # shellcheck source=lib.sh
@@ -75,6 +81,10 @@ MESH_API_KEY_SECRET_NAME="${MESH_API_KEY_SECRET:-mesh-api-key}"
 USER_TOKEN_SECRET_NAME="${USER_TOKEN_SECRET_SECRET:-user-token-secret}"
 AUTH_SECRET_NAME="${AUTH_SECRET_SECRET:-console-auth-secret}"
 DEEPINFRA_SECRET="${DEEPINFRA_API_KEY_SECRET:-deepinfra-api-key}"
+OPENAI_SECRET="${OPENAI_API_KEY_SECRET:-openai-api-key}"
+# create-secrets.sh's default container name, stated: the deploy's ANTHROPIC_API_KEY_SECRET is empty until a slug
+# names its container (bootstrap-env.sh), so it cannot supply the name here.
+ANTHROPIC_SECRET="anthropic-api-key"
 
 info "Seeding credential values for ${DEPLOYMENT_ID} in ${GCP_PROJECT_ID}"
 
@@ -171,8 +181,9 @@ done
 #
 # So: taken from the process environment if the operator supplied it, else copied from
 # SEED_SOURCE_PROJECT, else REPORTED AS MISSING and the container left empty. It is never faked.
-copy_secret() {  # copy_secret <container> <override-var> <provider>
-  local name="$1" override_var="$2" provider="$3" value=""
+# An OPTIONAL key (4th argument) left empty is reported but is not MISSING: nothing binds it yet.
+copy_secret() {  # copy_secret <container> <override-var> <provider> [optional]
+  local name="$1" override_var="$2" provider="$3" optional="${4:-}" value=""
   ensure_container "${name}"
   if has_enabled_version "${name}"; then
     KEPT+=("${name}")
@@ -199,11 +210,17 @@ copy_secret() {  # copy_secret <container> <override-var> <provider>
     unset value
     return 0
   fi
+  if [ -n "${optional}" ]; then
+    log "${name}  (left empty - optional; not in ${SEED_SOURCE_PROJECT} and ${override_var} is unset)"
+    return 0
+  fi
   MISSING+=("${name}")
   warn "${name} is EMPTY - could not read it from ${SEED_SOURCE_PROJECT} and ${override_var} is unset."
 }
 
-copy_secret "${DEEPINFRA_SECRET}" DEEPINFRA_API_KEY "the model provider the builder and reviewer call"
+copy_secret "${OPENAI_SECRET}" OPENAI_API_KEY "the model provider the shipped routes call"
+copy_secret "${DEEPINFRA_SECRET}" DEEPINFRA_API_KEY "no shipped route calls it; bound by default, so it must hold a value"
+copy_secret "${ANTHROPIC_SECRET}" ANTHROPIC_API_KEY "the AI mesh engineer's provider where a slug routes to anthropic" optional
 
 # The object store's HMAC secret container is created here but deliberately left EMPTY: the value
 # is one half of a key pair that create-object-storage.sh mints during the deploy, and only that
@@ -222,8 +239,8 @@ if [ "${#MISSING[@]}" -gt 0 ]; then
   log "STILL EMPTY     ${#MISSING[@]}"
   warn "This environment cannot run a job until these hold a value:
      ${MISSING[*]}
-   Supply them either by exporting the key and rerunning:
-     DEEPINFRA_API_KEY=... bash deploy/gcp/scripts/seed-secrets.sh
+   Supply them either by exporting the key and rerunning (OPENAI_API_KEY / DEEPINFRA_API_KEY):
+     OPENAI_API_KEY=... bash deploy/gcp/scripts/seed-secrets.sh
    or directly:
      printf %s '<key>' | gcloud secrets versions add <container> --project ${GCP_PROJECT_ID} --data-file=-"
   exit 3

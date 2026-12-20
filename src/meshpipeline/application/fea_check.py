@@ -143,7 +143,7 @@ def declared_clean(facts: dict | None, messages=None, *, opus: bool = False) -> 
     # never ran on is "Not checked", never "not clean"
     clean, said = clean_words(facts)
     blocked = blocker(facts, messages, opus=opus)[0]
-    short = clean_line(facts, clean, blocked, [] if blocked else warnings(facts))
+    short = clean_line(facts, clean, blocked, [] if blocked else warnings(facts, opus=opus))
     if short == "Not checked":
         return said if said.lower().startswith("not checked") else f"Not checked: {said}"
     if short == "Clean" or short.rstrip(".") in said:
@@ -166,9 +166,14 @@ NOT_SOLID_REASONS = (
 )
 NOT_SOLID = ("This is a surface, not a closed solid: {why}, so no solid can be meshed from it as it is.")
 #: The way on from a part version 1 cannot mesh.
+#: (wave 6: no word formula to type - a flow around or through the part is read from the next message here)
 WAY_OUT_SOLID = ("To go on, upload the part as one closed solid (a STEP from your CAD, or a watertight "
-                 "STL). If you meant a fluid flowing around or through it (CFD), upload it again and "
-                 "say so.")
+                 "STL). If it is for a fluid flowing around or through it (CFD), the next message here is read "
+                 "for that.")
+#: ... and ON A PART OPUS OWNS (application R3): no word formula to type - the file to upload, then Opus's own way on
+#: (engines/fea_engineer.NEXT_STEP: it reads the next message and puts its plan on the card)
+WAY_OUT_SOLID_OPUS = "To go on, upload the part as one closed solid (a STEP from your CAD, or a watertight STL)."
+UNREAD_WAY_OUT_OPUS = "To go on, upload the part as one closed solid (a STEP from your CAD)."
 _BREP_FORMATS = ("step", "stp", "iges", "igs", "brep", "3dm")  # a Rhino model is read as CAD
 
 
@@ -231,12 +236,14 @@ TRY_ANYWAY = ("The mesh will be tried anyway: if it fails at that spot, the part
               "if it succeeds, the result notes the spot.")
 
 
-def warnings(facts: dict | None) -> list[str]:
+def warnings(facts: dict | None, *, opus: bool = False) -> list[str]:
     """MESH-1: what the CAD check found on a part a closed solid can be read from - each a WARNING the user can go
     on past, never a stop: every problem the CAD repair's own inspection reports (application/intake_cad_check),
     in its words, with where it is - and what our own measure finds that valid CAD can still hold and a mesh
     cannot (a face crossing another of its body, a paper-thin fold or knife edge: cad/suspect_defects, confirmed
-    only when two independent measures agree). The repair finds no defect in those, so they are said here."""
+    only when two independent measures agree). The repair finds no defect in those, so they are said here. `opus`: a
+    part Opus owns - the warnings are facts, without TRY_ANYWAY: that line says what the older route's rules planning
+    does with a spot (fea_driver.suspect_note); Opus reads the spots and decides itself."""
     from meshpipeline.application import intake_cad_check as ICC
     from meshpipeline.cad import suspect_defects as SD
 
@@ -266,7 +273,7 @@ def warnings(facts: dict | None) -> list[str]:
                 and not (code == "bodies_overlap" and many)]
         if said:
             out.append(f"The clean check says {' and '.join(said[:2])}, though a solid can be read from the file.")
-    if out:
+    if out and not opus:
         out.append(TRY_ANYWAY)
     return out
 
@@ -306,9 +313,14 @@ def blocker(facts: dict | None, messages=None, *, live: bool = True, opus: bool 
         if surface_check.reading_pending(facts, live=live):
             return surface_check.PENDING_WORDS, surface_check.PENDING_KIND, ""
         unread = surface_check.unread_why(facts, live=live)
+        if opus:
+            from meshpipeline.engines.fea_engineer import NEXT_STEP
+            way = f"{UNREAD_WAY_OUT_OPUS if unread else WAY_OUT_SOLID_OPUS} {NEXT_STEP}"
+        else:
+            way = surface_check.UNREAD_WAY_OUT if unread else WAY_OUT_SOLID
         if unread:
-            return surface_check.UNREAD_WORDS.format(why=unread), surface_check.UNREAD_KIND, surface_check.UNREAD_WAY_OUT
-        return surface, "surface", WAY_OUT_SOLID
+            return surface_check.UNREAD_WORDS.format(why=unread), surface_check.UNREAD_KIND, way
+        return surface, "surface", way
     return "", "", ""
 
 
@@ -342,7 +354,7 @@ def _part_names(facts: dict) -> dict[str, str]:
 
 
 def clean_line(facts: dict | None, clean: bool | None, blocked: str, found: list[str] | None = None) -> str:
-    """The CAD check in ONE short line for the stage ("Clean", "2 problems - we'll still try", "Not a closed
+    """The CAD check in ONE short line for the stage ("Clean", "2 problems: meshing goes ahead", "Not a closed
     solid"); the full words open under it (fea_view's clean_details)."""
     from meshpipeline.application import intake_cad_check as ICC
 
@@ -367,18 +379,18 @@ def clean_line(facts: dict | None, clean: bool | None, blocked: str, found: list
         kinds = set().union(*whos.values())
         what = _SUSPECT_SHORT.get(next(iter(kinds)), "faces to check") if len(kinds) == 1 else "faces to check"
         who = next(iter(whos)) if len(whos) == 1 else f"{len(whos)} parts"
-        return f"{who} may have {what} - we'll still try"
+        return f"{who} may have {what}: meshing goes ahead"
     if clean is True and not (warnings(facts) if found is None else found):
         return "Clean"
     if clean is None:
         return "Not checked"
     n = int(((facts or {}).get(ICC.FACT_KEY) or {}).get("count") or 0)
-    return f"{n} problem{'s' if n != 1 else ''} - we'll still try" if n else "Not clean - we'll still try"
+    return f"{n} problem{'s' if n != 1 else ''}: meshing goes ahead" if n else "Not clean: meshing goes ahead"
 
 
 def clean_details(said: str, clean: bool | None, found: list[str]) -> list[str]:
     """The clean check's full words, one line each, for the stage to open under its one line: what the check said
-    (nothing for a clean part) and each warning ("we'll still try" is in the line already)."""
+    (nothing for a clean part) and each warning ("meshing goes ahead" is in the line already)."""
     out = [] if clean is True or not said else [said]
     out += [w for w in found if w != TRY_ANYWAY]
     return out
@@ -405,7 +417,7 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
     waiting = ""
     if kind == surface_check.PENDING_KIND:
         waiting, blocked = blocked, ""
-    found = [] if blocked or waiting else warnings(facts)
+    found = [] if blocked or waiting else warnings(facts, opus=opus)
     details = clean_details(said, clean, found)
     if found:
         said = f"{said} {' '.join(found)}".strip()
@@ -445,11 +457,10 @@ def fea_view(facts: dict | None, messages=None, *, live: bool = True, notes=None
     return out
 
 
-#: PLAN-fea-22: THE SIZE CHOICE as the stage asks it - the full-rules mesh or a quicker one (application facts
-#: key, engines/fea_plan_options); the full-rules mesh is made when nothing was picked.
+#: PLAN-fea-22: THE STAGE'S SIZING - the full-rules mesh (application facts key, engines/fea_plan_options). The
+#: quicker mesh is gone (wave 4, fea D3): no run applied it.
 PLAN_FACT_KEY = "fea_plan"
-PLAN_QUESTION = "Which mesh?"
-PLAN_FULL, PLAN_QUICKER = "full", "quicker"
+PLAN_FULL = "full"
 #: TIME-11: THE SIZING ALWAYS ENDS. Why it was not sized, in the stage's words (plan_view adds what the run does):
 #: stopped by its own clock (engines/fea_plan_options.BUDGET_S), or its worker gone (killed, its machine rolled)
 SIZING_OUT_OF_TIME = "Sizing the mesh did not finish in {minutes} minutes"
@@ -525,10 +536,6 @@ def _time_words(minutes, usual=None) -> str:
     return minutes_words(u, m)
 
 
-#: said once under the times: a pass the ladder repeats takes longer than one pass
-RETRY_WORDS = "A retry can take longer."
-
-
 def _machine_words(row: dict) -> str:
     if row.get("standard"):
         return "the standard machine"
@@ -542,25 +549,19 @@ def _machine_words(row: dict) -> str:
     return f"a {gib:g} GiB machine" if isinstance(gib, (int, float)) and gib else "a bigger machine"
 
 
-def _option(row: dict, key: str, recommended: str) -> dict:
-    # WORD-tmp5: plain words for the two meshes ("Full rules" named our rulebook, not the mesh)
-    label = "Full accuracy" if key == PLAN_FULL else "Quicker"
+def _option(row: dict) -> dict:
+    # WORD-tmp5: plain words for the mesh ("Full rules" named our rulebook, not the mesh)
     bits = [_elements_words(int(row.get("elements") or 0), bool(row.get("at_least"))), _machine_words(row),
             _time_words(row.get("minutes"), row.get("usual_minutes"))]
-    words = " · ".join(b for b in bits if b)
-    if key == PLAN_QUICKER and row.get("short_zones"):
-        n = int(row["short_zones"])
-        words += f" · {n} zone{'' if n == 1 else 's'} made coarser"
-    return {"key": key, "label": label, "words": words, "recommended": key == recommended,
-            "short": list(row.get("short") or [])[:6], "short_kinds": list(row.get("short_kinds") or [])}
+    return {"key": PLAN_FULL, "label": "Full accuracy", "words": " · ".join(b for b in bits if b),
+            "recommended": True, "short": list(row.get("short") or [])[:6],
+            "short_kinds": list(row.get("short_kinds") or [])}
 
 
 def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> dict | None:
-    """PLAN-fea-22, the size choice as the stage shows it: "sizing" while the check plans the mesh, then the two
-    meshes with the one the evidence recommends (preselected) and why - or, when the full-rules mesh fits the
-    standard machine, that there is nothing to choose; "not sized" when the check could not plan it in time
-    (the run sizes the mesh itself - it never waits for the user). None before the check
-    started sizing it."""
+    """PLAN-fea-22, the stage's sizing as the stage shows it: "sizing" while the check plans the mesh, then the
+    full-rules mesh in one plain line; "not sized" when the check could not plan it in time (the run sizes the mesh
+    itself - it never waits for the user). None before the check started sizing it."""
     got = (facts or {}).get(PLAN_FACT_KEY)
     if not isinstance(got, dict):
         return None
@@ -574,7 +575,7 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
                 "the run sizes the mesh itself, without waiting for you."}
     full = got.get("full") or {}
     stand = got.get("stand") if isinstance(got.get("stand"), dict) else None
-    if stand and (not got.get("choice") or got.get("recommended") != PLAN_QUICKER):
+    if stand:
         # NOTE-26: THE COUNT A RUN STARTED NOW WOULD PLAN (application/plan_cost.stand: the team's standard and the AI
         # step's decision with it, the function the first count line's "from" and the run use) - the card and the
         # chat never state two counts for the same mesh (the C5 knuckle: "about 883,835" here, "from about 1.1
@@ -587,14 +588,8 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
             # the run's to say, never the other count's
             full = {k: v for k, v in full.items() if k not in ("minutes", "usual_minutes")}
             full["asked"] = str(stand.get("mode") or "about")
-    rec = PLAN_QUICKER if got.get("recommended") == PLAN_QUICKER else PLAN_FULL
-    options = [_option(full, PLAN_FULL, rec)]
-    if got.get("choice") and isinstance(got.get("quicker"), dict):
-        options.append(_option(got["quicker"], PLAN_QUICKER, rec))
-    why = str(got.get("why") or "")
-    out: dict = {"state": "sized", "choice": len(options) > 1, "recommended": rec,
-                 "why": " ".join(w for w in (why, RETRY_WORDS) if w),
-                 "question": PLAN_QUESTION, "options": options}
+    # wave 4 (fea D3): one mesh, no choice - a fact stored before then with a "quicker" row is read as its full row
+    out: dict = {"state": "sized", "choice": False, "recommended": PLAN_FULL, "why": "", "options": [_option(full)]}
     # PLAN-fea-46: the offers to mesh over small features, with their cost - each taken or not by the user's notes
     from meshpipeline.engines import fea_feature_offers as FO
     # `offers`: those of the plan the next run will mesh (engines/fea_feature_offers.next_run: the plan with the
@@ -602,18 +597,15 @@ def plan_view(facts: dict | None, notes=None, *, offers: dict | None = None) -> 
     shown = FO.view(offers if offers is not None else got.get("offers"), notes)
     if shown:
         out["offers"] = shown
-    if len(options) == 1:
-        # NOTHING TO CHOOSE: ONE PLAIN LINE (s06, 3 Dec: the count's line and a "full-rules mesh ... nothing to choose"
-        # note under it each said "A retry can take longer.") - the count and the time, and the machine only when it
-        # is not the standard one (RUN-10: a faster machine to finish sooner)
-        count = _elements_words(int(full.get("elements") or 0), bool(full.get("at_least")))
-        if full.get("asked"):
-            bound = {"at_most": "at most", "at_least": "at least"}.get(str(full["asked"]), "about")
-            count = f"{bound} {count.split(' ', 1)[1]}, as you asked"
-        where = "" if full.get("standard", True) else f" on {_machine_words(full)}"
-        when = _time_words(full.get("minutes"), full.get("usual_minutes"))
-        out["words"] = f"{count[:1].upper()}{count[1:]}{where}{f', {when}' if when else ''}."
-        out["why"] = ""
+    # ONE PLAIN LINE (s06, 3 Dec): the count and the time, and the machine only when it is not the standard one
+    # (RUN-10: a faster machine to finish sooner)
+    count = _elements_words(int(full.get("elements") or 0), bool(full.get("at_least")))
+    if full.get("asked"):
+        bound = {"at_most": "at most", "at_least": "at least"}.get(str(full["asked"]), "about")
+        count = f"{bound} {count.split(' ', 1)[1]}, as you asked"
+    where = "" if full.get("standard", True) else f" on {_machine_words(full)}"
+    when = _time_words(full.get("minutes"), full.get("usual_minutes"))
+    out["words"] = f"{count[:1].upper()}{count[1:]}{where}{f', {when}' if when else ''}."
     return out
 
 
@@ -626,29 +618,10 @@ def plans_object_key(session_id: str) -> str:
     return check_object_key(session_id, PLANS_FILE)
 
 
-def confirmed_plan_choice(session_id: str) -> str:
-    """PLAN-fea-22: the size choice confirmed on the stage (the stored confirmation's fea_plan): "quicker" or
-    "full"; "" when nothing was picked. No run applies it (clean-out, 20 Dec 2026): the check's answer about the
-    mesh's sizes reads it (planned_sizes)."""
-    import json
-
-    if not session_id:
-        return ""
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - unknown is the full-rules mesh, never a refusal
-        return ""
-    v = str((record or {}).get("fea_plan") or "").strip().lower() if isinstance(record, dict) else ""
-    return v if v in (PLAN_FULL, PLAN_QUICKER) else ""
-
-
 #: NOTE-20: what is said when the product holds no planned size before the run, by why (one sentence each: what is
 #: not known yet, and when it will be)
-SIZES_AT_RUN = ("The overall element size is worked out from the measured part when the mesh is built, so I'll have "
-                "it, and the element count, once the run starts.")
+SIZES_AT_RUN = ("The overall element size is worked out from the measured part when the mesh is built; it and the "
+                "element count are known once the run starts.")
 SIZES_BEING_PLANNED = ("The check is still sizing the mesh, so the overall element size and the element count will "
                        "be on the stage in a moment.")
 #: NOTE-57: the check sized the model all solid; with some parts shells its numbers are not this model's
@@ -708,10 +681,9 @@ def planned_sizes(session_id: str, facts: dict | None = None) -> dict:
             # count is the reading's cost (application/plan_cost.mix_side)
             out["why"] = SIZES_FOR_THE_MIX
             return out
-        pick = confirmed_plan_choice(session_id) or str(got.get("recommended") or PLAN_FULL)
-        chosen, full = got.get(pick), got.get("full")
-        row: dict = chosen if isinstance(chosen, dict) else full if isinstance(full, dict) else {}
-        plan = _kept_plans(session_id).get(pick if isinstance(got.get(pick), dict) else PLAN_FULL)
+        full = got.get(PLAN_FULL)
+        row: dict = full if isinstance(full, dict) else {}
+        plan = _kept_plans(session_id).get(PLAN_FULL)
         plan = plan if isinstance(plan, dict) else {}
         n = int(row.get("elements") or 0)
         if n:
@@ -787,7 +759,6 @@ def assembly_view(facts: dict | None, *, opus: bool = False) -> dict | None:
             # other, which part keeps the shared piece
             "pairs": pair_rows(rec), "pair_types": [{"key": t, "label": FP.TYPE_LABELS[t], "words": FP.TYPE_WORDS[t]}
                                                     for t in FP.TYPES],
-            "pair_note": PAIR_NOTE if rec.get("interfaces") else "",
             "notes": list(rec.get("notes") or []), "summary": ", ".join(words),
             # NOT MEASURED YET is not "nothing touches": the stage says which
             "measured": bool(rec),
@@ -804,11 +775,6 @@ def assembly_view(facts: dict | None, *, opus: bool = False) -> dict | None:
             "overlap_note": ("Where parts pass into each other, a bonded mesh makes them one piece of material "
                              "there, and the smaller part keeps its full shape (the larger gives way); with contact, "
                              "the solver starts with them overlapping." if over else "")}
-
-
-#: What the stage says under the pair list.
-PAIR_NOTE = ("Each pair follows the answer above unless you change it here. Off leaves the two parts unconnected "
-             "in the mesh.")
 
 
 def _volumes(rec: dict) -> dict[str, float]:
@@ -845,23 +811,6 @@ def pair_rows(rec: dict | None) -> list[dict]:
     return out
 
 
-def confirmed_pairs(session_id: str) -> dict[str, dict]:
-    """The single-pair choices confirmed on the stage (the stored confirmation's fea_pairs), checked;
-    {} when nothing says - every pair then follows the rule."""
-    import json
-
-    if not session_id:
-        return {}
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - unknown is the rule, never a refusal
-        return {}
-    return FP.clean_overrides(record.get("fea_pairs") or {}) if isinstance(record, dict) else {}
-
-
 def gap_words(a: str, b: str, gap_mm, *, line: bool = False) -> str:
     """One small-gap joint in plain words: "Bolt M8 sits 0.19 mm from Part_8 - joined across the gap"."""
     try:
@@ -872,32 +821,6 @@ def gap_words(a: str, b: str, gap_mm, *, line: bool = False) -> str:
     if line:
         return f"{a} meets {b} only along a line or an edge{'' if said == '0 mm' else ', ' + said + ' apart'} - joined there"
     return f"{a} sits {said} from {b} - joined across the gap"
-
-
-def gap_joins_answer(value) -> bool:
-    """The small-gap switch the stage sent: on unless it was plainly switched off."""
-    if isinstance(value, bool):
-        return value
-    return str(value).strip().lower() not in ("false", "0", "no", "off")
-
-
-def confirmed_gap_joins(session_id: str) -> bool:
-    """Whether parts facing each other across a small gap are joined there (PLAN-fea-18), as confirmed
-    on the stage (the stored confirmation's fea_gap_joins); on when nothing says."""
-    import json
-
-    if not session_id:
-        return DEFAULT_GAP_JOINS
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - unknown is the default, never a refusal
-        return DEFAULT_GAP_JOINS
-    if not isinstance(record, dict) or record.get("fea_gap_joins") is None:
-        return DEFAULT_GAP_JOINS
-    return gap_joins_answer(record.get("fea_gap_joins"))
 
 
 #: What a flow check proposes that an FEA part has none of: its openings and how they were found,
@@ -971,30 +894,6 @@ def parts_words(asm: dict | None) -> str:
     return f"{len(parts)} parts: {shown}{more}"
 
 
-def connection_answer(value: str | None) -> str:
-    """The connection the stage sent, checked: bonded or contact ("" for anything else)."""
-    v = str(value or "").strip().lower()
-    return v if v in {o["key"] for o in CONNECTION_OPTIONS} else ""
-
-
-def confirmed_connection(session_id: str) -> str:
-    """How the parts of the session's FEA assembly are joined, as confirmed on the stage (the stored
-    confirmation's fea_connection): "bonded" or "contact"; "" when nothing says (a single part, no
-    confirmation, a store that cannot be read - the driver then bonds them, the default)."""
-    import json
-
-    if not session_id:
-        return ""
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - unknown, never a refusal
-        return ""
-    return connection_answer(record.get("fea_connection")) if isinstance(record, dict) else ""
-
-
 #: The stage is sent EVERY hot spot the record holds (all of them, up to cad/fea_features.
 #: MAX_HOT_SPOTS): a hot spot the stage leaves out looks the same as one never found (Areen's F1
 #: car, 21 Oct: a rear-wing corner had no tag while its mirror twin had one). The stage draws a
@@ -1065,7 +964,7 @@ def in_unit(record: dict | None, scale_to_m: float | None) -> dict | None:
 
 __all__ = ["TRY_ANYWAY", "declared_clean", "has_solid", "warnings", "CONNECTION_OPTIONS", "DEFAULT_CONNECTION", "NOT_SOLID", "NOT_SOLID_REASONS",
            "SHOWN_HOT_SPOTS", "GAP_JOIN_QUESTION", "DEFAULT_GAP_JOINS", "gap_words",
-           "PAIR_NOTE", "confirmed_pairs", "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
-           "gap_joins_answer", "confirmed_gap_joins", "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "assembly_view",
-           "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "confirmed_connection", "connection_answer", "fea_view",
+           "pair_rows", "joint_counts", "joint_phrases", "joints_words", "FLOW_ONLY_KEYS", "without_flow_openings",
+           "STAGE_FEA", "STAGE_FLOW", "STAGE_THERMAL", "WAY_OUT_SOLID", "WAY_OUT_SOLID_OPUS", "UNREAD_WAY_OUT_OPUS", "assembly_view",
+           "SIZING_OUT_OF_TIME", "SIZING_WORKER_GONE", "blocker", "body_count", "sewn_body_count", "clean_details", "clean_line", "clean_words", "fea_view",
            "hot_spot_words", "in_unit", "measure_view", "not_solid_message", "parts_words", "opus_stage", "stage_route"]

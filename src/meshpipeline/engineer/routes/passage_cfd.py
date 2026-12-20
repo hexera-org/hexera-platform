@@ -1,5 +1,5 @@
 # Responsibility: The engineer's routes on the passage meshers a user names for flow through a part (VMTK, Netgen): each build's case copied from the run's staged fluid, planned by that mesher's own planner from the engineer's commands, run where the CFD mesher runs, then measured for the engineer as every polyMesh build is - and the CFD job that runs them in the shared engineer run.
-# Owns: what both passage routes share (the build's staging, the run on the mesh machine, the command rows a passage mesher has no setting for, the run's names), their CFD job kind (PassageCfdJob: the staging check before the engineer reads the part, the delivery of the chosen case), and the child program (`python -m meshpipeline.engineer.routes.passage_cfd measure|scene|fine <job.json>`).
+# Owns: what both passage routes share (the build's staging, the run on the mesh machine, the command rows a passage mesher has no setting for, the run's names), their CFD job kind (PassageCfdJob: the staging told to the engineer when it reads the part, the delivery of the chosen case), and the child program (`python -m meshpipeline.engineer.routes.passage_cfd measure|scene|fine <job.json>`).
 # Boundaries: no sizing rule of its own - what the engineer did not command is the mesher's own sizing from the staged passage (engines/vmtk, engines/netgen). Finding the fluid (opening the part at its declared ports) is the engine's staging (agents/builder/attempt._stage_declared, before the run starts); nothing here reads the user's words.
 # Collaborates with: engineer/routes/vmtk_cfd.py, engineer/routes/netgen_cfd.py, engineer/routes/foam_cfd.py (the OpenFOAM routes' build and measures), engineer/routes/hexcore.py (run_case, the measures), engines/cfd_engineer.py (CfdJob, deliver_case), engines/fea_engineer.drive_with.
 from __future__ import annotations
@@ -78,8 +78,11 @@ class PassageCfd(FoamCfd):
         from meshpipeline.engineer.routes.hexcore import NOT_INPUTS, commands_only
         base = Path(self.base) if self.base else None
         if base is None or not base.is_dir() or not (base / self.staged_record).exists():
-            return ("the fluid inside the part was not staged for this mesher before the run (no "
-                    f"{self.staged_record}), so there is nothing to mesh")
+            from meshpipeline.cad.internal_surface import staging_failure
+            why = staging_failure(base) if base is not None and base.is_dir() else ""
+            return ("the fluid inside the part was not staged for this mesher before the run ("
+                    + (f"the part could not be opened at its declared openings: {why}" if why
+                       else f"no {self.staged_record}") + "), so there is nothing to mesh")
         for f in base.iterdir():
             if f.is_file() and f.name not in NOT_INPUTS and not f.name.endswith(".log"):
                 shutil.copy2(f, case / f.name)
@@ -172,31 +175,33 @@ class PassageCfdJob(CfdJob):
 
     first_words = "Mesh the fluid inside this part for CFD."
 
-    def __init__(self, route_name: str) -> None:
-        super().__init__(route_name)
-        from meshpipeline.engineer import catalog as CAT
-        said = CAT.ENGINES.get(self.route_name, {}).get("name_user_reads", self.route_name)
-        self.no_mesh = (f"The mesher you asked for ({said}) could not mesh the fluid inside this part. That usually "
-                        "means the inside does not close between the openings, or faces overlap. Checking the "
-                        "openings, repairing or re-exporting the part, or letting the hex core mesh it, should fix it.")
-
     def _route_class(self) -> type[PassageCfd]:
         from meshpipeline.engineer.routes import PASSAGE_ROUTES
         return PASSAGE_ROUTES[self.route_name]()
 
     async def find(self, ws: Path, state: Any, *, publish: Any, job_id: str, source_path: str = "") -> str:
-        """The engine's staging of the fluid, done before the run (agents/builder/attempt._stage_declared): '' when
-        it is there, else the plain reason it is not - a fact about the part the user settles."""
+        """The engine's staging of the fluid, done before the run (agents/builder/attempt._stage_declared). Never a stop
+        here (re-audit #3 end_to_end R2, as InternalCfdJob.find under cfd.md R6): a fluid not opened or not found is
+        Opus's to tell and settle - turn_facts carries the reason, and every build says it (PassageCfd._stage)."""
+        return ""
+
+    def staging_stop(self, ws: Path) -> str:
+        """Why the fluid is not staged for this mesher, in plain words ("" when it is): the staging's recorded
+        failure, else the missing staging record."""
         from meshpipeline.cad.internal_surface import staging_failure
         why = staging_failure(ws)
         if why:
-            return f"The part could not be opened at its declared openings for the mesher you asked for: {why}."
+            return f"the part could not be opened at its declared openings: {why}"
         if not (Path(ws) / self._route_class().staged_record).exists():
-            return ("The fluid inside the part could not be found for the mesher you asked for, so nothing was "
-                    "meshed. Check that the inlets and outlets are marked on the part check.")
+            return "the fluid inside the part was not found at the declared openings (nothing was staged)"
         return ""
 
     def turn_facts(self, ws: Path) -> str:
+        if stop := self.staging_stop(ws):
+            return ("[The fluid inside the part could NOT be staged for the mesher the user asked for when this run "
+                    "started, so no build can run until it is settled (every build says the same reason): "
+                    + json.dumps({"why": stop}) + ". Tell the user plainly what was found and what they can do; do "
+                    "not promise a mesh.]")
         rec_name = self._route_class().staged_record
         try:
             rec = json.loads((Path(ws) / rec_name).read_text(encoding="utf-8"))

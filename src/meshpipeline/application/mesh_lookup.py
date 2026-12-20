@@ -548,8 +548,8 @@ def notes_plan_raw(session_id: str) -> dict:
 
 def kept_plan(session_id: str) -> dict:
     """The plan for the next run: the one made with the user's notes (CHAT-F4, `notes_plan`) when the latest reading
-    of them is costed, else the check's sizing's (made before the notes), of the size choice the run will take
-    (application/fea_check): {} when none is kept. Never raises."""
+    of them is costed, else the check's sizing's full plan (made before the notes,
+    application/fea_check): {} when none is kept. Never raises."""
     with_notes = notes_plan(str(session_id))
     if with_notes:
         return with_notes
@@ -558,8 +558,7 @@ def kept_plan(session_id: str) -> dict:
         got = FC._kept_plans(session_id)
         if not got:
             return {}
-        pick = FC.confirmed_plan_choice(session_id) or FC.PLAN_FULL
-        plan = got.get(pick) or got.get(FC.PLAN_FULL) or {}
+        plan = got.get(FC.PLAN_FULL) or {}
         return dict(plan) if isinstance(plan, Mapping) else {}
     except Exception:  # noqa: BLE001 - nothing planned is said as nothing held
         return {}
@@ -778,11 +777,6 @@ def near_point(index: Mapping | None, at_mm: Sequence[float], radius_mm: float, 
     out["what_this_is"] = ("measured on the delivered mesh at that point: the faces there (each face's own numbers, "
                            "not the point's alone)")
     return out
-
-
-#: the kinds of place the plan names (engines/fea_plan zones) a lookup can be asked for by word
-KINDS = ("hole", "fillet", "notch", "wall", "wall_spot", "taper", "corner", "round", "relief", "junction", "section",
-         "blend", "edge", "area", "mark_spot", "part")
 
 
 def by_kind(index: Mapping | None, kind: str, n: int = 6) -> dict:
@@ -1070,6 +1064,6 @@ def at_mark(index: Mapping | None, mark: Mapping | None) -> dict:
 
 
 __all__ = ["BUILT_NOTE", "MAX_PICKS", "MEANS", "NOT_HELD", "PLANNED_NOTE", "RULE", "built_at", "index_of",
-           "overview", "pick_ids", "planned_at", "kept_plan", "delivered_index", "at_plan_step", "KINDS", "NO_INDEX",
+           "overview", "pick_ids", "planned_at", "kept_plan", "delivered_index", "at_plan_step", "NO_INDEX",
            "at_mark", "by_kind", "look", "near_point", "worst_by", "NO_PLACE", "picked_named", "planned_look", "plan_step_look",
            "PLANNED_LOOK_NOTE", "NO_PLAN"]

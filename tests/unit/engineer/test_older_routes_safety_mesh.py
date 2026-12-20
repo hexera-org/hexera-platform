@@ -7,10 +7,10 @@ import asyncio
 import json
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 
 from meshpipeline.contracts.model_inference import ModelRoundResult
 from meshpipeline.engineer import session as S
-from meshpipeline.engineer.ports import Recorded, reply
 from meshpipeline.engineer.routes.base import BuildResult
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
@@ -247,3 +247,19 @@ def test_a_cfd_session_takes_the_same_safety_path(tmp_path):
     assert handed["safety_build"] == "b2" and handed["engine"] == "bodyfit"
     assert out.delivered == "b2" and s.s["builds"]["b2"]["safety"]["reviewed"] is True
     assert "not reviewed" not in " ".join(out.messages)
+
+
+@gmsh_needed
+def test_opus_own_report_over_a_turn_that_built_nothing_is_the_ending(tmp_path):
+    # re-audit #3 end_to_end R1: every build fails, the safety mesh too; Opus reports in its own words. That report
+    # is the turn's ending (engines/fea_engineer.drive_with keeps it as the run's reason, no guessed cause over it)
+    from tests.unit.engineer.recorded import decide
+    words = "Nothing built: every try stopped in the volume mesher at the thin wall between the blocks."
+    eng = Recorded([_plan_and_build(6.0), reply(decide("deliver", "no rebuilds are left")),
+                    reply(("report", {"message": words}))])
+    s, route = _fea(tmp_path, eng, rebuilds=0)
+    route.fail = 99
+    out = asyncio.run(s.turn("blocks about 6 mm"))
+    t = s.s["turns"][-1]
+    assert not out.mesh_path and t.get("safety_tried")
+    assert out.messages[-1].startswith(words) and t["ending_by"] == "engineer"

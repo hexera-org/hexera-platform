@@ -34,21 +34,10 @@ def _render(tmp_path, **kw):
     return (ws / "system" / "snappyHexMeshDict").read_text(), s
 
 
-def test_no_band_means_the_wall_is_meshed_at_its_own_level(tmp_path):
-    with_band, s = _render(tmp_path / "a")
-    assert re.search(r"wall \{ mode distance; levels \(\([\d.e-]+ 3\)\); \}", with_band)
+def test_the_wall_gets_its_near_wall_band_one_level_finer(tmp_path):
+    dict_text, s = _render(tmp_path / "a")
+    assert re.search(r"wall \{ mode distance; levels \(\([\d.e-]+ 3\)\); \}", dict_text)
     assert s["near_band_level"] == 3 and s["near_band_m"] > 0
-    without, s0 = _render(tmp_path / "b", near_band_depth=0.0)
-    assert "mode distance" not in without.split("refinementRegions", 1)[1].split("locationInMesh")[0]
-    assert s0["near_band_m"] == 0.0 and s0["near_band_level"] == 2
-    held, s1 = _render(tmp_path / "c", near_band_depth=0.004)
-    assert "wall { mode distance; levels ((0.004 3)); }" in held
-
-
-def test_the_default_band_writes_the_case_as_it_always_was(tmp_path):
-    a, s = _render(tmp_path / "a")
-    b, _ = _render(tmp_path / "b", near_band_depth=None)
-    assert a == b
 
 
 def _cylinder(r, length, n, *, inward):

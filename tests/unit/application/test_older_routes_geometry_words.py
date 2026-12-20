@@ -175,7 +175,7 @@ def test_a_stage_named_under_the_word_rules_is_drawn_again_without_them_once_opu
 
 def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
     """The naming's flow branch reads the marker: on Opus's part the rules get "" and the stored record carries what
-    Opus set; the picture model still sees the words."""
+    Opus set; the picture model reads the geometry only (wave 4, decision 3: Opus reads the words)."""
     s = store({gc.OPUS_STAGE: {}})
     seen: dict = {}
 
@@ -192,7 +192,7 @@ def test_the_naming_on_opus_s_part_hands_the_rules_no_words(store, monkeypatch):
     stored = {"status": "scouted", "facts": copy.deepcopy(BAR), "snapshots": []}
     landed = gc._name_after_wait(session_id=SID, owner_id="alice", purpose_text="it's internal flow, CFD",
                                  interpretation=None, started=0.0, stored=stored, early=None)
-    assert seen == {"model": "it's internal flow, CFD", "rules": ""}
+    assert seen == {"model": "", "rules": ""}
     assert landed["opus_stage"] == {} and landed["proposal"]["flow_kind"]["by"] != "words"
     assert landed["proposal"]["flow_kind"]["question"] == ""
     assert s.json(gc.OPUS_STAGE) == {}

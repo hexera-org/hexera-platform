@@ -1,7 +1,7 @@
 # Responsibility: Turn a hollow wall's internal-flow staging (the metal's whole skin, caps over the whole mouths) into the fluid's own closed boundary: the bore skin and the part of each cap inside the bore.
 # Owns: the bore-only surface set a mesher without a seed point (cfMesh) needs, and its closure check.
 # Boundaries: reads and writes STL triangles; it decides nothing about sizing or engines. When the result would not close, it returns None and the caller keeps its staging.
-# Collaborates with: cad/cad_tessellate.tessellate_internal (the staging it starts from), engines/passage.cavity_skin (which wall pieces bound the cavity), engines/cfmesh/cfmesh_runner._configure_internal.
+# Collaborates with: cad/cad_tessellate.tessellate_internal (the staging it starts from), engines/passage.cavity_skin (which wall pieces bound the cavity), engines/cfmesh/cfmesh_runner.configure_staged.
 """THE FLUID'S OWN BOUNDARY, FROM A HOLLOW WALL'S STAGING.
 
 tessellate_internal stages a hollow wall for a CARVE: the metal's whole skin (bore, outer skin,

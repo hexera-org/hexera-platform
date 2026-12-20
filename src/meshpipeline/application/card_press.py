@@ -31,10 +31,10 @@ STUDY_GOING = "The study “{name}” is still building. Proceed opens when it e
 OPUS_ANSWERING = "Opus is still reading your last message. The card may change."
 #: flow through a part before the plan step: the run needs the openings (and what the file is) the user confirmed
 OPENINGS_FIRST = "Mark where the flow goes in and out on the part first. Proceed opens when the openings are confirmed."
-UNIT_FIRST = "Say what unit the file is in first (mm, cm, m or inches)."
+UNIT_FIRST = "The file's unit is not settled yet (mm, cm, m or inches). It is set in the unit box on the part's check."
 #: why a press was refused, in plain words; the card as it is now goes with each
 OLD_CARD = "The card has changed since. This is the plan now: check it, then press Proceed."
-NO_CARD = "There is no plan to start yet. Say what you want to mesh and Opus will put it on a card."
+NO_CARD = "There is no plan to start yet."
 STILL_STARTING = "It is starting. Give it a moment."
 NOT_STARTED = "It did not start: {why}. Nothing is running. Press Proceed to try again."
 #: Proceed is off while the part is still being read
@@ -411,7 +411,7 @@ async def press(session_id: uuid.UUID, owner_id: str, card_id: str, revision: in
         await asyncio.to_thread(CR.not_started, str(session_id), str(card_id))
         logger.exception("card press: card %s revision %s did not start - session=%s", card_id, revision, session_id)
         # (a service's own plain refusal carries its words: the credits, the limits, a mesh no longer kept)
-        why = str(getattr(exc, "detail", "") or "") or f"something went wrong on our side ({type(exc).__name__})"
+        why = str(getattr(exc, "detail", "") or "") or "something went wrong on our side"
         return await refused(NOT_STARTED.format(why=why.rstrip(".")))
     row = await asyncio.to_thread(CR.started, str(session_id), str(card_id), what) or row
     logger.info("card press: card %s revision %s (%s) started %s - session=%s", card_id, revision, row.get("kind"),
@@ -494,7 +494,9 @@ async def _start_study(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[str
     except LEAD.Refused as exc:
         raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     n = len(got.get("builds") or [])
-    line = f"The study has started: {n} build{'' if n == 1 else 's'} at once. I'll write when this round is done."
+    # (a plain notice, no first person: Opus is woken after the round and writes then - application/study_lead)
+    line = (f"The study has started: {n} build{'' if n == 1 else 's'} at once. Opus reports on "
+            f"{'it' if n == 1 else 'them'} in the chat when this round is done.")
     await _say(ask, line)
     return {"reply": line, "study_id": str(row.get("ref"))}
 
@@ -506,10 +508,10 @@ async def _start_family(ask: _Ask, session: Any, row: dict[str, Any]) -> dict[st
     except VS.VersionError as exc:
         raise Refused(NOT_STARTED.format(why=str(exc).rstrip("."))) from exc
     n = len(got["started"])
-    line = (f"The mesh family has started: {n} meshes at once. I'll show them side by side when they are done."
+    line = (f"The mesh family has started: {n} meshes at once. They are shown side by side when they are done."
             if not got.get("added") else
-            f"Building {n} more mesh{'es' if n > 1 else ''} in the family. I'll show {'them' if n > 1 else 'it'} "
-            "with the others when done.")
+            f"Building {n} more mesh{'es' if n > 1 else ''} in the family. {'They are' if n > 1 else 'It is'} "
+            "shown with the others when done.")
     await _say(ask, line)
     return {"reply": line, "study_id": str(row.get("ref"))}
 

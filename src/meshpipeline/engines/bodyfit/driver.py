@@ -38,7 +38,7 @@ def _box_fields(patches, ground: dict | None) -> dict:
 
 def reference_length_words(ff: dict, bmin, bmax, ax: int) -> str:
     """Whose reference length the far field is measured in: the user's (they typed one, or it is not the body's own
-    length along the flow), else the body's length along the flow - our default. A plan that carries
+    length along the flow), else the body's length along the flow - the default. A plan that carries
     `reference_length_typed` (or `reference_length_proposed`) is read by that flag; else the length is compared with
     the body's own (within REF_SAME)."""
     ref = ff.get("reference_length_m")
@@ -51,10 +51,10 @@ def reference_length_words(ff: dict, bmin, bmax, ax: int) -> str:
     else:
         own = float(bmax[ax]) - float(bmin[ax])
         typed = own <= 0 or abs(float(ref) - own) > REF_SAME * own
-    return "your reference length" if typed else "the body's length along the flow (our default)"
+    return "your reference length" if typed else "the body's length along the flow (the default)"
 
 
-#: a reference length within this share of the body's own length along the flow is that length (our default)
+#: a reference length within this share of the body's own length along the flow is that length (the default)
 REF_SAME = 0.02
 
 #: SETUP-tmp8 in the run: a job that reaches the plan with no flow axis (no confirmed set-up) took +x, whatever the
@@ -147,8 +147,7 @@ def ground_of(tris, state, flow_ax: int) -> dict | None:
         letter = "xyz"[axis]
         raise GroundUnusable(
             f"The ground '{name}' lies under the body, across {letter} (up is {up_word(floor)}), but the flow was "
-            f"declared along {letter} - into the ground. Say which way along the ground the flow travels, or say "
-            f"which way is up in the file, or drop '{name}' if the body is free in the flow.")
+            f"declared along {letter} - into the ground, so no box can be laid with that ground under the body.")
     c = measure_contact(to_up_frame(tris, floor))
     return {"name": name, "axis": axis, "side": side,
             "at_m": float(c.floor_z) if side == "min" else -float(c.floor_z),

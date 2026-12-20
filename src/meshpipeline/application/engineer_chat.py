@@ -24,8 +24,6 @@ from typing import Any
 logger = logging.getLogger(__name__)
 
 OWED = "owed.json"
-#: how long the console waits for a talk turn before it says so (the engineer looks and plans with tools)
-TALK_LIMIT_S = 600
 #: A TURN'S OWN CLOCK: the chat's worker runs its turns as threads (runtime/celery_worker), which a task's time limit
 #: cannot stop. Past it the user is told, as for any turn that fails.
 TURN_STOP_S = 900
@@ -41,10 +39,12 @@ PART_NOT_READ_TEXT = ("[Nobody typed this, and the user does not see it. The par
                       "was being read. Tell them in one plain sentence, say what you can still do from the geometry "
                       "check's facts or what file would work, and answer anything they sent since that is still "
                       "open. Never mention this note or any message they did not write.]")
-#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed)
-NO_ANSWER = "I couldn't answer that just now. Please send it again, or press Proceed to build the plan as it stands."
+#: said when a talk turn could not be answered (the plan still stands; the user may send again or Proceed). A plain
+#: notice of the code's, never in Opus's first person (wave 4 decision 2)
+NO_ANSWER = ("Opus could not answer that just now. Send the message again, or press Proceed to build the plan as it "
+             "stands.")
 #: the same before any plan was given: there is nothing to press Proceed on
-NO_PLAN_YET = "I couldn't finish that just now, so there is no plan yet. Send me any message and I'll try again."
+NO_PLAN_YET = "Opus could not finish that just now, so there is no plan yet. The next message asks Opus again."
 #: the engineer's first turn at the plan step, when the conversation has no talk yet (its words are the user's own)
 FIRST_ASK = "[The user just set up this job. Their words so far are above. Reply with your plan, as targets.]"
 
@@ -56,22 +56,42 @@ def owns(session) -> bool:
     FEA solid, or a flow round or through a part from CAD or a triangle file - whose part check was opened again after
     a run. False only on the routes with no Opus path, and only when Opus or the file says so - never a word table over
     the user's words (decision 3, 20 Dec): Opus's set_route with opus_meshes false (a shell or shell + solid, 2D plane
-    stress, a drawing), a shell or shell + solid the stage settled (shell_check.stage_choice), an ECXML thermal model or
-    a drawing file, or no upload yet. ONE WORD READER sits in this check, and only off Opus's parts: on a part Opus said
+    stress, a 2D flow, a drawing - a 2D case keeps dimensionality 2D on the part through the part check's
+    confirmation, so the 3D checks below stay False: wave 4 decision 4; and a structural / 3D or CFD purpose the kept
+    route wrote afterwards does not take it back either: handed_off, wave 6 J), a shell or shell + solid the stage settled
+    (shell_check.stage_choice), an ECXML thermal model or a drawing file, or no upload yet. ONE WORD READER sits in this check, and only off Opus's parts: on a part Opus said
     is not its (OPUS_OFF), the kept route's own word table hands a later ask for a flow or a solid back to Opus
     (purpose_map._route_back_to_opus) - the kept route has no other way back, and Opus then reads that message and
     sets the route itself. No word is read while the part is Opus's. The runs' twin is pipeline/opus_run.owns (the same answer from the payload).
     (Two checks, each call site reading one, let the older routes' card sync take Opus's card back before the plan
-    step, 19 Dec.) Never raises: unknown is the older route."""
+    step, 19 Dec.) Never raises: UNKNOWN IS OPUS'S PART once there is an upload (wave 5 decision 2, re-audit 4
+    end_to_end R2 - as geometry_check.read_opus_stage, upload.upload_greeting and final_result already decide it), so no
+    word rule reads the user's words on a part whose owner could not be read; before any upload the older intake
+    still answers (_unknown_owner)."""
     try:
         if applies(session) or early_route(session) is not None:
             return True
         ref = getattr(session, "geometry_source", None)
-        return ref is not None and _generic_upload(ref) and (solid_path(session) or cfd_path(session))
+        return ref is not None and _generic_upload(ref) and (solid_path(session) or cfd_path(session)) \
+            and not handed_off(session)
     except Exception:  # noqa: BLE001
-        logger.warning("engineer chat: whether Opus owns the part was not read - session=%s",
-                       getattr(session, "id", ""), exc_info=True)
-        return False
+        mine = _unknown_owner(session)
+        logger.warning("engineer chat: whether Opus owns the part was not read - taken as %s - session=%s",
+                       "Opus's" if mine else "no part yet", getattr(session, "id", ""), exc_info=True)
+        return mine
+
+
+def _unknown_owner(session) -> bool:
+    """WHO OWNS A PART WHOSE OWNERSHIP COULD NOT BE READ (wave 5 decision 2): Opus, once the session has an upload -
+    unless the file itself is one Opus has no path for (a whole thermal model). No upload yet: the older intake (False).
+    Never raises."""
+    try:
+        ref = getattr(session, "geometry_source", None)
+        if ref is None:
+            return session is not None and bool(getattr(session, "geometry_source_id", None))
+        return _generic_upload(ref)
+    except Exception:  # noqa: BLE001 - an upload whose row cannot be read: Opus's
+        return True
 
 
 def applies(session) -> bool:
@@ -79,12 +99,26 @@ def applies(session) -> bool:
     the step matters (who answers a turn), never to choose between Opus and an older route. An FEA solid session at the plan step or after a run: structural, a 3D solid (the stage's settled choice, not a
     shell or shell + solid), faces named with a role or not - the sessions engines/fea_engineer meshes. And every CFD
     session at the same steps - round a body or through a part, CAD or a triangle file (engines/cfd_engineer)."""
-    if not (solid_path(session) or cfd_path(session)):
+    if not (solid_path(session) or cfd_path(session)) or handed_off(session):
         return False
     approval = (getattr(session, "intake_gate", None) or {}).get("approval") or {}
     # no plan yet: the intake's questions still run. The same once the part check was opened again after the plan (the
     # analysis or the openings changed): the old plan's route is over, and the part check speaks until the new plan
     return bool(approval.get("payload")) and not approval.get("part_reopened")
+
+
+def handed_off(session) -> bool:
+    """OPUS SAID THE PART IS NOT ITS (wave 6 J): the latest route Opus set is opus_meshes false (purpose_map.opus_route
+    OPUS_NOT: a shell, shell + solid, 2D plane stress, a 2D flow, a drawing) - so a structural / 3D or CFD purpose the
+    kept route wrote afterwards never makes the part Opus's again through solid_path / cfd_path. Not handed off once the
+    stage settled a solid (the shell could not be made: the part is meshed as a solid, by Opus), nor once a later
+    message took the route back (purpose_map._opus_set). Unknown raises: owns reads that as its unknown owner."""
+    from meshpipeline.application import purpose_map as pm
+    if pm.opus_route(list(getattr(session, "messages", None) or []))[0] != pm.OPUS_NOT:
+        return False
+    from meshpipeline.application import shell_check
+    mesh_as, settled = shell_check.stage_settled(str(getattr(session, "id", "") or ""))
+    return not (settled and mesh_as == pm.MESH_SOLID)
 
 
 def solid_path(session) -> bool:
@@ -165,9 +199,9 @@ EARLY = "early.json"
 #: what Opus is told while the user has not said what the mesh is for
 UNSAID_LINE = ("\nWHAT THE MESH IS FOR IS NOT SET YET: no code reads it from the user's words - you do. If their "
                "words say it (structural FEA of the solid, a flow through the part, a flow around it, or a mesh you do "
-               "not make), call set_route with their words now. If they do not, answer what they said; say in a line "
-               "or two what the part is, from what is known; and ask what the mesh is for: structural FEA, or a flow "
-               "(through the part or around it). Make no plan and put nothing on the card until the route is set.")
+               "not make - a shell, a 2D flow or 2D plane-stress case, a drawing), call set_route with their words now. "
+               "If they do not, answer what they said; say in a line or two what the part is, from what is known; "
+               "and ask what the mesh is for: structural FEA, or a flow (through the part or around it). Make no plan and put nothing on the card until the route is set.")
 
 
 def _generic_upload(ref: Any) -> bool:
@@ -199,7 +233,8 @@ def early_route(session) -> str | None:
     - EARLY_FEA (an FEA solid), EARLY_CFD (flow round a body or through a part, from CAD or a triangle file - 19 Dec)
     or EARLY_UNSAID (nothing set yet). None when it is not Opus's this way: the plan step reached (applies), a run
     going, no upload yet, a whole thermal model or a drawing file, a shell or shell + solid the stage settled, or a
-    route Opus itself said it does not mesh (set_route with opus_meshes false: a shell, shell + solid, 2D plane stress).
+    route Opus itself said it does not mesh (set_route with opus_meshes false: a shell, shell + solid, 2D plane stress,
+    a 2D flow).
     The route is purpose_map.opus_route's: what Opus set with its set_route (engineer/ws_tools/route_set); no word
     table reads the user's words here (decision 3, 20 Dec). (Through a part the intake still asks for the openings on
     the part check - its stage turns are its own - and Proceed waits for them: card_press.OPENINGS_FIRST.)"""
@@ -296,7 +331,7 @@ def purpose_unsaid(session_id: str) -> bool:
 #: ONE TURN PER MESSAGE, IN ORDER (20 Dec, Areen: "copy any LLM"): every message on Opus's part is queued at once and
 #: answered in its own turn, one after the other (the worker keeps the order: talk_order.in_order). Each turn writes its
 #: own reply slot (SLOT, under its key) - an answer is never dropped for a newer message. The conversation's LATEST
-#: pointer (OWED: the newest message's key and when it was sent) is what card_state, plan_of and the card read; the plan
+#: pointer (OWED: the newest message's key and when it was sent) is what card_state and the card read; the plan
 #: any turn gave is kept beside it (PLAN), so an older turn's plan or card still reaches the latest view.
 SLOT = "reply/{key}.json"
 PLAN = "plan.json"
@@ -437,12 +472,6 @@ def _write_owed(session_id: str, row: dict) -> None:
         store.upload_file(local_path=p, object_key=_key(session_id), content_type="application/json")
 
 
-def plan_of(session_id: str) -> str:
-    """The engineer's own plan for the card (the latest plan any turn gave), '' when it has given none."""
-    got = owed(session_id) or {}
-    return str(got.get("plan") or "")
-
-
 #: WHETHER THE USER HAS SEEN A PLAN OF OPUS'S (dev, 18 Dec, session 518ad6c4: "Proceed" typed while Opus was still on
 #: its first answer started a plain mesh nobody had been shown). card_state's values:
 UP = "up"                  # a plan was given: Proceed has something to build
@@ -459,7 +488,7 @@ def _has_card(row: dict) -> bool:
 
 #: how long after it was asked a thinking turn counts as lost: the turn's own clock (TURN_STOP_S) and some slack for its
 #: queue and its write. Before (TALK_LIMIT_S + 120 = 720 s) a turn still inside its 900 s clock was read as lost, its
-#: NO_ANSWER kept once, and a real late reply dropped (re-audit #2 side note).
+#: NO_ANSWER kept once, and a real late reply dropped (re-audit #2 side note). (TALK_LIMIT_S itself is gone.)
 OVERDUE_S = TURN_STOP_S + 120
 
 
@@ -1356,6 +1385,6 @@ async def _talk(here: Path, *, session_id: str, owner_id: str, text: str, faces:
 
 
 __all__ = ["EARLY_CFD", "EARLY_FEA", "EARLY_UNSAID", "FIRST_ASK", "NO_ANSWER", "OWED", "PART_READ_KIND",
-           "OVERDUE_S", "RETRY_WORDS", "STOPPED", "TALK_LIMIT_S", "UNSAID_LINE", "WAKE", "applies", "ask", "busy", "collect",
-           "early_route", "keep_unasked", "mark_early", "owed", "owns", "plan_of", "purpose_unsaid", "requirement_rows",
+           "OVERDUE_S", "RETRY_WORDS", "STOPPED", "UNSAID_LINE", "WAKE", "applies", "ask", "busy", "collect",
+           "early_route", "handed_off", "keep_unasked", "mark_early", "owed", "owns", "purpose_unsaid", "requirement_rows",
            "run_talk", "running_key", "slot", "solid_path", "superseded", "turn_keys", "turn_route", "wake_reading"]

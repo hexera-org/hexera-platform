@@ -1,6 +1,6 @@
 # Responsibility: What every route gives the engineer - its scene facts, a build from commands, and the build's measured facts - and the one way a route's gmsh work runs (a child process, so a mesher crash costs one build, never the run).
 # Boundaries: no decisions; a route that cannot carry a command out says so in the build's `applied` list.
-# Collaborates with: engineer/routes/gmsh_fea.py, engineer/routes/cfd_routes.py, engineer/session.py.
+# Collaborates with: engineer/routes/gmsh_fea.py, engineer/routes/hexcore.py, engineer/routes/foam_cfd.py, engineer/routes/passage_cfd.py, engineer/session.py.
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any
 
 
 @dataclass
@@ -39,22 +39,6 @@ class BuildResult:
         keys = ("build_id", "ok", "seconds", "mesh_path", "facts_path", "arrays_path", "elements", "applied", "error",
                 "engine", "notes")
         return cls(**{k: d.get(k) for k in keys if k in d})  # type: ignore[arg-type]
-
-
-class Route(Protocol):
-    """A mesher the engineer drives. `name` is the engine name the model chooses by (engineer/catalog.py)."""
-
-    name: str
-    purpose: str
-
-    def scene(self, run_dir: Path) -> Path:
-        """Write the scene facts (scene.json + scene.npz) for the CAD and return scene.json."""
-        ...
-
-    def build(self, run_dir: Path, build_id: str, controls: list[dict[str, Any]], *,
-              stall_s: float = ...) -> BuildResult:
-        """Build until done; stopped only on a stall (run_child)."""
-        ...
 
 
 def _child_env() -> dict[str, str]:

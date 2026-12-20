@@ -43,6 +43,15 @@ SID = uuid.UUID("eeee1111-2222-4222-b222-eeeeeeeeeeee")
 FORBIDDEN = re.compile(r"(?<![a-z])(?:inlet|outlet|sure|triangle|sticker)", re.I)
 
 
+def _sized_here(placement, *, budget_s: float | None = None, clock=None) -> dict:
+    """The three detail levels sized in this process (the check sizes them in a child: detail_levels_bounded)."""
+    import time as _t
+
+    from meshpipeline.application import thermal_view as tv
+    return {"default": tv.DEFAULT_LEVEL, **dict(tv._sized_levels(
+        placement, budget_s=tv.DETAIL_TIME_BUDGET_S if budget_s is None else budget_s, clock=clock or _t.monotonic))}
+
+
 def _write(doc: Ecxml, tmp_path: Path, name: str) -> Path:
     path = tmp_path / f"{name}.ecxml"
     path.write_bytes(doc.xml())
@@ -61,7 +70,7 @@ def _model(doc: Ecxml, tmp_path: Path, name: str = "model"):
 
 def _view(doc: Ecxml, tmp_path: Path, name: str = "model", sized: bool = True) -> tuple[dict, dict]:
     _src, _canonical, sidecar, placement = _model(doc, tmp_path, name)
-    detail = tv.detail_levels(placement) if sized else None
+    detail = _sized_here(placement) if sized else None
     return tv.thermal_view(sidecar, placement, detail=detail), sidecar
 
 
@@ -253,7 +262,7 @@ def test_a_thin_layer_short_of_its_cells_is_a_warning_at_standard(tmp_path):
 # --------------------------------------------------------------- sized in a bounded child ----
 def test_the_check_sizes_the_levels_in_a_child_with_the_same_answer(tmp_path):
     src, _c, _s, placement = _model(set_top_box(), tmp_path)
-    here = tv.detail_levels(placement)
+    here = _sized_here(placement)
     there = tv.detail_levels_bounded(src)
     for level in ("draft", "standard", "max"):
         assert there[level]["est_cells"] == here[level]["est_cells"] > 0
@@ -277,7 +286,7 @@ def test_a_child_stopped_at_its_budget_keeps_the_levels_it_finished(tmp_path, mo
 def test_a_level_not_started_within_the_budget_keeps_its_limits(tmp_path):
     _src, _c, _s, placement = _model(tiny_board(), tmp_path)
     ticks = iter([0.0, 0.0, 99.0, 99.0])
-    d = tv.detail_levels(placement, budget_s=1.0, clock=lambda: next(ticks))
+    d = _sized_here(placement, budget_s=1.0, clock=lambda: next(ticks))
     assert d["standard"]["est_cells"] > 0                   # the default level is sized first
     assert d["draft"]["estimate"] == d["max"]["estimate"] == tv.SIZED_AT_RUN
 

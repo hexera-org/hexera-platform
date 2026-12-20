@@ -172,18 +172,12 @@ def test_the_camera_frames_the_part_and_the_whole_arrow(live, axis):
 
 
 def _unsure_check() -> dict:
-    """The Windsor body with nothing typed (SETUP-5): the length is proposed, not asserted - one
-    question with two picks, the far field said with its numbers."""
+    """The Windsor body with nothing typed (SETUP-5): the length is proposed, not asserted - marked to check. The
+    question stands in for a stale record's: the console shows one only beside setup_conflicts."""
     check = _check()
     check["proposal"].update(
         flow_axis="+x", flow_axis_check=True, grounded=False, reference_length_mm=4200.0,
-        setup_question="Which way does the air flow: along the 4.2 m length (x) or across it, along the 1.8 m width (y)?",
-        flow_axis_choices=["+x", "+y"],
-        setup_lines=[
-            {"key": "flow_axis", "text": "Air flows along the 4.2 m length (+x)", "source": "a guess - please check", "check": True},
-            {"key": "grounded", "text": "In free air", "source": "measured: nothing under it", "check": False},
-            {"key": "extents", "text": "Far field: 5 lengths ahead, 10 behind, 5 to each side, 5 above and below",
-             "source": "our default: room for the wake behind", "check": False}])
+        setup_question="Which way does the air flow: along the 4.2 m length (x) or across it, along the 1.8 m width (y)?")
     return check
 
 

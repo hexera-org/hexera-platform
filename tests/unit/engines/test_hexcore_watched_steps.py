@@ -172,12 +172,10 @@ def test_the_plans_cells_are_the_same_whatever_time_passed_before(tmp_path, monk
 
     from meshpipeline.engines import passage as PA
     from meshpipeline.engines.bodyfit import internal as I
-    from meshpipeline.pipeline import engine_fallback as EF
     P, F, R = _field()
     monkeypatch.setattr(PA, "staged_passage_field", lambda *a, **kw: (P, F, R))
     monkeypatch.setattr(I, "_boundary_triangles", lambda ws: np.asarray(P)[np.asarray(F)])
-    # the job's clock read as nearly gone on one run and as six hours on the other; the clocks moved on too
-    monkeypatch.setattr(EF, "remaining_seconds", lambda *a, **kw: left_s, raising=False)
+    # the clocks read as nearly gone on one run and as six hours on the other
     real = time.time
     monkeypatch.setattr(time, "time", lambda: real() + (21600.0 - left_s))
     plan = I.plan_case(tmp_path, {"intake_patches": []}, {"source": "", "roles": {}},

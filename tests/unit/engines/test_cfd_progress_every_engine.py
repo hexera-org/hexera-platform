@@ -272,18 +272,6 @@ def test_a_tool_call_that_is_a_mesh_still_running_is_not_cut_by_the_loops_clock(
     assert "wait_on_model_time(self.driver.execute(inv)" in inspect.getsource(tool_execution.ToolExecution.run)
 
 
-def test_the_fallback_ladders_time_left_gives_native_time_back():
-    import time
-
-    from meshpipeline.pipeline.engine_fallback import remaining_seconds
-    now = time.time()
-    state = {"builder_deadline_epoch": now + 100.0}
-    assert remaining_seconds(state, now=now) == pytest.approx(100.0, abs=1)
-    with progress_clock.native_run():
-        time.sleep(0.3)
-    assert remaining_seconds(state, now=now) == pytest.approx(100.3, abs=0.2)
-
-
 def test_a_stuck_cfmesh_passage_says_it_stalled(monkeypatch, tmp_path):
     import json
 
@@ -517,31 +505,6 @@ def test_layers_that_will_not_untangle_give_way_to_the_layer_free_fill(tmp_path,
     # (the old "next engine" branch went 20 Dec: VMTK is Opus's only, and its builds never move on to another engine)
     res, gens = _brake_run(tmp_path, monkeypatch)
     assert len(gens) == 2 and "-boundarylayer 0" in " ".join(gens[1]) and not res.get("layers_not_converging")
-
-
-def test_the_builder_ends_the_attempt_and_the_ladder_moves_on(monkeypatch, tmp_path):
-    from meshpipeline.agents.builder.tool_context import BuilderToolContext
-    from meshpipeline.agents.builder.tools import meshing as M
-    from meshpipeline.engines import runtime
-    from meshpipeline.engines.preflight import read_refusal
-    from meshpipeline.pipeline.engine_fallback import ENGINE, classify
-
-    class _Engine:
-        name = "vmtk"
-
-        def run_cartesian_mesh(self, workspace, *, timeout, context=None):
-            return {"rc": -1, "timed_out": False, "log_tail": "",
-                    "layers_not_converging": {"retangled": 2, "next_engine": "snappy"}}
-
-    monkeypatch.setattr(runtime, "get_engine", lambda name: _Engine())
-    ctx = BuilderToolContext(workspace=tmp_path, geometry=object(), job_id="j", engine="vmtk",
-                             broken_mesh_moves_to="snappy")
-    out = M._run_and_judge(ctx, M.PreparedMeshRun(engine="vmtk", cap=NT.CLOUD_RUN_WALL_S))
-    assert "re-tangling (2 rounds) - next engine" in out["guidance"] and "end your turn" in out["guidance"]
-    ref = read_refusal(tmp_path)
-    state = {"engine": "vmtk", "executor_success": False, "executor_failed_gate": "finalize",
-             "executor_failure_cause": ref.cause, "executor_failure_facts": dict(ref.facts)}
-    assert classify(state).kind == ENGINE
 
 
 def test_the_brake_waits_for_the_second_re_tangle():

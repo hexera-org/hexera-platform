@@ -34,8 +34,8 @@ def _meshed(path, colour=(0, 102, 255)):
     return path
 
 
-def test_the_rule_is_cited():
-    assert CV.RULE == "CHAT-llm10" and CV.MAX_VIEWS == 4
+def test_at_most_four_views_are_kept():
+    assert CV.MAX_VIEWS == 4
 
 
 def test_a_flat_fill_has_no_mesh_lines_and_a_meshed_view_has(tmp_path):

@@ -10,6 +10,7 @@ import uuid
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.agents.intake import kept_part
 from tests.unit.engineer.test_engineer_chat_feel import _Store, _talking
 from tests.unit.engineer.test_engineer_review_3 import SID
 
@@ -120,8 +121,14 @@ def test_the_history_route_serves_steps_cards_answers_and_contexts(monkeypatch):
     CX.keep_card(SID, {"kind": "build", "ref": 6, "title": "Build #6 · Notes", "rows": [["Cells", "8.1 M"]]})
     CX.end_turn(SID, "k1")
     CX.keep_context(SID, 1, {"build": 6})
-    repo = _Repo([{"role": "user", "content": "show me the worst build"},
-                  {"role": "assistant", "content": "#6 is the worst.", "reply_key": "k1", "by": "mesh_engineer"}])
+    repo = _Repo([])
+    # wave 6 I (re-audit 5 tests R13): the history of Opus's turn on a part with its upload (kept_part.session) - Opus's
+    # part by the real engineer_chat.owns, as every session is from its upload on
+    repo.row = kept_part.session(sid=uuid.UUID(SID), owner_id="u1", messages=[
+        {"role": "user", "content": "show me the worst build"},
+        {"role": "assistant", "content": "#6 is the worst.", "reply_key": "k1", "by": "mesh_engineer"}])
+    from meshpipeline.application import engineer_chat as EC
+    assert EC.owns(repo.row)
     C = _route(monkeypatch, repo)
     got = asyncio.run(C.get_chat_history(uuid.UUID(SID), owner_id="u1", organization_id=None))
     user, opus = got["messages"]

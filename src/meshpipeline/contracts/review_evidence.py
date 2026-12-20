@@ -368,7 +368,6 @@ class ReviewRenderSession(Protocol):
 @runtime_checkable
 class ReviewRenderer(Protocol):
 
-    def required_artifacts(self) -> tuple[RenderArtifactRequirement, ...]: ...
     def open(self, context: RenderContext,
              artifacts: Mapping[str, ResolvedArtifact]) -> ReviewRenderSession:
         ...

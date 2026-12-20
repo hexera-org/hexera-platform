@@ -55,10 +55,6 @@ class SessionCapture:
     def last_shot_path(self) -> Path | None:
         return self._last_shot_path
 
-    @property
-    def shot_count(self) -> int:
-        return self._shot_counter
-
     def png_bytes(self, plotter: Any) -> bytes:
         plotter.camera_set = True
         img_arr = screenshot_array(plotter)

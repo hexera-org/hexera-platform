@@ -130,7 +130,6 @@ def test_the_planned_sizes_are_the_checks_own_and_absent_ones_say_when(monkeypat
         {"kind": "part", "size_m": 0.002}, {"kind": "part", "size_m": 0.0081},
         {"kind": "fillet", "size_m": 0.00062}, {"kind": "wall", "size_m": 0.0009}]}}
     monkeypatch.setattr(FC, "_kept_plans", lambda sid: plans)
-    monkeypatch.setattr(FC, "confirmed_plan_choice", lambda sid: "")
     got = FC.planned_sizes("s1", sized)
     assert got["known"] and got["coarsest_mm"] == 4.1 and got["parts_mm"] == [2.0, 8.1]
     assert got["finest_mm"] == 0.62 and got["finest_where"] == "the fillets"

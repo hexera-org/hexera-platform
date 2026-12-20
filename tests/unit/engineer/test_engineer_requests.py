@@ -10,18 +10,19 @@ import pytest
 pytest.importorskip("gmsh")
 
 from tests.unit.engineer import synthetic_parts as SP  # noqa: E402
-from tests.unit.engineer.recorded import (  # noqa: E402
+from tests.unit.engineer.recorded import (  # noqa: E402  # noqa: E402
     QUALITY,
+    Recorded,
     checker_passes,
     decide,
     derived,
     measured,
+    reply,
     result,
     session,
     user,
 )
 
-from meshpipeline.engineer.ports import Recorded, reply  # noqa: E402
 from meshpipeline.engineer.routes.gmsh_cfd import GmshCfd  # noqa: E402
 from meshpipeline.engineer.routes.gmsh_fea import GmshFea  # noqa: E402
 from meshpipeline.engineer.session import Caps, EngineerSession  # noqa: E402

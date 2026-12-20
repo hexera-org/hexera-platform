@@ -240,7 +240,8 @@ def test_hex_keeps_a_size_and_says_filled_holes(tmp_path, monkeypatch):
     assert state[CS.STATE_KEY]["sized_mm"]["Part_1"] == {"mm": 3.0, "from": "said"}
     # hex made, but holes filled to sweep it: partly, said with the volume and the way to keep them
     assert row["status"] == "partly" and "holes across the sweep were filled" in row["said"]
-    assert "19.1 cm3 (4% of the part's volume)" in row["said"] and '"tetrahedral"' in row["said"]
+    assert "19.1 cm3 (4% of the part's volume)" in row["said"] and "A tetrahedral mesh keeps every hole." in row["said"]
+    assert "send back" not in row["said"]
 
 
 def test_hex_where_it_sweeps_is_the_next_best_said(tmp_path):
@@ -271,6 +272,8 @@ def test_a_flow_mesh_says_what_it_cannot_take_and_the_way_on(tmp_path):
     rows = CS.tell(tmp_path, _state("bodies.Part_1.treatment", "solid_hex", "make the mesh hexahedral"), flow=True)
     assert rows[0]["status"] == "not_done" and "not for a flow mesh" in rows[0]["said"] and CS.FLOW_WAY in rows[0][
         "said"]
+    # wave 6 F2: a plain fact, no word formula, and no 3D-only mesher offered (the line also reaches a 2D flow)
+    assert "say" not in CS.FLOW_WAY and '"' not in CS.FLOW_WAY and "hex core" not in CS.FLOW_WAY
 
 
 def test_a_reading_that_failed_is_said(tmp_path):

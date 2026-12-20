@@ -12,8 +12,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-
-from meshpipeline.engineer.ports import Recorded, reply
+from tests.unit.engineer.recorded import Recorded, reply
 
 gmsh_needed = pytest.mark.skipif(not __import__("importlib").util.find_spec("gmsh"), reason="gmsh")
 SID = "00000000-0000-0000-0000-0000000000b2"

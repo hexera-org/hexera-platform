@@ -7,9 +7,8 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from tests.unit.engineer.recorded import Recorded, reply
 from tests.unit.workspace.test_chat_fakes import install
-
-from meshpipeline.engineer.ports import Recorded, reply
 
 SID = "6b0f3c55-1a2b-4c3d-8e9f-000000000202"
 

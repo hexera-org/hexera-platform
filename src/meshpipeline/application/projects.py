@@ -43,13 +43,16 @@ def project_title(*, name: str | None, file: str | None, label: str | None) -> s
     return (name or "").strip() or file_title(file) or (label or "").strip() or "Untitled project"
 
 
-#: The review outcomes of a DELIVERED run that are not a clean pass (the console's run-status.ts DELIVERED_WITH_NOTES)
-WITH_NOTES = frozenset({"passed_with_notes", "delivered_with_concerns", "review_inconclusive", "asks_not_met"})
+#: The review outcomes of a DELIVERED run that are not a clean pass (the console's run-status.ts DELIVERED_WITH_NOTES).
+#: A run nobody reviewed ("delivered_not_reviewed", or no outcome at all) is one of them: never "Passed".
+WITH_NOTES = frozenset({"passed_with_notes", "delivered_with_concerns", "review_inconclusive", "asks_not_met",
+                        "delivered_not_reviewed"})
 _STATUS_WORDS = {"succeeded": "Ready", "failed": "Failed", "running": "Running", "pending": "Queued",
                  "queued": "Queued", "pending_review": "Needs your review", "cancelled": "Cancelled"}
 _VERDICT_WORDS = {"passed_with_notes": "Passed, with notes", "delivered_with_concerns": "Delivered with concerns",
                   "asks_not_met": "Delivered, but not everything you asked for was met",
-                  "review_inconclusive": "Delivered, review not finished"}
+                  "review_inconclusive": "Delivered, review not finished",
+                  "delivered_not_reviewed": "Delivered, not reviewed"}
 _LIVE = frozenset({"running", "pending", "queued", "pending_review"})
 KIND_WORDS = {"cfd_external": "CFD external", "cfd_internal": "CFD internal", "fea_solid": "FEA solid",
               "shell": "Shell", "mixed": "Shell and solid", "fea": "FEA"}
@@ -60,8 +63,10 @@ def mark(status: str | None, outcome: str | None) -> dict:
     means in words - the same reading as the console's run-status.ts (statusClass, statusLabel, verdictWords)."""
     s = str(status or "")
     if s == "succeeded":
-        tone = "warn" if outcome in WITH_NOTES else "ok"
-        verdict = _VERDICT_WORDS.get(outcome or "", "Passed")
+        # (no outcome on a succeeded run: nobody's review is on record - "delivered, not reviewed", never "Passed")
+        said = outcome or "delivered_not_reviewed"
+        tone = "warn" if said in WITH_NOTES else "ok"
+        verdict = _VERDICT_WORDS.get(said, "Passed")
     else:
         tone = "bad" if s == "failed" else "live" if s in _LIVE else ""
         verdict = ("Failed: the mesh did not fit the request" if s == "failed" and outcome == "wrong_problem"

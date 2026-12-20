@@ -194,7 +194,9 @@ const CHECKED = /^Checked before meshing:/;
 const TALLY = /^Of the \d+ things? you asked for:/;
 const HINT = /\s*Give a size if you want it (finer|coarser) still\.?/;
 const MARK = /^You asked for (finer|coarser) elements (.+?): (.+)$/;
-const NEXT_STEP = /(?:^|\s)((?:Say "[^"]+"|To get a better mesh:)[^.]*\.)/;
+/* the way on the server writes under a row (application/final_result: "To get a better mesh: ..."); a typed-phrase
+ * line ("Say ...") is never lifted beside a row - no closing writes one (wave 5, console D3) */
+const NEXT_STEP = /(?:^|\s)(To get a better mesh:[^.]*\.)/;
 /* the reviewer's list: its notes are in the panel beside the mesh, so here they are detail */
 const REVIEWER_LIST = /^Reviewer notes\b/;
 /* a verdict fact the headline already says in its own words: "Verdict: passed, with notes" under "Mesh ready, with

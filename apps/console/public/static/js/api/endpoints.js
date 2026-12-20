@@ -161,7 +161,7 @@ export async function approveCard(sessionId, id, revision) {
   throw err;
 }
 
-/** One file attached to the chat or the notes box: resolves to the stored row {id, kind: "image" | "text", name,
+/** One file attached to the chat box: resolves to the stored row {id, kind: "image" | "text", name,
  *  mime, bytes, pages?, chars?, cut?, width?, height?}. Throws with the server's one plain line (too big, not a
  *  picture or a text file, a PDF with no text). */
 export async function uploadAttachment(sessionId, file) {
@@ -191,37 +191,15 @@ export async function faceAt(sessionId, point, normal) {
   return r.json();
 }
 
-/** The parts checklist under the notes: which parts the notes mean ({status: "none" | "waiting" | "reading" |
- *  "done", rows, unsure, parts, picture}). */
+/** The notes' reading: which parts the notes mean ({status: "none" | "waiting" | "reading" | "done", rows, unsure,
+ *  parts, reply, count_line}). */
 export async function getPartMatches(sessionId) {
   const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/parts`, { headers: headers() });
   if (!r.ok) throw await readError(r);
   return r.json();
 }
 
-/** The parts the user picked for one phrase of their notes; resolves to the checklist as it now stands. */
-export async function pickPartMatch(sessionId, phrase, parts) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/parts`,
-    { method: "POST", headers: headers(), body: JSON.stringify({ phrase, parts }) });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
-/** One of the checklist card's pictures (a side of the model, shaded or its part ids), as a Blob. */
-export async function getPartPicture(sessionId, name) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/parts/${name}.png`, { headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.blob();
-}
-
-/** Finalize notes: the parts the user's words name are read now; resolves to the checklist ("reading" at first). */
-export async function finalizePartMatches(sessionId) {
-  const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/parts/finalize`, { method: "POST", headers: headers() });
-  if (!r.ok) throw await readError(r);
-  return r.json();
-}
-
-/** The checklist's model in 3D (each triangle's part), for the console to turn and pick parts on. */
+/** The checklist's model in 3D (each triangle's part), for the console to colour the parts the notes mean on. */
 export async function getPartModel(sessionId) {
   const r = await apiFetch(`/api/v1/geometry/${sessionId}/check/parts/model`, { headers: headers() });
   if (!r.ok) throw await readError(r);

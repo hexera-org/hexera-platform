@@ -39,7 +39,6 @@ def _stage(monkeypatch, choice: str) -> None:
 
 def _brief_of(monkeypatch, session, *, offered: bool):
     from meshpipeline.api.v1 import chat
-    from meshpipeline.application import engineer_chat as EC
     from meshpipeline.application import fea_check, part_matches, plan_cost
     monkeypatch.setattr(part_matches, "view", lambda s, owner_id="": None)
     monkeypatch.setattr(fea_check, "planned_sizes", lambda sid: {})
@@ -47,7 +46,6 @@ def _brief_of(monkeypatch, session, *, offered: bool):
     # (as the real one: no card once a dispatch cleared the request text)
     monkeypatch.setattr(chat, "build_brief", lambda s, **k: {"purpose": "structural"} if s.request_txt else None)
     _stage(monkeypatch, "solid")
-    monkeypatch.setattr(EC, "plan_of", lambda sid: "Holes 0.6 -> 1.2 mm, plate 2 -> 4 mm")
     # (the part's live card: what offers Proceed since 18 Dec, put up by Opus's turn and started by its button)
     card = {"kind": "plan", "state": "waiting", "can_approve": True} if offered else None
     return asyncio.run(chat._brief(session, "u1", card))
@@ -281,9 +279,7 @@ def test_the_prompt_asks_for_the_judgement_live_run_1_missed():
 def test_every_build_is_looked_at_before_it_is_decided(tmp_path):
     """A (16 Dec): the build asks the engineer to look; the pictures come back from the close-ups it chooses."""
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import QUALITY, checker_passes, decide, session
-
-    from meshpipeline.engineer.ports import Recorded, reply
+    from tests.unit.engineer.recorded import QUALITY, Recorded, checker_passes, decide, reply, session
     cad = SP.two_blocks(tmp_path)
     eng = Recorded([
         reply(("state_plan", {"message": "Default sizes.", "acceptance": QUALITY})),
@@ -362,12 +358,22 @@ def _png() -> bytes:
 def _attach(monkeypatch, *, job_id, status=None, engineer=False):
     import contextlib
 
+    from tests.unit.agents.intake import kept_part
+
     from meshpipeline.application import chat_attachments as ca
     from meshpipeline.application import engineer_chat as EC
     monkeypatch.setattr(ca, "_put", lambda *a, **k: None)
     monkeypatch.setattr(ca, "_drop", lambda *a, **k: None)
-    monkeypatch.setattr(EC, "owns", lambda s: engineer)              # (the one check chat_attachments reads)
-    session = SimpleNamespace(id=SID, job_id=job_id, attachments={})
+    # the session with its upload; the one check chat_attachments reads (EC.owns) decides it for real: an FEA solid is
+    # Opus's, the same bracket Opus said it does not mesh (a shell, set_route opus_meshes false) is a kept route's
+    said = [{"role": "user", "content": "mesh this bracket for stress"}]
+    session = (kept_part.session(sid=SID, job_id=job_id, attachments={}, purpose="structural", dimensionality="3D",
+                                 messages=said) if engineer
+               else kept_part.session(sid=SID, job_id=job_id, attachments={}, messages=kept_part.opus_off(said)))
+    if engineer:
+        assert EC.owns(session)
+    else:
+        kept_part.assert_kept(session)
 
     class Repo:
         async def get_for_owner(self, db, sid, owner, organization_id=""):

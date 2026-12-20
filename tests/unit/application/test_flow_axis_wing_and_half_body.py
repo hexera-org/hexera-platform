@@ -24,11 +24,11 @@ def _half_model(normal=(0.0, 1.0, 0.0)):
         {"face": 1, "kind": "plane", "role": "symmetry", "normal": list(normal)}]}}
 
 
-def test_a_wing_meets_the_air_along_its_chord_and_is_still_asked():
+def test_a_wing_meets_the_air_along_its_chord_and_is_still_marked_to_check():
     out = _settle(WING)
     assert out["flow_axis"][1] == "x"
     assert out["reference_length_mm"] == pytest.approx(362.0)
-    assert out["flow_axis_check"] and out["flow_axis_question"]
+    assert out["flow_axis_check"] and out["flow_axis_guessed"]
     assert "along its width" in out["flow_axis_from"]
 
 
@@ -36,7 +36,7 @@ def test_a_half_wing_made_whole_flows_along_its_cut_face_said_not_asked():
     out = _settle(WING, facts=_half_model())
     assert out["flow_axis"][1] == "x" and out["reference_length_mm"] == pytest.approx(362.0)
     assert out["flow_axis_confidence"] >= ES.DIRECTION_SURE and not out["flow_axis_check"]
-    assert not out.get("flow_axis_question")
+    assert "flow_axis_question" not in out
 
 
 def test_the_symmetry_plane_rules_out_its_own_axis_on_any_body():

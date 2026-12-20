@@ -31,7 +31,7 @@ VIEW = {"status": "done", "rows": [],
         "asks": [{"what": "global element size 4 mm", "quote": "4 mm on the whole part", "how": "set",
                   "field": "global", "mm": 4.0},
                  {"what": "hex mesh", "quote": "hex mesh", "how": "no_setting",
-                  "why": "no mesh setting of ours matches it, so the mesh is built without it"}]}
+                  "why": "no mesh setting matches it, so the mesh is built without it"}]}
 
 
 @pytest.fixture

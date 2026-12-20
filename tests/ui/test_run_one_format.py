@@ -155,17 +155,24 @@ ROUTES = {
             _n(42, "machine", "Getting the mesher ready"), _n(60, "refine", "Meshing the surfaces"),
             _n(90, "fill", "Filling the volume", n=1100000, of=1200000, unit="elements"),
             _n(200, "check", "Improving the elements"),
-            _n(260, "plan", "5 flat or inside-out elements could not be mended in place · trying again: smaller "
-                            "elements where 40 elements in the ribs fell short", n=2, of=3, unit="attempts"),
+            # a new attempt is the run's own attempt event, its reason the line before it (nothing emits a narrate
+            # line counted in "attempts": the console no longer reads one)
+            {"t": 259, "type": "note", "stage": "builder", "tone": "info",
+             "text": "5 flat or inside-out elements could not be mended in place · trying again: smaller elements where "
+                     "40 elements in the ribs fell short"},
+            {"t": 260, "type": "attempt", "stage": "builder", "n": 2, "of": 3},
+            *[dict(e, t=260) for e in FEA_DESIGN],
             _n(261, "machine", "Meshing on a faster machine (16 cores)"), _n(270, "refine", "Meshing the surfaces"),
             _n(300, "fill", "Filling the volume", n=1300000, of=1300000, unit="elements"),
-            _n(420, "plan", "1,240 flat or inside-out elements spread through the mesh, too many to mend in place · "
-                            "trying again a different way", n=3, of=4, unit="attempts"),
+            {"t": 419, "type": "note", "stage": "builder", "tone": "info",
+             "text": "1,240 flat or inside-out elements spread through the mesh, too many to mend in place · trying "
+                     "again a different way"},
+            {"t": 420, "type": "attempt", "stage": "builder", "n": 3, "of": 4},
+            *[dict(e, t=420) for e in FEA_DESIGN],
             _n(421, "machine", "Meshing on a faster machine (16 cores)"),
             _n(430, "fill", "Filling the volume a second way"),
             _n(600, "check", "Refining the elements to the sizes asked for", n=6, of=20, unit="rounds")],
         "end": [_n(800, "check", "Improving the elements, round by round", n=20, of=20, unit="rounds"),
-             _n(880, "say", "Mended 113 elements in place near face 14", n=113, unit="mended"),
              _n(900, "export", "Naming the faces after your CAD")]
         + _review(920, 1402119, "elements", FEA_FACTS),
         "total": 1010, "layers": False, "attempt": True},
@@ -233,7 +240,6 @@ SETUP = """
     notedBeforePics: (() => { const h = [...document.querySelectorAll('.proc [data-row=review] .rr-sub')]
       .find((e) => /reviewer noted/.test(e.textContent)), pics = document.querySelector('.proc [data-row=review] .e-shots');
       return !h || !pics || !!(h.compareDocumentPosition(pics) & Node.DOCUMENT_POSITION_FOLLOWING); })(),
-    mended: txt('.proc .rr-mended'),
     verdict: txt('.proc [data-row=review] .rr-verdict-h'),
     text: document.querySelector('.proc').textContent });
   const sc = document.querySelector('#stage .scroll'); if (sc) { sc.style.overflow = 'visible'; sc.style.height = 'auto'; }
@@ -318,12 +324,10 @@ def test_a_route_runs_in_the_one_format(live, route):
     assert 2 <= len(end["design"]) <= 4, (route, end["design"])
     assert any(re.search(r"planned|up to", d) for d in end["design"]), (route, end["design"])
     assert end["verdict"] == ["Passed with notes" if ROUTES[route].get("outcome") else "Passed"], end["verdict"]
-    # notes say where, and come before the pictures; a mended pass says so in one line
+    # notes say where, and come before the pictures
     assert end["notedBeforePics"], route
     if ROUTES[route].get("notes"):
         assert any(" near face " in t for t in end["noted"]) and len(end["noted"]) == 2, end["noted"]
-    if route == "fea_ftetwild":
-        assert end["mended"] == ["Mended 113 elements in place near face 14"], end["mended"]
     assert 3 <= len(end["review"]) <= 4 and end["review"][0][0].isdigit(), (route, end["review"])
     assert end["review"][-1].startswith("Took "), end["review"]
 

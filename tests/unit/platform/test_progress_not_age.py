@@ -67,17 +67,6 @@ def test_an_extension_never_moves_the_deadline_back():
     assert pb.effective_deadline(d + 1) == d + 1          # another run's deadline is untouched
 
 
-def test_the_engine_ladder_reads_the_moved_pipeline_deadline_but_not_the_builders():
-    from meshpipeline.pipeline.engine_fallback import remaining_seconds
-
-    now = time.time()
-    pipe = now - 10
-    pb.extend(pipe, now + 900)
-    assert remaining_seconds({"pipeline_deadline_epoch": pipe}, now=now) == pytest.approx(900, abs=1)
-    assert remaining_seconds({"pipeline_deadline_epoch": pipe, "builder_deadline_epoch": now + 60},
-                             now=now) == pytest.approx(60, abs=1)
-
-
 # THE HEARTBEAT
 
 class _Result:

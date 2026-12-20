@@ -1,4 +1,4 @@
-# Responsibility: Verify SHMESH-26 on a delivered shell: while the user's own quality limits are in force the shell is judged by them alone - the verdict rows, the result's check, the header's worst-quality figure and the reviewer's facts - with our usual shell targets a quiet "also measured" line and Nastran's own limits still in force; with no notes the result is the one made before.
+# Responsibility: Verify SHMESH-26 on a delivered shell: while the user's own quality limits are in force the shell is judged by them alone - the verdict rows, the result's check, the header's worst-quality figure and the reviewer's facts - with the usual shell targets a quiet "also measured" line and Nastran's own limits still in force; with no notes the result is the one made before.
 # Boundaries: pure over a quality record and a workspace folder; no mesh is made, no model is asked.
 from __future__ import annotations
 
@@ -45,9 +45,9 @@ def test_with_the_users_limits_in_force_nothing_of_ours_is_past_a_limit():
     assert all(limit_met(r["measured"], r["op"], r["limit"]) for r in rows)
     # VER-new1/VER-new2 (one measure): the skew row is labelled "skew angle" everywhere now
     assert SD.also_measured(q) == (
-        "Also measured against our usual shell targets, not judged while your own limits are in force: skew angle 35.8 "
-        "(our target at least 45); smallest corner angle, quads 40.84 (our target at least 45); largest corner angle, quads "
-        "149.8 (our target at most 135); worst element, Jacobian 0.517 (our target at least 0.6).")
+        "Also measured against the usual shell targets, not judged while your own limits are in force: skew angle 35.8 "
+        "(the usual target at least 45); smallest corner angle, quads 40.84 (the usual target at least 45); largest corner angle, quads "
+        "149.8 (the usual target at most 135); worst element, Jacobian 0.517 (the usual target at least 0.6).")
 
 
 def test_the_result_is_judged_by_the_users_line_and_the_header_is_neutral(tmp_path):
@@ -63,7 +63,7 @@ def test_the_result_is_judged_by_the_users_line_and_the_header_is_neutral(tmp_pa
                              "(1) are under 0.6, none under 0.4; the worst is 0.517.")
     assert [r["key"] for r in check["rows"]].count(SD.WORST_KEY) == 1
     assert not any(r["key"] == "asked_r1" for r in check["rows"])          # listed once, as the header's row
-    assert any(w.startswith("Also measured against our usual shell targets") for w in block["plan_words"])
+    assert any(w.startswith("Also measured against the usual shell targets") for w in block["plan_words"])
     assert "your own" in check["solvers"]
     # the reviewer is told the same
     (tmp_path / "quality.json").write_text(json.dumps(q))

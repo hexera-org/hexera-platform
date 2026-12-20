@@ -227,7 +227,7 @@ def coverage_words(quality: Mapping, measured: Any, limit: Any) -> str:
         said = treated_words(quality)
         if said:
             return (f"Wall functions need the first cell at the height asked: the wall is treated on {got:.0f}% "
-                    f"(we aim for at least {lim:.0f}%) - " + said)
+                    f"(the target is at least {lim:.0f}%) - " + said)
     if got >= lim:
         return ""
     tall = _by_height(quality, got, lim)
@@ -245,9 +245,9 @@ def coverage_words(quality: Mapping, measured: Any, limit: Any) -> str:
              if cell else "; elsewhere the first cell is the wall's own cell")
     if kind == "resolved":
         return (f"The resolved wall (y+ estimate of about 1) has its layers on {got:.0f}% of the wall{where}, so y+ "
-                f"there is well above 1 (we aim for layers on at least {lim:.0f}%)")
+                f"there is well above 1 (the target is layers on at least {lim:.0f}%)")
     return (f"The wall-function layers are on {got:.0f}% of the wall{where}, where y+ is set by that cell "
-            f"instead (we aim for layers on at least {lim:.0f}%)")
+            f"instead (the target is layers on at least {lim:.0f}%)")
 
 
 def _by_height(quality: Mapping, got: float, lim: float) -> str:
@@ -270,7 +270,7 @@ def _by_height(quality: Mapping, got: float, lim: float) -> str:
         said += f", and the wall's first cell is {first * 1e3:.3g} mm (median)"
         if first > 1.5 * plan:
             said += f", {first / plan:.3g} times the plan, so y+ there is that many times higher"
-    return said + f" (we aim for layers on at least {lim:.0f}%)"
+    return said + f" (the target is layers on at least {lim:.0f}%)"
 
 
 #: Faces that kept an extrusion this many points past the layer cells kept read as stacks cut short, not as walls
@@ -352,7 +352,7 @@ REGION_INSIDE_RULE = "INT-tmp41"
 
 def region_inside_row(quality: Mapping) -> dict | None:
     """INT-tmp41: the row holding the fluid meshed to the part's inside (engines/bodyfit/region_sanity), present only
-    when the region's check found a problem: it misses, said in the check's own words, with its one-click way back."""
+    when the region's check found a problem: it misses, said in the check's own words."""
     codes = quality.get("region_not_inside")
     if not isinstance(codes, (list, tuple)) or not codes:
         return None
@@ -362,9 +362,6 @@ def region_inside_row(quality: Mapping) -> dict | None:
            "rule": REGION_INSIDE_RULE}
     if said:
         row["said"] = " ".join(said)
-    choices = [c for c in quality.get("region_choices") or () if isinstance(c, Mapping)]
-    if choices:
-        row["choices"] = [dict(c) for c in choices]
     return row
 
 
@@ -551,15 +548,13 @@ def inputs_for(*, engine: str, topology: str, manifest: Mapping | None, valid: b
                            f"meshed, side by side, one cell region per volume ({side} regions)")
         limits.append(row)
     told = quality.get("openings_not_meshed")
-    # INT-tmp9: openings the problems-to-fix record carries are said there, not here (still told for VER-24 below)
-    carried = set(quality.get("openings_as_problems") or ())
-    if isinstance(told, (list, tuple)) and [n for n in told if n not in carried]:
+    if isinstance(told, (list, tuple)) and told:
         # VER-13: the openings the staging left unmeshed (INS-40: a cavity no inlet opens into) are told on the
         # verdict, never silently met - a concern in the words the user was told before meshing
         said = " ".join(str(w)[0].upper() + str(w)[1:] + "." for w in quality.get("openings_not_meshed_words") or ()
-                        if str(w) and not any(f"'{n}' you placed" in str(w) for n in carried))
+                        if str(w))
         limits.append({"key": "openings_not_meshed", "op": "empty", "limit": [],
-                       "measured": _plain([n for n in told if n not in carried]),
+                       "measured": _plain(list(told)),
                        # INT-tmp9: also an opening that matches no opening of the part, left as wall
                        "label": "Openings you placed that were not meshed (each told why)",
                        "source": "docs/RULES.md INS-40 (cad/fluid_passages.plan_passages)",

@@ -1,7 +1,8 @@
-# Responsibility: Verify a typed gmsh external flow build never sizes its far field from the user's words (cfd R2).
+# Responsibility: Verify a typed gmsh external flow build never sizes its far field from the user's words (cfd R2, R4).
 # An external gmsh case is 3D, and every 3D flow run is Opus's (lead decision 9): the driver used to read
-# request.txt with the domain-extent regexes and let a typed "N body lengths downstream" set the box. Now only the
-# strategy, the structured extents the approval recorded, and the defaults size it.
+# request.txt with the domain-extent regexes and let a typed "N body lengths downstream" set the box, and then the
+# extents the older intake captured from those words (far_field_request.json requested_extents). Now only the
+# strategy and the defaults size it.
 from __future__ import annotations
 
 import json
@@ -24,7 +25,7 @@ def test_the_request_words_do_not_size_the_far_field_box(tmp_path):
     (ws / "input_kind").write_text("body-surface")
     (ws / "port_declaration.json").write_text(json.dumps(
         [{"name": "car", "type": "wall"}, {"name": "outer", "type": "farfield"}]))
-    # the structured extents leave downstream out; the words name it
+    # the extents captured from the words, and the words themselves
     (ws / "far_field_request.json").write_text(json.dumps(
         {"requested_extents": {"upstream": 2, "lateral": 2, "vertical": 2}, "flow_axis": "+x"}))
     (ws / "request.txt").write_text("External aero of a box. D_DOWNSTREAM = 3.")
@@ -36,6 +37,6 @@ def test_the_request_words_do_not_size_the_far_field_box(tmp_path):
     assert D.main(str(ws)) == 0
     q = json.loads((ws / "quality.json").read_text())
     (dmin, dmax), _ = q["domain_box"], q["body_bounds"]
-    # upstream from the structured extents, downstream the default - never the 3 the words typed
-    assert dmin[0] == pytest.approx(-0.8, abs=1e-6)
+    # both the defaults - never the 2 captured from the words, nor the 3 the words typed
+    assert dmin[0] == pytest.approx(-DEFAULT_MARGINS["up"] * 0.4, abs=1e-6)
     assert dmax[0] == pytest.approx(0.4 + DEFAULT_MARGINS["down"] * 0.4, abs=1e-6)

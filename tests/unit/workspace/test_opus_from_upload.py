@@ -251,8 +251,7 @@ def test_the_record_made_at_the_press_is_one_the_authority_accepts(route):
     snap, sel = ap.create_for_engineer(owner_id="alice", session_id=str(SID), payload=payload, source_ref=STEP,
                                        revision="r1", proposal_msg_count=4)
     assert payload["purpose"] == ("external_cfd" if route == EC.EARLY_CFD else "structural")
-    ok, why = ap.verify(ap.rearm(snap, user_msg_count=4), owner_id="alice", session_id=str(SID), selection=sel,
-                        user_msg_count=5)
+    ok, why = ap.verify(ap.rearm(snap, user_msg_count=4), owner_id="alice", session_id=str(SID), selection=sel)
     assert ok, why
     intent = snap["intent_canonical"]
     dispatched = {**payload, "intake_patches": payload["patches"],
@@ -312,8 +311,7 @@ async def test_the_press_makes_the_record_for_a_plan_made_before_the_plan_step(m
     assert gate["approval"]["status"] == ap.AWAITING and gate["approval"]["payload"]["purpose"] == "structural"
     assert gate["selection"]["id"] == gate["approval"]["selection_id"]
     assert ("purpose", "structural") in calls
-    ok, why = ap.verify(gate["approval"], owner_id="alice", session_id=str(SID), selection=gate["selection"],
-                        user_msg_count=sum(1 for m in row.messages if m["role"] == "user"))
+    ok, why = ap.verify(gate["approval"], owner_id="alice", session_id=str(SID), selection=gate["selection"])
     assert ok, why
 
 
@@ -372,8 +370,7 @@ def test_the_record_made_at_the_press_through_a_part_carries_its_openings():
         ap.engineer_payload(EC.EARLY_CFD, patches=OPENINGS, through=True)      # never an assumed input kind
     snap, sel = ap.create_for_engineer(owner_id="alice", session_id=str(SID), payload=payload, source_ref=STEP,
                                        revision="r1", proposal_msg_count=4)
-    ok, why = ap.verify(ap.rearm(snap, user_msg_count=4), owner_id="alice", session_id=str(SID), selection=sel,
-                        user_msg_count=5)
+    ok, why = ap.verify(ap.rearm(snap, user_msg_count=4), owner_id="alice", session_id=str(SID), selection=sel)
     assert ok, why
 
 

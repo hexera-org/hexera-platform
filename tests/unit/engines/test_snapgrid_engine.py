@@ -55,13 +55,6 @@ def test_admission_refuses_a_step_upload_and_admits_the_ecxml():
     assert other.get("blocking_rule_code") != "source_format_unsupported"
 
 
-def test_the_uploads_facts_name_its_format(tmp_path):
-    from meshpipeline.cad.regions import regions_of
-
-    facts = regions_of(_ecxml(tmp_path, "board.ecxml")).as_facts()
-    assert facts["source_format"] == "ecxml" and facts["region_count"] > 1
-
-
 def test_an_ecxml_run_on_this_engine_is_placed_never_fused():
     from meshpipeline.application.geometry_materializer import ecxml_form_for
 
@@ -144,8 +137,8 @@ def test_the_driver_stages_the_model_and_the_plan_then_runs_the_mesher(tmp_path,
     assert run.fences[-1] == "deliver builder outcome" and run.native == [True]
 
 
-def test_the_driver_refuses_a_run_with_no_ecxml_and_a_retry_with_no_finer_level(tmp_path):
-    from meshpipeline.agents.builder.driver_run import STOP_REVIEWED_CASE_REPEATS
+def test_the_driver_refuses_a_run_with_no_ecxml(tmp_path):
+    # (wave 5 B, reviewer D1: the "retry with no finer level" stop went with the review-repeat stop)
     from meshpipeline.engines.snapgrid import driver
 
     ws = tmp_path / "ws"
@@ -153,13 +146,6 @@ def test_the_driver_refuses_a_run_with_no_ecxml_and_a_retry_with_no_finer_level(
     ok, text, _ = asyncio.run(driver.drive(ws, {}, job_id="j", publish=None, run=_Run(),
                                            source_path=str(tmp_path / "x.step")))
     assert not ok and text == driver.NO_SOURCE
-    _ecxml(tmp_path / "g")
-    review_retry = {"effective_mesh_fidelity": "max",
-                    "classifier_result": {"error_source": "reviewer_fail"}}
-    ok, text, _ = asyncio.run(driver.drive(ws, review_retry, job_id="j", publish=None,
-                                           run=_Run(),
-                                           source_path=str(tmp_path / "g" / "source.ecxml")))
-    assert not ok and text == STOP_REVIEWED_CASE_REPEATS
 
 
 # ----------------------------------------------------------------- finalize and the gates --

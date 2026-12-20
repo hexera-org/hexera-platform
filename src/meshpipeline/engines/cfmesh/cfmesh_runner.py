@@ -8,26 +8,13 @@ import logging
 import math
 import shutil
 import subprocess
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from meshpipeline.cad.cad_tessellate import (  # noqa: F401
-    tessellate_internal,
-)
 from meshpipeline.cad.cad_tessellate import (
     tessellate_to_stl as _cad_tessellate_to_stl,
 )
-
-# The internal-flow staging of a triangle surface (any upload that is not a CAD solid), in the
-# record tessellate_internal returns.
-from meshpipeline.cad.internal_surface import (  # noqa: F401
-    InternalSurfaceError,
-    record_staging_stop,
-    stage_internal_surface,
-)
-
-#: INS-44: how a port-binding refusal opens in the run's closing message
-_NOT_MATCHED = "your openings could not be matched to the ones measured on the part: "
 from meshpipeline.cad.stl_io import (  # noqa: F401
     _box_triangles,
     _write_solid,
@@ -350,6 +337,30 @@ RUN_CAP_HEADROOM = 1.25
 RESCUE_RUNS = 3.0
 #: the case's own record of its plan, read by the run cap (spec.run_policy.planned_timeout)
 RUN_PLAN_FILE = "system/run_plan.json"
+#: the non-orthogonality limit Opus set on this build (engineer/routes/foam_cfd: quality_limits max_non_ortho, as the
+#: strategy's "max_non_ortho"): the edge the near-edge rescue on the mesh machine judges the built mesh by
+#: (engines/cfmesh/native, rescue.near_edge `opus`), in place of the engine's own
+QUALITY_LIMIT_FILE = "system/quality_limit.json"
+
+
+def write_quality_limit(workspace, strategy: Mapping | None) -> None:
+    """Beside the case: the non-orthogonality Opus set (`strategy["max_non_ortho"]`), or no file when none was set."""
+    path = Path(workspace) / QUALITY_LIMIT_FILE
+    lim = (strategy or {}).get("max_non_ortho")
+    if lim is None:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({"max_non_ortho": float(lim)}))
+
+
+def quality_limit(workspace) -> float | None:
+    """The non-orthogonality limit Opus set on this case (QUALITY_LIMIT_FILE), or None."""
+    try:
+        v = json.loads((Path(workspace) / QUALITY_LIMIT_FILE).read_text()).get("max_non_ortho")
+        return float(v) if v is not None and float(v) > 0.0 else None
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
 
 
 def run_ceiling_s() -> int:
@@ -481,10 +492,14 @@ def machine_for_plan(workspace, plan: dict | None, *, user_cells: int = 0) -> di
     if int(user_cells or 0) > MM.normal_cells():
         # RUN-9: the user's own count past the standard machine's cells runs on a VM that carries it
         decision = MM.for_cells(max(int(user_cells), cells), why="the cell count asked for")
-    elif (plan or {}).get("over_limit") and cells > MM.normal_cells():
-        # PLAN-cfd-8: an internal plan still over the standard machine once nothing more could be made coarser runs
-        # where its memory fits, never on a machine sized for its files alone (our other plans move for time only)
-        decision = MM.for_cells(cells, why="the cells the plan comes to")
+    elif cells > MM.normal_cells():
+        # PLAN-cfd-8: a plan over the standard machine's cells runs where its memory fits, never on a machine sized
+        # for its files alone - on Opus's builds too, where no notes reading prices it (no `over_limit` is set). A plan
+        # the speed machine holds keeps RUN-13's move there below (with the job to fall back to); a bigger one is
+        # priced here, so the speed rule never sends it to a machine too small for it
+        priced = MM.for_cells(cells, why="the cells the plan comes to")
+        if (plan or {}).get("over_limit") or float(priced.get("process_gib") or 0.0) > MM.usable_gib(MM.SPEED_MACHINE):
+            decision = priced
     seconds = (plan or {}).get("estimated_seconds")
     # RUN-13: a plan of at least MM.SPEED_CELLS cells (its estimate, or the user's own count) runs on the speed machine
     decision = MM.for_time(decision, planned_s=float(seconds) if seconds else None,
@@ -567,6 +582,7 @@ def external_defaults() -> dict:
     _configure_external_3d and render_cfmesh_case use, read from here (never copied into the route)."""
     from meshpipeline.engines.cell_need import build_without_asking
     from meshpipeline.engines.cfmesh.count_drive import FACTOR_MAX, FACTOR_MIN
+    from meshpipeline.engines.cfmesh.rescue import NEAR_EDGE_NON_ORTHO
     return {"sizes": ("cfMesh: hexahedra inside, polyhedra at the wall. With no wall size, the wall cell that spends "
                       f"{EXTERNAL_WALL_BUDGET_SHARE:g} of the cells on the wall from its wetted area (never coarser than "
                       f"a twentieth of the body), the background the box's largest side over {BACKGROUND_FACTOR:g}; "
@@ -578,8 +594,9 @@ def external_defaults() -> dict:
                                     "(each priced into the plan); with no size set, the wall made a level coarser at a "
                                     "time until the run fits one cfMesh run, and the count driven to the plan once the "
                                     f"mesher's first count is read (every cell size scaled once, by {FACTOR_MIN:g} to "
-                                    f"{FACTOR_MAX:g}); a mesh at its quality limit gets the mesher's own second tries, the best "
-                                    "measured kept. Each is said in the build's notes")}
+                                    f"{FACTOR_MAX:g}); a mesh past {NEAR_EDGE_NON_ORTHO:g} degrees of non-orthogonality "
+                                    "(or past the max_non_ortho of quality_limits when it is set) gets the mesher's own "
+                                    "second tries, the best measured kept. Each is said in the build's notes")}
 
 
 def _mm_words(m: float) -> str:
@@ -773,24 +790,6 @@ def planned_cells_of(configured: dict) -> int | None:
     return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 else None
 
 
-def wall_function_bore(passage_d: float, patches, port_widths: dict | None) -> float:
-    """CFDREQ-20: the bore a wall-function wall cell is chosen on (CFDREQ-18): the passage measured (twice its median
-    radius), else the inlets' widths (each lid's hydraulic diameter, the widest inlet - snappyHexMesh's bore is its
-    inlet's too), else the widest opening's. 0.0 when the case has neither."""
-    if passage_d and float(passage_d) > 0.0:
-        return float(passage_d)
-    widths: dict[str, float] = {}
-    for name, w in (port_widths or {}).items():
-        try:
-            if float(w) > 0.0:
-                widths[str(name)] = float(w)
-        except (TypeError, ValueError):
-            continue
-    inlets = [widths[str(p.get("name"))] for p in patches or []
-              if isinstance(p, dict) and str(p.get("type") or "") == "inlet" and str(p.get("name")) in widths]
-    return max(inlets or list(widths.values()) or [0.0])
-
-
 def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                        patches: list, body_bbox, L: float,
                        domain_min, domain_max, strategy: dict | None = None,
@@ -876,37 +875,11 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         if _asked is None or float(_asked) >= _caps["wall_cell"]:
             _band_r = float(passage_radius.get("band") or passage_radius["p05"])
         wall_cell = min(wall_cell, _caps["wall_cell"])
-    # NOTE-13: THE CONTROLS the user's words set - cells across the passage is the wall band's cell (its typical
-    # width / N), the one seam (control_appliers.cfmesh_cells_across); what the octree builds is said below
-    _passage_d = 2.0 * float((passage_radius or {}).get("median") or 0.0)
-    _asked_across = None
+    # NOTE-13: THE CONTROLS the user's words set, the one seam (control_appliers). Notes are read only on the kept 2D
+    # route (agents/builder/invoke._read_flow_requirements; Opus's routes strip them, engineer/routes/hexcore.
+    # commands_only), and a 2D case is external: the rows say each control is not applied there
     if _ask is not None:
-        # a flow through a passage: the case measured its passage, or it has openings of its own
-        _knobs = _ask.controls({"internal": bool(passage_radius) or bool(port_widths), "passage_d": _passage_d,
-                                "wall_cell": wall_cell})
-        if float(_knobs["wall_cell"]) != wall_cell:
-            wall_cell, _band_r = float(_knobs["wall_cell"]), 0.0
-            _asked_across = (_ask.req.get("controls") or {}).get("cells_across")
-            max_halvings = max(int(max_halvings), math.ceil(math.log2(max(max_cell / wall_cell, 1.0))))
-        elif (_bore := wall_function_bore(_passage_d, patches, port_widths)) > 0.0 and wall_cell > 0.0:
-            # CFDREQ-18: in wall-function mode the wall cell is chosen with the first layer the y+ gives (its
-            # stack is half the wall cell here); the band's finer cells would squash it, so there is none.
-            # CFDREQ-20: on the passage measured, else on the openings' bore - a case whose passage reading did not
-            # close (no passage_radius) kept the builder's 0.7 mm wall cells and a y+ 0.5 wall
-            _n0 = max(1, int(round(_bore / wall_cell)))
-            _n_wf = CR.wall_function_bore_cells(_ask, bore_D=_bore, cells_across=_n0,
-                                                cap_rel=CR.CFMESH_STACK_REL)
-            if _n_wf < _n0:
-                wall_cell, _band_r = min(max_cell, _bore / _n_wf), 0.0
-            # CFDREQ-31: cfMesh builds its one wall-function layer at about half the cell it stands on, whatever the
-            # cap says - where the y+ layer is thinner than that the wall cell is refined to it and the background
-            # moved so the halvings land on it (a layer planned at 0.37 of a 5.87 mm cell came out 1.37 x the plan,
-            # 00134075); never coarsened (the gap plan refines a coarser wall back: 00185618 102k -> 503k cells)
-            _one = CR.cfmesh_one_layer_cells(
-                _ask, bore_D=_bore, max_cell=max_cell, wall_cell=wall_cell,
-                growth=float(strategy.get("thickness_ratio", DEFAULT_LAYER_GROWTH)), min_background=((vol / (0.4 * cell_budget)) ** (1.0 / 3.0) if cell_budget else 0.0))
-            if _one is not None:
-                wall_cell, max_cell, _band_r = _one[0], _one[1], 0.0
+        _ask.controls({"internal": False, "passage_d": 0.0, "wall_cell": wall_cell})
     _wall_asked = wall_cell
     wall_cell = max(wall_cell, max_cell / float(2 ** max(1, int(max_halvings))))
     if wall_cell > _wall_asked * (1.0 + 1e-6) and strategy.get("wall_cell") is not None:
@@ -946,37 +919,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
         wall_cell = CR.cfmesh_fit_count(_ask, volume=vol, max_cell=max_cell, wall_cell=wall_cell,
                                         wall_area=wall_area, n_layers=max(0, int(strategy.get("n_layers", 0))))
         # CFDREQ-13: the wall treatment's first layer fitted to the wall cell cfMesh lands on
-        # CFDREQ-16: a grown stack only where the passage has room for it (its cells across the narrowest 5%) - the
-        # wall band refined to that first when the cell budget affords it, else the plan's short stack, said
-        _p05 = float((passage_radius or {}).get("p05") or 0.0)
-        _across = (2.0 * _p05 / wall_cell) if _p05 > 0 and wall_cell > 0 else None
-        if _across is not None and _ask.treatment == "resolved" and _ask.n_layers is None \
-                and _across < CR.GROW_MIN_CELLS_ACROSS:
-            _fine = 2.0 * _p05 / CR.GROW_MIN_CELLS_ACROSS
-            _wall_a = float(internal_wall_area or wall_area or 0.0)
-            _r_t = float((passage_radius or {}).get("median") or _p05)
-            _n_grow = CR.MAX_BRIDGE_LAYERS
-            _cost = internal_estimate(max_cell=max_cell, wall_cell=octree_cell(max_cell, _fine), thickness=0.0,
-                                      n_layers=_n_grow, wall_area=_wall_a, typical_radius=_r_t)
-            _lim = _grow_lim                    # RUN-18
-            if _wall_a > 0.0 and 0.0 < _cost <= _lim:
-                strategy = dict(strategy, wall_cell=_fine)
-                _ask.layer_note = (f"the passage is {_across:.1f} wall cells across at its narrowest: 12 are needed "
-                                   f"for a full layer stack - the wall cells were refined to "
-                                   f"{_fine * 1e3:.3g} mm for it (about {int(_cost):,} cells)")
-                logger.info("cfMesh: CFDREQ-16 - the wall band refined from %.4g to %.4g m so the passage holds %d "
-                            "cells across for the grown stack (about %d cells)", wall_cell, _fine,
-                            CR.GROW_MIN_CELLS_ACROSS, int(_cost))
-                wall_cell, _across = _fine, float(CR.GROW_MIN_CELLS_ACROSS)
-            elif _wall_a > 0.0 and _cost > _lim:
-                _ask.layer_note = (f"the passage is {_across:.1f} wall cells across at its narrowest: 12 are needed "
-                                   f"for a full layer stack - the short stack is kept: a finer mesh would need about "
-                                   f"{int(_cost):,} cells, over the {_lim:,} this run may build")
-        strategy = CR.cfmesh_layer_fit(_ask, strategy, wall_cell, cells_across=_across)
-        if _asked_across:
-            # the cells across the passage the octree really builds (cfMesh lands on max / 2^n), against the ask
-            CR.cfmesh_cells_built(_ask, _asked_across, passage_d=_passage_d,
-                                  wall_cell=octree_cell(max_cell, wall_cell))
+        strategy = CR.cfmesh_layer_fit(_ask, strategy, wall_cell)
 
     # EVERY OPENING, ITS OWN CELLS ACROSS (PLAN-cfd-2): a port narrower than PORT_CELLS_ACROSS wall
     # cells gets its own finer cell, on the port's surface only - an outlet smaller than a cell came
@@ -1105,7 +1048,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                 passage_field[0], passage_field[1], cell_m=wall_cell, areas=_areas,
                 target=CFMESH_CELLS_ACROSS * _rung, detect=_detect,
                 budget_cells=_left, whole_box=True) or []) if _left > 0.0 else [])
-        _narrow_note = (_gap.words(wall_cell) + (". Options: " + " ".join(
+        _narrow_note = (_gap.words(wall_cell) + (". What would hold the rule: " + " ".join(
             f"({i}) {o}" for i, o in enumerate(_gap.options(), 1))
             if _gap.status in (GS.LIMITED, GS.OVER_LIMIT) else "")
             if _gap.resolution_short else "")
@@ -1168,11 +1111,6 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                      "centre": [0.5 * (b["min"][k] + b["max"][k]) for k in range(3)],
                      "lengthX": b["max"][0] - b["min"][0], "lengthY": b["max"][1] - b["min"][1],
                      "lengthZ": b["max"][2] - b["min"][2]} for i, b in enumerate(_narrow)]))
-    if _ask is not None and _narrow:
-        # CFDREQ-31: narrow passages meshed finer than the wall cell under the one wall-function layer - the y+ row
-        # says the layer there (and cfMesh's evened layer) is about half their cell, the nearest they allow
-        CR.cfmesh_thin_spot_layer(_ask, [octree_cell(max_cell, float(b["cell_needed_m"])) for b in _narrow
-                                         if b.get("cell_needed_m")])
     _wake_boxes: list[dict] = []
     _wake_rec = None
     if wake is not None and max_cell > wall_cell > 0:
@@ -1302,7 +1240,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
                 + (f"; about {2.0 * _med / w:.0f} cells now cross the typical passage"
                    if _med > 0 and 2.0 * _med / w >= 1.0 else "")
                 + (f", and it is still about {est / 1e6:.3g} M" if est > _limit else "")
-                + ". To keep the finer wall, ask for a cell count in your notes.")
+                + ". A higher cell count keeps the finer wall.")
             logger.warning("cfMesh internal plan: %s", _budget_note)
             wall_cell = w
         if _over_note:
@@ -1396,6 +1334,7 @@ def render_cfmesh_case(workspace, *, surface_file: str, wall_patch: str,
     if _ask is not None:
         _ask.write(ws)
         CR.say_sync(ws, _ask.lines())
+    write_quality_limit(ws, strategy)
     _plan_path = ws / RUN_PLAN_FILE
     # WHERE IT RUNS (RUN-5): a plan whose time passes the Cloud Run job's wall goes to a VM before
     # anything is made coarser - and (RUN-9) a count the user asked for past the standard machine's
@@ -1643,60 +1582,6 @@ def neck_stop_refusal(why: str, *, after_build: bool = False, ways_out: str = NE
                "plan_stop": stop, "ways_out": ways_out})
 
 
-def wrap_opening_lost(ws: Path, t: dict, declaration: list) -> dict | None:
-    """LAD-cfd-14: THE WRAPPED SKIN CANNOT HOLD AN OPENING WHERE THE USER SAID IT IS. Of the openings the wrap
-    rung had to place on a wall (LAD-cfd-6, the staged record's facts["wrap"]), those placed farther than their
-    own size from where they are drawn (surface_wrap.moved_beyond_own_size) whose drawn place a declared
-    location lies within that size of: the declared ports could never bind there (port_binding's location
-    rule), so the attempt ends now - recorded once as its staging refusal, the opening named - never a
-    configure the builder repeats. None when every opening stands (a placement with no stated location is
-    delivered with LAD-cfd-6's concern, as before)."""
-    import numpy as np
-
-    from meshpipeline.cad.internal_surface import STAGING_GATE
-    from meshpipeline.cad.surface_wrap import RULE_OPENING_LOST, moved_beyond_own_size, opening_lost_words
-    from meshpipeline.contracts.failure_cause import FailureCause
-    from meshpipeline.engines.preflight import PreflightRefusal
-    if not t.get("wrapped"):
-        return None
-    words: list[str] = []
-    for q in moved_beyond_own_size((t.get("facts") or {}).get("wrap") or {}):
-        c = np.asarray(q["drawn_centre_m"], dtype=float)
-        named = [(float(np.linalg.norm(np.asarray(p["near_mm"], dtype=float) / 1e3 - c)), str(p.get("name") or ""))
-                 for p in declaration or [] if isinstance(p, dict) and p.get("near_mm") is not None]
-        near = [n for d, n in sorted(named) if d <= float(q["size_m"])]
-        if near:
-            words.append(opening_lost_words(q, near[0]))
-    if not words:
-        return None
-    reason = "The surface could not be wrapped: " + "; ".join(words) + "."
-    PreflightRefusal(
-        gate=STAGING_GATE, cause=FailureCause.NOT_BUILT.value,
-        builder_text=f"[STAGING_FAILED] cfmesh: {reason}",
-        facts={"engine": "cfMesh", "stage": "staging", "reason": reason, "deterministic": True, "ours": False,
-               "before_meshing": True, "rule": RULE_OPENING_LOST}).write(ws)
-    logger.warning("cfMesh internal (%s): %s", RULE_OPENING_LOST, reason)
-    return _opening_lost_reply(reason)
-
-
-def _opening_lost_reply(reason: str) -> dict:
-    return {"success": False, "error": reason,
-            "next": "Do NOT run_mesh and do NOT reconfigure: the wrapped surface cannot hold this opening. "
-                    "Relay this to the user verbatim and end your turn."}
-
-
-def opening_lost_said(ws: Path) -> dict | None:
-    """LAD-cfd-14: this attempt already recorded that the wrap cannot hold a declared opening: a configure
-    called again says it again without wrapping the same fluid a second time (abc 99768: 2.7 min each)."""
-    from meshpipeline.cad.internal_surface import STAGING_GATE
-    from meshpipeline.cad.surface_wrap import RULE_OPENING_LOST
-    from meshpipeline.engines.preflight import read_refusal
-    ref = read_refusal(ws)
-    if ref is None or ref.gate != STAGING_GATE or (ref.facts or {}).get("rule") != RULE_OPENING_LOST:
-        return None
-    return _opening_lost_reply(str((ref.facts or {}).get("reason") or ""))
-
-
 def _neck_boxes(found: dict, spots: list, wall_cell: float, across: float) -> list[dict]:
     """INS-33: INS-32's boxes at `across` cells across each needed gap: held tight round the gap itself (its
     own extent along the way through it, `gap_min` / `gap_max` from opening_necks, inside the spot's
@@ -1760,12 +1645,6 @@ def _neck_bridges(boxes: list) -> list[dict]:
                         "rule": NECK_RULE_WALKED, "bridge": True,
                         "neck_of": list(dict.fromkeys([*a["neck_of"], *b["neck_of"]]))})
     return out
-
-
-def _bind_intake_shared(t: dict, declaration: list, *, bore: bool = True):
-    # INS-54: openings measured elsewhere than the confirmed ones -> the inside wrap from the confirmed ones
-    from meshpipeline.cad.alpha_wrap.inside_stage import bind_or_wrap
-    return bind_or_wrap(t, declaration, bore=bore)
 
 
 def _opening_widths(srcs: dict, wall_key: str, declaration: list, *, names) -> dict:
@@ -1904,120 +1783,10 @@ def _stage_passages(ws: Path, srcs: dict, wall_key: str, declaration: list | Non
     return {"srcs": first, "sizing": sizing, "bbox": [lo, hi], "notes": plan.notes()}
 
 
-def _configure_internal(workspace, *, strategy: dict, wall_patch: str,
-                        contract_patches: list, args: dict, cell_budget: int,
-                        surface=None) -> dict:
-    from meshpipeline.cad.prepared_surface import require_metre_surface
-
-    ws = Path(workspace)
-    staged = require_metre_surface(surface, ws, "geometry.step")
-    prepared_state = staged.consumed
-    solid = ws / "geometry.step"
-
-    from meshpipeline.engines.port_binding import BindError, declaration_targets
-    from meshpipeline.engines.workspace_facts import port_declaration
-    _decl = port_declaration(workspace)
-
-    def _surface_way() -> dict:
-        # THE UPLOAD IS A SURFACE (STL, OBJ, PLY, ...): the staged metre surface, closed at the
-        # openings the user confirmed on it - lids on open ends, the capped faces of a fluid body
-        return stage_internal_surface(staged.path, ws / "_internal_stls", intake_patches=_decl)
-
-    _said = opening_lost_said(ws)
-    if _said is not None:
-        return _said
-    if not solid.exists() and not Path(staged.path).exists():
-        return {"success": False,
-                "error": f"the staged surface ({Path(staged.path).name}) is missing from the "
-                         "workspace, so the fluid cannot be closed off - nothing was meshed.",
-                "next": "This is a staging fault, not the user's geometry: report it. Do NOT "
-                        "retry with a different strategy."}
-    try:
-        if solid.exists():
-            try:
-                from meshpipeline.engines.workspace_facts import fluid_solid_of
-                from meshpipeline.engines.workspace_facts import read_input_kind as _kind
-                t = tessellate_internal(solid, ws / "_internal_stls", prepared=prepared_state,
-                                        opening_faces=args.get("opening_faces") or None,
-                                        declared_ports=declaration_targets(_decl),
-                                        # a DECLARED fluid domain: its touching solids are one
-                                        # fluid (cad_tessellate._fluid_union); anything else is a
-                                        # body, read as snappy reads it (workspace_facts.fluid_solid_of)
-                                        fluid_solid=fluid_solid_of(_kind(workspace)))
-            except BindError:
-                raise
-            except Exception as exc:  # noqa: BLE001 - the solid's own surface is tried next
-                if not Path(staged.path).exists():
-                    raise
-                logger.warning("cfMesh internal: the B-rep could not be separated (%s: %s) - "
-                               "staging its surface with the confirmed openings instead",
-                               type(exc).__name__, exc)
-                t = _surface_way()
-        else:
-            t = _surface_way()
-        if solid.exists() and t.get("source") != "inside_wrap":
-            # VER-25 before meshing (INS-54): the fluid from the part's own faces holds the staged wall to them; a
-            # staged wall that is not the part's fluid is replaced by the inside wrap's (this tool step has no live
-            # line of its own; its log says the wait)
-            from meshpipeline.engines import cad_fluid_check
-            from meshpipeline.engines.workspace_facts import read_input_kind as _kind_of
-            logger.info("cfMesh internal: %s", cad_fluid_check.CHECKING_WORDS)
-            t = cad_fluid_check.hold(ws, t, cad_path=solid, to_metres=getattr(prepared_state, "to_metres", None),
-                                     fluid_domain=_kind_of(workspace) == "fluid-domain", intake_patches=_decl,
-                                     input_kind=_kind_of(workspace), out_dir=ws / "_internal_stls")
-    except InternalSurfaceError as exc:
-        record_staging_stop(ws, "cfMesh", str(exc))          # INS-44: the closing message says it
-        return {"success": False,
-                "error": f"The fluid could not be closed off from this surface: {exc}",
-                "next": "Tell the user this with its way on - the openings on the picture need "
-                        "changing, which only they can do. A strategy value does not change it."}
-    except BindError as exc:
-        record_staging_stop(ws, "cfMesh", _NOT_MATCHED + str(exc))
-        return {"success": False,
-                "error": f"Your declared ports could not be matched to the openings measured "
-                         f"on the geometry. {exc}",
-                "next": "Relay this to the user verbatim - the declaration needs a size, "
-                        "location or interchangeability answer only they can give. Do NOT "
-                        "retry with invented values."}
-    _lost = wrap_opening_lost(ws, t, _decl)        # LAD-cfd-14: before the ports are bound to the wrap
-    if _lost is not None:
-        return _lost
-    # the fluid is the solid itself only for a confirmed fluid domain; anything else is a body
-    # whose fluid is the bore it closes (which measure of a ring port the flow crosses)
-    from meshpipeline.engines.workspace_facts import read_input_kind
-    _bore = read_input_kind(ws) != "fluid-domain"
-    try:
-        t, _wall_key, _bound_note = _bind_intake_shared(t, _decl, bore=_bore)
-        from meshpipeline.cad.internal_surface import bound_patches as _bound_patches
-        _decl = _bound_patches(ws, _decl)   # INT-tmp28: less any opening left as wall (staging or binding)
-        from meshpipeline.engines.region_check import record_port_openings, trusted_declaration
-        # sized from the measured opening where the typed size disagrees (as the gate judges it)
-        _sizing_decl = trusted_declaration(
-            _decl, record_port_openings(workspace, t.get("openings"), bore=_bore,
-                                        intake_patches=_decl))
-    except BindError as exc:
-        # a refusal, not a failure: the declaration and the measured geometry disagree, and
-        # only the user can settle it
-        record_staging_stop(ws, "cfMesh", _NOT_MATCHED + str(exc))
-        return {"success": False,
-                "error": f"Your declared ports could not be matched to the openings measured "
-                         f"on the geometry. {exc}",
-                "next": "Relay this to the user verbatim - the declaration needs a size, "
-                        "location or interchangeability answer only they can give. Do NOT "
-                        "retry with invented values."}
-    _srcs = dict(t["stls"])
-    if t.get("folded_stls"):
-        # blind plugs are wall, physically: their triangles join the wall surface
-        _srcs[_wall_key] = [_srcs[_wall_key], *t["folded_stls"].values()]
-    return configure_staged(workspace, t=t, srcs=_srcs, wall_key=str(_wall_key), declaration=_decl,
-                            sizing_declaration=_sizing_decl, strategy=strategy, wall_patch=wall_patch,
-                            contract_patches=contract_patches, args=args, cell_budget=cell_budget)
-
-
 def configure_staged(workspace, *, t: dict, srcs: dict, wall_key: str, declaration: list, sizing_declaration: list,
                      strategy: dict, wall_patch: str, contract_patches: list, args: dict, cell_budget: int) -> dict:
     """The internal case written from a fluid already staged and bound to the declaration (`t`: the staging record,
-    `srcs`: each patch's triangle file(s), the wall under `wall_key`) - the tail of _configure_internal, and the
+    `srcs`: each patch's triangle file(s), the wall under `wall_key`), for the
     engineer's cfMesh route through a part (engineer/routes/foam_cfd), which stages the fluid once with the hex core's
     staging (engines/bodyfit/internal.stage_fluid)."""
     ws = Path(workspace)
@@ -2094,23 +1863,19 @@ def configure_staged(workspace, *, t: dict, srcs: dict, wall_key: str, declarati
         # hour; recorded as the dropped-opening refusal, so no wrap rung follows (LAD-cfd-12)
         _why = str(summary["neck_stop"])
         neck_stop_refusal(_why).write(workspace)
-        return {"success": False, "error": _why, **summary,
-                "next": "Do NOT run_mesh and do NOT reconfigure: no setting of this plan fits that gap. Relay "
-                        "this to the user verbatim and end your turn."}
+        return {"success": False, "error": _why, **summary}
     _sizes = list((t.get("binding") or {}).get("size_notes") or [])
-    _budget = summary.get("budget_note")
+    # what the staging decided by itself is told with the build (engineer/routes/foam_cfd reads `told`), beside the
+    # plan's own budget and thin-spot lines
+    _told = [*(summary.get("told") or []),
+             *(n[0].upper() + n[1:] for n in _staged.get("notes") or [] if n),
+             *(["A port size given disagrees with the geometry, so the measured opening is used: " + " ".join(_sizes)]
+               if _sizes else [])]
     return {"success": True, "wrote": ["system/meshDict"], "topology": "internal",
             "openings": t.get("openings"), "passage_radius": passage_radius, **summary,
+            **({"told": _told} if _told else {}),
             **({"port_sizes": _sizes} if _sizes else {}),
-            **({"passages": _staged["notes"]} if _staged.get("notes") else {}),
-            "next": ("meshDict written for the enclosed cavity (valid + budget-clamped). "
-                     + ("Tell the user, in these words: " + " ".join(n[0].upper() + n[1:] + "." for n in _staged["notes"]) + " "
-                        if _staged.get("notes") else "")
-                     + ("Tell the user, in these words, that a declared port size disagrees with "
-                        "the geometry and the measured opening is used: " + " ".join(_sizes) + " "
-                        if _sizes else "")
-                     + (f"Tell the user, in these words: {_budget} " if _budget else "")
-                     + "Call run_mesh NOW. Reconfigure ONLY on a concrete run_mesh failure.")}
+            **({"passages": _staged["notes"]} if _staged.get("notes") else {})}
 
 
 def _wall_area_of(sizing: dict, wall_key: str) -> float | None:
@@ -2176,49 +1941,14 @@ def configure_mesh(workspace, *, geometry_file: str, strategy: dict, wall_patch:
                                       strategy=strategy, wall_patch=wall_patch,
                                       contract_patches=contract_patches, args=args,
                                       cell_budget=cell_budget, surface=surface)
-    strategy, _layer_note = with_requested_layers(workspace, strategy)
     if topology == "internal":
-        out = _configure_internal(workspace, strategy=strategy, wall_patch=wall_patch,
-                                  contract_patches=contract_patches, args=args,
-                                  cell_budget=cell_budget, surface=surface)
-        return {**out, **_layer_note} if out.get("success") else out
-    out = _configure_external_3d(workspace, geometry_file=geometry_file, strategy=strategy,
-                                 wall_patch=wall_patch, contract_patches=contract_patches,
-                                 args=args, cell_budget=cell_budget, surface=surface)
-    return {**out, **_layer_note} if out.get("success") else out
-
-
-def with_requested_layers(workspace, strategy: dict | None) -> tuple[dict, dict]:
-    """The strategy with the layer count the REQUEST states ("5 prism layers") when the builder
-    gave none or 0 - a strategy without layers rendered no boundaryLayers at all - and a note for the
-    builder when it asked for fewer than the request: the delivered mesh is measured against the
-    request's count (engines/layer_census), so 2 where 5 were asked reads as 2 of 5."""
-    from meshpipeline.engines.layer_census import stated_layers
-    from meshpipeline.engines.workspace_facts import read_request_txt
-
-    strategy = dict(strategy or {})
-    stated = stated_layers(read_request_txt(workspace))
-    if not stated:
-        return strategy, {}
-    if "n_layers" not in strategy:
-        strategy["n_layers"] = stated
-        return strategy, {"layers_requested": stated,
-                          "layers_note": f"n_layers {stated}: the count the request states"}
-    asked = int(strategy.get("n_layers") or 0)
-    if asked <= 0:
-        # NO LAYERS where the request states some is never the mesh asked for: the review
-        # rejects it and the attempt is spent (a valid run is submitted as it stands). Fewer
-        # than stated stays the builder's call - a concrete run_mesh failure can make a
-        # thinner stack necessary.
-        strategy["n_layers"] = stated
-        return strategy, {"layers_requested": stated, "layers_note": (
-            f"n_layers {stated}: the count the request states (the strategy asked for none)")}
-    if asked < stated:
-        return strategy, {"layers_requested": stated, "layers_note": (
-            f"the request asks for {stated} prism layers and this strategy for {asked}: the "
-            f"delivered mesh is measured against {stated}, so it will read short unless a "
-            "concrete run_mesh failure made fewer layers necessary")}
-    return strategy, {"layers_requested": stated}
+        # 3D cfMesh through a part is the engineer's route only (engineer/routes/foam_cfd.CfMeshInside stages the fluid
+        # once and calls configure_staged); no builder loop configures it here
+        return {"success": False, "error": (
+            "3D cfMesh through a part is built by the engineer's route (configure_staged), not by this call.")}
+    return _configure_external_3d(workspace, geometry_file=geometry_file, strategy=strategy,
+                                  wall_patch=wall_patch, contract_patches=contract_patches,
+                                  args=args, cell_budget=cell_budget, surface=surface)
 
 
 def _external_wake_request(workspace, strategy: dict):

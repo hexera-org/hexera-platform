@@ -190,7 +190,7 @@ def build_card(build: dict[str, Any], rows: list[str]) -> tuple[dict[str, Any], 
     words = str(build.get("status_words") or status.replace("_", " ").capitalize())
     card = {"kind": "build", "ref": int(build["number"]), "title": f"Build #{build['number']} · {words}",
             "rows": shown, "more": len([k for k in measured if k not in used]),
-            "buttons": (["open_outputs", "show_in_viewer"] if status in ("passed", "notes")
+            "buttons": (["open_outputs", "show_in_viewer"] if status in ("passed", "notes", "concerns", "not_reviewed")
                         else ["show_in_viewer"] if status in ("not_delivered", "stopped") and build.get("job_id")
                         else [])}
     return card, missing

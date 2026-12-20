@@ -70,16 +70,16 @@ def check_models_priced(*, hardened: bool) -> None:
 
 
 def validate() -> None:
-    import os as _os
     import warnings as _warnings
 
-    # A DELETED setting present in the environment is a configuration error, never a no-op. The
+    # A DELETED setting set in the environment is a configuration error, never a no-op. The
     # process refuses to start and names its replacement, so a stale .env cannot quietly keep a
-    # value that no longer means what it used to.
-    from meshpipeline.settings import inventory as _inventory
+    # value that no longer means what it used to (a blank one configures nothing and is skipped).
     # Exact retired names AND the anchored legacy families, both from the one authority. The scan
-    # yields names and guidance only - never a configured value, which may be a credential.
-    _stale = _inventory.retired_present(_os.environ)
+    # yields names and guidance only - never a configured value, which may be a credential. The
+    # workers, the mesh job and the sweep log the same names (runtime/retired_names.warn).
+    from meshpipeline.runtime import retired_names as _retired
+    _stale = _retired.present()
     if _stale:
         raise ConfigurationError("; ".join(
             f"{name} was removed: {reason}" for name, reason in _stale))
@@ -203,7 +203,8 @@ def validate() -> None:
         "Config resolved: ENV=%s auth=%s cors=%s "
         "BUILDER_MAX_ROUNDS=%d BUILDER_RETRY_MAX_ROUNDS=%d "
         "BUILDER_LOOP_TIMEOUT=%ds OPENFOAM_COMMAND_TIMEOUT=%ds "
-        "MAX_BUILDER_RETRIES=%d (%d base + 1 reviewer-feedback bonus = %d max) "
+        "MAX_BUILDER_RETRIES=%d (%d regular attempts; %d at most with LAD-cfd-2's rung after a switch or the "
+        "job's one MESH-2 repair re-mesh) "
         "DEEPINFRA_CALL_TIMEOUT=%ds DEEPINFRA_READ_TIMEOUT=%ds "
         "SOLVABILITY_GATE_ENABLED=%s DATA_COLLECTION_ENABLED=%s",
         ENV, "enforced" if MESH_API_KEY else "DISABLED",

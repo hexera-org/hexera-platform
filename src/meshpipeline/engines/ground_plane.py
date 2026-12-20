@@ -39,7 +39,7 @@ def up_word(floor: tuple[int, str]) -> str:
 def to_up_frame(points, floor: tuple[int, str]):
     """Points (..., 3) in a frame whose +z is up for this floor: the up axis moved to z and, for a
     floor on the max side, turned over - so code that measures a body on a z-min floor measures
-    it on any floor. A right-handed swap of axes; `from_up_frame` undoes it exactly."""
+    it on any floor. A right-handed swap of axes."""
     import numpy as np
 
     p = np.asarray(points, dtype=float)
@@ -49,19 +49,6 @@ def to_up_frame(points, floor: tuple[int, str]):
     if side == "max":
         out[..., 2] *= -1.0
         out[..., 0] *= -1.0                     # keep it a rotation, not a mirror
-    return out
-
-
-def from_up_frame(points, floor: tuple[int, str]):
-    import numpy as np
-
-    p = np.asarray(points, dtype=float).copy()
-    ax, side = int(floor[0]), floor[1]
-    if side == "max":
-        p[..., 2] *= -1.0
-        p[..., 0] *= -1.0
-    out = np.empty_like(p)
-    out[..., (ax + 1) % 3], out[..., (ax + 2) % 3], out[..., ax] = p[..., 0], p[..., 1], p[..., 2]
     return out
 
 
@@ -124,5 +111,5 @@ def manifest_is_grounded(manifest: dict | None) -> bool:
     return any(is_ground(n, r) for n, r in (m.get("patch_types") or {}).items())
 
 
-__all__ = ["DEFAULT_FLOOR", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "from_up_frame", "ground_patch_name", "to_up_frame", "up_word",
+__all__ = ["DEFAULT_FLOOR", "GROUND_PATCH", "GROUND_ROLE", "VERTICAL_AXIS", "body_walls", "floor_of", "ground_patch_name", "to_up_frame", "up_word",
            "ground_rule", "is_ground", "is_ground_word", "manifest_is_grounded"]

@@ -69,16 +69,16 @@ def test_the_estimates_size_field_counts_the_band_the_mesher_builds():
         return SF.SizeField(surf, P.user_sized([], sizes), growth=1.3)
 
     far = np.array([[0.09, 0.0, 0.02], [0.09, 0.003, 0.02], [0.09, 0.0, 0.017]])     # the edge's far end, 3 mm in
-    assert np.allclose(field(True).zone_size(far), 0.001)
-    assert np.all(field(False).zone_size(far) > 0.004)                                # a ball: nothing held there
+    assert np.allclose(field(True).sizes(far)[0], 0.001)
+    assert np.all(field(False).sizes(far)[0] > 0.004)                                # a ball: nothing held there
     off = np.array([[0.09, 0.03, 0.02]])                                              # 30 mm from the edge
-    assert field(True).zone_size(off)[0] > 0.004
+    assert field(True).sizes(off)[0][0] > 0.004
     a, b = field(True)._edge_along(["Face_2", "Face_3"], [0.033, 0.0, 0.02, 0.004])
     assert len(a) == 1 and np.linalg.norm(b - a) == pytest.approx(0.1)                # one edge, corner to corner
     # no edge through the mark (the middle of the top): the ball, as the mesher makes it
     mid = field(True, at=(0.05, 0.02, 0.02))
-    assert mid.zone_size(np.array([[0.05, 0.02, 0.02]]))[0] == pytest.approx(0.001)
-    assert mid.zone_size(far)[0] > 0.004
+    assert mid.sizes(np.array([[0.05, 0.02, 0.02]]))[0][0] == pytest.approx(0.001)
+    assert mid.sizes(far)[0][0] > 0.004
 
 
 @pytest.fixture

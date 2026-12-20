@@ -70,6 +70,7 @@ class MemoryLedger:
         return n
 
     def attach_job(self, session_id: str, number: int, job_id: str) -> None:
+        # the fake's own setup call: in the product a build's job comes from build_ledger_db.sync, not a ledger call
         self._row(session_id, number)["job_id"] = str(job_id)
 
     def finish_build(self, session_id: str, number: int, **fields: Any) -> None:

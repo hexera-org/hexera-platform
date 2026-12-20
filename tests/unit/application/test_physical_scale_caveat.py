@@ -87,4 +87,5 @@ def test_the_delivery_message_says_it_first():
                      executor_success=True, requirement_caveats=[c])
     text = render_message(fr)
     assert text.startswith("Delivered with a concern about its size:")
-    assert "4.7 mm long" in text and "say which one the file is in" in text
+    assert "4.7 mm long" in text and "If the unit is wrong, that is the thing to change." in text
+    assert "say which one" not in text

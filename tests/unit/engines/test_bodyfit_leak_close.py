@@ -7,8 +7,6 @@ from __future__ import annotations
 import asyncio
 import json
 import math
-import sys
-import types
 
 import numpy as np
 import pytest
@@ -60,16 +58,6 @@ def _stop_of(hole_segments: int, hole_rings: int) -> InternalSurfaceError:
     return err
 
 
-def _fake_problems(monkeypatch) -> list:
-    import meshpipeline.contracts as contracts
-    rows: list = []
-    fake = types.ModuleType("meshpipeline.contracts.problems_to_fix")
-    fake.add = lambda ws, words, label="", where="": rows.append((words, label, where))  # type: ignore[attr-defined]
-    monkeypatch.setitem(sys.modules, "meshpipeline.contracts.problems_to_fix", fake)
-    monkeypatch.setattr(contracts, "problems_to_fix", fake, raising=False)
-    return rows
-
-
 def _run(ws, outcomes: list):
     """LC.staged over a staging that gives `outcomes` in turn (an exception is raised, anything else returned)."""
     calls = []
@@ -83,68 +71,64 @@ def _run(ws, outcomes: list):
     return asyncio.run(LC.staged(ws, {"intake_patches": PATCHES}, None, again)), calls
 
 
-def test_small_side_hole_is_closed_staged_again_and_told_as_a_problem(tmp_path, monkeypatch):
+def test_small_side_hole_is_closed_staged_again_and_told_as_a_note(tmp_path):
     stop = _stop_of(1, 2)                                            # about 5 x 5 mm
     assert stop.leak["width_mm"] < 7.0 and abs(stop.leak["at_mm"][0] - R) < 5.0
-    rows = _fake_problems(monkeypatch)
     rec, calls = _run(tmp_path, [stop, {"staged": True}])
     assert rec == {"staged": True} and len(calls) == 2              # staged again once
     holes = json.loads((tmp_path / "closed_holes.json").read_text())
     assert holes[-1]["rule"] == LC.RULE and abs(holes[-1]["near_mm"][0] - R) < 5.0
     assert json.loads((tmp_path / "leak_closing.json").read_text())["close_up_to_m"] > 0
     words = LC.closed_words({"width_mm": stop.leak["width_mm"], "at_mm": stop.leak["at_mm"]})
-    assert rows == [(words, "a hole was closed", LC._at(stop.leak["at_mm"]))]
     assert words.startswith("A hole of ") and words.endswith("mark it as an opening if flow should pass.")
+    from meshpipeline.contracts.user_notes import read_remarks
+    assert any(words in str(r) for r in read_remarks(tmp_path))
     done = json.loads((tmp_path / LC.CLOSED_FILE).read_text())
-    assert done["as_problem"] is True and done["wall_cell_mm"] >= stop.leak["width_mm"]
+    assert done["words"] == words and done["wall_cell_mm"] >= stop.leak["width_mm"]
+    assert "as_problem" not in done
 
 
-def test_without_the_problems_record_the_closed_hole_is_a_told_note(tmp_path, monkeypatch):
-    import builtins
-    real = builtins.__import__
-
-    def no_module(name, *a, **k):
-        if name == "meshpipeline.contracts" and a and a[2] and "problems_to_fix" in a[2]:
-            raise ImportError("no problems_to_fix")
-        return real(name, *a, **k)
+def test_a_closed_hole_is_a_told_note(tmp_path):
     stop = InternalSurfaceError("the closed fluid boundary leaks")
     stop.leak = {"at_mm": [50.0, 0.0, 200.0], "width_mm": 4.0, "passage_mm": 50.0}
-    monkeypatch.setattr(builtins, "__import__", no_module)
     rec, _c = _run(tmp_path, [stop, {"staged": True}])
-    monkeypatch.setattr(builtins, "__import__", real)
     from meshpipeline.contracts.user_notes import read_remarks
     assert rec == {"staged": True}
     assert any("A hole of 4 mm at (50.0, 0.0, 200.0) mm was closed" in str(r) for r in read_remarks(tmp_path))
-    assert json.loads((tmp_path / LC.CLOSED_FILE).read_text())["as_problem"] is False
 
 
-def test_big_side_hole_stops_with_its_one_click_way_forward(tmp_path):
+def test_big_side_hole_stops_with_its_facts_and_no_fixed_way_said(tmp_path, monkeypatch):
+    # wave 5 (cfd R1): this runs in InternalCfdJob.find, before Opus's plan step - the stop is recorded for Opus
+    # (turn_facts), never said live here and never given a fixed sentence or click
+    said: list = []
+
+    async def _say(publish, text, **_k):
+        said.append(text)
+    from meshpipeline.contracts import narration
+    monkeypatch.setattr(narration, "asay", _say)
     stop = _stop_of(6, 12)                                           # about 29 x 30 mm
     assert stop.leak["width_mm"] > 15.0
     with pytest.raises(LC.LeakAsked) as got:
         _run(tmp_path, [stop])
     words = str(got.value)
     assert "not marked as an opening" in words
-    # INT-tmp45: what it found, then ONE sentence with its one click, in the product's click record
-    assert words.endswith(LC.LEAK_WAY["words"]) and 'reply "mark the openings again"' in words.lower()
+    assert "reply" not in words.lower() and " I " not in f" {words} " and not said
     choice = json.loads((tmp_path / LC.CHOICE_FILE).read_text())
-    assert choice["choices"] == [{"label": "Mark the openings again", "send": "mark the openings again"}]
-    assert choice["way_forward"] == LC.LEAK_WAY
+    assert "choices" not in choice and "way_forward" not in choice
     assert [s["role"] for s in choice["stickers"]] == ["outlet", "not_an_opening"]   # proposed on the stage
     assert choice["wall_cell_mm"] < choice["width_mm"]
     pre = json.loads((tmp_path / "preflight_refusal.json").read_text()) \
         if (tmp_path / "preflight_refusal.json").exists() else None
     from meshpipeline.engines.preflight import read_refusal
     ref = read_refusal(tmp_path)
-    assert ref is not None and ref.gate == "staging" and ref.facts["leak_choice"]["choices"]
-    assert ref.facts["way_forward"] == LC.LEAK_WAY                    # the ladder's one offer reads it there
-    assert ref.facts["reason"] == choice["words"]                    # the finding, without the way
+    assert ref is not None and ref.gate == "staging" and ref.facts["leak_choice"]["stickers"]
+    assert "way_forward" not in ref.facts                            # no ladder offer of fixed words
+    assert ref.facts["reason"] == choice["words"] == words
     assert pre is None or pre["facts"]["leak_choice"]["width_mm"] == choice["width_mm"]
     assert not (tmp_path / "closed_holes.json").exists()            # nothing closed on its own
 
 
-def test_a_small_hole_that_still_leaks_after_closing_stops_with_the_choices(tmp_path, monkeypatch):
-    _fake_problems(monkeypatch)
+def test_a_small_hole_that_still_leaks_after_closing_stops_with_the_choices(tmp_path):
     stop = InternalSurfaceError("the closed fluid boundary leaks")
     stop.leak = {"at_mm": [50.0, 0.0, 200.0], "width_mm": 4.0, "passage_mm": 50.0}
     with pytest.raises(LC.LeakAsked) as got:

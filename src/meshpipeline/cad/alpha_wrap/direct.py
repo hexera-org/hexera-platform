@@ -179,7 +179,7 @@ def delivered_words(rec: dict, *, bare_spots: int | None = None, bare_share: flo
     if isinstance(lim, dict) and lim.get("triangles"):
         parts.append(f"The wall's detail was limited to keep the run to a sensible time: wall cells of about "
                      f"{_mm(lim.get('wall_cell_p50_mm'))} ({int(lim['triangles']):,} wall triangles instead of "
-                     f"{int(lim.get('first_triangles') or 0):,}). Ask for a finer mesh, or type a wall size, to get more.")
+                     f"{int(lim.get('first_triangles') or 0):,}). A finer mesh or a smaller wall size gets more.")
     if bare_spots:
         share = f" ({100.0 * float(bare_share):.2g}% of the wall)" if bare_share else ""
         parts.append(f"{int(bare_spots)} small spot{'s' if int(bare_spots) != 1 else ''}{share} lost "

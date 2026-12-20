@@ -85,13 +85,11 @@ def _as_worker_and_as_vm(tmp_path, shape, *, here: list[int], there: list[int], 
 
 
 def _the_same(on_worker, plans_worker, on_vm, plans_vm) -> None:
-    """THE SAME ANSWER: the size choice, both options' element counts, the plans (digest apart from recorded
+    """THE SAME ANSWER: the sizing, its element count, the plans (digest apart from recorded
     seconds) and the key the run reuses them by. The options too apart from recorded seconds (the mesh-over offers,
     PLAN-fea-46, record how long their count took, and an offer not planned says in words how long one plan took)."""
     assert _answer(on_vm) == _answer(on_worker)
-    assert on_vm["recommended"] == on_worker["recommended"]
     assert on_vm["full"]["elements"] == on_worker["full"]["elements"] > 0
-    assert (on_vm.get("quicker") or {}).get("elements") == (on_worker.get("quicker") or {}).get("elements")
     assert _digest(plans_vm) == _digest(plans_worker)
     assert plans_vm["key"] == plans_worker["key"]
 
@@ -117,8 +115,8 @@ BASE_GIB_P20, CHILD_GIB_P20 = 3.6, 0.6
 
 
 @pytest.mark.skipif(not hasattr(os, "sched_setaffinity"), reason="needs CPU affinity (Linux)")
-def test_on_the_two_option_path_more_processes_than_the_workers_cap_give_its_answer(tmp_path):
-    """drilled_plates(20) takes the customer's path (two options, 9 counts): the worker's sizing on 4 processes, the
+def test_on_a_big_part_more_processes_than_the_workers_cap_give_its_answer(tmp_path):
+    """drilled_plates(20), a part past the standard machine: the worker's sizing on 4 processes, the
     VM's on as many as this machine holds - more than the worker's cap of 8 where it can."""
     from tests import fea_fixtures as fx
 
@@ -133,5 +131,5 @@ def test_on_the_two_option_path_more_processes_than_the_workers_cap_give_its_ans
     assert workers_here == 4 and got["workers"] == many > workers_here
     if len(cpus) > MAX_WORKERS and many > MAX_WORKERS:
         assert got["workers"] > MAX_WORKERS                                   # past the worker's own cap
-    assert on_worker["choice"] is True and on_worker.get("quicker")           # the two-option path
+    assert on_worker["full"]["standard"] is False                            # past the standard machine
     _the_same(on_worker, plans_worker, got["options"], plans_vm)

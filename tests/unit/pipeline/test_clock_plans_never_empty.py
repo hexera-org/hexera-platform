@@ -83,15 +83,6 @@ def test_a_spent_share_still_plans_a_mesh(job):
         assert CN.time_fit() == CN.FIT_FLOOR_CELLS                # a mesh at all comes first
 
 
-def test_the_hex_core_is_told_its_share_as_its_deadline(job):
-    from meshpipeline.pipeline.engine_fallback import remaining_seconds
-    ws = job(1)
-    RC.open_attempt(ws, engine="bodyfit")
-    RC.plan(ws, cells=4_000_000)
-    left = remaining_seconds({"job_id": "job-1"}, now=time.time())
-    assert left == pytest.approx(RC.share_by(ws) - time.time(), abs=3)
-
-
 # the kept pass
 
 _LOG = ("Writing mesh to time 0\nWrote mesh in = 3 s.\nMesh refined in = 1244 s.\nSnapped mesh : cells:4278093  "
@@ -113,12 +104,13 @@ def test_a_snapped_mesh_written_whole_is_kept_when_the_layers_were_stopped(tmp_p
     assert kept_snapped_phase(tmp_path, _LOG.replace("Mesh snapped in", "Snapping"), ranks=10) is None
 
 
-def test_a_background_or_staircase_mesh_is_never_kept(tmp_path):
+def test_nothing_written_whole_over_constant_is_never_kept(tmp_path):
+    # every run is -overwrite: a phase's time folder is never where the mesh is, so it is never read
     from meshpipeline.engines.snappy.native import kept_snapped_phase
-    _poly(tmp_path / "processor0" / "1")                         # only the castellated phase's folder
-    assert kept_snapped_phase(tmp_path, _LOG, ranks=10) is None
     _poly(tmp_path / "processor0" / "2")
-    assert kept_snapped_phase(tmp_path, _LOG, ranks=10)["time"] == "2"
+    assert kept_snapped_phase(tmp_path, _LOG, ranks=10) is None
+    _poly(tmp_path / "processor0" / "constant")
+    assert kept_snapped_phase(tmp_path, _LOG, ranks=10)["time"] == "constant"
 
 
 # G7: the best sound pass, not the newest

@@ -567,7 +567,7 @@ def start_first_round(session_id: str, study_id: str) -> dict[str, Any]:
     study = get_study(study_id)
     meta = study_meta(study["id"])
     if study.get("status") != "waiting_proceed" or str(meta.get("session_id") or session_id) != str(session_id):
-        raise Refused(f"the study is {str(study.get('status') or 'gone').replace('_', ' ')}; ask for it again")
+        raise Refused(f"the study is {str(study.get('status') or 'gone').replace('_', ' ')}")
     if study.get("kind") == "region_swarm":
         from meshpipeline.engineer.ws_tools import region_swarm as SW
         got = _round(str(session_id), study, SW.trial_briefs(study), str(study.get("plan") or ""))

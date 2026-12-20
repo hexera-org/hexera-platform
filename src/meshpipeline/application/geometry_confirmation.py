@@ -225,24 +225,6 @@ def confirmed_check_said(session_id: str) -> list[str]:
     return re.findall(r"\"([^\"]+)\"", found.group(1)) if found else []
 
 
-def confirmed_regions(session_id: str) -> list[str] | None:
-    """ENG-tmp1: the model's part names as the stored confirmation keeps them ([] for a model of one body), or None
-    when there is no confirmation to read (the engine pick then sets aside only what it knows it cannot locate)."""
-    import json
-
-    if not session_id:
-        return None
-    from meshpipeline.application.geometry_check import check_object_key
-    from meshpipeline.contracts.object_storage import get_object_store
-    try:
-        record = json.loads(get_object_store().get_bytes(object_key=check_object_key(session_id, "confirmed.json")))
-    except Exception:  # noqa: BLE001 - not known
-        return None
-    if not isinstance(record, dict):
-        return None
-    return [str(r) for r in record.get("regions") or [] if str(r).strip()]
-
-
 def confirmed_air_region(session_id: str) -> bool:
     """AIR-tmp4: whether the run meshes the PART inside a file the check read as the air round it - the user's answer
     on the stage (the confirmation's `air_region`), else the check's own reading. False when the check read no air
@@ -1001,10 +983,11 @@ def preview_hold(stored_check: dict | None, now: float, *, fea: bool = False) ->
 
 
 SAID_INSIDE_STILL_MEASURING = ("You said the fluid flows inside the part, and its open ends are still being found. "
-                               "It goes on by itself once they show - say \"around the part\" if you meant the "
-                               "flow outside it.")
-SAID_INSIDE_NO_ENDS = ("You said the fluid flows inside the part, but its open ends were not found. Tell me where "
-                       "the fluid goes in and out, or say \"around the part\" to mesh the flow outside it instead.")
+                               "It goes on by itself once they show; the panel beside this chat switches it to flow "
+                               "around the part if the flow outside it was meant.")
+SAID_INSIDE_NO_ENDS = ("You said the fluid flows inside the part, but its open ends were not found. Marking where the "
+                       "fluid goes in and out on the panel beside this chat lets it go on; the panel also switches it "
+                       "to flow around the part, to mesh the flow outside it instead.")
 
 
 def _user_words(messages) -> str:

@@ -1,5 +1,5 @@
 # Responsibility: Own the intake's standard questionnaire - the fixed steps of each route, in order, their fixed words and buttons, which of them comes next, and the plan the application submits itself - so the order of a chat is the application's, never the model's mood.
-# Owns: the step ids (the tests' reading of a conversation back into steps is tests/unit/agents/intake/flow_steps.py), the CFD flow-conditions question and the flow-kind question, the reading of their answers, the FEA and CFD plans built from what the user confirmed, and the line an off-script answer returns to.
+# Owns: (the step ids and the tests' reading of a conversation back into steps are tests/unit/agents/intake/flow_steps.py) the CFD flow-conditions question and the flow-kind question, the reading of their answers, the FEA and CFD plans built from what the user confirmed, and the line an off-script answer returns to.
 # Boundaries: pure over the conversation, except ScriptedPlanTurn, which only ever calls the intake executor's own tools (every gate - selection, admission token, validation, approval - still applies), and geometry_flow_facts, which reads the stored geometry check once its naming has landed. It stores nothing.
 # Collaborates with: agents/intake/agent.py (runs the turn), agents/intake/message.py (asks the application's own questions), application/purpose_map.py (the purpose and analysis questions), agents/intake/approval.py (the plan line).
 """THE STANDARD QUESTIONNAIRE.
@@ -50,22 +50,7 @@ from typing import Any
 from meshpipeline.application import flow_kind as _fk
 from meshpipeline.contracts import flow_conditions as _FC
 
-#: THE STEP IDS - what a test reads a conversation as, whatever prose the model wrote.
-PURPOSE = "purpose"
-FLOW_KIND = "flow_kind"
-STAGE = "stage"
-CONFIRMED = "confirmed"
-ANALYSIS = "analysis"
-FLOW_QUESTION = "flow_conditions"
-PLAN = "plan"
-STARTED = "started"
-
 ROUTE_FEA, ROUTE_CFD = "fea", "cfd"
-#: The standard sequence of each route (FEA; CFD external and internal share one shape).
-STANDARD: dict[str, tuple[str, ...]] = {
-    ROUTE_FEA: (PURPOSE, STAGE, CONFIRMED, ANALYSIS, PLAN, STARTED),
-    ROUTE_CFD: (PURPOSE, STAGE, CONFIRMED, PLAN, FLOW_QUESTION, STARTED),
-}
 
 _DIGIT = re.compile(r"\d")
 _SIZE = re.compile(r"Part size: (\d+) x (\d+) x (\d+) mm")
@@ -82,14 +67,19 @@ def _found(rx: re.Pattern, text: Any) -> re.Match | None:
 
 #: THE FLOW-CONDITIONS QUESTION's two leads (one per flow kind) - fixed; only the proposal in it
 #: follows a fluid or speed the user already named. It comes under the plan, which is built on it.
-EXTERNAL_LEAD = "For the flow around it, I've assumed"
-INTERNAL_LEAD = "For the flow through it, I've assumed"
+#: A plain notice, never the first person or "tell me what to change" (wave-6 G, intake D5): its two buttons
+#: (CONDITIONS_CHOICES) are the way on.
+EXTERNAL_LEAD = "For the flow around it, the plan assumes"
+INTERNAL_LEAD = "For the flow through it, the plan assumes"
 #: CHAT-new6: the leads once the user named the fluid or the speed - what they typed is never said as assumed
-EXTERNAL_TAKEN = "For the flow around it, I'm using"
-INTERNAL_TAKEN = "For the flow through it, I'm using"
-_PROPOSAL = " {fluid} at {speed}{inlet}, with {wall} - OK, or tell me what to change."
-#: the leads while the question came before the plan (rulebook 121 and earlier): a stored conversation still reads
-EARLIER_LEADS = ("What flows around it, and how fast?", "What flows through it, and how fast?")
+EXTERNAL_TAKEN = "For the flow around it, the plan uses"
+INTERNAL_TAKEN = "For the flow through it, the plan uses"
+_PROPOSAL = " {fluid} at {speed}{inlet}, with {wall}."
+#: the leads while the question came before the plan (rulebook 121 and earlier), and in the first person (before
+#: 20 Dec): a stored conversation still reads
+EARLIER_LEADS = ("What flows around it, and how fast?", "What flows through it, and how fast?",
+                 "For the flow around it, I've assumed", "For the flow through it, I've assumed",
+                 "For the flow around it, I'm using", "For the flow through it, I'm using")
 _LEADS = (EXTERNAL_LEAD, INTERNAL_LEAD, EXTERNAL_TAKEN, INTERNAL_TAKEN, *EARLIER_LEADS)
 #: the wall treatments' words and the plan's conditions sentence are contracts/flow_conditions' (CFDREQ-8): the run
 #: reads the same sentence back, so what the plan says is what the mesh uses
@@ -402,10 +392,15 @@ def asked_after_plan(messages: Iterable[Any], at: int) -> bool:
 
 def conditions_ask_after_plan(messages: Iterable[Any]) -> bool:
     """CFDREQ-37 (rulebook 122): the conditions question follows this plan - a CFD part was confirmed, the question
-    was never asked, and the words do not already settle the conditions (a fluid and its speed named)."""
+    was never asked, and the words do not already settle the conditions (a fluid and its speed named). Never on a 2D
+    case (wave-6 G, intake D4): the stage writes the same "the fluid flows through/around it" declaration for it, but
+    the questionnaire owns no 2D turn (`owned`) - the intake's own model sets the 2D case up and proposes its
+    conditions itself - so this fixed 3D question would be a second voice asking the same thing."""
+    from meshpipeline.application import purpose_map as pm
+
     msgs = [m for m in messages or () if isinstance(m, dict)]
     # "Repair CAD only" meshes nothing: no flow conditions are ever asked for it
-    return (cfd_declared(msgs) and not repair_only(msgs) and not conditions_asked(msgs)
+    return (cfd_declared(msgs) and not repair_only(msgs) and not pm.two_d_set(msgs) and not conditions_asked(msgs)
             and not conditions_answered(msgs))
 
 
@@ -589,11 +584,15 @@ def plan_due(messages: Iterable[Any], *, approval_live: bool) -> bool:
 
 def owned(messages: Iterable[Any]) -> bool:
     """Whether the conversation is on a step the questionnaire owns: a part confirmed for FEA or for a
-    flow through or around it, or the purpose question still open before any route."""
+    flow through or around it, or the purpose question still open before any route - never a 2D case."""
     from meshpipeline.application import purpose_map as pm
     from meshpipeline.application.geometry_confirmation import fea_declared
 
     msgs = [m for m in messages or () if isinstance(m, dict)]
+    if pm.two_d_set(msgs):
+        # A 2D CASE OPUS HANDED OVER (set_route two_d, wave 4 decision 4): the questionnaire's plans are 3D, so the
+        # intake's own model sets the 2D case up (its dimensionality 2D, the 2D engines) - never a scripted 3D plan
+        return False
     if latest_declaration(msgs):
         return fea_declared(msgs) or cfd_declared(msgs)
     return not pm.reading_for(msgs).settled
@@ -1100,11 +1099,11 @@ def _vocab_display(engine_or_key: str) -> str:
     return _vocab.to_display(_vocab.ENGINE, engine_or_key)
 
 
-__all__ = ["ANALYSIS", "CONDITIONS_CHOICES", "CONFIRMED", "EXTERNAL_LEAD", "FLOW_KIND",
-           "FLOW_KIND_CHOICES", "FLOW_KIND_QUESTION", "FLOW_QUESTION", "INTERNAL_LEAD", "MODE_ANSWER",
+__all__ = ["CONDITIONS_CHOICES", "EXTERNAL_LEAD",
+           "FLOW_KIND_CHOICES", "FLOW_KIND_QUESTION", "INTERNAL_LEAD", "MODE_ANSWER",
            "EXTERNAL_TAKEN", "INTERNAL_TAKEN",
-           "MODE_ANSWER_THEN_PLAN", "MODE_FREE", "MODE_PLAN", "MODE_READ_THEN_PLAN", "PLAN", "PURPOSE",
-           "ROUTE_CFD", "ROUTE_FEA", "STAGE", "STANDARD", "STARTED",
+           "MODE_ANSWER_THEN_PLAN", "MODE_FREE", "MODE_PLAN", "MODE_READ_THEN_PLAN",
+           "ROUTE_CFD", "ROUTE_FEA",
            "ScriptedPlanTurn", "analysis_said", "asks_something", "cfd_case", "cfd_declared", "cfd_plan_due",
            "cfd_submission", "closed_with", "conditions_answered", "conditions_due", "conditions_question",
            "EARLIER_LEADS", "asked_after_plan", "conditions_ask_after_plan", "conditions_asked",

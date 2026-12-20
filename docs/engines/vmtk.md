@@ -35,11 +35,12 @@ The surface is remeshed, the lumen is closed and capped, centrelines are compute
 is filled with tetrahedra whose size adapts to the local radius, a narrow vessel gets finer cells
 than a wide one without a global refinement. Boundary layers are grown inward from the wall.
 
-## Authoring controls
+## Who sets it
 
-| Parameter | Meaning |
-|---|---|
-| `wall_layers` | how many boundary-layer cells to grow inward from the vessel wall |
+Every VMTK build is the AI mesh engineer's (`engineer/routes/vmtk_cfd`): Opus's commands set the edge length
+relative to the local radius (never under 12 cells across a passage), the prism layers on the wall and the cell
+count; what it leaves unset is the engine's own default (`vmtk_runner._DEFAULTS`), told to Opus before it builds.
+There is no builder authoring palette.
 
 ## Gates
 

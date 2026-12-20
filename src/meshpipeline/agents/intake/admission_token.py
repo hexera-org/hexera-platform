@@ -12,7 +12,6 @@ TOKEN_TTL_S = 900  # 15 minutes - long enough for gather→submit→confirm, sho
 #                    preview cannot authorize a much-later submission.
 
 SELECTED = "selected"          # a single-engine preview of the user's chosen engine
-RECOMMENDATION = "recommendation"  # read-only multi-engine exploration - never authorizes a submit
 
 
 def canonical_payload(engine, purpose, input_kind, dimensionality, patches, engine_params) -> dict:

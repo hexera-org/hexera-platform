@@ -183,10 +183,6 @@ def _scan(path: Path, roster: frozenset[str]) -> tuple[list[Finding], int]:
     return scan_spec(doc, subject, roster), len(_env_entries(doc))
 
 
-def scan_path(path: Path, roster: frozenset[str] | None = None) -> list[Finding]:
-    return _scan(path, secret_settings() if roster is None else roster)[0]
-
-
 def default_subjects() -> list[Path]:
     # Every tracked spec document under deploy/, found rather than listed - a manifest added to a
     # directory nobody thought to enumerate is exactly what a handwritten list misses - plus the

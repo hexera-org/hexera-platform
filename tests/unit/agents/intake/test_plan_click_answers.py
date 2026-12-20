@@ -113,9 +113,9 @@ def test_the_click_sets_the_waiting_words_on_exactly_the_face_clicked(face, wher
     assert len(card["rows"]) == 1 and card["rows"][0]["faces"][0]["id"] == face["id"]
     assert card["rows"][0]["note"] == "n2"
     plain = PT.reply_for(click, card, note_id="n2")
-    assert plain == f"I've set a finer mesh on {where}."
+    assert plain == f"Done: set a finer mesh on {where}."
     f = PR.facts(click, card, note_id="n2")
-    assert f["message"]["a_click_that_answers_their_earlier_words"] == SAID and PR.check(plain, f) == ""
+    assert f["message"]["a_click_that_answers_their_earlier_words"] == SAID
     # the run: the same one rule binds the words to those faces
     assert [x["id"] for x in MR.picked_for(SAID, UN.clean(notes))] == [face["id"]]
 

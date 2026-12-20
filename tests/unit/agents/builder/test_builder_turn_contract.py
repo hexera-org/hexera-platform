@@ -98,7 +98,7 @@ def _run(state, probe, *, driver=None, loop=None, monkeypatch=None):
                         raising=False)
     # The node's contract on a KEPT route (KEPT), where the builder model still builds: the real ownership check says
     # so. A run Opus owns takes its engine's driver, or with none its rules plan alone
-    # (tests/unit/agents/builder/test_older_routes_builder_cfd.py)
+    # (test_no_builder_prompt_is_written_on_a_run_opus_owns, below)
     import meshpipeline.pipeline.opus_run as opus_run
     assert not opus_run.owns(state), "a kept-route fixture the ownership check gives to Opus"
     return asyncio.run(agent.node_builder(state))

@@ -78,7 +78,6 @@ class _Spec:
         inner = self._inner
 
         class _R:
-            def required_artifacts(self): return ()
             def open(self, ctx, artifacts):
                 inner.received_artifacts = dict(artifacts)
                 return inner

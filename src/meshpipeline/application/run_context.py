@@ -23,7 +23,6 @@ from meshpipeline.application.mesh_lookup import NO_INDEX
 
 logger = logging.getLogger(__name__)
 
-RULE = "CHAT-llm10"
 #: the budget: list items kept per list, characters per string, levels kept, earlier runs kept
 LIST_MAX, TEXT_MAX, DEPTH_MAX, EARLIER_MAX = 8, 240, 4, 4
 RUNS_LOG = "chat_runs.json"
@@ -590,6 +589,6 @@ def block_text(block: Mapping) -> str:
             + json.dumps(dict(block), ensure_ascii=False, default=str) + "\n")
 
 
-__all__ = ["EARLIER_MAX", "FROM_ASKS", "FROM_LOG", "FROM_MEASURED", "FROM_REVIEWER", "FROM_REVISION", "RULE",
+__all__ = ["EARLIER_MAX", "FROM_ASKS", "FROM_LOG", "FROM_MEASURED", "FROM_REVIEWER", "FROM_REVISION",
            "asks_of", "block_text", "build", "compact", "for_chat", "measured_of", "reviewer_of", "revision_of",
            "summary_of"]

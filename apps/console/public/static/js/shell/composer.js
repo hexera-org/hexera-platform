@@ -53,13 +53,16 @@ let deps = {
 };
 export function configureComposer(d) { deps = { ...deps, ...d }; }
 
-/* OPUS OWNS THE PART (application/engineer_chat.owns): the server says so on every card it sends (`brief.mesh_plan.
-   engineer`, api/v1/chat OPUS_BRIEF - any other card is an older route's) and on the part check (`opus`). There the
-   chat is the only input: Opus asks in its own words, so no question buttons are drawn, and nothing but the card's
-   Proceed starts a run. */
+/* OPUS OWNS THE PART (application/engineer_chat.owns): the server says so in its own field `opus` (a boolean) on the
+   part check and on the conversation's history - a reloaded run page included - and on every card it sends
+   (`brief.mesh_plan.engineer`, api/v1/chat OPUS_BRIEF - any other card is an older route's). There the chat is the only
+   input: Opus asks in its own words, so no question buttons are drawn, no words are sent in the user's name, and
+   nothing but the card's Proceed starts a run. The `opus` field, when there, is the answer; a card says it only when
+   the field is not there; an answer with neither leaves the page's state as it was (state.js keeps it per
+   conversation), so a missing flag never brings the older inputs back. */
 export function noteOwner(d) {
   if (!d) return;
-  if (typeof d.opus === "boolean") setState.opus(d.opus);
+  if (typeof d.opus === "boolean") { setState.opus(d.opus); return; }
   const b = d.brief;
   if (b && typeof b === "object") setState.opus(!!(b.mesh_plan && b.mesh_plan.engineer));
 }
@@ -145,7 +148,7 @@ export async function pressCard(of = {}, tell = (line) => sayUnder("chat", line)
     if (!card || (ref != null && String(card.ref) !== String(ref))) {
       await refreshCard(sessionId);
       tell(_card ? `That card is out of date. The one waiting now is "${_card.title}".`
-        : "Nothing is waiting for Proceed. Say in the chat what to mesh.");
+        : "Nothing is waiting for Proceed.");
       return false;
     }
     // a change on the part's panel still on its way goes first: what starts is what is on screen
@@ -389,6 +392,8 @@ async function uploadPart(file, many) {
 
 /* a part that has no drawing of its own here, said in the empty view */
 const NOT_DRAWN = "Your part is in. Its mesh will show here.";
+/** The notice when the geometry check could not read the file at all. */
+export const CHECK_UNREAD = "The geometry check could not read this file. The part carries on in the chat without its reading.";
 
 /* WORDS BEFORE THE PART (Areen, 18 Dec: never lock the box). They stand in the conversation where they were typed, one
    bubble however many lines, and go as one message the moment the part is in. A refused file keeps them waiting. */
@@ -704,8 +709,6 @@ function saysSomething(d) {
    server keeps a message typed while the part is checked (application/geometry_hold) and the route's screen goes on
    by itself, so nothing typed can run the intake past it. INFO-ONLY (Areen, 17 Dec): no panel holds the box - a
    thermal model's included - since every panel is information only and the chat is the one place to type. */
-// what the poll last saw of the check (support hook for the ui tier: holdState)
-let _checkState = null;
 // the last refusal of the confirm said in the chat, so a stage trying again says it once
 let _refusalSaid = "";
 // the open stage, so a flow the user says in the chat (the flow-kind question's buttons) reaches its form
@@ -716,9 +719,6 @@ export const NAMING_GRACE_MS = 45 * 1000;
 let _namingGraceMs = NAMING_GRACE_MS;
 /* support hook for the ui tier: a short grace (null: back to NAMING_GRACE_MS) */
 export function setNamingGrace(ms) { _namingGraceMs = ms == null ? NAMING_GRACE_MS : ms; }
-/* support hook for the ui tier: what the poll has seen of the check */
-export function holdState() { return { check: _checkState }; }
-export function noteCheckState(s) { _checkState = s; }
 
 /** The stage told what the check now says - and a stage that cannot redraw a line never ends the
  *  watch: the next poll tries again (an exception here used to end the loop, leaving the stage as it
@@ -741,7 +741,7 @@ function followCheckAfterWords(sessionId) {
 /** THE STAGE OPENS AGAIN (the analysis changed after it, or the openings are marked again): the part is checked on the
  *  new route's stage. Also after a reload of a finished run's page (chat history's `restage`). */
 export function reopenStage(sessionId) {
-  _checkState = null; enableInput();
+  enableInput();
   return watchGeometryCheck(sessionId);
 }
 
@@ -821,7 +821,6 @@ export async function watchGeometryCheck(sessionId) {
       throw e;
     }
     clear();
-    _checkState = "done";
     const next = reply.next;
     noteOwner(next);
     if (quiet || getState.opus()) return reply;
@@ -865,7 +864,7 @@ export async function watchGeometryCheck(sessionId) {
       }
       // answered, on the stage or the card, whatever the naming did afterwards
       // the part stays on the stage, settled, beside the rest of the intake (viewer/intake_view.js)
-      _checkState = "done"; if (stage) (stage.settle || stage.release)();
+      if (stage) (stage.settle || stage.release)();
       // THE SHELL CHECK TAKES MINUTES and the user may answer in seconds: an FEA stage whose settled choice is a
       // shell is told the check as it lands, until its mid-surface is drawn (or the run starts)
       // VIEW-2: so is one whose plan is still sizing - it goes on by itself, and the plan lands after Proceed: told it,
@@ -899,10 +898,10 @@ export async function watchGeometryCheck(sessionId) {
     }
     if (status === "off" || status === "unsupported" || (status === "failed" && !stage && !d.retry)) {
       if (status === "failed" && d.reason) {
-        deps.notice.show("The geometry check could not read this file; the questions will "
-          + "cover it instead.", "warn");
+        // a plain notice with the real way on (the chat), never a promise of questions that may not come (on
+        // Opus's part none do)
+        deps.notice.show(CHECK_UNREAD, "warn");
       }
-      _checkState = "over";
       startSays(NOT_DRAWN);
       return;
     }
@@ -921,12 +920,11 @@ export async function watchGeometryCheck(sessionId) {
             retryFn(d.retry).catch((e) => deps.notice.show("Could not run the geometry check again: " + e.message, "error"));
           } });
       }
-      _checkState = "over";
       startSays(NOT_DRAWN);
     } else if (status === "failed" && stage) {
       // the naming gave up after the stage opened: the code's labels stand, the user proceeds -
       // or runs the naming again from the stage, so the watch goes on
-      safeUpdate(stage, d); _checkState = "ready";
+      safeUpdate(stage, d);
       if (!d.retry) return;
     } else if (status === "scouted") {
       // THE STAGE OPENS ONCE THE PURPOSE IS KNOWN (`route`: what the user said the mesh is for):
@@ -958,7 +956,6 @@ export async function watchGeometryCheck(sessionId) {
         // only when the shell view moves, never the whole check on every poll
         followShell(d);
       } else if (!readySeen || !waitingFull) {
-        _checkState = "ready";
         if (stage) safeUpdate(stage, d);
         else if (!readySeen) {
           stageKind = kindOf(d); stage = _stage = await deps.geometryCheck(sessionId, d, confirmFn, retryFn); }
@@ -1265,7 +1262,7 @@ export function mountComposer() {
   // the one Send follows the words and the chips
   $("chat-input").addEventListener("input", syncSend);
   chips.listen((name) => { if (name === "chat") syncSend(); });
-  // the paper-clip, Ctrl+V of a picture and a drop on the box (shell/attach.js), for the chat box and the notes box
+  // the paper-clip, Ctrl+V of a picture and a drop on the box (shell/attach.js), for the chat box
   mountAttach();
   // a part file in the chat box after the run ended is the next part (newPartFrom); and a fresh page takes one over
   // (and before there is a part, it is the part: whatever kind it is, the server's list says if it opens)

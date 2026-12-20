@@ -38,11 +38,8 @@ def _no_other_engine(text: str, selected: str) -> bool:
 # preview covers every declared-phase rejection category; impossible preserves intent
 
 def test_multiple_wall_patches_is_impossible_and_preserves_all_five():
-    # snappy CAN deliver several named wall patches now, so the blocker is the geometry: a body
-    # with one region cannot supply five names, whatever the engine is capable of.
-    r = preview_admission("snappy", "external_cfd", "body-surface", dimensionality="3D",
-                          patches=_FIVE, geometry_facts={"region_count": 1,
-                                                         "region_names": ["body"]})
+    # an engine that declares one wall patch for the body (the stand-in below) cannot take five names
+    r = _one_wall_preview("snappy", "external_cfd", "body-surface", dimensionality="3D", patches=_FIVE)
     assert r["verdict"] == ADMIT_IMPOSSIBLE
     assert r["blocking_rule_code"] == "multiple_wall_patches_unsupported"
     kept = {p["name"] for p in r["preserved_declared_values"]["patches"]}
@@ -102,8 +99,30 @@ def _resp(tool_calls=None, content=""):
 _SEEN: list = []          # the tool results the model was shown, most recent last
 
 
+#: THE REFUSAL THESE ROUND-TRIP TESTS REST ON, stood in for: the engine declares one wall patch for the body
+#: (EngineSpec.supports_multiple_wall_patches False). Admission reads no measured region facts (wave 6 J removed the
+#: region rules nothing fed), so the engine's own declaration is the refusal; the gate's real rule decides it.
+ONE_WALL_REASON = "Its path here writes the body as one surface."
+
+
+def _one_wall_preview(engine, purpose, input_kind, dimensionality=None, **kw):
+    import dataclasses
+
+    import meshpipeline.engines.registry as registry
+    real = registry.get_spec
+
+    def _spec(name):
+        return dataclasses.replace(real(name), supports_multiple_wall_patches=False,
+                                   single_wall_patch_reason=ONE_WALL_REASON)
+    with patch.object(registry, "get_spec", _spec):
+        return preview_admission(engine, purpose, input_kind, dimensionality, **kw)
+
+
+
+
 def _run(state, responses):
     import meshpipeline.adapters.model_inference.router as llm_router
+    import meshpipeline.agents.intake.executor as executor
     calls = {"n": 0}
     it = iter(responses)
     _SEEN.clear()
@@ -113,7 +132,8 @@ def _run(state, responses):
         _SEEN[:] = [m for m in (kw.get("messages") or []) if isinstance(m, dict)
                     and m.get("role") == "tool"]
         return next(it)
-    with patch.object(llm_router, "call_intake_model", _call):
+    with patch.object(llm_router, "call_intake_model", _call), \
+            patch.object(executor, "preview_admission", _one_wall_preview):
         out = asyncio.run(intake.node_intake(state))
     return out, calls["n"]
 
@@ -162,7 +182,7 @@ def test_an_impossible_preview_is_a_result_the_model_receives_with_what_would_pa
     result = json.loads(_SEEN[-1]["content"])
     assert result["verdict"] == "impossible" and result["recorded"] is False
     assert "multiple_wall_patches_unsupported" in result["blocking_rule_codes"]
-    assert "one region" in result["finding"].lower()
+    assert "delivers one wall patch for the body" in result["finding"] and ONE_WALL_REASON in result["finding"]
     assert result["what_would_pass"] and "single wall patch" in result["what_would_pass"][0]
     assert "repair" in result["guidance"] and "propose" in result["guidance"]
     assert _no_other_engine(result["guidance"], "cfmesh")

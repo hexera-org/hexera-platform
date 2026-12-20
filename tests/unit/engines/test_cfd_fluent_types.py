@@ -91,3 +91,15 @@ def test_no_declaration_leaves_the_file_as_the_converter_wrote_it(tmp_path):
     assert text.encode() == BODY + NAMES and written == {}
 
 
+
+
+def test_an_opus_build_case_reads_no_words_and_says_no_flow_is_on_record(tmp_path):
+    # contracts R11: every Opus CFD route strips request.txt from the build case (hexcore.commands_only), so the
+    # export reads no typed words there; the inlet is said plainly as having no flow on record, never "not stated"
+    from meshpipeline.engineer.routes.hexcore import WORDS_FILES
+    assert CE.REQUEST_FILE in WORDS_FILES
+    ports = [{"name": "inlet", "type": "inlet", "diameter_mm": 50}, {"name": "outlet", "type": "outlet"}]
+    (tmp_path / CE.PORTS_FILE).write_text(json.dumps(ports))
+    types, left = CE.fluent_types(tmp_path)
+    assert types == {"outlet": "pressure-outlet"}
+    assert left["inlet"] == "an inlet with no flow on record with this mesh: left as the converter wrote it"

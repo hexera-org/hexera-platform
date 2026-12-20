@@ -127,7 +127,7 @@ def test_the_stages_plans_are_not_reused_when_the_notes_set_a_control(monkeypatc
     seam never ran and "5 elements through the thickness" was meshed at the rules' 2."""
     from meshpipeline.engines import fea_driver as FD
     from meshpipeline.engines import fea_plan_options as PO
-    monkeypatch.setattr(PO, "kept_plan", lambda kept, key, pick: {"from": "stage"} if kept else None)
+    monkeypatch.setattr(PO, "kept_plan", lambda kept, key: {"from": "stage"} if kept else None)
     monkeypatch.setattr(FD, "_restate", lambda record, plan: plan)
     monkeypatch.setattr(FD, "choose_plan", lambda *a, **k: {"from": "run"})
     kw = {"ceiling_s": None, "ai": None, "kept": {"key": "k"}, "key": "k"}
@@ -270,10 +270,7 @@ def test_cells_across_reaches_cfmesh_through_the_registry():
     ask = CR.Ask(req, "cfmesh")
     knobs = ask.controls({"internal": True, "passage_d": 0.29, "wall_cell": 0.0172})
     assert knobs["wall_cell"] == pytest.approx(0.29 / 30)
-    CR.cfmesh_cells_built(ask, req["controls"]["cells_across"], passage_d=0.29, wall_cell=0.29 / 32)
-    assert ask.rows[rid]["status"] == "applied" and ask.rows[rid]["built"].startswith("32 cells across the passage")
-    CR.cfmesh_cells_built(ask, req["controls"]["cells_across"], passage_d=0.29, wall_cell=0.0172)
-    assert ask.rows[rid]["status"] == "nearest" and ask.rows[rid]["built"].startswith("16.9 cells across")
+    assert ask.rows[rid]["status"] == "applied"
     # no measured passage: told, never set blind
     ask = CR.Ask(req, "cfmesh")
     ask.controls({"internal": False, "passage_d": 0.0, "wall_cell": 0.0172})

@@ -351,7 +351,7 @@ def test_a_vehicle_with_ends_alike_gets_its_length_and_no_sign():
     reading = _read(_road_car(nose_drop=False), facts)
     assert reading["vehicle"]["nose"] is None and facts["grounded"] is True
     axis, said = axis_from_reading(facts["flow_axis_reading"], "+z")
-    assert axis == "+x" and said["confidence"] == fr.CONF_VEHICLE_AXIS and "for you to say" in said["reason"]
+    assert axis == "+x" and said["confidence"] == fr.CONF_VEHICLE_AXIS and "not read from the shape" in said["reason"]
 
 
 def _yawed(tris: np.ndarray, degrees: float) -> np.ndarray:

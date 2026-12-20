@@ -252,9 +252,12 @@ def test_a_file_we_cannot_open_is_said_in_the_view_and_the_next_one_works(page, 
 def test_a_conversation_that_cannot_be_opened_still_takes_a_new_part(page, base_url):
     _new(page, base_url, query="?session=not-a-real-one")
     page.wait_for("document.querySelector('.start-view').dataset.state === 'new'", what="the invitation")
-    got = page.evaluate("""({said: document.getElementById('cc').innerText, open: !document.getElementById('chat-input').disabled,
+    got = page.evaluate("""({said: document.getElementById('notice').innerText, chat: document.getElementById('cc').innerText,
+      open: !document.getElementById('chat-input').disabled,
       lead: document.querySelector('.stv-lead').getBoundingClientRect().width > 0})""")
-    assert "could not open that conversation" in got["said"] and got["open"] and got["lead"], got
+    # a plain notice, never the assistant speaking in the first person (wave 3 decision 3)
+    assert "That conversation could not be opened." in got["said"] and got["open"] and got["lead"], got
+    assert "could not be opened" not in got["chat"], got
 
 
 def test_a_phone_width_has_the_view_then_the_chat_on_one_screen(page, base_url):

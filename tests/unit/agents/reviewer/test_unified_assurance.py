@@ -1,4 +1,4 @@
-# Responsibility: Verify the evidence ledger's typing, usability and conflict rules, and what grounds each verdict.
+# Responsibility: Verify the evidence ledger's typing and usability rules, and what grounds each verdict.
 from __future__ import annotations
 
 import asyncio
@@ -118,7 +118,7 @@ def test_target_inspection_is_usable_only_when_covered_and_imaged():
     generic = L.add_target_inspection(InspectionTargetRef(TargetKind.OPENING, "opening:b"), "t", True, False)
     blank = L.add_target_inspection(InspectionTargetRef(TargetKind.OPENING, "opening:c"), "t", False, True)
     assert L.get(ok).usable and not L.get(generic).usable and not L.get(blank).usable
-    covered = {r.target_id for r in L.covered_targets()}
+    covered = {t.target.target_id for t in L.target_inspections() if t.usable}
     assert covered == {"opening:a"}
 
 
@@ -133,14 +133,6 @@ def test_duplicate_id_is_rejected():
     L.add_gate("rc", EvidenceStatus.PASS, "x", "s")
     with pytest.raises(ValueError):
         L._append(L.get("g-001"))          # re-appending the same id
-
-
-def test_conflicts_block_until_resolved():
-    L = EvidenceLedger()
-    cid = L.add_conflict("metric passes but branch disconnected", "m-001", "t-001")
-    assert L.unresolved_conflicts()
-    L.resolve_conflict(cid, "t-002")
-    assert not L.unresolved_conflicts()
 
 
 # deterministic collector
@@ -371,22 +363,6 @@ def test_generic_view_cannot_satisfy_a_target_requirement():
     v = L.add_render_view("iso", "k", "open", True)
     d = evaluate_eligibility(plan, L, (AxisFinding("connectivity", "branches ok", (v,)),))
     assert d.outcome is Eligibility.REJECT
-
-
-def test_unresolved_conflict_blocks_pass():
-    plan = _vmtk_like_plan()
-    L, ids = _seed_full_ledger()
-    L.add_conflict("metric passes but opening closed", ids["m"], ids["t_open"])
-    d = evaluate_eligibility(plan, L, _good_findings(ids))
-    assert d.outcome is Eligibility.REJECT and any("conflict" in r for r in d.reasons)
-
-
-def test_lifecycle_failure_blocks_pass():
-    plan = _vmtk_like_plan()
-    L, ids = _seed_full_ledger()
-    from meshpipeline.agents.reviewer.eligibility import evaluate_eligibility
-    d = evaluate_eligibility(plan, L, _good_findings(ids), lifecycle_ok=False)
-    assert d.outcome is Eligibility.REJECT and any("lifecycle" in r for r in d.reasons)
 
 
 # FAIL eligibility (Part 11)

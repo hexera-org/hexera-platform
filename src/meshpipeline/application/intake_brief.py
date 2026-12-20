@@ -6,6 +6,8 @@ import logging
 import re
 from typing import Any, Final
 
+from meshpipeline.contracts import flow_conditions as FC
+
 logger = logging.getLogger(__name__)
 
 # The check vocabulary. Closed on purpose: a check is a statement the
@@ -272,7 +274,7 @@ def _shell_numbers(facts: Any, stage_plan: dict | None) -> dict[str, Any]:
         out: dict[str, Any] = {"planned": int(facts["elements"])}
         if _mm(facts.get("base_mm")):
             out["base_size_mm"] = _mm(facts.get("base_mm"))
-            out["base_size_why"] = "from you" if set(facts.get("from_you") or ()) & {"count", "sizes"} else "our default"
+            out["base_size_why"] = "from you" if set(facts.get("from_you") or ()) & {"count", "sizes"} else FC.DEFAULT_WORDS
         return out
     held = (stage_plan or {}).get("shell") if isinstance(stage_plan, dict) else None
     if isinstance(held, dict) and int(held.get("elements") or 0) > 0:
@@ -292,7 +294,7 @@ def _whole_ask_mm(part_matches: dict | None) -> float | None:
 def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict | None = None, *,
                  triangles: bool = False, costing: bool = False) -> dict | None:
     """NOTE-xx: THE PLAN CARD'S MESH ROWS before Proceed - {"elements" (plain words), "base_size_mm", "base_size_why"
-    ("from you" when the user's count or sizes set it, else "our default"), "finest_size_mm", "planned" (the count),
+    ("from you" when the user's count or sizes set it, else "the default", contracts/flow_conditions.DEFAULT_WORDS), "finest_size_mm", "planned" (the count),
     "noun" ("elements" / "shell elements" / "cells")}, each only when the product holds it; None when it holds none.
     An FEA solid: the plan the user's typed asks cost (application/plan_cost.plan_facts, kept with the checklist's
     reading as `part_matches["cost"]["after"]["plan"]`) - so it changes with every typed ask - else the stage's own
@@ -334,7 +336,7 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
         out["elements"] = _TET_WORDS[order]
         out["base_size_mm"] = _mm(facts.get("base_mm"))
         mine = set(facts.get("from_you") or ())
-        out["base_size_why"] = "from you" if mine & {"count", "sizes"} else "our default"
+        out["base_size_why"] = "from you" if mine & {"count", "sizes"} else FC.DEFAULT_WORDS
         fine = [v for v in (_mm(facts.get("finest_mm")), *(_mm(e) for e in facts.get("edges_mm") or ())) if v]
         if fine:
             out["finest_size_mm"] = min(fine)
@@ -355,7 +357,7 @@ def mesh_plan_of(brief: dict, part_matches: dict | None = None, stage_plan: dict
             out["elements"] = _TET_WORDS[held]
         if _mm(stage_plan.get("coarsest_mm")):
             out["base_size_mm"] = _mm(stage_plan.get("coarsest_mm"))
-            out["base_size_why"] = "our default"
+            out["base_size_why"] = FC.DEFAULT_WORDS
         if _mm(stage_plan.get("finest_mm")):
             out["finest_size_mm"] = _mm(stage_plan.get("finest_mm"))
         if int(stage_plan.get("planned") or 0):

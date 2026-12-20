@@ -28,7 +28,7 @@ def test_an_unregistered_provider_is_refused_and_names_what_exists():
 def test_every_protocol_satisfies_the_interface():
     # A protocol missing normalize() would fail at the end of a real call, after the
     # provider has already been paid for the tokens.
-    for provider in protocols.registered():
+    for provider in sorted(protocols._registry()):
         proto = protocols.protocol_for(provider)
         assert inspect.iscoroutinefunction(proto.invoke), provider
         assert callable(proto.normalize), provider

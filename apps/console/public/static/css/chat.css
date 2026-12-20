@@ -26,7 +26,7 @@
 .tk-mark{width:16px;height:16px;flex:none;overflow:visible}
 .tk-mark polygon{fill:none;stroke:var(--live);stroke-width:1.4;stroke-linejoin:round}
 
-/* THE CHIP ROW under the chat box and the notes box (js/shell/chips.js): files attached and faces picked. Hidden
+/* THE CHIP ROW under the chat box (js/shell/chips.js): files attached and faces picked. Hidden
    until there is one; one quiet line of small chips, each with its own remove. */
 .box-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .box-chips[hidden]{display:none}
@@ -56,7 +56,6 @@
 #input-bar>.box-chips,#input-bar>.box-msg{max-width:1060px;margin-left:auto;margin-right:auto}
 #input-bar>.box-chips,#input-bar>.box-msg{padding-left:40px}
 #app.wb #input-bar>.box-chips,#app.wb #input-bar>.box-msg{max-width:none}
-/* the clip narrows the notes box: its one-line placeholder never shows a sideways scrollbar */
 .box-msg{margin-top:4px;color:var(--danger);font-size:var(--fs-sm)}
 .box-msg:empty{display:none}
 /* what a message or a note carried: the picture itself, large enough to read (at most 240 x 180, by its own shape,

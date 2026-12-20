@@ -34,7 +34,7 @@ class TestEachCauseHasItsOwnSentence:
         assert "our mistake, not your geometry's" in what
         assert "before meshing" in what and "no time was spent" in what
         assert "quality" not in what
-        assert "rename 'car wall' to 'car_wall'" in nxt and "We will fix this" in nxt
+        assert "Renaming 'car wall' to 'car_wall'" in nxt and "We will fix this" in nxt
 
     def test_a_missing_boundary_lists_what_the_mesh_has_instead(self):
         what, nxt = _say(FailureCause.CONTRACT_MISMATCH, missing=["inlet", "outlet"],
@@ -52,7 +52,7 @@ class TestEachCauseHasItsOwnSentence:
         what, nxt = _say(FailureCause.PATCH_NOT_CAPTURED, patches=["inlet_2"])
         assert "lost the boundary 'inlet_2'" in what and "no faces" in what
         assert "our mistake" not in what
-        assert "finer cells" in nxt
+        assert "finer cells" in nxt.lower()
 
     def test_a_boundary_of_the_wrong_type(self):
         what, _ = _say(FailureCause.BOUNDARY_TYPE, mistyped=[
@@ -64,7 +64,7 @@ class TestEachCauseHasItsOwnSentence:
             "key": "skew_fraction", "label": "Skewed faces are localized",
             "measured": 0.0021, "op": "<=", "threshold": 5e-4}])
         assert "0.21% of the faces are badly skewed" in what and "at most 0.05%" in what
-        assert "run it again" in nxt
+        assert "Proceed on its card" in nxt and "run it again" not in nxt
 
     def test_non_orthogonality_is_said_in_degrees(self):
         what, _ = _say(FailureCause.MESH_QUALITY, checks=[{
@@ -84,7 +84,7 @@ class TestEachCauseHasItsOwnSentence:
 
     def test_an_unmeasured_bar_is_ours_not_the_geometry(self):
         what, _ = _say(FailureCause.MESH_QUALITY, unmeasured=["tetrahedron quality"])
-        assert "could not measure 'tetrahedron quality'" in what and "on our side" in what
+        assert "'tetrahedron quality' could not be measured" in what and "on our side" in what
 
     def test_under_resolution_gives_the_count(self):
         what, _ = _say(FailureCause.UNDER_RESOLVED, cells_across=7.2, needed=12)
@@ -93,7 +93,7 @@ class TestEachCauseHasItsOwnSentence:
     def test_over_budget_gives_both_counts(self):
         what, nxt = _say(FailureCause.CELL_BUDGET, cells=14_200_000, limit=12_000_000)
         assert "14,200,000 cells" in what and "12,000,000-cell limit" in what
-        assert "less detail" in nxt
+        assert "less detail" in nxt.lower()
 
     def test_a_short_domain_gives_the_numbers(self):
         what, _ = _say(FailureCause.DOMAIN_EXTENT, before_meshing=True, misses=[
@@ -145,7 +145,7 @@ class TestWhatARetryCanChange:
         assert retry_can_help(FailureCause.CONTRACT_MISMATCH, {"retry_may_fix": True}) is True
 
     def test_the_skip_is_said_in_plain_words(self):
-        assert "did not try again" in RETRY_SKIPPED_NOTE
+        assert "Not tried again" in RETRY_SKIPPED_NOTE
 
     def test_every_executor_seam_has_a_cause(self):
         assert set(SEAM_CAUSES) == {"finalize", "domain_extent", "solvability", "geometry", "true_size"}

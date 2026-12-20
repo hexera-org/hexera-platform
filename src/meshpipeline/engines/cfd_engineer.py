@@ -100,12 +100,6 @@ def route_name(engine: str, state: Mapping | None) -> str | None:
     return name
 
 
-def engineer_reads_words(engine: str, state: Mapping | None) -> bool:
-    """The engineer runs this attempt and reads the user's words itself, whichever engine it builds with: the
-    platform's notes reader stays out of it (the audit, 16 Dec; tests.md 12)."""
-    return applies(state) and route_name(engine, state) is not None
-
-
 def typed_line(engine: str) -> str:
     """The run box's engine row when the user asked for the engine: what it builds, and that it was their choice."""
     return f"Mesh engine: {engine_builds(engine)} - you asked for this mesher; Opus builds it, looks at it and fixes it"
@@ -254,8 +248,6 @@ class CfdJob(EngineerJob):
     no_part = "The body did not reach the mesher, so no mesh was made. Please upload the file again."
     unreadable = ("The body's CAD could not be read, so no mesh was made. Re-exporting it from your CAD tool as STEP "
                   "usually fixes this.")
-    no_mesh = ("The hex core could not mesh the air round this body, not even with its own plain plan. That usually "
-               "means the body's wall is not closed, or faces overlap. Repairing or re-exporting it should fix it.")
 
     def staged(self, ws: Path) -> Path | None:
         return staged_body(ws)
@@ -269,12 +261,6 @@ class CfdJob(EngineerJob):
 
     def __init__(self, route_name: str = ROUTE_ENGINE) -> None:
         self.route_name = str(route_name or ROUTE_ENGINE)
-        if self.route_name != ROUTE_ENGINE:
-            from meshpipeline.engineer import catalog as CAT
-            said = CAT.ENGINES.get(self.route_name, {}).get("name_user_reads", self.route_name)
-            self.no_mesh = (f"The mesher you asked for ({said}) could not mesh the air round this body. That usually "
-                            "means the body's wall is not closed, or faces overlap. Repairing or re-exporting it, or "
-                            "letting the hex core mesh it, should fix it.")
 
     def route(self, cad: Path, k: float, *, ws: Path, state: Any, job_id: str) -> Any:
         from meshpipeline.engineer.routes.foam_cfd import ROUTES
@@ -304,19 +290,6 @@ class InternalCfdJob(CfdJob):
     own job kind (engineer/routes/passage_cfd.PassageCfdJob)."""
 
     first_words = "Mesh the fluid inside this part for CFD."
-    no_mesh = ("The hex core could not mesh the fluid inside this part, not even with its own plain plan. That usually "
-               "means the inside does not close between the openings, or faces overlap. Checking the openings, or "
-               "repairing or re-exporting the part, should fix it.")
-
-    def __init__(self, route_name: str = ROUTE_ENGINE) -> None:
-        super().__init__(route_name)
-        if self.route_name != ROUTE_ENGINE:
-            from meshpipeline.engineer import catalog as CAT
-            said = CAT.ENGINES.get(self.route_name, {}).get("name_user_reads", self.route_name)
-            self.no_mesh = (f"The mesher you asked for ({said}) could not mesh the fluid inside this part. That usually "
-                            "means the inside does not close between the openings, or faces overlap. Checking the "
-                            "openings, repairing or re-exporting the part, or letting the hex core mesh it, should "
-                            "fix it.")
 
     async def find(self, ws: Path, state: Any, *, publish: Any, job_id: str, source_path: str = "") -> str:
         from meshpipeline.engines.bodyfit.internal import stage_fluid
@@ -333,8 +306,8 @@ class InternalCfdJob(CfdJob):
         if stop:
             return ("[The fluid inside the part could NOT be found when this run started, so no build can run until it "
                     "is settled (every build says the same reason): " + json.dumps(stop, default=str)
-                    + ". Tell the user plainly what was found, where, and what they can do (the way_forward and "
-                    "choices, when given); do not promise a mesh.]")
+                    + ". Tell the user plainly what was found, where, and what can be done about it; do not promise a "
+                    "mesh.]")
         facts = staged_facts(ws)
         return ("[The fluid inside the part was found for this run (plan every build from it): "
                 + json.dumps(facts, default=str) + "]") if facts else ""
@@ -364,12 +337,12 @@ def job_for(state: Mapping | None) -> CfdJob:
 def _stage_for(workspace, state: Mapping | None, engine: str) -> None:
     """The engine's own staging of the declared openings (agents/builder/attempt._stage_declared, the step a typed
     start runs before the run) for a passage mesher settled with Opus in the chat. A failure is recorded there with
-    its reason, and the job's find says it (engineer/routes/passage_cfd.PassageCfdJob.find). Never raises."""
+    its reason, and the job tells Opus (engineer/routes/passage_cfd.PassageCfdJob.turn_facts). Never raises."""
     try:
         from meshpipeline.agents.builder.attempt import _stage_declared
         from meshpipeline.pipeline.geometry_state import materialized
         _stage_declared(Path(workspace), materialized(state), dict(state or {}), engine)
-    except Exception:  # noqa: BLE001 - the job's find says what is missing
+    except Exception:  # noqa: BLE001 - the job tells Opus what is missing
         logger.exception("cfd engineer: the %s staging did not run", engine)
 
 

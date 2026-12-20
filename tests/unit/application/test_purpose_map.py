@@ -66,7 +66,7 @@ def test_unclear_words_get_one_question_and_never_a_second():
     first = [{"role": "assistant", "content": "What are you meshing this for?"},
              {"role": "user", "content": "thermal"}]
     reading = pm.reading_for(first)
-    assert pm.question_for(reading, first) == pm.THERMAL_QUESTION
+    assert not reading.settled and pm.QUESTIONS.get(reading.ask) == pm.THERMAL_QUESTION
     # answered with a button: settled
     clicked = first + [{"role": "assistant", "content": pm.THERMAL_QUESTION},
                        {"role": "user", "content": "Heat moving through a solid part"}]
@@ -79,7 +79,7 @@ def test_unclear_words_get_one_question_and_never_a_second():
     vague = first + [{"role": "assistant", "content": pm.THERMAL_QUESTION},
                      {"role": "user", "content": "not sure"}]
     r3 = pm.reading_for(vague)
-    assert r3.route == pm.ROUTE_FLOW and pm.question_for(r3, vague) == ""
+    assert r3.route == pm.ROUTE_FLOW and r3.settled
 
 
 #: the two answers the domain question's old buttons sent, now typed: each still settles it
@@ -88,7 +88,7 @@ _DOMAIN_ANSWERS = (("CFD", "A fluid flowing through or around the part (CFD)"), 
 
 def test_the_domain_question_answers_settle_it():
     first = [{"role": "user", "content": "simulation"}]
-    assert pm.question_for(pm.reading_for(first), first) == pm.DOMAIN_QUESTION
+    assert pm.QUESTIONS.get(pm.reading_for(first).ask) == pm.DOMAIN_QUESTION
     for (_label, send), route in zip(_DOMAIN_ANSWERS, (pm.ROUTE_FLOW, pm.ROUTE_FEA)):
         msgs = first + [{"role": "assistant", "content": pm.DOMAIN_QUESTION},
                         {"role": "user", "content": send}]
@@ -193,4 +193,4 @@ def test_a_later_message_naming_cfd_on_a_pipe_bend_changes_to_cfd():
 def test_the_site_message_reaches_no_question():
     messages = [{"role": "user", "content": "CFD mesh for water flowing through this pipe bend"}]
     reading = pm.reading_for(messages)
-    assert reading.route == pm.ROUTE_FLOW and pm.question_for(reading, messages) == ""
+    assert reading.route == pm.ROUTE_FLOW and reading.settled

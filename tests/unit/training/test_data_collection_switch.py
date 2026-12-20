@@ -92,6 +92,6 @@ def test_generated_env_documents_the_switch():
     # WHICH way it ships is a product decision. That the template states it, and states the same
     # value the catalogue holds, is the invariant - an operator must never have to guess.
     from meshpipeline.settings import inventory
-    declared = inventory.default_of("DATA_COLLECTION_ENABLED")
+    declared = inventory.get("DATA_COLLECTION_ENABLED").default
     assert declared in ("true", "false"), declared
     assert f"DATA_COLLECTION_ENABLED={declared}" in inventory.render_env()

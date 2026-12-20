@@ -52,23 +52,23 @@ async def _confirm(served, monkeypatch, scout: dict, **kw):  # noqa: F811
 async def test_the_proposed_leak_size_is_confirmed_by_default_and_said(served, monkeypatch):  # noqa: F811
     out, record = await _confirm(served, monkeypatch, _leaky())
     assert record["close_leaks_mm"] == pytest.approx(0.66)
-    assert "Leaks: 3 found in the surface" in out["message"]
-    assert "every leak up to 0.66 mm is closed for the mesh" in out["message"] and "never in the file" in out["message"]
+    assert "Leaks: 3 found in the surface" in record["message"]
+    assert "every leak up to 0.66 mm is closed for the mesh" in record["message"] and "never in the file" in record["message"]
     assert confirmed_leak_closing(str(SID)) == {"close_up_to_m": pytest.approx(0.00066), "rule": "INS-8"}
 
 
 async def test_a_size_the_user_typed_or_the_switch_off_is_theirs(served, monkeypatch):  # noqa: F811
     out, record = await _confirm(served, monkeypatch, _leaky(), close_leaks_mm=1.5)
-    assert record["close_leaks_mm"] == pytest.approx(1.5) and "up to 1.5 mm" in out["message"]
+    assert record["close_leaks_mm"] == pytest.approx(1.5) and "up to 1.5 mm" in record["message"]
     assert confirmed_leak_closing(str(SID))["close_up_to_m"] == pytest.approx(0.0015)
     out, record = await _confirm(served, monkeypatch, _leaky(), close_leaks_mm=0)
-    assert record["close_leaks_mm"] == 0.0 and "left open as the user chose" in out["message"]
+    assert record["close_leaks_mm"] == 0.0 and "left open as the user chose" in record["message"]
     assert confirmed_leak_closing(str(SID)) is None
 
 
 async def test_no_leaks_or_a_flow_around_the_part_carries_none(served, monkeypatch):  # noqa: F811
     out, record = await _confirm(served, monkeypatch, _scouted(), close_leaks_mm=2.0)
-    assert record["close_leaks_mm"] is None and "Leaks" not in out["message"]
+    assert record["close_leaks_mm"] is None and "Leaks" not in record["message"]
     assert confirmed_leak_closing(str(SID)) is None
     with pytest.raises(Exception):
         route.ConfirmIn(input_kind="body-surface", flow="internal", close_leaks_mm=-1.0)

@@ -36,4 +36,3 @@ onPush("card", (m) => {
   if (m && m.card && m.card.kind === "build") win.refreshSoon();
 });
 
-export { win as plotWindow };

@@ -24,11 +24,11 @@ def test_a_typed_engine_through_a_part_is_opus_s_on_its_own_route(engine, monkey
     monkeypatch.setitem(FC.INSIDE_ROUTES, engine, lambda *a, **k: ("built on", engine))
     st = {**INT, "engine": engine}
     assert CE.start_engine("internal_cfd", None, engine, "user_direct") == (engine, CE.typed_line(engine))
-    assert CE.driver_for(st) is CE.drive and CE.engineer_reads_words(engine, st)
+    assert CE.driver_for(st) is CE.drive
     job = CE.job_for(st)
     assert isinstance(job, CE.InternalCfdJob) and job.route_name == engine
     assert job.route(tmp_path / "p.step", 1.0, ws=tmp_path, state=st, job_id="j") == ("built on", engine)
-    assert "you asked for" in job.no_mesh
+    assert not hasattr(job, "no_mesh")              # (no cause guessed per kind: engineer/session.no_mesh_words)
 
 
 def test_the_hex_core_stays_the_inside_job_nobody_typed(monkeypatch, tmp_path):

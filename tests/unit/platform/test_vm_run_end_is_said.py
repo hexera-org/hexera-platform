@@ -41,7 +41,7 @@ def test_the_stop_says_which_outage_it_was_off_the_run_record(tmp_path, monkeypa
     assert facts["not_run"]["where"] == "gce" and C.GONE_MARKER in facts["not_run"]["error"]
     what, nxt = describe(cause, facts)
     assert what.startswith("The mesher was building your mesh when its machine stopped part way through")
-    assert "failed to take the job" not in what and "run it again" in nxt
+    assert "failed to take the job" not in what and "Proceed on its card" in nxt
 
 
 def test_a_run_never_heard_from_keeps_its_own_words(tmp_path, monkeypatch):

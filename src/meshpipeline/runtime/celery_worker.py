@@ -107,6 +107,10 @@ def _compose_thread_worker() -> None:
 
 @worker_init.connect
 def _on_worker_init(sender=None, **kwargs):
+    # A retired setting this worker was started with is named in its log, never silently ignored (the fleet's
+    # worker.env is written afresh on every fleet deploy, so one can survive only until the next).
+    from meshpipeline.runtime.retired_names import warn as warn_retired
+    warn_retired("celery worker")
     # Main process, before forking: clear stale per-pid metric files.
     from meshpipeline.runtime.metrics_server import reset_multiproc_dir
     reset_multiproc_dir()

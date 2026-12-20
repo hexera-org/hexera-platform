@@ -192,7 +192,7 @@ def test_a_run_stopped_at_its_guard_on_the_mesh_job_is_replayed_then_ours(tmp_pa
                          engine="cfMesh")
     assert "ran out of time on our side" in what and "cfmesh ran past its guard clock" in what
     assert "not a result about your part" in what
-    assert "less detail" not in nxt and "run it again" in nxt
+    assert "less detail" not in nxt.lower() and "Proceed on its card" in nxt
 
 
 def test_a_result_the_worker_stopped_waiting_for_is_a_guard_trip_too(tmp_path, monkeypatch):
@@ -211,7 +211,7 @@ def test_a_result_the_worker_stopped_waiting_for_is_a_guard_trip_too(tmp_path, m
     assert out["executor_failure_facts"]["guard"]["native_run"] is True
     assert G.guard_trip_of({**out, "job_id": "rp-2"})
     _, nxt = describe(out["executor_failure_cause"], out["executor_failure_facts"])
-    assert "less detail" not in nxt
+    assert "less detail" not in nxt.lower()
 
 
 def test_the_no_mesh_account_of_a_timed_out_run_carries_the_guard(tmp_path):
@@ -225,4 +225,4 @@ def test_the_no_mesh_account_of_a_timed_out_run_carries_the_guard(tmp_path):
 
 def test_a_timeout_with_no_guard_on_record_keeps_its_old_words():
     _, nxt = describe(FailureCause.ENGINE_TIMED_OUT, {"engine": "cfMesh"})
-    assert "less detail" in nxt
+    assert "less detail" in nxt.lower()

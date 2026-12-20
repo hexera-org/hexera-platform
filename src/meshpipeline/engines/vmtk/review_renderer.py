@@ -21,8 +21,6 @@ from meshpipeline.contracts.review_evidence import (
 )
 from meshpipeline.engines.vmtk.review_targets import (
     VmtkBranchTarget,
-    VmtkSceneAudit,
-    audit_cross_artifacts,
     discover_branch_targets,
     discover_surface_targets,
     resolve_target,
@@ -30,17 +28,14 @@ from meshpipeline.engines.vmtk.review_targets import (
 
 _CAMERA_PRESETS = ("front", "rear", "left", "right", "top", "bottom", "iso")
 SURFACE_KEY = "mesh_paths.surface"
-LUMEN_KEY = "mesh_paths.lumen"
 CENTERLINES_KEY = "mesh_paths.centerlines"
 
 
 class VmtkReviewSession:
 
-    def __init__(self, backend: Any, targets, audit: VmtkSceneAudit,
-                 *, required: bool, purpose: str) -> None:
+    def __init__(self, backend: Any, targets, *, required: bool, purpose: str) -> None:
         self._backend = backend
         self._targets = tuple(targets)
-        self._audit = audit
         self._required = required
         self._purpose = purpose
         self._seq = 0
@@ -87,9 +82,6 @@ class VmtkReviewSession:
                 label="opening view", purpose="the delivered lumen mesh, wall and caps as built",
                 command_kind="open", view_id="iso", covers_target=""),)
         return self._opening
-
-    def scene_audit(self) -> VmtkSceneAudit:
-        return self._audit
 
  # execution
     def execute(self, command: RenderCommand):
@@ -251,16 +243,12 @@ class VmtkReviewSession:
 
 class VmtkReviewRenderer:
 
-    def required_artifacts(self):
-        from meshpipeline.engines.vmtk._shared import _RENDER_ARTIFACTS
-        return _RENDER_ARTIFACTS
-
     def open(self, context: RenderContext,
              artifacts: Mapping[str, ResolvedArtifact]) -> ReviewRenderSession:
         # Neutral construction: the shared factory resolves + confines + loads the delivered
         # surface. vmtk assigns the vascular meaning immediately after, from the backend's raw
         # patch names and the line cells of the centerlines it was handed.
-        from meshpipeline.sandbox.polyline_source import count_boundary_loops, load_polylines
+        from meshpipeline.sandbox.polyline_source import load_polylines
         from meshpipeline.sandbox.render_adapter import build_backend
 
         backend, _inputs, _regions = build_backend(context, artifacts)
@@ -271,14 +259,10 @@ class VmtkReviewRenderer:
         branches = discover_branch_targets(
             load_polylines(centerlines.path) if centerlines is not None else ())
 
-        lumen = artifacts.get(LUMEN_KEY)
-        loops = count_boundary_loops(lumen.path) if lumen is not None else -1
-        audit = audit_cross_artifacts(openings, loops, branches)
-
         from meshpipeline.engines.vmtk._shared import _INSPECTION_TARGETS
         rule = {t.target_id: t for t in _INSPECTION_TARGETS}.get("opening:*")
         return VmtkReviewSession(
-            backend, (*openings, *layers, *branches), audit,
+            backend, (*openings, *layers, *branches),
             required=bool(rule and rule.required),
             purpose=(rule.purpose if rule else "confirm the lumen's caps, wall and branches "
                      "survived into the delivered mesh"))

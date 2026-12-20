@@ -1070,7 +1070,7 @@ def ports_miss_the_inside(names: list[str], mouths: list[dict]) -> str:
             f"{len(mouths)} place{'' if one else 's'}: {where}{more}. "
             + ("With only one opening the fluid has no way through the part: if the flow goes around it, run it as "
                "flow around the part; if it goes through, mark its real inlet and outlet on the picture."
-               if one else "Mark the inlet and outlets there on the picture, then run again."))
+               if one else "Mark the inlet and outlets there on the picture."))
 
 
 #: docs/RULES.md: a perforated plate's openings are its two sides; a grille's, one lid over it

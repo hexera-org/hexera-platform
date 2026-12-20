@@ -12,19 +12,14 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
 # the neutral conversation vocabulary
-Role = Literal["system", "user", "assistant", "tool"]
-
-ContentPart = dict[str, Any]
-"""One part of a multimodal message. Either {"type": "text", "text": ...} or
-{"type": "image_url", "image_url": {"url": ...}} - the reviewer sends a rendered view and its
-question as one user turn."""
-
 Message = dict[str, Any]
 """One turn of a conversation - the product's own record, not a vendor's:
 
     role:         "system" | "user" | "assistant" | "tool"
-    content:      str, or list[ContentPart] for a multimodal turn, or None on an
-                  assistant turn that only calls tools
+    content:      str, or a list of parts for a multimodal turn ({"type": "text", "text": ...} or
+                  {"type": "image_url", "image_url": {"url": ...}} - the reviewer sends a rendered
+                  view and its question as one user turn), or None on an assistant turn that
+                  only calls tools
     tool_calls:   (assistant) the calls the model asked for - each {"id", "type",
                   "function": {"name", "arguments"}}
     tool_call_id: (tool) which call this result answers

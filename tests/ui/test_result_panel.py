@@ -68,7 +68,9 @@ def test_an_fea_result_is_a_verdict_four_numbers_the_downloads_and_two_folded_li
     for h in fea["hot_spots"]:
         h["faces"], h["at_m"] = ["wall"], [0.5, 0.5, 1.0]
     surf["fea"] = fea
-    _open(live, "rp-fea", surf, {"metrics": {"pass": True}, "files": FILES, "withNotes": NOTES, "notes": [],
+    # (the run's own outcome, as the API serves it: application/final_result.review_outcome_of)
+    _open(live, "rp-fea", surf, {"metrics": {"pass": True}, "outcome": "passed_with_notes", "files": FILES,
+                                 "withNotes": NOTES, "notes": [],
                                  "createdAt": "2026-10-29T10:00:00Z", "endedAt": "2026-10-29T10:09:40Z"})
     got = _read(live, "rp-fea")
     # the run's figures past a limit are the chat's closing message (said once, S05-16), not listed again here
@@ -122,7 +124,7 @@ def test_an_fea_result_is_a_verdict_four_numbers_the_downloads_and_two_folded_li
 def test_a_passed_cfd_mesh_has_no_empty_lists(live, tmp_path):
     surf = _payload(tmp_path, shear=0.0)
     surf["quality"]["hexahedra"] = 3
-    _open(live, "rp-cfd", surf, {"metrics": {"pass": True}, "files": FILES[1:], "notes": []})
+    _open(live, "rp-cfd", surf, {"metrics": {"pass": True}, "outcome": "passed", "files": FILES[1:], "notes": []})
     got = _read(live, "rp-cfd")
     assert got["verdict"].startswith("Passed.") and "pass" in got["verdictCls"], got
     # the cell count is the viewport's own count line, not a row here (clean screen, 14 Dec)
@@ -183,7 +185,7 @@ def test_a_cfd_figure_past_its_limit_is_a_note_as_the_report_says(live, tmp_path
     surf = _payload(tmp_path, shear=0.0)
     surf["quality"]["max_non_ortho"] = 65.0072
     surf["quality_fields"]["metrics"]["non_ortho"]["limit"] = 65
-    _open(live, "rp-cfd-over", surf, {"metrics": {"pass": True}, "files": FILES[1:], "notes": []})
+    _open(live, "rp-cfd-over", surf, {"metrics": {"pass": True}, "outcome": "passed", "files": FILES[1:], "notes": []})
     got = _read(live, "rp-cfd-over")
     assert got["verdict"].startswith("Passed with notes.") and "notes" in got["verdictCls"], got
     assert got["noteGroups"] == ["Past a limit"] and "Worst non-orthogonality" in got["noteText"], got

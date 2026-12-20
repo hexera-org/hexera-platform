@@ -36,9 +36,17 @@ RULE_NEVER_FAILS = "NOTE-3"   # a note is never a check: it fails no review and 
 #: THE OLD NOTES QUESTION. The notes are the plan card's box on every route now (agents/intake/flow
 #: PLAN) - never a chat question, which asked FEA users about "cells" and "a layer count". Only a
 #: whole thermal model (ECXML) still asks it, once; every conversation stored with it still reads.
-QUESTION = ("Anything specific about this simulation we should know? For example, a region that "
-            "needs finer cells, a layer count, an element type, or a solver you'll use. You can "
-            "paste a spec. Say 'no' to skip.")
+QUESTION = ("Anything specific about this simulation? For example, a region that needs finer cells, a "
+            "layer count, an element type, or a solver you'll use. A spec can be pasted too; none is needed.")
+#: the question as conversations stored before 20 Dec asked it (product "we", a "say 'no'" line): still read as asked
+_OLD_QUESTIONS = ("Anything specific about this simulation we should know? For example, a region that "
+                  "needs finer cells, a layer count, an element type, or a solver you'll use. You can "
+                  "paste a spec. Say 'no' to skip.",)
+
+
+def _is_question(content: Any) -> bool:
+    """Whether a message's words are the notes question, as asked now or before."""
+    return str(content or "").strip() in (QUESTION, *_OLD_QUESTIONS)
 
 SOURCE_CHAT = "chat"
 SOURCE_CONSOLE = "console"
@@ -178,8 +186,7 @@ def _own(messages: Iterable[Any]) -> list[dict]:
 
 def asked(messages: Iterable[Any]) -> bool:
     """Whether the application already asked its question in this conversation."""
-    return any(m.get("role") == "assistant" and str(m.get("content") or "").strip() == QUESTION
-               for m in _own(messages))
+    return any(m.get("role") == "assistant" and _is_question(m.get("content")) for m in _own(messages))
 
 
 def answer(messages: Iterable[Any]) -> tuple[int, str] | None:
@@ -191,7 +198,7 @@ def answer(messages: Iterable[Any]) -> tuple[int, str] | None:
             turn += 1
             if seen:
                 return turn, str(m.get("content") or "")
-        elif str(m.get("content") or "").strip() == QUESTION:
+        elif _is_question(m.get("content")):
             seen = True
     return None
 
@@ -201,7 +208,7 @@ def answers_now(messages: Iterable[Any]) -> bool:
     the assistant said)."""
     own = _own(messages)
     return (len(own) >= 2 and own[-1].get("role") == "user"
-            and str(own[-2].get("content") or "").strip() == QUESTION)
+            and _is_question(own[-2].get("content")))
 
 
 #: "No" in the words people use for it - the whole message, nothing else in it.
@@ -784,10 +791,10 @@ PLAN_LEAD = "From the plan you accepted:"
 def result_lines(remarks: Sequence[Any], *, consumer: str = "delivery") -> list[str]:
     """The result's 'From your notes' lines, one per remark ([] with none). A remark that already says where it came
     from ("From your settings: ...", engines/meshing_standard.remark; "From the plan you accepted: ...") is kept as
-    it is, and so is one that says our own defaults (NOTE-xx, mesh_requirements.defaults_said: "Our defaults, not
-    typed by you: ...")."""
+    it is, and so is one that says the defaults (NOTE-xx, mesh_requirements.defaults_said: "Defaults, not typed by
+    you: ..."; "Our defaults ..." on records from before 20 Dec, mesh_requirements.DEFAULT_LEADS)."""
     _reader(consumer)
-    return [str(r).strip() if str(r).strip().startswith(("From your ", PLAN_LEAD, "Our default"))
+    return [str(r).strip() if str(r).strip().startswith(("From your ", PLAN_LEAD, "Default", "Our default"))
             else f"From your notes: {str(r).strip()}"
             for r in remarks or () if str(r).strip()]
 

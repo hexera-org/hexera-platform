@@ -3,6 +3,8 @@
 // Boundaries: pure functions of their arguments (and the clock passed in); no DOM, no network. Every number said here
 //             is one the record carries: nothing is estimated, rounded to a new meaning or filled in.
 
+import { BUILD_STATUS } from "../frame/format.js";
+
 const UNIT_TAIL = { _mm: "mm", _pct: "%", _s: "s", _deg: "°" };
 
 /** A field's label and unit from the part's `/fields` list, else read from its key ("base_size_mm" -> "Base size",
@@ -109,13 +111,7 @@ export function ageWords(iso, now = Date.now()) {
 
 /** A build status word and its colour role (the only coloured thing on a row). */
 export function statusWords(status) {
-  return {
-    passed: ["Passed", "ok"],
-    notes: ["Passed with notes", "warn"],
-    not_delivered: ["Not delivered", "bad"],
-    stopped: ["Stopped", "idle"],
-    building: ["Building", "busy"],
-  }[status] || ["", "idle"];
+  return BUILD_STATUS[status] || ["", "idle"];
 }
 
 /** A study status in one word. */

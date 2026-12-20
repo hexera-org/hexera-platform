@@ -1,65 +1,51 @@
 # Responsibility: Decide when a run moves to another engine, and what to offer when no engine may be switched to on its own.
 # Owns: the fallback order per flow topology, the same-contract test between two engines, the failure classes, and the ladder record.
 # Boundaries: pure decisions over state and the engine registry, plus the one graph node that applies them; it meshes nothing.
-"""THE FALLBACK LADDER.
+"""THE FALLBACK LADDER (kept routes only: every 3D flow run is Opus's, and no ladder walks there).
 
 A run used to live and die on the one engine the intake settled. When that engine met a shape it
 structurally cannot mesh - it crashed, it never finished, its cells would not come out good enough
 - every retry re-bought the same failure, although another engine would have meshed the shape.
-Commercial meshers almost never fail on clean geometry because they fall back to a more robust
-method. This module is that fallback, with one rule above every other:
+This module is that fallback, with one rule above every other:
 
     APPROVED EQUALS DELIVERED. The run moves to another engine ON ITS OWN only when that engine
     delivers what the user approved: the same boundaries (every name and type admitted by the
     same admission rules), the same units (every engine meshes the same metre-normalised surface),
     the same kind of file, the same kind of cells, a wall at least as true to the body, and the
-    prism layers the brief asked for. Anything else - a tetrahedral mesh for a hex-dominant one,
-    no layers where layers were asked for, a staircased wall for a body-fitted one - is OFFERED,
-    in plain words, as the run's last sentence, and never delivered silently.
+    prism layers the plan builds. Anything else - another kind of mesh, no layers where layers were
+    planned - is OFFERED, in plain words, as the run's last sentence, and never delivered silently.
+
+WHERE A LADDER CAN WALK (traced 20 Dec, clean-out wave 4 C). On the kept routes' real requests only
+one has a second engine that delivers the approved mesh: a conjugate heat-transfer case on
+multi-region snappyHexMesh whose plan builds no prism layers (a draft, or "no layers" asked) can
+move to the snap-grid mesher. A 2D flow (cfMesh from the body's surface, gmsh from the fluid
+domain) and an FEA shell run have their own engine alone; the snap-grid mesher's run has
+multi-region snappyHexMesh only as an offer (its settings were never asked).
 
 WHEN THE RUN MAY MOVE TO ANOTHER ENGINE ON ITS OWN - deterministic, from measured or declared
 facts only, never from an AI judgement:
 
   1. the engine produced no usable mesh: it crashed, stopped before writing a complete mesh,
      refused the input, or its mesh is broken (checkMesh's fatal defects) - ENGINE;
-  2. the measured validity checks (fixed thresholds: cell quality, resolution floor, cell budget,
-     boundaries captured, the trial solve) still fail AFTER this engine's own levers were tried
-     on a retry - FIXABLE, on its second failure on this engine (_levers_spent) - or on its
-     first, when a retry here would leave an untried engine no attempt of its own (the run's
-     regular attempts cannot hold both, so the levers come first only where there is room);
+  2. the measured validity checks still fail AFTER this engine's own levers were tried on a
+     retry - FIXABLE, on its second failure on this engine (_levers_spent) - or on its first,
+     when a retry here would leave an untried engine no attempt of its own;
   3. and in either case only to an engine whose DECLARED capability covers the approved plan's
-     requirements (plan_requirements: prism layers, an external flow's wake refinement) and the
-     case's separate passages (FlowSupport.max_passages, below).
+     requirements (plan_requirements: prism layers, an external flow's wake refinement).
 
 THE REVIEW NEVER MOVES A RUN. The reviewer's verdict and concerns are an AI judgement of a mesh
 that already passed every gate. They lead only to the mesh being delivered with the concerns
-listed, or to a same-engine improvement retry through the builder's declared levers, with the
-best valid attempt delivered when a later one does worse (application/review_delivery). Job
-0d0fc370: snappyHexMesh built a 2.3M-cell production-grade external mesh, the review left one
-non-blocking layer-coverage concern, and the ladder moved the run to cfMesh, whose mesh had no
-wake refinement - REVIEW is the class that can never switch.
+listed - REVIEW is the class that can never switch.
 
 More rules:
 * An engine the USER named (engine_source user_direct) is theirs. It is never switched without
   asking - the ladder only offers. A dispute rebuild keeps the engine of the mesh it disputes.
-* THE RUNGS COME IN THE ORDER THAT SUITS THIS GEOMETRY. The run's geometry is measured at the
-  start of the run and the engines that can mesh it are ranked by their lab record on shapes
-  like it (engines/fitness.py, the same ranking the intake recommended from); the ladder walks
-  that order, after the engine the user picked. When nothing could be measured, the same rules
-  rank the engines on their record over the whole flow (fitness.flow_ranking): never a fixed order.
-* The budgets stay as they are. A switch spends one of the run's existing attempts and needs the
-  time for the new engine's own run cap; the retries are shared across rungs rather than spent
-  on the first one alone.
-* A BROKEN MESH MOVES ON. A mesh with checkMesh's fatal defects (negative-volume cells, faces
-  pointing the wrong way) is the engine's own failing on this shape, so the run moves to the next
-  engine in the measured order at once - never the same engine again, and the builder is told so
-  before it spends the attempt re-running it (moves_on_from_broken_mesh). The switch is said to the
-  user as it happens and again beside the delivered mesh (switch_note, delivered_note).
-* AN ENGINE THAT WOULD CERTAINLY REFUSE IS NO RUNG. Every engine declares how many separate fluid
-  passages one job of it meshes (FlowSupport.max_passages). A case whose openings lie on more -
-  counted at the start of the run, then read off each attempt's own staging - never moves to it:
-  snappyHexMesh fills the one passage its seed point is in and refuses the rest before it runs.
-  When no other engine is left, the offer says so and gives the outs that work (_passages_offer).
+* The rungs come in the order the run's measured geometry ranks them (engines/fitness.py), after
+  the approved engine; with nothing measured, by the engines' record over the whole flow.
+* A switch spends one of the run's existing attempts; the retries are shared across rungs.
+* A broken mesh moves on at once, and the builder is told so before it spends the attempt
+  (moves_on_from_broken_mesh). The switch is said as it happens and again beside the delivered
+  mesh (switch_note, delivered_note).
 """
 from __future__ import annotations
 
@@ -137,18 +123,13 @@ def measure_order(state: Mapping) -> dict:
                         review_brief_txt=str(state.get("review_brief_txt", "") or ""),
                         patches=patches)
     rec = recommend(traits, able, brief=brief)
-    counted = ({"passages": int(traits.passages), "passages_source": PASSAGES_MEASURED}
-               if traits.passages else {})
     return {"order": rec.ranking,
             "order_source": "measured" if traits.measured else "flow",
             "order_recommended": rec.engine, "order_shape": rec.shape,
             # the rule that put the recommended engine first (fitness ENG-2/3/4), for the record
             "order_rule": getattr(rec.fit_of(rec.engine), "rule", "") or "",
             "order_table": rec.table_version,
-            "order_reasons": {f.engine: f.reason for f in rec.fits},
-            # each engine whose own declared turf marks this case weak or outside (ENG-10 never moves a run to one)
-            "order_turf": {f.engine: f.turf for f in rec.fits if getattr(f, "turf", "") in ("weak", "outside")},
-            **counted}
+            "order_reasons": {f.engine: f.reason for f in rec.fits}}
 
 
 async def seed_measured_order(state: Mapping, *, timeout_s: float = ORDER_WAIT_S) -> dict:
@@ -170,8 +151,9 @@ async def seed_measured_order(state: Mapping, *, timeout_s: float = ORDER_WAIT_S
     return {**record_of(state), **info} if info else {}
 
 #: Engine provenance values, as the application seeds them (see pipeline_run). `user_direct` and
-#: `suggested_confirmed` are the intake's own words; `dispute` and `system` are the run's.
-SOURCE_USER = "user_direct"
+#: `suggested_confirmed` are the intake's own words (state_factory.engine_provenance writes them; the user's
+#: `user_direct` needs no constant here: any source not switchable is never switched); `dispute` and `system`
+#: are the run's.
 SOURCE_SUGGESTED = "suggested_confirmed"
 SOURCE_DISPUTE = "dispute"
 SOURCE_SYSTEM = "system"
@@ -293,8 +275,6 @@ GATE_LEVERS: dict[str, dict[str, str]] = {
     "cad_fidelity": {},
     "solvability": {},
     "boundary_types": {},
-    # CFDREQ-27: no setting lifts a wall-function layer laid under much thinner cells - the next engine builds it
-    "wall_function_layer": {},
     # CFDREQ-28: a layer stack kept on too little of the wall is laid the same again by a rebuild on the same engine
     "layer_stack": {},
 }
@@ -302,7 +282,6 @@ GATE_LEVERS: dict[str, dict[str, str]] = {
 _REASON_BY_GATE: dict[str, str] = {
     "cad_fidelity": "its mesh did not follow your CAD closely enough",
     "port_areas": "an opening came out a different size from the one you confirmed",
-    "wall_function_layer": "its wall-function first layer sat under much thinner cells over too much of the wall",
     "layer_stack": "its boundary-layer stack was kept on too little of the wall",
 }
 #: The engines whose next attempt is planned by rules alone on a kept route (GATE_LEVERS speaks for them). Not the hex
@@ -405,22 +384,6 @@ def _bound_elsewhere(facts: Mapping) -> bool:
     return bool(misses) and all(m.get("bound_elsewhere") for m in misses)
 
 
-#: CFDREQ-27: the refusals that never move an EXTERNAL run to another engine. Once cfMesh refined the external wake
-#: (CFDREQ-28) it became the same external mesh, and the wall-function gate sent bodies to it for nothing (abc 00000646:
-#: 3.8 min more, the same mesh delivered); the layer stack's own gate (layer_stack) still moves them
-EXTERNAL_STAYS = frozenset({"wall_function_layer"})
-
-
-def stays_on_external(state: Mapping) -> bool:
-    """CFDREQ-27: the attempt that just failed is an external flow refused by a gate in EXTERNAL_STAYS - the ladder
-    keeps the run on its engine and the sound mesh is delivered with the refusal said."""
-    from meshpipeline.engines.capability import flow_of
-    if state.get("executor_success"):
-        return False
-    return (str(state.get("executor_failed_gate") or "") in EXTERNAL_STAYS
-            and flow_of(state.get("purpose", "")) == "external")
-
-
 def refusal_without_lever(state: Mapping) -> bool:
     """The attempt that just failed was refused by a gate this engine's next attempt cannot answer."""
     if state.get("executor_success"):
@@ -496,26 +459,36 @@ def _row_words(c: Mapping) -> str:
     label = str(c.get("label") or c.get("key") or "a quality figure")
     m, t, op = c.get("measured"), _num_of(c.get("threshold")), str(c.get("op") or "")
     got = f"{_num_of(m):g}" if _num_of(m) is not None else str(m)
-    return f"{label} {got}" + (f" (our bar: {op} {t:g})" if t is not None and op else "")
+    return f"{label} {got}" + (f" (the bar: {op} {t:g})" if t is not None and op else "")
+
+
+#: Decision 2 (clean-out wave 4): where a code line points at the next step it is the real one - the chat, then the
+#: card's Proceed (application/final_result.GO_AGAIN says the same as a sentence of its own)
+_NEW_RUN = "the new run starts when you press Proceed on its card"
+
+
+def _go_again() -> str:
+    from meshpipeline.contracts.failure_cause import GO_AGAIN
+    return GO_AGAIN
 
 
 def _plain_concern(gate: str, q: Mapping, f: Mapping, proves: str) -> dict:
     """NODE-1: the concern of a refusal with no words of its own - the rows it measured with their numbers, else what
-    was not measured, else what the check proves - and a way on the user can type."""
+    was not measured, else what the check proves - and the real way on (decision 3: a plain notice, never a line telling
+    the user what to type)."""
     rows = [c for c in f.get("checks") or () if isinstance(c, Mapping)]
     unmeasured = [str(x) for x in f.get("unmeasured") or ()]
     if rows:
-        words = "This mesh is valid, but it misses our bar here: " + "; ".join(_row_words(c) for c in rows)
+        words = "This mesh is valid, but it misses the bar here: " + "; ".join(_row_words(c) for c in rows)
     elif unmeasured:
         words = (f"This mesh has no broken cells, but its {', '.join(unmeasured)} could not be measured, so it was not "
-                 "checked against our bar there")
+                 "checked against the bar there")
     elif proves:
         words = f"This mesh is valid, but one check was not met: {proves[0].lower()}{proves[1:]}"
     else:
-        words = "This mesh is valid, but one of our checks was not met"
+        words = "This mesh is valid, but one check was not met"
     concern = {"kind": GATE_CONCERN, "gate": gate, "rule": RULE_VALID_IS_DELIVERED, "words": words,
-               "way_on": "tell me in the chat what to change (a cell size in mm, or what must stay), and I mesh it "
-                         "again"}
+               "way_on": f"finer cells where it misses usually clear it; {_NEW_RUN}"}
     return concern
 
 
@@ -532,8 +505,7 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
             return None
         return {"kind": GATE_CONCERN, "gate": gate, "rule": RULE_VALID_IS_DELIVERED,
                 "words": "Every group you confirmed is in the mesh, but " + "; ".join(said),
-                "way_on": "set those groups' boundary types in your solver's case, or tell me in the chat what each "
-                          "one is and I mesh it again"}
+                "way_on": "set those groups' boundary types in your solver's case"}
     if gate == "cad_fidelity":
         # the record as the gate measured it: in the manifest's quality, or - when the check ran after another check
         # had refused the mesh, on a quality read before it (ENG-tmp4's later checks) - in the refusal's own facts.
@@ -558,8 +530,8 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
             return {"kind": GATE_CONCERN, "gate": gate, "last_resort": LAD_FAR_FROM_CAD,
                     "words": (f"About {worst * 100:.0f}% {what}: much of the part's shape is missing from this mesh. "
                               "No engine built a closer one, so this valid mesh is delivered as the best there was"),
-                    "way_on": "check the part is the one you meant to mesh, then ask for finer cells at the walls in "
-                              "your notes (a size in mm), or mesh it with its thin details removed"}
+                    "way_on": "check the part is the one you meant to mesh; finer cells at the walls, or the part with "
+                              "its thin details removed, usually bring the mesh closer to it"}
         from meshpipeline.engines.cad_fidelity import REBUILD
         verdict = _map(rec.get("verdicts"))
         by_volume = verdict.get("volume") == REBUILD and REBUILD not in (verdict.get("cad_to_mesh"),
@@ -571,8 +543,8 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
                  f"About {off * 100:.1f}% of the mesh's wall lies more than a cell off your CAD surface")
         return {"kind": GATE_CONCERN, "gate": gate, "words": words + ": thin parts or small details "
                 "there may be missing from the mesh",
-                "way_on": "ask for finer cells at the walls in your notes (a size in mm), or mesh the "
-                          "part with its thin details removed"}
+                "way_on": "finer cells at the walls, or the part with its thin details removed, usually bring the "
+                          "mesh closer to the CAD"}
     if gate == "port_areas":
         misses = [m for m in f.get("misses") or () if isinstance(m, Mapping)]
         if not misses:
@@ -583,8 +555,7 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         return {"kind": GATE_CONCERN, "gate": gate, "words": said[0].upper() + said[1:] + (
                     ": the mesh's opening is another face than the one you confirmed (a smaller hole inside it, "
                     "or a face beside it)" if elsewhere else ""),
-                "way_on": "check the opening on the geometry stage - its outline, or the size you typed "
-                          "for it - and run again"}
+                "way_on": "the opening's outline and size on the geometry stage decide the face it is built on"}
     if gate == "domain_extent":
         return _extent_concern(f)
     if gate == "quality_floor" and f.get("unmeasured"):
@@ -596,8 +567,8 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         said = ", ".join(str(x) for x in f.get("unmeasured") or ()) or "some cell-shape figures"
         return {"kind": GATE_CONCERN, "gate": gate,
                 "words": (f"This mesh has no broken cells, but its {said} could not be measured, so it was not "
-                          "checked against our cell-shape bar there"),
-                "way_on": "run your solver's own mesh check before you start, or mesh it again"}
+                          "checked against the cell-shape bar there"),
+                "way_on": "run your solver's own mesh check before you start"}
     if gate == "quality_floor":
         # only PLAIN cell shape: a missing wall, a crashed or timed-out build, missing layers, or an
         # unmeasured bar is refused as it always was
@@ -609,11 +580,11 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
             return None
         skew = _num_of(q.get("skew_fraction")) or 0.0
         return {"kind": GATE_CONCERN, "gate": gate,
-                "words": (f"Some cells are more skewed than we deliver as a clean mesh: worst "
-                          f"non-orthogonality {nonortho:.0f} degrees, {skew * 100:.2g}% of the faces past our "
+                "words": (f"Some cells are more skewed than a clean mesh allows: worst "
+                          f"non-orthogonality {nonortho:.0f} degrees, {skew * 100:.2g}% of the faces past the "
                           "skew bar"),
-                "way_on": "run the solver with non-orthogonal correctors (2 or more), or ask for finer "
-                          "cells at the walls in your notes"}
+                "way_on": "run the solver with non-orthogonal correctors (2 or more); finer cells at the walls "
+                          "usually lower the skew"}
     if gate == "solvability" and f.get("disconnected"):
         # G8: an over-limit mesh whose fluid came out in pieces that do not connect - valid cells, said as that
         return {"kind": GATE_CONCERN, "gate": gate,
@@ -627,18 +598,8 @@ def _named_concern(gate: str, q: Mapping, f: Mapping) -> dict | None:
         return {"kind": GATE_CONCERN, "gate": gate,
                 "words": (f"The short trial solve of the pressure equation on this mesh did not "
                           f"converge{how}, although every cell check passed"),
-                "way_on": "start your solver with lower relaxation factors; if it still does not "
-                          "converge, ask for a finer mesh in your notes"}
-    if gate == "wall_function_layer":
-        # CFDREQ-27: the sound mesh kept when no other engine built a better one - its number said
-        jump = _num_of(f.get("under_jump_pct"))
-        if jump is None:
-            return None
-        # (the engine is chosen for the user: the way on never asks them to name one - RESULT-2)
-        return {"kind": GATE_CONCERN, "gate": gate,
-                "words": (f"The wall-function first layer sits under a cell more than twice thinner on {jump:.0f}% "
-                          "of the wall, so the y+ there is not the wall function's"),
-                "way_on": "ask for a resolved wall (y+ estimate of about 1) in your notes"}
+                "way_on": "start your solver with lower relaxation factors; a finer mesh usually helps if it "
+                          "still does not converge"}
     if gate == "layer_stack":
         # CFDREQ-28: the sound mesh kept when no other engine kept more of the stack - its share said. RESULT-3: ONE
         # coverage figure leads, the one the check judges, said as what it measures; the two looser shares the census
@@ -684,7 +645,7 @@ def _extent_concern(f: Mapping) -> dict:
              "The far-field box could not be measured against the size you asked for")
     return {"kind": GATE_CONCERN, "gate": "domain_extent",
             "words": words + ". The flow near the box edge may feel the edge more than you planned",
-            "way_on": "type the box size again in your notes, and check the part's size and units on the setup"}
+            "way_on": "check the box size asked for and the part's size and units on the setup"}
 
 
 #: The caveat kind a sound mesh delivered on a refusal no retry could change carries (LAD-cfd-8).
@@ -804,13 +765,9 @@ class Rung:
     same_contract: bool
     #: what would differ from the approved mesh, in plain words (empty iff same_contract)
     changes: tuple[str, ...] = ()
-    #: the only differences are the KIND of mesh - its file format and its cell type - with every
-    #: requested layer, wall fit, plan requirement and setting kept (_kind_changes; rule SW-16)
-    kind_only: bool = False
 
     def as_dict(self) -> dict:
-        return {"engine": self.engine, "same_contract": self.same_contract,
-                "changes": list(self.changes), "kind_only": self.kind_only}
+        return {"engine": self.engine, "same_contract": self.same_contract, "changes": list(self.changes)}
 
 
 def engine_label(name: str, *, start: bool = False, article: str = "") -> str:
@@ -864,55 +821,40 @@ def _declared_evidence(state: Mapping, engine: str, *, form: str | None = None):
         geometry_form=(form if form is not None else geometry_form_of_state(state)) or None)
 
 
-# #
-# the passages the case holds
-# #
+def _upload_format(state: Mapping) -> str:
+    """The contracts key of the format the user uploaded ('' when the run names no file): the upload's own name
+    first - the materialised file of an ECXML upload is the STEP or STL made from it."""
+    from pathlib import PurePath
 
-#: Where a run's passage count came from: the last attempt's own staging (what the mesher saw),
-#: or the measurement at the start of the run (cad/shape_traits: `passages`).
-PASSAGES_STAGED = "staged"
-PASSAGES_MEASURED = "measured"
-
-
-def passages_of(state: Mapping) -> int | None:
-    """HOW MANY SEPARATE FLUID PASSAGES the run's case holds, as its ladder record carries it - the
-    count every engine's declared capability is held to (FlowSupport.max_passages). None when
-    nothing has counted them: then no engine is ruled out for it."""
-    n = record_of(state).get("passages")
-    return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else None
-
-
-def with_staged_passages(state: Mapping) -> Mapping:
-    """The state with its ladder record carrying the passage count the LAST ATTEMPT'S OWN STAGING
-    read (cad/fluid_passages.staged_passage_count, beside the case in the attempt workspace) - the
-    count the mesher itself saw, so it outranks the start-of-run measurement. Unchanged when the
-    attempt left no reading."""
-    from meshpipeline.cad.fluid_passages import staged_passage_count
-    ws = str(state.get("openfoam_workspace") or "")
-    n = staged_passage_count(ws) if ws else None
-    if n is None:
-        return state
-    rec = record_of(state)
-    if rec.get("passages") == n and rec.get("passages_source") == PASSAGES_STAGED:
-        return state
-    return {**state, "engine_ladder": {**rec, "passages": n, "passages_source": PASSAGES_STAGED}}
+    from meshpipeline.contracts.intake_formats import format_for_suffix
+    geo = state.get("geometry") if isinstance(state.get("geometry"), Mapping) else {}
+    ref = geo.get("ref") if isinstance(geo.get("ref"), Mapping) else {}
+    for name in (ref.get("original_filename"), ref.get("suffix_hint"), geo.get("local_path")):
+        text = str(name or "").strip()
+        if text:
+            fmt = format_for_suffix(text.lower() if text.startswith(".") else PurePath(text).suffix.lower())
+            if fmt is not None:
+                return fmt.key
+    return ""
 
 
-def covers_case(engine: str, state: Mapping) -> bool:
-    """Whether one job of `engine` meshes the case's passages (capability.covers_passages)."""
-    from meshpipeline.engines.capability import covers_passages, flow_of
+def reads_the_upload(engine: str, state: Mapping) -> bool:
+    """Whether `engine` can read the file this run was started from. An engine that reads only its own formats
+    (EngineSpec.reads_source_formats: the snap grid reads ECXML alone) is no rung and no taker on any other upload -
+    nor on a run that names no file: a switch to it would spend the run's attempt on an engine that cannot open the
+    part (lead decision 6, wave 5: the kept CHT ladder moves to the snap grid only on an ECXML upload)."""
     from meshpipeline.engines.registry import get_spec
     try:
-        spec = get_spec(engine)
+        reads = tuple(get_spec(engine).reads_source_formats or ())
     except Exception:  # noqa: BLE001 - an unknown engine is judged by everything else, not this
         return True
-    return covers_passages(spec, flow_of(state.get("purpose", "")), passages_of(state))
+    return not reads or _upload_format(state) in reads
 
 
 #: INT-tmp29: an engine whose OWN declared turf marks the case weak or outside on the facts the request itself carries
 #: (the flow, the file's form, the geometry kind) is no rung and no taker - its weak spot there is where its capability
-#: has no delivered evidence (the hex core and a triangle file in internal flow), so a run is never moved to it on its
-#: own, as ENG-10 never moves one there for the notes' asks. The engine a user names or confirms is untouched.
+#: has no delivered evidence, so a run is never moved to it on its own. The engine a user names or confirms is
+#: untouched.
 
 
 def turf_holds_back(engine: str, state: Mapping, *, form: str | None = None) -> bool:
@@ -938,12 +880,6 @@ def turf_holds_back(engine: str, state: Mapping, *, form: str | None = None) -> 
     return verdict(spec, flow, facts).severity != TURF_HOME
 
 
-def held_back_by_passages(state: Mapping, *, exclude: tuple[str, ...] = ()) -> list[str]:
-    """The engines, in ladder order, that would take the whole approved request but for the case's
-    passages: one job of them meshes fewer than the case holds."""
-    return [n for n in _admitting(state, exclude=exclude) if not covers_case(n, state)]
-
-
 def _admitting(state: Mapping, *, form: str | None = None,
                exclude: tuple[str, ...] = ()) -> list[str]:
     from meshpipeline.engines.capability import flow_of
@@ -952,16 +888,16 @@ def _admitting(state: Mapping, *, form: str | None = None,
     return [n for n in fallback_order(flow_of(state.get("purpose", "")), state)
             if n in implemented and n not in exclude
             and not get_spec(n).admit(_declared_evidence(state, n, form=form))
-            and not turf_holds_back(n, state, form=form)]       # INT-tmp29
+            and not turf_holds_back(n, state, form=form)        # INT-tmp29
+            and reads_the_upload(n, state)]
 
 
 def able_engines(state: Mapping, *, form: str | None = None,
                  exclude: tuple[str, ...] = ()) -> list[str]:
     """Every implemented engine, in ladder order, that admits the WHOLE approved request - the
     boundaries, the geometry kind and the file's form (or `form`, when asking what another file
-    would allow) - and whose declaration meshes as many separate passages as the case holds. The
-    one answer the ladder, the refusal note and the closing offer all give."""
-    return [n for n in _admitting(state, form=form, exclude=exclude) if covers_case(n, state)]
+    would allow). The one answer the ladder, the refusal note and the closing offer all give."""
+    return _admitting(state, form=form, exclude=exclude)
 
 
 def takers_by_form(state: Mapping) -> dict[str, list[str]]:
@@ -1072,27 +1008,6 @@ def _changes(approved_spec, spec, layers: LayerRequest) -> tuple[str, ...]:
     return tuple(out)
 
 
-#: Failures that leave NO mesh at all: a time-out, a crash, a run that never built (rule SW-16 moves
-#: a system-picked engine's run across mesh kinds on these, as on a broken mesh)
-_NO_MESH_CAUSES = frozenset({FailureCause.ENGINE_TIMED_OUT.value, FailureCause.ENGINE_CRASHED.value,
-                             FailureCause.NOT_BUILT.value})
-
-
-def _kind_changes(approved_spec, spec) -> tuple[str, ...]:
-    """The changes _changes states that are only the KIND of mesh - its file format and its cell
-    type (rule SW-16) - in the same words."""
-    a, c = approved_spec.delivered_mesh, spec.delivered_mesh
-    if a is None or c is None:
-        return ()
-    out: list[str] = []
-    if spec.export_formats[:1] != approved_spec.export_formats[:1]:
-        out.append(f"you would get {_format_words(spec)} instead of "
-                   f"{_format_words(approved_spec)}")
-    if c.cells != a.cells:
-        out.append(_cells_change(spec, approved_spec))
-    return tuple(out)
-
-
 def _plan_changes(spec, layers: LayerRequest, requirements: tuple[str, ...]) -> list[str]:
     """What the approved PLAN builds that this engine's declaration does not (plan_requirements),
     in plain words - beyond what _changes already says about layers the request asked for."""
@@ -1151,17 +1066,15 @@ def ladder(state: Mapping) -> list[Rung]:
             continue            # it cannot build what was declared: not a rung at all
         if turf_holds_back(name, state):
             continue            # INT-tmp29: its own weak spot (no delivered evidence there): never moved to on its own
-        if not covers_case(name, state):
-            # one job of it meshes fewer separate passages than the case holds: it would refuse
-            # the case before meshing (snappyHexMesh fills the one its seed point is in)
-            continue
+        if not reads_the_upload(name, state):
+            continue            # it cannot open the uploaded file (the snap grid and a STEP upload): never a rung
         changes = list(_changes(approved_spec, spec, layers))
         changes += _plan_changes(spec, layers, requirements)
         if not _params_carry_over(state, spec):
-            changes.append(f"{engine_label(name)}'s own settings would take their defaults")
-        kind = _kind_changes(approved_spec, spec)
-        rungs.append(Rung(name, not changes, tuple(changes),
-                          kind_only=bool(changes) and set(changes) <= set(kind)))
+            # (said of the rung's engine, which every line using `changes` names first: engine_label is a description -
+            # "cube mesh, one per region" - so a possessive of it read broken)
+            changes.append("its own settings would take their defaults")
+        rungs.append(Rung(name, not changes, tuple(changes)))
     return rungs
 
 
@@ -1209,7 +1122,7 @@ def classify(state: Mapping) -> Failure | None:
             # delivered with the note when the ladder is spent (LAD-cfd-3)
             return Failure(NEVER, "resolution_short",
                            "the mesh is sound but has fewer cells across its narrowest passage "
-                           "than our floor", StopClass.CHECK_FAILED.value)
+                           "than the floor", StopClass.CHECK_FAILED.value)
         if _rp.note_caveats(state.get("requirement_caveats")):
             return Failure(NEVER, "over_cell_limit",
                            "the mesh is sound and bigger than one job is built to",
@@ -1310,8 +1223,7 @@ def another_engine_takes_over(state: Mapping) -> bool:
         failure = classify(state)
         if failure is None or failure.kind == NEVER:
             return False
-        st = with_staged_passages(state)
-        return bool(decide(st, record=with_attempt(st, failure)).switch_to)
+        return bool(decide(state, record=with_attempt(state, failure)).switch_to)
     except Exception:  # noqa: BLE001 - a question the ladder cannot answer keeps the run's end
         logger.warning("engine ladder: could not tell whether another engine takes over", exc_info=True)
         return False
@@ -1476,38 +1388,10 @@ class Decision:
     switch_to: str = ""
     why: str = ""               # the policy reason, for the log and the record
     failure: Failure | None = None
-    #: what the engine switched to changes about the mesh (SW-16: its kind), said to the user
-    changes: tuple[str, ...] = ()
 
     @property
     def switch(self) -> bool:
         return bool(self.switch_to)
-
-
-def remaining_seconds(state: Mapping, *, now: float) -> float:
-    from meshpipeline.application.pipeline_budget import effective_deadline
-    ends = [float(v) for v in (state.get("builder_deadline_epoch"), state.get("pipeline_deadline_epoch"))
-            if isinstance(v, (int, float)) and not isinstance(v, bool) and float(v) > 0]
-    # the pipeline's deadline as progress has moved it (application/pipeline_budget); the builder's
-    # own budget is the model loop's and is never moved
-    pipe = state.get("pipeline_deadline_epoch")
-    # ...and the builder's is MODEL time: the seconds spent in native mesh runs are given back, as
-    # agents/builder/budget.settle gives them back (a long, watched mesh never spends it)
-    from meshpipeline.contracts.progress_clock import native_seconds
-    native = native_seconds()
-    ends = [effective_deadline(e) if e == pipe else e + native for e in ends]
-    # TIME-tmp1: and the flow run's one clock, which progress never moves (contracts/run_clock) - the attempt now
-    # running is told ITS SHARE as its deadline, before it plans (the hex core's time budget, LAD-cfd-21), so it plans
-    # to fit it; with no attempt open, the bound's end
-    from meshpipeline.contracts import run_clock
-    try:
-        _root = None if state.get("user_dispute") else run_clock.root_of_job(str(state.get("job_id") or ""))
-        clock_end = None if _root is None else (run_clock.current_share_by(_root) or run_clock.ends_at(_root))
-    except Exception:  # noqa: BLE001 - a clock not read leaves the other ends
-        clock_end = None
-    if clock_end is not None:
-        ends.append(clock_end)
-    return (min(ends) - now) if ends else float("inf")
 
 
 def run_clock_spent(state: Mapping, *, now: float | None = None) -> bool:
@@ -1580,47 +1464,18 @@ def decide(state: Mapping, *, record: Mapping, now: float | None = None) -> Deci
     open_rungs = [r for r in ladder({**state, "engine_ladder": record})
                   if r.same_contract and r.engine not in tried
                   and not _measures_its_input(r.engine)]
-    if open_rungs and stays_on_external(state):
-        # CFDREQ-27 on an external flow: the run is never moved (as before cfMesh refined the external wake) - the
-        # sound mesh is delivered with the refusal said (rulebook 98)
-        open_rungs = []
     _facts = state.get("executor_failure_facts")
     _past_hard = past_hard_non_ortho(_facts if isinstance(_facts, Mapping) else None) is not None
     if not open_rungs and refusal_without_lever(state) and not _past_hard:
-        # LAD-cfd-8: a sound mesh the gate refused is better than another KIND of mesh; with no
-        # same-contract engine left, the route delivers it with the refusal said. Not past the solver's hard
-        # non-orthogonality (LAD-cfd-11): that mesh is solver-unsafe and never kept, so the next ranked engine is
-        # tried even with another kind of mesh (SW-16, below)
+        # LAD-cfd-8: with no same-contract engine left, the route delivers the sound mesh the gate refused with the
+        # refusal said. Not past the solver's hard non-orthogonality (LAD-cfd-11): that mesh is solver-unsafe and never
+        # kept, so the run ends on what else it holds
         return Decision(why="no untried engine delivers the approved mesh, and nothing this engine "
                             "changes bears on the refusal", failure=failure)
-    if not open_rungs and (failure.kind == ENGINE or failure.cause in _NO_MESH_CAUSES):
-        # SW-16: THE SYSTEM'S OWN PICK MADE NO MESH, OR A BROKEN ONE (may_switch_on_its_own,
-        # above: never a user-named engine). The next engine in the same ranking (ENG-5) takes the
-        # run even when it delivers another KIND of mesh - its file format and cell type, never
-        # fewer layers, a worse wall fit, a lost requirement or a setting - and the user is told
-        # what changes. VMTK, the home engine for tubes, timed out on the Fluent aorta in every
-        # lab run and broke on sharp orifice plates, and the run had no rung to go to (e2e,
-        # 2026-10-20).
-        kind_rungs = [r for r in ladder({**state, "engine_ladder": record})
-                      if r.kind_only and r.engine not in tried
-                      and not _measures_its_input(r.engine)]
-        left = bcfg.MAX_BUILDER_RETRIES + 1 - int(state.get("retry_count", 0) or 0)
-        if kind_rungs and left >= 1:
-            target_rung = kind_rungs[0]
-            # NO CLOCK HERE either (D3, docs/RULES.md TIME-1): the time left never decides an SW-16
-            # switch; a next engine that runs past the run's guards is a guard trip (TIME-3)
-            return Decision(switch_to=target_rung.engine, failure=failure,
-                            changes=target_rung.changes,
-                            why="the system's own pick made no usable mesh, so the next ranked "
-                                "engine takes over with another kind of mesh")
     if not open_rungs:
-        st = {**state, "engine_ladder": record}
-        if [e for e in held_back_by_passages(st) if e not in tried]:
-            # the engines left would refuse the case: the run stays on the one that meshes it
-            return Decision(why=(f"no untried engine meshes {passages_of(st)} separate passages "
-                                 "in one job"), failure=failure)
         return Decision(why="no untried engine delivers the approved mesh", failure=failure)
-    # attempts left, the next one included (the reviewer-feedback bonus is not the ladder's)
+    # regular attempts left, the next one included (the extra attempt in BUILDER_MAX_TOTAL_ATTEMPTS is LAD-cfd-2's
+    # rung after a switch or the MESH-2 repair re-mesh, never this choice's)
     left = bcfg.MAX_BUILDER_RETRIES + 1 - int(state.get("retry_count", 0) or 0)
     if left < 1:
         return Decision(why="no regular attempt is left", failure=failure)
@@ -1656,32 +1511,21 @@ def decide(state: Mapping, *, record: Mapping, now: float | None = None) -> Deci
         "the shared attempts go to the untried engine"), failure=failure)
 
 
-def with_switch(record: Mapping, *, attempt: int, frm: str, to: str, failure: Failure,
-                why: str, changes: tuple[str, ...] = ()) -> dict:
+def with_switch(record: Mapping, *, attempt: int, frm: str, to: str, failure: Failure, why: str) -> dict:
     rec = dict(record)
     switches = [dict(s) for s in (rec.get("switches") or []) if isinstance(s, Mapping)]
     if not any(int(s.get("attempt", -1)) == attempt for s in switches):
         switches.append({"attempt": attempt, "from": frm, "to": to, "because": failure.cause,
-                         "kind": failure.kind, "reason": failure.reason, "why": why,
-                         **({"changes": list(changes)} if changes else {})})
+                         "kind": failure.kind, "reason": failure.reason, "why": why})
     rec["switches"] = switches
     return rec
 
 
-def switch_note(frm: str, to: str, failure: Failure, changes: tuple[str, ...] = ()) -> str:
+def switch_note(frm: str, to: str, failure: Failure) -> str:
     """The run box's one line for a new attempt on another engine (owner, 6 Dec): why, and what happens next. The
-    settings the user approved stay the same, so that is not said - only what changes is."""
-    if changes:
-        # SW-16: another kind of mesh - said plainly, before it is built
-        return (f"{engine_label(frm, start=True, article='the')} could not mesh this shape: {failure.reason} · trying "
-                f"{engine_label(to, article='a')} next, but {'; '.join(_unyou(c) for c in changes)}")
+    settings the user approved stay the same, so that is not said."""
     return (f"{engine_label(frm, start=True, article='the')} could not mesh this shape: {failure.reason} · trying "
             f"{engine_label(to, article='a')} next")
-
-
-def _unyou(change: str) -> str:
-    """'you would get X instead of Y' -> 'you will get X instead of Y' (the switch is happening)."""
-    return change.replace("you would get ", "you will get ", 1)
 
 
 def fresh_start_brief(frm: str, to: str, failure: Failure) -> str:
@@ -1695,10 +1539,9 @@ def fresh_start_brief(frm: str, to: str, failure: Failure) -> str:
 # #
 
 #: The failures prism layers commonly cause: folded or squeezed layer cells fail the cell-quality
-#: bars, the trial solve, and the review of layer coverage. Only these CAN earn a fewer-layers
+#: bars and the trial solve. Only these CAN earn a fewer-layers
 #: offer, and only with measured evidence that the layers were to blame (_layers_are_to_blame).
-_LAYER_SHAPED = frozenset({FailureCause.MESH_QUALITY.value, FailureCause.NOT_SOLVABLE.value,
-                           "review"})
+_LAYER_SHAPED = frozenset({FailureCause.MESH_QUALITY.value, FailureCause.NOT_SOLVABLE.value})
 
 
 def _layers_are_to_blame(state: Mapping) -> bool:
@@ -1725,51 +1568,14 @@ def _layers_are_to_blame(state: Mapping) -> bool:
                for c in (facts.get("checks") or []))
 
 
-def _review_failed_only_layers(state: Mapping) -> bool:
-    """The review's material findings are ALL about the layers. Fewer layers can only answer a
-    review whose every complaint that counts is about the layers: job e0fa8ad0 failed prism
-    coverage AND wake resolution, and was offered fewer layers - which does nothing for the wake.
-    A judged review (agents/reviewer/review_policy) counts what failed the run - its wrong-problem
-    findings; an unjudged record counts every axis that did not pass."""
-    rows = [f for f in (state.get("reviewer_axis_findings") or [])
-            if isinstance(f, Mapping) and f.get("passed") is False]
-    if any("blocking" in f for f in rows):
-        rows = [f for f in rows if f.get("blocking")]
-    failed = [str(f.get("axis_key") or "").lower() for f in rows]
-    return bool(failed) and all("layer" in k for k in failed)
-
-
-def stop_way_offer(state: Mapping) -> dict | None:
-    """INT-tmp45: the one offer of a failed attempt whose stop recorded its way forward (contracts/one_click, under
-    WAY_KEY in the stop's facts), or None."""
-    from meshpipeline.contracts.one_click import WAY_KEY, offer_of
-    facts = state.get("executor_failure_facts")
-    return offer_of(facts.get(WAY_KEY)) if isinstance(facts, Mapping) and facts.get(WAY_KEY) else None
-
-
-def region_way_offer(state: Mapping) -> dict | None:
-    """INT-tmp45: the optional offer of a delivered mesh whose fluid region is plainly not the part's inside
-    (INT-tmp41: its way back, on the mesh's quality record as region_way), or None."""
-    from meshpipeline.contracts.one_click import offer_of
-    manifest = state.get("mesh_manifest")
-    quality = manifest.get("quality") if isinstance(manifest, Mapping) else None
-    way = quality.get("region_way") if isinstance(quality, Mapping) else None
-    return offer_of(way, optional=True) if way else None
-
-
 def improvement_offer(state: Mapping) -> dict | None:
     """AN OPTIONAL IMPROVEMENT beside a DELIVERED mesh: when every point the review left open is
     about the near-wall layers, the same mesh with fewer layers - offered, never run. A mesh with
-    nothing left open, or open points elsewhere, carries no offer. A mesh whose fluid region is plainly not the
-    part's inside offers its way back first (INT-tmp45 on INT-tmp41): fewer layers on the wrong region helps nothing.
-    Never on Opus's run (S1)."""
+    nothing left open, or open points elsewhere, carries no offer. Never on Opus's run (S1)."""
     from meshpipeline.engines.registry import get_spec
     from meshpipeline.pipeline import opus_run
     if opus_run.owns(state):
         return None
-    region = region_way_offer(state)
-    if region is not None:
-        return region
     engine = str(state.get("engine") or "")
     open_points = [str(f.get("axis_key") or "").lower()
                    for f in (state.get("reviewer_axis_findings") or [])
@@ -1788,11 +1594,9 @@ def improvement_offer(state: Mapping) -> dict | None:
     return {"kind": "fewer_layers", "engine": engine, "same_contract": False, "optional": True,
             "layers_from": lr.count, "layers_to": fewer,
             "changes": [f"{fewer} near-wall layers instead of {lr.count}"],
-            "reply": f"use {fewer} layers",
-            "text": (f"Optional: the review's open points are all about the {lr.count} near-wall "
-                     f"layers. Fewer layers usually cover more of the wall - I can build the same "
-                     f"mesh with {fewer} layers instead (same boundaries, same units). Reply "
-                     f"\"use {fewer} layers\" if you want that run.")}
+            "text": (f"Optional: the review's open points are all about the {lr.count} near-wall layers. Fewer layers "
+                     f"usually cover more of the wall: the same mesh with {fewer} layers (same boundaries, same units) "
+                     f"is one way on. {_go_again()}")}
 
 
 def _fewer_layers(state: Mapping, engine: str, failure: Failure) -> dict | None:
@@ -1803,67 +1607,14 @@ def _fewer_layers(state: Mapping, engine: str, failure: Failure) -> dict | None:
     if (failure.cause not in _LAYER_SHAPED or not lr.count or lr.count < 2
             or dm is None or not dm.prism_layers or not _layers_are_to_blame(state)):
         return None
-    if failure.cause == "review" and not _review_failed_only_layers(state):
-        return None
     fewer = max(1, lr.count // 2)
-    # NAME THE CAUSE THAT HAPPENED. A review failure is a mesh that was built and passed every
-    # automatic check; telling that user the mesher "could not finish" it with their layers sent
-    # them to approve a change for a failure that never occurred.
-    why = (f"{engine_label(engine, start=True, article='the')} built the mesh and it passed every automatic check, but the "
-           f"review found its {lr.count} near-wall layers missing from the wall. Fewer layers "
-           "usually grow where a full stack cannot."
-           if failure.cause == "review" else
-           f"{engine_label(engine, start=True, article='the')} could not finish this mesh with the {lr.count} near-wall "
+    why = (f"{engine_label(engine, start=True, article='the')} could not finish this mesh with the {lr.count} near-wall "
            f"layers you asked for: {failure.reason}. Fewer layers usually fixes this.")
     return {"kind": "fewer_layers", "engine": engine, "same_contract": False,
             "layers_from": lr.count, "layers_to": fewer,
             "changes": [f"{fewer} near-wall layers instead of {lr.count}"],
-            "reply": f"use {fewer} layers",
-            "text": (f"{why} I can build the same mesh with {fewer} layers instead - same "
-                     f"boundaries, same units. Reply \"use {fewer} layers\" and I will set that "
-                     "run up.")}
-
-
-def _and(items: list[str]) -> str:
-    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
-
-
-def _per_job(st: Mapping, held: list[str], n: int) -> str:
-    """'takes only one passage per job' (or 'take', for several engines; 'fewer than n passages'
-    when one of them declares more than one) - what the held-back engines' declarations say."""
-    from meshpipeline.engines.capability import flow_of
-    from meshpipeline.engines.registry import get_spec
-    flow = flow_of(st.get("purpose", ""))
-    one = all((get_spec(e).max_passages_for(flow) or 1) <= 1 for e in held)
-    # WORD-tmp9: "takes" - an engine read as what it builds ("tube mesh") cannot "mesh" ("tube mesh meshes")
-    verb = "takes" if len(held) == 1 else "take"
-    return f"{verb} only one passage per job" if one else f"{verb} fewer than {n} passages per job"
-
-
-def _passages_offer(st: Mapping, engine: str, head: str, *, tried: set[str]) -> dict | None:
-    """THE OUT WHEN THE ONLY OTHER ENGINES WOULD REFUSE THE CASE: its openings lie on several
-    separate passages, and every untried engine that takes the request meshes fewer per job
-    (FlowSupport.max_passages). Switching to one would buy a certain refusal, so the user is told
-    so and given the two ways that work - one file per passage, which every engine can take, or
-    the same engine on the whole case again (only when one job of it meshes them all)."""
-    n = passages_of(st)
-    held = [e for e in held_back_by_passages(st) if e not in tried]
-    if not n or n < 2 or not held:
-        return None
-    names = _and([engine_label(e, article='the') for e in held])
-    me = engine_label(engine)
-    again = covers_case(engine, st) and bool(engine)
-    ways = ("Two ways on: split the file into one file per passage, each with its own openings, "
-            f"and upload them one at a time - {names} can mesh each of them too; or reply "
-            f"\"use {me}\" and I will run {engine_label(engine, article='the')} on the whole case again." if again else
-            "The way on: split the file into one file per passage, each with its own openings, "
-            f"and upload them one at a time - {names} can mesh each of them.")
-    return {"kind": "passages", "engine": engine if again else "", "same_contract": again,
-            "changes": [], "reply": f"use {me}" if again else "", "passages": n,
-            "held_back": held,
-            "text": (f"{head} The openings lie on {n} separate passages that do not connect, and "
-                     f"{names} {_per_job(st, held, n)}, so I did not switch to "
-                     f"{'it' if len(held) == 1 else 'them'}. {ways}").strip()}
+            "text": (f"{why} The same mesh with {fewer} layers (same boundaries, same units) is one way on. "
+                     f"{_go_again()}")}
 
 
 def offer(state: Mapping, record: Mapping) -> dict | None:
@@ -1871,10 +1622,8 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
     user's dispute: their own words already say the way on). In order: another engine
     that delivers the approved mesh (it could not be switched to - it was the user's engine, or
     the attempts or the time ran out), the same engine with fewer layers, then another engine
-    with the differences stated, then - when the only engines left would refuse the case's
-    separate passages - one file per passage or the same engine again; last, what the user can
-    change (NODE-2). Never a switch the user did not ask for. A stop that carries its own way forward (INT-tmp45: the user's to settle - the openings, a hole,
-    the part's CAD - which no engine changes) offers that way, before any engine. Never on Opus's run (S1): Opus's
+    with the differences stated; last, what the user can change (NODE-2). Each says the real next
+    step (the chat, then the card's Proceed: final_result.GO_AGAIN), never a typed reply. Never a switch the user did not ask for. Never on Opus's run (S1): Opus's
     own words say the way on there."""
     from meshpipeline.pipeline import opus_run
     if opus_run.owns(state):
@@ -1882,10 +1631,10 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
     failure = classify(state)
     if failure is None:
         return None
-    way = stop_way_offer(state)
-    if way is not None:
-        return way
-    if failure.kind == NEVER or engine_source(state) == SOURCE_DISPUTE:
+    if failure.kind in (NEVER, REVIEW) or engine_source(state) == SOURCE_DISPUTE:
+        # (pipeline D4) a review never fails a run (VER-5): a failed run with a review FAIL failed on its measured
+        # limits, which the run's own account says - the review is never blamed for it, and the run gets exactly the
+        # offer it would have had with no review FAIL (none, as classify reads no failure there)
         return None
     engine = str(state.get("engine") or "")
     st = {**state, "engine_ladder": record}
@@ -1900,11 +1649,6 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
            f"Neither {names[0]} nor {names[1]} could" if len(names) == 2 else
            f"None of {', '.join(names[:-1])} and {names[-1]} could")
     head = f"{who} mesh this shape: {failure.reason}."
-    if failure.cause == "review" and len(names) == 1:
-        # the mesh exists and passed every gate - "could not mesh this shape" says it does not. A
-        # review fails a run only when the mesh is the wrong problem (review_policy.WRONG_PROBLEM).
-        head = (f"{names[0][:1].upper()}{names[0][1:]} built a mesh that passed every automatic check, but the review found "
-                "it represents a different problem than you asked for.")
     by_design = refused_by_design(state)
     if by_design:
         # the run's own account already says what was refused and that nothing was built; the
@@ -1912,36 +1656,22 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
         head = ""
     if same:
         to = same[0].engine
-        why = ("Nothing was built, and I did not switch engines without asking." if by_design else
-               f"You chose {engine_label(engine, article='a')}, so I did not switch engines without asking."
+        why = ("Nothing was built, and the engine is not switched without asking." if by_design else
+               f"You chose {engine_label(engine, article='a')}, so the engine is not switched without asking."
                if not may_switch_on_its_own(state) else
                "There was no attempt or time left to try it in this run.")
         return {"kind": "engine", "engine": to, "same_contract": True, "changes": [],
-                "reply": f"use {engine_label(to)}",
                 "text": (f"{head} {engine_label(to, start=True, article='a')} can build the same mesh - same boundaries, "
-                         f"same units, same settings. {why} Reply \"use {engine_label(to)}\" "
-                         "and I will set that run up.").strip()}
+                         f"same units, same settings. {why} {_go_again()}").strip()}
     fewer = _fewer_layers(state, engine, failure)
     if fewer is not None:
-        held = [e for e in held_back_by_passages(st) if e not in tried]
-        if held and not rungs:
-            # say why no other engine was tried: they would refuse the case's passages
-            fewer = {**fewer, "text": (f"{fewer['text']} (No other engine was tried: the openings "
-                                       f"lie on {passages_of(st)} separate passages, and "
-                                       f"{_and([engine_label(e, article='the') for e in held])} "
-                                       f"{_per_job(st, held, passages_of(st) or 0)}.)")}
         return fewer
     if rungs:
         to = rungs[0].engine
         diff = "; ".join(rungs[0].changes)
-        return {"kind": "engine", "engine": to, "same_contract": False,
-                "changes": list(rungs[0].changes), "reply": f"use {engine_label(to)}",
+        return {"kind": "engine", "engine": to, "same_contract": False, "changes": list(rungs[0].changes),
                 "text": (f"{head} {engine_label(to, start=True, article='a')} can mesh it, but not exactly as you "
-                         f"approved: {diff}. I did not switch without asking. Reply "
-                         f"\"use {engine_label(to)}\" if that works for you.").strip()}
-    split = _passages_offer(st, engine, head, tried=tried)
-    if split is not None:
-        return split
+                         f"approved: {diff}. The engine is not switched without asking. {_go_again()}").strip()}
     if by_design:
         # NO ENGINE takes this file for this request: the out is the file - which form the
         # engines that admit this very request take, and how to get it
@@ -1950,21 +1680,18 @@ def offer(state: Mapping, record: Mapping) -> dict | None:
         flow, form = str(facts.get("flow") or ""), str(facts.get("form") or "")
         other = takers_by_form(state)
         return {"kind": "input", "engine": "", "same_contract": False, "changes": [],
-                "reply": "",
                 "text": (f"{who_can(flow, form, able=[], takers=other)} "
                          f"{way_on(flow, form, able=[], takers=other)}")}
     # NODE-2: EVERY ENGINE THAT TAKES THIS REQUEST WAS TRIED - the run still ends with a way on, never with nothing:
-    # what the user can change, said once (the next run is set up from the reply)
-    return {"kind": "change", "engine": "", "same_contract": False, "changes": [], "reply": "",
-            "text": (f"{head} No other engine takes this request as approved. To go on, say in this chat what to "
-                     "change - coarser sizes, fewer boundary layers, or a simpler setup - and the next run is "
-                     "set up from it.").strip()}
+    # what the user can change, said once, and the real next step (decision 2: the chat, then the card's Proceed)
+    return {"kind": "change", "engine": "", "same_contract": False, "changes": [],
+            "text": (f"{head} No other engine takes this request as approved. Coarser sizes, fewer boundary layers "
+                     f"or a simpler setup are the changes to try. {_go_again()}").strip()}
 
 
 def final_record(state: Mapping, *, succeeded: bool, system_failure: bool) -> dict:
     """The ladder record the run ends with: every attempt, every switch, the engine that built
     the delivered mesh, and - on a mesh failure - the one offer."""
-    state = with_staged_passages(state)
     failure = None if succeeded else classify(state)
     rec = with_attempt(state, failure)
     rec["delivered_by"] = str(state.get("engine") or "") if succeeded else ""
@@ -1999,8 +1726,8 @@ def attempts_account(record: Mapping) -> list[str]:
 #: RESULT-2: each delivery check by what it checks, as the user reads it (never its key: "the layer_stack check")
 CHECK_WORDS = {
     "layer_stack": "the boundary-layer check",
-    "wall_function_layer": "the wall-layer check",
     "quality_floor": "the cell-shape check",
+    "sicn_floor": "the element-quality check",
     "solvability": "the trial solve",
     "cad_fidelity": "the check against your CAD",
     "port_areas": "the openings check",
@@ -2011,18 +1738,11 @@ CHECK_WORDS = {
 def check_words(gate: str) -> str:
     """A delivery check in the user's words: 'the boundary-layer check' for layer_stack."""
     g = str(gate or "")
-    return CHECK_WORDS.get(g, f"the {g.replace('_', ' ')} check" if g else "one of our checks")
+    return CHECK_WORDS.get(g, f"the {g.replace('_', ' ')} check" if g else "one check")
 
 
 def _plain_why(why: str) -> str:
-    """An older record's why in plain words: 'the layer_stack check refused attempt 1's sound mesh, and no retry or
-    other engine could change that (LAD-cfd-8)' reads 'the boundary-layer check did not pass on it, and another try
-    with the same settings would not have changed that'."""
-    m = re.match(r"the (\w+) check refused attempt \d+'s sound mesh, and no retry or other engine could change that"
-                 r"(?: \([\w-]+\))?(.*)$", why)
-    if m:
-        why = (f"{check_words(m.group(1))} did not pass on it, and another try with the same settings would not have "
-               f"changed that{m.group(2)}")
+    """A record's why with its rule ids left out (RESULT-2: "(LAD-cfd-8)" is no word a user reads)."""
     return re.sub(r"\s*\((?:rule )?[A-Z]{2,}[\w-]*-\d+[a-z]?\)", "", why)
 
 
@@ -2047,34 +1767,20 @@ def delivered_note(record: Mapping) -> str:
         # chosen. What it is short of is the caveats' own lines above it, never their kinds' keys here
         # ("It is short of: gate_concern", dev-areen windsor, 3 Dec)
         why = _plain_why(str(picked.get("why") or "it measured best of this run's meshes"))
-        # SW-16: a mesh from an engine the run moved to across mesh kinds says what kind it is
-        kind = [str(c) for s in switches if str(s.get("to") or "") == by
-                for c in (s.get("changes") or []) if str(c).strip()]
         raw = str(picked.get("why") or "")
-        refused = bool(picked.get("refused")) or " check refused attempt " in raw
-        rules_why = not raw or " check refused attempt " in raw or "would not have changed that" in raw
-        if refused and rules_why and not kind and _meshes_built(record) <= 1:
+        rules_why = not raw or "would not have changed that" in raw
+        if picked.get("refused") and rules_why and _meshes_built(record) <= 1:
             # RESULT-1: THE ONE MESH THE RUN BUILT, a check refused and no retry could change: the check's own line and
             # the closing above say all of it - "this is the mesh from attempt 1" adds nothing but a contradiction. Never
             # Opus's own why (graph.opus_earlier_mesh_line): its last attempt built nothing, and that is the news
             return ""
-        text = (f"This is the mesh from attempt {picked.get('attempt')}, built with "
+        return (f"This is the mesh from attempt {picked.get('attempt')}, built with "
                 f"{engine_label(by, article='a')}: {why}.")
-        if kind:
-            text += (" It is another kind of mesh than the one approved: "
-                     + "; ".join(c.replace("you would get ", "you get ", 1) for c in kind) + ".")
-        return text
     if not switches:
         return ""
     first, last = switches[0], switches[-1]
     if by != str(last.get("to") or ""):
         return ""
-    changes = [str(c) for s in switches for c in (s.get("changes") or []) if str(c).strip()]
-    if changes:
-        return (f"The first engine, {engine_label(str(first.get('from')), article='the')}, could not mesh this "
-                f"shape ({first.get('reason')}), so this mesh was built with "
-                f"{engine_label(str(last.get('to')), article='a')} - same boundaries, same units, same settings "
-                f"you approved, but {'; '.join(c.replace('you would get ', 'you get ', 1) for c in changes)}.")
     return (f"The first engine, {engine_label(str(first.get('from')), article='the')}, could not mesh this shape "
             f"({first.get('reason')}), so this mesh was built with "
             f"{engine_label(str(last.get('to')), article='a')} - same boundaries, same units, same settings "
@@ -2104,11 +1810,6 @@ async def node_engine_fallback(state: PipelineState) -> dict:
     seeded = await seed_measured_order(state)
     if seeded:
         state = {**state, "engine_ladder": seeded}
-    # THE PASSAGES THE MESHER SAW: the attempt that just ended staged the case and counted its
-    # separate passages; no engine that meshes fewer per job is a rung after that
-    staged = with_staged_passages(state)
-    if staged is not state:
-        state = {**state, "engine_ladder": dict(staged["engine_ladder"])}
     failure = classify(state)
     record = with_attempt(state, failure)
     decision = decide(state, record=record)
@@ -2119,8 +1820,7 @@ async def node_engine_fallback(state: PipelineState) -> dict:
         return {"engine_ladder": record, **_ladder_step(state, attempt=attempt)}
 
     frm, to = str(state.get("engine") or ""), decision.switch_to
-    record = with_switch(record, attempt=attempt, frm=frm, to=to,
-                         failure=decision.failure, why=decision.why, changes=decision.changes)
+    record = with_switch(record, attempt=attempt, frm=frm, to=to, failure=decision.failure, why=decision.why)
     if decision.failure.stepped_aside:
         logger.warning("node_engine_fallback: %s stepped aside (%s) - attempt %d moves to %s, which delivers the same "
                        "approved mesh - job_id=%s", frm, decision.failure.reason, attempt, to, job_id)
@@ -2128,8 +1828,7 @@ async def node_engine_fallback(state: PipelineState) -> dict:
         logger.warning("node_engine_fallback: %s could not mesh this shape (%s: %s) - attempt %d "
                        "moves to %s, which delivers the same approved mesh - job_id=%s",
                        frm, decision.failure.kind, decision.failure.cause, attempt, to, job_id)
-    await _publish(job_id, switch_note(frm, to, decision.failure, decision.changes),
-                   f"fallback:{attempt}")
+    await _publish(job_id, switch_note(frm, to, decision.failure), f"fallback:{attempt}")
     _log_selection(job_id, {
         "chosen": to, "source": "fallback", "from": frm,
         "because": decision.failure.cause, "failure_kind": decision.failure.kind,
@@ -2188,15 +1887,14 @@ def _ladder_step(state: Mapping, *, attempt: int, switch_to: str = "") -> dict:
 
 __all__ = ["ENGINE", "FIXABLE", "NEVER", "REQ_PRISM_LAYERS", "REQ_WAKE", "REVIEW",
            "SOURCE_DISPUTE", "SOURCE_SUGGESTED",
-           "SOURCE_SYSTEM", "SOURCE_USER", "Decision", "Failure", "LayerRequest", "Rung",
+           "SOURCE_SYSTEM", "Decision", "Failure", "LayerRequest", "Rung",
            "able_engines", "approved_engine", "attempts_account", "attempts_made", "classify",
            "decide",
            "plan_requirements", "uncovered",
            "delivered_note", "engine_source", "fallback_order", "fresh_start_brief",
            "final_record", "ladder", "layer_request", "may_switch_on_its_own", "measure_order",
            "measured_ranking", "mesher_started", "moves_on_from_broken_mesh", "broken_cells",
-           "seed_measured_order", "PASSAGES_MEASURED", "PASSAGES_STAGED", "another_engine_takes_over", "covers_case",
-           "held_back_by_passages", "passages_of", "with_staged_passages",
-           "node_engine_fallback", "offer", "refused_by_design", "region_way_offer", "remaining_seconds", "run_clock_spent", "stop_way_offer", "switch_note", "takers_by_form", "tried_engines",
+           "seed_measured_order", "another_engine_takes_over",
+           "node_engine_fallback", "offer", "reads_the_upload", "refused_by_design", "run_clock_spent", "switch_note", "takers_by_form", "tried_engines",
            "with_attempt",
            "with_switch"]

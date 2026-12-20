@@ -24,6 +24,7 @@ const state = {
   userId: "",           // identity for this page load (the saved one, api/client.js)
   runOrigins: {},       // job id -> the conversation it came from, for every run this page began
   opus: false,          // Opus owns this conversation's part (the server's engineer_chat.owns, as it last said)
+  opusOf: {},           // conversation id -> what the server last said of its owner, while this page is open
 };
 
 export const get = {
@@ -58,7 +59,10 @@ export function watch(key, fn) {
 export const set = {
   sessionId(v) {
     const b = state.sessionId; state.sessionId = v || null;
-    if (state.sessionId !== b) state.opus = false;   // another conversation: the server says again whose part it is
+    // another conversation: whose part it is is what the server last said of THAT one on this page (a run page reopened
+    // on a part already known as Opus's never goes back to the older inputs before the server says otherwise), and
+    // false for one it has not spoken of yet
+    if (state.sessionId !== b) state.opus = !!(state.sessionId && state.opusOf[state.sessionId]);
     changed("sessionId", b);
   },
   jobId(v) { const b = state.jobId; state.jobId = v || null; changed("jobId", b); },
@@ -66,7 +70,10 @@ export const set = {
   outcomeMessage(v) { state.outcomeMessage = v || ""; },
   laneCursor(v) { state.laneCursor = v || null; },
   userId(v) { state.userId = v || ""; },
-  opus(v) { state.opus = !!v; },
+  opus(v) {
+    state.opus = !!v;
+    if (state.sessionId) state.opusOf[state.sessionId] = state.opus;
+  },
 };
 
 /** The statuses a run cannot leave. One exported set, so the deep link, the poller and the

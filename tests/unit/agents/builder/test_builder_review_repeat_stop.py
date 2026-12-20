@@ -1,5 +1,5 @@
-# Responsibility: Verify a builder stop ends the run on the review already reached, spending no attempt.
-# Boundaries: node_builder's patch and the graph's route after it; the driver's detection is tested in engines/.
+# Responsibility: Verify the one builder stop left (Opus asked the user) ends the run, and that an ordinary build - a retry that authored the same case included - carries no stop (wave 5 B, reviewer D1: the review-repeat stop is gone since VER-5).
+# Boundaries: node_builder's patch and the graph's route after it.
 from __future__ import annotations
 
 import asyncio
@@ -10,7 +10,6 @@ import pytest
 import meshpipeline.agents.builder.agent as agent
 import meshpipeline.agents.builder.attempt_capture as attempt_capture
 import meshpipeline.agents.builder.invoke as invoke
-from meshpipeline.agents.builder.driver_run import STOP_REVIEWED_CASE_REPEATS
 from meshpipeline.pipeline.graph import route_after_builder
 
 
@@ -24,12 +23,9 @@ def _notes(published) -> list[str]:
     return [c["text"] for p in published for c in p.calls if c["method"] == "anote"]
 
 
-def _driver(stop: bool, called: list):
+def _driver(called: list):
     async def _drive(workspace, state, *, job_id, publish, source_path, run):
         called.append(workspace)
-        if stop:
-            return False, STOP_REVIEWED_CASE_REPEATS, run.outcome(
-                produced_deliverable=False, failure_marker=STOP_REVIEWED_CASE_REPEATS)
         # an ordinary build leaves its mesh on disk (snappy's declared deliverable marker): only a
         # mesh on disk is announced as "Mesh built"
         (workspace / "constant" / "polyMesh").mkdir(parents=True, exist_ok=True)
@@ -68,26 +64,10 @@ def _review_retry(tmp_path, **over) -> dict:
     return st
 
 
-def test_a_stop_keeps_the_attempt_and_the_reviewed_mesh(tmp_path, monkeypatch, published):
-    called: list = []
-    st = _review_retry(tmp_path)
-    out = _run(st, _driver(True, called), monkeypatch)
-    assert called, "the driver never ran"
-    assert out["builder_stop"] == STOP_REVIEWED_CASE_REPEATS
-    # no attempt spent: the reviewed attempt's findings stay this run's latest
-    assert out["retry_count"] == 2
-    # the run ends pointing at the mesh the review judged, not at the empty retry workspace
-    assert out["openfoam_workspace"] == st["openfoam_workspace"]
-    assert route_after_builder({**st, **out}) == "__end__"
-    notes = _notes(published)
-    assert notes[-1].startswith("Stopping: the review asked for changes this rebuild cannot make")
-    assert not any(n.startswith("Mesh built") for n in notes)
-
-
 def test_an_ordinary_build_carries_no_stop(tmp_path, monkeypatch, published):
     called: list = []
     st = _review_retry(tmp_path)
-    out = _run(st, _driver(False, called), monkeypatch)
+    out = _run(st, _driver(called), monkeypatch)
     assert "builder_stop" not in out
     assert out["retry_count"] == 3
     assert out["openfoam_workspace"] != st["openfoam_workspace"]
@@ -97,17 +77,18 @@ def test_an_ordinary_build_carries_no_stop(tmp_path, monkeypatch, published):
 
 
 def test_only_a_declared_stop_marker_reaches_the_graph():
-    # a review's repeated case, and the AI mesh engineer's question to the user (it built nothing on purpose)
-    assert invoke._DRIVER_STOPS == frozenset({STOP_REVIEWED_CASE_REPEATS, invoke.STOP_ASKED_USER})
-    assert invoke.TurnOutcome(driver_stop=STOP_REVIEWED_CASE_REPEATS).repeats_reviewed_case
-    assert not invoke.TurnOutcome(driver_stop=STOP_REVIEWED_CASE_REPEATS).asked_user
-    assert not invoke.TurnOutcome(driver_stop="").repeats_reviewed_case
+    # the AI mesh engineer's question to the user (it built nothing on purpose) is the one stop left
+    assert invoke._DRIVER_STOPS == frozenset({invoke.STOP_ASKED_USER})
+    assert invoke.TurnOutcome(driver_stop=invoke.STOP_ASKED_USER).asked_user
     assert not invoke.TurnOutcome(driver_stop="").asked_user
+    assert not hasattr(invoke.TurnOutcome(), "repeats_reviewed_case")
+    import meshpipeline.agents.builder.driver_run as DR
+    assert not hasattr(DR, "STOP_REVIEWED_CASE_REPEATS") and not hasattr(DR, "review_caused_retry")
 
 
 def test_the_route_ends_on_a_stop_before_anything_else():
     # even with a stale provider marker in state, a stop is a decision already made
-    assert route_after_builder({"builder_stop": STOP_REVIEWED_CASE_REPEATS}) == "__end__"
+    assert route_after_builder({"builder_stop": invoke.STOP_ASKED_USER}) == "__end__"
     assert route_after_builder({"builder_stop": ""}) == "node_executor"
 
 
@@ -141,8 +122,8 @@ def test_the_graph_wires_an_end_after_the_builder():
                             g.END}
 
 
-# THE SAME STOP FOR EVERY ENGINE. An engine without a pre-mesh check (the tool loop) is caught after
-# its attempt: the case it authored is the one the review already saw.
+# A RETRY THAT AUTHORED THE SAME CASE AGAIN is no stop of its own: the no-op count says it (noop.assess), and no
+# review sends a validated mesh back here since VER-5 but a user's dispute, which asks for a new mesh.
 
 _CASE = {"system/blockMeshDict": "box 1 2 3\n", "system/snappyHexMeshDict": "layers 5\n"}
 
@@ -166,14 +147,12 @@ def _reviewed_case(st: dict) -> None:
         p.write_text(text)
 
 
-def test_a_retry_that_authored_the_reviewed_case_again_stops_for_any_engine(
-        tmp_path, monkeypatch, published):
+def test_a_retry_that_authored_the_reviewed_case_again_is_no_stop(tmp_path, monkeypatch, published):
     st = _review_retry(tmp_path)
     _reviewed_case(st)
     out = _run(st, _authoring_driver(_CASE, []), monkeypatch)
-    assert out["builder_stop"] == STOP_REVIEWED_CASE_REPEATS
-    assert out["retry_count"] == 2 and out["openfoam_workspace"] == st["openfoam_workspace"]
-    assert _notes(published)[-1].startswith("Stopping:")
+    assert "builder_stop" not in out and out["retry_count"] == 3
+    assert not any(n.startswith("Stopping:") for n in _notes(published))
 
 
 def test_a_retry_that_changed_the_case_goes_on(tmp_path, monkeypatch, published):
@@ -182,11 +161,3 @@ def test_a_retry_that_changed_the_case_goes_on(tmp_path, monkeypatch, published)
     changed = {**_CASE, "system/snappyHexMeshDict": "layers 3\n"}
     out = _run(st, _authoring_driver(changed, []), monkeypatch)
     assert "builder_stop" not in out and out["retry_count"] == 3
-
-
-def test_a_gate_retry_with_the_same_case_is_not_this_stop(tmp_path, monkeypatch, published):
-    # a gate's identical rejection has its own no-progress stop; this one is the review's
-    st = _review_retry(tmp_path, classifier_result={"error_source": "executor_fail"})
-    _reviewed_case(st)
-    out = _run(st, _authoring_driver(_CASE, []), monkeypatch)
-    assert "builder_stop" not in out

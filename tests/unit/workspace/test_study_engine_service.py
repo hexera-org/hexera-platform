@@ -295,7 +295,25 @@ def test_a_count_past_the_ceiling_is_held_and_a_mesh_past_it_is_delivered_with_a
     eng.run(1)
     row = eng.ledger.get_build(SID, 1)
     assert row["status"] == "notes" and "25,000,000 cells" in row["summary"]
-    assert "Not delivered" not in row["summary"] and "type a count" in row["summary"]
+    assert "Not delivered" not in row["summary"] and "It is delivered as built." in row["summary"]
+    assert "type" not in row["summary"]          # (wave-6 A1: a plain notice, no typed way on)
+
+
+@pytest.mark.parametrize("status", ["not_reviewed", "concerns"])
+def test_a_worker_build_nobody_reviewed_or_with_concerns_keeps_its_status_in_the_ledger(eng, status):
+    """Wave-6 A1 (end_to_end R1): an unreviewed worker build is "not_reviewed" and one a check refused is "concerns" in
+    its ledger row - never "notes" ("Passed with notes"), even past the cell ceiling."""
+    st = _study()
+    with press.study(st.id):
+        SS.start_round(st.id, why="map", briefs=_briefs(2))
+    eng.outcomes[1] = {"status": status, "facts": {"cells": 1000}, "caveat": "This mesh was not reviewed."}
+    eng.outcomes[2] = {"status": status, "facts": {"cells": 25_000_000}}
+    eng.run(1)
+    eng.run(2)
+    one, two = eng.ledger.get_build(SID, 1), eng.ledger.get_build(SID, 2)
+    assert one["status"] == status and "This mesh was not reviewed." in one["summary"]
+    assert two["status"] == status and "25,000,000 cells" in two["summary"]
+    assert "Passed" not in one["summary"] + two["summary"]
 
 
 def test_a_count_the_user_typed_lifts_the_ceiling(eng):
@@ -363,7 +381,7 @@ def test_a_silent_worker_is_taken_as_stalled_and_its_round_ends(eng):
     with press.study(st.id):
         SS.start_round(st.id, why="map", briefs=_briefs(1))
     SS.worker_started(st.id, 1)
-    clock.t += timedelta(seconds=SW.cfg.WORKER_SILENT_S + 60)
+    clock.t += timedelta(seconds=SS.WORKER_SILENT_S + 60)
     got = SS.get_study(st.id)
     w = got.rounds[0].workers[0]
     assert w.state == "failed" and "stalled" in w.doing

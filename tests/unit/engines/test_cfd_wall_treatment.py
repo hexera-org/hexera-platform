@@ -69,7 +69,7 @@ def test_ok_on_the_proposal_is_a_wall_function_ask_on_the_passage_s_own_diameter
     assert h == pytest.approx(2 * 50 * FC.NU["water"] / (1.0 * math.sqrt(f / 8)), rel=1e-9)
     said = MR.words(CR.with_conditions(MR.section("none"), {
         "request_txt": OK_INTERNAL, "intake_patches": PATCHES, "purpose": "internal_cfd"}))[0]
-    assert "(wall functions, y+ 30-300, our default)" in said and "accepted" not in said
+    assert "(wall functions, y+ 30-300, the default)" in said and "accepted" not in said
 
 
 @pytest.mark.parametrize("request_txt", [OK_INTERNAL, OK_EXTERNAL])
@@ -80,8 +80,8 @@ def test_conditions_nobody_typed_are_ours_never_the_users(request_txt):
     sec = CR.with_conditions(MR.section("none"), {"request_txt": request_txt, "intake_patches": PATCHES,
                                                   "purpose": "internal_cfd" if "Internal" in request_txt else "cfd"})
     line = MR.words(sec)[0]
-    assert line.startswith("From the flow conditions we assumed: y+ estimate of about 50 at the walls")
-    assert "our default" in line and "you accepted" not in line and "your flow conditions" not in line
+    assert line.startswith("From the default flow conditions (none were given): y+ estimate of about 50 at the walls")
+    assert "the default" in line and "you accepted" not in line and "your flow conditions" not in line
     assert MR.requirements_of(sec)["rows"][0]["proposed"] is True
 
 
@@ -90,9 +90,9 @@ def test_conditions_partly_typed_and_wholly_typed_say_whose_they_are():
             + FC.sentence("water at 20 °C", "1 m/s", "functions", internal=True, wall_said=False)
             + f" {FC.ACCEPTED_LEAD} the wall treatment.")
     sec = CR.with_conditions(MR.section("none"), {"request_txt": part, "intake_patches": PATCHES})
-    assert MR.words(sec)[0].startswith("From the flow conditions: ") and "our default" in MR.words(sec)[0]
+    assert MR.words(sec)[0].startswith("From the flow conditions: ") and "the default" in MR.words(sec)[0]
     sec = CR.with_conditions(MR.section("none"), {"request_txt": RESOLVED_INTERNAL, "intake_patches": PATCHES})
-    assert MR.words(sec)[0].startswith("From your flow conditions: ") and "our default" not in MR.words(sec)[0]
+    assert MR.words(sec)[0].startswith("From your flow conditions: ") and "the default" not in MR.words(sec)[0]
     assert MR.requirements_of(sec)["rows"][0]["proposed"] is False
 
 
@@ -267,24 +267,6 @@ def test_a_resolved_cfmesh_wall_grows_its_stack_to_the_core_never_thinner_than_a
     s2 = CR.cfmesh_strategy(_ask(RESOLVED_INTERNAL, "cfmesh"), {"n_layers": 2}, length_m=1.0)
     out2 = CR.cfmesh_layer_fit(_ask(RESOLVED_INTERNAL, "cfmesh"), s2, 3 * s2["first_layer_thickness"])
     assert out2["n_layers"] == 2
-
-
-def test_a_passage_under_twelve_cells_across_keeps_the_plans_stack_and_says_why():
-    # static_mixer_004: 4.0 wall cells across the narrowest 5%, 14 layers grown: 81 minutes of cartesianMesh, 179
-    # degrees, no mesh - where its 2-layer mesh had delivered
-    ask = _ask(RESOLVED_INTERNAL, "cfmesh")
-    s = CR.cfmesh_strategy(ask, {"n_layers": 2}, length_m=1.0)
-    wall = 200 * s["first_layer_thickness"]
-    out = CR.cfmesh_layer_fit(ask, s, wall, cells_across=4.0)
-    assert out["n_layers"] == 2
-    assert "4.0 wall cells across" in ask.layer_note and "plan's 2 layers were kept" in ask.layer_note
-    # at the floor and over it the stack grows as before
-    ask2 = _ask(RESOLVED_INTERNAL, "cfmesh")
-    s2 = CR.cfmesh_strategy(ask2, {"n_layers": 2}, length_m=1.0)
-    assert CR.cfmesh_layer_fit(ask2, s2, wall, cells_across=float(CR.GROW_MIN_CELLS_ACROSS))["n_layers"] > 2
-    ask3 = _ask(RESOLVED_INTERNAL, "cfmesh")
-    s3 = CR.cfmesh_strategy(ask3, {"n_layers": 2}, length_m=1.0)
-    assert CR.cfmesh_layer_fit(ask3, s3, wall, cells_across=None)["n_layers"] > 2
 
 
 def test_a_first_cell_thinner_than_asked_is_told_with_the_built_number(tmp_path):

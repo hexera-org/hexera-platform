@@ -44,9 +44,10 @@ CAR = {
                         "wrong-problem finding."}]}],
     "notes_remarks": ["From your notes: Of the 1 thing you asked for: 0 met, 1 not fully met. " + _YPLUS + "."],
     "engine_ladder": {"delivered_by": "bodyfit", "delivered_from": {
-        "attempt": 1, "refused": True,
-        "why": "the layer_stack check refused attempt 1's sound mesh, and no retry or other engine could change "
-               "that (LAD-cfd-8)"}},
+        "attempt": 1, "refused": "layer_stack",
+        # the why graph.py writes today (the older "check refused attempt N" sentence is no longer written)
+        "why": "the boundary-layer check did not pass on it, and another try with the same settings would "
+               "not have changed that"}},
 }
 
 SHELL = {
@@ -130,11 +131,6 @@ def test_the_fea_part_says_a_place_as_a_place():
     assert "limit none" not in text and "measured (99.12" not in text
     assert "5 elements at a sharp point in the CAD" in text and "At (99.12, 15, -75) mm" in text
     assert "Size: 28,180 elements, built on the standard machine." in text and "cells" not in text
-
-
-def test_counts_read_as_the_panel_rounds_them():
-    assert [fr.count_words(n) for n in (685, 9_412, 189_802, 777_717, 999_700, 1_551_069)] == [
-        "685", "9,412", "190k", "778k", "1 million", "1.55 million"]
 
 
 def test_a_record_with_no_noun_takes_the_routes():

@@ -1,4 +1,4 @@
-# Responsibility: Declare the evidence a VMTK review needs: the wall, the submitted lumen, the centerlines, the caps.
+# Responsibility: Declare the evidence a VMTK review needs: the wall, the centerlines, the caps.
 # Boundaries: requirements only - the spec publishes them and the review renderer enforces them.
 from __future__ import annotations
 
@@ -15,12 +15,6 @@ _RENDER_ARTIFACTS = (
         allowed_formats=(ArtifactFormat.GMSH_MSH,),
         purpose="the delivered mesh boundary - the wall the solver will see",
         required=True,
-    ),
-    RenderArtifactRequirement(
-        artifact_key="mesh_paths.lumen",
-        allowed_formats=(ArtifactFormat.VTK_VTP,),
-        purpose="the SUBMITTED lumen - the truth a smoothed-away wall is compared against",
-        required=False,
     ),
     RenderArtifactRequirement(
         artifact_key="mesh_paths.centerlines",

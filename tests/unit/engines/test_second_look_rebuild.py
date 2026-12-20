@@ -83,12 +83,12 @@ def test_the_second_looks_reply_is_never_empty_and_passes_the_guard():
     f = CR.ChangeFacts(kind=CR.KIND_REVIEW, words="", faces=[{"id": "Face_66", "label": "Face 66 · round Ø12 mm"}],
                        marks=1, spots=1, last_run_minutes=9)
     said = CR.plain_reply(f)
-    assert said == ("I'll take a second look at the spot you marked on the round face, Ø12 mm. If nothing there is "
-                    "past a limit, I'll rebuild with a finer mesh at that spot and keep everything else you asked for. "
+    assert said == ("A second look goes to the spot you marked on the round face, Ø12 mm. If nothing there is "
+                    "past a limit, the mesh is rebuilt finer at that spot, with everything else you asked for kept. "
                     "It's on the card: press Proceed to start it; the last run took 9 min.")
-    assert change_reply.check(said, f.as_dict()) == ""
-    assert change_reply.check("Got it, I'll rebuild it finer.", f.as_dict()) != "", "no second look said"
-    assert change_reply.check("The mesh looks fine, I'll take a second look and rebuild.", f.as_dict()) != ""
+    assert change_reply.own_check(said, f.as_dict()) == ""
+    # a rebuild said to start by itself, while only the card's Proceed starts it, is named
+    assert change_reply.own_check("Got it, I'll rebuild it finer.", f.as_dict()) != ""
 
 
 # the plan: the bracket, its big flat face (the rules give it 15 mm; 3 mm overall holds it at 3 mm)

@@ -63,7 +63,7 @@ from __future__ import annotations
 
 NASTRAN_QRG = "MSC Nastran 2013.1 Quick Reference Guide, Executive Control Statements, GEOMCHECK"
 ABAQUS_VERIFY = "Abaqus/CAE User's Guide, Verify Mesh: element shape criteria limits (defaults)"
-NASTRAN_PYR_OURS = ("our reading - the MSC Nastran 2013.1 guide's GEOMCHECK lists no pyramid test; the "
+NASTRAN_PYR_OURS = ("a reading, not the guide's - the MSC Nastran 2013.1 guide's GEOMCHECK lists no pyramid test; the "
                     "hexahedron's default held for the pyramid as before 13 Dec")
 ANSYS_SHPP = "Ansys Mechanical APDL Theory Reference 12.1 Element Shape Testing / SHPP, warning limits"
 CHECKMESH = "OpenFOAM checkMesh, primitiveMeshCheck.C (v2412) thresholds"
@@ -126,7 +126,7 @@ CHECKS: tuple[tuple[str, str, str, str, float, str, str], ...] = (
 #: is never read as every check that solver has
 NOT_JUDGED: dict[str, str] = {
     "nastran": "its edge-point checks on midside nodes (EPLR, EPIA), its checks on beams, bars and rigid elements; "
-               "the pyramid rows are our reading, not the guide's",
+               "the pyramid rows are a reading, not the guide's",
     "abaqus": "its geometric deviation factor, short and long edges, stable time increment and maximum frequency",
     "ansys": "its aspect ratio, angle and parallel deviation, Jacobian ratio and warping factor, every check on solid "
              "elements and on plates with midside nodes",

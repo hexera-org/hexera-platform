@@ -35,19 +35,3 @@ def test_the_marks_are_stripped_in_the_conversation_and_plain_text_is_untouched(
     assert out["user"][-1] == DRAWING            # what a person typed is shown as typed
     assert_clean(live, "the conversation with the marks stripped")
 
-
-def test_the_box_stays_open_whatever_the_poll_saw(live):
-    # RENDER FIRST (Areen, 10 Dec) + INFO-ONLY (17 Dec): nothing holds the chat box - not the drawing, not a route's
-    # screen, not a thermal model's panel - whatever the poll last saw of the check
-    out = live.evaluate("""(async () => {
-      const c = await import('/static/js/shell/composer.js');
-      c.mountComposer();
-      const inp = document.getElementById('chat-input');
-      const snap = () => ({disabled: inp.disabled, placeholder: inp.placeholder, check: c.holdState().check});
-      const r = {};
-      for (const s of [null, 'over', 'done', 'ready']) { c.noteCheckState(s); r[String(s)] = snap(); }
-      return r;
-    })()""", timeout=60)
-    for k in ("null", "over", "done", "ready"):
-        assert out[k]["disabled"] is False, (k, out)
-        assert out[k]["placeholder"] != "Finish on the panel →", (k, out)

@@ -192,7 +192,7 @@ async def test_the_press_says_it_adds_to_the_family(monkeypatch):
     monkeypatch.setattr(CP, "_say", say)
     ask = SimpleNamespace(session_id=uuid.UUID(SID))
     out = await CP._start_family(ask, None, {"ref": "st_1"})
-    assert out["reply"] == "Building 1 more mesh in the family. I'll show it with the others when done." == said[0]
+    assert out["reply"] == "Building 1 more mesh in the family. It is shown with the others when done." == said[0]
 
 
 # ------------------------------------------------------------------------------------- no "on the card" without one

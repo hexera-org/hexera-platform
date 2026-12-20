@@ -123,26 +123,19 @@ def test_the_heartbeat_reads_as_still_working():
     assert N.still_words("Filling the volume", 5) == "Still filling the volume · 1 min"
 
 
-def test_plan_lines_are_the_records_own_words_only_when_plain():
-    decisions = [
-        {"words": "Version 1 meshes the solid with 10-node tetrahedra."},
-        {"words": "Base size 12.8 mm: a tenth of the part, the rules refine below it."},
-        {"words": "gmsh's HXT fills it."},                       # dropped: a mesher internal
-        {"words": "26 fillet zone(s), the finest 0.4 mm."},        # softened
-        {"words": "4 more"},
-    ]
-    lines = N.plan_lines(decisions)
-    assert lines == ["Meshing the solid with 10-node tetrahedra.",
-                     "Base size 12.8 mm: a tenth of the part, the rules refine below it.",
-                     "26 fillet areas, the finest 0.4 mm."]
-    assert N.plan_lines(None) == []
+def test_a_records_words_are_softened_and_guarded():
+    # (mesh_design._plain reads a plan's words through plain(soften(...)))
+    assert N.plain(N.soften("26 fillet zone(s), the finest 0.4 mm.")) == "26 fillet areas, the finest 0.4 mm."
+    assert N.plain(N.soften("Version 1 meshes the solid with 10-node tetrahedra.")) == \
+        "Meshing the solid with 10-node tetrahedra."
+    assert N.plain(N.soften("gmsh's HXT fills it.")) is None               # dropped: a mesher internal
 
 
 def test_the_plans_group_names_are_not_said_twice_plural():
     # dev-areen 2026-10-30: the live line read "87 walls areas, the finest 0.719 mm."
     words = [f"{n} {what} zone(s), the finest 0.7 mm." for n, what in
              ((87, "walls"), (33, "hot spots"), (2, "capped corners"), (4, "rounds"))]
-    assert N.plan_lines([{"words": w} for w in words], limit=4) == [
+    assert [N.plain(N.soften(w)) for w in words] == [
         "87 wall areas, the finest 0.7 mm.", "33 hot spot areas, the finest 0.7 mm.",
         "2 capped corner areas, the finest 0.7 mm.", "4 round areas, the finest 0.7 mm."]
 

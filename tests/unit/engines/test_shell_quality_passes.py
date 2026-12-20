@@ -130,8 +130,7 @@ def test_a_bad_element_with_no_free_node_is_told_and_the_mesh_kept_as_made():
     applied = _applied(mesh)
     xyz0 = mesh.xyz.copy()
     got, applied2, rec = QP.run(mesh, applied, None, deadline=None)
-    if rec is None:
-        pytest.skip("the kite is inside every limit")
+    assert rec is not None, "the kite trips a limit: the pass runs and keeps nothing"
     assert rec["kept"] == 0 and got is mesh and np.array_equal(got.xyz, xyz0)
     assert "did not improve" in rec["words"] and applied2["quality"] == applied["quality"]
 

@@ -230,16 +230,16 @@ INTAKE_TOOLS: list[dict] = [
         "function": {
             "name": "propose_engine_selection",
             "description": (
-                "Settle the engine - the ONE way it is ever asked. Two uses: (1) the user NAMED or "
-                "CHANGED the engine in their own words (e.g. 'use Gmsh', 'switch to cfMesh'): pass "
-                "their words in user_named_verbatim and it is selected at once, with no question. "
-                "(2) The user has named NO engine: propose the one you would use for THIS case, "
-                "with a one-line `reason`. The application then asks them its own one-line "
-                "question ('I'd mesh this with X: <reason>. OK, or do you use a different "
-                "mesher?') and the turn ENDS there - you do not compose that reply, and you never "
-                "ask the engine in your own words. An engine the user already confirmed is never "
-                "proposed again. NEVER call this in a turn where you compared engines, to replace "
-                "an engine the user chose, or to route around a refusal."
+                "Settle the engine - the ONE way it is ever settled; it is never asked. Two uses: (1) the "
+                "user NAMED or CHANGED the engine in their own words (e.g. 'use Gmsh', 'switch to "
+                "cfMesh'): pass their words in user_named_verbatim and it is selected at once. (2) The "
+                "user has named NO engine: propose the one you would use for THIS case, with a one-line "
+                "`reason`. The application selects the engine for the part itself (the measured "
+                "recommendation, or an engine that reads the file itself, else your capable pick) with "
+                "no question to the user; the plan card names it. You never ask about the engine in your "
+                "own words. An engine the user already confirmed is never proposed again. NEVER call "
+                "this in a turn where you compared engines, to replace an engine the user chose, or to "
+                "route around a refusal."
             ),
             "parameters": {
                 "type": "object",
@@ -277,13 +277,11 @@ INTAKE_TOOLS: list[dict] = [
         "function": {
             "name": "confirm_engine_selection",
             "description": (
-                "Record the user's confirmation of the proposed engine, given after they saw the "
-                "application's engine question ('I'd mesh this with X ... OK?'). A plain 'yes', "
-                "'ok', 'sure', 'go with that' or 'your call' answers that question and confirms X "
-                "- the application reads it itself, so this call is then simply accepted. "
-                "Otherwise quote their words "
-                "exactly: the application checks the quote against their actual message and "
-                "refuses words they did not write. If they answered with a different engine, call "
+                "Record the user's confirmation of an engine that is proposed and not yet selected. The "
+                "application selects the engine itself (propose_engine_selection) and asks nothing about "
+                "it, so this is rarely needed: an engine already selected is simply accepted. Otherwise "
+                "quote the user's words exactly: the application checks the quote against their actual "
+                "message and refuses words they did not write. If they named a different engine, call "
                 "propose_engine_selection for that engine instead."
             ),
             "parameters": {
@@ -878,7 +876,7 @@ def _build_llm_messages(system: str, state_messages: list, *, place_held: bool =
 # line. Older turns name their pictures in a bracket line: the model knows they exist, never sees them again. The
 # data URLs are built here, at call time, from the stored file; nothing that is kept (the transcript) holds them.
 MAX_TURN_PICTURES = 4
-NO_VISION_LINE = "I could not look at the picture here; it is kept with your notes."
+NO_VISION_LINE = "The picture could not be looked at here; it is kept with your notes."
 
 
 def _pictures_of(m: Any) -> list[dict]:
@@ -1302,9 +1300,9 @@ def _block_ask_plainly() -> str:
         "Write the way an engineer talks to a colleague: short sentences, everyday words, the "
         "user's own terms. Each reply asks ONE clear thing. When several values belong together "
         "and are confirmed together (the flow conditions, say), put them in a short numbered list "
-        "- at most five lines, each with the value you propose - and ask once: 'OK, or tell me "
-        "what to change.' Never two separate questions in one reply, and never one long sentence "
-        "carrying several.\n"
+        "- at most five lines, each with the value you propose - and ask once: 'Are these right?' "
+        "Never two separate questions in one reply, and never one long sentence carrying several. "
+        "No 'I' or 'we', and never 'tell me' or 'say': say what is proposed, not who proposes it.\n"
         "Say only what moves the setup forward. Do not recap what is settled - the engine, the "
         "geometry check, earlier answers; the summary before the run shows all of it. Never "
         "narrate your bookkeeping to the user: no 'I'll record', 'I'll carry forward', 'as an "
@@ -1314,11 +1312,11 @@ def _block_ask_plainly() -> str:
         "3D internal fluid mesh. For the CFD case, should I use a steady, single-phase, "
         "incompressible air-flow setup with ...?\"\n"
         "But:\n"
-        "\"Flow conditions - I'd go with:\n"
+        "\"Flow conditions - proposed:\n"
         "1. Air at 15 °C and sea-level pressure\n"
         "2. 10 m/s at the inlet\n"
         "3. k-ω SST with wall functions, y⁺ 30–300\n"
-        "OK, or tell me what to change.\""
+        "Are these right?\""
     )
 
 
@@ -1505,7 +1503,8 @@ def _opus_part(state: Mapping, source_ref: Any) -> bool:
     (reply_writer.card_session_of) with the upload's reference. Its plan and every line about it are Opus's: none of
     this turn's older lines (the conditions asked or said back after the plan, the analysis said back, the plan's
     lead) is written for it. (The chat hands Opus every message of such a part before this turn - api/v1/chat
-    _opus_turn: this holds if one gets here all the same.) Never raises: unknown is the older route, as owns reads it."""
+    _opus_turn: this holds if one gets here all the same.) Never raises: unknown is Opus's once there is an upload (wave 5
+    decision 2), as owns reads it."""
     from meshpipeline.agents.intake import reply_writer as _rw
     from meshpipeline.application import engineer_chat as EC
     session = _rw.card_session_of(state)
@@ -1633,8 +1632,9 @@ async def node_intake(state: PipelineState) -> dict:
         llm_messages, state_messages = turn.apply_notes_nudge(llm_messages, state_messages)
 
     _ctx = turn.hydrate(state, state_messages)
-    # A plain yes to the application's own engine question ("I'd mesh this with X ... OK?") is
-    # read HERE, before the model runs. The question named the engine, so "yes", "ok", "go with
+    # A plain yes to an engine still only proposed is read HERE, before the model runs (the application
+    # selects the engine itself now and asks nothing, so a proposed engine is rare: a selection kept from
+    # before that change). The question named the engine, so "yes", "ok", "go with
     # that" or "your call" binds to it and needs no quote; the model used to have to quote the
     # user to confirm, and a "yes" it paraphrased was refused as words they never wrote - then
     # asked again.

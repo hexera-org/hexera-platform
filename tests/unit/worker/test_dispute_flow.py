@@ -104,11 +104,6 @@ def test_normal_run_reviewer_routing_unchanged():
 async def test_engine_select_skips_when_engine_preset(monkeypatch, tmp_path):
 
     monkeypatch.setattr(rtcfg, "CORPUS_DIR", str(tmp_path))
-    import meshpipeline.adapters.model_inference.router as r
-
-    async def _never(*a, **k):
-        raise AssertionError("no model may be consulted when the engine is preset")
-    monkeypatch.setattr(r, "call_classifier_model", _never, raising=False)
     from meshpipeline.pipeline import engine_select as es
     out = await es.node_engine_select({"engine": "snappy", "job_id": "t"})
     assert out == {}
@@ -498,7 +493,7 @@ def test_a_dispute_after_the_conversation_moved_on_inherits_the_runs_own_payload
         "purpose": "conjugate_heat_transfer", "input_kind": "solid-assembly"}
     client, dispatched, _ = _client(monkeypatch, parent, linked_session=False)
     # VER-9: "finer around the heatsink please" is a change, so this is the new run's path (no model: the code sentence)
-    monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
+    monkeypatch.setattr("meshpipeline.agents.intake.reply_writer._ask", _no_model)
     r = client.post(f"/api/v1/simulation/{parent.id}/dispute",
                     headers={"X-User-Id": "user-1"},
                     json={"comment": "finer around the heatsink please"})
@@ -558,7 +553,7 @@ def test_dispute_endpoint_accepts_comment_only_change_request(monkeypatch):
     # a plain change of heart needs no marks - and since VER-9 it is a requirement of a new run, not a dispute
     parent = _succeeded_job()
     client, dispatched, _ = _client(monkeypatch, parent)
-    monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
+    monkeypatch.setattr("meshpipeline.agents.intake.reply_writer._ask", _no_model)
     r = client.post(f"/api/v1/simulation/{parent.id}/dispute",
                     headers={"X-User-Id": "user-1"},
                     json={"comment": "I want finer resolution around the heatsink fins"})
@@ -567,7 +562,7 @@ def test_dispute_endpoint_accepts_comment_only_change_request(monkeypatch):
     assert "user_dispute" not in dispatched
     assert dispatched["user_notes"][-1]["text"] == "I want finer resolution around the heatsink fins"
     # CHAT-new2: what happens, no "Noted." in front of it
-    assert r.json()["reply"].startswith("I've kept that as a requirement") and "press Proceed" in r.json()["reply"]
+    assert r.json()["reply"].startswith("That is kept as a requirement") and "press Proceed" in r.json()["reply"]
 
 
 def test_a_doubt_with_no_marks_is_still_a_review_of_the_same_mesh(monkeypatch):

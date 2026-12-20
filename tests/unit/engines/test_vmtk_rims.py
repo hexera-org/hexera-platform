@@ -6,7 +6,17 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from meshpipeline.engines.vmtk.rims import _halve_long_edges, bound_edges, rim_edges
+from meshpipeline.engines.vmtk.rims import _edge_table, _halve_long_edges, bound_edges
+
+
+def rim_edges(faces: np.ndarray, n_points: int) -> tuple[np.ndarray, np.ndarray]:
+    """The measuring helper: (face index, local edge index) of every edge that belongs to exactly one triangle."""
+    faces = np.asarray(faces, dtype=np.int64)
+    if len(faces) == 0:
+        return np.zeros(0, dtype=np.int64), np.zeros(0, dtype=np.int64)
+    _, inv, cnt, face_of, local_of = _edge_table(faces, n_points)
+    on_rim = cnt[inv] == 1
+    return face_of[on_rim], local_of[on_rim]
 
 
 def _square(side=1.0):

@@ -63,7 +63,7 @@ def test_the_plain_sentence_always_passes_its_own_guard():
 def test_words_that_named_nothing_are_said_as_an_ok():
     f = _facts("the usual please", speed="10 m/s", accepted="the fluid, its speed, the wall treatment")
     assert f["from_their_words"] == [] and f["not_taken"] == []
-    assert f["plain_version_that_is_exactly_right"] == "I took that as an OK to air at 20 °C, 10 m/s, with wall functions."
+    assert f["plain_version_that_is_exactly_right"] == "Taken as an OK to air at 20 °C, 10 m/s, with wall functions."
 
 
 def test_the_guard_refuses_a_plan_line_a_rule_id_and_an_exclamation():
@@ -78,7 +78,7 @@ def test_the_guard_refuses_a_plan_line_a_rule_id_and_an_exclamation():
 async def test_a_failed_model_gives_the_plain_sentence():
     f = _facts(TYPED)
     got = await CR.written(f, ask_fn=AsyncMock(side_effect=RuntimeError("down")))
-    assert got == {"text": "I'm using air at 20 °C, 40 m/s, with wall functions.", "source": CR.SOURCE_FALLBACK,
+    assert got == {"text": "Using air at 20 °C, 40 m/s, with wall functions.", "source": CR.SOURCE_FALLBACK,
                    "why": "no answer (RuntimeError)"}
 
 

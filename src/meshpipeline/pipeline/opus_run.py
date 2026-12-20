@@ -53,8 +53,9 @@ def owns(state: Mapping | None) -> bool:
     (HANDOFF_KEY: a solid is Opus's, a shell the shell route's); else the owner recorded at the run's start
     (RUN_OWNER, pipeline/engine_select.node_engine_select); else the kind (kind_owns) read from the payload - so a run
     that fails, or whose mesh a check refuses, before Opus delivered is still Opus's, never the rule ladder's. Never
-    raises: a payload that cannot be read is logged and keeps the route it always had (the start records the answer
-    once, so the run never flips between the two)."""
+    raises: a payload that cannot be read is logged and read as UNKNOWN IS OPUS'S once the run has an upload (wave 6
+    decision 4, mirroring application/engineer_chat._unknown_owner; _unknown_owner below). The start records the
+    answer once, so the run never flips between the two."""
     s = state or {}
     handed = s.get(HANDOFF_KEY)
     if isinstance(handed, Mapping) and handed.get("mesh_as") in ("solid", "shell"):
@@ -64,9 +65,34 @@ def owns(state: Mapping | None) -> bool:
         return recorded == OWNER_OPUS
     try:
         return kind_owns(s)
-    except Exception:  # noqa: BLE001 - a payload that cannot be read keeps the route it always had
-        logger.warning("opus run: whose run this is could not be read - kept route", exc_info=True)
-        return False
+    except Exception:  # noqa: BLE001 - a payload that cannot be read: decision 4 (_unknown_owner)
+        mine = _unknown_owner(s)
+        logger.warning("opus run: whose run this is could not be read - taken as %s",
+                       "Opus's" if mine else "the kept route's (no upload)", exc_info=True)
+        return mine
+
+
+def _unknown_owner(state: Mapping) -> bool:
+    """WHO OWNS A RUN WHOSE KIND COULD NOT BE READ (wave 6 decision 4, the run half of engineer_chat._unknown_owner):
+    Opus's once the run has a geometry source - unless the upload is a file Opus has no path for (a format with a check
+    mode of its own: a whole thermal model). No geometry source: the kept route (False). An upload whose record cannot
+    be read: Opus's. Never raises."""
+    try:
+        geo = state.get("geometry")
+        if not isinstance(geo, Mapping) or not geo:
+            return False
+        ref = geo.get("ref") if isinstance(geo.get("ref"), Mapping) else {}
+        name = str(ref.get("suffix_hint") or ref.get("original_filename") or geo.get("local_path") or "").strip()
+        if not (ref or name):
+            return False
+        from pathlib import PurePath
+
+        from meshpipeline.contracts.intake_formats import format_for_suffix
+        suffix = (name if name.startswith(".") else PurePath(name).suffix).lower()
+        fmt = format_for_suffix(suffix) if suffix else None
+        return fmt is None or not str(getattr(fmt, "check_mode", "") or "")
+    except Exception:  # noqa: BLE001 - an upload whose record cannot be read: Opus's
+        return True
 
 
 def owner_of(state: Mapping | None) -> str:

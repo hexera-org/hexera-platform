@@ -231,10 +231,6 @@ class GmshReviewSession:
 
 class GmshReviewRenderer:
 
-    def required_artifacts(self):
-        from meshpipeline.engines.gmsh._shared import _RENDER_ARTIFACTS
-        return _RENDER_ARTIFACTS
-
     def open(self, context: RenderContext,
              artifacts: Mapping[str, ResolvedArtifact]) -> ReviewRenderSession:
         # Neutral construction: the shared factory resolves + confines + loads. Gmsh assigns the

@@ -2,8 +2,6 @@
 # Boundaries: parts are built in the test (tests/fea_fixtures.py) and meshed in-process by the REAL FEA driver where a mesh is needed; no solver runs here (tests/unit/engines/test_fea_textbook.py solves the Off-and-bonded case in CalculiX).
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from meshpipeline.cad import fea_pairs as P
@@ -233,25 +231,11 @@ def test_the_stage_lists_every_pair_with_what_was_measured_and_its_defaults():
     r = rows["Part_1|Part_2"]
     assert r["kind"] == "touching" and r["area_mm2"] == pytest.approx(400.0, rel=1e-3) and r["type"] == "bonded"
     assert r["defaults"] == {"bonded|on": "bonded", "bonded|off": "bonded", "contact|on": "contact", "contact|off": "contact"}
-    assert [t["key"] for t in asm["pair_types"]] == ["bonded", "contact", "off"] and asm["pair_note"]
+    assert [t["key"] for t in asm["pair_types"]] == ["bonded", "contact", "off"] and "pair_note" not in asm
     over = {r["key"]: r for r in fea_check.assembly_view(_facts(fx.pin_in_bracket()))["pairs"]}["Part_1|Part_2"]
     assert over["keep"] == "Part_2" and "smaller body" in over["keep_why"] and over["depth_mm"] > 0
     gap = fea_check.assembly_view(_facts(fx.gapped_blocks(10.0, 0.2)))["pairs"][0]
     assert gap["defaults"]["bonded|off"] == "off" and gap["gap_mm"] == pytest.approx(0.2, abs=1e-3)
-
-
-def test_the_run_reads_the_pairs_off_the_stored_confirmation(monkeypatch):
-    from meshpipeline.application import fea_check
-
-    stored = {"fea_pairs": {"Part_1|Part_3": {"type": "off"}, "bad": {"type": "x"}}}
-
-    class _Store:
-        def get_bytes(self, object_key):
-            return json.dumps(stored).encode()
-
-    monkeypatch.setattr("meshpipeline.contracts.object_storage.get_object_store", lambda: _Store())
-    assert fea_check.confirmed_pairs("sid") == {"Part_1|Part_3": {"type": "off"}}
-    assert fea_check.confirmed_pairs("") == {}
 
 
 # #

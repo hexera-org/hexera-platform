@@ -56,7 +56,7 @@ def test_supported_gmsh_external_cfd_fluid_domain():
 def test_insufficient_information_asks_for_the_missing_field():
     r = check_engine_compatibility("snappy", "structural", "")
     assert r["result"] == "insufficient_information"
-    assert "input_kind" in r["explanation"] and "not guess" in r["explanation"]
+    assert "input_kind" in r["explanation"] and "No value is guessed" in r["explanation"]
 
 
 def test_malformed_value_is_reported_not_guessed():

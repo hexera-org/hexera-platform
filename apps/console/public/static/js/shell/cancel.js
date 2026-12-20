@@ -8,6 +8,9 @@
  */
 import { cancelJob } from "../api/endpoints.js";
 
+/** The dialog's line when the stop was refused. */
+export const STOP_FAILED = "The run could not be stopped just now. Try again in a moment.";
+
 function modal(html) {
   const m = document.createElement("div");
   m.className = "v-modal";
@@ -21,9 +24,9 @@ function modal(html) {
   return { el: m, close };
 }
 
-/** Ask, then stop. `onError` receives a plain sentence when the API refuses (a run that already
- *  finished, a network failure); the modal stays open so the user can try again or keep the run. */
-export function confirmCancel(jobId, { onError } = {}) {
+/** Ask, then stop. When the API refuses (a run that already finished, a network failure) the dialog says so in a
+ *  plain line and stays open, so the user can try again or keep the run. */
+export function confirmCancel(jobId) {
   if (!jobId) return;
   const { el: m, close } = modal(`<div class="box"><h3>Stop this run?</h3>
     <div>The run ends now and cannot be resumed. A cancelled run is not charged, and you can
@@ -45,14 +48,10 @@ export function confirmCancel(jobId, { onError } = {}) {
     } catch (e) {
       go.disabled = false;
       go.textContent = "Cancel run";
-      // said in plain words, in the dialog itself when no one else takes it: never a browser alert or a raw error
-      const msg = "I couldn't stop the run just now. Please try again in a moment.";
-      if (onError) onError(msg);
-      else {
-        let err = m.querySelector(".v-acc-err");
-        if (!err) { err = document.createElement("p"); err.className = "v-acc-err"; err.setAttribute("role", "alert"); m.querySelector(".row2").before(err); }
-        err.textContent = msg;
-      }
+      // said in plain words, in the dialog itself: never a browser alert, a raw error or the assistant speaking
+      let err = m.querySelector(".v-acc-err");
+      if (!err) { err = document.createElement("p"); err.className = "v-acc-err"; err.setAttribute("role", "alert"); m.querySelector(".row2").before(err); }
+      err.textContent = STOP_FAILED;
     }
   };
 }

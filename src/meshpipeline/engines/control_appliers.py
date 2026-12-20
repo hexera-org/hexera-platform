@@ -60,7 +60,7 @@ def apply(lane: str, req: Mapping | None, target: dict, *, placed: Mapping[str, 
             status, built = _resolve(how)(target, entry.get("choice") or entry.get("value"))
         except Exception:  # noqa: BLE001 - a control never fails a mesh
             logger.warning("mesh controls: %s on %s failed - the plan's own value stands", key, lane, exc_info=True)
-            status, built = "not_applied", "it could not be applied here (an error of ours); our own setting is used"
+            status, built = "not_applied", "it could not be applied here (an internal error); the default setting is used"
         if entry.get("place") and status in ("applied", "nearest"):
             # asked for ONE place (mesh_requirements: contracts/mesh_controls.place_of): set on the whole mesh, the
             # nearest there is, and said - never dropped to our default
@@ -180,8 +180,8 @@ def snappy_cells_across(target: dict, value) -> tuple[str, str]:
     """snappyHexMesh, a flow through a passage: cells across the bore (the planner's 16-40); at least 8, which keeps
     the passage open (CFDREQ-2's validity floor)."""
     if not target.get("internal"):
-        return "not_applied", "on a flow around a body the gaps get our own cells-across rule; a number of yours is " \
-                              "not wired there yet"
+        return "not_applied", "on a flow around a body the gaps get the default cells-across rule; a typed number " \
+                              "is not wired there yet"
     n = int(value)
     target["cells_across"] = max(8, n)
     if n < 8:
@@ -194,8 +194,8 @@ def cfmesh_cells_across(target: dict, value) -> tuple[str, str]:
     typical width, `passage_d`; engines/cfmesh/cfmesh_runner then puts it on the octree and says what it built)."""
     d = float(target.get("passage_d") or 0.0)
     if not target.get("internal"):
-        return "not_applied", "on a flow around a body the gaps get our own cells-across rule; a number of yours is " \
-                              "not wired there yet"
+        return "not_applied", "on a flow around a body the gaps get the default cells-across rule; a typed number " \
+                              "is not wired there yet"
     if d <= 0.0:
         return "not_applied", "the passage's width was not measured on this case, so the cells across it cannot be set"
     n = max(1, int(value))

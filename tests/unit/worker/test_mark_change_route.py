@@ -14,7 +14,7 @@ def _post(client, parent, body):
 def test_two_marks_with_two_asks_are_two_notes_on_a_change_run(monkeypatch):
     parent = _succeeded_job()
     client, dispatched, _ = _client(monkeypatch, parent)
-    monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
+    monkeypatch.setattr("meshpipeline.agents.intake.reply_writer._ask", _no_model)
     r = _post(client, parent, {"comment": "", "flags": [
         {"x": 0.01, "y": 0.0, "z": 0.0, "span": 0.02, "note": "make it coarser here", "normal": [0, 0, 1]},
         {"x": 0.05, "y": 0.0, "z": 0.0, "span": 0.02, "ask": "finer"}]})
@@ -54,7 +54,7 @@ def test_end_to_end_flow_a_marks_look_reaches_the_result(monkeypatch, tmp_path):
 
     parent = _succeeded_job()
     client, dispatched, _ = _client(monkeypatch, parent)
-    monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
+    monkeypatch.setattr("meshpipeline.agents.intake.reply_writer._ask", _no_model)
     r = _post(client, parent, {"comment": "", "flags": [
         {"x": 1.5, "y": 1.5, "z": 1.5, "span": 2.0, "note": "the cells here are clumped, spread them out"}]})
     assert r.status_code == 202 and r.json()["kind"] == "change"
@@ -92,7 +92,7 @@ def test_end_to_end_solid_a_finer_mark_is_a_size_on_its_faces(monkeypatch):
     monkeypatch.setattr(FM, "signature", lambda _fm, k, scale=1.0: {"area_m2": 1e-4})
     parent = _succeeded_job()
     client, dispatched, _ = _client(monkeypatch, parent)
-    monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
+    monkeypatch.setattr("meshpipeline.agents.intake.reply_writer._ask", _no_model)
     r = _post(client, parent, {"comment": "", "flags": [
         {"x": 0.0, "y": 0.0, "z": 0.0, "ask": "finer", "faces": [{"id": "Face_7", "label": "Face 7"}]}]})
     assert r.status_code == 202 and r.json()["kind"] == "change"
@@ -112,7 +112,7 @@ def test_end_to_end_solid_a_finer_mark_is_a_size_on_its_faces(monkeypatch):
 def test_a_picked_face_and_a_button_ride_with_the_mark(monkeypatch):
     parent = _succeeded_job()
     client, dispatched, _ = _client(monkeypatch, parent)
-    monkeypatch.setattr("meshpipeline.agents.intake.plan_reply._ask", _no_model)
+    monkeypatch.setattr("meshpipeline.agents.intake.reply_writer._ask", _no_model)
     r = _post(client, parent, {"comment": "", "flags": [
         {"x": 0.0, "y": 0.0, "z": 0.0, "ask": "size", "size_mm": 2.0, "faces": [{"id": "Face_3", "label": "Face 3"}]}]})
     assert r.status_code == 202, r.text

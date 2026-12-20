@@ -604,7 +604,6 @@ def test_a_naming_that_gave_up_waiting_for_the_scout_holds_again_only_once_the_p
 
 
 def test_the_worker_tasks_take_the_limits_the_time_box_reads():
-    pytest.importorskip("celery")
     from meshpipeline.adapters.pipeline_execution import celery as tasks
 
     def limits(task):

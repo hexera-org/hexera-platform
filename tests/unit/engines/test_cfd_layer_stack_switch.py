@@ -1,7 +1,7 @@
 """CFDREQ-28 (rulebook 94): an external body's planned layer stack kept on under the layer row's share of the wall is
-refused on snappyHexMesh with no lever there - the ladder's next engine (cfMesh, which now refines the external wake
-as snappy does, so it is the same mesh) builds it; the snappy mesh is the deliverable fallback, and of two refused
-meshes the one whose wall is nearer the bar is delivered."""
+refused on cfMesh (the kept 2D plan) and the mesh stays deliverable; of two refused meshes the one whose wall is nearer
+the bar is delivered. snappyHexMesh and the hex core no longer carry the check (every build there is Opus's, with no
+plan file to judge), and a cfMesh check with nothing to judge is never shown as passed."""
 from __future__ import annotations
 
 import json
@@ -9,6 +9,7 @@ import json
 import pytest
 
 from meshpipeline.engines import cfd_requirements as CR
+from meshpipeline.engines.gates import was_judged
 from meshpipeline.engines.snappy import flow_gates as FG
 from meshpipeline.pipeline import engine_fallback as EF
 
@@ -59,23 +60,35 @@ def test_kept_internal_unmeasured_or_no_stack_is_not_judged(tmp_path):
     assert CR.stack_lost(tmp_path, {"layer_coverage_pct": 10.0}) is None          # internal: CFDREQ-27's
 
 
-def test_snappy_gate_refuses_with_its_number_before_the_cad_check(tmp_path):
-    _ws(tmp_path)
-    ok, why = FG._gate_layer_stack(_Ctx(tmp_path, {"layer_coverage_pct": 61.8116}))
-    assert not ok and "61.8% of the wall" in why and "10-layer" in why
-    assert getattr(why, "facts", {}).get("coverage_pct") == 61.8
-    assert FG._gate_layer_stack(_Ctx(tmp_path, {"layer_coverage_pct": 92.0})) == (True, "")
-    keys = [g.key for g in FG.FLOW_GATES]
-    assert keys.index("layer_stack") < keys.index("cad_fidelity")
+def test_snappy_and_the_hex_core_list_no_layer_stack_check(tmp_path):
+    # wave 5 (cfd D6/D7): their builds are Opus's alone, whose plan file is never written, so the check measured nothing
+    from meshpipeline.engines.bodyfit import flow_gates as BG
+    for gates in (FG.FLOW_GATES, BG.FLOW_GATES):
+        assert not {"layer_stack", "wall_function_layer"} & {g.key for g in gates}
 
 
-def test_cfmesh_judges_the_same_gate_in_the_same_place(tmp_path):
+def test_cfmesh_judges_the_kept_plans_stack_before_the_cad_check(tmp_path):
     from meshpipeline.engines.cfmesh import flow_gates as CG
     _ws(tmp_path)
     ok, why = CG._gate_layer_stack(_Ctx(tmp_path, {"layer_coverage_pct": 41.0}))
     assert not ok and "41.0% of the wall" in why
-    assert CG._gate_layer_stack(_Ctx(tmp_path, {"layer_coverage_pct": 99.3})) == (True, "")
-    assert [g.key for g in CG.FLOW_GATES] == [g.key for g in FG.FLOW_GATES]
+    assert getattr(why, "facts", {}).get("coverage_pct") == 41.0
+    ok, why = CG._gate_layer_stack(_Ctx(tmp_path, {"layer_coverage_pct": 99.3}))
+    assert ok and was_judged(why)
+    keys = [g.key for g in CG.FLOW_GATES]
+    assert keys.index("layer_stack") < keys.index("cad_fidelity") and "wall_function_layer" not in keys
+
+
+def test_cfmesh_stack_check_with_nothing_to_judge_is_not_a_pass(tmp_path):
+    # an Opus cfMesh 3D build: no plan file, so nothing measured - never listed as a passed check (decision 3)
+    from meshpipeline.engines.cfmesh import flow_gates as CG
+    (tmp_path / "flow_topology").write_text("external")
+    ok, why = CG._gate_layer_stack(_Ctx(tmp_path, {"layer_coverage_pct": 41.0}))
+    assert ok and not was_judged(why)
+    _ws(tmp_path)
+    ok, why = CG._gate_layer_stack(_Ctx(tmp_path, {}))                           # coverage not measured
+    assert ok and not was_judged(why)
+    assert not CR.stack_judged(tmp_path, {}) and CR.stack_judged(tmp_path, {"layer_coverage_pct": 99.0})
 
 
 def test_no_lever_on_either_engine_the_mesh_stays_deliverable_and_the_nearer_wall_wins():

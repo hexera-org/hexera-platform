@@ -44,7 +44,7 @@ def test_pinned_engine_emits_event_with_user_source(capture_authority, monkeypat
                                  "model": None, "usage": None, "planner_required": False,
                                  "engine_source": "",
                                  "ladder": [{"engine": "snappy", "same_contract": True,
-                                             "changes": [], "kind_only": False}]}
+                                             "changes": []}]}
 
 
 def test_dispute_pin_emits_event_with_dispute_source(capture_authority, monkeypatch, tmp_path):

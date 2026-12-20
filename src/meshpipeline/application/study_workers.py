@@ -28,6 +28,7 @@ from typing import Any
 
 from meshpipeline.application import study_service as SS
 from meshpipeline.application import worker_records as WR
+from meshpipeline.application.study_pick import DELIVERED as WITH_MESH
 from meshpipeline.settings import study as cfg
 
 logger = logging.getLogger(__name__)
@@ -91,8 +92,8 @@ def run_worker(study_id: str, build: int) -> dict:
         logger.warning("study worker: the turn failed - study=%s build=%s", study_id, build, exc_info=True)
         out = {"status": "not_delivered", "reason": f"Its engineer stopped on an error ({type(exc).__name__})."}
     out = held_to_ceiling(out, SS.cell_ceiling(st))
-    status = out.get("status") if out.get("status") in ("passed", "notes", "not_delivered", "stopped") \
-        else "not_delivered"
+    status = out.get("status") if out.get("status") in ("passed", "notes", "concerns", "not_reviewed",
+                                                        "not_delivered", "stopped") else "not_delivered"
     reason = str(out.get("reason") or "")
     if status == "not_delivered" and not reason:
         reason = "No mesh was delivered."
@@ -124,7 +125,8 @@ def run_worker(study_id: str, build: int) -> dict:
     return {"status": status}
 
 
-_SAID = {"passed": "Passed", "notes": "Passed with notes", "stopped": "Stopped"}
+_SAID = {"passed": "Passed", "notes": "Passed with notes", "concerns": "Delivered with concerns",
+         "not_reviewed": "Delivered, not reviewed", "stopped": "Stopped"}
 
 
 def count_words(n: float) -> str:
@@ -412,14 +414,16 @@ def patch_roles(ws: Path, state: Mapping[str, Any] | None = None) -> dict[str, s
 
 def held_to_ceiling(out: dict, ceiling: int) -> dict:
     """THE CELL CAP (spec 6.2), AS A CAVEAT (NODE-1): a mesh that came out past the ceiling (CELL_BUILD_WITHOUT_ASKING,
-    or the count the user typed) is already built and valid, so it is delivered with notes and its count said - never
-    thrown away for its size. The cap itself is kept where it saves work: before a build, in the plan."""
+    or the count the user typed) is already built and valid, so it is delivered as built and its count said - never
+    thrown away for its size. A pass becomes "notes"; a build with concerns or not reviewed keeps that status (never
+    raised to "notes"). The cap itself is kept where it saves work: before a build, in the plan."""
     cells = (out.get("facts") or {}).get("cells")
-    if isinstance(cells, int | float) and cells > ceiling and out.get("status") in ("passed", "notes"):
-        out = {**out, "status": "notes", "facts": {**(out.get("facts") or {}), "past_ceiling": int(ceiling)},
+    if isinstance(cells, int | float) and cells > ceiling and out.get("status") in WITH_MESH:
+        out = {**out, "status": "notes" if out.get("status") == "passed" else out["status"],
+               "facts": {**(out.get("facts") or {}), "past_ceiling": int(ceiling)},
                "caveat": " ".join(w for w in (str(out.get("caveat") or ""), (
-                   f"It came out at {int(cells):,} cells, past the {int(ceiling):,} a build may have without "
-                   "a count the user typed. It is delivered as built; type a count to hold it lower.")) if w)}
+                   f"It came out at {int(cells):,} cells, past the study's cell ceiling of {int(ceiling):,}. "
+                   "It is delivered as built.")) if w)}
     return out
 
 
@@ -813,10 +817,12 @@ def engineer_runner(*, study: Mapping[str, Any], build: int, round_n: int, brief
                 here, Path(out.mesh_path), rec, str(out.delivered or ""), part.route,
                 keep=lambda ws, engine: keep_outputs(ws, engine, study, build), named=named))
             misses = list(rec.get("final_check") or [])
-            # A WORKER'S BUILD NOBODY REVIEWED IS NEVER "passed" (clean-out R1, 20 Dec: engineer/session.reviewed) - its
-            # row says so, with the mesher it ended on and why
+            # A WORKER'S BUILD NOBODY REVIEWED IS NEVER "passed", with notes or without (clean-out R1, 20 Dec:
+            # engineer/session.reviewed) - it is "not_reviewed", its row says so, with the mesher it ended on and why;
+            # one the final check refused is "concerns" (the order of final_result.review_outcome_of: a check that
+            # refused the mesh is said first)
             unreviewed = dict(session.t.get("unreviewed") or {})
-            result["status"] = "notes" if misses or unreviewed else "passed"
+            result["status"] = "concerns" if misses else "not_reviewed" if unreviewed else "passed"
             if unreviewed:
                 result["reviewed"] = False
                 result["caveat"] = str(unreviewed.get("said") or "This mesh was not reviewed.")

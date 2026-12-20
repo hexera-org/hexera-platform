@@ -20,6 +20,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from tests.unit.engineer.recorded import Recorded
 from tests.unit.engineer.test_engineer_review_3 import (
     SID,
     _a_record,
@@ -31,8 +32,6 @@ from tests.unit.engineer.test_engineer_review_3 import (
     _wired,
     gmsh_needed,
 )
-
-from meshpipeline.engineer.ports import Recorded
 
 
 class _NoAtomic(_Store):

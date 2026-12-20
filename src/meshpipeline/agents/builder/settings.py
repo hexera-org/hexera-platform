@@ -6,8 +6,6 @@ from meshpipeline.contracts.model_routing import Capability
 from meshpipeline.settings.env import ConfigurationError, optional_env
 from meshpipeline.settings.routes import route_from_catalogue
 
-BUILDER_MODEL: str = optional_env("BUILDER_MODEL", "gpt-5.6-terra")
-
 # SAMPLING POLICY: a CONSERVATIVE default for a structured tool-use agent. The Builder drives a
 # deterministic tool workflow (configure → run_mesh → submit) against typed engine palettes and
 # deterministic gates; high-entropy sampling bought nothing but retry churn and non-reproducible
@@ -43,11 +41,9 @@ if BUILDER_TOTAL_TIMEOUT_SECONDS <= 0:
 # as not reviewed).
 BUILDER_AUTO_SUBMIT_AFTER: int = int(optional_env("BUILDER_AUTO_SUBMIT_AFTER", "2"))
 
-# 1 => a hard ceiling of 3 total build attempts (1 initial + 1 mesh retry + 1 reviewer-
-# feedback bonus). Cut from 3 (which gave 5 total): a deterministically-repeating failure
-# cannot be fixed by more attempts, and the corpus's known multi-attempt recoveries (a
-# real 2-attempt case, a reviewer recovery that delivered on attempt 3) both still fit
-# inside 3. Fewer attempts = fewer paid Cloud Run meshes on a doomed run.
+# 1 => 2 regular build attempts (1 initial + 1 mesh retry), 3 at most with the rung after an engine switch
+# (BUILDER_MAX_TOTAL_ATTEMPTS below; the review buys no attempt since VER-5). Cut from 3: a deterministically-repeating
+# failure cannot be fixed by more attempts. Fewer attempts = fewer paid Cloud Run meshes on a doomed run.
 MAX_BUILDER_RETRIES: int = int(optional_env("MAX_BUILDER_RETRIES", "1"))
 
 # INFRA replays: a builder attempt killed by a TRANSIENT system failure (provider brownout,
@@ -59,7 +55,8 @@ MAX_BUILDER_RETRIES: int = int(optional_env("MAX_BUILDER_RETRIES", "1"))
 BUILDER_INFRA_RETRY_MAX: int = int(optional_env("BUILDER_INFRA_RETRY_MAX", "2"))
 BUILDER_INFRA_RETRY_BACKOFF_S: int = int(optional_env("BUILDER_INFRA_RETRY_BACKOFF_S", "90"))
 # The TRUE ceiling on build attempts shown to the user: 1 initial + MAX_BUILDER_RETRIES normal
-# + 1 reviewer-feedback bonus (route_after_reviewer). Display/logging only.
+# + 1 more, reached only by the one rung an engine the run switched to still gets (LAD-cfd-2,
+# pipeline/graph.route_after_executor: rung_after_switch). The reviewer buys no attempt.
 BUILDER_MAX_TOTAL_ATTEMPTS: int = MAX_BUILDER_RETRIES + 2
 
 # the builder's model ROUTE (role-owned; provider is data, not an import)

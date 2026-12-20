@@ -29,9 +29,8 @@ lab sweep). Now the cost of meeting the rule everywhere is worked out BEFORE mes
   * it fits the compute limit (RUN-18's job_limit: the size built without asking, or the user's count) - the run's budget is
     raised to what the rule needs, and the run says so;
   * it does not fit even the limit - the narrow spots are refined to as many cells across as
-    the limit holds, and the run says so with the user's choices (GapPlan.options): accept fewer
-    cells across the named narrowest spots, a larger cell limit, or a smaller piece of the
-    geometry. The mesh is still held to the gate's full floor: the estimate is cautious (it
+    the limit holds, and the run says so with what would hold the rule (GapPlan.options, facts
+    only): the count it needs, or a smaller piece of the geometry. The mesh is still held to the gate's full floor: the estimate is cautious (it
     prices every narrow spot at the rule, where the gate reads the narrowest wall's 5th
     percentile), and a mesh it thought short has cleared the gate (a shell-side heat exchanger:
     estimate 11.9 across at the limit, mesh 6.5 M cells, passed). Refusing it before meshing
@@ -237,19 +236,20 @@ class GapPlan:
         return int(max(self.budget_in, min(self.budget_in + refined * CEILING_SLACK, room)))
 
     def options(self) -> list[str]:
-        """What the user can do when the limit cannot hold the rule, in plain words with numbers. No
-        choice of ours to pick from (Areen, 14 Nov): a cell count they write in the notes is used as
-        stated, on a bigger machine when it needs one (engines/cfd_requirements CFDREQ-3)."""
+        """What would hold the rule when the limit cannot, as plain facts with numbers: the count the
+        rule needs (and whether it takes a bigger machine), and that a smaller piece needs fewer. No
+        instruction to type anything (wave 6, decision 3): on Opus's run the facts go to Opus, which
+        proposes the next build; a kept route shows them beside its own way on."""
         if self.status not in (OVER_LIMIT, ACCEPTED_FEWER, LIMITED):
             return []
         where = (f", for example at ({', '.join(f'{v * 1000:.0f}' for v in self.where_m)}) mm"
                  if self.where_m else "")
         from meshpipeline.contracts.mesh_machine import normal_cells
         need = self.needed * BUDGET_HEADROOM
-        return [f"For {self.rule:.0f} cells across every gap, ask for about {_cells(need)} cells in "
-                "your notes" + (" - it is meshed on a bigger machine." if need > normal_cells() else "."),
-                "Mesh a smaller piece of the geometry - the part you need, cut away from the "
-                f"narrowest spots{where}."]
+        return [f"{self.rule:.0f} cells across every gap needs about {_cells(need)} cells"
+                + (" - more than the standard machine holds, so it is meshed on a bigger one." if need > normal_cells()
+                   else "."),
+                f"A smaller piece of the geometry, cut away from the narrowest spots{where}, needs fewer."]
 
     def words(self, cell_m: float | None = None, *, auto: bool = False) -> str:
         """What the run says about its narrow spots (`cell_m`: the cell they are measured
@@ -366,21 +366,6 @@ def quality_plan(workspace) -> dict:
     if not rec or not rec.get("spots"):
         return {}
     return {QUALITY_KEY: {k: rec.get(k) for k in _QUALITY_FIELDS if k in rec}}
-
-
-#: CFDREQ-58: a real gap of the fluid the ports' check leaves unplanned (engines/snappy/drivers._staged_passage_field),
-#: named beside the case and carried to the delivery
-NAMED_GAP_FILE = "fluid_gap_named.json"
-NAMED_KEY = "fluid_gap_named"
-
-
-def named_quality(workspace) -> dict:
-    """{NAMED_KEY: the named gap's record} for the delivered mesh's quality record, or {}."""
-    try:
-        d = json.loads((Path(workspace) / NAMED_GAP_FILE).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-    return {NAMED_KEY: d} if isinstance(d, dict) and d.get("words") else {}
 
 
 def accepted_floor(workspace, engine_params) -> float | None:

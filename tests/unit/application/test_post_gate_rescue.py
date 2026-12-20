@@ -11,8 +11,11 @@ import pytest
 
 from meshpipeline.application import post_gate_rescue as R
 
+#: a kept-route run (its owner recorded at the start, pipeline/engine_select): the older reviewer's marker applies
 PASSED = {"executor_success": True, "executor_failed_gate": "", "reviewer_verdict": "",
-          "engine": "gmsh", "purpose": "structural", "retry_count": 0}
+          "engine": "gmsh", "purpose": "structural", "retry_count": 0, "run_owner": "kept"}
+#: the same run, Opus's (application R4): never the older reviewer's marker
+OPUS = {**PASSED, "run_owner": "opus"}
 
 
 def _reviewer_crash() -> Exception:
@@ -131,3 +134,43 @@ def test_a_rescued_run_is_delivered_for_every_purpose(purpose):
     out = R.rescue({**PASSED, "purpose": purpose}, _reviewer_crash())
     decision = derive_terminal_status(RunOutcome.from_graph_state(out), job_id="j", jlog=logging.getLogger("t"))
     assert decision.status == JobStatus.succeeded
+
+
+# ------------------------------------------------------------------------------- Opus's run (application R4)
+def test_on_opus_run_a_mesh_opus_did_not_build_is_rescued_as_not_reviewed_never_the_older_reviewers_words():
+    import logging
+
+    from meshpipeline.agents.reviewer.visual import not_built_by_opus_words
+    from meshpipeline.application.final_result import (
+        RunOutcome,
+        derive_terminal_status,
+        review_inconclusive_caveat,
+    )
+
+    out = R.rescue(dict(OPUS), _reviewer_crash())
+    assert out is not None and not out.get("api_failure")
+    assert out["reviewer_verdict"] == "" and out["review_not_done"] == not_built_by_opus_words("gmsh")
+    outcome = RunOutcome.from_graph_state(out)
+    assert review_inconclusive_caveat(outcome) is None
+    assert outcome.not_reviewed == out["review_not_done"]
+    derive_terminal_status(outcome, job_id="j", jlog=logging.getLogger("t"))   # (never raises on it)
+
+
+def test_on_opus_run_a_mesh_opus_built_and_reviewed_keeps_opus_own_review(monkeypatch):
+    from meshpipeline.engines import fea_engineer
+    from meshpipeline.pipeline import opus_run
+
+    monkeypatch.setattr(opus_run, "builds", lambda state: True)
+    monkeypatch.setattr(fea_engineer, "unreviewed_said", lambda ws: "")
+    out = R.rescue(dict(OPUS), _reviewer_crash())
+    assert out["reviewer_verdict"] == "PASS" and not out.get("api_failure") and not out.get("review_not_done")
+
+    monkeypatch.setattr(fea_engineer, "unreviewed_said", lambda ws: "This safety mesh was not reviewed.")
+    out = R.rescue(dict(OPUS), _reviewer_crash())
+    assert out["reviewer_verdict"] == "" and out["review_not_done"] == "This safety mesh was not reviewed."
+    assert not out.get("api_failure")
+
+
+def test_on_opus_run_a_not_reviewed_line_already_recorded_stays():
+    out = R.rescue({**OPUS, "review_not_done": "Not reviewed: the safety mesh."}, _reviewer_crash())
+    assert out["review_not_done"] == "Not reviewed: the safety mesh." and not out.get("api_failure")

@@ -34,8 +34,8 @@ def test_the_car_wall_job_is_told_the_truth():
     assert fr.failure_cause == "contract_mismatch"
     assert "quality" not in msg.lower()
     assert "'car wall'" in msg and "'car_wall'" in msg and "our mistake" in msg
-    assert "did not try again" in msg
-    assert "rename 'car wall' to 'car_wall'" in msg
+    assert "Not tried again" in msg
+    assert "Renaming 'car wall' to 'car_wall'" in msg
 
 
 CASES = [
@@ -69,7 +69,7 @@ def test_each_cause_gets_its_own_sentence(gate, cause, facts, phrases):
     for p in phrases:
         assert p in msg, msg
     assert "required quality checks" not in msg
-    assert "did not try again" not in msg          # all of these keep their retries
+    assert "Not tried again" not in msg          # all of these keep their retries
 
 
 def test_the_cause_survives_the_durable_record():
@@ -148,7 +148,8 @@ def test_a_declared_setup_refusal_does_not_blame_a_valid_file():
     assert fr.failure_category == FailureCategory.incompatible_requirements.value
     assert "CAD" not in msg and "upload it again" not in msg
     assert "symmetry-plane patches" in msg and "Your geometry was not the problem" in msg
-    assert "the setting, or the engine" in msg
+    from meshpipeline.application.final_result import GO_AGAIN
+    assert GO_AGAIN in msg and "Tell me" not in msg            # the one way on, no first person (wave 4, decision 2)
 
 
 def test_a_mixed_refusal_names_both_changes():

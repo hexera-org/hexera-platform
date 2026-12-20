@@ -332,12 +332,13 @@ def who_can(flow: str, form: str, *, able: Iterable[str] | None = None,
 def way_on(flow: str, form: str, *, able: Iterable[str] | None = None,
            takers: Mapping[str, Iterable[str]] | None = None, exclude: Iterable[str] = (),
            specs: Mapping | None = None) -> str:
-    """The next step a user can take: name an engine that can, or the file to upload instead."""
+    """The next step a user can take: name an engine that can, or the file to upload instead - never a typed command
+    (lead decision 1, wave 5): the way on is contracts/failure_cause.GO_AGAIN."""
+    from meshpipeline.contracts.failure_cause import GO_AGAIN
     can, other = _able_and_takers(flow, form, able, takers, exclude, specs)
     if can:
         first = engine_words(can[0])
-        return (f"Say \"use {first}\" to mesh it with {first}, or tell me what to change in "
-                "this chat.")
+        return f"{first} can mesh it. {GO_AGAIN}"
     if FORM_CAD in other:
         what = ("the fluid region itself" if flow == FLOW_INTERNAL else "the part")
         return (f"Export {what} as a STEP or IGES solid from your CAD tool and upload it in "
@@ -345,7 +346,7 @@ def way_on(flow: str, form: str, *, able: Iterable[str] | None = None,
     if other:
         alt = next(f for f in GEOMETRY_FORMS if f in other)
         return f"Upload {form_words(alt)} of the part in this chat - that file can be meshed."
-    return "Tell me what to change in this chat."
+    return GO_AGAIN
 
 
 def takes_line(spec) -> str:

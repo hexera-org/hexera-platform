@@ -6,9 +6,6 @@ from meshpipeline.contracts.model_routing import Capability
 from meshpipeline.settings.env import ConfigurationError, optional_env
 from meshpipeline.settings.routes import route_from_catalogue
 
-# the planner's model identity (its OWN, not the builder's)
-PLANNER_MODEL: str = optional_env("PLANNER_MODEL", "gpt-5.6-terra")
-
 # the planner's sampling (independent env vars; literal defaults, NOT bcfg.BUILDER_*)
 # Defaults equal the builder's conservative structured-tool-use values today, but changing a
 # BUILDER_* env can never move these - they are read from PLANNER_* only, and validated.

@@ -27,6 +27,8 @@ def _job(n: int, *, sid: str, payload: dict | None = None, cells: int | None = 1
     if status in ("succeeded", "failed"):
         fr = {"schema_version": 5, "status": status, "engine": "gmsh",
               **({"mesh_size": {"cells": cells}} if cells else {}),
+              # (a delivered mesh's record carries its review verdict: one with none reads "not reviewed")
+              **({"reviewer_verdict": "passed"} if status == "succeeded" else {}),
               **({"failure_detail": "The volume could not be filled."} if status == "failed" else {})}
     return SimpleNamespace(id=uuid.UUID(int=n), owner_id="u1", organization_id=None, status=status,
                            created_at=T0 + timedelta(hours=n), started_at=T0 + timedelta(hours=n),

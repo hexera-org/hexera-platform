@@ -152,7 +152,7 @@ def test_each_plumbing_failure_is_told_as_ours_with_its_reason(error, kind, says
     assert not_run_kind(error) == kind
     what, nxt = describe("run_infrastructure", {"not_run": {"pass": 1, "where": "gce", "error": error}})
     assert says in what and "our failure" in what
-    assert "CAD" not in what + nxt and "geometry check" not in what + nxt and "run it again" in nxt
+    assert "CAD" not in what + nxt and "geometry check" not in what + nxt and "Proceed on its card" in nxt
 
 
 

@@ -52,12 +52,12 @@ def test_the_accepted_reply_says_the_size_change_and_that_the_rest_is_measured()
                        faces=[{"id": "Face_100", "label": "Face 100"}], marks=1, spots=1, last_run_minutes=3,
                        size_change=CR.SIZE_STEP_FINER)
     assert CR.plain_reply(f) == ("Finer on Face 100 only, about half the size the last mesh had there. "
-                                 "The rest should stay as it is; I'll measure it and tell you if it moved. "
+                                 "The rest should stay as it is; the result measures it and says if it moved. "
                                  "It's on the card: press Proceed to start it; the last run took 3 min.")
     d = f.as_dict()
     assert d["size_change_there"] == CR.SIZE_STEP_FINER
     from meshpipeline.agents.intake import change_reply
-    assert change_reply.check(CR.plain_reply(f), d) == ""
+    assert change_reply.own_check(CR.plain_reply(f), d) == ""
 
 
 def test_the_asked_against_built_row_says_it_against_the_last_mesh():

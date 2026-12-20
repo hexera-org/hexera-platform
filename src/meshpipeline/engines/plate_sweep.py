@@ -30,8 +30,6 @@ from meshpipeline.engines import plate_ring_grid as _rg
 
 #: at least this many element layers through every column of the sweep
 MIN_LAYERS = 2
-#: the rule the user's count through the thickness keeps (docs/RULES.md)
-RULE_LAYERS = "NOTE-spec14"
 
 
 @dataclass

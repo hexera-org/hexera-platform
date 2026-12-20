@@ -126,9 +126,9 @@ def test_the_model_reply_is_held_to_it():
     from meshpipeline.agents.intake import change_reply as RP
     facts = CR.ChangeFacts(kind=CR.KIND_CANNOT, words=THINNER, marks=1,
                            cannot=[{"mark": 1, "asked": "a thinner first layer"}]).as_dict()
-    assert RP.check("This kind of mesh can't make a thinner first layer at one spot, so nothing has started.",
-                    facts) == ""
-    assert RP.check("Starting a new run with a thinner first layer there.", facts) != ""
+    assert RP.own_check("This kind of mesh can't make a thinner first layer at one spot, so nothing has started.",
+                        facts) == ""
+    assert RP.own_check("Starting a new run with a thinner first layer there.", facts) != ""
 
 
 def test_change_facts_starts_nothing_for_a_layer_ask_the_mesh_cannot_take():

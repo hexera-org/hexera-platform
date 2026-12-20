@@ -11,6 +11,7 @@ import pytest
 from langgraph.graph import END
 
 import meshpipeline.agents.builder.settings as bcfg
+from meshpipeline.contracts.failure_cause import GO_AGAIN
 from meshpipeline.pipeline.graph import (
     build_graph,
     node_failure_handler,
@@ -226,9 +227,9 @@ async def test_failure_handler_returns_unavailability_message_for_reviewer_failu
     state = {"api_failure": "reviewer_evidence_missing", "job_id": "test-job"}
     result = await node_failure_handler(state)
     msg = result["outcome_message"].lower()
-    # blameless system-failure message: tells the user to retry, blames our side,
-    # and never frames it as a mesh verdict
-    assert "try again" in msg and "our side" in msg
+    # blameless system-failure message: says it is on our side, never frames it as a mesh verdict, and names the
+    # one way on (failure_cause.GO_AGAIN, the card's Proceed) - never "try again" (wave 6 J, decision 3)
+    assert "try again" not in msg and "our side" in msg and GO_AGAIN.lower() in msg
     assert "verdict" not in msg
 
 
@@ -236,5 +237,5 @@ async def test_failure_handler_returns_unavailability_message_for_builder_failur
     state = {"api_failure": "builder_timeout", "job_id": "test-job"}
     result = await node_failure_handler(state)
     msg = result["outcome_message"].lower()
-    assert "try again" in msg and "our side" in msg
+    assert "try again" not in msg and "our side" in msg and GO_AGAIN.lower() in msg
     assert "outcome_message" in result

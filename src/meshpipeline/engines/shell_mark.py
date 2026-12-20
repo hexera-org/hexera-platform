@@ -44,7 +44,6 @@ import numpy as np
 
 logger = logging.getLogger(__name__)
 
-RULE_KEEP = "VER-shmark2"
 RULE_FACTS = "VER-shmark4"
 
 #: the change's marks, as engines/fea_driver writes them for the shell run (read by `marks_in`)
@@ -1088,7 +1087,7 @@ def short_words(kind: str, before: float | None, after: float | None, asked: flo
     return (f"made about {times:.1f} times {kind} ({math.exp(abs(want)):.1f} times asked); {why}")
 
 
-__all__ = ["BIT_FINER", "COARSER", "FINER", "GROWTH", "MARKS_FILE", "RULE_FACTS", "RULE_KEEP",
+__all__ = ["BIT_FINER", "COARSER", "FINER", "GROWTH", "MARKS_FILE", "RULE_FACTS",
            "asked_count", "facts", "fetch_parent", "finish", "hole_at", "holes", "keep_rows", "local",
            "local_reasons", "local_row", "local_rows", "marks_in", "parent_dir", "parent_mesh", "parent_record", "plan_rows",
            "prepare", "resolve", "rows_with_facts", "size_at", "with_measured", "write_marks"]

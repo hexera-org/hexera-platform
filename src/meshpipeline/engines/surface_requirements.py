@@ -121,7 +121,7 @@ def told(report: Mapping | None, *, elements: int, thickness_mm: float | None, h
                                      "words before the run")
             else:
                 why = f"{unread} was not read as a thickness" if unread else "it was not read as a thickness"
-                row.update(applied=False, met=None, delivered=f"not applied - {why}: say it in mm")
+                row.update(applied=False, met=None, delivered=f"not applied - {why}: only a thickness in mm is read")
         elif row.get("field") == "global" and used is None and isinstance(row.get("delivered"), str):
             row["delivered"] = row["delivered"].replace(_HALF_WALL, "")
         rows.append(row)

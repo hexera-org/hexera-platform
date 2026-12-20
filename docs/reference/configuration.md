@@ -28,9 +28,11 @@ The application may not read the environment any other way. A direct `os.getenv`
 name built at runtime out of provider or model data, fails the configuration certification that
 `make check-fast` runs.
 
-Configuration that has been removed is **refused at startup**, before the process does anything,
-with the offending variable named and its replacement given. The retired list is generated from the
-same authority, see [Removed settings](#removed-settings).
+Configuration that has been removed is **refused at the API's startup**, before the process does
+anything, with the offending variable named and its replacement given; the Celery workers, the mesh
+job and the maintenance sweep name it in a warning and carry on (`runtime/retired_names`). A blank
+value configures nothing and is skipped. The retired list is generated from the same authority, see
+[Removed settings](#removed-settings).
 
 **Required** below means a real value must be supplied before a live job can run.
 **Secret** means a real credential: `.env.example` carries only a blank or a local-stack
@@ -54,6 +56,21 @@ roster at the end of this document. The shipped routes (six roles) are:
 | planner | `PLANNER` | `openai` | `gpt-5.6-terra` |
 | visual reviewer | `VISUAL_REVIEWER` | `openai` | `gpt-5.6-terra` |
 | shell fixer | `SHELL_FIXER` | `openai` | `gpt-5.6-terra` |
+
+**The `planner` route is the AI mesh engineer's (Opus).** From the upload on, the engineer reads
+every word the user says, plans, builds, reviews and delivers, and every one of its calls goes
+through this route: `PLANNER_PROVIDER` and `PLANNER_MODEL` pick its model, and the route's other
+settings are its own. `PLANNER_EFFORT` is how hard it thinks once it plans, builds or judges;
+`ENGINEER_TALK_EFFORT` is its effort at the start of a session, before the first such call raises it
+to `PLANNER_EFFORT` (never lowered again: an effort change empties the prompt cache);
+`PLANNER_CACHE_TTL` is how long its prompt cache is kept; `ENGINEER_THINKING_DISPLAY` says whether its
+thinking is shown in the chat as summaries (`summarized`) or not at all (`omitted`). The engineer's
+checker, which grades each of its meshes, runs on the `visual reviewer` route, so a mesh is never
+graded by the model that built it. The other roles serve what the engineer does not own yet:
+`intake` (and the chat writer, `CHAT_PROVIDER`, `CHAT_MODEL`, `CHAT_EFFORT`, blank = intake's)
+answers before a part is uploaded, `builder` and `visual reviewer` build and review on the kept
+routes (shell, plane stress, thermal models), `shell fixer` runs the shell AI fix loop
+(`SHELL_FIXER_EFFORT`), and `search summarizer` condenses web searches.
 
 Each role also owns a circuit breaker, named for the role and never for its vendor: `intake`,
 `summarizer`, `builder`, `planner`, `reviewer`, `shell_fixer`. Those names appear in the readiness probe's
@@ -355,15 +372,23 @@ A job is failed truthfully when nothing will finish it. Two rules, both in
 | the ceiling | it is `pending`/`queued` and was created, or is `running` without ever having held a lease and started, more than this many hours ago. A running job with a lease is judged by the lease alone: this ceiling (4 h) is shorter than the pipeline deadline (6 h), so it must never apply to a live job | `STALLED_JOB_TIMEOUT_HOURS` |
 
 The lease rule is the one that matters on a worker fleet. When the autoscaler replaces the
-instance running a job, the heartbeat stops and nothing takes the job over: a task is acknowledged
-on receipt, so it is never redelivered. Without the rule the job sat as `running` for four hours,
-and because a running job holds back its base credits (`JOB_BASE_CREDITS`), its organisation was
-refused every new job for that long.
+instance running a job, the heartbeat stops and no other worker picks the task up on its own: a
+task is acknowledged on receipt, so the broker never redelivers it. Without the rule the job sat as
+`running` for four hours, and because a running job holds back its base credits
+(`JOB_BASE_CREDITS`), its organisation was refused every new job for that long.
 
-A reaped job is marked `failed` and its live stream gets a closing line ("this job stopped
-unexpectedly... please resubmit"). A job that reached a real result in the meantime is never
-overwritten: the update is a compare-and-set on the stalled states, so the sweep is safe to run
-twice and safe to run beside a worker.
+A job whose worker was lost is **run again once, automatically** (`rerun_eligible`): it held a
+lease and lost it, it has not been re-run before, it has an approved dispatch payload, and enough of
+the pipeline deadline is left for a new run to do something. It goes back to `pending`, is
+launched again once that is committed, and the user is told the job was started again and nothing
+is needed from them. A deployment whose launcher only records a command for an operator (deferred)
+does not re-run; its jobs are failed as below.
+
+Every other reaped job is marked `failed` with a durable record of why: the worker running it was
+lost, or no worker ever picked it up. Its live stream gets that record's own sentence as a closing
+line, the same one a later job read shows. A job that reached a real result in the meantime is
+never overwritten: the update is a compare-and-set on the stalled states, so the sweep is safe to
+run twice and safe to run beside a worker.
 
 Where the schedule runs:
 
@@ -415,7 +440,7 @@ secrets.
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --removed -->
 
-Setting one of these makes the process refuse to start, naming the variable and its replacement. The configured value is never echoed, because it may be a credential.
+Setting one of these makes the API refuse to start, naming the variable and its replacement; the Celery workers, the mesh job and the maintenance sweep name it in a warning and carry on. A blank value configures nothing and is skipped. The configured value is never echoed, because it may be a credential.
 
 | Retired | Refused at startup | Replacement | Why |
 |---|---|---|---|

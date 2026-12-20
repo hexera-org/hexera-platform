@@ -83,6 +83,59 @@ def test_off_opus_s_part_the_gap_keeps_its_word_way_on_and_on_opus_s_the_words_c
                                                                surface_check.GAP_WAY_OUT_OPUS)
 
 
+
+def test_on_opus_s_part_a_surface_or_unread_file_s_way_on_names_no_word_formula():
+    """application R3: the surface stop and the unread surface on Opus's part say the file to upload and Opus's own way
+    on (fea_engineer.NEXT_STEP), never "upload it again and say so" / "say so here"; off Opus's part as before."""
+    from meshpipeline.engines.fea_engineer import NEXT_STEP
+    tri = {"source_format": "stl", "solids": 1, "validity": {"clean": False, "kind": "triangles", "summary": "",
+           "reasons": [{"code": "open_boundary", "severity": "error", "message": "open edges"}]}}
+    unread = {**_GAP_FACTS, "fea_measure": {"measured": True, "surface_model": None}}
+    for facts, kind in ((tri, "surface"), (unread, "surface_unread")):
+        _blocked, got, way = fea_check.blocker(facts, None, live=False, opus=True)
+        assert got == kind and way.endswith(NEXT_STEP) and "say so" not in way, (kind, way)
+    assert fea_check.blocker(tri, None, live=False)[2] == fea_check.WAY_OUT_SOLID
+    assert fea_check.blocker(unread, None, live=False)[2] == surface_check.UNREAD_WAY_OUT
+
+def test_off_opus_s_part_the_kept_route_way_ons_name_no_word_to_type():
+    """wave 6 F2 (fea.md ROUTE 1-3, decision 3): on a kept route the surface, gap and unread stops still say the
+    file to upload and that the next message is read, but never "say so" nor a phrase in quotes to type."""
+    tri = {"source_format": "stl", "solids": 1, "validity": {"clean": False, "kind": "triangles", "summary": "",
+           "reasons": [{"code": "open_boundary", "severity": "error", "message": "open edges"}]}}
+    unread = {**_GAP_FACTS, "fea_measure": {"measured": True, "surface_model": None}}
+    for facts in (tri, unread, _GAP_FACTS):
+        way = fea_check.blocker(facts, None, live=False)[2]
+        assert way.startswith("To go on, ") and "next message here is read" in way, way
+        assert "say so" not in way and '"' not in way and "again and say" not in way, way
+
+
+def _with_problems(store) -> None:
+    """The stored check as a readable STEP solid on which the CAD repair's inspection found a crossing (a warning,
+    never a stop: MESH-1)."""
+    from meshpipeline.application import intake_cad_check as ICC
+    key = f"sessions/{SID}/geometry_check/scout.json"
+    scout = json.loads(store.objects[key])
+    scout["facts"].update(source_format="step", solids=1, **{ICC.FACT_KEY: ICC.view({"status": "repairable", "defects": [
+        {"code": "self_intersection", "severity": "error", "count": 2, "entities": ["face:4", "face:9"]}]})})
+    store.objects[key] = json.dumps(scout).encode()
+
+
+@pytest.mark.asyncio
+async def test_on_opus_s_part_the_stage_warns_without_the_rules_routes_try_anyway(stage):  # noqa: F811
+    """fea.md ROUTE 4 (wave 6 F2): before the plan step, a part Opus owns is told what the check found, never the
+    older route's "the mesh will be tried anyway ... the result notes the spot" (only its rules planning does that:
+    fea_driver.suspect_note); off Opus's part the line stays."""
+    session, store = stage(["FEA of this housing"], kept=None)
+    _opus_s(session)
+    _with_problems(store)
+    assert EC.owns(session) and not session.intake_gate
+    fea = (await route.get_check(SID, "alice", "org-1"))["fea"]
+    assert any("faces 4 and 9" in w for w in fea["warnings"]), fea["warnings"]
+    assert fea_check.TRY_ANYWAY not in fea["warnings"] and fea_check.TRY_ANYWAY not in fea["clean_summary"]
+    assert fea_check.TRY_ANYWAY in fea_check.fea_view(json.loads(store.objects[
+        f"sessions/{SID}/geometry_check/scout.json"])["facts"])["warnings"]            # the kept route keeps it
+
+
 # --------------------------------------------------------------- a surface file: a shell by its shape alone ----
 @pytest.mark.asyncio
 async def test_on_opus_s_surface_file_the_shell_is_the_shape_s_and_no_thickness_is_read_from_the_words(stage, monkeypatch):  # noqa: F811
@@ -114,7 +167,7 @@ _ASM = {"solids": 2, "fea_measure": {"measured": True, "assembly": {
 def test_on_opus_s_assembly_the_stage_serves_what_was_measured_and_no_rule_join():
     asm = fea_check.fea_view(copy.deepcopy(_ASM), opus=True)["assembly"]
     assert asm["summary"] == "2 parts, 1 across a small gap" and asm["interfaces"][0]["gap_mm"] == 0.2
-    for rule in ("default", "gap_default", "pairs", "pair_types", "pair_note", "options", "gap_joins", "gap_question",
+    for rule in ("default", "gap_default", "pairs", "pair_types", "options", "gap_joins", "gap_question",
                  "join_notes", "overlap_note"):
         assert rule not in asm, rule
     kept = fea_check.fea_view(copy.deepcopy(_ASM))["assembly"]
@@ -142,7 +195,7 @@ def _early(store, route_: str | None) -> None:
     ("plan", None, False),
 ])
 def test_the_naming_on_opus_s_part_never_falls_back_to_the_words(stage, monkeypatch, early, confirmed, fea):  # noqa: F811
-    _session, store = stage(["stress analysis of this bracket"])
+    _session, store = stage(["stress analysis of this bracket"], kept=None)
     _early(store, early)
     if confirmed is not None:
         store.objects[CONFIRMED] = json.dumps(confirmed).encode()

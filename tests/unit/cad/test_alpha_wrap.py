@@ -189,10 +189,10 @@ def test_the_words_carry_the_parts_own_numbers():
            "distances": {"wall_to_file_p95_mm": 0.06, "wall_to_file_max_mm": 0.49, "file_to_wall_p95_mm": 0.07,
                          "file_to_wall_max_mm": 4.0, "sharp_edges_p95_mm": 0.8, "sharp_edges_max_mm": 3.1}}
     s = WD.delivered_words(rec, bare_spots=3, bare_share=0.0004)
-    for part in ("wrapped surface", "0.06 mm", "0.49 mm", "2.6 mm", "0.8 mm", "3 small spots", "repair the CAD"):
+    for part in ("wrapped surface", "0.06 mm", "0.49 mm", "2.6 mm", "0.8 mm", "3 small spots", "CAD repaired"):
         assert part in s
     r = WD.refused_words("this file is open surfaces, not a closed body")
-    assert "open surfaces" in r and "Repair the CAD" in r
+    assert "open surfaces" in r and "CAD repaired" in r and "run it again" not in r
 
 
 def test_faces_behind_a_sealed_opening_are_left_out_and_said():

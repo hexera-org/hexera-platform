@@ -113,7 +113,7 @@ def test_the_delivered_notes_name_the_users_count_and_how_to_ask_for_more():
     short = {"kind": RP.RESOLUTION_SHORT, "cells_across": 9.0, "floor": 12.0,
              "plan": {"status": "limited", "route_big": True, "needed": 21e6, "limit": 8e6}}
     said = " ".join(RP.note_lines(short))
-    assert "Ask for about 21 M cells in your notes and it is meshed on a bigger machine." in said
+    assert "A mesh of about 21 M cells is meshed on a bigger machine." in said
     theirs = " ".join(RP.note_lines({**short, "plan": {**short["plan"], "limit": 3e6}}))
     assert "more than the 3 M you asked for" in theirs and "bigger machine" not in theirs
     over = " ".join(RP.note_lines({"kind": RP.OVER_CELL_LIMIT, "cells": 8.6e6, "limit": 8e6}))

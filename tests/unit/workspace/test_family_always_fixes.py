@@ -161,11 +161,10 @@ def test_the_reply_must_say_the_builds_past_the_first_round(lead):
 
 def test_the_engineers_reply_tool_runs_the_check(tmp_path, fake_ledger, monkeypatch):
     from tests.unit.engineer import synthetic_parts as SP
-    from tests.unit.engineer.recorded import checker_passes, session
+    from tests.unit.engineer.recorded import Recorded, checker_passes, reply, session
 
     import meshpipeline.settings.providers as provcfg
     from meshpipeline.engineer import ws_registry as WS
-    from meshpipeline.engineer.ports import Recorded, reply
     monkeypatch.setattr(provcfg, "ENGINEER_TALK_EFFORT", "medium")
     assert "reply_check" in WS.HOOKS
     lead = Lead(fake_ledger, _Bare(), monkeypatch)       # (the engine port: no study of the part is building)

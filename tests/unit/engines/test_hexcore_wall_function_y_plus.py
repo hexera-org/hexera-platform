@@ -61,17 +61,6 @@ def test_the_census_measures_y_plus_on_the_first_cell_when_given_the_viscous_len
 
 
 # #
-# LAD-cfd-tmp11: the wall-function stack is judged by y+ (the plan's hold went with the old reader, 20 Dec)
-# #
-
-def test_a_wall_function_stack_is_never_refused_by_the_layer_row_a_resolved_one_still_is():
-    from meshpipeline.engines.bodyfit.flow_gates import wall_function_judged_by_y_plus
-    assert wall_function_judged_by_y_plus({"treatment": "functions", "coverage_pct": 34.4})
-    assert not wall_function_judged_by_y_plus({"treatment": "resolved", "coverage_pct": 34.4})
-    assert not wall_function_judged_by_y_plus({})
-
-
-# #
 # LAD-cfd-tmp11: the cell kinds by volume
 # #
 

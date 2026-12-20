@@ -25,8 +25,8 @@ def test_a_resolved_wall_with_partial_layers_is_said_plainly():
                        "for a resolved wall with air at 10 m/s")
     row = _row(q)
     assert vl.words(row) == ("The resolved wall (y+ estimate of about 1) has its layers on 13% of the wall; elsewhere the "
-                             "first cell is the wall's own cell, about 4.9 mm, so y+ there is well above 1 (we aim "
-                             "for layers on at least 80%)")
+                             "first cell is the wall's own cell, about 4.9 mm, so y+ there is well above 1 (the "
+                             "target is layers on at least 80%)")
     inputs = vl.inputs_for(engine="snappy", topology="external", manifest={"quality": q}, valid=True,
                            layers_planned=True)
     assert dr.verdict(inputs)[0] == "concerns", "partial layers are never a clean pass"

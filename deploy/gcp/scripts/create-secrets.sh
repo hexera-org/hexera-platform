@@ -91,9 +91,12 @@ fi
 SECRETS=(
   "POSTGRES_PASSWORD|${PG_SECRET}|${PG_REQUIRED}|MIGRATE_SERVICE_ACCOUNT API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the pre-deploy migration and every runtime that opens the database"
   "MINIO_SECRET_KEY|${MINIO_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|object storage for workspaces and results"
-  "DEEPINFRA_API_KEY|${DEEPINFRA_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the model provider the agents call"
-  "OPENAI_API_KEY|${OPENAI_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the model provider the agents call"
-  # (AILOOP-11) read only where a route is set to the anthropic provider - the shell AI fix's, on the worker
+  # DeepInfra: no shipped route calls it (settings/inventory.ROUTE_MATRIX is all openai); read only where a route
+  # is set to the deepinfra provider.
+  "DEEPINFRA_API_KEY|${DEEPINFRA_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the deepinfra model provider, for a route set to it"
+  "OPENAI_API_KEY|${OPENAI_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the model provider the shipped routes call"
+  # Read wherever a route is set to the anthropic provider: the AI mesh engineer (PLANNER_* / AI_MODEL_ALL per
+  # environment, deploy.yml) and the shell AI fix (AILOOP-11), on the API and the worker.
   "ANTHROPIC_API_KEY|${ANTHROPIC_SECRET}|optional|API_SERVICE_ACCOUNT WORKER_SERVICE_ACCOUNT|the anthropic model provider, for a route set to it"
   "MESH_API_KEY|${MESH_API_KEY_SECRET_NAME}|optional|API_SERVICE_ACCOUNT CONSOLE_SERVICE_ACCOUNT|the key the API presents when it submits a mesh job"
   "USER_TOKEN_SECRET|${USER_TOKEN_SECRET_NAME}|optional|API_SERVICE_ACCOUNT CONSOLE_SERVICE_ACCOUNT|the HMAC key user tokens are signed with - generated elsewhere, never here"

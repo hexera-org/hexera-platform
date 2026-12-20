@@ -37,7 +37,7 @@ router = APIRouter()
 # thermal model: its older intake reads it back as the first step).
 PART_RECEIVED = "Got your part."
 UPLOAD_ACKNOWLEDGEMENT = (
-    "Got your part. Say what you need, or click faces or bodies on it and tell me what to do with them."
+    "Got your part. Say what you need, or click faces or bodies on it and write what is to be done with them."
 )
 
 
@@ -489,8 +489,8 @@ def _enqueue_geometry_check(session_id: str, owner_id: str, *, source_payload: d
     src = source_payload or {}
     owned = opus_owns_upload(session_id, suffix=str(src.get("suffix_hint") or ""),
                              filename=str(src.get("original_filename") or ""))
-    if owned is not None:
-        keep_opus_stage(session_id, {} if owned else None)
+    # (unknown is Opus's part, nothing set - lead decision 2: the next read of the check corrects it)
+    keep_opus_stage(session_id, None if owned is False else {})
     # The "pending" marker goes down before the task is published, and a scout nobody will run
     # is marked failed rather than left pending; the retry route starts the same way.
     start_scout(session_id, owner_id, source=source_payload, interpretation=interpretation_payload)

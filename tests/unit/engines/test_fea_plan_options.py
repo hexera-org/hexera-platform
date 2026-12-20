@@ -1,7 +1,6 @@
-# Responsibility: Pin PLAN-fea-22, the size choice (engines/fea_plan_options): nothing to choose when the full-rules
-# mesh fits the standard machine; when it needs a bigger one, the quicker mesh is recommended only when what it
-# gives up is shape-only (rounds, relief) or capped sharp corners, and the full one when it would coarsen a wall or
-# a stress raiser; the stage's view of it, the answer it checks, and the run's cap (engines/fea_driver).
+# Responsibility: Pin PLAN-fea-22, the stage's sizing (engines/fea_plan_options): the full-rules mesh only (wave 4,
+# fea D3: the quicker mesh no run applied is gone), its machine and time, the stage's one-line view of it (also of a
+# fact stored with a quicker row), the card cost's reuse of the kept plan (engines/fea_driver.run_plan).
 # Boundaries: pure - the plans are stand-ins with the fields the rows read; nothing is measured or meshed.
 from __future__ import annotations
 
@@ -20,76 +19,64 @@ def _plan(elements: int, short: tuple[str, ...] = (), *, at_minimums: bool = Fal
             **({"coarsened": {"at_minimums": True}} if at_minimums else {})}
 
 
-def _options(monkeypatch, full: dict, quick: dict | None = None) -> dict:
+def _options(monkeypatch, full: dict) -> dict:
     calls = []
 
-    def choose(record, surface, diag_m, *, ai=None, cap=None, **_kw):
-        calls.append(cap)
-        return quick if cap is not None else full
+    def choose(record, surface, diag_m, *, ai=None, **kw):
+        calls.append(kw)
+        return full
     monkeypatch.setattr(FD, "choose_plan", choose)
-    # TIME-12's short count before the quicker mesh is planned: these plans are made up, so it says "may fit" and the
-    # quicker mesh is planned as before (its skip is tested in test_fea_sizing_faster)
-    monkeypatch.setattr(FD, "could_fit", lambda *a, **k: True)
     out = PO.options({"faces": {}}, None, 0.1)
-    # the quicker mesh is planned only when there is a choice to make, capped to the standard machine
-    assert calls[0] is None and all(c == PO.standard_elements() for c in calls[1:])
+    # one plan only (wave 4, fea D3: the quicker mesh is gone), the full row not held (RUN-18)
+    assert calls == [{"guard": False}]
     return out
 
 
-def test_a_mesh_that_fits_the_standard_machine_has_nothing_to_choose(monkeypatch):
-    # its MEMORY fits the standard machine: nothing to choose - and RUN-10 runs it on the faster machine
+def test_the_sizing_is_the_full_mesh_only(monkeypatch):
+    # RUN-10 runs a big one on the faster machine; nothing to choose, no quicker mesh planned or kept
     out = _options(monkeypatch, _plan(1_500_000))
-    assert out["choice"] is False and out["quicker"] is None and out["full"]["fits_standard"] is True
+    assert set(out) == {"version", "rule", "full"}
     assert out["full"]["machine"] == "c2d-standard-32" and out["full"]["cpus"] == 32 and out["full"]["cores"] == 16
     small = _options(monkeypatch, _plan(100_000))
-    assert small["choice"] is False and small["full"]["standard"] is True and small["full"]["cpus"] == 8
-
-
-def test_the_quicker_mesh_is_recommended_when_it_gives_up_only_corners_and_rounds(monkeypatch):
-    out = _options(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner", "corner", "round")))
-    assert out["choice"] is True and out["recommended"] == PO.QUICKER
-    assert out["full"]["fits_standard"] is False and out["quicker"]["fits_standard"] is True
-    assert out["quicker"]["short_kinds"] == ["corner", "round"] and out["quicker"]["short_zones"] == 3
-    assert "capped sharp corners" in out["why"] and "same" in out["why"]
-
-
-@pytest.mark.parametrize("kind", ["wall", "fillet", "hole", "notch", "part"])
-def test_the_full_mesh_is_recommended_when_the_quicker_one_would_coarsen_a_wall_or_a_stress_raiser(monkeypatch, kind):
-    out = _options(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner", kind)))
-    assert out["choice"] is True and out["recommended"] == PO.FULL
-    assert "coarser than accuracy needs" in out["why"]
-
-
-def test_no_quicker_mesh_when_even_its_minimums_need_a_bigger_machine(monkeypatch):
-    out = _options(monkeypatch, _plan(25_000_000), _plan(20_000_000, ("corner", "wall"), at_minimums=True))
-    assert out["choice"] is False and out["recommended"] == PO.FULL
+    assert small["full"]["standard"] is True and small["full"]["cpus"] == 8
+    assert not hasattr(PO, "QUICKER") and not hasattr(FD, "could_fit")
+    big = _options(monkeypatch, _plan(25_000_000, ("corner",)))
+    assert big["full"]["standard"] is False and big["full"]["short_kinds"] == ["corner"]
 
 
 def _facts(options: dict) -> dict:
     return {F.PLAN_FACT_KEY: {"sized": True, **options}}
 
 
-def test_the_stage_shows_both_meshes_with_the_recommended_one_picked(monkeypatch):
-    out = _options(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner",)))
+def test_the_stage_shows_one_mesh_in_one_line(monkeypatch):
+    out = _options(monkeypatch, _plan(25_000_000, ("corner",)))
     view = F.plan_view(_facts(out))
-    assert view["state"] == "sized" and view["choice"] is True and view["recommended"] == "quicker"
-    full, quick = view["options"]
-    assert (full["key"], quick["key"]) == ("full", "quicker") and quick["recommended"] and not full["recommended"]
+    assert view["state"] == "sized" and view["choice"] is False and view["recommended"] == "full"
+    (full,) = view["options"]
+    assert full["key"] == "full" and full["label"] == "Full accuracy" and full["recommended"]
     # 25 M needs more memory than the faster machine holds: the memory ladder's machine, told by its cores
     assert "25.0 million elements" in full["words"] and "a 16-core machine" in full["words"]
-    # THE TIME, AS IT USUALLY GOES AND ITS UPPER END (Areen, 28 Oct), and that a retry can take longer
+    # THE TIME, AS IT USUALLY GOES AND ITS UPPER END (Areen, 28 Oct)
     assert "usually about" in full["words"] and ", up to " in full["words"]
-    assert view["why"].endswith("A retry can take longer.")
-    # RUN-10: the quicker mesh (3 million) runs on the faster machine
-    assert "a faster machine (16 cores)" in quick["words"] and "1 zone made coarser" in quick["words"]
+    assert view["words"].startswith("About 25.0 million") and view["why"] == ""
 
 
-def test_no_choice_offered_means_no_answer(monkeypatch):
+def test_a_fact_stored_with_a_quicker_row_shows_only_the_full_mesh():
+    # a sizing stored before wave 4 kept a "quicker" row and its recommendation: never shown, never "Also possible"
+    old = {"choice": True, "recommended": "quicker", "why": "The quicker mesh ...",
+           "full": {"elements": 3_000_000, "standard": False, "cores": 16, "minutes": 30},
+           "quicker": {"elements": 900_000, "standard": True, "minutes": 9}}
+    view = F.plan_view(_facts(old))
+    assert view["choice"] is False and [o["key"] for o in view["options"]] == ["full"]
+    assert "quicker" not in str(view).lower() and view["why"] == ""
+
+
+def test_the_one_line_and_the_other_states(monkeypatch):
     out = _options(monkeypatch, _plan(1_000_000))
     view = F.plan_view(_facts(out))
     assert view["choice"] is False and "on a faster machine (16 cores)" in view["words"]
-    # ONE PLAIN LINE when there is nothing to choose (s06, 3 Dec): the count and the time, the machine only when it is
-    # not the standard one, no note under it and no retry said twice
+    # ONE PLAIN LINE (s06, 3 Dec): the count and the time, the machine only when it is not the standard one, no note
+    # under it and no retry said
     std = F.plan_view(_facts(_options(monkeypatch, _plan(100_000))))
     assert std["words"].startswith("About ") and "machine" not in std["words"] and std["words"].endswith(".")
     assert std["why"] == "" and "retry" not in std["words"].lower()
@@ -98,17 +85,6 @@ def test_no_choice_offered_means_no_answer(monkeypatch):
     not_sized = F.plan_view({F.PLAN_FACT_KEY: {"sized": False, "why": "There was no time left"}})
     assert not_sized["state"] == "not_sized" and "the run sizes the mesh itself" in not_sized["words"]
     assert "without waiting for you" in not_sized["words"]
-
-
-def test_a_plan_at_its_aim_is_chosen_for_the_standard_job():
-    # THE CAP KEEPS A PLAN ON THE STANDARD JOB: a plan at its aim (PLAN-fea-8) is chosen for Cloud Run, mesher and
-    # solver files together (contracts/mesh_machine.choose), and one a little over it is not
-    from meshpipeline.contracts import mesh_machine as MM
-    from meshpipeline.engines import fea_plan as P
-    at_aim = P.LIMIT_AIM * PO.standard_elements()
-    assert MM.choose(process_gib=FD.memory_need(at_aim)[0], workspace_gib=FD.memory_need(at_aim)[1])["where"] == "cloud_run"
-    over = 1.02 * at_aim
-    assert MM.choose(process_gib=FD.memory_need(over)[0], workspace_gib=FD.memory_need(over)[1])["where"] == "gce"
 
 
 def test_the_time_is_said_as_usually_and_up_to():
@@ -123,19 +99,18 @@ def test_the_time_is_said_as_usually_and_up_to():
     assert row["usual_minutes"] < row["minutes"]
 
 
-def _choose_stub(monkeypatch, full: dict, quick: dict, calls: list):
-    def choose(record, surface, diag_m, *, ai=None, cap=None, **_kw):
-        calls.append(cap)
-        return dict(quick if cap is not None else full)
+def _choose_stub(monkeypatch, full: dict, calls: list):
+    def choose(record, surface, diag_m, *, ai=None, **_kw):
+        calls.append(None)
+        return dict(full)
     monkeypatch.setattr(FD, "choose_plan", choose)
     monkeypatch.setattr(FD, "_restate", lambda record, plan: plan)
 
 
-def test_the_card_cost_plans_the_full_mesh_and_never_the_recommended_quicker_one(monkeypatch):
-    """Clean-out, 20 Dec 2026: no run applies the stage's size choice, so the plan card's cost (run_plan) plans the
-    full-accuracy mesh - never the quicker one the stage recommends, and nothing "taken" is said."""
+def test_the_card_cost_plans_the_full_mesh(monkeypatch):
+    """The plan card's cost (run_plan) plans the full-accuracy mesh."""
     calls: list = []
-    _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner", "round")), calls)
+    _choose_stub(monkeypatch, _plan(25_000_000), calls)
     plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=None, key="k")
     assert plan["estimate"]["elements"] == 25_000_000 and calls == [None]
 
@@ -144,9 +119,9 @@ def test_the_stages_plans_are_reused_only_for_the_same_solid_and_code(monkeypatc
     """PLANNED ONCE: the card's cost reuses the full plan the stage kept when it was made for this staged solid and
     code (and the AI changed nothing); otherwise it plans itself."""
     calls: list = []
-    _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("round",)), calls)
+    _choose_stub(monkeypatch, _plan(25_000_000), calls)
     # (the kept full plan is under RUN-18's size built without asking: one past it is planned again, test_fea_ask_above)
-    kept = {"key": "same", "full": _plan(19_000_000), "quicker": _plan(2_900_000, ("round",))}
+    kept = {"key": "same", "full": _plan(19_000_000)}
     plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=kept, key="same")
     assert calls == [] and plan["estimate"]["elements"] == 19_000_000
     FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=kept, key="other")
@@ -162,25 +137,25 @@ def test_the_stages_plans_are_reused_only_for_the_same_solid_and_code(monkeypatc
 @pytest.mark.parametrize("asked", ["count", "sizes"])
 def test_a_count_or_sizes_the_user_named_set_the_mesh(monkeypatch, asked):
     """PLAN-fea-27/29: the stage's plans were made without the user's own count or sizes, so none is reused - the
-    plan is the user's (no cap)."""
+    plan is the user's."""
     seen: list = []
 
-    def choose(record, surface, diag_m, *, ai=None, cap=None, target=None, sizes=None, correction=None, **_kw):
-        seen.append({"cap": cap, "target": target, "sizes": sizes, "correction": correction})
+    def choose(record, surface, diag_m, *, ai=None, target=None, sizes=None, correction=None, **_kw):
+        seen.append({"target": target, "sizes": sizes, "correction": correction})
         return _plan(7_000_000)
     monkeypatch.setattr(FD, "choose_plan", choose)
-    kept = {"key": "same", "full": _plan(19_000_000), "quicker": _plan(2_900_000, ("round",))}
+    kept = {"key": "same", "full": _plan(19_000_000)}
     target = {"elements": 7_000_000, "mode": "about", "source": "ai"} if asked == "count" else None
     sizes = {"Part_1": 0.002} if asked == "sizes" else None
     plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=kept, key="same", target=target,
                        sizes=sizes, correction=1.1)
     assert plan["estimate"]["elements"] == 7_000_000
-    assert seen == [{"cap": None, "target": target, "sizes": sizes, "correction": 1.1}]
+    assert seen == [{"target": target, "sizes": sizes, "correction": 1.1}]
 
 
 def test_a_count_the_notes_held_but_nobody_read_plans_the_full_mesh(monkeypatch):
     calls: list = []
-    _choose_stub(monkeypatch, _plan(25_000_000), _plan(3_000_000, ("corner",)), calls)
+    _choose_stub(monkeypatch, _plan(25_000_000), calls)
     plan = FD.run_plan({"faces": {}}, None, 0.1, ceiling_s=1.0, ai=None, kept=None, key="k",
                        target={"unread": True})
     assert plan["estimate"]["elements"] == 25_000_000 and calls == [None]
@@ -202,9 +177,9 @@ def test_the_plans_key_is_the_staged_solid_the_answers_and_the_code(tmp_path):
     assert a != PO.plans_key(tmp_path, connection="bonded", gap_joins=False)
     (tmp_path / "geometry.brep").write_bytes(b"solid B")
     assert a != PO.plans_key(tmp_path, connection="bonded", gap_joins=True)
-    assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "k", "full") == {"x": 1}
-    assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "j", "full") is None
-    assert PO.kept_plan(None, "k", "full") is None
+    assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "k") == {"x": 1}
+    assert PO.kept_plan({"key": "k", "full": {"x": 1}}, "j") is None
+    assert PO.kept_plan(None, "k") is None
 
 
 def test_the_sizing_has_its_own_time_beyond_the_naming(monkeypatch):

@@ -1,6 +1,8 @@
 # Responsibility: OPUS SETS THE ROUTE BEFORE THE PLAN STEP (older-routes clean-out, 19 Dec; decision 3, 20 Dec): no
 #   word pattern reads what the mesh is for on Opus's part; Opus reads the user's words itself and its set_route sets
-#   it - FEA solid, CFD around, CFD through, or not its to mesh (an older route answers).
+#   it - FEA solid, CFD around, CFD through, or not its to mesh (an older route answers: a shell, shell + solid, a 2D
+#   plane-stress model, a 2D flow, a drawing). A 2D case is always a hand-off (wave 4 decision 4): the request keeps
+#   dimensionality 2D, the API records it on the part, and the kept 2D route sets it up from the next message.
 # Owns: the set_route tool, the turn_context hook that tells Opus the route in force, the request record the tool
 #   leaves for the API (route_set.json beside the engineer's chat state): kept, then applied once the turn's reply is
 #   collected - and what a turn starting before it is applied reads of it (carry), and whether the API's one turn
@@ -34,6 +36,8 @@ logger = logging.getLogger(__name__)
 #: the request Opus's set_route leaves for the API, beside the engineer's chat state
 ROUTE_SET = "route_set.json"
 ASKED, DONE, FAILED = "asked", "done", "failed"
+#: the dimensionality a 2D hand-off records on the part (the value the intake, the gates and the engines read)
+TWO_D = "2D"
 #: the turn nobody typed that follows a route Opus set and meshes: the plan comes on the new route at once
 FOLLOW_KIND = "route set"
 FOLLOW_TEXT = ("[Nobody typed this. The route you set from the user's words is now in force: {what}. If they asked for a "
@@ -80,12 +84,14 @@ def _write(session_id: str, row: dict[str, Any]) -> bool:
 
 
 # ------------------------------------------------------------------------------------------------ the API's side
-def keep(session_id: str, key: str, *, analysis: str, opus: bool, said: str, why: str, in_turn: bool = False) -> bool:
-    """Opus's set_route for turn `key`, kept until the API applies it (`in_turn`: in force in that turn already, its
-    plan made there). False when it could not be kept."""
-    return _write(session_id, {"key": str(key), "analysis": str(analysis), "opus": bool(opus), "said": str(said),
-                               "why": str(why), "state": ASKED, "at": time.time(),
-                               **({"in_turn": True} if in_turn else {})})
+def keep(session_id: str, key: str, *, analysis: str, opus: bool, said: str, why: str, two_d: bool = False,
+         in_turn: bool = False) -> bool:
+    """Opus's set_route for turn `key`, kept until the API applies it. False when it could not be kept. `two_d`: a 2D
+    case (never Opus's to mesh: kept with opus False and dimensionality 2D). `in_turn`: in force in that turn already,
+    its plan made there."""
+    return _write(session_id, {"key": str(key), "analysis": str(analysis), "opus": bool(opus) and not two_d,
+                               "said": str(said), "why": str(why), "dimensionality": TWO_D if two_d else "",
+                               "state": ASKED, "at": time.time(), **({"in_turn": True} if in_turn else {})})
 
 
 def pending(session_id: str, key: str | None = None) -> dict[str, Any] | None:
@@ -174,14 +180,17 @@ def _early(session_id: str) -> str | None:
     "analysis: fea (the part's own solid "
     "mesh, structural), external_cfd (flow around it), internal_cfd (flow through it), cfd (a flow, through or around "
     "not said). opus_meshes: false when their words ask for a mesh you do not make - a shell or mid-surface model, "
-    "shell + solid, a 2D plane-stress model, a drawing - then the older route answers from the next message; say so "
-    "in one plain line. Never for a question that only mentions an analysis. After the part check is confirmed, a "
-    "change of analysis is reopen_part_check, not this. An FEA solid you mesh is in force at once: go on in the same "
-    "reply with the plan and its card - never say the plan comes next.",
+    "shell + solid, a 2D plane-stress or plane-strain model, a 2D flow (a 2D CFD section), a drawing - then the older "
+    "route answers from the next message; say so in one plain line. two_d: true when their words ask for a 2D case "
+    "(a 2D flow or a 2D plane-stress model): it is recorded on the part as 2D and is always handed to the older 2D "
+    "route (you make no 2D mesh). Never for a question that only mentions an analysis. After the part check is "
+    "confirmed, a change of analysis is reopen_part_check, not this. An FEA solid you mesh is in force at once: go on "
+    "in the same reply with the plan and its card - never say the plan comes next.",
     {"said": {"type": "string", "description": "the user's own words from this message that say what the mesh is for"},
      "why": {"type": "string", "description": "what you read, in a few plain words"},
      "analysis": {"type": "string", "enum": ["fea", "external_cfd", "internal_cfd", "cfd"]},
-     "opus_meshes": {"type": "boolean", "default": True}},
+     "opus_meshes": {"type": "boolean", "default": True},
+     "two_d": {"type": "boolean", "default": False}},
     ["said", "why", "analysis"],
     {"said": "stress in the pipe wall from the water flowing through it", "why": "a structural load on the wall",
      "analysis": "fea"}))
@@ -192,7 +201,9 @@ def set_route(session, args: dict[str, Any]) -> dict[str, Any]:
     sid = str(session.session_id)
     said, why = str(args.get("said") or "").strip(), str(args.get("why") or "").strip()
     analysis = str(args.get("analysis") or "").strip()
-    opus = args.get("opus_meshes", True) is not False
+    two_d = args.get("two_d", False) is True
+    # (a 2D case is never Opus's to mesh: it is the kept 2D route's whatever opus_meshes says - wave 4 decision 4)
+    opus = args.get("opus_meshes", True) is not False and not two_d
     if analysis not in SET_ANALYSES:
         return {"refused": f"'{analysis}' is not a route: one of {', '.join(SET_ANALYSES)}"}
     refused = CR.quoted(session, said)
@@ -211,11 +222,13 @@ def set_route(session, args: dict[str, Any]) -> dict[str, Any]:
     # already the FEA solid's. A flow needs the CFD session's turn: the API's one turn nobody typed (follow_due).
     in_turn = opus and analysis == "fea" and str(getattr(session, "purpose", "fea") or "fea") == "fea" \
         and _solid_stage(sid)
-    if turn is None or not keep(sid, turn.key, analysis=analysis, opus=opus, said=said, why=why, in_turn=in_turn):
+    if turn is None or not keep(sid, turn.key, analysis=analysis, opus=opus, said=said, why=why, two_d=two_d,
+                                in_turn=in_turn):
         return {"refused": "it could not be kept just now, so nothing changed: ask the user to send the message again"}
     if not opus:
-        return {"kept": True, "says": "the older route answers from the user's next message: say in one plain line "
-                                      "what they asked for and that it is set up on the part check; make no plan"}
+        return {"kept": True, **({"dimensionality": TWO_D} if two_d else {}),
+                "says": "the older route answers from the user's next message: say in one plain line what they asked "
+                        "for and that it is set up on the part check by that route, not meshed by you; make no plan"}
     if in_turn:
         from meshpipeline.application import engineer_chat as EC
         t = getattr(session, "t", None)
@@ -247,7 +260,8 @@ def route_guessed(session) -> str | None:
             "code reads it from the user's words: read them yourself, in any language and any phrasing. When they "
             "say what the mesh is for and it is not that route, call set_route with their words. When they ask "
             "for a mesh you do not make - a shell or mid-surface model, shell + solid, a 2D plane-stress or "
-            "plane-strain model, a drawing - call set_route with opus_meshes false, even when the route is FEA.")
+            "plane-strain model, a 2D flow, a drawing - call set_route with opus_meshes false (and two_d true for a 2D "
+            "case), even when the route is FEA or CFD.")
     if early:
         # (a route already set - by an earlier message's turn too: it is never asked for again, and the plan is owed)
         from meshpipeline.application import engineer_chat as EC
@@ -257,5 +271,5 @@ def route_guessed(session) -> str | None:
     return said
 
 
-__all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "IN_TURN", "ROUTE_SET", "carry", "early_of", "follow_due",
-           "follow_text", "keep", "pending", "route_guessed", "set_route", "settled"]
+__all__ = ["ASKED", "DONE", "FAILED", "FOLLOW_KIND", "IN_TURN", "ROUTE_SET", "TWO_D", "carry", "early_of",
+           "follow_due", "follow_text", "keep", "pending", "route_guessed", "set_route", "settled"]

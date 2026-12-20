@@ -13,9 +13,8 @@
 
 The surface is drawn into a grid of cubes. Every cube centre gets its distance to the surface
 (exact near the surface). The FREE space is every point farther than the wrap distance r from the
-surface; the FLUID SIDE is the free space the flow reaches - the part joined to the grid's border
-(flow around a body) or to the point inside the flow (flow through a part, whose openings are the
-staged lids). The wrapped fluid is that free space grown back by r: every point within r of it.
+surface; the FLUID SIDE is the free space the flow round the body reaches - the part joined to the
+grid's border. The wrapped fluid is that free space grown back by r: every point within r of it.
 Its boundary is the skin. Where the surface was sound the skin lies on it (the field there is the
 exact distance, so the skin follows it to well under a cube); where it had a gap narrower than 2r
 - a crack between faces, a seam left open, a hole in a shell - the skin spans it: a BRIDGED spot,
@@ -43,33 +42,10 @@ WRAP_GRID_CUBES = 32_000_000
 #: The wrap distance spans at least this many cubes: the skin is drawn from the exact distance, and
 #: below 2.5 cubes the grid cannot tell a gap of 2r from a wall.
 WRAP_CUBES_PER_R = 2.5
-#: ...but where a passage asks for a smaller r than that grid allows (the narrowest way to the
-#: openings, or a flood that no longer reaches one), r may come down to one cube: the skin still comes
-#: from the exact distance, and the flood still finds a way through a passage wider than r and a cube
-#: (the small vessels of a coronary tree, 150 mm across, on a grid of 0.3 mm cubes).
-MIN_CUBES_PER_R = 1.0
-#: The last tries for flow through a part, when no grid cube of the cap can keep a small vessel
-#: open: r down to half a cube (the flood still finds cube centres along a vessel 2.5 cubes wide).
-LAST_CUBES_PER_R = 0.5
-#: Flow through a part whose openings the wrap still cannot reach on the capped grid is drawn once
-#: more on a grid this many times finer by volume (the GRADED try: the vessels and holes the
-#: openings need), WRAP_GRADED_CUBES / WRAP_GRID_CUBES times the run's grid budget. Past that, an
-#: opening still cut off is placed on the wrap nearest where it is drawn, and the delivery says so.
-WRAP_GRADED_CUBES = 128_000_000
-#: A pocket of free space holding fewer cubes is grid noise: not read for its winding number.
-MIN_POCKET_CUBES = 8
-#: At most this many pockets are read for their winding number (the largest first).
-MAX_POCKETS = 2000
 #: The wrap distance from the part's own size: the diagonal of the surface over this - about half
 #: the wall cell a standard plan puts on a part (a gap narrower than a wall cell or so is closed).
 WRAP_DIAG_SHARE = 500.0
-#: ...and, for flow through a part, never more than this share of the narrowest way the flow takes
-#: from the point inside the flow to every opening (the bottleneck's half-width): a gap of 2r is
-#: closed, so a real passage keeps at least (1 - 2 x 0.15) = 70% of its width open.
-WRAP_PASSAGE_SHARE = 0.15
-#: The flood must still reach every opening; when it does not at this distance, the distance is cut
-#: by this factor and the wrap is drawn again, at most WRAP_RETRIES times.
-WRAP_SHRINK = 0.6
+#: The wrap is drawn again at most this many times (INSIDE_PROBE below).
 WRAP_RETRIES = 3
 #: Flow round a body must stay outside it. The space a wrap of INSIDE_PROBE times the distance seals
 #: off from the open air, that the flow at the distance still reaches, is the body's inside reached
@@ -108,10 +84,6 @@ class WrapResult:
     faces: np.ndarray                 # (m, 3) indices into verts, outward from the fluid
     labels: np.ndarray                # (m,) patch name per face
     report: dict = field(default_factory=dict)
-    #: the fluid side's deepest point (farthest from every wall: well inside the wrap), and
-    #: whether the given point inside the flow lies on the fluid side the wrap was drawn from
-    inside: np.ndarray | None = None
-    seed_in_fluid: bool = False
 
 
 # ------------------------------------------------------------------- the distance to a surface --
@@ -251,49 +223,31 @@ def grid_for(lo, hi, r: float, *, cubes: int = WRAP_GRID_CUBES,
 
 
 # --------------------------------------------------------------------------- the distance ----
-def wrap_distance(diag: float, *, bottleneck: float | None = None) -> float:
+def wrap_distance(diag: float) -> float:
     """THE WRAP DISTANCE (LAD-cfd-6), from the geometry alone: the surface's diagonal over
-    WRAP_DIAG_SHARE (about half a standard wall cell), and - for flow through a part - never more
-    than WRAP_PASSAGE_SHARE of the narrowest way's half-width between the point inside the flow and
-    every opening, so no real passage is closed."""
-    r = float(diag) / WRAP_DIAG_SHARE
-    if bottleneck is not None and bottleneck > 0:
-        r = min(r, WRAP_PASSAGE_SHARE * float(bottleneck))
-    return r
+    WRAP_DIAG_SHARE (about half a standard wall cell)."""
+    return float(diag) / WRAP_DIAG_SHARE
 
 
 # ------------------------------------------------------------------------------ the wrap ----
-def wrap_surface(T: np.ndarray, labels: np.ndarray, *, flow: str, seed=None,
-                 ports: tuple[str, ...] = (), distance: float | None = None,
+def wrap_surface(T: np.ndarray, labels: np.ndarray, *, distance: float | None = None,
                  cubes: int | None = None) -> WrapResult:
-    """Wrap the triangles T (n, 3, 3, metres), each named by `labels`, for `flow` ("external": the
-    flow is round the body, reached from the grid's border; "internal": the flow is inside a
-    closed staged boundary, reached from `seed`, with `ports` the labels of its lids, every one of
-    which the flow must still reach). `distance` overrides the rule (tests); None = LAD-cfd-6."""
+    """Wrap the triangles T (n, 3, 3, metres), each named by `labels`, from outside: the flow is round
+    the body, reached from the grid's border. `distance` overrides the rule; None = LAD-cfd-6."""
     T = np.asarray(T, dtype=np.float64).reshape(-1, 3, 3)
     labels = np.asarray(labels, dtype=object).reshape(-1)
     if len(T) < 4 or len(labels) != len(T):
         raise WrapError("the surface holds too few triangles to wrap")
-    internal = flow == "internal"
     cubes = int(cubes or WRAP_GRID_CUBES)
-    if internal and seed is None:
-        raise WrapError("flow through a part needs a point inside the flow to wrap from")
     lo, hi = T.reshape(-1, 3).min(axis=0), T.reshape(-1, 3).max(axis=0)
     diag = float(np.linalg.norm(hi - lo))
     r = float(distance) if distance else wrap_distance(diag)
     how = "rule" if not distance else "given"
     tries: list[dict] = []
-    bottleneck = None
-    per_r = WRAP_CUBES_PER_R
-    if internal:
-        grid, field_, r, bottleneck, tries = _internal_fluid(T, labels, seed, ports, lo, hi, diag, r,
-                                                             cubes=cubes, given=bool(distance))
     for attempt in range(WRAP_RETRIES + 1):
-        if internal:
-            break
-        grid, r = grid_for(lo, hi, r, cubes=cubes, per_r=per_r)
+        grid, r = grid_for(lo, hi, r, cubes=cubes)
         field_ = _Field(T, grid)
-        reached, why = field_.flood(r, seed=None, labels=labels, ports=ports)
+        reached, why = field_.flood(r)
         row = {"distance_m": r, "cube_m": grid.h, "cubes": grid.n, "reached": reached,
                **({"why": why} if why else {})}
         tries.append(row)
@@ -316,7 +270,7 @@ def wrap_surface(T: np.ndarray, labels: np.ndarray, *, flow: str, seed=None,
             break
         raise WrapError(why or "the flow round the body found no free space")
     verts, faces = field_.skin(r)
-    verts, faces = _oriented(verts, faces, field_, internal=internal)
+    verts, faces = _oriented(verts, faces, field_)
     target = _skin_target(verts, faces, r)
     # the coarsening is kept only closed; a coarsening that opened the skin is tried again a step
     # gentler (1.6 and 2.5 times the triangles), and only when every step opens it is the full skin
@@ -333,27 +287,13 @@ def wrap_surface(T: np.ndarray, labels: np.ndarray, *, flow: str, seed=None,
             logger.info("cfd wrap: the skin coarsened to %d triangles was not closed", t)
     _check_closed(verts, faces)
     named = _names(verts, faces, field_, labels)
-    moved: list[dict] = []
-    if internal and field_.moved:
-        named, moved = _place_moved(verts, faces, named, T, labels, field_.moved)
-    if internal:
-        missing = [p for p in ports if not np.any(named == p)]
-        if missing:
-            named, more = _place_moved(verts, faces, named, T, labels, missing)
-            moved = [*moved, *more]
     report = _measure(verts, faces, named, field_, r, labels)
-    if moved:
-        report["openings_moved"] = moved
-    report.update({"distance_rule": RULE_DISTANCE, "flow": flow, "distance_m": r, "distance_from": how,
-                   "cube_m": grid.h, "grid": list(grid.shape), "tries": tries,
-                   "diag_m": diag,
-                   **({"bottleneck_m": bottleneck} if bottleneck is not None else {})})
+    report.update({"distance_rule": RULE_DISTANCE, "flow": "external", "distance_m": r, "distance_from": how,
+                   "cube_m": grid.h, "grid": list(grid.shape), "tries": tries, "diag_m": diag})
     import hashlib
     report["skin_sha256"] = hashlib.sha256(np.ascontiguousarray(verts, dtype=np.float64).tobytes()
                                            + np.ascontiguousarray(faces, dtype=np.int64).tobytes()).hexdigest()
-    inside, seed_in = field_.inside_points(seed) if internal else (None, False)
-    return WrapResult(verts=verts, faces=faces, labels=named, report=report, inside=inside,
-                      seed_in_fluid=seed_in)
+    return WrapResult(verts=verts, faces=faces, labels=named, report=report)
 
 
 class _Field:
@@ -380,8 +320,6 @@ class _Field:
         self.d = approx.copy()
         self._band_m = 0.0
         self.fluid: np.ndarray = np.zeros(grid.shape, dtype=bool)
-        self.lost: list[str] = []
-        self.moved: list[str] = []
 
     def exact_band(self, upto: float) -> None:
         """Exact distances for every centre the wall's EDT puts within `upto` (+ 2 cubes)."""
@@ -396,181 +334,20 @@ class _Field:
             self.d.reshape(-1)[sel] = d.astype(np.float32)
         self._band_m = upto
 
-    def _probes(self, labels, port: str, off: float) -> np.ndarray:
-        """Points just off each face of `port`, both sides, `off` metres away."""
-        T = self.T[labels == port]
-        c = T.mean(axis=1)
-        n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
-        nl = np.linalg.norm(n, axis=1)
-        ok = nl > 0
-        n = n[ok] / nl[ok][:, None]
-        c = c[ok]
-        P = np.concatenate([c + off * n, c - off * n])
-        if len(P) > 4000:
-            P = P[np.linspace(0, len(P) - 1, 4000).astype(np.int64)]
-        return P
-
-    def _component(self, free: np.ndarray, seed) -> tuple[np.ndarray | None, str]:
+    def flood(self, r: float) -> tuple[bool, str]:
+        """The fluid side at wrap distance r: the free space joined to the grid's border."""
         from scipy import ndimage
-        lab, _n = ndimage.label(free)
-        if seed is None:
-            border = np.unique(np.concatenate([
-                lab[0].ravel(), lab[-1].ravel(), lab[:, 0].ravel(), lab[:, -1].ravel(),
-                lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
-            border = border[border > 0]
-            if not len(border):
-                return None, "the flow round the body found no free space at the grid's border"
-            return np.isin(lab, border), ""
-        q = int(self.grid.index_of(np.asarray(seed, dtype=np.float64))[0])
-        k = int(lab.reshape(-1)[q])
-        if k == 0:
-            # the point inside the flow is within the wrap distance of a wall: the free cube
-            # nearest it (by the free space's own distance map) stands in for it
-            _dt, idx = ndimage.distance_transform_edt(~free, return_indices=True)
-            ijk = np.unravel_index(q, self.grid.shape)
-            near = tuple(int(idx[a][ijk]) for a in range(3))
-            k = int(lab[near])
-            if k == 0:
-                return None, "no free space round the point inside the flow"
-        comp = lab == k
-        if (comp[0].any() or comp[-1].any() or comp[:, 0].any() or comp[:, -1].any()
-                or comp[:, :, 0].any() or comp[:, :, -1].any()):
-            return None, ("the flow inside the part reaches the open air: the staged fluid boundary "
-                          "is open wider than the wrap closes")
-        return comp, ""
-
-    def bottleneck(self, seed, labels, ports) -> float | None:
-        """The narrowest way's half-width: the largest clearance t at which the free space round
-        the point inside the flow still reaches every opening (the widest path's clearance), read
-        by halving between one cube and the deepest point. None when it cannot be read."""
-        if not ports:
-            return None
-        h = self.grid.h
-        self.exact_band(1.5 * h)
-        top = float(self.approx.max())
-        lo_t, hi_t = 1.5 * h, top
-        if not self._reaches(lo_t, seed, labels, ports):
-            return None
-        for _ in range(9):
-            # past the exact band the wall EDT stands in (within a cube: plenty for a width)
-            mid = 0.5 * (lo_t + hi_t)
-            if self._reaches(mid, seed, labels, ports):
-                lo_t = mid
-            else:
-                hi_t = mid
-            if hi_t - lo_t < h:
-                break
-        return lo_t
-
-    def _reaches(self, t: float, seed, labels, ports) -> bool:
-        comp, _why = self._component(self.d > t, seed)
-        if comp is None:
-            return False
-        flat = comp.reshape(-1)
-        return all(flat[self.grid.index_of(self._probes(labels, p, t + 1.5 * self.grid.h))].any()
-                   for p in ports)
-
-    def flood(self, r: float, *, seed, labels, ports, union: bool = False) -> tuple[bool, str]:
-        """The fluid side at wrap distance r: the free space the flow reaches. Internal flow must
-        still reach every opening (else the passage would be closed).
-
-        `union` (flow through a part only): the fluid is not only the free space joined to the point
-        inside the flow, but every pocket of free space the staged boundary ENCLOSES - its
-        generalised winding number at the pocket's deepest point at least one half - so shells that
-        overlap (two vessels drawn through each other, a self-overlapping lumen) no longer wall the
-        flow off: their pockets are all fluid, and growing the fluid back by r merges them across the
-        faces between them. The staged boundary's own topology no longer decides. The fluid must then
-        still be ONE connected space holding the point inside the flow and every opening."""
         self.r = r
         self.exact_band(r)
-        free = self.d > r
-        comp, why = self._component(free, seed)
-        if comp is None and not (union and seed is not None):
-            return False, why
-        if union and seed is not None:
-            comp = self._enclosed_pockets(free, comp)
-            if comp is None:
-                return False, "no space inside the staged boundary is enclosed by it"
-        assert comp is not None
-        self.fluid = comp
-        self.mode = "union" if union else "seed"
-        if seed is not None:
-            flat = comp.reshape(-1)
-            probes = {p: self.grid.index_of(self._probes(labels, p, r + 1.5 * self.grid.h)) for p in ports}
-            lost = [p for p in ports if not flat[probes[p]].any()]
-            self.lost = lost
-            if lost:
-                return False, (f"at a wrap distance of {r * 1000:.3g} mm the flow no longer reaches "
-                               f"the opening(s) {', '.join(lost)}")
-            if union:
-                cut = self._cut_off(comp, seed, probes, r)
-                if cut:
-                    self.lost = list(cut)
-                    return False, (f"at a wrap distance of {r * 1000:.3g} mm the opening(s) "
-                                   f"{', '.join(cut)} are joined to the rest of the flow only "
-                                   f"through holes narrower than {2000.0 * r:.3g} mm")
+        lab, _n = ndimage.label(self.d > r)
+        border = np.unique(np.concatenate([
+            lab[0].ravel(), lab[-1].ravel(), lab[:, 0].ravel(), lab[:, -1].ravel(),
+            lab[:, :, 0].ravel(), lab[:, :, -1].ravel()]))
+        border = border[border > 0]
+        if not len(border):
+            return False, "the flow round the body found no free space at the grid's border"
+        self.fluid = np.isin(lab, border)
         return True, ""
-
-    def _enclosed_pockets(self, free: np.ndarray, seed_comp) -> np.ndarray | None:
-        """Every pocket of free space the boundary encloses (|winding number| >= 1/2 at its deepest
-        point), with the seed's own pocket always among them."""
-        from scipy import ndimage
-
-        from meshpipeline.cad.internal_surface import _winding
-        lab, n = ndimage.label(free)
-        if n == 0:
-            return seed_comp
-        sizes = np.bincount(lab.reshape(-1))
-        sizes[0] = 0
-        ids = np.flatnonzero(sizes >= MIN_POCKET_CUBES)
-        ids = ids[np.argsort(-sizes[ids], kind="stable")][:MAX_POCKETS]
-        if not len(ids):
-            return seed_comp
-        pos = ndimage.maximum_position(self.d, lab, index=ids.tolist())
-        P = self.origin_points(np.asarray(pos, dtype=np.float64).reshape(-1, 3))
-        w = np.asarray(_winding(self.T, P)).reshape(-1)
-        keep = ids[np.abs(w) >= 0.5]
-        out = np.isin(lab, keep)
-        if seed_comp is not None:
-            out |= seed_comp
-        return out if out.any() else None
-
-    def keep_passages(self, labels, kept: list[str], r: float) -> None:
-        """The fluid cut down to the passages (the fluid grown back by r, connected) that hold one
-        of the `kept` openings; a passage left with no opening would be a sealed, still pocket."""
-        from scipy import ndimage
-        grown = ndimage.distance_transform_edt(~self.fluid) * self.grid.h <= r + 1e-12
-        lab, _n = ndimage.label(grown)
-        flat = lab.reshape(-1)
-        ids: set[int] = set()
-        for q in kept:
-            v = flat[self.grid.index_of(self._probes(labels, q, r + 1.5 * self.grid.h))]
-            ids.update(int(k) for k in np.unique(v[v > 0]))
-        if ids:
-            self.fluid = self.fluid & np.isin(lab, sorted(ids))
-
-    def origin_points(self, ijk: np.ndarray) -> np.ndarray:
-        return self.grid.origin + ijk * self.grid.h
-
-    def _cut_off(self, fluid: np.ndarray, seed, probes: dict, r: float) -> list[str]:
-        """The openings left in a DEAD END: the fluid grown back by r may be several separate
-        passages (a phantom with two inputs, a tube bank's two sides) - cfMesh meshes them side by
-        side, and the run's passage count holds the rest to that (SW-11) - but every passage must
-        hold a way through, two openings at least. The openings alone in their passage, or in none
-        (they reach only space the fluid does not hold), are returned."""
-        from scipy import ndimage
-        grown = ndimage.distance_transform_edt(~fluid) * self.grid.h <= r + 1e-12
-        lab, _n = ndimage.label(grown)
-        flat = lab.reshape(-1)
-        where: dict[str, int] = {}
-        for p, q in probes.items():
-            ids = flat[q]
-            ids = ids[ids > 0]
-            where[p] = int(np.bincount(ids).argmax()) if len(ids) else 0
-        count: dict[int, int] = {}
-        for k in where.values():
-            count[k] = count.get(k, 0) + 1
-        return [p for p, k in where.items() if k == 0 or count[k] < 2]
 
     def skin(self, r: float) -> tuple[np.ndarray, np.ndarray]:
         """The skin: the zero level of the distance to the wrapped fluid's edge. The fluid side's
@@ -597,17 +374,6 @@ class _Field:
                 flat[sel] = np.maximum(flat[sel], (0.75 * h - ds).astype(np.float32))
         self.phi = phi
         return _contour(phi, self.grid)
-
-    def inside_points(self, seed) -> tuple[np.ndarray, bool]:
-        """(the fluid side's deepest cube centre, whether `seed` lies on the fluid side)."""
-        from scipy import ndimage
-        depth = ndimage.distance_transform_edt(self.fluid)
-        q = int(np.argmax(depth))
-        deep = self.grid.centres(np.array([q]))[0]
-        if seed is None:
-            return deep, False
-        k = int(self.grid.index_of(np.asarray(seed, dtype=np.float64))[0])
-        return deep, bool(self.fluid.reshape(-1)[k])
 
     def inside_reached_share(self, r: float, R: float) -> float:
         """Of the body as a wrap at R reads it (all the space it does not reach from the border),
@@ -639,135 +405,6 @@ class _Field:
         a = flat[self.grid.index_of(c + off * n)]
         b = flat[self.grid.index_of(c - off * n)]
         return np.flatnonzero(ok & a & b)
-
-
-def _internal_fluid(T, labels, seed, ports, lo, hi, diag, r, *, cubes: int, given: bool):
-    """FLOW THROUGH A PART: the fluid side, tried in a fixed order until every opening is reached
-    in one connected fluid (LAD-cfd-6):
-      1. the free space joined to the point inside the flow, at the rule's distance - narrowed to
-         the narrowest way to the openings;
-      2. the same distance, every pocket the boundary encloses (overlapping shells merged);
-      3. both again at 0.6 of the distance, then 0.36, down to half a grid cube;
-      4. all of that once more on the GRADED grid (up to WRAP_GRADED_CUBES);
-      5. a staged boundary left OPEN (the flood got out to the open air): both again at twice, four
-         and eight times the distance, never past the diagonal over WRAP_MAX_DIAG_SHARE.
-    Returns (grid, field, r, bottleneck, tries); raises WrapError naming the openings cut off."""
-    tries: list[dict] = []
-    bottleneck = None
-    whys: list[str] = []
-    areas = _port_areas(T, labels, ports)
-    best: list = []                      # [n lost, grid, field, r, lost] - the fewest small losses
-
-    def attempt(field_, grid, rr):
-        for union in (False, True):
-            field_.lost = []
-            reached, why = field_.flood(rr, seed=seed, labels=labels, ports=ports, union=union)
-            lost = list(field_.lost)
-            if not reached and lost and field_.fluid.any():
-                rank = (len(lost), sum(areas.get(q, 0.0) for q in lost))
-                if not best or rank < best[0]:
-                    best[:] = [rank, grid, field_, rr, lost, union]
-            tries.append({"distance_m": rr, "cube_m": grid.h, "cubes": grid.n, "reached": reached,
-                          "fluid": "enclosed pockets" if union else "joined to the seed",
-                          **({"why": why} if why else {})})
-            if reached:
-                return True
-            whys.append(why)
-        return False
-
-    for cap in (cubes, cubes * max(1, WRAP_GRADED_CUBES // WRAP_GRID_CUBES)):
-        if cap != cubes and tries and tries[-1].get("cubes", 0) >= cap * 0.9:
-            break
-        rr = r
-        per_r = WRAP_CUBES_PER_R
-        grid, rr = grid_for(lo, hi, rr, cubes=cap, per_r=per_r)
-        field_ = _Field(T, grid)
-        if not given and bottleneck is None:
-            bottleneck = field_.bottleneck(seed, labels, ports)
-        if bottleneck is not None:
-            r_pass = wrap_distance(diag, bottleneck=bottleneck)
-            if r_pass < rr * 0.999:
-                rr, per_r = r_pass, MIN_CUBES_PER_R
-                grid, rr = grid_for(lo, hi, rr, cubes=cap, per_r=per_r)
-                field_ = _Field(T, grid)
-        leaked = False
-        while True:
-            if attempt(field_, grid, rr):
-                return grid, field_, rr, bottleneck, tries
-            leaked = leaked or any("open air" in w or "no space inside" in w for w in whys[-2:])
-            if leaked:
-                break                      # a smaller wrap only lets more out: step 5
-            floor = LAST_CUBES_PER_R * grid.h
-            if rr <= floor * 1.001:
-                break
-            rr = max(rr * WRAP_SHRINK, floor)
-        if leaked:
-            for k in (1, 2, 3):
-                r_k = r * (2 ** k)
-                if r_k > diag / WRAP_MAX_DIAG_SHARE:
-                    break
-                grid, rr = grid_for(lo, hi, r_k, cubes=cubes)
-                field_ = _Field(T, grid)
-                if attempt(field_, grid, rr):
-                    return grid, field_, rr, bottleneck, tries
-            break
-        if cap != cubes:
-            break
-    if best:
-        # NO TRY KEPT EVERY OPENING: the try that lost the fewest (then the least area) is delivered
-        # with a concern - its fluid drawn again, only the passages that still hold an opening kept,
-        # and each stranded opening put on the wrap nearest where it is drawn (wrap_surface), the
-        # delivery saying how far it moved. The rung stops only where there is no fluid at all.
-        _n, grid, field_, rr, lost, union = best
-        field_.lost = []
-        field_.flood(rr, seed=seed, labels=labels, ports=ports, union=union)
-        stranded = list(dict.fromkeys([*lost, *field_.lost]))
-        field_.lost = []
-        kept = [q for q in ports if q not in stranded]
-        if kept:
-            field_.keep_passages(labels, kept, rr)
-        field_.moved = stranded
-        tries.append({"distance_m": rr, "cube_m": grid.h, "cubes": grid.n, "reached": True,
-                      "fluid": "enclosed pockets" if union else "joined to the seed",
-                      "openings_placed": stranded})
-        return grid, field_, rr, bottleneck, tries
-    raise WrapError((whys[-1] if whys else "") or "the wrap could not keep every opening reachable")
-
-
-def _place_moved(V, F, named, T, labels, lost) -> tuple[np.ndarray, list[dict]]:
-    """Each lost opening put on the wrap: the wall faces nearest the drawn opening's centre, taken
-    nearest first until they hold the drawn opening's area. Returns (names, what moved and how far)."""
-    named = named.copy()
-    C = V[F].mean(axis=1)
-    A = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1) / 2.0
-    out = []
-    for q in lost:
-        t = T[labels == q]
-        if not len(t):
-            continue
-        ta = np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1) / 2.0
-        centre = (t.mean(axis=1) * ta[:, None]).sum(axis=0) / max(float(ta.sum()), 1e-300)
-        wall = np.flatnonzero(named == "wall")
-        if not len(wall):
-            continue
-        dist = np.linalg.norm(C[wall] - centre, axis=1)
-        order = wall[np.argsort(dist, kind="stable")]
-        take = order[: max(1, int(np.searchsorted(np.cumsum(A[order]), float(ta.sum())) + 1))]
-        named[take] = q
-        out.append({"opening": str(q), "moved_m": float(np.min(dist)),
-                    "centre_m": [round(float(v), 6) for v in C[take].mean(axis=0)],
-                    "drawn_centre_m": [round(float(v), 6) for v in centre],
-                    "area_m2": float(A[take].sum()), "drawn_area_m2": float(ta.sum())})
-    return named, out
-
-
-def _port_areas(T, labels, ports) -> dict:
-    out = {}
-    for q in ports:
-        t = T[labels == q]
-        out[q] = float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum() / 2.0)
-    return out
-
 
 
 def _contour(phi: np.ndarray, grid: WrapGrid) -> tuple[np.ndarray, np.ndarray]:
@@ -820,10 +457,9 @@ def _pieces(F: np.ndarray, nv: int) -> np.ndarray:
     return lab
 
 
-def _oriented(V: np.ndarray, F: np.ndarray, fld: _Field, *, internal: bool) -> tuple[np.ndarray, np.ndarray]:
-    """Every piece of the skin turned so its faces point AWAY FROM THE FLUID (out of the fluid for
-    flow through a part; out of the body, into the flow, for flow round it - the side phi is
-    negative on is the fluid's), and the pieces that enclose less than MIN_PIECE_CUBES cubes
+def _oriented(V: np.ndarray, F: np.ndarray, fld: _Field) -> tuple[np.ndarray, np.ndarray]:
+    """Every piece of the skin turned so its faces point out of the body, into the flow (the side phi
+    is negative on is the fluid's), and the pieces that enclose less than MIN_PIECE_CUBES cubes
     dropped as grid noise."""
     from scipy import ndimage
     lab = _pieces(F, len(V))
@@ -847,10 +483,9 @@ def _oriented(V: np.ndarray, F: np.ndarray, fld: _Field, *, internal: bool) -> t
         back = ((cen[big] - 0.75 * h * u) - fld.grid.origin) / h
         pf = ndimage.map_coordinates(fld.phi, fwd.T, order=1, mode="nearest")
         pb = ndimage.map_coordinates(fld.phi, back.T, order=1, mode="nearest")
-        # flow through a part: the normal points toward rising phi, out of the fluid; flow round a
-        # body: toward falling phi, out of the body into the flow (an STL body's own convention)
+        # the normal points toward falling phi, out of the body into the flow (an STL body's own convention)
         rising = int(np.sum(pf > pb)) * 2 >= len(big)
-        if rising != internal:
+        if rising:
             flip[sel] = True
     F = F[keep].copy()
     fl = flip[keep]
@@ -1012,36 +647,5 @@ def _mm(m: float) -> str:
     return f"{mm:.2g} mm"
 
 
-#: LAD-cfd-14: a stranded opening the wrap puts on a wall farther than its own size from where it is drawn
-RULE_OPENING_LOST = "LAD-cfd-14"
-
-
-def opening_lost_words(q: dict, name: str = "") -> str:
-    """LAD-cfd-14: why the wrapped surface cannot hold the opening `q` (moved_beyond_own_size), named `name`."""
-    c = [1e3 * float(v) for v in q["drawn_centre_m"]]
-    who = f"{name} (drawn at {c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f} mm)" if name else \
-        f"the opening drawn at ({c[0]:.1f}, {c[1]:.1f}, {c[2]:.1f}) mm"
-    return (f"the wrapped surface cannot keep {who} open: no wrap distance tried kept a way to it (it narrows "
-            "below what the wrap can draw, or it lies in a passage with no other opening), and the nearest "
-            f"wrapped wall is {1e3 * float(q['moved_m']):.1f} mm from it, farther than the opening's own size "
-            f"({1e3 * float(q['size_m']):.1f} mm), so no boundary can stand where it is drawn")
-
-
-def moved_beyond_own_size(report: dict) -> list[dict]:
-    """LAD-cfd-14: the openings the wrap had to place (report["openings_moved"], LAD-cfd-6) farther than their
-    own size - the drawn opening's equivalent diameter - from where they are drawn: {"opening", "moved_m",
-    "size_m", "drawn_centre_m"} each. A placement within its own size is the same opening."""
-    out = []
-    for m in (report or {}).get("openings_moved") or []:
-        if not isinstance(m, dict) or m.get("drawn_centre_m") is None or not m.get("drawn_area_m2"):
-            continue
-        size = float(np.sqrt(4.0 * float(m["drawn_area_m2"]) / np.pi))
-        if float(m.get("moved_m") or 0.0) > size:
-            out.append({"opening": str(m.get("opening") or ""), "moved_m": float(m["moved_m"]), "size_m": size,
-                        "drawn_centre_m": [float(v) for v in m["drawn_centre_m"]]})
-    return out
-
-
-__all__ = ["MAX_SPOTS", "RULE_DISTANCE", "RULE_OPENING_LOST", "RULE_REPORT", "SurfaceDistance", "WrapError",
-           "WrapResult", "edge_counts", "grid_for", "moved_beyond_own_size", "opening_lost_words",
-           "wrap_distance", "wrap_surface"]
+__all__ = ["MAX_SPOTS", "RULE_DISTANCE", "RULE_REPORT", "SurfaceDistance", "WrapError", "WrapResult",
+           "edge_counts", "grid_for", "wrap_distance", "wrap_surface"]

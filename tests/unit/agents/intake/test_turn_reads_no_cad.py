@@ -38,14 +38,12 @@ def no_cad(monkeypatch):
         return called
 
     from meshpipeline.application import geometry_materializer as GM
-    from meshpipeline.cad import regions as R
     from meshpipeline.cad import shape_traits as ST
     from meshpipeline.cad.ingest import canonical as C
     monkeypatch.setattr(C, "canonicalise", trap("canonicalise"))
     monkeypatch.setattr(ST, "read_triangles", trap("read_triangles"))
     monkeypatch.setattr(ST, "measure_file", trap("measure_file"))
     monkeypatch.setattr(GM, "session_upload_path", trap("session_upload_path"))
-    monkeypatch.setattr(R, "regions_of", trap("regions_of"))
     return calls
 
 
@@ -69,7 +67,6 @@ def test_no_turn_on_any_route_fetches_or_measures_the_upload(route, no_cad):
                             search_tool=lambda *a, **k: "")
     assert ex._staged_upload() == ""
     ex._geometry_form()
-    ex._geometry_facts()
     assert no_cad == []
 
 

@@ -6,8 +6,7 @@ from __future__ import annotations
 import asyncio
 
 import pytest
-
-from meshpipeline.engineer.ports import Recorded, reply
+from tests.unit.engineer.recorded import Recorded, reply
 
 
 @pytest.fixture(autouse=True)

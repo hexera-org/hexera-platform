@@ -154,7 +154,7 @@ MAX_PASSAGES = 24
 #: INS-40: the rule a passage with no inlet is left unmeshed (and told) under, beside a passage that has one
 NO_INLET_RULE = "INS-40"
 #: INS-40: the way out the user is given for a cavity no inlet opens into
-NO_INLET_WAY_OUT = "mark one of them as an inlet, or remove them, then run again"
+NO_INLET_WAY_OUT = "mark one of them as an inlet, or remove them"
 
 
 def no_inlet_words(p: Passage) -> str:
@@ -217,7 +217,7 @@ class PassagePlan:
             rows = "; ".join(f"'{n}': {why}" for n, why in sorted(self.stranded.items()))
             return ("a confirmed opening opens into nothing the mesh can fill, so its patch would come back "
                     f"empty: {rows}. Mark it as not an opening on the picture (it is then part of the wall), "
-                    "or move it onto the passage, then run again.")
+                    "or move it onto the passage.")
         if len(self.meshed) > MAX_PASSAGES:
             return (f"the confirmed openings lie on {len(self.meshed)} separate passages that do not connect - "
                     f"more than the {MAX_PASSAGES} one mesh holds side by side. Mesh the passages as separate "
@@ -427,23 +427,6 @@ def passage_count(tris, patches: list[dict], *, input_kind: str = "") -> int | N
     return len(plan.meshed) if plan.reading.read and plan.meshed else None
 
 
-def staged_passage_count(ws) -> int | None:
-    """How many separate passages an attempt's own staging meshed (or refused to), from the
-    PASSAGES_READ_FILE plan_staged writes beside every internal case it reads - the count the
-    mesher itself saw. None when the workspace holds no reading, or one that could not read the
-    surface."""
-    import json
-
-    try:
-        rec = json.loads((Path(ws) / PASSAGES_READ_FILE).read_text())
-    except (OSError, TypeError, ValueError):
-        return None
-    if not isinstance(rec, dict) or not rec.get("read"):
-        return None
-    passages = rec.get("passages")
-    return len(passages) if isinstance(passages, list) and passages else None
-
-
 def openings_not_meshed(ws) -> dict[str, str]:
     """INS-40: {opening: the sentence the user was told} for the declared openings the attempt's own staging left
     unmeshed for sitting in a cavity no inlet opens into (PASSAGES_READ_FILE); {} when there are none or no
@@ -525,5 +508,5 @@ def _winding(T: np.ndarray, p: np.ndarray) -> float:
 __all__ = ["INSIDE_WINDING", "MAX_PASSAGES", "MAX_PIECES", "NO_INLET_RULE", "NO_INLET_WAY_OUT", "PASSAGES_FILE",
            "PASSAGES_READ_FILE", "POCKET_SHARE", "Passage", "PassagePlan", "PassageReading", "no_inlet_words",
            "openings_not_meshed", "passage_count", "passage_surface_files", "passage_surfaces", "passages_side_by_side",
-           "plan_passages", "plan_staged", "read_passages", "staged_passage_count", "stranded_openings",
+           "plan_passages", "plan_staged", "read_passages", "stranded_openings",
            "write_passage"]

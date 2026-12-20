@@ -1,8 +1,8 @@
 # Responsibility: OPUS'S VERSION, FAMILY AND GCI TOOLS (workspace package 06, spec F11, F15, 6.6, 6.7): the version card,
-#   the mesh-family card and the fixes inside a running family, the GCI from the user's own solver numbers, and the hooks
-#   that save a family's set and offer the winner's version when a study ends.
-# Owns: the tool specs and handlers propose_version, propose_family, fix_family, compute_gci; the study_ended and
-#   turn_end hooks; the lead's prompt text about versions and families.
+#   the mesh-family card and the fixes inside a running family, the GCI from the user's own solver numbers, and the hook
+#   that saves a family's set when it ends (a study's winner is offered by Opus itself, with propose_version).
+# Owns: the tool specs and handlers propose_version, propose_family, fix_family, compute_gci; the study_ended hook; the
+#   lead's prompt text about versions and families.
 # Boundaries: Opus chooses every name, number, note, bundle, ratio and what stays fixed; these handlers check and carry
 #   out through application/version_service.py and application/gci.py. No tool here saves a version or starts a family:
 #   only the card's Proceed does (application/card_press.py). A handler reads only session.session_id and session.role.
@@ -294,39 +294,17 @@ def _run(coro: Any, what: str) -> threading.Thread | None:
     return th
 
 
-async def _send(cards: list[tuple[str, dict]]) -> None:
-    from meshpipeline.application import card_rule as CR
-    for sid, card in cards:
-        if card.get("kind") != "version" or "proceed" not in (card.get("buttons") or ()):
-            R.emit_card(sid, card)
-        elif CR.waiting(sid):
-            # (the user's own plan waits on the card: an offer nobody asked for never takes its place)
-            logger.info("versions: the winner's offer was not put up, a card waits - session=%s", sid)
-        else:
-            _card_up(sid, "version", str(card.get("ref")), card)
-
-
 async def _study_ended(study_id: str) -> None:
-    await _send(await VS.study_ended(str(study_id)))
-
-
-async def _turn_end(session_id: str) -> None:
-    await _send(await VS.flush_offers(str(session_id)))
+    # (a family's table card only: a study's winner is Opus's to offer with propose_version, never a code-made card -
+    # lead decision 4, application R6)
+    for sid, card in await VS.study_ended(str(study_id)):
+        R.emit_card(sid, card)
 
 
 @R.hook("study_ended")
 def on_study_ended(study_id: str) -> threading.Thread | None:
-    """A family saves its set and shows its table; another study's winner is offered as a version."""
+    """A family saves its set and shows its table."""
     return _run(_study_ended(study_id), f"the study_ended hook (study {study_id})")
 
 
-@R.hook("turn_end")
-async def on_turn_end(session: Any, outcome: Any = None) -> None:
-    """A study-end offer waiting for the lead's turn to end becomes a card, unless the lead proposed one itself. Awaited
-    by the session (run_hooks_async)."""
-    if getattr(session, "role", "lead") != "lead":
-        return
-    await _logged(_turn_end(str(session.session_id)), "the turn_end hook")
-
-
-__all__ = ["compute_gci", "extend_family", "fix_family", "on_study_ended", "on_turn_end", "propose_family", "propose_version"]
+__all__ = ["compute_gci", "extend_family", "fix_family", "on_study_ended", "propose_family", "propose_version"]

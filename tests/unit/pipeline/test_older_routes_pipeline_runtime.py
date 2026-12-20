@@ -212,8 +212,8 @@ def test_opus_s_run_is_never_measured_for_the_ladder_nor_moved_for_the_words(mon
         raise AssertionError("measured for a ladder on Opus's run")
     monkeypatch.setattr(EF, "seed_measured_order", _never)
     assert asyncio.run(ES._measured_ladder(_cfd(), "bodyfit")) == {}
-    assert asyncio.run(ES.engine_for_asks(_cfd(engine_source="system", user_notes=["finer at the mirrors"]),
-                                          "bodyfit")) == {}
+    # (ENG-10's move for the words is gone on every route, clean-out wave 4 C)
+    assert not hasattr(ES, "engine_for_asks")
 
 
 def test_review_delivery_never_moves_opus_s_run_onto_another_attempt():

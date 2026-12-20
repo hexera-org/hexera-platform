@@ -434,14 +434,9 @@ def part_again_settled(session_id: str, row: dict[str, Any], state: str, reply: 
     _write(session_id, {**row, "state": state, "reply": reply, "settled_at": time.time()}, PART_AGAIN)
 
 
-def part_reopened(session_id: str, key: str) -> bool:
-    """Whether the part check was opened again by turn `key`."""
-    return (part_again(session_id, key) or {}).get("state") == DONE
-
-
 __all__ = ["AGAIN", "APPROVED", "BUSY", "BUTTON", "DIRECT", "FRONT", "KIND_WORDS", "LOCKED", "NOBODY_TYPED", "NONE",
            "NOT_TYPED", "OK",
            "OLD", "PRESS_ONLY", "REPAIR", "REPAIR_CHOICES", "REPAIR_GOAL", "REPAIR_LOCKED", "STARTING", "WAITING",
            "WITHDRAWN", "ask_part_again", "claim", "finger", "front", "not_started", "part_again", "part_again_settled",
-           "part_reopened", "push_changed", "put_up", "quoted", "repair_again", "repair_of", "said_to_opus", "set_repair",
+           "push_changed", "put_up", "quoted", "repair_again", "repair_of", "said_to_opus", "set_repair",
            "shown", "started", "title", "waiting", "withdraw"]

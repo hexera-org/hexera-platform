@@ -18,7 +18,15 @@ RULE = "WS-A1"
 
 #: the contract's status words (contracts/workspace.BuildStatus)
 STATUS_WORDS = {"building": "Building", "passed": "Passed", "notes": "Passed with notes",
+                "concerns": "Delivered with concerns", "not_reviewed": "Delivered, not reviewed",
                 "not_delivered": "Not delivered", "stopped": "Stopped"}
+#: the review outcomes (final_result.review_outcome_of) of a mesh delivered that nobody reviewed, or whose review did not
+#: finish: never "passed", with notes or without (the console's core/run_format.notReviewed reads the same two)
+NOT_REVIEWED_OUTCOMES = ("delivered_not_reviewed", "review_inconclusive")
+#: the review outcomes of a mesh delivered with something open - a check refused it or the review said FAIL, or a typed
+#: ask was missed: never "passed", with notes or without (status "concerns", and its summary says which is open)
+CONCERN_OUTCOMES = {"delivered_with_concerns": "a check or the review left points open",
+                    "asks_not_met": "not everything asked for was met"}
 #: the five steps of "Creating the mesh" (apps/console/public/static/js/core/run_format.BUILD_STEPS), in order; "Boundary layers" only on flow
 STEP_NAMES = (("ready", "Getting the machine ready"), ("surface", "Meshing the surface"),
               ("volume", "Filling the volume"), ("layers", "Boundary layers"), ("improve", "Improving the elements"))
@@ -33,10 +41,18 @@ _FEA_STEP = {"measuring": "surface", "planning": "surface", "quality_pass": "imp
 # ------------------------------------------------------------------------------------------------------------ status
 def status_of(job_status: Any, final_result: Mapping | None) -> str:
     """The contract's status of a build from its job: building while it runs (or waits on a person), passed, passed
-    with notes (delivered with a measured caveat), not delivered, or stopped (the owner cancelled it)."""
+    with notes (delivered with a measured caveat), concerns (delivered with a check or the review left open, or a typed
+    ask missed - never "passed with notes"), not reviewed (delivered, but nobody reviewed it or the review did not
+    finish - nothing is shown as reviewed when it was not), not delivered, or stopped (the owner cancelled it)."""
     s = str(getattr(job_status, "value", job_status) or "")
     if s == "succeeded":
         fr = final_result if isinstance(final_result, Mapping) else {}
+        from meshpipeline.application.final_result import review_outcome_of
+        outcome = review_outcome_of(fr)
+        if outcome in CONCERN_OUTCOMES:
+            return "concerns"
+        if outcome in NOT_REVIEWED_OUTCOMES:
+            return "not_reviewed"
         size = fr.get("mesh_size") if isinstance(fr.get("mesh_size"), Mapping) else {}
         noted = bool(fr.get("requirement_caveats")) or bool(size.get("held")) or bool(fr.get("lead"))
         return "notes" if noted else "passed"
@@ -291,15 +307,19 @@ def summary_of(status: str, facts: Mapping, final_result: Mapping | None = None)
         return "Stopped before it finished."
     if status == "building":
         return ""
-    line = STATUS_WORDS.get(status, status)
+    line = "Delivered" if status in ("not_reviewed", "concerns") else STATUS_WORDS.get(status, status)
     cells = count_words(facts.get("cells"))
     if cells:
         line += f" at {cells} cells"
     if num(facts.get("worst_shape")) is not None:
         line += f"; worst shape {float(facts['worst_shape']):.2f}"
-    return line + "."
+    if status == "concerns":
+        from meshpipeline.application.final_result import review_outcome_of
+        open_ = CONCERN_OUTCOMES.get(str(review_outcome_of(fr) or ""), "")
+        return line + (f"; {open_}." if open_ else "; with concerns.")
+    return line + ("; not reviewed." if status == "not_reviewed" else ".")
 
 
-__all__ = ["ENGINEER_FILE", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
+__all__ = ["CONCERN_OUTCOMES", "ENGINEER_FILE", "NOT_REVIEWED_OUTCOMES", "RULE", "STATUS_WORDS", "STEP_NAMES", "clean_facts", "count_words", "facts_of",
            "measured_of", "num", "parent_job_of", "settings_of", "status_of", "steps_of", "study_of",
            "summary_of", "tries_of"]

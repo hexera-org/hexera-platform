@@ -461,7 +461,7 @@ def vehicle_said(wheels: dict) -> dict:
         return said
     return _said("along", AXES.index(k), CONF_VEHICLE_AXIS,
                  f"it stands on {n} separate supports at its lowest plane, like a vehicle on its wheels: the flow "
-                 f"runs along its length ({k}); its two ends look alike, so which one meets the flow is for you to say")
+                 f"runs along its length ({k}); its two ends look alike, so which one meets the flow is not read from the shape")
 
 
 def rotor_axis(sym: Symmetry) -> int | None:
@@ -511,8 +511,8 @@ def body_or_passage(skin: Skin, sym: Symmetry, fill: float, hull: float, facts: 
         if float(np.dot(n0, n1)) < -0.95:
             return {"flow": "external", "input_kind": "solid-body", "body_kind": "bar", "confidence": 0.55,
                     "reason": "a straight convex bar whose two flat ends are all it has reads as a body in a flow "
-                              "(a cylinder in cross-flow, a stack, a tower, an extruded wing); if it is the fluid "
-                              "inside a straight pipe, say so"}
+                              "(a cylinder in cross-flow, a stack, a tower, an extruded wing), not the fluid "
+                              "inside a straight pipe"}
     if facts.get("body_kind") == "surface" and not openings:
         return {"flow": "external", "input_kind": "solid-body", "body_kind": "surface", "confidence": 0.5,
                 "reason": "the file holds surfaces with no open end a fluid could pass through, so it reads as a "

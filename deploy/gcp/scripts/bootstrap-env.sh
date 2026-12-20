@@ -537,8 +537,10 @@ EDGE_CERT=${EDGE_CERT:-${DEPLOY_ID}-edge-cert}
 # devtools/quality/check_deploy_secrets.py fails the build on a value here.
 DEEPINFRA_API_KEY_SECRET=${DEEPINFRA_API_KEY_SECRET:-deepinfra-api-key}
 OPENAI_API_KEY_SECRET=${OPENAI_API_KEY_SECRET:-openai-api-key}
-# OPTIONAL and EMPTY by default (AILOOP-11): the Anthropic key's container, named only once it holds a version (a
-# worker given a secret name it cannot read refuses to start). Set by the GitHub variable of the same name.
+# OPTIONAL and EMPTY by default: the Anthropic key's container, named only once it holds a version (a worker given
+# a secret name it cannot read refuses to start). Read by every route set to the anthropic provider - the AI mesh
+# engineer where an environment routes its roles to anthropic, and the shell AI fix (AILOOP-11). Set by the GitHub
+# variable of the same name.
 ANTHROPIC_API_KEY_SECRET=${ANTHROPIC_API_KEY_SECRET:-}
 MESH_API_KEY_SECRET=${MESH_API_KEY_SECRET:-mesh-api-key}
 USER_TOKEN_SECRET_SECRET=${USER_TOKEN_SECRET_SECRET:-user-token-secret}

@@ -46,9 +46,11 @@ def test_topology_of_derives_the_flow_regime_from_the_purpose():
 
 
 def test_topology_never_enters_vmtk_engine_params():
-    resolved = ec.resolve_engine_params("vmtk", {"wall_layers": "on"})
+    # VMTK asks nothing since its runs are Opus's (its wall_layers question went, clean-out wave 4 C): a topology
+    # handed in is still never one of its parameters
+    resolved = ec.resolve_engine_params("vmtk", {"topology": "internal"})
     assert "topology" not in resolved
-    assert resolved == {"wall_layers": "on"}
+    assert resolved == {}
 
 
 def test_engines_producing_topology_reads_capabilities_not_params():

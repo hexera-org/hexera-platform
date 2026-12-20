@@ -69,7 +69,6 @@ def test_several_bodies_are_an_assembly_joined_by_the_rule_off_opus_s_part():
     bare = fea_check.fea_view({"solids": 3})["assembly"]
     assert bare["parts"] == [] and bare["summary"] == "3 parts" and bare["default"] == "bonded"
     assert "assembly" not in fea_check.fea_view({"solids": 1})
-    assert fea_check.connection_answer("Contact") == "contact" and fea_check.connection_answer("weld") == ""
 
 
 def test_the_declaration_is_a_structural_solid_with_no_fluid_words():

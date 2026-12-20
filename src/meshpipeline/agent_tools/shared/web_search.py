@@ -75,10 +75,12 @@ def _log_search_event(job_id: str, payload: dict,
 async def web_search(query: str, job_id: str = "",
                      collector: list | None = None) -> str:
     import time as _time
+
+    from meshpipeline.agent_tools.shared.settings import SUMMARIZER_ROUTE
     _ev: dict = {
         "query":            query,
         "provider":         provcfg.WEB_SEARCH_PROVIDER,
-        "summarizer_model": provcfg.SEARCH_SUMMARIZER_MODEL,
+        "summarizer_model": SUMMARIZER_ROUTE.primary.model,
         "enabled":          provcfg.WEB_SEARCH_ENABLED,
         "n_results":        0,
         "retrieval_ms":     None,

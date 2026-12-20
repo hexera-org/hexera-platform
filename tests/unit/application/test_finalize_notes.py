@@ -1,7 +1,7 @@
 # Responsibility: Verify the notes step before a run (NOTE-5): drawing the card reads nothing; Finalize notes reads the
 # parts the user's words name - the first answer, the notes box or both (a sentence in both read once) - and a note
-# added after re-arms it while the old rows stay; the run starts only on the user's yes, takes the checked parts (picks
-# included), and a yes given before Finalize notes reads the notes first and then runs on the same yes, once. (A flow
+# added after re-arms it while the old rows stay; the run starts only on the user's yes, takes the checked parts,
+# and a yes given before Finalize notes reads the notes first and then runs on the same yes, once. (A flow
 # from CAD or a triangle file is Opus's from the upload on: its notes are Opus's to read, so no flow variant here.)
 # Boundaries: no model, no pictures, no worker, no database: the store is a dict, the model a stub, the enqueue a list.
 from __future__ import annotations
@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from tests.unit.agents.intake import kept_part
 
 from meshpipeline.agents.intake import approval as ap
 from meshpipeline.agents.intake import message as msg
@@ -57,6 +58,17 @@ class _Router:
             name=tools[0]["function"]["name"], arguments=json.dumps({"phrases": phrases, "words": ["read"]}))])
 
 
+def _kept(*, notes: list | None, request_txt: str, words: list | None = None) -> SimpleNamespace:
+    """The part: a real upload on a kept route (Opus's set_route said a shell, opus_meshes false), so the real
+    engineer_chat.owns is False and the notes step reads the notes (re-audit 5 tests R8)."""
+    said = kept_part.opus_off(list(words or [{"role": "user", "content": "Static stress on the shell bracket."}]),
+                              "fea")
+    session = kept_part.session(sid=SID, messages=said, user_notes=list(notes or []), request_txt=request_txt,
+                                owner_id="o1")
+    kept_part.assert_kept(session)
+    return session
+
+
 def _world(monkeypatch, *, notes: list | None = None, request_txt: str = ""):
     from meshpipeline.cad.fea_measure import FACT_KEY
     seen = {"route": PM.ROUTE_FEA, "table": TABLE, "pictures": []}
@@ -68,9 +80,7 @@ def _world(monkeypatch, *, notes: list | None = None, request_txt: str = ""):
     monkeypatch.setattr(GC, "_part_words_enqueuer", lambda **kw: queued.append(kw))
     router = _Router()
     monkeypatch.setattr(model_inference, "_router", router)
-    session = SimpleNamespace(id=SID, user_notes=list(notes or []), request_txt=request_txt, owner_id="o1",
-                              job_id=None)
-    return session, queued, router
+    return _kept(notes=notes, request_txt=request_txt), queued, router
 
 
 def _note(text: str, nid: str = "n1") -> dict:
@@ -102,15 +112,6 @@ def test_the_intake_summary_alone_gives_no_per_part_size(monkeypatch):
     assert PM.view(session) is None and PM.finalize(session) is None and not queued
     assert PM.before_run(session) == "go"
     assert PM.for_run(SID, session.user_notes, session.request_txt) is None
-
-
-def test_a_pick_on_the_model_reaches_the_run(monkeypatch):
-    session, queued, _ = _world(monkeypatch, notes=[_note(SENTENCE)], request_txt="Static stress.")
-    PM.finalize(session)
-    PM.run_reading(**queued.pop())
-    PM.pick(session, 0, ["Part_1"])
-    run = PM.for_run(SID, session.user_notes, session.request_txt)
-    assert set(PW.per_part(run["entries"])) == {"Part_1"}
 
 
 def test_a_note_after_finalize_re_arms_it_and_the_old_rows_stay_until_read_again(monkeypatch):
@@ -261,9 +262,7 @@ def _single(monkeypatch, words: list, *, notes: list | None = None):
         return MR.section("used", requirements={**MR.empty(), "rows": [{"asked": LAYERS}]}, key="k", source="model")
 
     monkeypatch.setattr(MS, "decide", decide)
-    session = SimpleNamespace(id=SID, user_notes=list(notes or []), request_txt="", owner_id="o1", job_id=None,
-                              messages=list(words))
-    return session, queued, asked
+    return _kept(notes=notes, request_txt="", words=words), queued, asked
 
 
 def test_an_fea_part_with_no_parts_to_name_is_unchanged(monkeypatch):

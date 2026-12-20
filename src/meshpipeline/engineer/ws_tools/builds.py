@@ -23,8 +23,8 @@ LOOK_BUILDS = _tool(
     "one-line summary. Say a build by this number. Filter by numbers, status or study; `fields` lists only those "
     "facts. A number that is not in a build's facts was not measured.",
     {"numbers": {"type": "array", "items": {"type": "integer"}},
-     "status": {"type": "array", "items": {"type": "string", "enum": ["building", "passed", "notes",
-                                                                       "not_delivered", "stopped"]}},
+     "status": {"type": "array", "items": {"type": "string", "enum": ["building", "passed", "notes", "concerns",
+                                                                       "not_reviewed", "not_delivered", "stopped"]}},
      "study": {"type": "string"},
      "fields": {"type": "array", "items": {"type": "string"}}}, [],
     {"status": ["passed"], "fields": ["cells", "worst_shape"]})

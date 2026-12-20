@@ -16,6 +16,7 @@ from tests.unit.training._capture_corpus import (
 from tests.unit.training._capture_corpus import (
     ts as _ts,
 )
+from tests.unit.training._jsonl_projection import of_type
 
 from meshpipeline.capture.events import (
     EventLog,
@@ -140,14 +141,14 @@ def _all_phases_retry_job(job_id: str) -> list[dict]:
 ])
 def test_reviewer_run_payload_captures(capture_authority, field, typ, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job", _successful_job_full_reviewer("job"))
-    payload = EventLog("job", owner_id=CAPTURE_OWNER).events_of_type("reviewer_run")[0].payload
+    payload = of_type(EventLog("job", owner_id=CAPTURE_OWNER), "reviewer_run")[0].payload
     assert field in payload, f"reviewer_run capture dropped required field {field!r}"
     assert isinstance(payload[field], typ)
 
 
 def test_pass_review_payload_has_verdict_pass(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-pass", _successful_job_full_reviewer("job-pass", verdict="PASS"))
-    events = EventLog("job-pass", owner_id=CAPTURE_OWNER).events_of_type("reviewer_run")
+    events = of_type(EventLog("job-pass", owner_id=CAPTURE_OWNER), "reviewer_run")
     p = events[0].payload
     assert p["verdict"] == "PASS"
     assert "<<PASS>>" in p["reviewer_full_responses"][0]
@@ -155,7 +156,7 @@ def test_pass_review_payload_has_verdict_pass(capture_authority, tmp_path):
 
 def test_fail_review_payload_has_verdict_fail_and_feedback(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-fail", _successful_job_full_reviewer("job-fail", verdict="FAIL"))
-    events = EventLog("job-fail", owner_id=CAPTURE_OWNER).events_of_type("reviewer_run")
+    events = of_type(EventLog("job-fail", owner_id=CAPTURE_OWNER), "reviewer_run")
     p = events[0].payload
     assert p["verdict"] == "FAIL"
     assert "<<FAIL>>" in p["reviewer_full_responses"][0]
@@ -164,14 +165,14 @@ def test_fail_review_payload_has_verdict_fail_and_feedback(capture_authority, tm
 
 def test_tool_call_history_records_tool_name_and_result(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-tc", _successful_job_full_reviewer("job-tc"))
-    events = EventLog("job-tc", owner_id=CAPTURE_OWNER).events_of_type("reviewer_run")
+    events = of_type(EventLog("job-tc", owner_id=CAPTURE_OWNER), "reviewer_run")
     records = events[0].payload["reviewer_tool_call_histories"]
     assert any(r["tool"] == "submit_findings" for r in records)
 
 
 def test_review_dir_path_captured_in_payload(capture_authority, tmp_path):
     seed_events(capture_authority, CAPTURE_OWNER, "job-rd", _successful_job_full_reviewer("job-rd"))
-    events = EventLog("job-rd", owner_id=CAPTURE_OWNER).events_of_type("reviewer_run")
+    events = of_type(EventLog("job-rd", owner_id=CAPTURE_OWNER), "reviewer_run")
     review_dir = events[0].payload["reviewer_review_dirs"]
     assert "review_" in review_dir
 

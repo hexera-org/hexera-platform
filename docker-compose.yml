@@ -354,6 +354,52 @@ services:
           memory: 8G
           pids: 4096
 
+  # Worker (studies) - a study's worker engineers, one `worker.tasks.study_worker_turn` per task on the
+  # `study_workers` queue (celery_app.py task_routes), as `hexera-study-worker` on the fleet
+  # (deploy/gcp/worker/startup.sh, deploy/gcp/worker/study_workers.md). The same image as the geometry worker; a
+  # queue of its own so a study's builds never sit in front of a chat turn or an upload's check. Four slots, the
+  # fleet's default per VM: one slot holds one in-worker build; the study engine holds the pool to STUDY_POOL itself,
+  # so fewer slots only make turns wait their place. Prefetch 1: a turn is acknowledged on receipt. No Google
+  # credential, like every service but the simulation worker.
+  worker-study:
+    build:
+      context: .
+      target: pipeline
+      args: *app-build-args
+    entrypoint: ["/srv/worker_entrypoint.sh"]
+    command: >
+      celery -A meshpipeline.runtime.celery_worker worker
+      --queues study_workers
+      --concurrency 4 --prefetch-multiplier 1
+      --loglevel info
+      --hostname study@%h
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    env_file:
+      - .env
+    environment:
+      <<: *app_env
+      # Software rendering for the pictures its builds are checked with, as the geometry worker.
+      NVIDIA_VISIBLE_DEVICES: none
+      PROMETHEUS_MULTIPROC_DIR: /tmp/prom_multiproc
+    volumes:
+      - workspace_data:/srv/workspaces
+      - ./data:/srv/data
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          cpus: "8"
+          memory: 16G
+          pids: 4096
+
   # Celery Beat - periodic task scheduler (exactly one instance)
   # NEVER scale this service to >1 replica - duplicate Beat instances
   # would submit duplicate periodic tasks (double cleanup, double requeue).
