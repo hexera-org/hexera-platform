@@ -1007,6 +1007,11 @@ def _notes_told(fr: FinalResult, said: str) -> list[str]:
     return [x for x in told if x]
 
 
+def render_message_dict(fr: Mapping[str, Any]) -> str:
+    """`render_message(FinalResult.from_dict(fr))`: the closing message of a stored record (the status read's)."""
+    return render_message(FinalResult.from_dict(dict(fr)))
+
+
 def signoff_lines(fr: FinalResult) -> dict:
     """RESULT-5: the pieces of a delivered run's closing message the sign-off report prints, taken from the very
     code that writes that message - never judged again. `past`: the rows under "Past a limit:" (key, label, measured,

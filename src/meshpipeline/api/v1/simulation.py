@@ -407,8 +407,8 @@ async def get_job(job_id: uuid.UUID, owner_id: str = Depends(owner_dep),
         _final_message = None
         if _fr_dict:
             try:
-                from meshpipeline.application.final_result import FinalResult, render_message
-                _final_message = render_message(FinalResult.from_dict(_fr_dict))
+                from meshpipeline.application.final_result import render_message_dict
+                _final_message = render_message_dict(_fr_dict)
             except Exception:  # noqa: BLE001 - a malformed/old-version record never breaks the read
                 _final_message = None
 
