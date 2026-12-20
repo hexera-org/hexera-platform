@@ -1,6 +1,6 @@
 [request]
 method = "GET"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/ops/jobs/not-an-id/why"
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/billing/organizations/00000000-0000-4000-8000-000000000001/invoices"
 
 [request.headers]
 X-User-Id = "recorder-user"

@@ -269,7 +269,8 @@ INSERT INTO part_builds (id, session_id, owner_id, organization_id, number, job_
 
 COMMIT;
 
--- credit ledger (rust port recordings): 31 entries for org A (pagination, a timestamp tie), 1 for org B
+-- credit ledger (rust port recordings): 31 entries for org A (pagination), 1 for org B. No two share a
+-- timestamp: the account export reads the ledger without a tiebreaker, so a tie would make its order random.
 BEGIN;
 INSERT INTO credit_ledger (id, organization_id, entry_type, amount, reason, created_at, metered_at, overage) VALUES
 ('0c1e0000-0000-4000-8000-000000000000', '0a000000-0000-4000-8000-000000000001', 'grant', 1000, 'signup_grant', '2026-11-01 00:00:00.250000+00', NULL, 0),
@@ -302,6 +303,15 @@ INSERT INTO credit_ledger (id, organization_id, entry_type, amount, reason, crea
 ('0c1e0000-0000-4000-8000-000000000027', '0a000000-0000-4000-8000-000000000001', 'debit', -37, 'mesh_job', '2026-11-14 01:00:00.250000+00', NULL, 0),
 ('0c1e0000-0000-4000-8000-000000000028', '0a000000-0000-4000-8000-000000000001', 'refund', 38, 'job_failed_refund', '2026-11-15 00:00:00+00', NULL, 0),
 ('0c1e0000-0000-4000-8000-000000000029', '0a000000-0000-4000-8000-000000000001', 'debit', -39, 'repair', '2026-11-15 01:00:00+00', NULL, 0),
-('0c1e0000-0000-4000-8000-000000000098', '0a000000-0000-4000-8000-000000000001', 'debit', -5, '', '2026-11-03 00:00:00+00', NULL, 0),
+('0c1e0000-0000-4000-8000-000000000098', '0a000000-0000-4000-8000-000000000001', 'debit', -5, '', '2026-11-03 00:00:00.500000+00', NULL, 0),
 ('0c1e0000-0000-4000-8000-000000000099', '0b000000-0000-4000-8000-000000000001', 'grant', 500, 'signup_grant', '2026-11-01 00:00:00+00', NULL, 0);
+COMMIT;
+
+-- api keys (rust port recordings): active, revoked and expired keys for org A; one for org B
+BEGIN;
+INSERT INTO api_keys (id, owner_id, organization_id, name, key_prefix, key_hash, plan, created_at, last_used_at, revoked_at, expires_at) VALUES
+('0d0e0000-0000-4000-8000-000000000001', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'CI pipeline', 'hx_live_AbCdEf123456', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', '', '2026-10-01 09:00:00+00', '2026-11-20 10:30:00.125000+00', NULL, NULL),
+('0d0e0000-0000-4000-8000-000000000002', 'recorder-user', '0a000000-0000-4000-8000-000000000001', 'old laptop', 'hx_live_ZyXwVu987654', 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', '', '2026-09-01 09:00:00+00', NULL, '2026-09-15 12:00:00+00', NULL),
+('0d0e0000-0000-4000-8000-000000000003', 'recorder@example.com', '0a000000-0000-4000-8000-000000000001', '', 'hx_live_QwErTy000111', 'cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc', 'team', '2026-08-01 09:00:00+00', NULL, NULL, '2026-12-01 00:00:00+00'),
+('0d0e0000-0000-4000-8000-000000000004', 'other@example.com', '0b000000-0000-4000-8000-000000000001', 'other key', 'hx_live_OtHeR0000001', 'dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd', '', '2026-10-05 09:00:00+00', NULL, NULL, NULL);
 COMMIT;

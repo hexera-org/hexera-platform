@@ -1,8 +1,10 @@
 [request]
 method = "POST"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/billing/meter/sweep"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys"
+body = '{"name": 7}'
 
 [request.headers]
+Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]

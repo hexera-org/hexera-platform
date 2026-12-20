@@ -241,6 +241,17 @@
 {"name": "get-credits-history-garbage-cursor", "method": "GET", "path": "/api/v1/credits/history?cursor=garbage", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-credits-history-odd-cursor", "method": "GET", "path": "/api/v1/credits/history?cursor=MjAyNi0xMS0xMFQwMDowMDowMFp8MGMxZTAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDEw", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "get-credits-history-no-org", "method": "GET", "path": "/api/v1/credits/history", "headers": {"X-User-Id": "nobody@example.com"}}
+{"name": "get-api-keys-seeded", "method": "GET", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-keys-limit-1", "method": "GET", "path": "/api/v1/api-keys?limit=1", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-keys-page-2", "method": "GET", "path": "/api/v1/api-keys?limit=1&cursor=MjAyNi0xMC0wMVQwOTowMDowMCswMDowMHwwZDBlMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDE=", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-keys-other-org", "method": "GET", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "other@example.com"}}
+{"name": "post-api-key-named", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"CI key ✓\"}"}
+{"name": "post-api-key-unnamed", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-key-name-too-long", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}"}
+{"name": "post-api-key-name-128", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": \"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé\"}"}
+{"name": "post-api-key-name-number", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"name\": 7}"}
+{"name": "post-api-key-bearer", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json", "Authorization": "Bearer hx_live_AbCdEf123456_notthesecret"}, "body": "{}"}
+{"name": "post-api-key-no-org", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "nobody@example.com", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
 {"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
@@ -248,3 +259,7 @@
 {"name": "delete-api-v1-chat-notes-session-id-note-id-bad-id", "method": "DELETE", "path": "/api/v1/chat/notes/not-an-id/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-versions-version-id", "method": "DELETE", "path": "/api/v1/versions/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
 {"name": "delete-api-v1-versions-version-id-bad-id", "method": "DELETE", "path": "/api/v1/versions/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-key-active", "method": "DELETE", "path": "/api/v1/api-keys/0d0e0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-key-already-revoked", "method": "DELETE", "path": "/api/v1/api-keys/0d0e0000-0000-4000-8000-000000000002", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-key-other-org", "method": "DELETE", "path": "/api/v1/api-keys/0d0e0000-0000-4000-8000-000000000004", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-key-upper-id", "method": "DELETE", "path": "/api/v1/api-keys/0D0E0000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}

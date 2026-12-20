@@ -1,0 +1,17 @@
+[request]
+method = "GET"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/api-keys?limit=1&cursor=MjAyNi0xMC0wMVQwOTowMDowMCswMDowMHwwZDBlMDAwMC0wMDAwLTQwMDAtODAwMC0wMDAwMDAwMDAwMDE="
+
+[request.headers]
+X-User-Id = "recorder-user"
+
+[response]
+status = 429
+optional_headers = []
+
+[response.headers]
+content-type = "application/json"
+referrer-policy = "strict-origin-when-cross-origin"
+retry-after = "[..]"
+x-content-type-options = "nosniff"
+x-frame-options = "DENY"

@@ -1,1 +1,1 @@
-{"detail":[{"type":"missing","loc":["body","filename"],"msg":"Field required","input":{}},{"type":"missing","loc":["body","size_bytes"],"msg":"Field required","input":{}}]}
+{"detail":"Rate limit exceeded, retry shortly"}

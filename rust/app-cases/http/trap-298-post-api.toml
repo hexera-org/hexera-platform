@@ -1,6 +1,6 @@
 [request]
 method = "POST"
-path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/plan"
+path = "/api/v1/h%C3%A9llo%20w%C3%B6rld/repair/jobs/not-an-id/assign"
 body = "{}"
 
 [request.headers]
