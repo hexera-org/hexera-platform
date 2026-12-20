@@ -83,7 +83,16 @@ fn queue_query(req: &Request) -> Option<Queue> {
     })
 }
 
-pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request) -> Response {
+pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) -> Response {
+    let job = if route == "GET /api/v1/admin/repair/jobs/{job_id}" {
+        // `_parse`: uuid.UUID reads other spellings too; Python answers those (and refuses the rest)
+        match super::projects::canonical_param(&params, "job_id") {
+            Some(id) => Some(id),
+            None => return to_python(req).await,
+        }
+    } else {
+        None
+    };
     let queue = if route == "GET /api/v1/admin/repair/queue" {
         match queue_query(&req) {
             Some(q) => Some(q),
@@ -106,9 +115,10 @@ pub async fn handle(route: &str, _params: HashMap<String, String>, req: Request)
     if let Some(refused) = admin_refused(check) {
         return refused;
     }
-    let got = match queue {
-        Some(q) => read_queue(&q).await,
-        None => throughput()
+    let got = match (job, queue) {
+        (Some(id), _) => read_job(id).await,
+        (None, Some(q)) => read_queue(&q).await,
+        (None, None) => throughput()
             .await
             .map(|t| (StatusCode::OK, json!({ "throughput": t }))),
     };
@@ -300,4 +310,125 @@ async fn throughput() -> Result<Value, String> {
         "jobs_touched_by_an_operator": get(&decisions, "jobs")?,
         "retry_decisions": get(&decisions, "retries")?,
     }))
+}
+
+/// `admin_repair._DECISIONS`: a decision's name -> the state it moves the job to.
+const DECISIONS: [(&str, &str); 13] = [
+    ("inspect", "inspecting"),
+    ("choose_strategy", "awaiting_strategy"),
+    ("repair", "repairing"),
+    ("review_repair", "repair_review"),
+    ("mesh", "meshing"),
+    ("review_mesh", "mesh_review"),
+    ("manual_cleanup", "manual_cleanup"),
+    ("retry", "retrying"),
+    ("escalate", "escalated"),
+    ("ask_customer", "waiting_customer"),
+    ("block", "customer_blocked"),
+    ("deliver", "delivered"),
+    ("deliver_repair", "repair_delivered"),
+];
+
+const JOB_COLUMNS: &str = "cad_repair_jobs.id::text AS id, owner_id, organization_id::text AS organization_id, \
+    status::text AS status, target_engine, simulation_job_id::text AS simulation_job_id, \
+    service_priority, repair_status, current_strategy, assigned_operator, blocked_reason, \
+    created_at, updated_at, assigned_at";
+
+/// `admin_repair.read_job`: the job, its attempts and decisions, the shadow advice from the latest
+/// report, and the decisions the transition table allows from its state.
+async fn read_job(id: uuid::Uuid) -> Result<(StatusCode, Value), String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let col = |e: sqlx::Error| e.to_string();
+    let Some(job) = sqlx::query(&format!(
+        "SELECT {JOB_COLUMNS} FROM cad_repair_jobs WHERE cad_repair_jobs.id = $1"
+    ))
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .map_err(col)?
+    else {
+        return Ok((
+            StatusCode::NOT_FOUND,
+            json!({ "detail": "repair job not found" }),
+        ));
+    };
+    let attempts = sqlx::query(
+        "SELECT attempt_no, mode, profile, tool_version, input_sha256, output_sha256, status, report, caps, \
+         measurements, created_at FROM cad_repair_attempts WHERE cad_repair_attempts.repair_job_id = $1 \
+         ORDER BY cad_repair_attempts.attempt_no ASC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await
+    .map_err(col)?;
+    let decisions = sqlx::query(
+        "SELECT decision, from_status, actor, reason, notes, created_at FROM cad_repair_decisions \
+         WHERE cad_repair_decisions.repair_job_id = $1 ORDER BY cad_repair_decisions.created_at ASC",
+    )
+    .bind(id)
+    .fetch_all(pool)
+    .await
+    .map_err(col)?;
+    let mut attempt_rows = Vec::with_capacity(attempts.len());
+    let mut latest_report = json!({});
+    for a in &attempts {
+        let report: Option<Value> = a.try_get("report").map_err(col)?;
+        // `_latest_report`: the most recent attempt's report that is a non-empty dict
+        if let Some(Value::Object(m)) = &report
+            && !m.is_empty()
+        {
+            latest_report = Value::Object(m.clone());
+        }
+        attempt_rows.push(json!({
+            "attempt_no": a.try_get::<i32, _>("attempt_no").map_err(col)?,
+            "mode": a.try_get::<String, _>("mode").map_err(col)?,
+            "profile": a.try_get::<String, _>("profile").map_err(col)?,
+            "tool_version": a.try_get::<String, _>("tool_version").map_err(col)?,
+            "input_sha256": a.try_get::<String, _>("input_sha256").map_err(col)?,
+            "output_sha256": a.try_get::<Option<String>, _>("output_sha256").map_err(col)?,
+            "status": a.try_get::<String, _>("status").map_err(col)?,
+            "report": report,
+            "caps": a.try_get::<Option<Value>, _>("caps").map_err(col)?,
+            "measurements": a.try_get::<Option<Value>, _>("measurements").map_err(col)?,
+            "created_at": iso(a.try_get("created_at").map_err(col)?),
+        }));
+    }
+    let decision_rows = decisions
+        .iter()
+        .map(|d| {
+            Ok(json!({
+                "decision": d.try_get::<String, _>("decision").map_err(col)?,
+                "from_status": d.try_get::<String, _>("from_status").map_err(col)?,
+                "actor": d.try_get::<String, _>("actor").map_err(col)?,
+                "reason": d.try_get::<Option<String>, _>("reason").map_err(col)?,
+                "notes": d.try_get::<Option<String>, _>("notes").map_err(col)?,
+                "created_at": iso(d.try_get("created_at").map_err(col)?),
+            }))
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    let status: String = job.try_get("status").map_err(col)?;
+    let recommendation = triage_rs::port::recommend_dict(
+        job.try_get("repair_status").map_err(col)?,
+        Some(latest_report),
+        job.try_get("target_engine").map_err(col)?,
+        None,
+        None,
+    )?;
+    let mut available = Vec::new();
+    for (name, target) in DECISIONS {
+        if rs::is_legal(json!(status), json!(target))? {
+            available.push(name);
+        }
+    }
+    available.sort_unstable();
+    Ok((
+        StatusCode::OK,
+        json!({
+            "job": job_row(&job)?,
+            "attempts": attempt_rows,
+            "decisions": decision_rows,
+            "recommendation": recommendation,
+            "available_decisions": available,
+        }),
+    ))
 }

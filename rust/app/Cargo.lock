@@ -1636,6 +1636,7 @@ dependencies = [
  "sqlx",
  "tenant-scope-rs",
  "tokio",
+ "triage-rs",
  "upload-rs",
  "uuid",
  "version-service-rs",
@@ -2321,6 +2322,17 @@ name = "tracing-core"
 version = "0.1.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
+
+[[package]]
+name = "triage-rs"
+version = "0.1.0"
+dependencies = [
+ "mimalloc",
+ "py-compat",
+ "pyo3",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "try-lock"

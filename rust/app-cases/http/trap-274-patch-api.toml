@@ -1,7 +1,7 @@
 [request]
 method = "PATCH"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/projects/0a5e0000-0000-4000-8000-000000000005"
-body = "{not json"
+path = "/api/h%C3%A9llo%20w%C3%B6rld/projects/0a5e0000-0000-4000-8000-000000000001"
+body = '{"name": "  New   bracket\tname "}'
 
 [request.headers]
 Content-Type = "application/json"

@@ -34,5 +34,6 @@ billing-service-rs = { path = "../billing-service-rs", default-features = false 
 flate2 = "1"
 version-service-rs = { path = "../version-service-rs", default-features = false }
 repair-job-state-rs = { path = "../repair-job-state-rs", default-features = false }
+triage-rs = { path = "../triage-rs", default-features = false }
 
 [workspace]

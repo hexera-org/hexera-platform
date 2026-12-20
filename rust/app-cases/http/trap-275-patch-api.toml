@@ -1,9 +1,10 @@
 [request]
 method = "PATCH"
-path = "/api/h%C3%A9llo%20w%C3%B6rld/projects/0a5e0000-0000-4000-8000-000000000005"
-body = '{"name": "Plain"}'
+path = "/api/h%C3%A9llo%20w%C3%B6rld/projects/0a5e0000-0000-4000-8000-000000000006"
+body = '{"name": ""}'
 
 [request.headers]
+Content-Type = "application/json"
 X-User-Id = "recorder-user"
 
 [response]

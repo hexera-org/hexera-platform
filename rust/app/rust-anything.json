@@ -115,7 +115,8 @@
       "commands": [],
       "routes": [
         "GET /api/v1/admin/repair/queue",
-        "GET /api/v1/admin/repair/throughput"
+        "GET /api/v1/admin/repair/throughput",
+        "GET /api/v1/admin/repair/jobs/{job_id}"
       ],
       "switch": "RUST_ANYTHING_UNIT_REPAIR_JOB_STATE"
     }
