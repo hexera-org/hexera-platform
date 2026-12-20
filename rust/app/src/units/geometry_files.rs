@@ -230,3 +230,107 @@ pub async fn while_off(route: &str, req: Request) -> Response {
         &json!({ "detail": "The geometry check is not enabled on this deployment" }),
     )
 }
+
+/// `FaceAtIn` as pydantic reads it, for the plain bodies: `point_m` three JSON numbers, `normal` absent, null or three
+/// JSON numbers. Anything else (strings pydantic would convert, other lengths) is Python's to judge.
+fn face_at_body(
+    headers: &axum::http::HeaderMap,
+    body: &[u8],
+) -> Option<(Vec<f64>, Option<Vec<f64>>)> {
+    let json_body = headers
+        .get("content-type")
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| {
+            v.split(';')
+                .next()
+                .is_some_and(|t| t.trim().eq_ignore_ascii_case("application/json"))
+        });
+    let serde_json::Value::Object(m) = json_body
+        .then(|| serde_json::from_slice::<serde_json::Value>(body).ok())
+        .flatten()?
+    else {
+        return None;
+    };
+    let three = |v: &serde_json::Value| -> Option<Vec<f64>> {
+        let items = v.as_array().filter(|a| a.len() == 3)?;
+        items
+            .iter()
+            .map(|x| x.is_number().then(|| x.as_f64()).flatten())
+            .collect()
+    };
+    let point = three(m.get("point_m")?)?;
+    let normal = match m.get("normal") {
+        None | Some(serde_json::Value::Null) => None,
+        Some(v) => Some(three(v)?),
+    };
+    Some((point, normal))
+}
+
+/// The session as `_owned_session` reads it: `Some(job_id)` (the run it started, if any) when it is the caller's.
+async fn owned_job(
+    p: &auth::Principal,
+    session_id: uuid::Uuid,
+) -> Result<Option<Option<String>>, String> {
+    let pool = crate::db::pool().ok_or("database settings unreadable")?;
+    let (where_, arg) = super::scope("chat_sessions", p);
+    let row: Option<(Option<String>,)> = sqlx::query_as(&format!(
+        "SELECT chat_sessions.job_id::text FROM chat_sessions WHERE chat_sessions.id = $2 AND {where_}"
+    ))
+    .bind(arg)
+    .bind(session_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(row.map(|(job,)| job))
+}
+
+/// `POST /api/v1/geometry/{session_id}/check/faces/at` (`check_face_at`): the face under a click on the settled stage,
+/// computed by the geometry service (`face_pick.face_at`). The caller has checked a service is configured.
+pub async fn face_at(session_id: uuid::Uuid, req: Request) -> Response {
+    let (parts, body) = req.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1024 * 1024).await else {
+        return refused(StatusCode::PAYLOAD_TOO_LARGE, "body too large");
+    };
+    let Some((point, normal)) = face_at_body(&parts.headers, &bytes) else {
+        return super::to_python(Request::from_parts(parts, axum::body::Body::from(bytes))).await;
+    };
+    let req = Request::from_parts(parts, axum::body::Body::empty());
+    let counted = crate::rate_limit::plan(&req);
+    let headers = req.headers().clone();
+    drop(req);
+    if let Some(limited) = crate::rate_limit::enforce(counted).await {
+        return limited;
+    }
+    let p = match auth::resolve(&headers).await {
+        Credential::Resolved(p) => p,
+        Credential::Refused(res) => return res,
+        Credential::Proxy => {
+            return python_api::server_error("geometry_files", "unexpected credential");
+        }
+    };
+    match owned_job(&p, session_id).await {
+        Ok(Some(None)) => {}
+        Ok(Some(Some(_))) => {
+            return python_api::json_dumps(
+                StatusCode::CONFLICT,
+                &json!({ "detail": "The run has already started, so faces cannot be picked for it." }),
+            );
+        }
+        Ok(None) => {
+            return python_api::json_dumps(
+                StatusCode::NOT_FOUND,
+                &json!({ "detail": "Session not found" }),
+            );
+        }
+        Err(e) => return python_api::server_error("geometry_files", e),
+    }
+    let args = json!({ "session_id": session_id.hyphenated().to_string(), "point_m": point, "normal": normal });
+    match crate::geometry::call("face_at", &args).await {
+        Ok(serde_json::Value::Null) => python_api::json_dumps(
+            StatusCode::NOT_FOUND,
+            &json!({ "detail": "Faces cannot be picked on this part." }),
+        ),
+        Ok(found) => python_api::json(StatusCode::OK, &found),
+        Err(e) => python_api::server_error("geometry_files", e),
+    }
+}

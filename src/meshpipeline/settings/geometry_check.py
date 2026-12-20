@@ -20,3 +20,12 @@ GEOMETRY_CHECK_VISION_TIMEOUT_S: int = int(optional_env("GEOMETRY_CHECK_VISION_T
 PART_UNDERSTANDING_ENABLED: bool = bool_env("PART_UNDERSTANDING_ENABLED", "true")
 #: Seconds that look may take; past it there is no understanding and the chat works from the numbers.
 PART_UNDERSTANDING_TIMEOUT_S: int = int(optional_env("PART_UNDERSTANDING_TIMEOUT_S", "60"))
+
+#: ADR-012 (rust/DECISIONS.md): where the Rust backend reaches the geometry service, the worker image's code run as an
+#: internal HTTP service for the geometry a request needs synchronously (a face pick). Blank: no service, and the
+#: routes that need it are answered by this Python API as before.
+GEOMETRY_SERVICE_URL: str = optional_env("GEOMETRY_SERVICE_URL", "")
+
+#: The shared token the geometry service requires on every call (header X-Geometry-Token); it refuses to start
+#: without one, and the backend sends it.
+GEOMETRY_SERVICE_TOKEN: str = optional_env("GEOMETRY_SERVICE_TOKEN", "")

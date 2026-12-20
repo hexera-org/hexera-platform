@@ -1,6 +1,7 @@
 mod audit;
 mod auth;
 mod db;
+mod geometry;
 mod not_found;
 mod original;
 mod python_api;

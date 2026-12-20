@@ -1,0 +1,92 @@
+#!/usr/bin/env bash
+# The geometry service (rust/DECISIONS.md ADR-012) end to end: POST /api/v1/geometry/{session}/check/faces/at asked of
+# the Python API alone (face_pick.face_at in process) and of the Rust front door, which asks the geometry service
+# (runtime/geometry_service.py) for the same function. A face map is built from a 10 mm cube's triangles and kept for
+# s5 (no run yet); s6 has none (404), s1's run started (409), another tenant's session is not found. Answers must be
+# identical, and the front door may leave to Python only the bodies pydantic judges (a short point, strings).
+# Needs the recording stack up and rust/app built (target/debug/run_api). Exit 0 when they agree.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+ENV_FILE="${HEXERA_RECORD_ENV:?set HEXERA_RECORD_ENV to the recording stack env file (rust/HANDOFF.md)}"
+LOGS="${CHECK_TMP:-${TMPDIR:-/tmp}}"
+GS_ENV="$(mktemp -p "$LOGS" geometry-service-env.XXXX)"
+{ grep -v '^GEOMETRY_SERVICE_' "$ENV_FILE"; echo 'GEOMETRY_SERVICE_URL=http://127.0.0.1:18300'; echo 'GEOMETRY_SERVICE_TOKEN=test-geometry-token'; } > "$GS_ENV"
+set -a; . "$GS_ENV"; . "$ROOT/rust/tools/record.env"; set +a
+export HEXERA_RECORD_ENV="$GS_ENV"
+FALLBACKS="$LOGS/geometry-service-fallbacks.log"
+wait_ready() { for _ in $(seq 1 90); do curl -sf "$1" >/dev/null 2>&1 && return 0; sleep 1; done; return 1; }
+# (a server a check before this one stopped gets ten seconds to let its port go)
+for port in 18100 18200 18300; do
+  for _ in $(seq 1 10); do (exec 3<>/dev/tcp/127.0.0.1/$port) 2>/dev/null || continue 2; sleep 1; done
+  echo "port $port is already in use: stop that server first" >&2; exit 2
+done
+
+"$ROOT/rust/tools/db_reset.sh"
+rm -f "$FALLBACKS"
+"$ROOT/.venv/bin/python" -I - <<'PY'
+import json, sys
+sys.path.insert(0, "src")
+from meshpipeline.runtime.composition import install_adapters
+install_adapters()
+from meshpipeline.application import face_pick
+from meshpipeline.application.geometry_check import check_object_key
+from meshpipeline.cad import face_map as FM
+from meshpipeline.contracts.object_storage import get_object_store
+c = [(0, 0, 0), (10, 0, 0), (10, 10, 0), (0, 10, 0), (0, 0, 10), (10, 0, 10), (10, 10, 10), (0, 10, 10)]
+quads = [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (2, 3, 7, 6), (1, 2, 6, 5), (0, 3, 7, 4)]
+tris = [[c[a], c[b], c[d]] for q in quads for (a, b, d) in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))]
+fm = FM.from_triangles(tris, scale_to_m=0.001)
+sid = "0a5e0000-0000-4000-8000-000000000005"
+kept = face_pick.keep(sid, fm)
+assert kept, "the face map was not kept"
+record = {"status": "ready", "session_id": sid, "facts": {face_pick.FACT_KEY: kept, "scale_to_m": 0.001}}
+import tempfile, pathlib
+with tempfile.TemporaryDirectory() as tmp:
+    path = pathlib.Path(tmp) / "scout.json"
+    path.write_text(json.dumps(record))
+    get_object_store().upload_file(local_path=path, object_key=check_object_key(sid, "scout.json"))
+print("face map kept for s5:", kept["faces"], "faces")
+PY
+
+"$ROOT/rust/tools/run_api.sh" 18100 >"$LOGS/gs-python.log" 2>&1 & PY=$!
+GEOMETRY_SERVICE_PORT=18300 "$ROOT/.venv/bin/python" -m meshpipeline.runtime.geometry_service >"$LOGS/gs-service.log" 2>&1 & GS=$!
+RUST_ANYTHING_FALLBACK_LOG="$FALLBACKS" PORT=18200 "$ROOT/rust/app/target/debug/run_api" >"$LOGS/gs-rust.log" 2>&1 & RS=$!
+trap 'kill $PY $GS $RS 2>/dev/null || true; rm -f "$GS_ENV"' EXIT
+wait_ready http://127.0.0.1:18100/health; wait_ready http://127.0.0.1:18200/health
+for _ in $(seq 1 60); do (exec 3<>/dev/tcp/127.0.0.1/18300) 2>/dev/null && break; sleep 1; done
+
+FALLBACKS="$FALLBACKS" "$ROOT/.venv/bin/python" -I - <<'PY'
+import json, os, sys, urllib.error, urllib.request
+G = "/api/v1/geometry/"
+S5, S6, S1 = ("0a5e0000-0000-4000-8000-00000000000" + n for n in "561")
+SB = "0b5e0000-0000-4000-8000-000000000001"
+CASES = [(S5, {"point_m": [0.005, 0.005, 0.0]}), (S5, {"point_m": [0.005, 0.005, 0.0], "normal": [0, 0, -1]}),
+         (S5, {"point_m": [0.010, 0.005, 0.005], "normal": None}), (S5, {"point_m": [5.0, 5.0, 5.0]}),
+         (S5, {"point_m": [0.005, 0.0, 0.005], "normal": [0.0, -1.0, 0.0], "extra": 1}),
+         (S6, {"point_m": [0.005, 0.005, 0.0]}), (S1, {"point_m": [0, 0, 0]}), (SB, {"point_m": [0, 0, 0]}),
+         (S5, {"point_m": [0.005, 0.005]}), (S5, {"point_m": ["0.005", 0.005, 0]})]
+LEFT = 2  # the last two bodies are pydantic's to judge
+def ask(port, sid, body):
+    req = urllib.request.Request(f"http://127.0.0.1:{port}{G}{sid}/check/faces/at", data=json.dumps(body).encode(),
+                                 headers={"X-User-Id": "recorder-user", "Content-Type": "application/json"})
+    try:
+        r = urllib.request.urlopen(req)
+    except urllib.error.HTTPError as e:
+        r = e
+    return r.status, r.read().decode()
+bad = 0
+for sid, body in CASES:
+    py, rs = ask(18100, sid, body), ask(18200, sid, body)
+    same = py == rs
+    bad += not same
+    print("SAME" if same else "DIFF", rs[0], sid[-2:], json.dumps(body)[:60], rs[1][:80])
+    if not same:
+        print("   python", py[1][:200])
+log = open(os.environ["FALLBACKS"]).read().splitlines() if os.path.exists(os.environ["FALLBACKS"]) else []
+if len(log) != LEFT:
+    bad += 1
+    print(f"DIFF fallbacks: {len(log)} requests left to Python, {LEFT} expected")
+else:
+    print(f"SAME fallbacks ({LEFT} left to Python, as expected)")
+sys.exit(1 if bad else 0)
+PY

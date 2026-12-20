@@ -666,7 +666,7 @@ API: it logs that the directory is missing and leaves `/ui` and `/static` unmoun
 
 <!-- Regenerate: python -m meshpipeline.settings.inventory --reference -->
 
-Every supported setting (397 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
+Every supported setting (399 entries). `template` settings are the ones `.env.example` carries; `internal` are advanced controls deliberately kept out of it; `external` are supplied by the platform or a library rather than by editing `.env`.
 
 | Setting | Exposure | Read by | Secret |
 |---|---|---|---|
@@ -750,6 +750,8 @@ Every supported setting (397 entries). `template` settings are the ones `.env.ex
 | `LANGFUSE_SECRET_KEY` | template | app | yes |
 | `GEOMETRY_CHECK_ENABLED` | template | app |  |
 | `GEOMETRY_CHECK_VISION_TIMEOUT_S` | internal | app |  |
+| `GEOMETRY_SERVICE_TOKEN` | internal | app | yes |
+| `GEOMETRY_SERVICE_URL` | internal | app |  |
 | `PART_UNDERSTANDING_ENABLED` | internal | app |  |
 | `PART_UNDERSTANDING_TIMEOUT_S` | internal | app |  |
 | `CAD_INSPECT_MAX_BYTES` | internal | app |  |

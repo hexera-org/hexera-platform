@@ -97,6 +97,16 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
         Err(_) if auth::needs_python(req.headers()) => return to_python(req).await,
         Err(items) => return crate::validation::refused_for_owner(req, items).await,
     };
+    if route == "POST /api/v1/geometry/{session_id}/check/faces/at" {
+        // ADR-012: computed by the geometry service when one is deployed; Python's otherwise
+        if auth::needs_python(req.headers()) || !crate::geometry::configured() {
+            return to_python(req).await;
+        }
+        let Some(session_id) = canonical_param(&params, "session_id") else {
+            return to_python(req).await;
+        };
+        return geometry_files::face_at(session_id, req).await;
+    }
     if route.starts_with("POST /api/v1/geometry/{session_id}/check/retry") {
         if auth::needs_python(req.headers())
             || canonical_param(&params, "session_id").is_none()

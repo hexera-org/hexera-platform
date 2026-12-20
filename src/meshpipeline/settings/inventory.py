@@ -395,6 +395,11 @@ INVENTORY: list[Group] = [
                help="scout every CAD upload on the worker and show the labelled picture to confirm"),
         EnvVar("GEOMETRY_CHECK_VISION_TIMEOUT_S", "60", kind="int", exposure="internal",
                help="seconds the vision naming step may take before the check ships with the code's own names"),
+        EnvVar("GEOMETRY_SERVICE_URL", "", exposure="internal",
+               help="where the Rust backend reaches the geometry service (ADR-012); blank answers those routes "
+                    "in the Python API as before"),
+        EnvVar("GEOMETRY_SERVICE_TOKEN", "", secret=True, exposure="internal",
+               help="the shared token the geometry service requires on every call"),
         EnvVar("PART_UNDERSTANDING_ENABLED", "true", kind="bool", exposure="internal",
                help="after the scout, the naming step's vision model looks at a few pictures and stores what the "
                     "part looks like for the chat (once per new file per owner)"),

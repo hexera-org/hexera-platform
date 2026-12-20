@@ -47,7 +47,8 @@
         "GET /api/v1/geometry/{session_id}/check/plan-sizes",
         "GET /api/v1/geometry/{session_id}/check/thickness",
         "GET /api/v1/geometry/{session_id}/check/shell-surface",
-        "POST /api/v1/geometry/{session_id}/check/retry"
+        "POST /api/v1/geometry/{session_id}/check/retry",
+        "POST /api/v1/geometry/{session_id}/check/faces/at"
       ],
       "switch": "RUST_ANYTHING_UNIT_PROJECTS"
     },
