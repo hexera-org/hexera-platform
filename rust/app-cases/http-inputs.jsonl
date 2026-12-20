@@ -1,0 +1,215 @@
+{"name": "get-api-v1-account-export", "method": "GET", "path": "/api/v1/account/export", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-admin-billing-meter-sweep", "method": "POST", "path": "/api/v1/admin/billing/meter/sweep", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-organizations", "method": "GET", "path": "/api/v1/admin/billing/organizations", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-organizations-organization-id", "method": "GET", "path": "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-organizations-organization-id-bad-id", "method": "GET", "path": "/api/v1/admin/billing/organizations/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-organizations-organization-id-invoices", "method": "GET", "path": "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001/invoices", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-organizations-organization-id-invoices-bad-id", "method": "GET", "path": "/api/v1/admin/billing/organizations/not-an-id/invoices", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-admin-billing-organizations-organization-id-invoices", "method": "POST", "path": "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001/invoices", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"amount\": 1, \"description\": \"sample\"}"}
+{"name": "post-api-v1-admin-billing-organizations-organization-id-invoices-empty-body", "method": "POST", "path": "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001/invoices", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-billing-organizations-organization-id-invoices-bad-id", "method": "POST", "path": "/api/v1/admin/billing/organizations/not-an-id/invoices", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"amount\": 1, \"description\": \"sample\"}"}
+{"name": "get-api-v1-admin-billing-organizations-organization-id-ledger", "method": "GET", "path": "/api/v1/admin/billing/organizations/00000000-0000-4000-8000-000000000001/ledger", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-organizations-organization-id-ledger-bad-id", "method": "GET", "path": "/api/v1/admin/billing/organizations/not-an-id/ledger", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-plans", "method": "GET", "path": "/api/v1/admin/billing/plans", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-billing-usage", "method": "GET", "path": "/api/v1/admin/billing/usage", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-activity", "method": "GET", "path": "/api/v1/admin/ops/activity", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-jobs-job-id-repair-trace", "method": "GET", "path": "/api/v1/admin/ops/jobs/00000000-0000-4000-8000-000000000001/repair-trace", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-jobs-job-id-repair-trace-bad-id", "method": "GET", "path": "/api/v1/admin/ops/jobs/not-an-id/repair-trace", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-jobs-job-id-run-log", "method": "GET", "path": "/api/v1/admin/ops/jobs/00000000-0000-4000-8000-000000000001/run-log", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-jobs-job-id-run-log-bad-id", "method": "GET", "path": "/api/v1/admin/ops/jobs/not-an-id/run-log", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-jobs-job-id-why", "method": "GET", "path": "/api/v1/admin/ops/jobs/00000000-0000-4000-8000-000000000001/why", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-jobs-job-id-why-bad-id", "method": "GET", "path": "/api/v1/admin/ops/jobs/not-an-id/why", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-organizations", "method": "GET", "path": "/api/v1/admin/ops/organizations", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-organizations-organization-id", "method": "GET", "path": "/api/v1/admin/ops/organizations/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-ops-organizations-organization-id-bad-id", "method": "GET", "path": "/api/v1/admin/ops/organizations/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-admin-ops-organizations-organization-id-credit-grants", "method": "POST", "path": "/api/v1/admin/ops/organizations/00000000-0000-4000-8000-000000000001/credit-grants", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"amount\": 1, \"operation_id\": \"00000000-0000-4000-8000-000000000001\", \"reason\": \"x\"}"}
+{"name": "post-api-v1-admin-ops-organizations-organization-id-credit-grants-empty-body", "method": "POST", "path": "/api/v1/admin/ops/organizations/00000000-0000-4000-8000-000000000001/credit-grants", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-ops-organizations-organization-id-credit-grants-bad-id", "method": "POST", "path": "/api/v1/admin/ops/organizations/not-an-id/credit-grants", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"amount\": 1, \"operation_id\": \"00000000-0000-4000-8000-000000000001\", \"reason\": \"x\"}"}
+{"name": "post-api-v1-admin-ops-organizations-organization-id-manual-plan", "method": "POST", "path": "/api/v1/admin/ops/organizations/00000000-0000-4000-8000-000000000001/manual-plan", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"plan\": \"sample\"}"}
+{"name": "post-api-v1-admin-ops-organizations-organization-id-manual-plan-empty-body", "method": "POST", "path": "/api/v1/admin/ops/organizations/00000000-0000-4000-8000-000000000001/manual-plan", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-ops-organizations-organization-id-manual-plan-bad-id", "method": "POST", "path": "/api/v1/admin/ops/organizations/not-an-id/manual-plan", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"plan\": \"sample\"}"}
+{"name": "get-api-v1-admin-repair-jobs-job-id", "method": "GET", "path": "/api/v1/admin/repair/jobs/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-repair-jobs-job-id-bad-id", "method": "GET", "path": "/api/v1/admin/repair/jobs/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-admin-repair-jobs-job-id-assign", "method": "POST", "path": "/api/v1/admin/repair/jobs/00000000-0000-4000-8000-000000000001/assign", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-repair-jobs-job-id-assign-bad-id", "method": "POST", "path": "/api/v1/admin/repair/jobs/not-an-id/assign", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-repair-jobs-job-id-decide", "method": "POST", "path": "/api/v1/admin/repair/jobs/00000000-0000-4000-8000-000000000001/decide", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"decision\": \"x\", \"actor\": \"x\"}"}
+{"name": "post-api-v1-admin-repair-jobs-job-id-decide-empty-body", "method": "POST", "path": "/api/v1/admin/repair/jobs/00000000-0000-4000-8000-000000000001/decide", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-repair-jobs-job-id-decide-bad-id", "method": "POST", "path": "/api/v1/admin/repair/jobs/not-an-id/decide", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"decision\": \"x\", \"actor\": \"x\"}"}
+{"name": "post-api-v1-admin-repair-jobs-job-id-standalone", "method": "POST", "path": "/api/v1/admin/repair/jobs/00000000-0000-4000-8000-000000000001/standalone", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-admin-repair-jobs-job-id-standalone-bad-id", "method": "POST", "path": "/api/v1/admin/repair/jobs/not-an-id/standalone", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-admin-repair-queue", "method": "GET", "path": "/api/v1/admin/repair/queue", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-admin-repair-throughput", "method": "GET", "path": "/api/v1/admin/repair/throughput", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-api-keys", "method": "GET", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-api-keys", "method": "POST", "path": "/api/v1/api-keys", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-billing", "method": "GET", "path": "/api/v1/billing", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-billing-checkout", "method": "POST", "path": "/api/v1/billing/checkout", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"plan\": \"sample\"}"}
+{"name": "post-api-v1-billing-checkout-empty-body", "method": "POST", "path": "/api/v1/billing/checkout", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-billing-credits-checkout", "method": "POST", "path": "/api/v1/billing/credits/checkout", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-billing-plan", "method": "POST", "path": "/api/v1/billing/plan", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"plan\": \"sample\"}"}
+{"name": "post-api-v1-billing-plan-empty-body", "method": "POST", "path": "/api/v1/billing/plan", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-billing-plans", "method": "GET", "path": "/api/v1/billing/plans", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-billing-portal", "method": "POST", "path": "/api/v1/billing/portal", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat", "method": "GET", "path": "/api/v1/chat", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-chat-attachments", "method": "POST", "path": "/api/v1/chat/attachments", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-attachments-session-id-attachment-id", "method": "GET", "path": "/api/v1/chat/attachments/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-attachments-session-id-attachment-id-bad-id", "method": "GET", "path": "/api/v1/chat/attachments/not-an-id/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-card-session-id", "method": "GET", "path": "/api/v1/chat/card/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-card-session-id-bad-id", "method": "GET", "path": "/api/v1/chat/card/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-chat-card-session-id-approve", "method": "POST", "path": "/api/v1/chat/card/00000000-0000-4000-8000-000000000001/approve", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"id\": \"00000000-0000-4000-8000-000000000001\", \"revision\": 1}"}
+{"name": "post-api-v1-chat-card-session-id-approve-empty-body", "method": "POST", "path": "/api/v1/chat/card/00000000-0000-4000-8000-000000000001/approve", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-chat-card-session-id-approve-bad-id", "method": "POST", "path": "/api/v1/chat/card/not-an-id/approve", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"id\": \"00000000-0000-4000-8000-000000000001\", \"revision\": 1}"}
+{"name": "post-api-v1-chat-card-session-id-repair", "method": "POST", "path": "/api/v1/chat/card/00000000-0000-4000-8000-000000000001/repair", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"id\": \"00000000-0000-4000-8000-000000000001\", \"revision\": 1, \"choice\": \"direct\"}"}
+{"name": "post-api-v1-chat-card-session-id-repair-empty-body", "method": "POST", "path": "/api/v1/chat/card/00000000-0000-4000-8000-000000000001/repair", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-chat-card-session-id-repair-bad-id", "method": "POST", "path": "/api/v1/chat/card/not-an-id/repair", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"id\": \"00000000-0000-4000-8000-000000000001\", \"revision\": 1, \"choice\": \"direct\"}"}
+{"name": "post-api-v1-chat-engineer-session-id-stop", "method": "POST", "path": "/api/v1/chat/engineer/00000000-0000-4000-8000-000000000001/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-chat-engineer-session-id-stop-bad-id", "method": "POST", "path": "/api/v1/chat/engineer/not-an-id/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-engineer-session-id-key", "method": "GET", "path": "/api/v1/chat/engineer/00000000-0000-4000-8000-000000000001/sample", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-engineer-session-id-key-bad-id", "method": "GET", "path": "/api/v1/chat/engineer/not-an-id/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-history-session-id", "method": "GET", "path": "/api/v1/chat/history/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-chat-history-session-id-bad-id", "method": "GET", "path": "/api/v1/chat/history/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-chat-message", "method": "POST", "path": "/api/v1/chat/message", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"00000000-0000-4000-8000-000000000001\"}"}
+{"name": "post-api-v1-chat-message-empty-body", "method": "POST", "path": "/api/v1/chat/message", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-chat-notes", "method": "POST", "path": "/api/v1/chat/notes", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"00000000-0000-4000-8000-000000000001\"}"}
+{"name": "post-api-v1-chat-notes-empty-body", "method": "POST", "path": "/api/v1/chat/notes", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-client-config", "method": "GET", "path": "/api/v1/client-config", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-credits", "method": "GET", "path": "/api/v1/credits", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-credits-history", "method": "GET", "path": "/api/v1/credits/history", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-confirm", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/confirm", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-geometry-session-id-check-confirm-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/confirm", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-geometry-session-id-check-edge-health", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-edge-health-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/edge-health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-faces-at", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/faces/at", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"point_m\": []}"}
+{"name": "post-api-v1-geometry-session-id-check-faces-at-empty-body", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/faces/at", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-geometry-session-id-check-faces-at-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/faces/at", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"point_m\": []}"}
+{"name": "get-api-v1-geometry-session-id-check-model", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-model-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-model", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/model", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"edits\": []}"}
+{"name": "post-api-v1-geometry-session-id-check-model-empty-body", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/model", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-geometry-session-id-check-model-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/model", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"edits\": []}"}
+{"name": "post-api-v1-geometry-session-id-check-model-read", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/model/read", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-model-read-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/model/read", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-parts", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/parts", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-parts-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/parts", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-parts", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/parts", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"phrase\": 1}"}
+{"name": "post-api-v1-geometry-session-id-check-parts-empty-body", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/parts", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-geometry-session-id-check-parts-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/parts", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"phrase\": 1}"}
+{"name": "post-api-v1-geometry-session-id-check-parts-finalize", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/parts/finalize", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-parts-finalize-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/parts/finalize", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-parts-model", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-parts-model-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/parts/model", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-parts-name-png", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/parts/sample.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-parts-name-png-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/parts/not-an-id.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-plan-sizes", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/plan-sizes", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-plan-sizes-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/plan-sizes", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-geometry-session-id-check-retry", "method": "POST", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/retry", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-geometry-session-id-check-retry-bad-id", "method": "POST", "path": "/api/v1/geometry/not-an-id/check/retry", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-geometry-session-id-check-shell-surface", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/shell-surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-shell-surface-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/shell-surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-skin", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/skin", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-skin-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/skin", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-thickness", "method": "GET", "path": "/api/v1/geometry/00000000-0000-4000-8000-000000000001/check/thickness", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-geometry-session-id-check-thickness-bad-id", "method": "GET", "path": "/api/v1/geometry/not-an-id/check/thickness", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-organization", "method": "GET", "path": "/api/v1/organization", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-organization-meshing-standard", "method": "GET", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "put-api-v1-organization-meshing-standard", "method": "PUT", "path": "/api/v1/organization/meshing-standard", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-organization-repair-settings", "method": "GET", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "put-api-v1-organization-repair-settings", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"auto_accept_repairs\": false}"}
+{"name": "put-api-v1-organization-repair-settings-empty-body", "method": "PUT", "path": "/api/v1/organization/repair-settings", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-parts-sid-builds", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-compare-name-png", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1/compare/sample.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-compare-name-png-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id/compare/not-an-id.png", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-grid-surface", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1/grid-surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-grid-surface-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id/grid-surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-histogram", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1/histogram", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-histogram-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id/histogram", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-outputs", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1/outputs", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-outputs-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id/outputs", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-spreads", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1/spreads", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-spreads-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id/spreads", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-surface", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/builds/1/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-builds-n-surface-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/builds/not-an-id/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-fields", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/fields", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-fields-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/fields", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-parts-sid-series", "method": "POST", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/series", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-parts-sid-series-bad-id", "method": "POST", "path": "/api/v1/parts/not-an-id/series", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-parts-sid-studies", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/studies", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-studies-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/studies", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-studies-study-id", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/studies/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-studies-study-id-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/studies/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-studies-study-id-builds-build-pictures-name", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/studies/00000000-0000-4000-8000-000000000001/builds/1/pictures/sample", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-studies-study-id-builds-build-pictures-name-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/studies/not-an-id/builds/not-an-id/pictures/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-parts-sid-studies-study-id-stop", "method": "POST", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/studies/00000000-0000-4000-8000-000000000001/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-parts-sid-studies-study-id-stop-bad-id", "method": "POST", "path": "/api/v1/parts/not-an-id/studies/not-an-id/stop", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-versions", "method": "GET", "path": "/api/v1/parts/00000000-0000-4000-8000-000000000001/versions", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-parts-sid-versions-bad-id", "method": "GET", "path": "/api/v1/parts/not-an-id/versions", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-projects", "method": "GET", "path": "/api/v1/projects", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-projects-session-id", "method": "GET", "path": "/api/v1/projects/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-projects-session-id-bad-id", "method": "GET", "path": "/api/v1/projects/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "patch-api-v1-projects-session-id", "method": "PATCH", "path": "/api/v1/projects/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "patch-api-v1-projects-session-id-bad-id", "method": "PATCH", "path": "/api/v1/projects/not-an-id", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-simulation", "method": "GET", "path": "/api/v1/simulation", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-artifacts-artifact-id-download", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/artifacts/00000000-0000-4000-8000-000000000001/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-artifacts-artifact-id-download-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/artifacts/not-an-id/download", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-simulation-job-id-cancel", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/cancel", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-simulation-job-id-cancel-bad-id", "method": "POST", "path": "/api/v1/simulation/not-an-id/cancel", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-simulation-job-id-dispute", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/dispute", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-simulation-job-id-dispute-bad-id", "method": "POST", "path": "/api/v1/simulation/not-an-id/dispute", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-simulation-job-id-faces-at", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/faces/at", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-simulation-job-id-faces-at-bad-id", "method": "POST", "path": "/api/v1/simulation/not-an-id/faces/at", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-api-v1-simulation-job-id-repair-report-html", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/repair/report.html", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-repair-report-html-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/repair/report.html", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-repair-report-json", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/repair/report.json", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-repair-report-json-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/repair/report.json", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-repair-surfaces", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-repair-surfaces-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/repair/surfaces", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-report-html", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/report.html", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-report-html-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/report.html", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-review", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-review-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/review", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-simulation-job-id-review-decision", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/review/decision", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"action\": \"accept\"}"}
+{"name": "post-api-v1-simulation-job-id-review-decision-empty-body", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/review/decision", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-simulation-job-id-review-decision-bad-id", "method": "POST", "path": "/api/v1/simulation/not-an-id/review/decision", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"action\": \"accept\"}"}
+{"name": "post-api-v1-simulation-job-id-review-run", "method": "POST", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/review/run", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-simulation-job-id-review-run-bad-id", "method": "POST", "path": "/api/v1/simulation/not-an-id/review/run", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-section-bin", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/section.bin", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-section-bin-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/section.bin", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-signoff-html", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/signoff.html?check=sample", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-signoff-html-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/signoff.html", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-surface", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-surface-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/surface", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-surface-vtk", "method": "GET", "path": "/api/v1/simulation/00000000-0000-4000-8000-000000000001/surface.vtk", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-simulation-job-id-surface-vtk-bad-id", "method": "GET", "path": "/api/v1/simulation/not-an-id/surface.vtk", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-upload-direct", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"x\", \"size_bytes\": 1}"}
+{"name": "post-api-v1-upload-direct-empty-body", "method": "POST", "path": "/api/v1/upload/direct", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-upload-direct-upload-id-finalize", "method": "POST", "path": "/api/v1/upload/direct/00000000-0000-4000-8000-000000000001/finalize", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"x\"}"}
+{"name": "post-api-v1-upload-direct-upload-id-finalize-empty-body", "method": "POST", "path": "/api/v1/upload/direct/00000000-0000-4000-8000-000000000001/finalize", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-upload-direct-upload-id-finalize-bad-id", "method": "POST", "path": "/api/v1/upload/direct/not-an-id/finalize", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"filename\": \"x\"}"}
+{"name": "post-api-v1-upload-step-file", "method": "POST", "path": "/api/v1/upload/step-file", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-versions-version-id", "method": "GET", "path": "/api/v1/versions/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-versions-version-id-bad-id", "method": "GET", "path": "/api/v1/versions/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-versions-version-id-bundle", "method": "GET", "path": "/api/v1/versions/00000000-0000-4000-8000-000000000001/bundle", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-versions-version-id-bundle-bad-id", "method": "GET", "path": "/api/v1/versions/not-an-id/bundle", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-versions-version-id-diff", "method": "GET", "path": "/api/v1/versions/00000000-0000-4000-8000-000000000001/diff", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-api-v1-versions-version-id-diff-bad-id", "method": "GET", "path": "/api/v1/versions/not-an-id/diff", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-webhooks-stripe", "method": "POST", "path": "/api/v1/webhooks/stripe", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-ws-chat-ticket", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"session_id\": \"00000000-0000-4000-8000-000000000001\"}"}
+{"name": "post-api-v1-ws-chat-ticket-empty-body", "method": "POST", "path": "/api/v1/ws/chat-ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-api-v1-ws-ticket", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{\"job_id\": \"00000000-0000-4000-8000-000000000001\"}"}
+{"name": "post-api-v1-ws-ticket-empty-body", "method": "POST", "path": "/api/v1/ws/ticket", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "post-auth-session", "method": "POST", "path": "/auth/session", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "get-health", "method": "GET", "path": "/health", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "get-readyz", "method": "GET", "path": "/readyz", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "post-api-v1-account-erasure", "method": "POST", "path": "/api/v1/account/erasure", "headers": {"X-User-Id": "recorder-user", "Content-Type": "application/json"}, "body": "{}"}
+{"name": "delete-api-v1-api-keys-key-id", "method": "DELETE", "path": "/api/v1/api-keys/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-v1-api-keys-key-id-bad-id", "method": "DELETE", "path": "/api/v1/api-keys/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-v1-chat-notes-session-id-note-id", "method": "DELETE", "path": "/api/v1/chat/notes/00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-v1-chat-notes-session-id-note-id-bad-id", "method": "DELETE", "path": "/api/v1/chat/notes/not-an-id/not-an-id", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-v1-versions-version-id", "method": "DELETE", "path": "/api/v1/versions/00000000-0000-4000-8000-000000000001", "headers": {"X-User-Id": "recorder-user"}}
+{"name": "delete-api-v1-versions-version-id-bad-id", "method": "DELETE", "path": "/api/v1/versions/not-an-id", "headers": {"X-User-Id": "recorder-user"}}

@@ -1,0 +1,234 @@
+From 4bbb2f06f7a4c41f3a6874cf6f92006d9ee16b37 Mon Sep 17 00:00:00 2001
+From: port <port@example.com>
+Date: Sat, 19 Dec 2026 23:53:02 -0800
+Subject: [PATCH] gate literals: read Python implicit string concatenation as
+ spelled by the original
+
+---
+ src/gate.rs        |  63 +++++++++++++++++++++++
+ src/lang/python.rs | 124 +++++++++++++++++++++++++++++++++++++++++++++
+ 2 files changed, 187 insertions(+)
+
+diff --git a/src/gate.rs b/src/gate.rs
+index b5078f0..f0e751b 100644
+--- a/src/gate.rs
++++ b/src/gate.rs
+@@ -1495,10 +1495,21 @@ fn literals_check_with(
+         .flat_map(|text| numbers_in_blanked(manifest.language, &text))
+         .filter_map(|number| number_value(&number))
+         .collect();
++    // Python joins adjacent string literals (`"a " "b"`) at compile time: the value it builds is
++    // spelled by the original even though no one literal holds it.
++    let joined: Vec<String> = if manifest.language == crate::lang::Lang::Python {
++        original_sources
++            .iter()
++            .flat_map(|text| crate::lang::python::concatenated_strings(text))
++            .collect()
++    } else {
++        Vec::new()
++    };
+     let in_original = |text: &str| {
+         original.contains(text)
+             || serde_json::to_string(text)
+                 .is_ok_and(|j| original.contains(&j[1..j.len().saturating_sub(1)]))
++            || joined.iter().any(|j| j.contains(text))
+     };
+     let mut found: Vec<(String, String, String)> = Vec::new();
+     let mut exempted: Vec<String> = Vec::new();
+@@ -6188,6 +6199,58 @@ mod tests {
+         std::fs::remove_dir_all(dir).unwrap();
+     }
+ 
++    #[test]
++    fn literals_read_python_implicit_concatenation_as_spelled_by_the_original() {
++        let dir = crate::app::temp_dir("gate-literals-py-concat").unwrap();
++        std::fs::create_dir_all(dir.join("src")).unwrap();
++        std::fs::write(
++            dir.join("msgs.py"),
++            "MESSAGES = {\n    \"a\": (\n        \"Something went wrong on our side, \"\n        \"please say \\\"run it again\\\".\"\n    ),\n}\n\n\ndef message(k):\n    return MESSAGES.get(k, \"\")\n",
++        )
++        .unwrap();
++        std::fs::write(
++            dir.join(CASES),
++            "{\"fn\":\"message\",\"args\":[\"a\"],\"ok\":\"Something went wrong on our side, please say \\\"run it again\\\".\"}\n\
++             {\"fn\":\"message\",\"args\":[\"b\"],\"ok\":[\"never spelled one\",\"never spelled two\",\"never spelled three\"]}\n",
++        )
++        .unwrap();
++        let manifest: crate::bridge::Manifest = serde_json::from_value(serde_json::json!({
++            "schema": crate::bridge::SCHEMA,
++            "root": dir,
++            "unit": "msgs.py",
++            "language": "python",
++            "crate_name": "demo",
++            "kind": "pyo3",
++            "exports": [],
++        }))
++        .unwrap();
++        let check = |port: &str| {
++            std::fs::write(dir.join("src/port.rs"), port).unwrap();
++            super::literals_check(&dir, &manifest).unwrap()
++        };
++        let table = check(
++            "pub fn message(k: &str) -> String {\n    if k == \"a\" {\n        return [\"Something went wrong on our side, \", \"please say \\\"run it again\\\".\"].concat();\n    }\n    String::new()\n}\n",
++        );
++        assert!(table.passed, "{table:?}");
++        assert_eq!(table.detail, "no recorded values written into the port");
++
++        // A value the original does not build is still caught, joined or not.
++        let invented = check(
++            "pub fn message(_k: &str) -> Vec<String> {\n    vec![\"never spelled one\".into(), \"never spelled two\".into(), [\"never spelled \", \"three\"].concat()]\n}\n",
++        );
++        assert!(!invented.passed, "{invented:?}");
++        std::fs::remove_dir_all(dir).unwrap();
++    }
++
++    #[test]
++    fn python_concatenated_strings_decode_like_python() {
++        let src = "A = (\"x \" 'y'\n     \"\\tz\\x41\\u00e9\\101\")\nB = r\"\\d\" \"+\"\nC = \"single\"\nD = b\"no\" b\"bytes\"\nE = f\"{x}\" \"skip\"\nF = \"\\N{BULLET}\" \"skip\"\nG = f\"{{a}}\" \"!\"\nH = f\"\\x7b\\x7b\" \"!\"\nI = t\"tmpl\" \"x\"\nJ = (\"cont \" \\\n     \"inued\")\nK = f\"{'in ' 'ner'}\" \"o\"\nL = (\"crlf \"\r\n    \"ok\")\nM = \"not \"\n\"joined\"\n";
++        let mut got = crate::lang::python::concatenated_strings(src);
++        got.sort();
++        let want = ["\\d+", "cont inued", "crlf ok", "in ner", "x y\tzAéA", "{a}!", "{{!"];
++        assert_eq!(got, want.map(String::from).to_vec());
++    }
++
+     #[test]
+     fn the_clippy_detail_starts_at_the_error_not_at_the_build_summary() {
+         // Clippy prints the error first and the summary and manifest warnings last; the last 15
+diff --git a/src/lang/python.rs b/src/lang/python.rs
+index 30d52d7..0fc19cc 100644
+--- a/src/lang/python.rs
++++ b/src/lang/python.rs
+@@ -4051,6 +4051,130 @@ fn plain_string_literal(item: Node, source: &str) -> Option<String> {
+     Some(content)
+ }
+ 
++/// The value of every implicit concatenation (`"a " "b"`) in a Python file, as Python joins it at
++/// compile time, escapes decoded. A run holding bytes, an f-string interpolation or an escape this
++/// decoder does not know (`\N{...}`) is left out, so the answer never contains a value Python
++/// would not build.
++pub(crate) fn concatenated_strings(source: &str) -> Vec<String> {
++    // CPython reads CRLF as LF before tokenising.
++    let source = source.replace("\r\n", "\n");
++    let source = source.as_str();
++    let Some(tree) = parse(source) else {
++        return Vec::new();
++    };
++    let mut out = Vec::new();
++    let mut stack = vec![tree.root_node()];
++    while let Some(node) = stack.pop() {
++        // Error recovery can group strings Python keeps apart: read nothing under an error.
++        if node.is_error() || node.kind() == "ERROR" {
++            continue;
++        }
++        if node.kind() == "concatenated_string" && !node.has_error() {
++            let pieces = named_children(node)
++                .into_iter()
++                .filter(|n| !matches!(n.kind(), "comment" | "line_continuation"))
++                .map(|n| string_value(n, source))
++                .collect::<Option<String>>();
++            if let Some(value) = pieces {
++                out.push(value);
++                continue;
++            }
++        }
++        // A run left out may still hold runs of its own (`f"{'a ' 'b'}" "c"`).
++        stack.extend(named_children(node));
++    }
++    out
++}
++
++/// One string literal's value: raw strings as written, others with their escapes decoded.
++fn string_value(item: Node, source: &str) -> Option<String> {
++    if item.kind() != "string" {
++        return None;
++    }
++    let (mut raw, mut formatted) = (false, false);
++    let mut value = String::new();
++    for part in named_children(item) {
++        match part.kind() {
++            "string_start" => {
++                let prefix = text(part, source).to_ascii_lowercase();
++                // bytes are not str, and a `t"..."` (3.14) builds a Template
++                if prefix.contains('b') || prefix.contains('t') {
++                    return None;
++                }
++                raw = prefix.contains('r');
++                formatted = prefix.contains('f');
++            }
++            "string_end" => {}
++            "string_content" => {
++                // CPython resolves `{{`/`}}` on the source text, before escapes are decoded.
++                let written = text(part, source);
++                let written = if formatted {
++                    written.replace("{{", "{").replace("}}", "}")
++                } else {
++                    written.to_owned()
++                };
++                if raw {
++                    value.push_str(&written);
++                } else {
++                    value.push_str(&decode_escapes(&written)?);
++                }
++            }
++            _ => return None,
++        }
++    }
++    Some(value)
++}
++
++/// Python's escape sequences in a non-raw `str` literal; `None` for `\N{...}`.
++fn decode_escapes(s: &str) -> Option<String> {
++    let mut out = String::with_capacity(s.len());
++    let mut chars = s.chars().peekable();
++    while let Some(c) = chars.next() {
++        if c != '\\' {
++            out.push(c);
++            continue;
++        }
++        let Some(e) = chars.next() else {
++            out.push('\\');
++            break;
++        };
++        let hex = |chars: &mut std::iter::Peekable<std::str::Chars>, n: usize| -> Option<char> {
++            let digits: String = (0..n).filter_map(|_| chars.next()).collect();
++            if digits.len() != n || !digits.chars().all(|c| c.is_ascii_hexdigit()) {
++                return None;
++            }
++            u32::from_str_radix(&digits, 16).ok().and_then(char::from_u32)
++        };
++        match e {
++            '\n' => {} // a backslash at the end of a line continues the literal
++            '\\' | '\'' | '"' => out.push(e),
++            'n' => out.push('\n'),
++            't' => out.push('\t'),
++            'r' => out.push('\r'),
++            'a' => out.push('\u{7}'),
++            'b' => out.push('\u{8}'),
++            'f' => out.push('\u{c}'),
++            'v' => out.push('\u{b}'),
++            'x' => out.push(hex(&mut chars, 2)?),
++            'u' => out.push(hex(&mut chars, 4)?),
++            'U' => out.push(hex(&mut chars, 8)?),
++            '0'..='7' => {
++                let mut digits = e.to_string();
++                while digits.len() < 3 && chars.peek().is_some_and(|d| ('0'..='7').contains(d)) {
++                    digits.extend(chars.next());
++                }
++                out.push(u32::from_str_radix(&digits, 8).ok().and_then(char::from_u32)?);
++            }
++            'N' => return None,
++            other => {
++                out.push('\\');
++                out.push(other);
++            }
++        }
++    }
++    Some(out)
++}
++
+ /// The values of a list or tuple made only of plain string literals (comments allowed).
+ fn string_literals(node: Node, source: &str) -> Option<Vec<String>> {
+     if !matches!(node.kind(), "list" | "tuple" | "expression_list") {
+-- 
+2.53.0
+

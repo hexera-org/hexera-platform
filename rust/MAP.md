@@ -40,7 +40,7 @@ The analysis sees `src/meshpipeline` as one tangled unit, so file units need `--
 | Unit | Crate | State | Notes |
 | --- | --- | --- | --- |
 | `artifact_keys.py` | `rust/artifact-keys-rs` | **done**: gate passed (4688/4688 recorded, 673 fresh + 1050 perturbed held-out) | `held_keys` kept in Python (unbounded on huge ints); port it with `application/privacy_service._erase_bytes` |
-| `errors.py` | `rust/errors-rs` | **parked**: diff 390/390 with messages compared, held-out 22 + 50 match, cargo test/fmt/clippy pass; gate fails only `literals` | Literal check false positive: Python writes the messages as adjacent literals it joins at compile time, and the check does not join them on the Python side. Waiting for a rust-anything fix (see "Tool issues"). `FailureClass`, `SystemFailure`, `classify_exception`, `classify_api_failure`, `is_database_busy`, `record_dead_letter` kept in Python |
+| `errors.py` | `rust/errors-rs` | **done**: gate passed with rust-anything + patch 0001 (390 recorded, 75 held-out) | `FailureClass`, `SystemFailure`, `classify_exception`, `classify_api_failure`, `is_database_busy`, `record_dead_letter` kept in Python |
 | `contracts/element_words.py` | `rust/element-words-rs` | **done**: gate passed (296 recorded, 65 held-out) | Pattern translated to Python `re` semantics: IGNORECASE classes (`i`~`ı`/`İ`, `s`~`ſ`, `k`~Kelvin), Python `\w`/`\b` |
 | `contracts/mesh_purpose.py` | `rust/mesh-purpose-rs` | **done**: gate passed (36 recorded) | |
 | `contracts/review_outcome.py` | `rust/review-outcome-rs` | **done**: gate passed (227 recorded, 64 held-out) | `ReviewVerdict`, `ReviewExecution` enums kept in Python |
@@ -56,7 +56,7 @@ for now; fold them into one crate at the lift.
 
 ## Tool issues (rust-anything 6.3.0)
 
-- `gate` literals check: does not join Python implicit string concatenation (`"a " "b"`), so a port that returns those messages fails as "the original spells out none of them". Blocks `errors-rs`.
+- `gate` literals check did not join Python implicit string concatenation. **Fixed locally**: `rust/tools/rust-anything-patches/0001-*` (tested, reviewed); gate `errors-rs` with the patched binary.
 - PyO3 bindings: arity error says "takes 1 positional arguments" where Python says "argument" (only seen with a wrongly passed keyword-only argument).
 
 ## Owner decisions waiting
