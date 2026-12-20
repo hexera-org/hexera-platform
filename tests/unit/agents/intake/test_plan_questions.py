@@ -189,7 +189,10 @@ def test_a_kept_message_that_asks_and_set_nothing_is_answered_as_a_question(monk
     from meshpipeline.agents.intake import approval as ap
     monkeypatch.setattr(ap, "is_live", lambda a: bool(a))
     monkeypatch.setattr(FC, "planned_sizes", lambda sid: PLAN)
-    monkeypatch.setattr(PR, "_ask", _answers("Roughly 3 mm.")[0])            # refused: the plain answer is said
+
+    async def _plain(session, *, plain, **_k):                                   # the writer refused: the plain answer
+        return {"text": plain, "source": PR.SOURCE_FALLBACK, "why": "refused"}
+    monkeypatch.setattr(PR, "say", _plain)
     text = "what's the element size going to be, with these requirements"
     msgs = [{"role": "assistant", "content": "Here's the plan."}, {"role": "user", "content": text}]
     notes = [{"text": text, "source": "chat", "turn": 1}]
@@ -205,7 +208,8 @@ def test_a_kept_message_that_asks_and_set_nothing_is_answered_as_a_question(monk
 
     async def _w(*_a, **_k):
         raise AssertionError("a question is not answered as a requirement")
-    said = asyncio.run(PR.answer_owed(s, _done(), owner_id="alice", session_repo=repo, db_factory=_db, write_fn=_w))
+    monkeypatch.setattr(PR, "requirement_said", _w)
+    said = asyncio.run(PR.answer_owed(s, _done(), owner_id="alice", session_repo=repo, db_factory=_db))
     assert said and PT.NOT_READ not in said and "4.1 mm" in said
 
 

@@ -819,7 +819,6 @@ def plan_now(view: Mapping | None, plan: Mapping | None = None, *, set_now: bool
 #: bricks (or shells beside solids), the plan names that engine and those elements, as the card does (the same source:
 #: model_spec.plan_kinds / plan_sizes, the notes' whole-mesh ask); the tetrahedral costing's count, element and
 #: default sizes are kept apart, plainly labelled as not this plan
-RULE_MODEL_ENGINE = "CHAT-llm13"
 TET_ONLY = ("elements", "elements_at_least", "elements_before_this_message", "element_order", "element", "time",
             "finest_mm", "finest_where", "coarsest_mm", "parts_mm")
 NOT_THIS_PLAN = ("the tetrahedral costing the part check made - NOT this plan: the user's model makes these parts of "

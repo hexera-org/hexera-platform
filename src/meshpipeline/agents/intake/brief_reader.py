@@ -688,7 +688,6 @@ async def read(items: Sequence[Mapping], facts: Mapping, *, ask: Ask | None = No
 #: a click are placed by it, so a question never asks to click (or size) a face the user picked (dev, 10 Dec: "make
 #: this face finer" with Face 44 picked, then "idk u decide, js make it finer" - asked twice, and again after
 #: Proceed, "Please click Face 44 and specify its target element size")
-RULE_QUESTION = "NOTE-spec16"
 _ASKS_NUMBER = re.compile(r"\b(?:sizes?|mm|millimet\w*|counts?|how (?:fine|coarse|small|big|large|many)|numbers?|"
                           r"values?|targets?|spacing|resolution|thickness|dimensions?|cells?|elements?|nodes?)\b", re.I)
 _QUOTED_BIT = re.compile(r"[\"“”][^\"“”]*[\"“”]")

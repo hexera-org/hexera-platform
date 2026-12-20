@@ -416,29 +416,6 @@ def _engineer_session(locked) -> bool:
     return EC.applies(locked)
 
 
-#: how long a failed Opus turn counts as "Opus not reachable" for this chat (read by api/v1/chat only)
-OPUS_DOWN_S = 15 * 60
-
-
-def _opus_reachable(session_id: str) -> bool:
-    """WHETHER OPUS ANSWERS THIS CHAT NOW: no turn of the last OPUS_DOWN_S failed (the model or the worker did not
-    answer), and none is stuck past its limit. Unknown counts as reachable: the message then goes to Opus, and a turn
-    that cannot be queued says so (engineer_chat.NO_ANSWER: send it again, or press Proceed)."""
-    try:
-        from meshpipeline.application import engineer_chat as EC
-        got = EC.owed(str(session_id)) or {}
-    except Exception:  # noqa: BLE001
-        return True
-    since = float(got.get("since") or 0.0)
-    status = str(got.get("status") or "")
-    if status == "failed" and time.time() - since < OPUS_DOWN_S:
-        # (a failed FIRST answer is asked again with the next words, which are the first turn again: nothing of Opus's
-        # is on a card yet - api/v1/chat._no_card_yet)
-        from meshpipeline.application import card_rule as CR
-        return CR.front(str(session_id)) is None
-    return not (status == "thinking" and time.time() - since > EC.TALK_LIMIT_S + 120)
-
-
 #: opus_reads' reason before the plan step: only the bookkeeping runs (_opus_early)
 OPUS_EARLY = "Opus's part before the plan step: only the bookkeeping runs here"
 
@@ -830,11 +807,6 @@ def _plan_line(messages, approval=None) -> str:
     return _flow.plan_line(messages or (), (approval or {}).get("payload") if isinstance(approval, dict) else None)
 
 
-#: CHAT-new5: a press waits only for requirements typed at the plan step - never for the first answer alone (3 Dec:
-#: "Reading your notes first" on runs with no notes, and a second Proceed in the conversation)
-READ_FIRST_RULE = "CHAT-new5"
-
-
 def typed_at_plan(locked) -> bool:
     """CHAT-new5: whether the user typed a requirement once the plan stood - a note from the notes box, or a chat
     note of a turn after the plan was proposed (its approval's `proposal_msg_count`). The first answer and the
@@ -890,9 +862,7 @@ def typed_purpose_answer(content: str, messages: list) -> bool:
     from meshpipeline.application.geometry_hold import CONTINUE_TEXT
 
     t = str(content or "").strip()
-    # (a press on the old two buttons - no longer drawn, render first - still reads as the press it was)
-    if not t or t == CONTINUE_TEXT or flow.asks_something(t) or t in {
-            send for _l, send in pm.DOMAIN_CHOICES + pm.THERMAL_CHOICES}:
+    if not t or t == CONTINUE_TEXT or flow.asks_something(t):
         return False
     asked = next((str(m.get("content") or "").strip() for m in reversed(messages[:-1])
                   if isinstance(m, dict) and m.get("role") == "assistant"), "")

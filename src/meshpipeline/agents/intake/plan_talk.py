@@ -512,8 +512,6 @@ _C_REPLACED = re.compile(r"\b(?:instead of|rather than|from|not)\s+$", re.I)
 _C_AFTER_BOUND = {"ceiling": re.compile(r"^\s*(?:max(?:imum)?|at most|tops|or (?:less|fewer)|at the most)\b", re.I),
                   "floor": re.compile(r"^\s*(?:min(?:imum)?|at least|or more)\b", re.I)}
 _C_RANGE_AFTER = re.compile(r"^\s*(?:-|–|to)\s*\d", re.I)
-#: the bound in the reply's words: "under", "at least", "about"
-_C_SAID = {"ceiling": "under", "floor": "at least", "target": "about"}
 _C_CARD = {"ceiling": "at most", "floor": "at least", "target": "about"}
 
 

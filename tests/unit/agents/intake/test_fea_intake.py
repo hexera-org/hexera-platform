@@ -64,7 +64,7 @@ async def test_unclear_thermal_words_get_the_one_question_only_at_a_go_and_nothi
 async def test_the_button_answer_checks_the_part_on_its_path(monkeypatch):
     said = [{"role": "user", "content": "thermal"},
             {"role": "assistant", "content": pm.THERMAL_QUESTION},
-            {"role": "user", "content": pm.THERMAL_CHOICES[1][1]}]
+            {"role": "user", "content": "Heat moving through a solid part"}]
     out, queued = await _settle(monkeypatch, said)
     assert out.status is msg.MessageStatus.geometry_hold and len(queued) == 1
     assert out.reply.startswith(gh.DRAWING_MARK) and pm.HEAT_IN_SOLID_NOTE in out.reply
@@ -101,7 +101,7 @@ async def test_after_the_fea_stage_nothing_is_asked_the_analysis_is_static_unles
     out, _ = await _settle(monkeypatch, said, applies=None)
     assert out.status is msg.MessageStatus.proceed and out.reply != pm.ANALYSIS_QUESTION
     from meshpipeline.agents.intake import flow
-    assert flow.analysis_said(said) == "static" and not msg.analysis_question_due(said)
+    assert flow.analysis_said(said) == "static"
     # the old question's buttons still read back on an older conversation
     labels = [c["label"] for c in pm.choices_for(pm.ANALYSIS_QUESTION)]
     assert labels[:3] == ["Static stress", "Vibration (modal)", "Buckling"]
@@ -118,16 +118,6 @@ async def test_the_analysis_is_not_asked_when_the_words_said_it_or_it_was_asked(
              {"role": "assistant", "content": pm.ANALYSIS_QUESTION}, {"role": "user", "content": "not sure"}]
     out, _ = await _settle(monkeypatch, asked, applies=None)
     assert out.status is msg.MessageStatus.proceed
-    # the domain button's words ("strength, stress or vibration") are about the path, not the analysis
-    via_button = [{"role": "user", "content": "simulation"},
-                  {"role": "assistant", "content": pm.DOMAIN_QUESTION},
-                  {"role": "user", "content": pm.DOMAIN_CHOICES[1][1]},
-                  {"role": "assistant", "content": FEA_DECLARATION},
-                  {"role": "user", "content": gh.CONTINUE_TEXT}]
-    # ...and so take the usual analysis, never a question (RENDER FIRST)
-    assert not msg.analysis_question_due(via_button)
-    from meshpipeline.agents.intake import flow
-    assert flow.analysis_said(via_button) == "static"
 
 
 def test_an_invented_load_support_or_material_is_caught_and_the_users_own_is_not():

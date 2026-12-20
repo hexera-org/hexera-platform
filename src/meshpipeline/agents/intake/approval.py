@@ -113,10 +113,7 @@ PROCEED_ASK = "Here's the plan. Tell me any mesh requirements here, then press P
 #: ...and for "Repair CAD only", which makes no mesh: the same step, never asking for mesh requirements.
 #: Which one a conversation gets is flow.plan_line's call (flow.repair_only).
 REPAIR_PROCEED_ASK = "Here's the repair plan. Press Proceed on the card to start it."
-#: (the last two are how the line read before 18 Dec: conversations kept with it still show their plan under it)
-PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK,
-                "Here's the plan. Tell me any mesh requirements here, then say go or press Proceed.",
-                "Here's the repair plan. Say go or press Proceed.")
+PROCEED_ASKS = (PROCEED_ASK, REPAIR_PROCEED_ASK)
 
 
 def ends_with_proceed_ask(text: object) -> bool:
@@ -127,9 +124,6 @@ def ends_with_proceed_ask(text: object) -> bool:
 #: a chatty yes ("ha, we're going in circles - yes, go ahead!") is not a bare yes, and without this
 #: the user saw the same plan again with no idea why.
 NOTHING_CHANGED = "Nothing in the setup changed with your last message."
-
-#: A hedge to the plan ("maybe?"): the plan's own line again - one step, one wording.
-CLARIFICATION = PROCEED_ASK
 
 
 def create(*, owner_id: str, session_id: str, selection_id: str, token_id: str,

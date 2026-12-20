@@ -8,7 +8,6 @@ from types import SimpleNamespace
 
 from meshpipeline.application import fea_check
 from meshpipeline.application import geometry_confirmation as gcf
-from meshpipeline.application import purpose_map as pm
 
 
 def _said(*texts):
@@ -100,9 +99,9 @@ def test_the_naming_step_asks_no_model_for_an_fea_part(monkeypatch):
     out = gc._name(session_id="s1", owner_id="o", purpose_text="stress testing", interpretation=None)
     assert out["status"] == gc.STATUS_READY and out["vision"] == {} and out["proposal"]["openings"] == []
     # the answer to the purpose question decides it, as the stage reads it
-    assert gc._is_fea("simulation\n" + pm.DOMAIN_CHOICES[1][1])
-    assert not gc._is_fea("simulation\n" + pm.DOMAIN_CHOICES[0][1])
-    assert gc._is_fea("thermal\n" + pm.THERMAL_CHOICES[1][1])
+    assert gc._is_fea("simulation\n" + "The part's strength, stress or vibration (FEA)")
+    assert not gc._is_fea("simulation\n" + "A fluid flowing through or around the part (CFD)")
+    assert gc._is_fea("thermal\n" + "Heat moving through a solid part")
 
 
 def test_one_solid_of_overlapping_pieces_is_said_the_same_on_both_lines():

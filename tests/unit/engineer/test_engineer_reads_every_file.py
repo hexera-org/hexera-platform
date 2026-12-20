@@ -732,8 +732,9 @@ def test_an_older_route_stages_the_inch_part_at_25_4_times_its_millimetre_size(t
 
 def test_the_engineers_unit_change_is_made_by_the_intake_authority_under_the_lock(monkeypatch):
     """set_unit records through agents/intake/message.engineer_unit_change: the session's row lock, change_unit, the
-    run proposed in the old unit withdrawn (the gate written by this authority), committed; a change that cannot be
-    made safely rolls back and says nothing changed."""
+    run proposed in the old unit withdrawn (the gate written by this authority), and - before anything was confirmed on
+    the picture (the change re-read nothing) - the part check's naming that waited for the unit queued under the same
+    lock, then committed; a change that cannot be made safely rolls back and says nothing changed."""
     from contextlib import asynccontextmanager
     from unittest.mock import AsyncMock
 
@@ -748,8 +749,14 @@ def test_the_engineers_unit_change_is_made_by_the_intake_authority_under_the_loc
         yield db
     row = SimpleNamespace(id="s1", owner_id="u1", organization_id=None)
     repo = SimpleNamespace(get_for_update=AsyncMock(return_value=row), set_intake_gate=AsyncMock())
-    change = SimpleNamespace(gate={"approval": {"status": "invalidated"}}, old_unit="mm", new_unit="in")
+    change = SimpleNamespace(gate={"approval": {"status": "invalidated"}}, old_unit="mm", new_unit="in", reread=False)
     asked: list = []
+    booked: list = []
+
+    async def bookkeeping(db_, locked, **kw):
+        booked.append((db_, locked, kw["unit_known"]))
+        return False
+    monkeypatch.setattr(msg, "_part_check_bookkeeping", bookkeeping)
 
     async def made(db_, session, **kw):
         asked.append((session, kw["unit"], kw["owner_id"], kw["organization_id"]))
@@ -760,6 +767,7 @@ def test_the_engineers_unit_change_is_made_by_the_intake_authority_under_the_loc
     repo.get_for_update.assert_awaited_once()
     repo.set_intake_gate.assert_awaited_once_with(db, "s1", change.gate)
     db.commit.assert_awaited_once()
+    assert booked == [(db, row, True)]
 
     async def unsafe(db_, session, **kw):
         raise uch.UnitChangeError("the confirmed geometry check could not be read")

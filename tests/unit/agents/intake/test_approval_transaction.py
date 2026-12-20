@@ -189,12 +189,8 @@ async def test_the_snapshot_is_marked_dispatched_and_consent_is_disarmed(wired, 
 # idempotency / races
 
 async def test_a_session_already_linked_never_re_dispatches(wired):
-    out = await _confirm(wired, session=_Session(job_id=uuid.uuid4(), source_id=wired.source_id))
-    assert out.status is ap.ConfirmStatus.already_running and out.ok
-    assert wired.jobs == 0 and wired.dispatches == 0
-
-
-async def test_the_locked_check_is_authoritative_when_the_fast_path_missed_it(wired):
+    """The one check, under the session's row lock (no unlocked fast path: the card's press lets an ended run go
+    before it confirms - message.arm_for_press)."""
     linked = _Session(job_id=uuid.uuid4(), gate={"approval": _snapshot()}, source_id=wired.source_id)
     with pytest.raises(ap.ApprovalTransactionError) as ei:
         await _confirm(wired, locked=linked)

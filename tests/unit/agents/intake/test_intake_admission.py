@@ -13,7 +13,6 @@ from meshpipeline.agents.intake.validation import (
     ADMIT_IMPOSSIBLE,
     ADMIT_MALFORMED,
     ADMIT_SUPPORTED,
-    detect_semantic_loss,
     preview_admission,
 )
 from meshpipeline.agents.intake.vocabulary import engines_named_in
@@ -78,25 +77,6 @@ def test_every_impossible_combination_names_no_other_engine_registry_derived():
                 assert r["selected_engine"] == eng
                 assert _no_other_engine(r["safe_user_message"], eng), (eng, pur, ik, r["safe_user_message"])
     assert seen > 0
-
-
-# detect_semantic_loss: the five→one collapse and each protected field
-
-def test_semantic_loss_detects_patch_collapse_and_protected_field_changes():
-    declared = {"engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-                "dimensionality": "3D", "patches": _FIVE}
-    collapsed = {"engine": "snappy", "purpose": "external_cfd", "input_kind": "body-surface",
-                 "dimensionality": "3D", "patches": [{"name": "aircraft", "type": "wall"},
-                                                     {"name": "farfield", "type": "farfield"}]}
-    loss = detect_semantic_loss(declared, collapsed)
-    assert any("patch count dropped" in x for x in loss)
-    assert sum("dropped or merged" in x for x in loss) == 5
-    # protected fields
-    assert detect_semantic_loss({"engine": "snappy"}, {"engine": "gmsh"})
-    assert detect_semantic_loss({"dimensionality": "3D"}, {"dimensionality": "2D"})
-    assert detect_semantic_loss({"purpose": "external_cfd"}, {"purpose": "internal_cfd"})
-    # reorder-only is NOT a loss
-    assert detect_semantic_loss(declared, {**declared, "patches": list(reversed(_FIVE))}) == []
 
 
 # node_intake: an impossible preview is a RESULT the model acts on, never a dead end (sections 3 + 9)

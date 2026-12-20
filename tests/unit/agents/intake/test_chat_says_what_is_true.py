@@ -19,7 +19,7 @@ S10 = "around 500k cells, 5 boundary layers, first layer 0.05 mm"
 
 
 def test_the_rule_ids_are_cited():
-    assert PT.ASKS_RULE == "CHAT-new1" and PT.CHAT_TRUE_RULE == "CHAT-new2" and M.READ_FIRST_RULE == "CHAT-new5"
+    assert PT.ASKS_RULE == "CHAT-new1" and PT.CHAT_TRUE_RULE == "CHAT-new2"
 
 
 def _flow_view(text):

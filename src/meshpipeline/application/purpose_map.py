@@ -33,14 +33,7 @@ THERMAL_QUESTION = ("Is this about cooling something with air or liquid, or abou
 #: The question for words that name neither a flow nor the part's strength (or both at once).
 DOMAIN_QUESTION = ("Is this about a fluid flowing through or around the part (CFD), or about the "
                    "part's own strength, stress or vibration (FEA)?")
-#: Each question's two buttons: (what the button says, what a click sends as the user's words).
-#: The words sent are clear answers themselves, so a click reads exactly as typing them would.
-THERMAL_CHOICES = (("Cooling with air or liquid", "Cooling with air or liquid"),
-                   ("Heat moving through a solid part", "Heat moving through a solid part"))
-DOMAIN_CHOICES = (("A fluid flow (CFD)", "A fluid flowing through or around the part (CFD)"),
-                  ("Strength, stress or vibration (FEA)", "The part's strength, stress or vibration (FEA)"))
 QUESTIONS = {ASK_THERMAL: THERMAL_QUESTION, ASK_DOMAIN: DOMAIN_QUESTION}
-_CHOICES = {ASK_THERMAL: THERMAL_CHOICES, ASK_DOMAIN: DOMAIN_CHOICES}
 
 
 @dataclass(frozen=True)
@@ -263,7 +256,6 @@ class MeshAsReading:
 #: A solid word is such a qualifier when its clause keeps something solid (keep, stay, remain, leave), says where
 #: (thick, the rest, except, what cannot be a shell), or binds it to a named body ("a hexa bottom plate", "CHEXA for
 #: the fittings") with no shell word in the same clause.
-RULE_SHELL_ASK = "NOTE-spec7"
 _CLAUSES = re.compile(r"[.;,:\n()]|\s-\s|\b(?:and|but|while|with|whereas|then)\b", re.I)
 _KEEP_SOLID = _rx(
     r"\b(keep|keeps|kept|keeping|leave|leaves|left|leaving|stay|stays|stayed|staying|remain|remains|remaining|"

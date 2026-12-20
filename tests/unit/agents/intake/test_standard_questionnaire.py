@@ -828,17 +828,6 @@ async def test_a_change_of_analysis_after_the_stage_opens_the_stage_again(monkey
 
 
 @pytest.mark.asyncio
-async def test_while_opus_is_not_reachable_the_words_still_open_the_stage_again(monkeypatch):
-    world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    monkeypatch.setattr(msg, "_opus_reachable", lambda sid: False)
-    out = await world.say("actually it is CFD, air flowing through it")
-    assert out.restage is True and world.restaged == 1 and world.model.calls == 0
-    assert out.reply == un.without_lead(gh.HOLD_REPLY)       # (the app's mark is never in what a person reads)
-    assert not flow.latest_declaration(world.session.messages)
-    assert pm.reading_for(world.session.messages).route == pm.ROUTE_FLOW
-
-
-@pytest.mark.asyncio
 @pytest.mark.parametrize("script,open_step,buttons,plan", [
     # RENDER FIRST: an FEA part's plan follows its stage at once - no analysis question in between
     ([("say", "FEA"), ("stage", FEA_DECL)], PL, False, True),
@@ -894,16 +883,18 @@ async def test_a_spec_pasted_early_is_kept_word_for_word_on_the_plan(monkeypatch
 @pytest.mark.asyncio
 async def test_words_at_the_plan_start_nothing_and_the_reply_points_to_proceed(monkeypatch):
     """ONLY THE CARD'S PROCEED STARTS ANYTHING (Areen, 18 Dec): "go", "yes", "looks good" at an FEA solid's plan start
-    nothing, and what answers them points to Proceed on the card; the press then starts the run."""
-    import time as _time
+    nothing. Every one of them is Opus's to answer (clean-out rule 3: no word rule on Opus's part) - no line of the
+    intake's is written for them - and the press then starts the run."""
     world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
-    opus_plan_up(_time.time())               # (Opus's first turn puts its plan on the card: no Opus in this world)
+    opus = OpusChat(world, monkeypatch, reply="Press Proceed on the card when you're ready.")
     for words in ("Proceed", "yes", "okay go", "looks good"):
-        n = len(world.session.messages)
+        n, asked = len(world.session.messages), len(opus.asked)
         await world.say(words)
         said = [m["content"] for m in world.session.messages[n:] if m.get("role") == "assistant"]
         assert not world.dispatched, words
-        assert said and "Proceed" in said[-1], (words, said)
+        assert len(opus.asked) == asked + 1 and words in opus.asked[-1]["text"], words
+        assert not said, (words, said)                       # the intake wrote nothing: the answer is Opus's
+        assert "Proceed" in (await opus.poll())["reply"]
     await world.press()
     assert world.dispatched
 
@@ -916,7 +907,8 @@ async def test_the_plan_card_carries_its_proceed_and_the_history_never_shows_the
     world = await _run(monkeypatch, [("say", "FEA"), ("stage", FEA_DECL)])
     opus_plan_up(_time.time())               # (the plan is on the card from Opus's turn: no Opus in this world)
     brief = await chatmod._brief(world.session, "alice")
-    assert brief["proceed_ask"] == ap.PROCEED_ASK            # the card's Proceed button is drawn from it
+    # (Opus's card carries its own Proceed: the intake's plan line is never put on Opus's brief)
+    assert "proceed_ask" not in brief
     assert gh.CONTINUE_TEXT in [m["content"] for m in world.session.messages]   # the model still reads it
     history = await chatmod.get_chat_history(SID, owner_id="alice", organization_id="")
     assert gh.CONTINUE_TEXT not in [m["content"] for m in history["messages"]]
@@ -939,7 +931,6 @@ def test_the_stage_turn_is_the_applications_in_every_reader():
 def test_every_application_step_has_one_fixed_line():
     assert gh.WAIT_REPLY == gh.HOLD_REPLY == gh.FEA_WAIT_REPLY
     assert gh.HOLD_REPLY.endswith(pm.FEA_HOLD)
-    assert ap.CLARIFICATION == ap.PROCEED_ASK
     assert flow.step_of(ap.PROCEED_ASK) == (PL,)
     assert flow.step_of("Changed from the last summary: analysis.\n\n" + ap.PROCEED_ASK) == (PL,)
     assert flow.step_of("A short answer.\n\n" + pm.ANALYSIS_QUESTION) == (ANS, A)

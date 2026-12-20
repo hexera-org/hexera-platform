@@ -222,7 +222,7 @@ async def test_a_unit_answered_during_a_live_approval_keeps_the_approval_waiting
     recorded: list = []
     outcome, repo = await _settle("metres", gate=gate, monkeypatch=monkeypatch, recorded=recorded)
     assert outcome.status is msg.MessageStatus.approval_deferred and recorded == [LengthUnit.metre]
-    assert outcome.reply.startswith("The file is in metres.") and ap.CLARIFICATION in outcome.reply
+    assert outcome.reply.startswith("The file is in metres.") and ap.PROCEED_ASK in outcome.reply
     written = repo.set_intake_gate.await_args.args[2]
     assert "unit_question" not in written and written["approval"]["expected_confirmation_msg_count"] == 4
 
@@ -231,6 +231,6 @@ async def test_a_unit_answered_during_a_live_approval_keeps_the_approval_waiting
 async def test_a_hedge_or_correction_during_a_live_approval_is_the_approvals_as_before(monkeypatch):
     gate = {"approval": _live_approval(), **uc.asked({}, uc.PROPOSED)}
     outcome, _ = await _settle("not sure", gate=gate, monkeypatch=monkeypatch)
-    assert outcome.status is msg.MessageStatus.approval_deferred and outcome.reply == ap.CLARIFICATION
+    assert outcome.status is msg.MessageStatus.approval_deferred and outcome.reply == ap.PROCEED_ASK
     outcome, _ = await _settle("make the inlet bigger", gate=gate, monkeypatch=monkeypatch)
     assert outcome.status is msg.MessageStatus.approval_invalidated

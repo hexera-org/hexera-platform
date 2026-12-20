@@ -156,10 +156,8 @@ def _upload_greeting() -> str:
 
 
 def is_upload_greeting(text: Any) -> bool:
-    """The upload's greeting - today's, or the question an older session opened with."""
-    from meshpipeline.api.v1.upload import EARLIER_UPLOAD_ACKNOWLEDGEMENTS
-    t = str(text or "").strip()
-    return t == _upload_greeting() or t in EARLIER_UPLOAD_ACKNOWLEDGEMENTS
+    """The upload's greeting."""
+    return str(text or "").strip() == _upload_greeting()
 
 
 def plan_line(messages: Iterable[Any] = (), payload: Any = None) -> str:
@@ -291,13 +289,6 @@ def _analysis_buttons() -> set[str]:
     return {str(c.get("send") or "").strip() for c in pm.choices_for(pm.ANALYSIS_QUESTION)}
 
 
-def _purpose_buttons() -> set[str]:
-    from meshpipeline.application import purpose_map as pm
-    # (the buttons are no longer drawn - render first, 10 Dec - but a conversation that pressed one still reads it as
-    # the press it was, never as words that name an analysis)
-    return {send for _l, send in pm.DOMAIN_CHOICES + pm.THERMAL_CHOICES}
-
-
 def _step_buttons() -> set[str]:
     return {send for _l, send in CONDITIONS_CHOICES} | {send for _l, send in FLOW_KIND_CHOICES}
 
@@ -327,7 +318,7 @@ def analysis_said(messages: Iterable[Any]) -> str:
     ("what is the difference between modal and static?")."""
     from meshpipeline.application import purpose_map as pm
 
-    skip = _purpose_buttons() | _step_buttons() | {_stage_continue()}
+    skip = _step_buttons() | {_stage_continue()}
     picked = ""
     for content in _users(messages):
         if content in skip or asks_something(content):
@@ -335,9 +326,7 @@ def analysis_said(messages: Iterable[Any]) -> str:
         got = pm.analysis_of(content)
         if got and (not picked or plain_step_answer(content) or pm.named_analysis(content).analysis):
             picked = got
-    if not picked and (analysis_defaulted(messages) or _fea_confirmed(messages)):
-        # NOTE-xx: a go typed at the open question takes the usual analysis - kept here, so the plan, the submission
-        # and the words all carry the same one (a reply once claimed "static stress" and asked the question again).
+    if not picked and _fea_confirmed(messages):
         # RENDER FIRST (Areen, 10 Dec): the analysis is never asked - a part confirmed for FEA with no analysis in the
         # user's words is static stress, said on the plan, and their own words change it at any time
         picked = DEFAULT_ANALYSIS
@@ -349,35 +338,8 @@ def _fea_confirmed(messages: Iterable[Any]) -> bool:
     return fea_declared([dict(m) for m in messages or () if isinstance(m, Mapping)])
 
 
-#: NOTE-xx: the analysis a go typed at "What will you analyze?" takes - the one the submission falls back to
+#: the analysis a part confirmed for FEA takes when the user's words name none - the one the submission falls back to
 DEFAULT_ANALYSIS = "static"
-#: ...and what such a go is: the Proceed button's word, a go, a yes, "the default" - nothing else in the message
-_GO_ANSWER = re.compile(r"^\s*(?:proceed|go|go on|go ahead|continue|carry on|next|ok|okay|yes|yep|sure|fine|default|"
-                        r"(?:use )?(?:the )?defaults?|whatever|any|skip|you (?:choose|pick|decide))\s*[.!]*\s*$", re.I)
-
-
-def analysis_defaulted(messages: Iterable[Any]) -> bool:
-    """NOTE-xx: whether the user answered the open FEA analysis question with a go and nothing else ("Proceed",
-    "go", "ok", "default") and named no analysis since: the usual analysis (DEFAULT_ANALYSIS) is taken and said,
-    never asked again. A Proceed before the question was asked (the stage's own) is not an answer to it. Pure."""
-    from meshpipeline.application import purpose_map as pm
-
-    asked = False
-    took = False
-    for m in messages or ():
-        if not isinstance(m, Mapping):
-            continue
-        text = str(m.get("content") or "").strip()
-        if m.get("role") == "assistant" and text.endswith(pm.ANALYSIS_QUESTION):
-            asked = True
-        elif m.get("role") == "user" and asked:
-            if pm.analysis_of(text) and not asks_something(text):
-                return False
-            if _GO_ANSWER.match(text) or text == _stage_continue():
-                took = True
-    return took
-
-
 #: Words that say something specific about the mesh or the simulation - a message carrying one is
 #: kept as the user's note when the application submits the plan itself.
 _SPECIFIC = re.compile(
@@ -420,7 +382,7 @@ def flow_kind_of(messages: Iterable[Any]) -> str:
 def _condition_words(messages) -> list[str]:
     """The user's messages that can carry conditions: never a button the application offered for
     another step, the stage's own turn, or a question."""
-    skip = _purpose_buttons() | _analysis_buttons() | {_stage_continue()} | {s for _l, s in FLOW_KIND_CHOICES}
+    skip = _analysis_buttons() | {_stage_continue()} | {s for _l, s in FLOW_KIND_CHOICES}
     return [t for t in _users(messages) if t not in skip and not asks_something(t)]
 
 
@@ -596,7 +558,7 @@ def geometry_flow_facts(session_id: str) -> dict:
 def _flow_words(messages) -> list[str]:
     """The user's messages that can state a flow: never another step's button, the stage's own turn, or a
     question (the flow-kind question's own buttons are statements)."""
-    skip = _purpose_buttons() | _analysis_buttons() | {_stage_continue()} | {s for _l, s in CONDITIONS_CHOICES}
+    skip = _analysis_buttons() | {_stage_continue()} | {s for _l, s in CONDITIONS_CHOICES}
     mine = {s for _l, s in FLOW_KIND_CHOICES}
     return [t for t in _users(messages) if t in mine or (t not in skip and not asks_something(t))]
 
@@ -780,7 +742,7 @@ def fea_part_words(messages) -> dict:
 
 
 def _quotes(messages) -> list[str]:
-    skip = _purpose_buttons() | _analysis_buttons() | _step_buttons() | {_stage_continue()}
+    skip = _analysis_buttons() | _step_buttons() | {_stage_continue()}
     return [t for t in _users(messages) if t not in skip and _found(_SPECIFIC, t) is not None
             and not _found(_OK, t)]
 
@@ -993,8 +955,6 @@ def route_question(text: Any) -> bool:
                                       *FLOW_KIND_ASKED))
 
 
-#: the rule an answer to a route question is kept as a note by
-ROUTE_ASKS_RULE = "NOTE-29"
 #: NOTE-29: element-kind words a route answer may carry beside the ones the mesh reader knows
 _ORDER_WORDS = re.compile(r"\b(?:quadratic|linear|(?:first|second)[- ]order|\d+[- ]node)\b", re.I)
 

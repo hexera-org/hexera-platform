@@ -191,36 +191,6 @@ def _admission(engine: str, purpose: str, input_kind: str, dimensionality: str |
             "safe_user_message": f"{_eng} can produce the {_pur} mesh from the declared setup."}
 
 
-# The PROTECTED declared fields whose silent change is a semantic-loss violation (section 6).
-_PROTECTED_FIELDS = ("engine", "purpose", "input_kind", "dimensionality")
-
-
-def detect_semantic_loss(declared: dict, proposed: dict) -> list[str]:
-    losses: list[str] = []
-    for f in _PROTECTED_FIELDS:
-        d, p = (declared.get(f) or ""), (proposed.get(f) or "")
-        if d and p and str(d).strip().lower() != str(p).strip().lower():
-            losses.append(f"{f} changed from {d!r} to {p!r}")
-
-    d_patches = {q["name"]: q["role"] for q in _normalise_patches(declared.get("patches")) if q["name"]}
-    p_patches = {q["name"]: q["role"] for q in _normalise_patches(proposed.get("patches")) if q["name"]}
-    if d_patches:
-        if len(p_patches) < len(d_patches):
-            losses.append(f"patch count dropped from {len(d_patches)} to {len(p_patches)} "
-                          f"(declared: {', '.join(sorted(d_patches))})")
-        for name, role in d_patches.items():
-            if name not in p_patches:
-                losses.append(f"declared patch {name!r} was dropped or merged away")
-            elif p_patches[name] and role and p_patches[name] != role:
-                losses.append(f"patch {name!r} role changed from {role!r} to {p_patches[name]!r}")
-
-    d_ep, p_ep = (declared.get("engine_params") or {}), (proposed.get("engine_params") or {})
-    for k in d_ep:
-        if k not in p_ep:
-            losses.append(f"declared engine parameter {k!r} was removed")
-    return losses
-
-
 # The brief's compatibility gate row: the full preview, flattened to the verdict and the one
 # sentence that row shows. Params still outstanding are not incompatibility.
 def check_engine_compatibility(engine: str, purpose: str, input_kind: str) -> dict:

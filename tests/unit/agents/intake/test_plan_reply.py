@@ -208,12 +208,13 @@ def test_the_reply_owed_is_written_once_and_kept(monkeypatch):
     async def _db():
         yield AsyncMock()
 
-    async def _w(note, view, **kw):
-        assert kw["note_id"] == "n1" and kw["last_reply"] == "Here's the plan."
+    async def _w(session, note, view, **kw):
+        assert kw["note_id"] == "n1" and kw["owner_id"] == "alice" and session is s
         return "Sounds good, 1 mm on Face 32 (round Ø6 mm).", PR.SOURCE_MODEL
+    monkeypatch.setattr(PR, "requirement_said", _w)
     view = _done([{**ROW, "note": "n1"}])
-    first = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db, write_fn=_w))
-    again = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db, write_fn=_w))
+    first = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db))
+    again = asyncio.run(PR.answer_owed(s, view, owner_id="alice", session_repo=repo, db_factory=_db))
     assert first == "Sounds good, 1 mm on Face 32 (round Ø6 mm)." and again == ""
     assert repo.append_message.await_count == 1
 

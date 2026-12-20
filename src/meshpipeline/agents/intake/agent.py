@@ -1500,27 +1500,17 @@ def _case_from_words(state_messages) -> tuple[str, str]:
     return "", ""
 
 
-def _opus_part(st) -> bool:
-    """OPUS'S PART (application/engineer_chat.owns), read from the turn's state: a flow round a body or through a part,
-    or an FEA solid (not a shell or shell + solid), from CAD or a triangle file - never an ECXML thermal model or a
-    drawing. Its plan and every line about it are Opus's: none of this turn's older lines (the conditions asked or said
-    back after the plan, the analysis said back, the plan's lead) is written for it. (The chat hands Opus every message
-    of such a part before this turn: this holds if one gets here all the same.)"""
-    from meshpipeline.engines import cfd_engineer as CE
-    if not CE.engineer_upload(getattr(st, "source_ref", None)):
-        return False
-    case = tuple(getattr(st, "declared_case", None) or ())
-    if case and CE.applies({"purpose": str(case[0] or "")}):
-        return True
-    if not fea_path(st):
-        return False
-    try:
-        from meshpipeline.application import shell_check
-        mesh_as, _ = shell_check.confirmed_choice(str(getattr(st, "session_id", "") or ""),
-                                                  notes=list(getattr(st, "user_notes", None) or []))
-    except Exception:  # noqa: BLE001 - unknown is the solid, as the run reads it
-        mesh_as = "solid"
-    return mesh_as not in ("shell", "mixed")
+def _opus_part(state: Mapping, source_ref: Any) -> bool:
+    """OPUS'S PART: application/engineer_chat.owns - the one check - read on the turn's session as the card reads it
+    (reply_writer.card_session_of) with the upload's reference. Its plan and every line about it are Opus's: none of
+    this turn's older lines (the conditions asked or said back after the plan, the analysis said back, the plan's
+    lead) is written for it. (The chat hands Opus every message of such a part before this turn - api/v1/chat
+    _opus_turn: this holds if one gets here all the same.) Never raises: unknown is the older route, as owns reads it."""
+    from meshpipeline.agents.intake import reply_writer as _rw
+    from meshpipeline.application import engineer_chat as EC
+    session = _rw.card_session_of(state)
+    session.geometry_source = source_ref
+    return EC.owns(session)
 
 
 def _declared_case(state_messages) -> tuple | None:
@@ -1855,6 +1845,8 @@ async def node_intake(state: PipelineState) -> dict:
         if _back:
             # a turn that said nothing is the step's own line alone, never "I could not settle this"
             assistant_text = _back if _said_nothing else flow.closed_with(assistant_text, _back)
+    # OPUS'S PART (engineer_chat.owns): none of the older lines below is written for it
+    _opus = bool(_exec_state.submit_args) and await asyncio.to_thread(_opus_part, state, _exec_state.source_ref)
     if _exec_state.submit_args and fea_path(_exec_state):
         # A "COMING SOON" ANALYSIS is said with the plan it is meshed by (as for static stress): the
         # plan's line is the application's, and a note the model wrote beside it would be lost
@@ -1863,7 +1855,7 @@ async def node_intake(state: PipelineState) -> dict:
         if _note and _note not in assistant_text and not any(
                 _note in str(m.get("content") or "") for m in _said if isinstance(m, dict)):
             assistant_text = f"{_note}\n\n{assistant_text}"
-        if _mode != flow.MODE_FREE and assistant_text.rstrip().endswith(ap.PROCEED_ASK) and not _opus_part(_exec_state):
+        if _mode != flow.MODE_FREE and assistant_text.rstrip().endswith(ap.PROCEED_ASK) and not _opus:
             # CFDREQ-37: A TYPED ANALYSIS IS SAID BACK ("a modal one please" to "What will you analyze?", or "make
             # it buckling" at the plan) - the analysis the plan carries, before the plan's lines, in one short
             # sentence the model writes under a guard; a click on an analysis button adds nothing
@@ -1874,7 +1866,7 @@ async def node_intake(state: PipelineState) -> dict:
                 assistant_text = _SA.before_plan_line(assistant_text, _ack)
     if (_exec_state.submit_args and fea_path(_exec_state) and _mode != flow.MODE_FREE
             and not state.get("request_txt") and assistant_text.strip() in ap.PROCEED_ASKS
-            and not _opus_part(_exec_state)):
+            and not _opus):
         # CHAT-llm6: THE FIRST PLAN IS SAID IN THE MODEL'S OWN WORDS - one or two sentences on what the plan is, from
         # its own numbers, before the plan's line (nothing when the model cannot: the line alone, as before)
         _lead = await _rw.plan_lead(_said, session_id=_ctx.session_id, user_id=_ctx.owner_id,
@@ -1884,7 +1876,7 @@ async def node_intake(state: PipelineState) -> dict:
     _then_ask = ""
     _cfd_plan = (_exec_state.submit_args and _mode != flow.MODE_FREE and not fea_path(_exec_state)
                  and flow.cfd_declared(_said) and assistant_text.rstrip().endswith(ap.PROCEED_ASK)
-                 and not _opus_part(_exec_state))
+                 and not _opus)
     # (on Opus's CFD part Opus settles the fluid, the speed and the wall itself, in its plan: no second voice asks
     # them under the card or says them back - engines/cfd_engineer)
     if _cfd_plan and flow.conditions_ask_after_plan(_said):

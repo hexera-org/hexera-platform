@@ -933,7 +933,6 @@ async def answer_owed(session: Any, view: Mapping | None, *, owner_id: str, sess
 #: LINE IS SAID ONLY RIGHT AFTER THE USER'S OWN MESSAGE THAT SET IT - the newest thing the user said is that
 #: requirement, Proceed was not pressed - and never when the costing is not the plan (the user's model makes
 #: hexahedra or shells: the costing is tetrahedral, its count and element are not this plan's).
-RULE_COUNT_DUE = "CHAT-N1"
 
 
 def costing_not_the_plan(session: Any, view: Mapping | None) -> bool:
