@@ -14,6 +14,8 @@ use sqlx::Row;
 
 use crate::auth::{self, Credential};
 
+#[path = "cancel_read.rs"]
+mod cancel_read;
 #[path = "engine_tables.rs"]
 mod engine_tables;
 #[path = "geometry_files.rs"]
@@ -103,6 +105,15 @@ pub async fn handle(route: &str, params: HashMap<String, String>, req: Request) 
             return to_python(req).await;
         };
         return geometry_files::handle(route, session_id, params.get("name").cloned(), req).await;
+    }
+    if route == "POST /api/v1/simulation/{job_id}/cancel" {
+        if auth::needs_python(req.headers()) {
+            return to_python(req).await;
+        }
+        let Some(job_id) = canonical_param(&params, "job_id") else {
+            return to_python(req).await;
+        };
+        return cancel_read::handle(job_id, req).await;
     }
     if route == "GET /api/v1/simulation/{job_id}/review" {
         if auth::needs_python(req.headers()) {

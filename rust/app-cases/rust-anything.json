@@ -19,6 +19,15 @@
     "db_reset": "/home/raymondl/hexera-platform/rust/tools/db_reset.sh"
   },
   "recorded": [
+    "cancel-j1-bad-reason",
+    "cancel-j1-finished",
+    "cancel-j1-long-reason",
+    "cancel-j1-no-user",
+    "cancel-j11-again",
+    "cancel-j11-reason",
+    "cancel-j3-failed",
+    "cancel-other-org",
+    "cancel-unknown",
     "cors-decide-blank-actor",
     "cors-get-projects",
     "cors-get-simulation-missing",

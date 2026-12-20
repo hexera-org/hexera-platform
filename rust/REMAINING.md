@@ -83,7 +83,7 @@ cad 143k) stays Python by ADR-001.
 
 ## Multi-unit chains (no single blocker, long)
 
-- `POST /api/v1/simulation/{job_id}/cancel`:
+- `POST /api/v1/simulation/{job_id}/cancel` (its outcomes that change nothing are in Rust: `units/cancel_read.rs`; a job still going is cancelled by Python):
   - under the lock: lease eviction, the terminal transition, the review park, the final-result builders
     (`merge_durable_facts`, `build_cancelled_result`) and the terminal outbox;
   - after the commit: the Celery revoke, the outbox delivery, `engineer_followup.after_run` and the
